@@ -65,7 +65,11 @@ export function PersonenKnopf({
               {...listeUmschalten.props}
               data={optionen}
               value={[...personen]}
-              onChange={onChange}
+              onChange={(werte) => {
+                // Close the list after a choice so the "Fertig" button stays reachable on a phone.
+                listeUmschalten.schliessen();
+                onChange(werte);
+              }}
               nothingFoundMessage="Niemand gefunden"
               maxValues={50}
             />
