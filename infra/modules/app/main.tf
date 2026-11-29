@@ -23,6 +23,15 @@ resource "aws_cognito_user_pool" "this" {
   auto_verified_attributes = ["email"]
   deletion_protection      = var.deletion_protection ? "ACTIVE" : "INACTIVE"
 
+  # Sign-in with username/email ignoring case. Can only be set when the pool is created (forces
+  # replacement), so the block is left out entirely where the existing pool stays case sensitive.
+  dynamic "username_configuration" {
+    for_each = var.username_case_sensitive ? [] : [1]
+    content {
+      case_sensitive = false
+    }
+  }
+
   # A changed email only replaces the old one (the login) once the new address was verified.
   user_attribute_update_settings {
     attributes_require_verification_before_update = ["email"]
