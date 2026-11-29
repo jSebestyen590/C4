@@ -18,6 +18,8 @@ export function useListeUmschalten({ clearable = false }: { clearable?: boolean 
   const [offen, setOffen] = useState(false);
   // State at the moment of the press: Mantine's click-outside already closes the list on mousedown.
   const warOffen = useRef<boolean | null>(null);
+  // State before the press reached the field: focusing it already opens the list (openOnFocus).
+  const warOffenFeld = useRef(false);
   const schliessen = useCallback(() => setOffen(false), []);
 
   const props = {
@@ -59,9 +61,15 @@ export function useListeUmschalten({ clearable = false }: { clearable?: boolean 
     rightSectionPointerEvents: 'all' as const,
     rightSectionWidth: clearable ? ABSCHNITT_BREITE_MIT_LEEREN : ABSCHNITT_BREITE,
     wrapperProps: {
-      // A click into the field while the list is open closes it (Mantine would only "open" again).
+      onMouseDownCapture: () => {
+        warOffenFeld.current = offen;
+      },
+      // A click into the field while the list was open closes it (Mantine would only "open" again).
+      // The state before the press counts: the focus of this very press may have opened the list.
       onClickCapture: (e: MouseEvent<HTMLElement>) => {
-        if (!offen) return;
+        const war = warOffenFeld.current;
+        warOffenFeld.current = false;
+        if (!war) return;
         const ziel = e.target as HTMLElement;
         if (ziel.closest('button, label, [class*="-description"], [class*="-error"]')) return;
         e.stopPropagation();

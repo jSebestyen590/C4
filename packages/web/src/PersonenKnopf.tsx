@@ -1,7 +1,8 @@
 import { ActionIcon, Button, Indicator, Modal, MultiSelect, Stack } from '@mantine/core';
 import { IconUsers } from '@tabler/icons-react';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { useListeUmschalten } from './ListenSelect';
+import { tastaturVorbereiten } from './tastatur';
 import { mitgliedOptionen, useMitgliederListe } from './organisator';
 
 /** Persons that can be entered for a Dienst: Mitglieder, Anwärter:innen and EMs (not external ones). */
@@ -18,7 +19,6 @@ export function PersonenKnopf({
 }: Readonly<{ titel: string; personen: readonly string[]; onChange: (p: string[]) => void }>) {
   const [offen, setOffen] = useState(false);
   const listeUmschalten = useListeUmschalten({ clearable: false });
-  const feld = useRef<HTMLDivElement>(null);
   const mitglieder = useMitgliederListe();
   const liste = (mitglieder.data ?? []).filter(
     (m) => EINTRAG_STATI.has(m.status) && !m.deaktiviert,
@@ -37,6 +37,7 @@ export function PersonenKnopf({
           aria-label="Personen eintragen"
           onClick={() => {
             listeUmschalten.schliessen();
+            tastaturVorbereiten();
             setOffen(true);
           }}
         >
@@ -45,35 +46,23 @@ export function PersonenKnopf({
       </Indicator>
       <Modal opened={offen} onClose={() => setOffen(false)} title={`Personen: ${titel}`} centered>
         <Stack gap="sm">
-          {/* The list opens by typing or the chevron, not by focusing or clicking into the field. */}
-          <div
-            ref={feld}
-            onClickCapture={(e) => {
-              const ziel = e.target as HTMLElement;
-              if (listeUmschalten.offen || ziel.closest('button') || !feld.current?.contains(ziel))
-                return;
-              e.stopPropagation();
+          <MultiSelect
+            size="md"
+            label="Personen"
+            placeholder={personen.length === 0 ? 'Person suchen' : undefined}
+            searchable
+            data-autofocus
+            {...listeUmschalten.props}
+            data={optionen}
+            value={[...personen]}
+            onChange={(werte) => {
+              // Close the list after a choice so the "Fertig" button stays reachable on a phone.
+              listeUmschalten.schliessen();
+              onChange(werte);
             }}
-          >
-            <MultiSelect
-              size="md"
-              label="Personen"
-              placeholder={personen.length === 0 ? 'Person suchen' : undefined}
-              searchable
-              data-autofocus
-              openOnFocus={false}
-              {...listeUmschalten.props}
-              data={optionen}
-              value={[...personen]}
-              onChange={(werte) => {
-                // Close the list after a choice so the "Fertig" button stays reachable on a phone.
-                listeUmschalten.schliessen();
-                onChange(werte);
-              }}
-              nothingFoundMessage="Niemand gefunden"
-              maxValues={50}
-            />
-          </div>
+            nothingFoundMessage="Niemand gefunden"
+            maxValues={50}
+          />
           <Button onClick={() => setOffen(false)}>Fertig</Button>
         </Stack>
       </Modal>
