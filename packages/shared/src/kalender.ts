@@ -423,6 +423,20 @@ export function eventZeitenAus(
   };
 }
 
+/**
+ * Subs of members to enter as Dienste right after creating the event (only `POST /kalender/events`;
+ * an update ignores them): per Bedarf for a Betrieb Schicht, per Schicht for Aufbau/Putzen.
+ */
+const personenSchema = z
+  .array(idSchema('Ungültiges Mitglied.'))
+  .max(50, 'Höchstens 50 Personen sind möglich.')
+  .optional();
+
+/** A Bedarf of a new event: `bedarfEingabeSchema` plus the persons to enter. */
+const eventBedarfSchema = z
+  .object({ ...bedarfEingabeSchema.shape, personen: personenSchema })
+  .refine((v) => v.wunsch >= v.minimum, wunschNichtUnterMinimum);
+
 export const schichtEingabeSchema = z.discriminatedUnion('art', [
   z
     .object({
@@ -431,7 +445,12 @@ export const schichtEingabeSchema = z.discriminatedUnion('art', [
       art: z.literal('betrieb'),
       beginn: zeitpunktSchema,
       ende: zeitpunktSchema,
-      bedarfe: bedarfeSchema,
+      bedarfe: z
+        .array(eventBedarfSchema)
+        .min(1, 'Eine Betriebs-Schicht braucht mindestens eine Dienstform.')
+        .refine((b) => eindeutig(b.map((x) => x.dienstformId)), {
+          message: 'Jede Dienstform darf nur einmal vorkommen.',
+        }),
     })
     .refine(schichtEnde, schichtEndeFehler),
   z
@@ -440,6 +459,7 @@ export const schichtEingabeSchema = z.discriminatedUnion('art', [
       ...anzahlFelder,
       beginn: zeitpunktSchema,
       ende: zeitpunktSchema,
+      personen: personenSchema,
     })
     .refine(schichtEnde, schichtEndeFehler)
     .refine((v) => v.wunsch >= v.minimum, wunschNichtUnterMinimum),
