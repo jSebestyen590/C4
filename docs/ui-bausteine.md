@@ -1,0 +1,100 @@
+# UI-Bausteine
+
+Wiederverwendbare Komponenten, Hooks und Helfer im Web (`packages/web/src`) und die globalen Defaults aus `theme.ts`.
+
+## Überblick
+
+Bevor du ein Feld, einen Dialog, eine Liste oder ein Verhalten (z. B. „Dropdown öffnet erst bei Klick oder Eingabe“) neu
+baust, schau hier nach, ob es das schon gibt, auch in einem anderen Feature. Wer einen Baustein anlegt, ändert oder ein
+Verhalten aus einem Feature allgemein nutzbar macht, trägt ihn hier im selben Change ein: Datei, wofür, wichtige Props.
+Verhalten, das an mehreren Stellen gleich sein soll, gehört in den Baustein oder ins Theme, nicht als Prop-Kombination an
+einzelne Aufrufe.
+
+Abschnitte: Theme-Defaults, Auswahlfelder, Zahlen und Beträge, Datum und Zeit, Mitglieder und Status, Listen und Layout,
+Dialoge und Hinweise, Sortieren, Entwürfe und Netz, Was es (noch) nicht gibt
+
+## Theme-Defaults
+
+`packages/web/src/theme.ts`, gilt für alle Aufrufe ohne eigene Props:
+
+- Eingaben und Buttons (`Button`, `TextInput`, `Textarea`, `Select`, `MultiSelect`, `NumberInput`, `Autocomplete`,
+  `TagsInput`, `FileInput`, `PasswordInput`, `Checkbox`, `Chip`): `size: 'md'` (42px hoch, 16px Schrift, kein iOS-Zoom).
+- `Select`: `autoComplete: 'off'`, `inputMode: 'none'`, `openOnFocus: false`. Die Liste öffnet erst bei Klick oder
+  Eingabe; Enter springt per Tastatur zum nächsten Feld.
+- `MultiSelect`: `autoComplete: 'off'`. `openOnFocus: false` ist hier **nicht** Default und muss am Aufruf stehen.
+- 42px-Touch-Ziele für `CloseButton`, `InputClearButton` (aria-label „Leeren“), `Tabs`, `Switch`, Umschalter im
+  `PasswordInput`; `Pill` hat das aria-label „Entfernen“.
+
+## Auswahlfelder
+
+- `ListenSelect` / `ListenMultiSelect` (`ListenSelect.tsx`): durchsuchbares Select bzw. MultiSelect, dessen Liste sich per
+  Chevron oder zweitem Klick ins Feld wieder schließt. `ListenMultiSelect` hat `schliessenNachWahl` (Liste schließt nach
+  jeder Wahl, damit „Fertig“ im Dialog am Handy erreichbar bleibt). Für die Auswahl mehrerer Personen im Dialog:
+  `ListenMultiSelect` mit `data-autofocus`, `openOnFocus={false}`, `schliessenNachWahl`
+  (Vorbild `protokoll/BausteinFormulare.tsx`).
+- `useListeUmschalten` (`ListenSelect.tsx`): derselbe Mechanismus als Hook (`{ offen, schliessen, props }` zum Spreaden),
+  wenn Select/MultiSelect direkt gebraucht werden (z. B. `protokoll/SchichtEditor.tsx`).
+- `PfadSelect` (`PfadSelect.tsx`): Select für lange Pfad-Labels („Lager › Regal › Brett“), gewähltes Label umbrochen darunter.
+- Häufige Props am rohen `Select`: `searchable`, `allowDeselect={false}`, `nothingFoundMessage`, `selectFirstOptionOnChange`.
+
+## Zahlen und Beträge
+
+- `ZahlFeld` (`ZahlFeld.tsx`): statt `NumberInput`; große -/+ Buttons, die die Tastatur nicht öffnen.
+- `BetragFeld` (`BetragFeld.tsx`): Eurobetrag in ganzen Cent (`value: number | null`), `onWert(cent, exaktCent?, formel?)`,
+  `negativ`, `rechnen` (Rechnen im Feld), `formel`.
+- `StueckelungFeld` (`StueckelungFeld.tsx`): Bargeld-Stückelung.
+
+## Datum und Zeit
+
+- `DatumFeld` (`DatumFeld.tsx`): Wert als ISO-String, `onWert`, `loeschbar` (Default true), `tippbar` (TT.MM.JJJJ mit
+  Kalender-Popover, für Desktop-Seiten), `min`. Dazu `datumParsen`, `datumAlsIso`, `datumTextAlsIso`, `datumWertAlsIso`.
+- `ZeitFeld` (`ZeitFeld.tsx`): Uhrzeit als String; `ZeitraumFeld` (`ZeitraumFeld.tsx`): Von/bis-Paar mit Handy-Layout.
+- `datum.ts`: `formatDatum`, `formatDatumZeit` (Stile z. B. `ohneJahr`, `mittel`), `formatZeit` in `Europe/Berlin`.
+  Reine Datumsstrings (`YYYY-MM-DD`) über `datumAnzeigen` aus `@c4/shared`.
+
+## Mitglieder und Status
+
+- `StatusName` (`StatusAnzeige.tsx`): jede Erwähnung eines Mitglieds, fett in Statusfarbe, mit `mitgliedLink` (`mitglied.ts`)
+  zur Mitgliedsseite. Daneben `StatusBadge`, `StatusTitel`, `StatusFeld`, `useStatusFarbe`.
+- `mitglied.ts`: `anzeigename`, `mitgliedName`, `nebenname` (Username mit Fallback auf den Namen), `kontaktangaben`.
+- `KontaktkanalIcons`, `KontaktkanalAuswahl`, `KontaktSpeichernButton` (`KontaktkanalIcons.tsx`), `ProfilbildAnzeige`,
+  `RollenAnzeige`.
+
+## Listen und Layout
+
+- `KartenOderTabelle` (`KartenOderTabelle.tsx`): Karten unter `sm`, Tabelle (in `Table.ScrollContainer` mit `minWidth`) ab
+  `sm`; die Seite liefert `karte`, `kopf`, `zeile`. Ohne `minWidth` ohne Scroll-Container (Finanzen-Arbeitsseiten).
+  Handgeschrieben, weil nicht passend: Journal, Kontenplan, Bargeld. `KlickKarte`: ganze Karte als Link (`to`).
+- `FeldZeile` (`FeldZeile.tsx`): Felder einer Zeile gleich hoch, unten ausgerichtet, Platz für Fehlertexte (`platz`).
+- `ZurueckLink` (`ZurueckLink.tsx`): Zurück-Link am Seitenanfang; Rücksprung-Ziele über `ruecksprung.ts`.
+- `AktionsMenue` (`AktionsMenue.tsx`): „…“-Menü; Einträge vom Typ `Aktion` (`text`, `icon`, `onClick`, `color`,
+  `disabled`, `sichtbar`, `primaer`, `trenner`), rendert nichts ohne Einträge.
+- `PullToRefresh` (nur in `AppLayout`), `WischZumGelesen` (Wischgeste „gelesen“).
+
+## Dialoge und Hinweise
+
+- `BestaetigenDialog` (`BestaetigenDialog.tsx`): Bestätigung vor destruktiven Aktionen, zeigt den API-Fehlertext;
+  `titel`, `bestaetigenText`, `color`, `gesperrt`, `groesse`, `onBestaetigt` (async). Kein `window.confirm`.
+- `LoeschenDialog` (`LoeschenDialog.tsx`): Löschen mit Angebot „stattdessen archivieren“ bei 409.
+- `InfoHinweis` / `FeldLabel` (`InfoHinweis.tsx`): Hilfetext per Info-Icon an einem Feld bzw. Label mit Hilfe.
+- Fehlertexte: `fehlerText(e, standard)` und `fehlerAnzeigen(e)` aus `warenApi.ts`; Feldfehler aus zod über
+  `zodFeldFehler(...ergebnisse)` (`zodFehler.ts`, erste Meldung je Feld für `error={fehler.feld}`).
+- Fokus im Modal: `data-autofocus` am ersten Feld.
+
+## Sortieren
+
+- `sortierung.tsx`: `useSortierung`, `SortierKopf` (Tabellenkopf), `SortierAuswahl` (Auswahl am Handy), `sortiere`.
+- `SortierbareListe` (`SortierbareListe.tsx`): Drag-and-drop-Liste mit `Griff`, `umsortieren`.
+- `feldReihenfolge.ts`: Reihenfolge von Zeilen/Spalten.
+
+## Entwürfe und Netz
+
+- `entwurfSpeicher.ts`: lokaler Entwurf (`lokalSpeichern`, `lokalLesen`, `lokalLoeschen`, `lokalIstNeuer`).
+- `fetchWiederholen.ts`: `fetchMitWiederholung` (Wiederholung nach 400/1200 ms). Query-Keys siehe `querschnitt.md`.
+
+## Was es (noch) nicht gibt
+
+Kein eigener Baustein für Leerzustand, Seitenkopf, Lade- oder Fehleranzeige (Mantine `Loader` direkt), Datei-Upload
+(Mantine `FileInput`) oder einen Editor außerhalb des Protokolls (`ProtokollEditor.tsx`). Die Handy-Abfrage
+`useMediaQuery('(max-width: 48em)')` steht einzeln in den Dateien. Wer so etwas ein zweites Mal braucht, macht daraus
+einen Baustein und trägt ihn hier ein.
