@@ -19,9 +19,10 @@ Dialoge und Hinweise, Sortieren, Entwürfe und Netz, Was es (noch) nicht gibt
 
 - Eingaben und Buttons (`Button`, `TextInput`, `Textarea`, `Select`, `MultiSelect`, `NumberInput`, `Autocomplete`,
   `TagsInput`, `FileInput`, `PasswordInput`, `Checkbox`, `Chip`): `size: 'md'` (42px hoch, 16px Schrift, kein iOS-Zoom).
-- `Select`: `autoComplete: 'off'`, `inputMode: 'none'`, `openOnFocus: false`. Die Liste öffnet erst bei Klick oder
-  Eingabe; Enter springt per Tastatur zum nächsten Feld.
-- `MultiSelect`: `autoComplete: 'off'`. `openOnFocus: false` ist hier **nicht** Default und muss am Aufruf stehen.
+- `Select` und `MultiSelect`: `autoComplete: 'off'`, `openOnFocus: false`. Die Liste öffnet erst bei Klick oder Eingabe;
+  Enter springt per Tastatur zum nächsten Feld.
+- `Select` zusätzlich `inputMode: 'none'`: am Handy öffnet sich keine Tastatur. Bei durchsuchbaren Selects, in denen man
+  am Handy tippen soll, `inputMode="text"` am Aufruf setzen (z. B. `AusleiheKopfFelder.tsx`, `BuchungModal.tsx`).
 - 42px-Touch-Ziele für `CloseButton`, `InputClearButton` (aria-label „Leeren“), `Tabs`, `Switch`, Umschalter im
   `PasswordInput`; `Pill` hat das aria-label „Entfernen“.
 
@@ -30,10 +31,12 @@ Dialoge und Hinweise, Sortieren, Entwürfe und Netz, Was es (noch) nicht gibt
 - `ListenSelect` / `ListenMultiSelect` (`ListenSelect.tsx`): durchsuchbares Select bzw. MultiSelect, dessen Liste sich per
   Chevron oder zweitem Klick ins Feld wieder schließt. `ListenMultiSelect` hat `schliessenNachWahl` (Liste schließt nach
   jeder Wahl, damit „Fertig“ im Dialog am Handy erreichbar bleibt). Für die Auswahl mehrerer Personen im Dialog:
-  `ListenMultiSelect` mit `data-autofocus`, `openOnFocus={false}`, `schliessenNachWahl`
-  (Vorbild `protokoll/BausteinFormulare.tsx`).
+  `ListenMultiSelect` mit `data-autofocus` und `schliessenNachWahl` (Vorbild `protokoll/BausteinFormulare.tsx`,
+  `DienstEintragenModal.tsx`).
 - `useListeUmschalten` (`ListenSelect.tsx`): derselbe Mechanismus als Hook (`{ offen, schliessen, props }` zum Spreaden),
-  wenn Select/MultiSelect direkt gebraucht werden (z. B. `protokoll/SchichtEditor.tsx`).
+  wenn Select/MultiSelect direkt gebraucht werden (z. B. `PersonenKnopf.tsx`).
+- `PersonenKnopf` (`PersonenKnopf.tsx`): Icon-Knopf mit Anzahl, öffnet einen Dialog zum Eintragen der Personen eines
+  Dienstes (Mitglieder, Anwärter:innen, EMs); im Schicht-Editor des Protokolls und beim Anlegen eines Events.
 - `PfadSelect` (`PfadSelect.tsx`): Select für lange Pfad-Labels („Lager › Regal › Brett“), gewähltes Label umbrochen darunter.
 - Häufige Props am rohen `Select`: `searchable`, `allowDeselect={false}`, `nothingFoundMessage`, `selectFirstOptionOnChange`.
 
