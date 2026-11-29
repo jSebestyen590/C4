@@ -21,8 +21,8 @@ Dialoge und Hinweise, Sortieren, Entwürfe und Netz, Was es (noch) nicht gibt
   `TagsInput`, `FileInput`, `PasswordInput`, `Checkbox`, `Chip`): `size: 'md'` (42px hoch, 16px Schrift, kein iOS-Zoom).
 - `Select` und `MultiSelect`: `autoComplete: 'off'`, `openOnFocus: false`. Die Liste öffnet erst bei Klick oder Eingabe;
   Enter springt per Tastatur zum nächsten Feld.
-- `Select` zusätzlich `inputMode: 'none'`: am Handy öffnet sich keine Tastatur. Bei durchsuchbaren Selects, in denen man
-  am Handy tippen soll, `inputMode="text"` am Aufruf setzen (z. B. `AusleiheKopfFelder.tsx`, `BuchungModal.tsx`).
+- Kein `inputMode` an Selects: Nicht durchsuchbare sind `readOnly` und öffnen keine Tastatur, durchsuchbare sollen sie
+  am Handy öffnen.
 - 42px-Touch-Ziele für `CloseButton`, `InputClearButton` (aria-label „Leeren“), `Tabs`, `Switch`, Umschalter im
   `PasswordInput`; `Pill` hat das aria-label „Entfernen“.
 
