@@ -26,6 +26,7 @@ Jede Seite beginnt direkt unter dem Titel mit einem `## Überblick` (kurze Zusam
 | [datenbank.md](./datenbank.md)                   | Datenbank: Migrationen, Rollback mit Down-Dateien, Reset (nur dev)                                        |
 | [querschnitt.md](./querschnitt.md)               | Querschnitt: Auth-Modell, Rechteberechnung, Fehler-Mapping, DSQL-Wiederholung, PWA-Icons, Offline-Hinweis |
 | [e2e.md](./e2e.md)                               | E2E-Tests: Playwright-Setup, Layout-Smoke-Test über alle Routen, Routen und Ausnahmen pflegen             |
+| [statistik.md](./statistik.md)                   | Statistik: Projektgröße über die Zeit (`pnpm stats`)                                                      |
 | [refactoring.md](./refactoring.md)               | Review 11/2026: geprüft, erledigt, offen (vor jedem Refactoring lesen)                                    |
 
 ## Allgemein
