@@ -11,7 +11,10 @@ const lines = (list) => list.reduce((n, f) => n + read(f).split('\n').length, 0)
 const count = (list, re) => list.reduce((n, f) => n + (read(f).match(re)?.length ?? 0), 0);
 
 const ts = files.filter((f) => /\.tsx?$/.test(f));
-const isTest = (f) => /\.(test|spec)\.tsx?$/.test(f);
+const isE2e = (f) => f.startsWith('packages/e2e/');
+const isTest = (f) => /\.(test|spec)\.tsx?$/.test(f) && !isE2e(f);
+const e2e = ts.filter(isE2e);
+const testCase = /^\s*(it|test)(\.each|\.skip|\.only)?[(`]/gm;
 const code = (pkg) => lines(ts.filter((f) => f.startsWith(`packages/${pkg}/`) && !isTest(f)));
 const upMigrations = files.filter(
   (f) =>
@@ -24,7 +27,8 @@ const s = {
   web: code('web'),
   api: code('api'),
   shared: code('shared'),
-  tests: lines(ts.filter(isTest)),
+  unitTests: lines(ts.filter(isTest)),
+  e2eTests: lines(e2e),
   endpunkte: count(
     ts.filter((f) => f.startsWith('packages/api/src/routes/') && !isTest(f)),
     /\.(get|post|put|patch|delete)\(\s*['"`]\//g,
@@ -35,7 +39,8 @@ const s = {
   ),
   tabellen: count(upMigrations, /create table/gi) - count(upMigrations, /drop table/gi),
   migrationen: upMigrations.length,
-  testfaelle: count(ts.filter(isTest), /^\s*(it|test)(\.each|\.skip|\.only)?[(`]/gm),
+  unitFaelle: count(ts.filter(isTest), testCase),
+  e2eFaelle: count(e2e, testCase),
   doku: lines(files.filter((f) => f.startsWith('docs/') && f.endsWith('.md'))),
 };
 s.code = s.web + s.api + s.shared;
@@ -47,8 +52,10 @@ const spalten = [
   ['web', () => s.web],
   ['api', () => s.api],
   ['shared', () => s.shared],
-  ['Tests', () => s.tests],
-  ['Testfälle', () => s.testfaelle],
+  ['Unit-Tests', () => s.unitTests],
+  ['Unit-Testfälle', () => s.unitFaelle],
+  ['E2E-Tests', () => s.e2eTests],
+  ['E2E-Testfälle', () => s.e2eFaelle],
   ['API-Endpunkte', () => s.endpunkte],
   ['Seiten-Routen', () => s.seiten],
   ['Tabellen', () => s.tabellen],

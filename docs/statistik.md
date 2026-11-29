@@ -13,7 +13,10 @@ oder einmal im Monat. Skript: `scripts/stats.mjs`, zählt nur von git erfasste D
 ## Kennzahlen
 
 - **Code / web / api / shared**: Zeilen in `.ts`/`.tsx` ohne Tests (inkl. Leer- und Kommentarzeilen).
-- **Tests**: Zeilen in `*.test.ts(x)`/`*.spec.ts(x)`; **Testfälle**: Anzahl `it(`/`test(`.
+- **Unit-Tests**: Zeilen in `*.test.ts(x)`/`*.spec.ts(x)` außerhalb von `packages/e2e`; **Unit-Testfälle**: Anzahl
+  `it(`/`test(` darin.
+- **E2E-Tests**: alle Zeilen in `packages/e2e` (Specs samt Routenliste und Setup); **E2E-Testfälle**: Anzahl
+  `test(` im Quelltext. Der Smoke-Test erzeugt je Route einen Test, zur Laufzeit sind es also mehr.
 - **API-Endpunkte**: Routen-Definitionen in `packages/api/src/routes`.
 - **Seiten-Routen**: `<Route path=…>` im Web (ohne `*`).
 - **Tabellen**: `create table` minus `drop table` in den Up-Migrationen; **Migrationen**: Up-Dateien.
@@ -21,6 +24,6 @@ oder einmal im Monat. Skript: `scripts/stats.mjs`, zählt nur von git erfasste D
 
 ## Verlauf
 
-| Datum      | Commit  | Code   | web   | api   | shared | Tests | Testfälle | API-Endpunkte | Seiten-Routen | Tabellen | Migrationen | Doku-Zeilen |
-| ---------- | ------- | ------ | ----- | ----- | ------ | ----- | --------- | ------------- | ------------- | -------- | ----------- | ----------- |
-| 2026-11-29 | 4825853 | 131971 | 75828 | 39252 | 16891  | 47012 | 2464      | 332           | 98            | 126      | 279         | 7430        |
+| Datum      | Commit  | Code   | web   | api   | shared | Unit-Tests | Unit-Testfälle | E2E-Tests | E2E-Testfälle | API-Endpunkte | Seiten-Routen | Tabellen | Migrationen | Doku-Zeilen |
+| ---------- | ------- | ------ | ----- | ----- | ------ | ---------- | -------------- | --------- | ------------- | ------------- | ------------- | -------- | ----------- | ----------- |
+| 2026-11-29 | ec8b075 | 131971 | 75828 | 39252 | 16891  | 46904      | 2460           | 794       | 4             | 332           | 98            | 126      | 279         | 7460        |
