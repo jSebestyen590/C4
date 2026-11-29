@@ -147,7 +147,7 @@ Migrationen `0073`–`0076` (Schlüssel, Übergaben, Rechte), `0130` (`mitgliede
 | Seite                      | Zweck                                                                                                                                                                  |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/schluessel`              | Handy: Karten; ab `sm` Tabelle (Name, bei, seit, Beschreibung, Aktionen; ganze Zeile klickbar). „Deine Schlüssel“ oben, dann alle anderen; Verwaltung: Anlegen, Archiv |
-| `/schluessel/anfragen/:id` | Anfrage mit allen Antworten; Ersteller: Vorschlag annehmen, zurückziehen                                                                                               |
+| `/schluessel/anfragen/:id` | Anfrage mit allen Antworten; Ersteller: Vorschlag annehmen, zurückziehen. Die ganze Anfrage-Kachel führt hierher (Name darin nicht verlinkt)                           |
 | `/schluessel/:id`          | „Zurück zur Liste“, Halter, Aktionen, Verlauf der letzten 10 Übergaben; Verwaltung: Bearbeiten, Archivieren                                                            |
 
 Ein neuer Schlüssel ist zuerst bei niemandem; den ersten Halter trägt die Verwaltung über „Übergabe eintragen“ ein.
