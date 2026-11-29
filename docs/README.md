@@ -27,6 +27,7 @@ Jede Seite beginnt direkt unter dem Titel mit einem `## Überblick` (kurze Zusam
 | [querschnitt.md](./querschnitt.md)               | Querschnitt: Auth-Modell, Rechteberechnung, Fehler-Mapping, DSQL-Wiederholung, PWA-Icons, Offline-Hinweis |
 | [ui-bausteine.md](./ui-bausteine.md)             | UI-Bausteine: Auswahl-, Zahl- und Datumsfelder, Listen, Dialoge, Theme-Defaults (vor neuer UI lesen)      |
 | [e2e.md](./e2e.md)                               | E2E-Tests: Playwright-Setup, Layout-Smoke-Test über alle Routen, Routen und Ausnahmen pflegen             |
+| [statistik.md](./statistik.md)                   | Statistik: Projektgröße über die Zeit (`pnpm stats`)                                                      |
 | [refactoring.md](./refactoring.md)               | Review 11/2026: geprüft, erledigt, offen (vor jedem Refactoring lesen)                                    |
 
 ## Allgemein

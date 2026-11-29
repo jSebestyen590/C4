@@ -18,6 +18,8 @@ import {
   type EventKategorieDto,
   type SchichtArt,
 } from '@c4/shared';
+import { ListenSelect } from './ListenSelect';
+import { PersonenKnopf } from './PersonenKnopf';
 import { EVENT_ART_LABELS, SCHICHT_ART_LABELS } from './i18n';
 import { teilnahmeWerteAus, type TeilnahmeWerte } from './TeilnahmeFelder';
 import { ZahlFeld } from './ZahlFeld';
@@ -28,6 +30,8 @@ export interface BedarfForm {
   dienstformId: string | null;
   minimum: number;
   wunsch: number;
+  /** Subs of members to enter right after creating the event (new events only). */
+  personen?: string[];
 }
 
 export interface SchichtBasis {
@@ -39,6 +43,8 @@ export interface SchichtBasis {
   /** Aufbau/Putzen: head count of the Schicht itself. */
   minimum: number | '';
   wunsch: number | '';
+  /** Aufbau/Putzen: subs of members to enter right after creating the event (new events only). */
+  personen?: string[];
 }
 
 /** Field errors of one Schicht, keyed by the path inside the Schicht (`bedarfe.0.minimum`, `wunsch`, ...). */
@@ -148,8 +154,11 @@ export function BedarfeEditor({
   onChange,
   dienstformen,
   fehler = {},
+  personenWaehlen = false,
 }: Readonly<{
   bedarfe: BedarfForm[];
+  /** Offers to enter persons per Bedarf (new events only). */
+  personenWaehlen?: boolean;
   onChange: (b: BedarfForm[]) => void;
   fehler?: SchichtFehler;
   /** All Dienstformen; archived ones are only offered where they are already chosen. */
@@ -183,15 +192,25 @@ export function BedarfeEditor({
       {bedarfe.map((b, i) => (
         <Paper key={b.dienstformId ?? `leer-${i}`} withBorder p="xs" radius="md">
           <Stack gap="xs">
-            <Select
-              label="Dienstform"
-              placeholder="Dienstform wählen"
-              data={optionen(b.dienstformId)}
-              value={b.dienstformId}
-              allowDeselect={false}
-              error={fehler[`bedarfe.${i}.dienstformId`]}
-              onChange={(v) => aendern(i, { dienstformId: v })}
-            />
+            <Group gap="xs" align="flex-end" wrap="nowrap">
+              <Select
+                label="Dienstform"
+                placeholder="Dienstform wählen"
+                data={optionen(b.dienstformId)}
+                value={b.dienstformId}
+                allowDeselect={false}
+                error={fehler[`bedarfe.${i}.dienstformId`]}
+                onChange={(v) => aendern(i, { dienstformId: v })}
+                style={{ flex: 1, minWidth: 0 }}
+              />
+              {personenWaehlen && (
+                <PersonenKnopf
+                  titel={dienstformen.find((d) => d.id === b.dienstformId)?.name ?? 'Dienst'}
+                  personen={b.personen ?? []}
+                  onChange={(personen) => aendern(i, { personen })}
+                />
+              )}
+            </Group>
             <Group gap="xs" align="flex-end" wrap="nowrap">
               <ZahlFeld
                 label="Minimum"
@@ -249,18 +268,30 @@ function AnzahlEditor({
   wunsch,
   onChange,
   fehler,
+  personen,
 }: Readonly<{
   minimum: number | '';
   wunsch: number | '';
   onChange: (patch: { minimum?: number | ''; wunsch?: number | '' }) => void;
   fehler: SchichtFehler;
+  /** Persons to enter with a button; undefined = not offered. */
+  personen?: { titel: string; werte: string[]; onChange: (p: string[]) => void };
 }>) {
   const wert = (v: string | number): number | '' => (typeof v === 'number' ? v : '');
   return (
     <Stack gap="xs">
-      <Text size="sm" fw={500}>
-        Anzahl Personen
-      </Text>
+      <Group justify="space-between" wrap="nowrap" gap="xs">
+        <Text size="sm" fw={500}>
+          Anzahl Personen
+        </Text>
+        {personen && (
+          <PersonenKnopf
+            titel={personen.titel}
+            personen={personen.werte}
+            onChange={personen.onChange}
+          />
+        )}
+      </Group>
       <Group gap="xs" align="flex-end" wrap="nowrap">
         <ZahlFeld
           label="Minimum"
@@ -302,8 +333,11 @@ export function SchichtListeEditor<T extends SchichtBasis>({
   untertitel,
   dienstformen,
   fehler = {},
+  personenWaehlen = false,
 }: Readonly<{
   schichten: T[];
+  /** Offers to enter persons per Bedarf / Schicht (new events only, not Vorlagen). */
+  personenWaehlen?: boolean;
   onChange: (s: T[]) => void;
   neu: () => T;
   zeitFelder: (s: T, aendern: (patch: Partial<T>) => void, fehler: SchichtFehler) => ReactNode;
@@ -395,6 +429,7 @@ export function SchichtListeEditor<T extends SchichtBasis>({
                 bedarfe={s.bedarfe}
                 dienstformen={dienstformen}
                 fehler={fehler[i]}
+                personenWaehlen={personenWaehlen}
                 onChange={(bedarfe) => aendern(i, { bedarfe } as Partial<T>)}
               />
             ) : (
@@ -402,6 +437,15 @@ export function SchichtListeEditor<T extends SchichtBasis>({
                 minimum={s.minimum}
                 wunsch={s.wunsch}
                 fehler={fehler[i] ?? {}}
+                personen={
+                  personenWaehlen
+                    ? {
+                        titel: SCHICHT_ART_LABELS[s.art],
+                        werte: s.personen ?? [],
+                        onChange: (p) => aendern(i, { personen: p } as Partial<T>),
+                      }
+                    : undefined
+                }
                 onChange={(patch) => aendern(i, patch as Partial<T>)}
               />
             )}
@@ -440,11 +484,13 @@ export function KopfFelder({
   return (
     <Stack>
       <Stack gap={4}>
-        <Select
+        <ListenSelect
           label="Kategorie"
           description="Die Kategorie legt fest, ob das Event Dienste oder Teilnahme hat."
           placeholder="Kategorie wählen"
           withAsterisk
+          searchable
+          nothingFoundMessage="Keine Kategorie gefunden"
           allowDeselect={false}
           data={kategorien
             .filter((k) => !k.archiviert || k.id === werte.kategorieId)
@@ -487,17 +533,21 @@ export function bedarfeZuEingabe(bedarfe: BedarfForm[]) {
     dienstformId: b.dienstformId ?? '',
     minimum: b.minimum,
     wunsch: b.wunsch,
+    ...(b.personen?.length && { personen: b.personen }),
   }));
 }
 
 /** The API shape of a Schicht's Bedarf: per art either `bedarfe` or the head count. */
-export function bedarfFelder(s: Pick<SchichtBasis, 'art' | 'bedarfe' | 'minimum' | 'wunsch'>) {
+export function bedarfFelder(
+  s: Pick<SchichtBasis, 'art' | 'bedarfe' | 'minimum' | 'wunsch' | 'personen'>,
+) {
   return s.art === 'betrieb'
     ? { art: s.art, bedarfe: bedarfeZuEingabe(s.bedarfe) }
     : {
         art: s.art,
         minimum: s.minimum === '' ? undefined : s.minimum,
         wunsch: s.wunsch === '' ? undefined : s.wunsch,
+        ...(s.personen?.length && { personen: s.personen }),
       };
 }
 
