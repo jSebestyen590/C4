@@ -4,6 +4,8 @@ import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import {
   dienstEintragenSchema,
+  type DienstEintragen,
+  type EventEingabe,
   verfuegbarkeitSchema,
   permissionsFor,
   dienstformEingabeSchema,
@@ -73,6 +75,101 @@ export const kalenderRoutes = (ctx: RoutenKontext) => {
     akteurMitName,
     mitgliedMussExistieren,
   } = ctx;
+
+  /**
+   * Enters a Dienst: oneself, another member (they get a notice) or an Externe. Everybody with
+   * `kalender:lesen` may enter any member that has a profile row.
+   */
+  const dienstDurchEintragen = async (
+    schichtId: string,
+    daten: DienstEintragen,
+    sub: string,
+  ): Promise<{ id: string; absageAufgehoben: boolean }> => {
+    if (daten.mitgliedSub !== undefined && daten.mitgliedSub !== sub) {
+      await mitgliedMussExistieren(daten.mitgliedSub);
+    }
+    await eigenesProfilMussExistieren(sub);
+    const { id, absageAufgehoben } = gefunden(
+      await deps.kalender.dienstEintragen(schichtId, daten, sub).catch(kalenderFehler),
+      'Schicht nicht gefunden',
+    );
+    if (daten.mitgliedSub !== undefined && daten.mitgliedSub !== sub) {
+      await bestEffort(async () => {
+        const dienst = await deps.kalender.dienstHolen(id);
+        if (dienst) {
+          await meldeDienstDurchAndere(
+            deps.benachrichtigungen,
+            dienst,
+            true,
+            await akteurMitName(sub),
+          );
+        }
+      });
+    }
+    return { id, absageAufgehoben };
+  };
+
+  /**
+   * Enters the persons chosen in the form into the just created event (per Bedarf / Schicht). A
+   * failure of one person does not undo the event: returns a German hint for those not entered.
+   */
+  const personenEintragen = async (
+    eventId: string,
+    daten: EventEingabe,
+    sub: string,
+  ): Promise<string | undefined> => {
+    type Wunsch = { s: EventEingabe['schichten'][number]; dienstformId?: string; sub: string };
+    const gewuenscht = daten.schichten.flatMap((s): Wunsch[] =>
+      s.art === 'betrieb'
+        ? s.bedarfe.flatMap((b) =>
+            [...new Set(b.personen ?? [])].map((p) => ({
+              s,
+              dienstformId: b.dienstformId,
+              sub: p,
+            })),
+          )
+        : [...new Set(s.personen ?? [])].map((p) => ({
+            s,
+            sub: p,
+          })),
+    );
+    if (gewuenscht.length === 0) return undefined;
+    const event = await deps.kalender.event(eventId);
+    const frei = [...(event?.schichten ?? [])];
+    // The created Schicht of an input Schicht: same art and times (equal ones are taken in order).
+    const gefundene = new Map<unknown, string>();
+    for (const s of daten.schichten) {
+      const i = frei.findIndex(
+        (f) =>
+          f.art === s.art &&
+          Date.parse(f.beginn) === Date.parse(s.beginn) &&
+          Date.parse(f.ende) === Date.parse(s.ende),
+      );
+      if (i >= 0) gefundene.set(s, frei.splice(i, 1)[0]!.id);
+    }
+    let fehlgeschlagen = 0;
+    for (const w of gewuenscht) {
+      const schichtId = gefundene.get(w.s);
+      try {
+        if (!schichtId) throw new Error('Schicht fehlt');
+        await dienstDurchEintragen(
+          schichtId,
+          {
+            kommentar: null,
+            mitgliedSub: w.sub,
+            ...(w.dienstformId !== undefined && { dienstformId: w.dienstformId }),
+          },
+          sub,
+        );
+      } catch {
+        fehlgeschlagen += 1;
+      }
+    }
+    if (fehlgeschlagen === 0) return undefined;
+    return fehlgeschlagen === 1
+      ? 'Das Event ist angelegt, aber eine Person konnte nicht eingetragen werden. Trage sie auf der Event-Seite nach.'
+      : `Das Event ist angelegt, aber ${fehlgeschlagen} Personen konnten nicht eingetragen werden. Trage sie auf der Event-Seite nach.`;
+  };
 
   /** Creates the due events of a just saved series in the request; never fails the save. */
   const serieSofort = async (id: string): Promise<number> => {
@@ -296,7 +393,15 @@ export const kalenderRoutes = (ctx: RoutenKontext) => {
           const bilderHinweis = daten.bilderOrdner
             ? await bilderOrdnerAbgleichen(id, true)
             : undefined;
-          return c.json({ id, ...(bilderHinweis && { bilderHinweis }) }, 201);
+          const dienstHinweis = await personenEintragen(id, daten, c.get('user').sub);
+          return c.json(
+            {
+              id,
+              ...(bilderHinweis && { bilderHinweis }),
+              ...(dienstHinweis && { dienstHinweis }),
+            },
+            201,
+          );
         },
       )
       .put(
@@ -453,30 +558,11 @@ export const kalenderRoutes = (ctx: RoutenKontext) => {
         async (c) => {
           const daten = c.req.valid('json');
           const sub = c.get('user').sub;
-          // Everybody with `kalender:lesen` may enter any member that has a profile row.
-          if (daten.mitgliedSub !== undefined && daten.mitgliedSub !== sub) {
-            await mitgliedMussExistieren(daten.mitgliedSub);
-          }
-          await eigenesProfilMussExistieren(sub);
-          const { id, absageAufgehoben } = gefunden(
-            await deps.kalender
-              .dienstEintragen(c.req.param('id'), daten, sub)
-              .catch(kalenderFehler),
-            'Schicht nicht gefunden',
+          const { id, absageAufgehoben } = await dienstDurchEintragen(
+            c.req.param('id'),
+            daten,
+            sub,
           );
-          if (daten.mitgliedSub !== undefined && daten.mitgliedSub !== sub) {
-            await bestEffort(async () => {
-              const dienst = await deps.kalender.dienstHolen(id);
-              if (dienst) {
-                await meldeDienstDurchAndere(
-                  deps.benachrichtigungen,
-                  dienst,
-                  true,
-                  await akteurMitName(sub),
-                );
-              }
-            });
-          }
           return c.json({ id, absageAufgehoben }, 201);
         },
       )

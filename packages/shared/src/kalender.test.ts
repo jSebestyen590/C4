@@ -482,6 +482,24 @@ describe('schemas', () => {
     expect(schichtEingabeSchema.safeParse({ ...aufbau, minimum: 3 }).success).toBe(false);
     expect(schichtEingabeSchema.safeParse({ ...aufbau, wunsch: undefined }).success).toBe(false);
   });
+  it('accepts optional persons per Bedarf (Betrieb) and per Schicht (Aufbau/Putzen)', () => {
+    const aufbau = { art: 'aufbau', beginn: basis.beginn, ende: basis.ende, minimum: 0, wunsch: 2 };
+    expect(schichtEingabeSchema.parse({ ...aufbau, personen: ['a', 'b'] })).toMatchObject({
+      personen: ['a', 'b'],
+    });
+    expect(schichtEingabeSchema.safeParse({ ...aufbau, personen: [''] }).success).toBe(false);
+    expect(
+      schichtEingabeSchema.safeParse({
+        ...aufbau,
+        personen: Array.from({ length: 51 }, (_, i) => `p${i}`),
+      }).success,
+    ).toBe(false);
+    const betrieb = schichtEingabeSchema.parse({
+      ...basis,
+      bedarfe: [{ dienstformId: 'bar', minimum: 1, wunsch: 2, personen: ['a'] }],
+    });
+    expect(betrieb).toMatchObject({ bedarfe: [{ personen: ['a'] }] });
+  });
   it('allows an empty or missing title and falls back to the Kategorie name', () => {
     const event = {
       kategorieId: 'k1',
