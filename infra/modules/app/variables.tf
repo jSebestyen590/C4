@@ -31,6 +31,12 @@ variable "allow_localhost_callback" {
   description = "Allow http://localhost:5173-5182 as OAuth callback and CORS origin (dev only)."
 }
 
+variable "username_case_sensitive" {
+  type        = bool
+  default     = true
+  description = "Whether Cognito sign-in (username, email) is case sensitive. Changing it replaces the user pool."
+}
+
 variable "deletion_protection" {
   type    = bool
   default = false

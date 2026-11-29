@@ -50,6 +50,7 @@ module "app" {
   lambda_source_dir                = "${path.root}/../../../packages/api/dist/lambda"
   allow_localhost_callback         = false
   deletion_protection              = true
+  username_case_sensitive          = false
   budget_email                     = "aws@c4-leipzig.de"
 }
 
