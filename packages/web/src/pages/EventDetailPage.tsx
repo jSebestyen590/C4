@@ -40,7 +40,6 @@ import { useApi } from '../api';
 import { AktionsMenue } from '../AktionsMenue';
 import { useAuth } from '../auth';
 import { BestaetigenDialog } from '../BestaetigenDialog';
-import { tastaturVorbereiten } from '../tastatur';
 import { DienstEintragenModal, type EintragModus } from '../DienstEintragenModal';
 import {
   AmpelBadge,
@@ -404,10 +403,7 @@ export function EventDetailPage() {
                   variant="default"
                   leftSection={<IconUsersPlus size={18} />}
                   disabled={gesperrt}
-                  onClick={() => {
-                    tastaturVorbereiten();
-                    setDialog({ art: 'eintragen', schicht: s, modus: 'extern' });
-                  }}
+                  onClick={() => setDialog({ art: 'eintragen', schicht: s, modus: 'extern' })}
                 >
                   Externe eintragen
                 </Button>
@@ -415,10 +411,7 @@ export function EventDetailPage() {
                   variant="default"
                   leftSection={<IconUserPlus size={18} />}
                   disabled={gesperrt}
-                  onClick={() => {
-                    tastaturVorbereiten();
-                    setDialog({ art: 'eintragen', schicht: s, modus: 'mitglied' });
-                  }}
+                  onClick={() => setDialog({ art: 'eintragen', schicht: s, modus: 'mitglied' })}
                 >
                   Mitglied eintragen
                 </Button>

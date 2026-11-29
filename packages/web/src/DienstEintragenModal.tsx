@@ -206,7 +206,8 @@ export function DienstEintragenModal({
             placeholder={mitgliedSubs.length === 0 ? 'Mitglieder wählen' : undefined}
             searchable
             data-autofocus
-            // The list opens on focus and closes after a choice.
+            // Opens on a click or when typing, not on focus; closes after a choice.
+            openOnFocus={false}
             schliessenNachWahl
             data={mitgliedOptionen(
               (mitglieder.data ?? []).filter((m) => !bereitsEingetragen.has(m.sub)),
@@ -265,7 +266,8 @@ export function DienstEintragenModal({
                 placeholder={externIds.length === 0 ? 'Personen wählen' : undefined}
                 searchable
                 data-autofocus
-                // The list opens on focus and closes after a choice.
+                // Opens on a click or when typing, not on focus; closes after a choice.
+                openOnFocus={false}
                 schliessenNachWahl
                 data={(externe.data ?? [])
                   .filter((e) => !bereitsExtern.has(e.id))
