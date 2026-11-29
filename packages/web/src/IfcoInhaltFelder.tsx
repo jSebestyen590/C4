@@ -186,7 +186,6 @@ export function IfcoInhaltFelder({
                   aria-label={`Gegenstand ${i + 1}`}
                   placeholder="Gegenstand wählen"
                   searchable
-                  inputMode="text"
                   nothingFoundMessage="Kein Gegenstand gefunden"
                   style={{ flex: 1 }}
                   data={optionen(z.gegenstandId)}

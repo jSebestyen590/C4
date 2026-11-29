@@ -111,7 +111,6 @@ export function WareFelder({
         label="Warengruppe"
         placeholder="Warengruppe wählen"
         searchable
-        inputMode="text"
         nothingFoundMessage="Keine Warengruppe gefunden"
         data={gruppenDaten}
         value={werte.warengruppeId}

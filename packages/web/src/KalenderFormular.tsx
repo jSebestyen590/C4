@@ -490,8 +490,6 @@ export function KopfFelder({
           placeholder="Kategorie wählen"
           withAsterisk
           searchable
-          // Typing narrows the list, so the phone keyboard must open (theme default is 'none').
-          inputMode="text"
           nothingFoundMessage="Keine Kategorie gefunden"
           allowDeselect={false}
           data={kategorien

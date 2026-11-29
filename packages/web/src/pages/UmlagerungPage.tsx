@@ -139,7 +139,6 @@ export function UmlagerungPage() {
                 label="Nach"
                 placeholder="Zielplatz wählen"
                 searchable
-                inputMode="text"
                 nothingFoundMessage="Kein Platz gefunden"
                 data={zielDaten.filter((z) => z.value !== a.lagerortId)}
                 value={ziele[a.lagerortId] ?? null}

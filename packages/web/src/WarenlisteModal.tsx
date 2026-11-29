@@ -132,7 +132,6 @@ function WarenlisteInhalt({
         label="Ware hinzufügen"
         placeholder="Name oder Alias suchen"
         searchable
-        inputMode="text"
         nothingFoundMessage="Keine Ware gefunden"
         data={auswahl}
         value={null}
