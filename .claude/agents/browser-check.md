@@ -16,3 +16,15 @@ You check the routes named in your prompt in the built-in browser and report a s
 - Pure layout checks (horizontal scroll, touch targets, input font size, console errors) are covered by the Playwright smoke test (`pnpm e2e`, run by `tester`). Use this agent only for visual judgements and new flows without a spec.
 
 Report per route: OK or the problem (what, where, at which width), plus console errors.
+
+When you walked a flow (several steps, data changed), add a `Prüfablauf` per flow in German so it can later be turned into a Playwright spec without opening the browser. Name elements by role and visible name/label exactly as on the page, never by CSS selector or coordinates:
+
+```
+### <Name des Ablaufs>
+Route: /kassen/neu · Breite: Telefon · Spec: ja|nein (ja = ändert Daten, mehrere Schritte oder teuer bei Fehler)
+Vorbedingung: <nötige Daten, z. B. ein Event mit Kasse>
+1. Klick Button "Kasse anlegen"
+2. Feld "Name" = "E2E Kasse"
+3. Klick Button "Speichern"
+Erwartet: Meldung "Kasse angelegt"; Liste enthält "E2E Kasse"
+```

@@ -7,7 +7,7 @@ Das Paket `packages/e2e` (`@c4/e2e`) prüft die App automatisiert im Browser (Pl
 wird vom `tester`-Agenten ausgeführt. Bisher gibt es einen **Layout-Smoke-Test über alle Routen**; fachliche Flows
 folgen später. Die Tests laufen **nicht in CI**.
 
-Abschnitte: Einrichtung, Aufruf, Projekte und Prüfungen, Routen pflegen, Ausnahmen, Testdaten, Grenzen.
+Abschnitte: Einrichtung, Aufruf, Projekte und Prüfungen, Routen pflegen, Ausnahmen, Flow-Specs, Testdaten, Grenzen.
 
 ## Einrichtung
 
@@ -64,9 +64,24 @@ Eintrag braucht eine Begründung; bei offenen Mängeln verweist sie auf `docs/re
 meldet einen 409-Console-Fehler, weil Phone- und Desktop-Projekt denselben Entwurf öffnen und der zweite Tab die
 Bearbeitungssperre nicht bekommt (erwartet).
 
+## Flow-Specs
+
+Fachliche Abläufe werden erst zur Spec, wenn das Feature stabil ist (letzte Feedback-Runde). Bis dahin stehen sie als
+`Prüfablauf` (Text vom `browser-check`) unter `## Prüfabläufe` im Plan des Features; Ablauf siehe `CLAUDE.md`
+("E2E tests"). Regeln für die Specs:
+
+- Eine Datei je Feature (`<feature>.spec.ts`), ein `test` je Prüfablauf, Testname = Name des Ablaufs.
+- Elemente nur über `getByRole`/`getByLabel`/`getByText` mit dem sichtbaren deutschen Namen, keine CSS-Selektoren.
+- Keine festen Wartezeiten (`waitForTimeout`), sondern `expect(...).toBeVisible()` u. ä.
+- Wiederkehrende Bedienung (z. B. `ZahlFeld`, Mitglied wählen, Bestätigungsdialog) als Helfer in `packages/e2e/helfer/`;
+  vor einer neuen Spec dort nachsehen, neue Helfer dort ablegen.
+- Vorbedingungen möglichst per API anlegen statt über die Oberfläche (schneller, weniger anfällig).
+- Fehler aus der Playwright-Ausgabe und `test-results/**/error-context.md` (Seitenbaum zum Fehlerzeitpunkt) beheben,
+  nicht im Browser-Pane.
+
 ## Testdaten
 
-Der Smoke-Test legt nichts an. Spätere Flow-Specs legen Daten mit Präfix `E2E` an. Bis zum ersten Prod-Release darf der
+Der Smoke-Test legt nichts an. Flow-Specs legen Daten mit Präfix `E2E` an. Bis zum ersten Prod-Release darf der
 dev-Bestand gelöscht werden.
 
 ## Grenzen
