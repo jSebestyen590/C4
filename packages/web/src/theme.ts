@@ -74,7 +74,11 @@ export const theme = createTheme({
     }),
     Autocomplete: Autocomplete.extend({ defaultProps: { size: 'md' } }),
     NumberInput: NumberInput.extend({ defaultProps: { size: 'md' } }),
-    MultiSelect: MultiSelect.extend({ defaultProps: { size: 'md', autoComplete: 'off' } }),
+    // Like Select: no opening on focus (a dialog's autofocus would cover its buttons with the list);
+    // a click, the chevron or typing opens it.
+    MultiSelect: MultiSelect.extend({
+      defaultProps: { size: 'md', autoComplete: 'off', openOnFocus: false },
+    }),
     TagsInput: TagsInput.extend({ defaultProps: { size: 'md' } }),
     Checkbox: Checkbox.extend({ defaultProps: { size: 'md' } }),
     Chip: Chip.extend({ defaultProps: { size: 'md' } }),
