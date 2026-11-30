@@ -45,7 +45,6 @@ export function AusleiheKopfFelder({
         placeholder="Mitglied suchen"
         searchable
         allowDeselect={false}
-        inputMode="text"
         nothingFoundMessage="Kein Mitglied gefunden"
         data={optionen}
         value={kopf.organisiertVon || null}

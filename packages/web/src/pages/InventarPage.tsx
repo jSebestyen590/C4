@@ -724,7 +724,6 @@ export function InventarPage() {
                 aria-label="Kategorie"
                 searchable
                 clearable
-                inputMode="text"
                 nothingFoundMessage="Keine Kategorie gefunden"
                 data={kategorienDaten}
                 value={kategorie}

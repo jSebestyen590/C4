@@ -61,7 +61,6 @@ export function PersonenKnopf({
               placeholder={personen.length === 0 ? 'Person suchen' : undefined}
               searchable
               data-autofocus
-              openOnFocus={false}
               {...listeUmschalten.props}
               data={optionen}
               value={[...personen]}

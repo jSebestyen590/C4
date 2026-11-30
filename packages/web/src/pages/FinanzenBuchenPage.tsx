@@ -280,7 +280,6 @@ export function FinanzenBuchenPage() {
                   description="Hier geht der Betrag ab (Abgang)."
                   placeholder="Konto suchen"
                   searchable
-                  inputMode="text"
                   data={optionen}
                   value={von}
                   onChange={setVon}
@@ -295,7 +294,6 @@ export function FinanzenBuchenPage() {
                   description="Hier kommt der Betrag an (Zugang)."
                   placeholder="Konto suchen"
                   searchable
-                  inputMode="text"
                   data={optionen}
                   value={nach}
                   onChange={setNach}

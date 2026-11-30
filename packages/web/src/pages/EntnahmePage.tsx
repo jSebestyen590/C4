@@ -151,7 +151,6 @@ export function EntnahmePage() {
                     aria-label={`Nachfüllen für ${a.pfad} aus`}
                     placeholder="Platz wählen"
                     searchable
-                    inputMode="text"
                     nothingFoundMessage="Kein Platz gefunden"
                     data={quellen.filter((q) => q.value !== a.lagerortId)}
                     value={n.quelle}

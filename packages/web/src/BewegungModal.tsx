@@ -155,7 +155,6 @@ export function BewegungModal({
               placeholder="Ohne Platz"
               searchable
               clearable
-              inputMode="text"
               nothingFoundMessage="Nichts gefunden"
               data={zielOptionen(lagerorte, ifcos, new Set(), new Set())}
               value={nach}

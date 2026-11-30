@@ -115,7 +115,6 @@ export function IfcoFormular({
             description="Auf einem IFCO-Lagerplatz ist ein Typ nötig."
             searchable
             clearable
-            inputMode="text"
             nothingFoundMessage="Kein IFCO-Typ gefunden"
             data={typOptionen}
             value={typId}
@@ -126,7 +125,6 @@ export function IfcoFormular({
             placeholder="Ohne Platz"
             searchable
             clearable
-            inputMode="text"
             nothingFoundMessage="Kein Lagerort gefunden"
             data={optionen}
             value={lagerortId}
