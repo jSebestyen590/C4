@@ -1,18 +1,7 @@
-import {
-  Alert,
-  Anchor,
-  Badge,
-  Button,
-  Group,
-  Modal,
-  Paper,
-  Select,
-  Stack,
-  Text,
-} from '@mantine/core';
+import { Alert, Badge, Button, Group, Modal, Paper, Select, Stack, Text } from '@mantine/core';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   anfrageAnlegenSchema,
   zeitfensterAnzeigen,
@@ -268,6 +257,7 @@ export function AnfrageKarte({
   mitLink?: boolean;
 }>) {
   const antworten = useAntworten(anfrage.id);
+  const navigate = useNavigate();
   const [dialog, setDialog] = useState<'zusage' | 'gegenvorschlag' | null>(null);
   const meine = anfrage.antworten.find(
     (a) => a.mitglied.art === 'mitglied' && a.mitglied.sub === eigeneSub,
@@ -284,11 +274,25 @@ export function AnfrageKarte({
   };
 
   return (
-    <Paper withBorder p="md">
+    <Paper
+      withBorder
+      p="md"
+      style={mitLink ? { cursor: 'pointer' } : undefined}
+      onClick={
+        mitLink
+          ? (e) => {
+              // Portal clicks (dialogs) bubble through the React tree: only react to clicks inside the card.
+              if (!e.currentTarget.contains(e.target as Node)) return;
+              if ((e.target as HTMLElement).closest('a, button, input, textarea, label')) return;
+              navigate(anfrageLink(anfrage.id));
+            }
+          : undefined
+      }
+    >
       <Stack gap="xs">
         <Group gap="xs" justify="space-between" wrap="nowrap" align="flex-start">
           <Text style={{ overflowWrap: 'anywhere' }}>
-            <HalterName halter={anfrage.ersteller} /> {anfrageSatz(anfrage)}
+            <HalterName halter={anfrage.ersteller} ohneLink={mitLink} /> {anfrageSatz(anfrage)}
           </Text>
           {badge && (
             <Badge color={badge.color} variant="light">
@@ -296,7 +300,24 @@ export function AnfrageKarte({
             </Badge>
           )}
         </Group>
-        <Text fw={600}>{zeitfensterAnzeigen(anfrage.zeitfenster)}</Text>
+        {mitLink ? (
+          <Text
+            component={Link}
+            to={anfrageLink(anfrage.id)}
+            fw={600}
+            style={{
+              color: 'inherit',
+              textDecoration: 'none',
+              display: 'flex',
+              alignItems: 'center',
+              minHeight: 42,
+            }}
+          >
+            {zeitfensterAnzeigen(anfrage.zeitfenster)}
+          </Text>
+        ) : (
+          <Text fw={600}>{zeitfensterAnzeigen(anfrage.zeitfenster)}</Text>
+        )}
         {anfrage.zeitfenster.notiz && (
           <Text size="sm" c="dimmed" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
             {anfrage.zeitfenster.notiz}
@@ -322,11 +343,6 @@ export function AnfrageKarte({
               Ablehnen
             </Button>
           </Group>
-        )}
-        {mitLink && (
-          <Anchor component={Link} to={anfrageLink(anfrage.id)} size="sm">
-            Details und Antworten
-          </Anchor>
         )}
       </Stack>
       {dialog && (

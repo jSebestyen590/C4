@@ -67,14 +67,20 @@ export const theme = createTheme({
     Textarea: Textarea.extend({ defaultProps: { size: 'md' } }),
     FileInput: FileInput.extend({ defaultProps: { size: 'md' } }),
     // Selects are not free text: stop iOS from offering AutoFill suggestions above the keyboard.
+    // No inputMode default: a non-searchable Select is readOnly and opens no keyboard anyway, a
+    // searchable one needs it for typing.
     // No opening on (keyboard) focus: Enter then moves to the next field instead of picking the
     // highlighted option; a click or typing still opens the dropdown.
     Select: Select.extend({
-      defaultProps: { size: 'md', autoComplete: 'off', inputMode: 'none', openOnFocus: false },
+      defaultProps: { size: 'md', autoComplete: 'off', openOnFocus: false },
     }),
     Autocomplete: Autocomplete.extend({ defaultProps: { size: 'md' } }),
     NumberInput: NumberInput.extend({ defaultProps: { size: 'md' } }),
-    MultiSelect: MultiSelect.extend({ defaultProps: { size: 'md', autoComplete: 'off' } }),
+    // Like Select: no opening on focus (a dialog's autofocus would cover its buttons with the list);
+    // a click, the chevron or typing opens it.
+    MultiSelect: MultiSelect.extend({
+      defaultProps: { size: 'md', autoComplete: 'off', openOnFocus: false },
+    }),
     TagsInput: TagsInput.extend({ defaultProps: { size: 'md' } }),
     Checkbox: Checkbox.extend({ defaultProps: { size: 'md' } }),
     Chip: Chip.extend({ defaultProps: { size: 'md' } }),

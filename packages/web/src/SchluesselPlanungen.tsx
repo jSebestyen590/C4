@@ -1,15 +1,4 @@
-import {
-  ActionIcon,
-  Alert,
-  Button,
-  Group,
-  Modal,
-  Paper,
-  Select,
-  Stack,
-  Text,
-  Title,
-} from '@mantine/core';
+import { ActionIcon, Alert, Button, Group, Modal, Paper, Stack, Text, Title } from '@mantine/core';
 import { IconArrowRight, IconPencil, IconPlus, IconTrash } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
@@ -20,8 +9,9 @@ import {
   type SchluesselDetailDto,
 } from '@c4/shared';
 import { useApi } from './api';
+import { MitgliedSelect } from './MitgliedSelect';
 import { BestaetigenDialog } from './BestaetigenDialog';
-import { mitgliedOptionen, useMitgliederListe } from './organisator';
+import { useMitgliederListe } from './organisator';
 import { HalterName, schluesselInvalidieren } from './schluesselDaten';
 import {
   leeresZeitfenster,
@@ -48,7 +38,7 @@ function PlanungModal({
   const [fehler, setFehler] = useState<string | null>(null);
   const [laeuft, setLaeuft] = useState(false);
   const halterSub = schluessel.halter?.art === 'mitglied' ? schluessel.halter.sub : undefined;
-  const optionen = mitgliedOptionen((mitglieder.data ?? []).filter((m) => m.sub !== halterSub));
+  const kandidaten = (mitglieder.data ?? []).filter((m) => m.sub !== halterSub);
 
   const onSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -76,16 +66,7 @@ function PlanungModal({
     <Modal opened onClose={onClose} title={planung ? 'Übergabe ändern' : 'Übergabe planen'}>
       <form onSubmit={(e) => void onSubmit(e)}>
         <Stack>
-          <Select
-            size="md"
-            label="An"
-            placeholder="Mitglied wählen"
-            searchable
-            data={optionen}
-            value={anSub}
-            onChange={setAnSub}
-            nothingFoundMessage="Kein Mitglied gefunden"
-          />
+          <MitgliedSelect label="An" mitglieder={kandidaten} value={anSub} onChange={setAnSub} />
           <ZeitfensterFelder werte={zeit} onChange={setZeit} />
           {fehler && <Alert color="red">{fehler}</Alert>}
           <Group grow preventGrowOverflow={false}>

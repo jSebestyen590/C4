@@ -20,7 +20,8 @@
     "db:reset": "pnpm --filter @c4/api reset",
     "db:rollback": "pnpm --filter @c4/api rollback",
     "e2e": "pnpm --filter @c4/e2e e2e",
-    "db:seed": "pnpm --filter @c4/api seed"
+    "db:seed": "pnpm --filter @c4/api seed",
+    "stats": "node scripts/stats.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

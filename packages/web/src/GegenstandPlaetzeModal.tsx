@@ -191,7 +191,6 @@ export function GegenstandPlaetzeModal({
               placeholder="Kein Platz"
               searchable
               clearable
-              inputMode="text"
               nothingFoundMessage="Nichts gefunden"
               data={zielOptionen(lagerorte, ifcos, behalten, new Set())}
               value={zeilen[0]?.ziel ?? null}
@@ -216,7 +215,6 @@ export function GegenstandPlaetzeModal({
                 label={`Platz ${i + 1}`}
                 placeholder="Lagerort oder IFCO wählen"
                 searchable
-                inputMode="text"
                 nothingFoundMessage="Nichts gefunden"
                 data={zielOptionen(
                   lagerorte,

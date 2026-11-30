@@ -78,7 +78,14 @@ export const istHalter = (h: HalterDto, sub: string | undefined) =>
   !!sub && h?.art === 'mitglied' && h.sub === sub;
 
 /** A holder: members bold in their status color and linked, persons without the app as plain text. */
-export function HalterName({ halter }: Readonly<{ halter: HalterDto }>) {
+export function HalterName({
+  halter,
+  ohneLink = false,
+}: Readonly<{
+  halter: HalterDto;
+  /** Render a member without the profile link. */
+  ohneLink?: boolean;
+}>) {
   if (halter === null) return <Text span>niemandem</Text>;
   if (halter.art === 'person') {
     return (
@@ -89,6 +96,9 @@ export function HalterName({ halter }: Readonly<{ halter: HalterDto }>) {
         </Text>
       </Text>
     );
+  }
+  if (ohneLink) {
+    return <StatusName status={halter.status}>{mitgliedName(halter)}</StatusName>;
   }
   return (
     <Anchor

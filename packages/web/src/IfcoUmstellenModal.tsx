@@ -54,7 +54,6 @@ export function IfcoUmstellenModal({
           placeholder="Ohne Platz"
           searchable
           clearable
-          inputMode="text"
           nothingFoundMessage="Kein Lagerort gefunden"
           data={optionen}
           value={lagerortId}

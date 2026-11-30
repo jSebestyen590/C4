@@ -387,6 +387,7 @@ function Formular({
       };
       let id = eventId;
       let bilderHinweis: string | undefined;
+      let dienstHinweis: string | undefined;
       if (eventId) {
         const res = await api.kalender.events[':id'].$put({ param: { id: eventId }, json });
         if (res.status === 409) {
@@ -406,14 +407,20 @@ function Formular({
       } else {
         const res = await api.kalender.events.$post({ json });
         await pruefen(res);
-        const body = (await res.json()) as { id: string; bilderHinweis?: string };
+        const body = (await res.json()) as {
+          id: string;
+          bilderHinweis?: string;
+          dienstHinweis?: string;
+        };
         id = body.id;
         bilderHinweis = body.bilderHinweis;
+        dienstHinweis = body.dienstHinweis;
       }
       await kalenderInvalidieren(qc);
       setEntfernung(null);
       notifications.show({ color: 'green', message: 'Das Event wurde gespeichert.' });
       if (bilderHinweis) notifications.show({ color: 'yellow', message: bilderHinweis });
+      if (dienstHinweis) notifications.show({ color: 'yellow', message: dienstHinweis });
       void navigate(`/kalender/events/${id}`, { replace: true });
     } catch (e) {
       setEntfernung(null);
@@ -470,6 +477,7 @@ function Formular({
           onChange={(schichten) => setWerte({ ...werte, schichten })}
           dienstformen={dienstformen}
           fehler={schichtFehler}
+          personenWaehlen={!eventId}
           neu={() => ({
             key: neuerKey(),
             ...neueSchichtWerte(),

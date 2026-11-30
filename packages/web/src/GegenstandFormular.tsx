@@ -219,7 +219,6 @@ export function GegenstandFormular({
               label="Kategorie"
               placeholder="Kategorie wählen"
               searchable
-              inputMode="text"
               nothingFoundMessage="Keine Kategorie gefunden"
               data={optionen}
               value={kategorieId}
@@ -285,7 +284,6 @@ export function GegenstandFormular({
               placeholder="Lagerort oder IFCO wählen"
               searchable
               clearable
-              inputMode="text"
               nothingFoundMessage="Nichts gefunden"
               data={platzOptionen}
               value={ziel}
@@ -364,7 +362,6 @@ export function GegenstandFormular({
                           }
                           searchable
                           clearable
-                          inputMode="text"
                           nothingFoundMessage="Nichts gefunden"
                           data={platzOptionen}
                           value={t.ziel}

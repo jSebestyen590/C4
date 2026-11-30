@@ -12,6 +12,9 @@ die Abschnitte, die du brauchst (`grep -n '^## '` liefert die Zeilen), nicht die
 ein Feature anlegst oder änderst, aktualisiere dessen Seite im selben Change. Für neue Feature-Bereiche
 legst du eine neue Seite samt Zeile in `docs/README.md` an. Halte sie kurz und sachlich.
 
+Vor neuer oder geänderter UI liest du `docs/ui-bausteine.md` und prüfst, ob es den Baustein oder das Verhalten schon gibt,
+auch in einem anderen Feature. Neue oder allgemein nutzbar gemachte Bausteine trägst du dort im selben Change ein.
+
 Vor einem Review oder Refactoring liest du `docs/refactoring.md`: Dort steht, was bereits geprüft und
 behoben ist und was offen bleibt. Erledigte Punkte trägst du dort aus.
 
@@ -111,10 +114,21 @@ See `docs/e2e.md`. Package `packages/e2e`, runs against dev or the local stack
 - Layout checks (no horizontal scroll, touch targets, input font size, console errors) run via `pnpm e2e` in a
   `tester` agent, not via `browser-check`. A new route needs an entry in `packages/e2e/routen.ts` (plus
   `setup/idQuellen.ts` if it has a param).
-- When a `browser-check` flow would have to run a second time (e.g. after a fix), write it as a Playwright spec in
-  `packages/e2e` instead and let `tester` run it.
-- Full E2E flows only for stable, critical Finanzen paths (Kassenzählung, Kassenabrechnung, Buchung, Beleg
-  einreichen, Rechnung), written once the slice is functionally stable. Test data uses the prefix `E2E`.
+- Flow specs are written only once a feature is stable, not during implementation or feedback (behaviour still
+  changes there, and every change would have to be made in the spec too). Until then flows live as text:
+  1. Implementation: every `browser-check` that walks a new flow returns a `Prüfablauf` (format in its agent
+     definition). The main chat copies it unchanged into `## Prüfabläufe` of `docs/plans/<feature>.md` (small
+     features without a plan file: `docs/plans/<feature>-pruefablaeufe.md`).
+  2. Feedback rounds: when behaviour changes, edit the affected lines of the Prüfablauf in the same change. The
+     re-test checklist names the affected Prüfabläufe.
+  3. Last feedback round (nothing open, before the merge): one `implementer` gets only `## Prüfabläufe`,
+     `docs/e2e.md` (section "Flow-Specs") and the existing helpers, writes specs for the flows marked `Spec: ja`
+     and runs them itself against the local stack. It debugs failures from Playwright's output and
+     `error-context.md`, not in the browser pane. Mark converted flows `Spec: <file>`.
+  - Once a flow has a spec, a change to that flow updates the spec in the same change, and `pnpm e2e` replaces the
+    `browser-check` for it.
+  - Specs only for flows that change data, have several steps or are costly when broken (Finanzen paths first).
+    Read-only pages are covered by the layout smoke test. Test data uses the prefix `E2E`.
 
 ## UI: mobile first (important)
 
@@ -158,6 +172,10 @@ add code-splitting or chunk-size tweaks to silence it.
 The whole application is **in German**: all UI texts, labels, buttons, validation and error
 messages, and `<html lang="de">`. Use the informal "du" form. Every new text must be German from the
 start; don't add English user-facing strings.
+
+**Communication is always in German**: replies to the user, plans, questions, wrap-ups, and
+everything exchanged with sub-agents and other sessions (prompts, briefs, `SendMessage`, their
+reports). Tell every agent/session in its prompt to answer in German.
 
 - Fixed backend values (roles, permissions, user statuses, ...) are translated in
   `packages/web/src/i18n.ts`. When you add a role, permission or status, add its German label there.
