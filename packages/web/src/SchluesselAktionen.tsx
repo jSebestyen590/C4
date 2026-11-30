@@ -5,7 +5,6 @@ import {
   Group,
   Modal,
   SegmentedControl,
-  Select,
   Stack,
   Text,
 } from '@mantine/core';
@@ -14,9 +13,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
 import { uebergabeSchema, type Halter, type SchluesselDto } from '@c4/shared';
 import { useApi } from './api';
+import { MitgliedSelect } from './MitgliedSelect';
 import { useAuth } from './auth';
 import { BestaetigenDialog } from './BestaetigenDialog';
-import { mitgliedOptionen, useEigeneSub, useMitgliederListe } from './organisator';
+import { useEigeneSub, useMitgliederListe } from './organisator';
 import { alsHalter, HalterName, istHalter, schluesselInvalidieren } from './schluesselDaten';
 import { fehlerText, pruefen } from './warenApi';
 
@@ -62,7 +62,7 @@ function UebergabeModal({
   const [laeuft, setLaeuft] = useState(false);
 
   const halterSub = schluessel.halter?.art === 'mitglied' ? schluessel.halter.sub : undefined;
-  const optionen = mitgliedOptionen((mitglieder.data ?? []).filter((m) => m.sub !== halterSub));
+  const kandidaten = (mitglieder.data ?? []).filter((m) => m.sub !== halterSub);
 
   const onSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -107,16 +107,7 @@ function UebergabeModal({
             ]}
           />
           {ziel === 'mitglied' && (
-            <Select
-              size="md"
-              label="An"
-              placeholder="Mitglied wählen"
-              searchable
-              data={optionen}
-              value={sub}
-              onChange={setSub}
-              nothingFoundMessage="Kein Mitglied gefunden"
-            />
+            <MitgliedSelect label="An" mitglieder={kandidaten} value={sub} onChange={setSub} />
           )}
           {ziel === 'person' && (
             <Autocomplete
