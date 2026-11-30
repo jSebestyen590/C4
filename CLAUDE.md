@@ -12,6 +12,9 @@ die Abschnitte, die du brauchst (`grep -n '^## '` liefert die Zeilen), nicht die
 ein Feature anlegst oder änderst, aktualisiere dessen Seite im selben Change. Für neue Feature-Bereiche
 legst du eine neue Seite samt Zeile in `docs/README.md` an. Halte sie kurz und sachlich.
 
+Vor neuer oder geänderter UI liest du `docs/ui-bausteine.md` und prüfst, ob es den Baustein oder das Verhalten schon gibt,
+auch in einem anderen Feature. Neue oder allgemein nutzbar gemachte Bausteine trägst du dort im selben Change ein.
+
 Vor einem Review oder Refactoring liest du `docs/refactoring.md`: Dort steht, was bereits geprüft und
 behoben ist und was offen bleibt. Erledigte Punkte trägst du dort aus.
 
