@@ -265,3 +265,31 @@ Feedback-Runde 2 (Commits ab `91523d5`, auf dev deployt, keine Migration):
 - [x] **Einkauf:** Jede Waren-Zeile aufklappbar mit Blasendiagramm: X Kaufdatum, Y Preis je Einheit
   (netto/brutto nach Schalter), Blasengröße Menge; Tooltip Datum, Menge, Preis, Link zum Beleg.
   Braucht Einzelkäufe je Ware (API-Erweiterung).
+
+## Prüfabläufe
+
+Nur lesende Seiten, Layout deckt der Smoke-Test ab; daher keine Specs.
+
+### Einkauf filtern und Einzelkäufe ansehen
+Route: /finanzen/auswertungen/einkauf · Breite: Desktop und Telefon · Spec: nein
+Vorbedingung: gebuchte Belege mit Warenposten im aktuellen Jahr, eine Ware mit Alias
+1. Segment "Netto" wählen
+2. Feld "Ware suchen" = Alias der Ware
+3. Select "Von Jahr" = Vorjahr
+4. Klick auf die Zeile der Ware
+5. Klick auf eine Blase im Diagramm
+6. Klick Link "Beleg öffnen"
+Erwartet: URL enthält `betrag=netto`, `suche=…`, `vonJahr=…`; Spaltenkopf "Netto"; unter dem Namen "Alias: …"; Summe
+heißt "Summe (gefiltert)"; Pfandsaldo-Titel "<Vorjahr> bis <Jahr>"; Tooltip zeigt Datum, Menge, Preis je Einheit, Betrag;
+Link führt zu /finanzen/belege/<id>; am Telefon passt das Diagramm in den sichtbaren Bereich. "Von Jahr" nach "Bis Jahr"
+zeigt "Das erste Jahr liegt nach dem letzten Jahr."
+
+### USt-Werte für die Umsatzsteuererklärung
+Route: /finanzen/auswertungen/ust · Breite: Desktop · Spec: nein
+Vorbedingung: Buchungen mit USt und Vorsteuer im Jahr
+1. Intervall "Quartal": Kacheln prüfen
+2. Intervall "Jahr" wählen
+Erwartet: Quartal: Kz 81/86 mit Cent, "(USt.: … €)" und "in ELSTER: <volle Euro>"; Kopieren liefert den Euro-Wert.
+Jahr: Titel "Werte für die Umsatzsteuererklärung", Kachel "Umsatzsteuererklärung <Jahr>" mit den Feldnamen aus
+`UST_ERKLAERUNG_FELDER`; letzter Wert = USt − Vorsteuer − Vorauszahlungssoll, beschriftet "Abschlusszahlung" bzw.
+"Erstattung".
