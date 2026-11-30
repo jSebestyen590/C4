@@ -30,7 +30,6 @@ export function InventurWareDialog({
           label="Ware"
           placeholder="Name oder Alias suchen"
           searchable
-          inputMode="text"
           nothingFoundMessage="Keine Ware gefunden"
           data={verfuegbar.map((w) => ({ value: w.id, label: w.name }))}
           value={wareId}

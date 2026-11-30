@@ -86,7 +86,6 @@ export function WarenPage() {
           aria-label="Warengruppe"
           searchable
           clearable
-          inputMode="text"
           nothingFoundMessage="Keine Warengruppe gefunden"
           data={gruppenDaten}
           value={gruppe}

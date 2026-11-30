@@ -24,6 +24,8 @@ import {
 import { useApi } from './api';
 import { kalenderInvalidieren, useExterne } from './kalenderDaten';
 import { personAnzeigename } from './KalenderAnzeige';
+import { ListenMultiSelect } from './ListenSelect';
+import { anzeigename } from './mitglied';
 import { mitgliedOptionen, useMitgliederListe } from './organisator';
 import { fehlerText, pruefen } from './warenApi';
 
@@ -68,8 +70,8 @@ export function DienstEintragenModal({
     optionen.length === 1 ? optionen[0]!.value : null,
   );
   const [kommentar, setKommentar] = useState('');
-  const [mitgliedSub, setMitgliedSub] = useState<string | null>(null);
-  const [externId, setExternId] = useState<string | null>(null);
+  const [mitgliedSubs, setMitgliedSubs] = useState<string[]>([]);
+  const [externIds, setExternIds] = useState<string[]>([]);
   const [neu, setNeu] = useState(false);
   const [neuWerte, setNeuWerte] = useState({ name: '', quelle: '', kontakt: '' });
   const [fehler, setFehler] = useState<string | null>(null);
@@ -85,16 +87,37 @@ export function DienstEintragenModal({
   );
 
   const abgesagtSubs = new Set(nichtVerfuegbar.map((p) => p.sub));
-  const gewaehlteAbsage = mitgliedSub ? nichtVerfuegbar.find((p) => p.sub === mitgliedSub) : null;
+  const gewaehlteAbsagen = nichtVerfuegbar.filter((p) => mitgliedSubs.includes(p.sub));
+
+  const anzahlZiele =
+    modus === 'mitglied'
+      ? mitgliedSubs.length
+      : modus === 'extern'
+        ? externIds.length + (neu ? 1 : 0)
+        : 1;
+
+  /** Name of a chosen person for error messages (members by username). */
+  const nameVon = (key: string): string => {
+    if (modus === 'mitglied') {
+      const m = mitglieder.data?.find((x) => x.sub === key);
+      return m ? anzeigename(m) : 'Unbekannt';
+    }
+    return externe.data?.find((x) => x.id === key)?.name ?? 'Unbekannt';
+  };
 
   const absenden = async () => {
     if (mitDienstform && !dienstformId) return setFehler('Bitte wähle eine Dienstform.');
-    if (modus === 'mitglied' && !mitgliedSub) return setFehler('Bitte wähle ein Mitglied.');
-    if (modus === 'extern' && !neu && !externId) return setFehler('Bitte wähle eine Person.');
+    if (modus === 'mitglied' && mitgliedSubs.length === 0) {
+      return setFehler('Bitte wähle mindestens ein Mitglied.');
+    }
+    if (modus === 'extern' && !neu && externIds.length === 0) {
+      return setFehler('Bitte wähle mindestens eine Person.');
+    }
     setFehler(null);
     setLaeuft(true);
     try {
-      let extern = externId;
+      let ziele: string[] = modus === 'mitglied' ? mitgliedSubs : externIds;
+      const namen = new Map<string, string>();
       if (modus === 'extern' && neu) {
         const geprueft = externeEingabeSchema.safeParse(neuWerte);
         if (!geprueft.success) {
@@ -102,29 +125,67 @@ export function DienstEintragenModal({
         }
         const res = await api.kalender.externe.$post({ json: neuWerte });
         await pruefen(res);
-        extern = ((await res.json()) as { id: string }).id;
+        const neueId = ((await res.json()) as { id: string }).id;
+        namen.set(neueId, neuWerte.name.trim());
+        // The new person joins the selection (and stays in it if entering fails).
+        ziele = [...externIds, neueId];
+        setExternIds(ziele);
+        setNeu(false);
+        setNeuWerte({ name: '', quelle: '', kontakt: '' });
       }
-      const res = await api.kalender.schichten[':id'].dienste.$post({
-        param: { id: schicht.id },
-        json: {
-          ...(mitDienstform ? { dienstformId: dienstformId! } : {}),
-          kommentar,
-          ...(modus === 'mitglied' ? { mitgliedSub: mitgliedSub! } : {}),
-          ...(modus === 'extern' ? { externId: extern! } : {}),
-        },
-      });
-      await pruefen(res);
-      const antwort = (await res.json()) as { absageAufgehoben?: boolean };
+      const fehlgeschlagen: string[] = [];
+      const aufgehoben: string[] = [];
+      let aufgehobenSelbst = false;
+      for (const ziel of modus === 'selbst' ? [null] : ziele) {
+        try {
+          const res = await api.kalender.schichten[':id'].dienste.$post({
+            param: { id: schicht.id },
+            json: {
+              ...(mitDienstform ? { dienstformId: dienstformId! } : {}),
+              kommentar,
+              ...(modus === 'mitglied' && ziel ? { mitgliedSub: ziel } : {}),
+              ...(modus === 'extern' && ziel ? { externId: ziel } : {}),
+            },
+          });
+          await pruefen(res);
+          const antwort = (await res.json()) as { absageAufgehoben?: boolean };
+          if (antwort.absageAufgehoben) {
+            if (ziel === null) aufgehobenSelbst = true;
+            else {
+              const absage = nichtVerfuegbar.find((p) => p.sub === ziel);
+              if (absage) aufgehoben.push(personAnzeigename(absage));
+            }
+          }
+          if (modus === 'mitglied') setMitgliedSubs((l) => l.filter((x) => x !== ziel));
+          if (modus === 'extern') setExternIds((l) => l.filter((x) => x !== ziel));
+        } catch (e) {
+          const grund = fehlerText(e, 'Der Eintrag war nicht möglich.');
+          fehlgeschlagen.push(
+            ziel === null ? grund : `${namen.get(ziel) ?? nameVon(ziel)}: ${grund}`,
+          );
+        }
+      }
       await kalenderInvalidieren(qc);
-      if (antwort.absageAufgehoben && modus === 'selbst') {
+      if (aufgehobenSelbst) {
         notifications.show({ color: 'green', message: 'Deine Absage wurde aufgehoben.' });
-      } else if (antwort.absageAufgehoben && gewaehlteAbsage) {
+      } else if (aufgehoben.length === 1) {
         notifications.show({
           color: 'green',
-          message: `Die Absage von ${personAnzeigename(gewaehlteAbsage)} wurde aufgehoben.`,
+          message: `Die Absage von ${aufgehoben[0]} wurde aufgehoben.`,
+        });
+      } else if (aufgehoben.length > 1) {
+        notifications.show({
+          color: 'green',
+          message: `Die Absagen von ${aufgehoben.join(', ')} wurden aufgehoben.`,
         });
       }
-      onClose();
+      if (fehlgeschlagen.length > 0) {
+        setFehler(
+          modus === 'selbst'
+            ? fehlgeschlagen[0]!
+            : `Nicht eingetragen: ${fehlgeschlagen.join(' · ')}`,
+        );
+      } else onClose();
     } catch (e) {
       setFehler(fehlerText(e, 'Der Eintrag war nicht möglich.'));
     } finally {
@@ -140,24 +201,30 @@ export function DienstEintragenModal({
     >
       <Stack>
         {modus === 'mitglied' && (
-          <Select
-            label="Mitglied"
-            placeholder="Mitglied wählen"
+          <ListenMultiSelect
+            label="Mitglieder"
+            placeholder={mitgliedSubs.length === 0 ? 'Mitglieder wählen' : undefined}
             searchable
+            data-autofocus
+            // Closes after a choice (opening on focus is off via the theme).
+            schliessenNachWahl
             data={mitgliedOptionen(
               (mitglieder.data ?? []).filter((m) => !bereitsEingetragen.has(m.sub)),
             ).map((o) =>
               abgesagtSubs.has(o.value) ? { ...o, label: `${o.label} (nicht verfügbar)` } : o,
             )}
-            value={mitgliedSub}
-            onChange={setMitgliedSub}
+            value={mitgliedSubs}
+            onChange={setMitgliedSubs}
             nothingFoundMessage="Niemand gefunden"
           />
         )}
-        {gewaehlteAbsage && (
+        {gewaehlteAbsagen.length > 0 && (
           <Alert color="yellow">
-            {personAnzeigename(gewaehlteAbsage)} hat sich für dieses Event als nicht verfügbar
-            gemeldet. Wenn du die Person einträgst, wird die Absage aufgehoben.
+            {gewaehlteAbsagen.map(personAnzeigename).join(', ')}{' '}
+            {gewaehlteAbsagen.length === 1 ? 'hat sich' : 'haben sich'} für dieses Event als nicht
+            verfügbar gemeldet. Wenn du{' '}
+            {gewaehlteAbsagen.length === 1 ? 'die Person einträgst' : 'sie einträgst'}, wird die
+            Absage aufgehoben.
           </Alert>
         )}
         {modus === 'extern' &&
@@ -193,18 +260,21 @@ export function DienstEintragenModal({
             </Stack>
           ) : (
             <Stack gap="xs">
-              <Select
-                label="Externe Person"
-                placeholder="Person wählen"
+              <ListenMultiSelect
+                label="Externe Personen"
+                placeholder={externIds.length === 0 ? 'Personen wählen' : undefined}
                 searchable
+                data-autofocus
+                // Closes after a choice (opening on focus is off via the theme).
+                schliessenNachWahl
                 data={(externe.data ?? [])
                   .filter((e) => !bereitsExtern.has(e.id))
                   .map((e) => ({
                     value: e.id,
                     label: e.quelle ? `${e.name} (${e.quelle})` : e.name,
                   }))}
-                value={externId}
-                onChange={setExternId}
+                value={externIds}
+                onChange={setExternIds}
                 nothingFoundMessage="Niemand gefunden"
               />
               <Anchor
@@ -245,8 +315,15 @@ export function DienstEintragenModal({
           <Button variant="default" onClick={onClose}>
             Abbrechen
           </Button>
-          <Button loading={laeuft} onClick={() => void absenden()}>
-            Eintragen
+          <Button
+            loading={laeuft}
+            disabled={
+              (modus === 'mitglied' && mitgliedSubs.length === 0) ||
+              (modus === 'extern' && !neu && externIds.length === 0)
+            }
+            onClick={() => void absenden()}
+          >
+            {anzahlZiele > 1 ? `${anzahlZiele} eintragen` : 'Eintragen'}
           </Button>
         </Group>
       </Stack>

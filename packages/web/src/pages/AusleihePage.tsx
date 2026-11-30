@@ -678,7 +678,6 @@ export function AusleihePage() {
         label="Gegenstand hinzufügen"
         placeholder="Gegenstand suchen"
         searchable
-        inputMode="text"
         nothingFoundMessage="Kein verleihbarer Gegenstand gefunden"
         data={[
           ...verleihbar
@@ -701,7 +700,6 @@ export function AusleihePage() {
         label="Ganze IFCO verleihen"
         placeholder="IFCO wählen"
         searchable
-        inputMode="text"
         nothingFoundMessage="Keine IFCO gefunden"
         data={ifcoOptionen}
         value={null}

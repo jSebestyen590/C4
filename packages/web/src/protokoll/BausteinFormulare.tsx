@@ -514,8 +514,7 @@ export function TodoFormular({
             size="md"
             searchable
             clearable
-            // Opens on a click or when typing, not on focus; closes after a choice.
-            openOnFocus={false}
+            // Closes after a choice (opening on focus is off via the theme).
             schliessenNachWahl
             nothingFoundMessage="Niemand gefunden"
             data={[
