@@ -2553,6 +2553,67 @@ describe('finanzen', () => {
       expect(liste.find((b) => b.id === b2.id)?.status).toBe('storniert');
     });
 
+    it('evaluates Auslagen: rights, reversed Erstattung, own overview only', async () => {
+      const t = await belegSetup();
+      const auslage = (n: string, extra: Dto = {}) =>
+        t.gebucht({
+          zahlweg: 'auslage',
+          mitgliedId: 'm2',
+          bezahldatum: null,
+          datei: datei(n.repeat(64)),
+          ...extra,
+        });
+      const b1 = await auslage('1');
+      await auslage('2', { belegdatum: '2027-01-07' });
+      await auslage('3', { mitgliedId: 'v' });
+      const res = await t.roh('admin-token', 'POST', '/erstattungen', {
+        idempotenzSchluessel: crypto.randomUUID(),
+        mitgliedId: 'm2',
+        belegIds: [b1.id],
+        datum: '2027-02-01',
+        zahlweg: 'bank',
+      });
+      expect(res.status).toBe(201);
+      const e = (await res.json()) as Dto;
+      const pfad = '/auswertungen/auslagen?von=2027-01-01&bis=2027-02-28&intervall=monat';
+
+      expect((await t.anfrage('member-token', 'GET', pfad)).status).toBe(403);
+      const vorher = await t.lesen<Dto>('vorstand-token', pfad);
+      expect(vorher.gesamt).toMatchObject({
+        anzahl: 3,
+        erstattetCent: 1190,
+        erstattetBankCent: 1190,
+      });
+      expect(vorher.gesamt.verzoegerungBeleg).toMatchObject({ anzahl: 1, maximum: 27 });
+      const m2 = vorher.mitglieder.find((m: Dto) => m.mitgliedId === 'm2');
+      expect(m2).toMatchObject({ anzahl: 2, offenCent: 1190, offenAnzahl: 1 });
+      expect(m2.mitglied.username).toBe('user-m2');
+
+      // Reversing the Erstattung makes the Beleg open again.
+      const storno = await t.anfrage('admin-token', 'POST', `/buchungen/${e.buchungId}/storno`, {
+        datum: '2027-02-02',
+        text: 'Falsch',
+      });
+      expect(storno.status).toBe(201);
+      const nachher = await t.lesen<Dto>('vorstand-token', pfad);
+      expect(nachher.gesamt).toMatchObject({ erstattetCent: 0, offenCent: 3570, offenAnzahl: 3 });
+      expect(nachher.gesamt.verzoegerungBeleg).toBeNull();
+      // Outside the range by Belegdatum nothing counts.
+      const leer = await t.lesen<Dto>(
+        'vorstand-token',
+        '/auswertungen/auslagen?von=2027-02-01&bis=2027-02-28&intervall=monat',
+      );
+      expect(leer.gesamt.anzahl).toBe(0);
+
+      // The own overview only covers the own Auslagen, over all dates.
+      const meine = await t.lesen<Dto>('member-token', '/einreichungen/auslagen');
+      expect(meine).toMatchObject({ offenCent: 2380, offenAnzahl: 2 });
+      expect(meine.aeltesteOffen.belegdatum).toBe('2027-01-05');
+      expect(meine.jahr).toMatchObject({ jahr: 2027, summeCent: 2380, erstattetCent: 0 });
+      // Without any Auslage there is nothing to show.
+      expect(await t.lesen<Dto | null>('reader-token', '/einreichungen/auslagen')).toBeNull();
+    });
+
     it('reimburses in cash from a Fach and replays an Erstattung with the same key', async () => {
       const t = await belegSetup();
       const fach = await t.fach();

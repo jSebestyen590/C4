@@ -113,6 +113,10 @@ export const HILFE = {
       'Von- und Bis-Tag (Buchungsdatum, beide einschließlich), höchstens 10 Jahre. Das Intervall bestimmt, ob die Zeiträume als Monate, Quartale oder Jahre getrennt werden.',
     events:
       'Nur Einnahmen: bar aus der Kassenabrechnung, Karte aus SumUp. Brutto ist der eingenommene Betrag, netto ohne Umsatzsteuer. Stornierte Abrechnungen zählen nicht. Belege und Rechnungen gehören keinem Event an.',
+    auslagen:
+      'Auslagen sind Belege, die ein Mitglied aus eigener Tasche bezahlt hat. Eine Auslage zählt nach ihrem Belegdatum in den Zeitraum. Erstattet oder offen ist der heutige Stand, der Zeitraum wählt nur aus, welche Auslagen zählen. Negative Belege (das Mitglied schuldet dem Verein Geld) zählen mit Vorzeichen.\n\n' +
+      'Verzögerung Beleg: Tage vom Belegdatum bis zur Erstattung. Verzögerung Einreichung: Tage vom Einreichen bis zur Erstattung; sie gibt es nur bei Belegen, die das Mitglied selbst eingereicht hat. Beide gelten nur für erstattete Auslagen (Durchschnitt, Median, Maximum).\n\n' +
+      'Ein Klick auf ein Mitglied zeigt darunter dessen Belege.',
     kennzahlen:
       'Die Werte für die Umsatzsteuer-Voranmeldung (UStVA) in ELSTER. „Kz“ heißt Kennzahl: die feste Nummer eines Eingabefelds im Formular. Das ist nicht die Zeilennummer, denn die Zeilen ändern sich von Jahr zu Jahr, die Kennzahlen bleiben.\n\n' +
       'Kz 81: Bemessungsgrundlage der Umsätze zum Regelsatz (derzeit 19 %).\n' +

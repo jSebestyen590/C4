@@ -27,6 +27,7 @@ const pfade: string[] = [
   '/finanzen/artikel',
   '/finanzen/auslagen',
   '/finanzen/auswertungen',
+  '/finanzen/auswertungen/auslagen',
   '/finanzen/auswertungen/einkauf',
   '/finanzen/auswertungen/euer',
   '/finanzen/auswertungen/events',

@@ -19,8 +19,13 @@ export interface AuswertungenFakeKern {
   >;
 }
 
-/** Map-backed Auswertungen store for tests: the raw rows come from the journal fake. */
-export function createFakeAuswertungenStore(k: AuswertungenFakeKern): AuswertungenStore {
+/**
+ * Map-backed Auswertungen store for tests: the raw rows come from the journal fake. The Belege fake
+ * delivers `auswertungAuslagen` (it holds the Belege and Erstattungen).
+ */
+export function createFakeAuswertungenStore(
+  k: AuswertungenFakeKern,
+): Omit<AuswertungenStore, 'auswertungAuslagen'> {
   const zeilen = (von: string, bis: string): AuswertungZeile[] =>
     k.buchungen
       .filter((b) => b.datum >= von && b.datum <= bis)

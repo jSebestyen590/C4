@@ -1,6 +1,7 @@
 import {
   PFAND_KONTO_ID,
   SUMUP_ERLOES_KONTO_ID,
+  type AuslageAuswertungRoh,
   type AuswertungKonto,
   type AuswertungZeile,
   type EinkaufAliasRoh,
@@ -10,13 +11,15 @@ import {
   type PfandZeileRoh,
   type SteuersatzZeitraum,
 } from '@c4/shared';
-import { and, between, eq, inArray, isNotNull, isNull, lte, sql } from 'drizzle-orm';
+import { and, between, eq, gte, inArray, isNotNull, isNull, lte, sql } from 'drizzle-orm';
 import type { Db } from './db/client';
 import {
   eventKategorien,
   events,
   finBelege,
   finBelegposten,
+  finErstattungBelege,
+  finErstattungen,
   finBuchungen,
   finBuchungszeilen,
   finKassenabrechnungEvents,
@@ -43,6 +46,15 @@ export interface AuswertungenStore {
   ): Promise<{ posten: EinkaufPostenRoh[]; gebinde: Gebinde[]; aliase: EinkaufAliasRoh[] }>;
   /** Lines of the account `pfand` up to the end of the last year. */
   auswertungPfandZeilen(bisJahr: number): Promise<PfandZeileRoh[]>;
+  /**
+   * Booked Auslage-Belege (Zahlweg `auslage`, sum <> 0) with their Erstattung (cancelled Belege and
+   * cancelled Erstattungen left out). `von`/`bis` filter by Belegdatum, `mitgliedId` by the owner.
+   */
+  auswertungAuslagen(filter: {
+    von?: string;
+    bis?: string;
+    mitgliedId?: string;
+  }): Promise<AuslageAuswertungRoh[]>;
 }
 
 const CHUNK = 500;
@@ -69,6 +81,67 @@ export function createAuswertungenStore(db: Db): AuswertungenStore {
   };
 
   return {
+    async auswertungAuslagen({ von, bis, mitgliedId }) {
+      const belege = await db
+        .select({
+          id: finBelege.id,
+          nummer: finBelege.nummer,
+          mitgliedId: finBelege.mitgliedId,
+          belegdatum: finBelege.belegdatum,
+          eingereichtAm: finBelege.eingereichtAm,
+          summeCent: finBelege.summeCent,
+          buchungId: finBelege.buchungId,
+        })
+        .from(finBelege)
+        .where(
+          and(
+            eq(finBelege.zahlweg, 'auslage'),
+            sql`${finBelege.summeCent} <> 0`,
+            isNotNull(finBelege.mitgliedId),
+            mitgliedId ? eq(finBelege.mitgliedId, mitgliedId) : undefined,
+            von ? gte(finBelege.belegdatum, von) : undefined,
+            bis ? lte(finBelege.belegdatum, bis) : undefined,
+          ),
+        );
+      const belegStorno = await stornierte(belege.map((b) => b.buchungId));
+      const aktiv = belege.filter((b) => !belegStorno.has(b.buchungId));
+      const links: {
+        belegId: string;
+        id: string;
+        datum: string;
+        zahlweg: 'bar' | 'bank';
+        buchungId: string;
+      }[] = [];
+      for (const teil of stuecke(aktiv.map((b) => b.id)))
+        links.push(
+          ...(await db
+            .select({
+              belegId: finErstattungBelege.belegId,
+              id: finErstattungen.id,
+              datum: finErstattungen.datum,
+              zahlweg: finErstattungen.zahlweg,
+              buchungId: finErstattungen.buchungId,
+            })
+            .from(finErstattungBelege)
+            .innerJoin(finErstattungen, eq(finErstattungen.id, finErstattungBelege.erstattungId))
+            .where(inArray(finErstattungBelege.belegId, teil))),
+        );
+      const erstattungStorno = await stornierte(links.map((l) => l.buchungId));
+      const jeBeleg = new Map(
+        links
+          .filter((l) => !erstattungStorno.has(l.buchungId))
+          .map((l) => [l.belegId, { id: l.id, datum: l.datum, zahlweg: l.zahlweg }] as const),
+      );
+      return aktiv.map((b) => ({
+        belegId: b.id,
+        nummer: b.nummer,
+        mitgliedId: b.mitgliedId!,
+        belegdatum: b.belegdatum,
+        eingereichtAm: b.eingereichtAm?.toISOString() ?? null,
+        summeCent: b.summeCent,
+        erstattung: jeBeleg.get(b.id) ?? null,
+      }));
+    },
     async auswertungZeilen(von, bis) {
       return db
         .select({

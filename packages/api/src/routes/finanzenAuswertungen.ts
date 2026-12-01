@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import {
+  auslagenAuswertung,
   auswertungJahrSchema,
   auswertungJahreSchema,
   auswertungZeitraumSchema,
@@ -9,9 +10,11 @@ import {
   eventEinnahmen,
   eventVerlauf,
   guvAuswertung,
+  heuteBerlin,
   jahrGrenzen,
   pfandSaldo,
   ustAuswertung,
+  type AuslagenAuswertungDto,
   type EinkaufAuswertungDto,
   type EuerAuswertungDto,
   type EventAuswertungDto,
@@ -20,6 +23,7 @@ import {
 } from '@c4/shared';
 import { type AuthEnv } from '../auth';
 import type { RoutenKontext } from './kontext';
+import { finanzenMitgliederLaden } from './finanzenMitglieder';
 
 // Auswertungen (docs/finanzen.md „Auswertungen“): the store delivers raw rows, `@c4/shared` calculates.
 export const finanzenAuswertungenRoutes = (ctx: RoutenKontext) => {
@@ -76,6 +80,28 @@ export const finanzenAuswertungenRoutes = (ctx: RoutenKontext) => {
           deps.finanzen.auswertungKonten(),
         ]);
         const dto: EuerAuswertungDto = euerAuswertung(zeilen, konten, jahr);
+        return c.json(dto);
+      },
+    )
+    .get(
+      '/finanzen/auswertungen/auslagen',
+      auth,
+      finanzenLesen,
+      zValidator('query', auswertungZeitraumSchema),
+      async (c) => {
+        const { von, bis, intervall } = c.req.valid('query');
+        const [roh, mitglied] = await Promise.all([
+          deps.finanzen.auswertungAuslagen({ von, bis }),
+          finanzenMitgliederLaden(deps),
+        ]);
+        const berechnet = auslagenAuswertung(roh, von, bis, intervall, heuteBerlin());
+        const dto: AuslagenAuswertungDto = {
+          ...berechnet,
+          mitglieder: berechnet.mitglieder.map((m) => ({
+            ...m,
+            mitglied: mitglied(m.mitgliedId),
+          })),
+        };
         return c.json(dto);
       },
     )

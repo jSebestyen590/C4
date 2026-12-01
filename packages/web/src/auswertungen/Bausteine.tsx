@@ -194,11 +194,13 @@ export function ZeitraumLeiste({
   csv,
   kein,
   extra,
+  csvLabel,
 }: Readonly<{
   f: ZeitraumFilter;
   csv: (() => void) | null;
   kein?: boolean;
   extra?: ReactNode;
+  csvLabel?: string;
 }>) {
   return (
     <>
@@ -234,14 +236,17 @@ export function ZeitraumLeiste({
           </Input.Wrapper>
         )}
         {extra}
-        <CsvKnopf csv={csv} />
+        <CsvKnopf csv={csv} label={csvLabel} />
       </Group>
       {f.fehler && <Alert color="red">{f.fehler}</Alert>}
     </>
   );
 }
 
-export function CsvKnopf({ csv }: Readonly<{ csv: (() => void) | null }>) {
+export function CsvKnopf({
+  csv,
+  label = 'CSV herunterladen',
+}: Readonly<{ csv: (() => void) | null; label?: string }>) {
   return (
     <Button
       variant="default"
@@ -249,7 +254,7 @@ export function CsvKnopf({ csv }: Readonly<{ csv: (() => void) | null }>) {
       disabled={csv === null}
       onClick={() => csv?.()}
     >
-      CSV herunterladen
+      {label}
     </Button>
   );
 }
