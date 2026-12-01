@@ -425,6 +425,24 @@ export function useAuswertungEvents(filter: AuswertungZeitraumFilter | null) {
   });
 }
 
+export function useAuswertungAuslagen(filter: AuswertungZeitraumFilter | null) {
+  const api = useApi();
+  return useQuery({
+    queryKey: ['finanzen', 'auswertung', 'auslagen', filter] as const,
+    enabled: filter !== null,
+    queryFn: async () => unwrap(await api.finanzen.auswertungen.auslagen.$get({ query: filter! })),
+  });
+}
+
+/** Overview of the member's own Auslagen; null if there never was one. Below `einreichungen`, so it is invalidated with them. */
+export function useMeineAuslagen() {
+  const api = useApi();
+  return useQuery({
+    queryKey: [...finanzenKeys.einreichungen, 'auslagen'] as const,
+    queryFn: async () => unwrap(await api.finanzen.einreichungen.auslagen.$get()),
+  });
+}
+
 export function useAuswertungUst(filter: AuswertungZeitraumFilter | null) {
   const api = useApi();
   return useQuery({

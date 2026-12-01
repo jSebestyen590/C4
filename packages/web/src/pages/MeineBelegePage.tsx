@@ -1,4 +1,4 @@
-import { Alert, Badge, Button, Group, Loader, Stack, Text, Title } from '@mantine/core';
+import { Alert, Badge, Button, Group, Loader, SimpleGrid, Stack, Text, Title } from '@mantine/core';
 import { IconPlus } from '@tabler/icons-react';
 import { Link } from 'react-router-dom';
 import {
@@ -6,8 +6,10 @@ import {
   EINREICHUNG_STATUS_LABELS,
   type EinreichungDto,
   type EinreichungStatus,
+  type MeineAuslagenDto,
 } from '@c4/shared';
-import { datumDe, einreichungPfad, useEinreichungen } from '../finanzenDaten';
+import { datumDe, einreichungPfad, useEinreichungen, useMeineAuslagen } from '../finanzenDaten';
+import { KennzahlKachel, tageAnzeige } from '../KennzahlKachel';
 import { KlickKarte } from '../KartenOderTabelle';
 
 export const EINREICHUNG_FARBE: Record<EinreichungStatus, string> = {
@@ -62,9 +64,39 @@ export function EinreichungKarte({ e }: Readonly<{ e: EinreichungDto }>) {
   );
 }
 
+/** Overview of the own Auslagen; negative open sum means the member owes the Verein. */
+export function MeineAuslagenKarte({ a }: Readonly<{ a: MeineAuslagenDto }>) {
+  const tage = a.jahr.verzoegerungEinreichung ?? a.jahr.verzoegerungBeleg;
+  return (
+    <Stack gap="xs">
+      <Title order={4}>Meine Auslagen</Title>
+      <SimpleGrid cols={{ base: 2, sm: 4 }} aria-label="Meine Auslagen">
+        <KennzahlKachel
+          label={a.offenCent < 0 ? 'Du schuldest' : 'Offen'}
+          wert={centAnzeigen(Math.abs(a.offenCent))}
+          zusatz={
+            a.offenAnzahl === 0
+              ? 'nichts offen'
+              : `${a.offenAnzahl} ${a.offenAnzahl === 1 ? 'Beleg' : 'Belege'}${
+                  a.aeltesteOffen ? `, älteste seit ${tageAnzeige(a.aeltesteOffen.tage)}` : ''
+                }`
+          }
+        />
+        <KennzahlKachel label={`Ausgelegt ${a.jahr.jahr}`} wert={centAnzeigen(a.jahr.summeCent)} />
+        <KennzahlKachel
+          label={`Erstattet ${a.jahr.jahr}`}
+          wert={centAnzeigen(a.jahr.erstattetCent)}
+        />
+        <KennzahlKachel label="Ø bis zur Erstattung" wert={tageAnzeige(tage)} />
+      </SimpleGrid>
+    </Stack>
+  );
+}
+
 /** "Meine Belege": the member's own submissions. */
 export function MeineBelegePage() {
   const liste = useEinreichungen();
+  const auslagen = useMeineAuslagen();
   return (
     <Stack gap="md">
       <Group justify="space-between" align="center">
@@ -83,6 +115,7 @@ export function MeineBelegePage() {
       >
         Beleg einreichen
       </Button>
+      {auslagen.data && <MeineAuslagenKarte a={auslagen.data} />}
       {liste.isPending && <Loader />}
       {liste.isError && <Alert color="red">Deine Belege konnten nicht geladen werden.</Alert>}
       {liste.data?.length === 0 && <Text c="dimmed">Du hast noch keinen Beleg eingereicht.</Text>}

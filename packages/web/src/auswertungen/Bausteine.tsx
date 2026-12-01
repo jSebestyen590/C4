@@ -241,7 +241,10 @@ export function ZeitraumLeiste({
   );
 }
 
-export function CsvKnopf({ csv }: Readonly<{ csv: (() => void) | null }>) {
+export function CsvKnopf({
+  csv,
+  label = 'CSV herunterladen',
+}: Readonly<{ csv: (() => void) | null; label?: string }>) {
   return (
     <Button
       variant="default"
@@ -249,7 +252,7 @@ export function CsvKnopf({ csv }: Readonly<{ csv: (() => void) | null }>) {
       disabled={csv === null}
       onClick={() => csv?.()}
     >
-      CSV herunterladen
+      {label}
     </Button>
   );
 }
