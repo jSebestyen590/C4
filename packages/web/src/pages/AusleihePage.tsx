@@ -17,7 +17,7 @@ import { IconTrash } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Anchor } from '@mantine/core';
+import { NeuerTabLink } from '../NeuerTabLink';
 import {
   ausleiheAendernSchema,
   ausleiheSchema,
@@ -73,14 +73,9 @@ function Blockiert({ liste }: Readonly<{ liste: Blockierung[] }>) {
       {i > 0 && ', '}
       {b.anzahl > 1 && `${b.anzahl} `}an{' '}
       {b.ausleiheId ? (
-        <Anchor
-          component={Link}
-          to={`/inventar/ausleihen/${encodeURIComponent(b.ausleiheId)}`}
-          inherit
-          target="_blank"
-        >
+        <NeuerTabLink to={`/inventar/ausleihen/${encodeURIComponent(b.ausleiheId)}`} inherit>
           {b.an}
-        </Anchor>
+        </NeuerTabLink>
       ) : (
         b.an
       )}{' '}

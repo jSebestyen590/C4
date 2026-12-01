@@ -21,6 +21,7 @@ import { IconAlertTriangle, IconPlus, IconTrash } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { Fragment, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { NeuerTabLink } from '../NeuerTabLink';
 import {
   AUSWAHL_MAX_OPTIONEN,
   auswahlErgebnis,
@@ -130,15 +131,9 @@ function Mitglied({ sub }: Readonly<{ sub: string }>) {
 /** Opens in a new tab, so writing the protocol isn't interrupted. */
 function KalenderLink({ eventId }: Readonly<{ eventId: string }>) {
   return (
-    <Anchor
-      component={Link}
-      to={`/kalender/events/${encodeURIComponent(eventId)}`}
-      target="_blank"
-      rel="noopener"
-      size="sm"
-    >
+    <NeuerTabLink to={`/kalender/events/${encodeURIComponent(eventId)}`} size="sm">
       Im Kalender öffnen
-    </Anchor>
+    </NeuerTabLink>
   );
 }
 
