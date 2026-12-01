@@ -1,16 +1,21 @@
-# Tab-Drawer in der Homescreen-App: Prüfabläufe
+# Tab-Drawer: Prüfabläufe
 
 ## Prüfabläufe
 
-### Interner Link öffnet im Standalone-Drawer
-Route: /finanzen/auswertungen/events · Breite: Telefon und Desktop · Spec: nein (read-only, braucht Standalone-Emulation)
-Vorbedingung: standalone emuliert (`navigator.standalone` true, vor dem Rendern der Links); mindestens ein Event im Zeitraum
+### Interner Link öffnet im Drawer
+Route: /finanzen/auswertungen/events · Breite: Telefon und Desktop · Spec: nein (read-only)
+Vorbedingung: mindestens ein Event im Zeitraum
 1. Klick Link "Test Sitzung 03.11." in der Tabelle/Liste
-2. Erwartet: Drawer von rechts, Titel "Test Sitzung 03.11.", Button "Schließen" und Button "Hier öffnen"; URL bleibt /finanzen/auswertungen/events; Breite voll (Telefon) bzw. 720px (Desktop)
-3. Klick Button "Schließen"
-4. Erwartet: Drawer zu, URL unverändert
-5. Klick Link "Test Sitzung 03.11." erneut, dann Button "Hier öffnen"
-6. Erwartet: URL /kalender/events/<id>, Drawer zu
-7. Variante: im Drawer einen Mitglied-Link anklicken
-8. Erwartet: Hauptfenster navigiert zu /mitglieder/<id>, Drawer zu
-Ohne Emulation: Link hat target="_blank"
+2. Erwartet: Drawer von rechts, Titel "Test Sitzung 03.11.", Button "Schließen" und Button "Hier öffnen"; Inhalt mit Rand (auch Querformat); URL bleibt /finanzen/auswertungen/events; Breite voll (Telefon) bzw. 720px (Desktop)
+3. Im Drawer ein "..."-Menü, Modal oder Select öffnen (z. B. Ware: Einlagern)
+4. Erwartet: Menü/Modal liegt sichtbar über dem Drawer
+5. Klick Button "Schließen"
+6. Erwartet: Drawer zu, URL unverändert
+7. Klick Link erneut, dann Button "Hier öffnen"
+8. Erwartet: URL /kalender/events/<id>, Drawer zu
+9. Browser-Zurück
+10. Erwartet: Finanzenseite, Drawer bleibt geschlossen
+11. Variante: im Drawer einen Mitglied-Link anklicken
+12. Erwartet: Hauptfenster navigiert zu /mitglieder/<id>, Drawer zu; Browser-Zurück zeigt die Seite ohne Drawer
+13. Variante: Mittelklick bzw. Cmd/Ctrl-Klick auf den Link
+14. Erwartet: Browser öffnet neuen Tab, kein Drawer

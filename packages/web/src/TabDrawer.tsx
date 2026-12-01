@@ -13,7 +13,7 @@ interface TabDrawerKontext {
 const Kontext = createContext<TabDrawerKontext | null>(null);
 const ImDrawer = createContext(false);
 
-/** Opens an internal path in the right-hand drawer (stand-in for "new tab" in the home screen app). */
+/** Opens an internal path in the right-hand drawer (side view next to the current page). */
 export function useTabDrawer(): TabDrawerKontext | null {
   return useContext(Kontext);
 }
@@ -24,25 +24,25 @@ export function useImTabDrawer(): boolean {
 }
 
 /**
- * Provides `oeffnen(pfad)` and renders the drawer with the app routes. In the standalone app a new tab would
- * reload the app in a separate window, so internal "new tab" links open here instead. Must sit inside the router.
+ * Provides `oeffnen(pfad)` and renders the drawer with the app routes. Internal "open aside" links open here
+ * instead of a new browser tab. Must sit inside the router.
  */
 export function TabDrawerProvider({
   config,
   children,
 }: Readonly<{ config: AppConfig; children: ReactNode }>) {
-  const [offen, setOffen] = useState<{ pfad: string; ortKey: string } | null>(null);
+  const [pfad, setPfad] = useState<string | null>(null);
   const location = useLocation();
+  const [ortKey, setOrtKey] = useState(location.key);
   const navigate = useNavigate();
   const schmal = useMediaQuery('(max-width: 48em)') ?? true;
-  // Navigating the main window (link inside the drawer, "Hier öffnen") changes the location key and so closes the drawer.
-  const pfad = offen?.ortKey === location.key ? offen.pfad : null;
-  const setPfad = (p: string | null) =>
-    setOffen(p === null ? null : { pfad: p, ortKey: location.key });
-  const wert = useMemo(
-    () => ({ oeffnen: (p: string) => setOffen({ pfad: p, ortKey: location.key }) }),
-    [location.key],
-  );
+  // Any navigation of the main window (back button, link in the drawer, "Hier öffnen") closes the drawer. The
+  // state is reset itself, so it doesn't reopen when the same location is reached again.
+  if (ortKey !== location.key) {
+    setOrtKey(location.key);
+    setPfad(null);
+  }
+  const wert = useMemo(() => ({ oeffnen: (p: string) => setPfad(p) }), []);
 
   return (
     <Kontext.Provider value={wert}>
@@ -54,14 +54,20 @@ export function TabDrawerProvider({
         size={schmal ? '100%' : 720}
         withCloseButton={false}
         padding={0}
-        zIndex={400}
-        styles={{ content: { height: '100dvh' }, body: { height: '100%', overflowY: 'auto' } }}
+        styles={{
+          content: { height: '100dvh' },
+          body: {
+            height: '100%',
+            overflowY: 'auto',
+            padding:
+              '0 calc(env(safe-area-inset-right) + var(--mantine-spacing-md)) calc(env(safe-area-inset-bottom) + var(--mantine-spacing-md)) calc(env(safe-area-inset-left) + var(--mantine-spacing-md))',
+          },
+        }}
       >
         <ImDrawer.Provider value>
           <Group
             justify="space-between"
             wrap="nowrap"
-            px="md"
             pb="xs"
             style={{ paddingTop: 'calc(env(safe-area-inset-top) + var(--mantine-spacing-xs))' }}
           >

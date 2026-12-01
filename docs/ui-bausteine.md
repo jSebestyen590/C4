@@ -95,7 +95,7 @@ Dialoge und Hinweise, Sortieren, Entwürfe und Netz, Was es (noch) nicht gibt
 - Fehlertexte: `fehlerText(e, standard)` und `fehlerAnzeigen(e)` aus `warenApi.ts`; Feldfehler aus zod über
   `zodFeldFehler(...ergebnisse)` (`zodFehler.ts`, erste Meldung je Feld für `error={fehler.feld}`).
 - Fokus im Modal: `data-autofocus` am ersten Feld.
-- `NeuerTabLink` (`NeuerTabLink.tsx`) / `BereichLink` (mit Icon): interner Link in neuem Tab. Im Standalone-Modus (Homescreen-App, `istStandalone()`) öffnet er stattdessen den `TabDrawer` (`TabDrawer.tsx`, Drawer von rechts mit der Zielseite, „Hier öffnen“ navigiert das Hauptfenster; `ZurueckLink` ist dort ausgeblendet, `useImTabDrawer()`). Interne Links in neuem Tab immer darüber, nie rohes `target="_blank"` mit `Link`.
+- `NeuerTabLink` (`NeuerTabLink.tsx`) / `BereichLink` (mit Icon): interner Link, der die Zielseite im `TabDrawer` (`TabDrawer.tsx`, Drawer von rechts) öffnet, damit die aktuelle Seite bleibt. Normaler Linksklick = Drawer; Mittelklick, Cmd/Ctrl/Shift-Klick = Browser-Standard (neuer Tab, `href` bleibt). „Hier öffnen“ navigiert das Hauptfenster; jede Navigation des Hauptfensters (auch Browser-Zurück) schließt den Drawer. `ZurueckLink` ist im Drawer ausgeblendet (`useImTabDrawer()`). Interne Links „daneben öffnen“ immer darüber, nie rohes `target="_blank"` mit `Link`.
 
 ## Sortieren
 

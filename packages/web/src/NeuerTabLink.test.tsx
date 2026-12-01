@@ -17,9 +17,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function rendern(standalone: boolean) {
+function rendern() {
   vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: standalone && query.includes('standalone'),
+    matches: false,
     media: query,
     addEventListener: () => {},
     removeEventListener: () => {},
@@ -47,22 +47,27 @@ function rendern(standalone: boolean) {
   return container;
 }
 
-const klick = (el: Element) =>
-  act(() => void el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })));
+const klick = (el: Element, init: MouseEventInit = {}) =>
+  act(
+    () =>
+      void el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ...init })),
+  );
 
 describe('NeuerTabLink', () => {
-  it('opens a new tab in the browser', () => {
-    const a = rendern(false).querySelector('a')!;
-    expect(a.getAttribute('target')).toBe('_blank');
-    expect(a.getAttribute('href')).toBe('/lager');
-  });
-
-  it('opens the drawer instead in the standalone app', () => {
-    const container = rendern(true);
-    const a = container.querySelector('a')!;
+  it('opens the drawer on a plain left click and keeps the href', () => {
+    const a = rendern().querySelector('a')!;
     expect(a.getAttribute('target')).toBeNull();
+    expect(a.getAttribute('href')).toBe('/lager');
     expect(document.body.textContent).not.toContain('Hier öffnen');
     klick(a);
     expect(document.body.textContent).toContain('Hier öffnen');
+  });
+
+  it('leaves modifier clicks to the browser', () => {
+    const a = rendern().querySelector('a')!;
+    klick(a, { ctrlKey: true });
+    klick(a, { metaKey: true });
+    klick(a, { shiftKey: true });
+    expect(document.body.textContent).not.toContain('Hier öffnen');
   });
 });
