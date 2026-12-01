@@ -1,7 +1,7 @@
 import { ZeitFeld } from '../ZeitFeld';
 import { DatumFeld } from '../DatumFeld';
-import { Anchor, Button, Paper, Select, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
-import { Link } from 'react-router-dom';
+import { Button, Paper, Select, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
+import { NeuerTabLink } from '../NeuerTabLink';
 import {
   datumAnzeigen,
   datumBerlin,
@@ -78,15 +78,9 @@ export function NaechsteSitzungKarte({
           </Text>
         )}
         {wert?.eventId && (
-          <Anchor
-            component={Link}
-            to={`/kalender/events/${encodeURIComponent(wert.eventId)}`}
-            target="_blank"
-            rel="noopener"
-            size="sm"
-          >
+          <NeuerTabLink to={`/kalender/events/${encodeURIComponent(wert.eventId)}`} size="sm">
             Im Kalender öffnen
-          </Anchor>
+          </NeuerTabLink>
         )}
         {editierbar && !von && ortFeld}
         {editierbar && !von && (

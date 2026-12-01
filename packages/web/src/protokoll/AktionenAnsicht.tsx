@@ -14,6 +14,7 @@ import {
 import { IconCheck } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { NeuerTabLink } from '../NeuerTabLink';
 import type { ProtokollAktionDto } from '@c4/shared';
 import { mitgliedLink, mitgliedName } from '../mitglied';
 import { StatusName } from '../StatusAnzeige';
@@ -30,18 +31,15 @@ function AktionBezug({ aktion }: Readonly<{ aktion: ProtokollAktionDto }>) {
         </Anchor>
       ))}
       {aktion.eventId && (
-        <Anchor
-          component={Link}
+        <NeuerTabLink
           to={`/kalender/events/${encodeURIComponent(aktion.eventId)}`}
-          target="_blank"
-          rel="noopener"
           size="sm"
           // Touch target: at least 42px high.
           mih={42}
           style={{ display: 'inline-flex', alignItems: 'center' }}
         >
           Im Kalender öffnen
-        </Anchor>
+        </NeuerTabLink>
       )}
     </Group>
   );

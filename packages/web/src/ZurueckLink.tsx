@@ -2,6 +2,7 @@ import { Anchor, Group } from '@mantine/core';
 import { IconChevronLeft } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useImTabDrawer } from './TabDrawer';
 import { aktuellerRueckweg } from './zurueckVerlauf';
 
 /**
@@ -10,11 +11,13 @@ import { aktuellerRueckweg } from './zurueckVerlauf';
  * previous page is that fallback, otherwise it reads "Zurück".
  */
 export function ZurueckLink({ to, children }: Readonly<{ to: string; children: ReactNode }>) {
+  const imDrawer = useImTabDrawer();
   const navigate = useNavigate();
   const location = useLocation();
   const weg = aktuellerRueckweg(location);
   const zielPfad = to.split(/[?#]/)[0];
   const label = !weg || weg.ort.pathname === zielPfad ? children : 'Zurück';
+  if (imDrawer) return null;
   return (
     <Anchor
       component={Link}

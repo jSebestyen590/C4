@@ -10,6 +10,7 @@ import {
   PasswordInput,
   InputClearButton,
   Pill,
+  Popover,
   Select,
   Switch,
   Tabs,
@@ -57,6 +58,13 @@ export const theme = createTheme({
       },
     }),
     // Tab rows and switch rows: 42px touch target.
+    // Dropdowns (Select, MultiSelect, Menu, ...) use `position: fixed` instead of Mantine's default `absolute`.
+    // Modal and Drawer are fixed and lock the body scroll. On iOS focusing a field there scrolls the visual
+    // viewport / layout viewport for a moment; an absolutely positioned dropdown (in a portal on body) is then
+    // measured against a document that is not what the fixed field moves with and stays too low afterwards
+    // (autoUpdate gets no scroll event for it). A fixed dropdown moves with the fixed Modal/Drawer, and Floating
+    // UI corrects fixed positions for the visual viewport offset.
+    Popover: Popover.extend({ defaultProps: { floatingStrategy: 'fixed' } }),
     Tabs: Tabs.extend({ styles: { tab: { minHeight: '2.625rem' } } }),
     Switch: Switch.extend({
       styles: {

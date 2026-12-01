@@ -1,11 +1,11 @@
-import { Anchor, type AnchorProps } from '@mantine/core';
-import { IconExternalLink } from '@tabler/icons-react';
+import type { AnchorProps } from '@mantine/core';
+import { IconLayoutSidebarRight } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { NeuerTabLink } from './NeuerTabLink';
 
 /**
- * Link from a Finanzen page into another area (Events, Waren, Mitglieder, ...). Opens in a new tab so
- * the Finanzer:in keeps the work page. Links inside /finanzen use a plain `Anchor`/`Link`.
+ * Link from a Finanzen page into another area (Events, Waren, Mitglieder, ...). Opens in the side drawer so
+ * the Finanzer:in keeps the work page (middle click: new tab). Links inside /finanzen use a plain `Anchor`/`Link`.
  */
 export function BereichLink({
   to,
@@ -13,15 +13,15 @@ export function BereichLink({
   ...rest
 }: Readonly<AnchorProps & { to: string; children: ReactNode }>) {
   return (
-    <Anchor component={Link} to={to} target="_blank" rel="noopener" {...rest}>
+    <NeuerTabLink to={to} {...rest}>
       {children}
-      <IconExternalLink
+      <IconLayoutSidebarRight
         size={14}
-        aria-label="öffnet in neuem Tab"
+        aria-label="öffnet seitlich"
         style={{ marginLeft: 3, verticalAlign: '-2px', flexShrink: 0 }}
       >
-        <title>öffnet in neuem Tab</title>
-      </IconExternalLink>
-    </Anchor>
+        <title>öffnet seitlich</title>
+      </IconLayoutSidebarRight>
+    </NeuerTabLink>
   );
 }

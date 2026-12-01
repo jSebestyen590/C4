@@ -1,5 +1,4 @@
-import { Anchor, Paper, Text } from '@mantine/core';
-import { Link } from 'react-router-dom';
+import { Paper, Text } from '@mantine/core';
 import {
   ResponsiveContainer,
   Scatter,
@@ -12,6 +11,7 @@ import {
 } from 'recharts';
 import { centAnzeigen, mengeAnzeigen, type EinkaufWareDto } from '@c4/shared';
 import { belegPfad } from '../finanzenDaten';
+import { BereichLink } from '../BereichLink';
 
 interface Punkt {
   zeit: number;
@@ -80,6 +80,7 @@ export function EinkaufKaufDiagramm({
             <ZAxis type="number" dataKey="menge" range={[60, 600]} name="Menge" />
             <Tooltip
               trigger="click"
+              cursor={false}
               wrapperStyle={{ pointerEvents: 'auto', zIndex: 10 }}
               allowEscapeViewBox={{ x: false, y: false }}
               content={({ active, payload }) => {
@@ -97,9 +98,9 @@ export function EinkaufKaufDiagramm({
                       Preis je {ware.einheitLabel}: {euro(p.preis)}
                     </Text>
                     <Text size="sm">Betrag: {centAnzeigen(p.betragCent)}</Text>
-                    <Anchor component={Link} to={belegPfad(p.belegId)} size="sm">
+                    <BereichLink to={belegPfad(p.belegId)} size="sm">
                       Beleg öffnen
-                    </Anchor>
+                    </BereichLink>
                   </Paper>
                 );
               }}
