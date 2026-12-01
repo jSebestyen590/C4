@@ -361,6 +361,22 @@ describe('api', () => {
       ]);
     });
 
+    it('sends the number of push devices only to admins', async () => {
+      const { app, push } = makeApp();
+      await app.request('/api/me/mitglied', json('reader-token', 'PUT', gueltig));
+      const lesen = async (token: string) =>
+        (await (await app.request('/api/mitglieder', json(token, 'GET'))).json()) as {
+          pushGeraete?: number;
+        }[];
+      expect((await lesen('admin-token'))[0]?.pushGeraete).toBe(0);
+      await push.store.aboSpeichern('r', {
+        endpoint: 'https://push.example/1',
+        keys: { p256dh: 'p', auth: 'a' },
+      });
+      expect((await lesen('admin-token'))[0]?.pushGeraete).toBe(1);
+      expect((await lesen('reader-token'))[0]).not.toHaveProperty('pushGeraete');
+    });
+
     it('merges Cognito accounts into the list, including users that are not activated', async () => {
       const { app, userAdmin } = makeApp();
       await app.request('/api/me/mitglied', json('reader-token', 'PUT', gueltig));

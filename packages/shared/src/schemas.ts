@@ -198,6 +198,8 @@ export const mitgliedSchema = z.object({
   deaktiviert: z.boolean(),
   /** Roles of the member; only sent to administrators. */
   rollen: z.array(z.string()).optional(),
+  /** Number of devices with push notifications; only sent to administrators. */
+  pushGeraete: z.number().int().optional(),
   /** Posten the member currently holds (not archived, started, not ended). */
   posten: z.array(z.object({ id: z.string(), name: z.string(), bezeichnung: z.string() })),
 });

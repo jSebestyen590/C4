@@ -209,6 +209,8 @@ sowie den Server Members Intent.
 
 Die Profilseite enthält keine Benachrichtigungs-Einstellungen mehr. Sie liegen auf der eigenen Seite
 `/benachrichtigungen` (Profilmenü, Eintrag „Benachrichtigungen“); siehe [benachrichtigungen.md](./benachrichtigungen.md).
+Admins sehen in der Mitgliederliste (Badge „Keine Benachrichtigungen“, Filter „Benachrichtigungen“) und auf der Mitgliedsseite,
+ob Push auf mindestens einem Gerät aktiv ist.
 
 ## Ungespeicherte Änderungen
 
@@ -259,7 +261,7 @@ hat, muss sich neu anmelden.
 | `PUT /api/me/username`, `PUT /api/me/email`, `POST /api/me/email/bestaetigen` | Über Cognito                                                                                  |
 | `POST /api/me/vcard-token`, `GET /api/vcard/:token/:datei`                    | vCard-Link; die GET-Route ist öffentlich (Token in der URL), 404 bei ungültigem Token         |
 | `POST /api/me/profilbild`                                                     | Presigned Upload-URLs (groß und klein)                                                        |
-| `GET /api/mitglieder`, `GET /api/mitglieder/:kennung`                         | `rollen` nur für Admins; `posten` für alle; `?deaktivierte=1` (Admin) nimmt Deaktivierte dazu |
+| `GET /api/mitglieder`, `GET /api/mitglieder/:kennung`                         | `rollen` und `pushGeraete` (Anzahl Push-Geräte) nur für Admins; `posten` für alle; `?deaktivierte=1` (Admin) nimmt Deaktivierte dazu |
 | `GET /api/admin/mitglieder/:sub/deaktivieren-vorschau`                        | Admin; offene Dienste, Posten, Schlüssel, Buch-Salden                                         |
 | `PUT /api/admin/mitglieder/:sub/aktiv`                                        | Admin; Body `{ aktiv }`, 400 bei sich selbst                                                  |
 | `PUT /api/admin/mitglieder/:sub/status`                                       | Admin; Body `{ status, ab? }` (`ab` Standard heute, nicht in der Zukunft)                     |
