@@ -313,7 +313,9 @@ Journal). Das denken wir zu Beginn der Scheibe genauer durch. Überlegungen:
   angelegt, rechts aktualisiert sich die Liste der Buchungen von selbst).
 - Nur Desktop: am Handy bleibt es bei einer Seite.
 
-### Scheibe 12: Auswertung der Auslagen
+### Scheibe 12: Auswertung der Auslagen (umgesetzt)
+
+Plan: [finanzen-auslagen.md](./finanzen-auslagen.md).
 
 Wer hat wann wie viel ausgelegt, und wie schnell erstatten wir? Grundlage sind `fin_belege` (Zahlweg
 `auslage`, Mitglied, Belegdatum, Summe), `fin_erstattungen` / `fin_erstattung_belege` (Datum,
@@ -326,7 +328,7 @@ Zahlweg) und Stornos aus `fin_buchungen.storno_von`; ab 4b zusätzlich das Einre
 - Übersicht über alle Mitglieder (Rangfolge nach Summe oder Verzögerung) und Verlauf als Diagramm
   (`@mantine/charts`), Drill-down auf die Belege.
 - CSV-Export wie die übrigen Auswertungen (Scheibe 9). Rechte `finanzen:lesen`; Mitglieder sehen
-  ihre eigenen Auslagen auf „Meine Belege“ (mobile first).
+  ihre eigenen Auslagen als Karte „Meine Auslagen“ auf „Meine Belege“ (mobile first, umgesetzt).
 
 ### Später
 
@@ -373,7 +375,7 @@ FinTS-Überweisungen, E-Rechnung.
 | Ü Übernahme               | offen                                                                                                                                                                                                               |
 | 10 Unentgeltliche Abgaben | offen                                                                                                                                                                                                               |
 | 11 Navigation             | offen (Untermenü; Idee „zwei Seiten nebeneinander" noch zu durchdenken)                                                                                                                                             |
-| 12 Auslagen-Auswertung    | geplant ([finanzen-auslagen.md](./finanzen-auslagen.md))                                                                                                                                                            |
+| 12 Auslagen-Auswertung    | umgesetzt, Plan [finanzen-auslagen.md](./finanzen-auslagen.md) |
 
 ## Verifikation (je Scheibe)
 
