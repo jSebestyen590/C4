@@ -1,5 +1,4 @@
-import { Anchor, Paper, Text } from '@mantine/core';
-import { Link } from 'react-router-dom';
+import { Paper, Text } from '@mantine/core';
 import {
   ResponsiveContainer,
   Scatter,
@@ -12,6 +11,7 @@ import {
 } from 'recharts';
 import { centAnzeigen, mengeAnzeigen, type EinkaufWareDto } from '@c4/shared';
 import { belegPfad } from '../finanzenDaten';
+import { NeuerTabLink } from '../NeuerTabLink';
 
 interface Punkt {
   zeit: number;
@@ -98,9 +98,9 @@ export function EinkaufKaufDiagramm({
                       Preis je {ware.einheitLabel}: {euro(p.preis)}
                     </Text>
                     <Text size="sm">Betrag: {centAnzeigen(p.betragCent)}</Text>
-                    <Anchor component={Link} to={belegPfad(p.belegId)} size="sm">
+                    <NeuerTabLink to={belegPfad(p.belegId)} size="sm">
                       Beleg öffnen
-                    </Anchor>
+                    </NeuerTabLink>
                   </Paper>
                 );
               }}
