@@ -7,7 +7,7 @@ import {
   IconZoomReset,
 } from '@tabler/icons-react';
 import { useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { NeuerTabLink } from './NeuerTabLink';
 import {
   BELEG_DATEI_MAX_BYTES,
   belegDateiSchluessel,
@@ -300,10 +300,8 @@ export function BelegDateiFeld({
       {doppelt && (
         <Alert color="orange" title="Diese Datei gibt es schon">
           Sie ist bereits als Beleg{' '}
-          <Anchor component={Link} to={belegPfad(doppelt.id)} target="_blank">
-            {doppelt.nummer}
-          </Anchor>{' '}
-          gebucht. Beim Buchen musst du das bestätigen.
+          <NeuerTabLink to={belegPfad(doppelt.id)}>{doppelt.nummer}</NeuerTabLink> gebucht. Beim
+          Buchen musst du das bestätigen.
         </Alert>
       )}
       {!doppelt && datei && doppeltText && (

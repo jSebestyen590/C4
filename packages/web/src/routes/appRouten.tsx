@@ -1,0 +1,44 @@
+import { Navigate, Route } from 'react-router-dom';
+import type { AppConfig } from '@c4/shared';
+import { CallbackPage } from '../pages/CallbackPage';
+import { bilderRouten } from './bilderRouten';
+import { buchRouten } from './buchRouten';
+import { finanzenRouten } from './finanzenRouten';
+import { inventarRouten } from './inventarRouten';
+import { kalenderRouten } from './kalenderRouten';
+import { lagerRouten } from './lagerRouten';
+import { mitgliederRouten } from './mitgliederRouten';
+import { persoenlichRouten } from './persoenlichRouten';
+import { postenRouten } from './postenRouten';
+import { privatpartysRouten } from './privatpartysRouten';
+import { protokolleRouten } from './protokolleRouten';
+import { schluesselRouten } from './schluesselRouten';
+import { trichterRouten } from './trichterRouten';
+import { umfragenRouten } from './umfragenRouten';
+
+/**
+ * Composes the per-feature route modules. `<Routes>` accepts only `<Route>` or fragments as children, so
+ * this is a plain function called inline, not a component. Used by the main area and the `TabDrawer`.
+ */
+export function appRouten(config: AppConfig) {
+  return (
+    <>
+      <Route path="/auth/callback" element={<CallbackPage config={config} />} />
+      {persoenlichRouten()}
+      {mitgliederRouten()}
+      {postenRouten()}
+      {finanzenRouten()}
+      {buchRouten()}
+      {schluesselRouten()}
+      {trichterRouten()}
+      {bilderRouten()}
+      {privatpartysRouten()}
+      {protokolleRouten()}
+      {umfragenRouten()}
+      {lagerRouten()}
+      {inventarRouten()}
+      {kalenderRouten()}
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </>
+  );
+}

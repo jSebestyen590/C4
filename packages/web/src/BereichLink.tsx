@@ -1,7 +1,7 @@
-import { Anchor, type AnchorProps } from '@mantine/core';
+import type { AnchorProps } from '@mantine/core';
 import { IconExternalLink } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { NeuerTabLink } from './NeuerTabLink';
 
 /**
  * Link from a Finanzen page into another area (Events, Waren, Mitglieder, ...). Opens in a new tab so
@@ -13,7 +13,7 @@ export function BereichLink({
   ...rest
 }: Readonly<AnchorProps & { to: string; children: ReactNode }>) {
   return (
-    <Anchor component={Link} to={to} target="_blank" rel="noopener" {...rest}>
+    <NeuerTabLink to={to} {...rest}>
       {children}
       <IconExternalLink
         size={14}
@@ -22,6 +22,6 @@ export function BereichLink({
       >
         <title>öffnet in neuem Tab</title>
       </IconExternalLink>
-    </Anchor>
+    </NeuerTabLink>
   );
 }
