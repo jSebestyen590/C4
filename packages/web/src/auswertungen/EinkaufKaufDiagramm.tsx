@@ -80,6 +80,7 @@ export function EinkaufKaufDiagramm({
             <ZAxis type="number" dataKey="menge" range={[60, 600]} name="Menge" />
             <Tooltip
               trigger="click"
+              cursor={false}
               wrapperStyle={{ pointerEvents: 'auto', zIndex: 10 }}
               allowEscapeViewBox={{ x: false, y: false }}
               content={({ active, payload }) => {
