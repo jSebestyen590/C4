@@ -9,7 +9,18 @@ import { TabDrawerProvider } from './TabDrawer';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-vi.mock('./routes/appRouten', () => ({ appRouten: () => null }));
+vi.mock('./routes/appRouten', async () => {
+  const { createElement } = await import('react');
+  const { Route } = await import('react-router-dom');
+  const { NeuerTabLink: Link } = await import('./NeuerTabLink');
+  return {
+    appRouten: () =>
+      createElement(Route, {
+        path: '*',
+        element: createElement(Link, { to: '/ware', children: 'Ware' }),
+      }),
+  };
+});
 
 let aufraeumen: () => void = () => {};
 afterEach(() => {
@@ -53,21 +64,38 @@ const klick = (el: Element, init: MouseEventInit = {}) =>
       void el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ...init })),
   );
 
+const frame = () => act(async () => void (await new Promise((r) => setTimeout(r, 50))));
+
 describe('NeuerTabLink', () => {
-  it('opens the drawer on a plain left click and keeps the href', () => {
+  it('opens the drawer on a plain left click and keeps the href', async () => {
     const a = rendern().querySelector('a')!;
     expect(a.getAttribute('target')).toBeNull();
     expect(a.getAttribute('href')).toBe('/lager');
     expect(document.body.textContent).not.toContain('Hier öffnen');
     klick(a);
+    await frame();
     expect(document.body.textContent).toContain('Hier öffnen');
   });
 
-  it('leaves modifier clicks to the browser', () => {
+  it('leaves modifier clicks to the browser', async () => {
     const a = rendern().querySelector('a')!;
     klick(a, { ctrlKey: true });
     klick(a, { metaKey: true });
     klick(a, { shiftKey: true });
+    await frame();
     expect(document.body.textContent).not.toContain('Hier öffnen');
+  });
+
+  it('stacks a second drawer for a link inside a drawer; close closes only the top one', async () => {
+    klick(rendern().querySelector('a')!);
+    await frame();
+    expect(document.querySelectorAll('[aria-label="Schließen"]')).toHaveLength(1);
+    const imDrawer = document.querySelector('[role="dialog"] a')!;
+    klick(imDrawer);
+    await frame();
+    expect(document.querySelectorAll('[aria-label="Schließen"]')).toHaveLength(2);
+    klick(document.querySelectorAll('[aria-label="Schließen"]')[1]!);
+    await frame();
+    expect(document.querySelectorAll('[aria-label="Schließen"]')).toHaveLength(1);
   });
 });

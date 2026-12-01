@@ -11,7 +11,7 @@ import {
 } from 'recharts';
 import { centAnzeigen, mengeAnzeigen, type EinkaufWareDto } from '@c4/shared';
 import { belegPfad } from '../finanzenDaten';
-import { NeuerTabLink } from '../NeuerTabLink';
+import { BereichLink } from '../BereichLink';
 
 interface Punkt {
   zeit: number;
@@ -98,9 +98,9 @@ export function EinkaufKaufDiagramm({
                       Preis je {ware.einheitLabel}: {euro(p.preis)}
                     </Text>
                     <Text size="sm">Betrag: {centAnzeigen(p.betragCent)}</Text>
-                    <NeuerTabLink to={belegPfad(p.belegId)} size="sm">
+                    <BereichLink to={belegPfad(p.belegId)} size="sm">
                       Beleg öffnen
-                    </NeuerTabLink>
+                    </BereichLink>
                   </Paper>
                 );
               }}
