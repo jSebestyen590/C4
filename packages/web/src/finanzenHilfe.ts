@@ -22,6 +22,8 @@ export const HILFE = {
       'Das Konto führt seinen Bestand je Münze und Schein (Stückelung). Das brauchst du für die Fächer des Safes und für Kassen. Bei jeder Buchung auf dieses Konto gibst du an, welche Münzen und Scheine es sind. Lässt sich nach der ersten Buchung nicht mehr ändern.',
     steuersatzStandard:
       'Nur ein Vorschlagswert bei Erlös- und Aufwandskonten: Wählst du das Konto als Kategorie eines Belegpostens, wird der Steuersatz damit vorbelegt (du kannst ihn ändern). Die Buchungszeile trägt den tatsächlichen Satz. Bei Bargeld, Bank, Durchlauf und Neutral ist er ohne Bedeutung.',
+    euerZeile:
+      'Ordnet das Konto einer Zeile der Einnahmen-Überschuss-Rechnung (EÜR) zu. Nur Erlös-, Aufwands- und neutrale Konten. Konten ohne Zeile erscheinen in der EÜR als „Nicht zugeordnet“. Die Zeilen sind eine eigene kurze Liste, keine amtlichen Zeilennummern.',
     archivieren:
       'Konten werden nie gelöscht, sondern archiviert. Ein archiviertes Konto nimmt keine neuen Buchungen mehr an, seine bisherigen Buchungszeilen bleiben erhalten. Du kannst es jederzeit wiederherstellen.',
   },
@@ -103,6 +105,31 @@ export const HILFE = {
       'Der Zeitraum der Buchungen, die exportiert werden (Buchungsdatum). Höchstens 10 Jahre. Vorgabe ist das Vorjahr.',
     export:
       'Der Export ist eine ZIP-Datei mit CSV-Dateien, einer index.xml (Beschreibungsstandard für die Datenträgerüberlassung) und einer Beschreibung. Er wird im Archiv abgelegt und bleibt dort erhalten. Mit Belegdateien liegen die Dateien der Belege zusätzlich im Ordner belege/; der Export wird dann im Hintergrund erstellt.',
+  },
+  auswertungen: {
+    istPrinzip:
+      'Alle Auswertungen rechnen nach dem Buchungsdatum (Ist-Prinzip): Ein Betrag zählt in dem Zeitraum, in dem er gebucht wurde. Stornos zählen mit ihrem eigenen Datum und heben die ursprüngliche Buchung auf. Events werden nach dem Beginn des Events zugeordnet, der Einkauf nach dem Belegdatum.',
+    zeitraum:
+      'Von- und Bis-Tag (Buchungsdatum, beide einschließlich), höchstens 10 Jahre. Das Intervall bestimmt, ob die Zeiträume als Monate, Quartale oder Jahre getrennt werden.',
+    events:
+      'Nur Einnahmen: bar aus der Kassenabrechnung, Karte aus SumUp. Brutto ist der eingenommene Betrag, netto ohne Umsatzsteuer. Stornierte Abrechnungen zählen nicht. Belege und Rechnungen gehören keinem Event an.',
+    kennzahlen:
+      'Die Werte für die Umsatzsteuer-Voranmeldung (UStVA) in ELSTER. „Kz“ heißt Kennzahl: die feste Nummer eines Eingabefelds im Formular. Das ist nicht die Zeilennummer, denn die Zeilen ändern sich von Jahr zu Jahr, die Kennzahlen bleiben.\n\n' +
+      'Kz 81: Bemessungsgrundlage der Umsätze zum Regelsatz (derzeit 19 %).\n' +
+      'Kz 86: Bemessungsgrundlage der Umsätze zum ermäßigten Satz (derzeit 7 %).\n' +
+      'Kz 66: Vorsteuer aus Rechnungen anderer Unternehmer.\n' +
+      'Kz 83: verbleibende Umsatzsteuer-Vorauszahlung, also Umsatzsteuer minus Vorsteuer (negativ: Überschuss, den du erstattet bekommst).\n\n' +
+      'Kz 81 und 86 trägst du in ELSTER in vollen Euro ein, abgerundet; die Tabelle zeigt den genauen Wert, darunter steht der Wert für ELSTER. Die anderen Werte trägst du mit Cent ein. Mit dem Knopf kopierst du den Wert zum Einfügen.\n\n' +
+      'Die Vorauszahlung ist der Saldo des Kontos „USt Finanzamt“ im Zeitraum: Zahlungen an das Finanzamt minus Erstattungen.\n\n' +
+      'Die Umsatzsteuererklärung für das Jahr zeigt in ELSTER keine Kennzahlen: Wähle dafür den Intervall „Jahr“.',
+    erklaerung:
+      'Die Feldnamen der Umsatzsteuererklärung für das Jahr in ELSTER, mit den Werten des Jahres. Das Vorauszahlungssoll ist, was du im Jahr ans Finanzamt gezahlt hast (abzüglich Erstattungen). Der Abschluss ist Umsatzsteuer minus Vorsteuer minus Vorauszahlungen: positiv eine Abschlusszahlung, negativ eine Erstattung.',
+    guv: 'Erlöse und Aufwand je Konto und Zeitraum, nach dem Buchungsdatum. Brutto ist der Betrag inklusive Umsatzsteuer, netto ohne Umsatzsteuer. Oberkonten enthalten ihre Unterkonten. Das Ergebnis ist Erlöse minus Aufwand: positiv ein Gewinn (Überschuss), negativ ein Verlust (Fehlbetrag).',
+    euer: 'Die Einnahmen-Überschuss-Rechnung eines Jahres nach Ist-Prinzip. Die Konten werden im Kontenplan den Zeilen zugeordnet. Konten ohne Zeile stehen unter „Nicht zugeordnet“ und fehlen in den Summen. Vereinnahmte Umsatzsteuer und gezahlte Vorsteuer werden aus den Steuerangaben der Buchungen berechnet.',
+    durchschnittspreis:
+      'Der Durchschnittspreis ist der Betrag aller Einkäufe der Ware im gewählten Zeitraum (Von Jahr bis Bis Jahr; je nach Auswahl brutto inklusive Umsatzsteuer oder netto) geteilt durch die eingekaufte Menge (ohne Pfand). Eine Ware, die in verschiedenen Einheiten gekauft wurde, steht je Einheit in einer eigenen Zeile.',
+    pfandsaldo:
+      'Der Pfandsaldo ist das Pfand, das der Verein an Lieferanten schuldet bzw. als Leergut noch offen hat (Konto „Pfand“). Zugang: gezahltes Pfand beim Einkauf. Abgang: zurückgegebenes Leergut.',
   },
   kette: {
     ergebnis:
