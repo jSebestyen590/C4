@@ -326,7 +326,7 @@ Zahlweg) und Stornos aus `fin_buchungen.storno_von`; ab 4b zusätzlich das Einre
 - Übersicht über alle Mitglieder (Rangfolge nach Summe oder Verzögerung) und Verlauf als Diagramm
   (`@mantine/charts`), Drill-down auf die Belege.
 - CSV-Export wie die übrigen Auswertungen (Scheibe 9). Rechte `finanzen:lesen`; Mitglieder sehen
-  später ihre eigenen Auslagen auf der eigenen Buch-Seite (mobile first).
+  ihre eigenen Auslagen auf „Meine Belege“ (mobile first).
 
 ### Später
 
@@ -369,11 +369,11 @@ FinTS-Überweisungen, E-Rechnung.
 | 6 Konto                   | offen (FinTS-Produktregistrierung beantragen)                                                                                                                                                                       |
 | 7 SumUp                   | umgesetzt, Plan [finanzen-sumup.md](./finanzen-sumup.md); Auszahlungs-Abgleich folgt mit Scheibe 6                                                                                                                  |
 | 8 Rechnungen              | umgesetzt, Plan [finanzen-rechnungen.md](./finanzen-rechnungen.md); Aufschlag gestrichen                                                                                                                            |
-| 9 Auswertungen            | geplant ([finanzen-auswertungen.md](./finanzen-auswertungen.md))                                                                                                                                                    |
+| 9 Auswertungen            | umgesetzt (PR #117), Plan [finanzen-auswertungen.md](./finanzen-auswertungen.md)                                                                                                                                    |
 | Ü Übernahme               | offen                                                                                                                                                                                                               |
 | 10 Unentgeltliche Abgaben | offen                                                                                                                                                                                                               |
 | 11 Navigation             | offen (Untermenü; Idee „zwei Seiten nebeneinander" noch zu durchdenken)                                                                                                                                             |
-| 12 Auslagen-Auswertung    | offen                                                                                                                                                                                                               |
+| 12 Auslagen-Auswertung    | geplant ([finanzen-auslagen.md](./finanzen-auslagen.md))                                                                                                                                                            |
 
 ## Verifikation (je Scheibe)
 
