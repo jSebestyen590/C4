@@ -53,6 +53,7 @@ import {
   type BelegKonto,
 } from './finanzenBelege';
 import { BuchungUngueltig, type BuchungsEntwurf } from './finanzen';
+import type { AuswertungenStore } from './finanzenAuswertungen';
 
 /** Minimal Waren/Lager state for the Belege fake (Ware items); tests seed it directly. */
 export interface FakeLager {
@@ -125,6 +126,7 @@ interface FakeErstattung {
   id: string;
   mitgliedId: string;
   datum: string;
+  zahlweg: 'bar' | 'bank';
   buchungId: string;
   buchungSeq: number;
   summeCent: number;
@@ -133,7 +135,9 @@ interface FakeErstattung {
 }
 
 /** Map-backed Belege store for tests; mirrors `createBelegeStore`. */
-export function createFakeBelegeStore(k: BelegeFakeKern): BelegeStore {
+export function createFakeBelegeStore(
+  k: BelegeFakeKern,
+): BelegeStore & Pick<AuswertungenStore, 'auswertungAuslagen'> {
   const steller = new Map<string, { id: string; name: string; archiviert: boolean }>();
   const entwuerfe = new Map<string, BelegEntwurfEintrag>();
   const belege: FakeBeleg[] = [];
@@ -242,7 +246,33 @@ export function createFakeBelegeStore(k: BelegeFakeKern): BelegeStore {
     return offeneAuslagen(eintraege, erstattungen, storniert());
   };
 
-  const store: BelegeStore = {
+  const store: BelegeStore & Pick<AuswertungenStore, 'auswertungAuslagen'> = {
+    async auswertungAuslagen({ von, bis, mitgliedId }) {
+      const storno = storniert();
+      return belege
+        .filter(
+          (b) =>
+            b.zahlweg === 'auslage' &&
+            b.mitgliedId !== null &&
+            b.summeCent !== 0 &&
+            !storno.has(b.buchungId) &&
+            (!mitgliedId || b.mitgliedId === mitgliedId) &&
+            (!von || b.belegdatum >= von) &&
+            (!bis || b.belegdatum <= bis),
+        )
+        .map((b) => {
+          const e = erstattungen.find((x) => x.belegIds.includes(b.id) && !storno.has(x.buchungId));
+          return {
+            belegId: b.id,
+            nummer: b.nummer,
+            mitgliedId: b.mitgliedId!,
+            belegdatum: b.belegdatum,
+            eingereichtAm: b.eingereichtAm,
+            summeCent: b.summeCent,
+            erstattung: e ? { id: e.id, datum: e.datum, zahlweg: e.zahlweg } : null,
+          };
+        });
+    },
     async datenexportBelege(von, bis) {
       const buchungIds = new Set(
         k.buchungen.filter((b) => b.datum >= von && b.datum <= bis).map((b) => b.id),
@@ -886,6 +916,7 @@ export function createFakeBelegeStore(k: BelegeFakeKern): BelegeStore {
         id,
         mitgliedId: eingabe.mitgliedId,
         datum: eingabe.datum,
+        zahlweg: eingabe.zahlweg,
         buchungId: gebucht.id,
         buchungSeq: gebucht.seq,
         summeCent: plan.summeCent,

@@ -7,6 +7,7 @@ export * from './buch';
 export * from './finanzen';
 export * from './finanzenAbschluss';
 export * from './finanzenAuswertungen';
+export * from './finanzenAuslagenAuswertung';
 export * from './finanzenEuer';
 export * from './finanzenSumup';
 export * from './belege';

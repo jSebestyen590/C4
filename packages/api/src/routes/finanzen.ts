@@ -26,7 +26,9 @@ import {
   rechnungsstellerAendernSchema,
   rechnungsstellerEingabeSchema,
   warengruppeKategorieSchema,
+  meineAuslagen,
   type AuslageMitgliedDto,
+  type MeineAuslagenDto,
   type AuslagenDto,
   type BelegDetailDto,
   type BelegEntwurfDto,
@@ -759,6 +761,12 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
       .get('/finanzen/einreichungen', auth, belegeEinreichen, async (c) => {
         const liste = await deps.finanzen.einreichungen(c.get('user').sub);
         const dto: EinreichungDto[] = liste.map(einreichungDto);
+        return c.json(dto);
+      })
+      // Before `/finanzen/einreichungen/:id`, which would swallow it.
+      .get('/finanzen/einreichungen/auslagen', auth, belegeEinreichen, async (c) => {
+        const roh = await deps.finanzen.auswertungAuslagen({ mitgliedId: c.get('user').sub });
+        const dto: MeineAuslagenDto | null = meineAuslagen(roh, heuteBerlin());
         return c.json(dto);
       })
       .get('/finanzen/einreichungen/auswahl', auth, belegeEinreichen, async (c) => {
