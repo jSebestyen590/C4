@@ -121,3 +121,38 @@ Danach `tester` (`pnpm e2e` gegen lokalen Stack), dann `browser-check`: Tab „A
 und „Meine Belege“ (375 px). Prüfabläufe hier eintragen.
 
 ## Prüfabläufe
+
+Prüfablauf: Finanzen > Auswertungen > Auslagen
+Spec: nein
+Rolle: Testuser2 (Admin)
+1. Öffne `/finanzen/auswertungen/auslagen`. Erwartet: Tab „Auslagen" aktiv und vor „Einkauf", ZeitraumLeiste mit Sortierung Summe/Verzögerung und Knöpfen „Rangliste als CSV" und „Belege als CSV", Hilfetext sichtbar.
+2. Prüfe die sechs Kacheln. Erwartet: Ausgelegt = Erstattet + Offen, Zahlweg-Aufschlüsselung bar/Bank unter „Erstattet", „Älteste offene Auslage" mit Datum.
+3. Fahre mit der Maus über einen Balken. Erwartet: gestapelt erstattet/offen je Intervall, Tooltip mit Erstattet, Offen, Summe, „n Belege, Ø n Tage bis zur Erstattung".
+4. Prüfe die Rangliste. Erwartet: je Mitglied `StatusName` (fett, Statusfarbe, Link), Gesamtzeile = Summe der Zeilen.
+5. Wähle Sortierung „Verzögerung". Erwartet: URL enthält `sortierung=verzoegerung`, Reihenfolge nach Ø Beleg absteigend, Mitglieder ohne Erstattung am Ende.
+6. Klicke auf eine Mitgliedszeile (nicht auf den Namenslink). Erwartet: URL enthält `mitglied=<id>`, darunter „Belege von <Name>" mit Nummern als Link auf `/finanzen/belege/<id>` und „offen seit n Tagen" bei offenen Belegen.
+7. Klicke erneut auf die Zeile oder auf „Schließen". Erwartet: `mitglied` aus der URL entfernt, `von`/`bis` bleiben, Belegliste weg.
+8. Wiederhole bei 375×812. Erwartet: kein horizontales Seiten-Scrollen, Tabellen scrollen in ihrem Container.
+
+Prüfablauf: Meine Belege – Karte Meine Auslagen
+Spec: nein (read-only, Layout vom Smoke-Test abgedeckt)
+Rolle: Testuser2 mit Auslagen, Handy 375×812
+1. Öffne `/belege`. Erwartet: unter „Beleg einreichen" die Karte „Meine Auslagen" mit 4 Kacheln.
+2. Prüfe die Kacheln. Erwartet: „Offen" (Betrag plus „n Belege, älteste seit n Tagen"), „Ausgelegt <Jahr>", „Erstattet <Jahr>", „Ø bis zur Erstattung" (n Tage). Bei negativer offener Summe „Du schuldest …".
+3. Prüfe das Layout. Erwartet: 2 Spalten bei 375 px, 4 ab 768 px, kein horizontales Scrollen, Touch-Ziele ≥ 42 px.
+4. Gleiche mit `/finanzen/auswertungen/auslagen?von=<Jahr>-01-01&bis=<Jahr>-12-31`, Zeile des Nutzers, ab. Erwartet: Ausgelegt = Summe, Erstattet = erstattet; „Offen" zählt über alle Jahre.
+5. Melde dich als Nutzer ohne je eine Auslage an. Erwartet: keine Karte „Meine Auslagen".
+
+## Stand der Umsetzung
+
+- Shared: `packages/shared/src/finanzenAuslagenAuswertung.ts` (+ Test). API: Store `auswertungAuslagen` in
+  `packages/api/src/finanzenAuswertungen.ts`, Fake in `finanzenBelege.fake.ts` (dort liegen Belege und Erstattungen);
+  Endpunkte in `routes/finanzenAuswertungen.ts` und `routes/finanzen.ts`.
+- Web: `auswertungen/AuslagenTab.tsx`, neuer Baustein `KennzahlKachel.tsx` (+ `tageAnzeige`), `CsvKnopf`-Prop `label`
+  bzw. `ZeitraumLeiste`-Prop `csvLabel`, Karte `MeineAuslagenKarte` in `pages/MeineBelegePage.tsx`.
+- Abweichungen: Mitgliedsdaten als `mitglied: FinanzMitgliedDto | null` je Eintrag (wie `AuslageMitgliedDto`);
+  Sortierung nur als Web-Query. Mitglieder ohne Username/Namen erscheinen wie überall als „–".
+- Getestet lokal gegen dev: Unit-Tests, Typecheck, Lint, `pnpm e2e` (210/210, mit `--workers=2`; mit mehr Workern
+  stürzte Vite einmal unter Last ab), Browser-Checks Desktop/375 px. „Du schuldest …" mangels Daten nicht im Browser
+  gesehen (Unit-Test deckt es ab).
+- Branch `finanzen-auslagen-auswertung`, keine Migration, kein Deploy.

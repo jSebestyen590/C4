@@ -194,11 +194,13 @@ export function ZeitraumLeiste({
   csv,
   kein,
   extra,
+  csvLabel,
 }: Readonly<{
   f: ZeitraumFilter;
   csv: (() => void) | null;
   kein?: boolean;
   extra?: ReactNode;
+  csvLabel?: string;
 }>) {
   return (
     <>
@@ -234,7 +236,7 @@ export function ZeitraumLeiste({
           </Input.Wrapper>
         )}
         {extra}
-        <CsvKnopf csv={csv} />
+        <CsvKnopf csv={csv} label={csvLabel} />
       </Group>
       {f.fehler && <Alert color="red">{f.fehler}</Alert>}
     </>

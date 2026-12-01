@@ -78,7 +78,7 @@ Dialoge und Hinweise, Sortieren, Entwürfe und Netz, Was es (noch) nicht gibt
   Finanzen bleiben normale `Anchor component={Link}`.
 - Auswertungen (`auswertungen/Bausteine.tsx`): URL-Filter-Hooks `useZeitraumFilter`, `useJahrFilter`, `useJahreFilter`
   (Von/Bis-Jahr), `useTextParam(name, standard)` (Standardwert nicht in der URL) und `setzer` zum Schreiben der Query mit
-  `replace`; Filterleisten `ZeitraumLeiste`, `JahrLeiste`, `JahreLeiste` (je mit `extra` für weitere Felder) mit `CsvKnopf` (Prop `label` für weitere Exporte); `BetragSchalter` + `useBetragParam` (Brutto/Netto, Query `betrag`, Standard Brutto; Einkauf und G+V); `Betrag`; `AuswertungTabelle`
+  `replace`; Filterleisten `ZeitraumLeiste`, `JahrLeiste`, `JahreLeiste` (je mit `extra` für weitere Felder) mit `CsvKnopf` (Prop `label` für weitere Exporte, an `ZeitraumLeiste` als `csvLabel`); `BetragSchalter` + `useBetragParam` (Brutto/Netto, Query `betrag`, Standard Brutto; Einkauf und G+V); `Betrag`; `AuswertungTabelle`
   (scrollende Tabelle mit `container-type: inline-size`, sodass aufgeklappte Detailzeilen mit `position: sticky` und
   `100cqw` auf die sichtbare Breite passen, Vorbild `EinkaufTab.tsx`). CSV-Download über `csvHerunterladen.ts`.
 - `ZurueckLink` (`ZurueckLink.tsx`): Zurück-Link am Seitenanfang; Rücksprung-Ziele über `ruecksprung.ts`.

@@ -341,6 +341,7 @@ export function AuslagenTab() {
             ? () => csvHerunterladen('auslagen', `${f.von}_${f.bis}`, csvRangliste(d, mitglieder))
             : null
         }
+        csvLabel="Rangliste als CSV"
         extra={
           <>
             <Input.Wrapper label="Sortierung">

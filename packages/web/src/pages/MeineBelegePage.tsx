@@ -78,7 +78,9 @@ export function MeineAuslagenKarte({ a }: Readonly<{ a: MeineAuslagenDto }>) {
             a.offenAnzahl === 0
               ? 'nichts offen'
               : `${a.offenAnzahl} ${a.offenAnzahl === 1 ? 'Beleg' : 'Belege'}${
-                  a.aeltesteOffen ? `, älteste seit ${tageAnzeige(a.aeltesteOffen.tage)}` : ''
+                  a.aeltesteOffen
+                    ? `, älteste seit ${a.aeltesteOffen.tage} ${a.aeltesteOffen.tage === 1 ? 'Tag' : 'Tagen'}`
+                    : ''
                 }`
           }
         />
