@@ -95,9 +95,14 @@ function VerlaufTooltip({
       <Text fw={500} mb={5}>
         {label}
       </Text>
-      <Text fw={700} mb={4}>
-        Gesamt: {euroRund.format(gesamt)}
-      </Text>
+      <Group justify="space-between" gap="md" wrap="nowrap" mb={4}>
+        <Text size="sm" fw={700}>
+          Gesamt
+        </Text>
+        <Text size="sm" fw={700} style={{ fontVariantNumeric: 'tabular-nums' }}>
+          {euroRund.format(gesamt)}
+        </Text>
+      </Group>
       <Stack gap={2}>
         {eintraege.map((p) => (
           <Group key={String(p.name)} justify="space-between" gap="md" wrap="nowrap">

@@ -18,6 +18,7 @@ import {
   centZuEuroText,
   csvText,
   elsterEuro,
+  kz83Rechenweg,
   UST_ERKLAERUNG_FELDER,
   ustAbschlussLabel,
   type UstErklaerungDto,
@@ -100,6 +101,19 @@ function Kennzahlen({ z }: Readonly<{ z: UstZeitraumDto }>) {
       <Betrag cent={cent} /> (USt.: <Betrag cent={ustCent} />)
     </>
   );
+  const w = kz83Rechenweg(k);
+  const rechenweg = (
+    <>
+      <Betrag cent={w.regelUstCent} /> + <Betrag cent={w.ermaessigtUstCent} />
+      {w.sonstigeUstCent !== 0 && (
+        <>
+          {' '}
+          + <Betrag cent={w.sonstigeUstCent} /> (sonstige)
+        </>
+      )}{' '}
+      − <Betrag cent={w.vorsteuerCent} /> = <Betrag cent={w.ergebnisCent} />
+    </>
+  );
   const elster = (cent: number) => `in ELSTER: ${elsterEuro(cent).toLocaleString('de-DE')}`;
   return (
     <Paper withBorder p="sm" aria-label={`Kennzahlen ${z.label}`}>
@@ -132,6 +146,8 @@ function Kennzahlen({ z }: Readonly<{ z: UstZeitraumDto }>) {
           wert={centZuEuroText(k.kz83Cent)}
           zusatz={
             <>
+              {rechenweg}
+              <br />
               Bereits gezahlt (Vorauszahlung): <Betrag cent={z.vorauszahlungCent} />
             </>
           }

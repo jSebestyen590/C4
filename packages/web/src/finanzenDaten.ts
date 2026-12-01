@@ -434,12 +434,14 @@ export function useAuswertungUst(filter: AuswertungZeitraumFilter | null) {
   });
 }
 
-export function useAuswertungGuv(filter: AuswertungZeitraumFilter | null) {
+export function useAuswertungGuv(filter: AuswertungZeitraumFilter | null, brutto: boolean) {
   const api = useApi();
+  const betrag = brutto ? 'brutto' : 'netto';
   return useQuery({
-    queryKey: ['finanzen', 'auswertung', 'guv', filter] as const,
+    queryKey: ['finanzen', 'auswertung', 'guv', filter, betrag] as const,
     enabled: filter !== null,
-    queryFn: async () => unwrap(await api.finanzen.auswertungen.guv.$get({ query: filter! })),
+    queryFn: async () =>
+      unwrap(await api.finanzen.auswertungen.guv.$get({ query: { ...filter!, betrag } })),
   });
 }
 

@@ -233,6 +233,24 @@ Feedback-Runde 2 (Commits ab `91523d5`, auf dev deployt, keine Migration):
 - Geprüft: lint, typecheck, Tests (shared 937, api 785, web 796), `pnpm e2e` gegen dev (204 grün), Browser auf
   dev (Desktop, 375×812) für alle Punkte.
 
+Feedback-Runde 3 (keine Migration):
+
+- Einkauf-Diagramm: `margin.right` 40, letztes X-Label nicht mehr abgeschnitten (Desktop, 375px).
+- Events-Tooltip: „Gesamt“ als Zeile im Layout der Kategorien (fett, Betrag rechtsbündig).
+- `InfoHinweis`: Breite nach Inhalt, höchstens `min(36rem, 100vw − 2rem)` (wirkt überall); Kennzahlen-Hilfe mit
+  einer Zeile je „Kz …:“.
+- Kz 83: Rechenweg als graue Zusatzzeile über `kz83Rechenweg()` (shared, + Term „sonstige“ bei anderen Sätzen).
+- G+V: `BetragSchalter`/`useBetragParam` (`Bausteine.tsx`, auch im Einkauf), API `?betrag=brutto|netto`
+  (`auswertungZeitraumSchema`, API-Standard netto, Web-Standard brutto), `guvAuswertung(..., brutto)` summiert
+  `betragCent`.
+- Einkauf: Filter „Warengruppen“ (`ListenMultiSelect`, Query `gruppen`, Untergruppen über `teilbaumIds`),
+  `warengruppeId` in `EinkaufPostenRoh`/`EinkaufWareDto`.
+- Frage unterjährige Steuersätze (z.B. 2020 16/5 %): beantwortet, nicht umgesetzt. Sätze kommen aus der
+  Steuersatz-Verwaltung nach Buchungsdatum und landen in Kz 81/86; ELSTER 2020 erwartete sie vermutlich in Kz 35/36,
+  die Jahresansicht fasst beide Regelsätze zusammen. Erst bei konkretem Bedarf umbauen.
+- Geprüft: lint, typecheck, Tests (shared 940, api 785, web 796), `pnpm e2e` lokal (208 grün), Browser lokal
+  (Desktop, 375×812) für alle Punkte.
+
 ## Feedback-Runde 2 (umgesetzt)
 
 - [x] **Links in neuem Tab (nur Finanzen):** Links aus Finanzen-Seiten in andere Bereiche (Events, Waren,

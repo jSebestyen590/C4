@@ -9,10 +9,12 @@ import { InfoHinweis } from '../InfoHinweis';
 import {
   AuswertungTabelle,
   Betrag,
+  BetragSchalter,
   ERSTE_SPALTE_STIL,
   KOPF_STIL,
   SUMME_STIL,
   ZeitraumLeiste,
+  useBetragParam,
   useZeitraumFilter,
 } from './Bausteine';
 
@@ -42,7 +44,8 @@ function csvDaten(d: GuvAuswertungDto) {
 /** Gewinn- und Verlustrechnung: Erlöse and Aufwand per Konto, periods as columns. */
 export function GuvTab() {
   const f = useZeitraumFilter();
-  const q = useAuswertungGuv(f.filter);
+  const { brutto, setBetrag } = useBetragParam();
+  const q = useAuswertungGuv(f.filter, brutto);
   const d = q.data;
 
   const abschnitt = (titel: string, konten: GuvKontoZeileDto[], summe: number[], gesamt: number) =>
@@ -105,9 +108,11 @@ export function GuvTab() {
       <ZeitraumLeiste
         f={f}
         csv={d ? () => csvHerunterladen('guv', `${f.von}_${f.bis}`, csvDaten(d)) : null}
+        extra={<BetragSchalter brutto={brutto} onChange={setBetrag} />}
       />
       <Text size="sm" c="dimmed">
-        Erlöse und Aufwand netto nach Buchungsdatum.
+        Erlöse und Aufwand {brutto ? 'brutto (inkl. Umsatzsteuer)' : 'netto (ohne Umsatzsteuer)'}{' '}
+        nach Buchungsdatum.
         <InfoHinweis feld="G+V" text={HILFE.auswertungen.guv} />
       </Text>
       {q.isPending && f.filter && <Loader m="md" aria-label="Auswertung wird geladen" />}

@@ -159,6 +159,33 @@ export function useTextParam(name: string, standard = '') {
   return [wert, setze] as const;
 }
 
+/** Brutto/netto switch state in the URL (`betrag`, default brutto). */
+export function useBetragParam() {
+  const [betrag, setBetrag] = useTextParam('betrag', 'brutto');
+  return { brutto: betrag !== 'netto', setBetrag };
+}
+
+/** Brutto/netto switch for a filter row (use with `useBetragParam`). */
+export function BetragSchalter({
+  brutto,
+  onChange,
+}: Readonly<{ brutto: boolean; onChange: (wert: string) => void }>) {
+  return (
+    <Input.Wrapper label="Betrag">
+      <SegmentedControl
+        size="md"
+        styles={{ label: { paddingBlock: 9 } }}
+        value={brutto ? 'brutto' : 'netto'}
+        onChange={onChange}
+        data={[
+          { value: 'brutto', label: 'Brutto' },
+          { value: 'netto', label: 'Netto' },
+        ]}
+      />
+    </Input.Wrapper>
+  );
+}
+
 type ZeitraumFilter = ReturnType<typeof useZeitraumFilter>;
 
 /** Filter row of the period tabs: Von, Bis, Intervall, CSV; bottom aligned. */
@@ -166,7 +193,13 @@ export function ZeitraumLeiste({
   f,
   csv,
   kein,
-}: Readonly<{ f: ZeitraumFilter; csv: (() => void) | null; kein?: boolean }>) {
+  extra,
+}: Readonly<{
+  f: ZeitraumFilter;
+  csv: (() => void) | null;
+  kein?: boolean;
+  extra?: ReactNode;
+}>) {
   return (
     <>
       <Group align="flex-end" gap="sm">
@@ -200,6 +233,7 @@ export function ZeitraumLeiste({
             />
           </Input.Wrapper>
         )}
+        {extra}
         <CsvKnopf csv={csv} />
       </Group>
       {f.fehler && <Alert color="red">{f.fehler}</Alert>}

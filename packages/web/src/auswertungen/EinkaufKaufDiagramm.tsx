@@ -58,7 +58,7 @@ export function EinkaufKaufDiagramm({
       </Text>
       <div style={{ height: 240, width: '100%' }}>
         <ResponsiveContainer width="100%" height="100%">
-          <ScatterChart margin={{ top: 8, right: 16, bottom: 8, left: 0 }}>
+          <ScatterChart margin={{ top: 8, right: 40, bottom: 8, left: 0 }}>
             <CartesianGrid strokeDasharray="3 3" />
             <XAxis
               type="number"

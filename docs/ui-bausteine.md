@@ -76,7 +76,7 @@ Dialoge und Hinweise, Sortieren, Entwürfe und Netz, Was es (noch) nicht gibt
   Finanzen bleiben normale `Anchor component={Link}`.
 - Auswertungen (`auswertungen/Bausteine.tsx`): URL-Filter-Hooks `useZeitraumFilter`, `useJahrFilter`, `useJahreFilter`
   (Von/Bis-Jahr), `useTextParam(name, standard)` (Standardwert nicht in der URL) und `setzer` zum Schreiben der Query mit
-  `replace`; Filterleisten `ZeitraumLeiste`, `JahrLeiste`, `JahreLeiste` mit `CsvKnopf`; `Betrag`; `AuswertungTabelle`
+  `replace`; Filterleisten `ZeitraumLeiste`, `JahrLeiste`, `JahreLeiste` (je mit `extra` für weitere Felder) mit `CsvKnopf`; `BetragSchalter` + `useBetragParam` (Brutto/Netto, Query `betrag`, Standard Brutto; Einkauf und G+V); `Betrag`; `AuswertungTabelle`
   (scrollende Tabelle mit `container-type: inline-size`, sodass aufgeklappte Detailzeilen mit `position: sticky` und
   `100cqw` auf die sichtbare Breite passen, Vorbild `EinkaufTab.tsx`). CSV-Download über `csvHerunterladen.ts`.
 - `ZurueckLink` (`ZurueckLink.tsx`): Zurück-Link am Seitenanfang; Rücksprung-Ziele über `ruecksprung.ts`.
@@ -89,7 +89,7 @@ Dialoge und Hinweise, Sortieren, Entwürfe und Netz, Was es (noch) nicht gibt
 - `BestaetigenDialog` (`BestaetigenDialog.tsx`): Bestätigung vor destruktiven Aktionen, zeigt den API-Fehlertext;
   `titel`, `bestaetigenText`, `color`, `gesperrt`, `groesse`, `onBestaetigt` (async). Kein `window.confirm`.
 - `LoeschenDialog` (`LoeschenDialog.tsx`): Löschen mit Angebot „stattdessen archivieren“ bei 409.
-- `InfoHinweis` / `FeldLabel` (`InfoHinweis.tsx`): Hilfetext per Info-Icon an einem Feld bzw. Label mit Hilfe.
+- `InfoHinweis` / `FeldLabel` (`InfoHinweis.tsx`): Hilfetext per Info-Icon an einem Feld bzw. Label mit Hilfe. Breite nach Inhalt, höchstens `min(36rem, 100vw - 2rem)`; `\n` im Text wird als Zeilenumbruch gezeigt.
 - Fehlertexte: `fehlerText(e, standard)` und `fehlerAnzeigen(e)` aus `warenApi.ts`; Feldfehler aus zod über
   `zodFeldFehler(...ergebnisse)` (`zodFehler.ts`, erste Meldung je Feld für `error={fehler.feld}`).
 - Fokus im Modal: `data-autofocus` am ersten Feld.

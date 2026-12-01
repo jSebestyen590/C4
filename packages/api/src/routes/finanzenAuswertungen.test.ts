@@ -92,6 +92,8 @@ describe('finanzen Auswertungen', () => {
     const guv = await t.json(`/guv${ZEITRAUM}`);
     expect(guv.erloese).toMatchObject([{ kontoId: 'kartenerloese', werteCent: [10_000, 0] }]);
     expect(guv.gesamt.ergebnisCent).toBe(10_000);
+    const guvBrutto = await t.json(`/guv${ZEITRAUM}&betrag=brutto`);
+    expect(guvBrutto.gesamt.erloeseCent).toBe(11_900);
 
     const euer = await t.json('/euer?jahr=2027');
     const zeile = (z: string) => euer.zeilen.find((x: Dto) => x.zeile === z);

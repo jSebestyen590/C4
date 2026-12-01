@@ -10,6 +10,7 @@ import {
   eventEinnahmen,
   eventVerlauf,
   guvAuswertung,
+  kz83Rechenweg,
   pfandSaldo,
   ustAuswertung,
   zeitraeumeZwischen,
@@ -268,6 +269,46 @@ describe('guvAuswertung', () => {
   });
 });
 
+describe('guvAuswertung brutto', () => {
+  it('sums betrag_cent instead of netto', () => {
+    const r = guvAuswertung(
+      [
+        zeile({
+          kontoId: 'bier',
+          betragCent: -11_900,
+          nettoCent: -10_000,
+          steuerCent: -1_900,
+          steuerArt: 'ust',
+          steuersatz: 1900,
+        }),
+      ],
+      konten,
+      '2027-03-01',
+      '2027-03-31',
+      'monat',
+      true,
+    );
+    expect(r.gesamt.erloeseCent).toBe(11_900);
+  });
+});
+
+describe('kz83Rechenweg', () => {
+  it('adds up, with a term for other rates', () => {
+    const w = kz83Rechenweg({
+      kz81Cent: 0,
+      kz81UstCent: 6_859,
+      kz86Cent: 0,
+      kz86UstCent: 320,
+      kz66Cent: 1_000,
+      kz83Cent: 6_479,
+    });
+    expect(w.sonstigeUstCent).toBe(300);
+    expect(w.regelUstCent + w.ermaessigtUstCent + w.sonstigeUstCent - w.vorsteuerCent).toBe(
+      w.ergebnisCent,
+    );
+  });
+});
+
 describe('euerAuswertung', () => {
   it('groups by line, adds computed lines, flags unassigned accounts and splits ust-finanzamt', () => {
     const r = euerAuswertung(
@@ -438,6 +479,7 @@ describe('einkaufAuswertung', () => {
   const p = (o: Partial<EinkaufPostenRoh>): EinkaufPostenRoh => ({
     wareId: 'w1',
     wareName: 'Pils',
+    warengruppeId: 'g1',
     belegId: 'b1',
     belegdatum: '2027-03-01',
     standardGebindeId: 'ka',
@@ -513,6 +555,7 @@ describe('einkaufAuswertung Brutto, Käufe, Aliase, Jahre', () => {
   const p = (o: Partial<EinkaufPostenRoh>): EinkaufPostenRoh => ({
     wareId: 'w1',
     wareName: 'Pils',
+    warengruppeId: 'g1',
     standardGebindeId: 'fl',
     gebindeId: 'fl',
     anzahlMilli: 10_000,

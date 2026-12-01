@@ -233,6 +233,7 @@ export function createAuswertungenStore(db: Db): AuswertungenStore {
           dateiSha256: finBelege.dateiSha256,
           wareId: finBelegposten.wareId,
           wareName: waren.name,
+          warengruppeId: waren.warengruppeId,
           standardGebindeId: waren.standardGebindeId,
           gebindeId: finBelegposten.gebindeId,
           anzahlMilli: finBelegposten.anzahlMilli,
@@ -254,6 +255,7 @@ export function createAuswertungenStore(db: Db): AuswertungenStore {
         .map((r) => ({
           wareId: r.wareId!,
           wareName: r.wareName,
+          warengruppeId: r.warengruppeId,
           standardGebindeId: r.standardGebindeId,
           gebindeId: r.gebindeId!,
           anzahlMilli: r.anzahlMilli,

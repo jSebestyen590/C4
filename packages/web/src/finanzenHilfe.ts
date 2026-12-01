@@ -114,10 +114,17 @@ export const HILFE = {
     events:
       'Nur Einnahmen: bar aus der Kassenabrechnung, Karte aus SumUp. Brutto ist der eingenommene Betrag, netto ohne Umsatzsteuer. Stornierte Abrechnungen zählen nicht. Belege und Rechnungen gehören keinem Event an.',
     kennzahlen:
-      'Die Werte für die Umsatzsteuer-Voranmeldung (UStVA) in ELSTER. „Kz“ heißt Kennzahl: die feste Nummer eines Eingabefelds im ELSTER-Formular bzw. im amtlichen Vordruck. Das ist nicht die Zeilennummer im Formular, denn die Zeilen ändern sich von Jahr zu Jahr, die Kennzahlen bleiben. Kz 81: Bemessungsgrundlage der Umsätze zu 19 %. Kz 86: Bemessungsgrundlage der Umsätze zu 7 %. Kz 66: Vorsteuer aus Rechnungen anderer Unternehmer. Kz 83: verbleibende Umsatzsteuer-Vorauszahlung, also Umsatzsteuer minus Vorsteuer (negativ: Überschuss, den du erstattet bekommst). Kz 81 und 86 trägst du in ELSTER in vollen Euro ein, abgerundet; die Tabelle zeigt den genauen Wert, darunter steht der Wert für ELSTER. Die anderen Werte trägst du mit Cent ein. Mit dem Knopf kopierst du den Wert zum Einfügen. Die Vorauszahlung ist der Saldo des Kontos „USt Finanzamt“ im Zeitraum: Zahlungen an das Finanzamt minus Erstattungen. Die Umsatzsteuererklärung für das Jahr zeigt in ELSTER keine Kennzahlen: Wähle dafür den Intervall „Jahr“.',
+      'Die Werte für die Umsatzsteuer-Voranmeldung (UStVA) in ELSTER. „Kz“ heißt Kennzahl: die feste Nummer eines Eingabefelds im Formular. Das ist nicht die Zeilennummer, denn die Zeilen ändern sich von Jahr zu Jahr, die Kennzahlen bleiben.\n\n' +
+      'Kz 81: Bemessungsgrundlage der Umsätze zum Regelsatz (derzeit 19 %).\n' +
+      'Kz 86: Bemessungsgrundlage der Umsätze zum ermäßigten Satz (derzeit 7 %).\n' +
+      'Kz 66: Vorsteuer aus Rechnungen anderer Unternehmer.\n' +
+      'Kz 83: verbleibende Umsatzsteuer-Vorauszahlung, also Umsatzsteuer minus Vorsteuer (negativ: Überschuss, den du erstattet bekommst).\n\n' +
+      'Kz 81 und 86 trägst du in ELSTER in vollen Euro ein, abgerundet; die Tabelle zeigt den genauen Wert, darunter steht der Wert für ELSTER. Die anderen Werte trägst du mit Cent ein. Mit dem Knopf kopierst du den Wert zum Einfügen.\n\n' +
+      'Die Vorauszahlung ist der Saldo des Kontos „USt Finanzamt“ im Zeitraum: Zahlungen an das Finanzamt minus Erstattungen.\n\n' +
+      'Die Umsatzsteuererklärung für das Jahr zeigt in ELSTER keine Kennzahlen: Wähle dafür den Intervall „Jahr“.',
     erklaerung:
       'Die Feldnamen der Umsatzsteuererklärung für das Jahr in ELSTER, mit den Werten des Jahres. Das Vorauszahlungssoll ist, was du im Jahr ans Finanzamt gezahlt hast (abzüglich Erstattungen). Der Abschluss ist Umsatzsteuer minus Vorsteuer minus Vorauszahlungen: positiv eine Abschlusszahlung, negativ eine Erstattung.',
-    guv: 'Erlöse und Aufwand netto je Konto und Zeitraum, nach dem Buchungsdatum. Oberkonten enthalten ihre Unterkonten. Das Ergebnis ist Erlöse minus Aufwand: positiv ein Gewinn (Überschuss), negativ ein Verlust (Fehlbetrag).',
+    guv: 'Erlöse und Aufwand je Konto und Zeitraum, nach dem Buchungsdatum. Brutto ist der Betrag inklusive Umsatzsteuer, netto ohne Umsatzsteuer. Oberkonten enthalten ihre Unterkonten. Das Ergebnis ist Erlöse minus Aufwand: positiv ein Gewinn (Überschuss), negativ ein Verlust (Fehlbetrag).',
     euer: 'Die Einnahmen-Überschuss-Rechnung eines Jahres nach Ist-Prinzip. Die Konten werden im Kontenplan den Zeilen zugeordnet. Konten ohne Zeile stehen unter „Nicht zugeordnet“ und fehlen in den Summen. Vereinnahmte Umsatzsteuer und gezahlte Vorsteuer werden aus den Steuerangaben der Buchungen berechnet.',
     durchschnittspreis:
       'Der Durchschnittspreis ist der Betrag aller Einkäufe der Ware im gewählten Zeitraum (Von Jahr bis Bis Jahr; je nach Auswahl brutto inklusive Umsatzsteuer oder netto) geteilt durch die eingekaufte Menge (ohne Pfand). Eine Ware, die in verschiedenen Einheiten gekauft wurde, steht je Einheit in einer eigenen Zeile.',

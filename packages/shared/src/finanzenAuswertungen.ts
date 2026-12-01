@@ -100,12 +100,13 @@ export const AUSWERTUNG_MAX_MONATE = 120;
 const datumsPaarOk = (v: { von: string; bis: string }): boolean =>
   finanzDatumSchema.safeParse(v.von).success && finanzDatumSchema.safeParse(v.bis).success;
 
-/** Query of the USt, G+V and Events evaluations. */
+/** Query of the USt, G+V and Events evaluations (`betrag` only matters for the G+V). */
 export const auswertungZeitraumSchema = z
   .object({
     von: finanzDatumSchema,
     bis: finanzDatumSchema,
     intervall: z.enum(AUSWERTUNG_INTERVALLE, 'Bitte wähle ein Intervall.').default('monat'),
+    betrag: z.enum(['brutto', 'netto']).default('netto'),
   })
   .refine((v) => !datumsPaarOk(v) || v.von <= v.bis, {
     message: 'Das Von-Datum liegt nach dem Bis-Datum.',
@@ -223,6 +224,26 @@ export interface UstKennzahlenDto {
   kz66Cent: number;
   /** Kz 83: USt minus Vorsteuer in cents. */
   kz83Cent: number;
+}
+
+/**
+ * Calculation behind Kz 83: USt at the regular rate + USt at the reduced rate (+ USt of other
+ * rates) minus Vorsteuer = Kz 83. `sonstigeUstCent` is what is not in Kz 81/86, so the sum always adds up.
+ */
+export function kz83Rechenweg(k: UstKennzahlenDto): {
+  regelUstCent: number;
+  ermaessigtUstCent: number;
+  sonstigeUstCent: number;
+  vorsteuerCent: number;
+  ergebnisCent: number;
+} {
+  return {
+    regelUstCent: k.kz81UstCent,
+    ermaessigtUstCent: k.kz86UstCent,
+    sonstigeUstCent: k.kz83Cent + k.kz66Cent - k.kz81UstCent - k.kz86UstCent,
+    vorsteuerCent: k.kz66Cent,
+    ergebnisCent: k.kz83Cent,
+  };
 }
 
 /** Whole euros as ELSTER wants them: cents rounded down. */
@@ -426,13 +447,17 @@ function baumReihenfolge(
   return ergebnis;
 }
 
-/** G+V per account and period: net (`netto_cent ?? betrag_cent`), Erlöse shown positive. */
+/**
+ * G+V per account and period: net (`netto_cent ?? betrag_cent`) or, with `brutto`, gross
+ * (`betrag_cent`, incl. Umsatzsteuer); Erlöse shown positive.
+ */
 export function guvAuswertung(
   zeilen: readonly AuswertungZeile[],
   konten: readonly AuswertungKonto[],
   von: string,
   bis: string,
   intervall: AuswertungIntervall,
+  brutto = false,
 ): GuvAuswertungDto {
   const perioden = zeitraeumeZwischen(von, bis, intervall);
   const spalte = new Map(perioden.map((p, i) => [p.schluessel, i]));
@@ -445,7 +470,7 @@ export function guvAuswertung(
     const i = spalte.get(zeitraumSchluessel(z.datum, intervall));
     if (i === undefined || !art.has(z.kontoId)) continue;
     const werte = roh.get(z.kontoId) ?? perioden.map(() => 0);
-    werte[i]! += nettoVon(z);
+    werte[i]! += brutto ? z.betragCent : nettoVon(z);
     roh.set(z.kontoId, werte);
     beruehrt.add(z.kontoId);
   }
@@ -799,6 +824,8 @@ export interface EventAuswertungDto {
 export interface EinkaufPostenRoh {
   wareId: string;
   wareName: string;
+  /** Warengruppe of the Ware. */
+  warengruppeId: string;
   standardGebindeId: string | null;
   gebindeId: string;
   /** Number of Gebinde in thousandths. */
@@ -840,6 +867,7 @@ export interface EinkaufAliasRoh {
 export interface EinkaufWareDto {
   wareId: string;
   name: string;
+  warengruppeId: string;
   aliase: string[];
   /** Unit of `mengeMilli`; a Ware bought in different units appears once per unit. */
   einheit: Einheit;
@@ -919,6 +947,7 @@ export function einkaufAuswertung(
   interface Summe {
     wareId: string;
     name: string;
+    warengruppeId: string;
     einheit: Einheit;
     standardGebindeId: string | null;
     gebinde: Map<string, number>;
@@ -939,6 +968,7 @@ export function einkaufAuswertung(
     const s = jeWare.get(key) ?? {
       wareId: p.wareId,
       name: p.wareName,
+      warengruppeId: p.warengruppeId,
       einheit,
       standardGebindeId: p.standardGebindeId,
       gebinde: new Map<string, number>(),
@@ -979,6 +1009,7 @@ export function einkaufAuswertung(
       return {
         wareId: s.wareId,
         name: s.name,
+        warengruppeId: s.warengruppeId,
         aliase: aliase
           .filter((a) => a.wareId === s.wareId)
           .map((a) => a.alias)

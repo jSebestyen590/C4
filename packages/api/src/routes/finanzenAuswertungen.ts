@@ -47,12 +47,19 @@ export const finanzenAuswertungenRoutes = (ctx: RoutenKontext) => {
       finanzenLesen,
       zValidator('query', auswertungZeitraumSchema),
       async (c) => {
-        const { von, bis, intervall } = c.req.valid('query');
+        const { von, bis, intervall, betrag } = c.req.valid('query');
         const [zeilen, konten] = await Promise.all([
           deps.finanzen.auswertungZeilen(von, bis),
           deps.finanzen.auswertungKonten(),
         ]);
-        const dto: GuvAuswertungDto = guvAuswertung(zeilen, konten, von, bis, intervall);
+        const dto: GuvAuswertungDto = guvAuswertung(
+          zeilen,
+          konten,
+          von,
+          bis,
+          intervall,
+          betrag === 'brutto',
+        );
         return c.json(dto);
       },
     )

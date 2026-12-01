@@ -23,7 +23,6 @@ export function InfoHinweis({ feld, text }: Readonly<{ feld: string; text: strin
     <Popover
       opened={offen}
       onChange={setOffen}
-      width={300}
       position="bottom"
       withArrow
       shadow="md"
@@ -48,7 +47,11 @@ export function InfoHinweis({ feld, text }: Readonly<{ feld: string; text: strin
           <IconInfoCircle size={18} />
         </ActionIcon>
       </Popover.Target>
-      <Popover.Dropdown data-mantine-stop-propagation="true" onKeyDown={onKeyDown}>
+      <Popover.Dropdown
+        data-mantine-stop-propagation="true"
+        onKeyDown={onKeyDown}
+        style={{ width: 'max-content', maxWidth: 'min(36rem, calc(100vw - 2rem))' }}
+      >
         <Text size="sm" style={{ whiteSpace: 'pre-line' }}>
           {text}
         </Text>

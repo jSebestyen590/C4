@@ -2,10 +2,8 @@ import {
   ActionIcon,
   Alert,
   Group,
-  Input,
   Loader,
   Paper,
-  SegmentedControl,
   SimpleGrid,
   Stack,
   Table,
@@ -14,11 +12,13 @@ import {
   Title,
 } from '@mantine/core';
 import { IconChevronDown, IconChevronRight } from '@tabler/icons-react';
-import { Fragment, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import {
   centAnzeigen,
   csvText,
   mengeAnzeigen,
+  pfad,
+  teilbaumIds,
   wareSuchen,
   type EinkaufAuswertungDto,
   type EinkaufWareDto,
@@ -28,12 +28,16 @@ import { csvHerunterladen } from '../csvHerunterladen';
 import { BETRAG_STIL, useAuswertungEinkauf } from '../finanzenDaten';
 import { HILFE } from '../finanzenHilfe';
 import { InfoHinweis } from '../InfoHinweis';
+import { ListenMultiSelect } from '../ListenSelect';
+import { useWarenStammdaten } from '../warenDaten';
 import {
   AuswertungTabelle,
   Betrag,
+  BetragSchalter,
   JahreLeiste,
   KOPF_STIL,
   SUMME_STIL,
+  useBetragParam,
   useJahreFilter,
   useTextParam,
 } from './Bausteine';
@@ -103,13 +107,33 @@ export function EinkaufTab() {
   const f = useJahreFilter();
   const q = useAuswertungEinkauf(f.von, f.bis);
   const [suche, setSuche] = useTextParam('suche');
-  const [betrag, setBetrag] = useTextParam('betrag', 'brutto');
+  const { brutto, setBetrag } = useBetragParam();
   const [offen, setOffen] = useState<string | null>(null);
-  const brutto = betrag !== 'netto';
   const art = brutto ? 'Brutto' : 'Netto';
   const d = q.data;
-  const treffer = wareSuchen(d?.waren ?? [], suche);
-  const gefiltert = suche.trim() !== '';
+  const [gruppenText, setGruppen] = useTextParam('gruppen');
+  const stamm = useWarenStammdaten();
+  const gruppenAuswahl = useMemo(() => (gruppenText ? gruppenText.split(',') : []), [gruppenText]);
+  const gruppenDaten = useMemo(
+    () =>
+      stamm.warengruppen
+        .map((g) => ({ value: g.id, label: pfad(stamm.warengruppen, g.id) }))
+        .sort((a, b) => a.label.localeCompare(b.label, 'de')),
+    [stamm.warengruppen],
+  );
+  // Selected groups include all their subgroups.
+  const gruppenIds = useMemo(
+    () =>
+      gruppenAuswahl.length === 0
+        ? null
+        : new Set(gruppenAuswahl.flatMap((id) => teilbaumIds(stamm.warengruppen, id))),
+    [gruppenAuswahl, stamm.warengruppen],
+  );
+  const treffer = wareSuchen(
+    (d?.waren ?? []).filter((w) => gruppenIds === null || gruppenIds.has(w.warengruppeId)),
+    suche,
+  );
+  const gefiltert = suche.trim() !== '' || gruppenIds !== null;
   const summeCent = treffer.reduce(
     (sum, t) => sum + (brutto ? t.ware.bruttoCent : t.ware.nettoCent),
     0,
@@ -136,18 +160,18 @@ export function EinkaufTab() {
         }
         extra={
           <>
-            <Input.Wrapper label="Betrag">
-              <SegmentedControl
-                size="md"
-                styles={{ label: { paddingBlock: 9 } }}
-                value={brutto ? 'brutto' : 'netto'}
-                onChange={setBetrag}
-                data={[
-                  { value: 'brutto', label: 'Brutto' },
-                  { value: 'netto', label: 'Netto' },
-                ]}
-              />
-            </Input.Wrapper>
+            <BetragSchalter brutto={brutto} onChange={setBetrag} />
+            <ListenMultiSelect
+              label="Warengruppen"
+              placeholder={gruppenAuswahl.length === 0 ? 'Alle' : undefined}
+              data={gruppenDaten}
+              value={gruppenAuswahl}
+              onChange={(v) => setGruppen(v.join(','))}
+              searchable
+              clearable
+              nothingFoundMessage="Keine Warengruppe gefunden"
+              style={{ flex: '1 1 200px', maxWidth: 360 }}
+            />
             <TextInput
               label="Ware suchen"
               placeholder="Name oder Alias"
