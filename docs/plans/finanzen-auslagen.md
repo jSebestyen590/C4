@@ -155,4 +155,4 @@ Rolle: Testuser2 mit Auslagen, Handy 375×812
 - Getestet lokal gegen dev: Unit-Tests, Typecheck, Lint, `pnpm e2e` (210/210, mit `--workers=2`; mit mehr Workern
   stürzte Vite einmal unter Last ab), Browser-Checks Desktop/375 px. „Du schuldest …" mangels Daten nicht im Browser
   gesehen (Unit-Test deckt es ab).
-- Branch `finanzen-auslagen-auswertung`, keine Migration, kein Deploy.
+- Branch `finanzen-auslagen-auswertung`, PR #118, keine Migration; am 2026-12-01 auf dev deployt (Run 46679950628, grün).
