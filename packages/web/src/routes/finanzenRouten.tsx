@@ -437,6 +437,7 @@ export function finanzenRouten() {
       <Route path="/finanzen/auswertungen/ust" element={auswertung('ust')} />
       <Route path="/finanzen/auswertungen/guv" element={auswertung('guv')} />
       <Route path="/finanzen/auswertungen/euer" element={auswertung('euer')} />
+      <Route path="/finanzen/auswertungen/auslagen" element={auswertung('auslagen')} />
       <Route path="/finanzen/auswertungen/einkauf" element={auswertung('einkauf')} />
       <Route
         path="/finanzen/datenexport"

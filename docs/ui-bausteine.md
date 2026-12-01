@@ -67,6 +67,8 @@ Dialoge und Hinweise, Sortieren, Entwürfe und Netz, Was es (noch) nicht gibt
 
 ## Listen und Layout
 
+- `KennzahlKachel`, `tageAnzeige` (`KennzahlKachel.tsx`): kleine Karte mit Bezeichnung, großem Wert und Zusatzzeile in einem
+  `SimpleGrid` (Auswertung „Auslagen“, „Meine Belege“); `tageAnzeige` formatiert „12,5 Tage“.
 - `KartenOderTabelle` (`KartenOderTabelle.tsx`): Karten unter `sm`, Tabelle (in `Table.ScrollContainer` mit `minWidth`) ab
   `sm`; die Seite liefert `karte`, `kopf`, `zeile`. Ohne `minWidth` ohne Scroll-Container (Finanzen-Arbeitsseiten).
   Handgeschrieben, weil nicht passend: Journal, Kontenplan, Bargeld. `KlickKarte`: ganze Karte als Link (`to`).
@@ -76,7 +78,7 @@ Dialoge und Hinweise, Sortieren, Entwürfe und Netz, Was es (noch) nicht gibt
   Finanzen bleiben normale `Anchor component={Link}`.
 - Auswertungen (`auswertungen/Bausteine.tsx`): URL-Filter-Hooks `useZeitraumFilter`, `useJahrFilter`, `useJahreFilter`
   (Von/Bis-Jahr), `useTextParam(name, standard)` (Standardwert nicht in der URL) und `setzer` zum Schreiben der Query mit
-  `replace`; Filterleisten `ZeitraumLeiste`, `JahrLeiste`, `JahreLeiste` (je mit `extra` für weitere Felder) mit `CsvKnopf`; `BetragSchalter` + `useBetragParam` (Brutto/Netto, Query `betrag`, Standard Brutto; Einkauf und G+V); `Betrag`; `AuswertungTabelle`
+  `replace`; Filterleisten `ZeitraumLeiste`, `JahrLeiste`, `JahreLeiste` (je mit `extra` für weitere Felder) mit `CsvKnopf` (Prop `label` für weitere Exporte, an `ZeitraumLeiste` als `csvLabel`); `BetragSchalter` + `useBetragParam` (Brutto/Netto, Query `betrag`, Standard Brutto; Einkauf und G+V); `Betrag`; `AuswertungTabelle`
   (scrollende Tabelle mit `container-type: inline-size`, sodass aufgeklappte Detailzeilen mit `position: sticky` und
   `100cqw` auf die sichtbare Breite passen, Vorbild `EinkaufTab.tsx`). CSV-Download über `csvHerunterladen.ts`.
 - `ZurueckLink` (`ZurueckLink.tsx`): Zurück-Link am Seitenanfang; Rücksprung-Ziele über `ruecksprung.ts`.

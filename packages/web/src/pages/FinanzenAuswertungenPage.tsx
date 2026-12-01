@@ -1,5 +1,6 @@
 import { Button, Group, Stack, Title } from '@mantine/core';
 import { Link } from 'react-router-dom';
+import { AuslagenTab } from '../auswertungen/AuslagenTab';
 import { EinkaufTab } from '../auswertungen/EinkaufTab';
 import { EuerTab } from '../auswertungen/EuerTab';
 import { EventsTab } from '../auswertungen/EventsTab';
@@ -12,6 +13,7 @@ const TABS = [
   { wert: 'ust', label: 'Umsatzsteuer', inhalt: <UstTab /> },
   { wert: 'guv', label: 'G+V', inhalt: <GuvTab /> },
   { wert: 'euer', label: 'EÜR', inhalt: <EuerTab /> },
+  { wert: 'auslagen', label: 'Auslagen', inhalt: <AuslagenTab /> },
   { wert: 'einkauf', label: 'Einkauf', inhalt: <EinkaufTab /> },
 ] as const;
 
