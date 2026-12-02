@@ -195,3 +195,9 @@ Abweichungen vom Plan:
 Offen:
 - „Zurückgeben im Profil“ und der echte Push-Versand nur mit zweitem Account prüfbar (Re-Test durch User).
 - Test-Posten "E2E Rechte" auf dev ist archiviert, die Besetzung von Testuser2 daran bleibt (UI kann sie nicht löschen).
+
+Feedback-Runde 1 (2026-12-02, Commits `45d8e4a`, `d6a5aa3`, auf dev deployt):
+- Besetzung mit Überlassungen löschen ging nicht (FK-Reihenfolge) → behoben; Überlassungen enden sofort, Bestätigungsdialog. Gleiches beim Mitgliedwechsel einer Besetzung.
+- Liste und Push zeigen das effektive Ende (`ueberlassungEnde`, „bis … (Ende der Postenrechte)“); Übergangsmonat bleibt gewollt.
+- Alle Mitglied-Auswahlen nutzen `MitgliedSelect` / neu `MitgliederMultiSelect` (Statusfarben), siehe `docs/ui-bausteine.md`. Nebeneffekt: Umschaltverhalten der Liste und Größe `md` überall.
+- Die Besetzung von Testuser2 am Posten „E2E Rechte“ lässt sich jetzt löschen.
