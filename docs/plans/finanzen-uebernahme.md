@@ -84,3 +84,35 @@ Verwendung seit 2024 schlägt das Skript mit `nicht` vor.
 - Buchseiten ohne App-Mitglied werden ebenfalls angelegt (`extern_name`, Name aus Access).
 - Buch-Saldo wie in Access: `Anfangsbestand + Σ (Abzahlung − Striche × 1,10 € − Cash)` (fester Strichwert
   1,10 €). Vorzeichen bestätigt aus der Access-Abfrage `qry_04_rpt_Buch` (`-1,1*Striche - Cash + Abzahlung`).
+
+## Stand der Umsetzung
+
+Branch `finanzen-uebernahme`, PR siehe unten. Kein dev-Deploy (Migration 0283 ist auf dev noch nicht eingespielt).
+
+| Bereich         | Dateien                                                                                                                                                 |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Buch-Übertrag   | Migration `0283_buch_eintraege_art.sql`, `buch.ts` (`uebertragAnlegen`, Storno negiert `betragCent` und erbt `art`, `fuerRangliste` ohne Überträge), `buch.fake.ts`, `shared/src/buch.ts` (`BuchEintragArt`), `routes/buch.ts`, `web/src/BuchVerlauf.tsx` (Badge „Übertrag") |
+| `fin_artikel`   | `finanzenBelege.ts` / `.fake.ts`: `artikelAnlegen` (idempotent über `name_norm`, Legacy-`steuersatz` aus der Art)                                         |
+| Skript          | `packages/api/scripts/uebernahme/` (`main.ts` CLI, `access.ts` mdb-export, `umgebung.ts` Lambda-Env, `appdaten.ts`, `vorschlag.ts`, `pruefen.ts`, `importieren.ts`, `salden.ts`, `csv.ts`, `mapping.ts`), Script `pnpm uebernahme` |
+| Docs            | `docs/finanzen.md` („Übernahme aus Access"), `docs/buch.md` (Übertrag), Stand-Tabelle `docs/plans/finanzen.md`                                          |
+
+Abweichungen vom Plan:
+
+- `buch_eintraege.art` ist nullable ohne Default (DSQL); `null` gilt als `'eintrag'`.
+- Übertrag hat `strichwert_cent = 0` (keine Striche); er bleibt stornierbar.
+- Keine `.env`-Datei für prod: das Skript liest die Env der Lambda `c4-<env>-api` selbst; `importieren` auf prod verlangt die Eingabe `prod`.
+- Zusätzlicher Befehl `salden` schreibt `saldenliste.csv`; `importieren --lauf 2` liest genau diese Datei.
+- Fehlende Kategorie einer Warengruppe ist eine Warnung, kein Fehler.
+- mdbtools liefert DateTime nur mit `-T` im ISO-Format (`-D` allein reicht nicht).
+- Doppelte Artikelnamen: Vorschlag ergänzt „ (Warengruppe)", dann das Gebinde; echte Dubletten (gleiche Warengruppe und Gebinde) außer der meistgenutzten → `nicht`.
+
+Probelauf auf dev (02.12.2026, Arbeitsordner `~/C4-Uebernahme/dev-probe`, Fehlerzeilen per Skript auf `nicht` gesetzt):
+Lauf 1 legte 49 Rechnungssteller, 9 Empfänger, 21 Warengruppen, 47 Gebinde, 279 Artikel, 74 Buchseiten an; zweiter
+Aufruf und Aufruf ohne `zuordnung.json` legten nichts an. `salden`: 81 Seiten, Summe −392,88 €, deckt sich mit
+einer unabhängigen Rechnung aus Access.
+
+Offen:
+
+- Lauf 2 (`importieren --lauf 2`) und die Übertrag-Anzeige sind auf dev noch nicht getestet (brauchen Migration 0283, also dev-Deploy oder Merge).
+- Jan bearbeitet die CSVs in `~/C4-Uebernahme/dev/` (31 Empfänger ohne Anschrift, 4 Buchnummern auf dev schon vergeben, 21 Warengruppen ohne Kategorie, 1 Gebinde ohne Menge).
+- Die Probedaten von Lauf 1 liegen jetzt in der dev-DB.

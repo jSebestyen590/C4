@@ -149,6 +149,24 @@ describe('Vorschlag: Hinweise und Namen', () => {
     expect(csv.gebinde[1]!.hinweis).toContain('Menge fehlt: ergänzen');
     expect(csv.rechnungsempfaenger[0]!.hinweis).toContain('Anschrift fehlt: ergänzen oder nicht');
   });
+
+  it('schlägt echte Dubletten (gleiche Warengruppe und Gebinde) außer der meistgenutzten mit nicht vor', () => {
+    const access = leereAccessDaten();
+    access.warengruppen = [{ Warengruppen_ID: '1', Bezeichnung: 'Bar' }];
+    access.gebinde = [{ Gebinde_ID: '1', Kolli: '1', Volumen: '0.5', Einheit: 'l', Pfand: '0' }];
+    access.artikel = ['1', '2'].map((id) => ({
+      Artikel_ID: id,
+      Warengruppen_ID: '1',
+      Bezeichnung: 'Eis',
+      Steuersatz: '0.19',
+      Gebinde_ID: '1',
+    }));
+    access.belege = [{ Beleg_ID: '1', Buchungsdatum: '2026-01-01' }];
+    access.belegPosten = ['1', '2', '2'].map((a) => ({ Beleg_ID: '1', Artikel_ID: a }));
+    const csv = vorschlagBauen(access, leereAppDaten());
+    expect(csv.artikel.map((a) => a.entscheidung)).toEqual(['nicht', 'uebernehmen']);
+    expect(csv.artikel[0]!.hinweis).toContain('Dublette von access_id 2');
+  });
 });
 
 describe('saldenlisteBauen', () => {

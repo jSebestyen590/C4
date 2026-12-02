@@ -91,6 +91,18 @@ function artikelNamenEindeutig(
     const g = gebinde.get(z.gebinde_access_id!);
     if (g) z.name = `${z.name!.replace(/\)$/, '')}, ${gebindeBeschreibung(g, gebinde)})`;
   }
+  // Still the same name: real duplicates in Access (same Warengruppe and Gebinde). Keep the most used one.
+  const behalten = new Map<string, Datensatz>();
+  for (const z of doppelt(offen()).sort(
+    (a, b) => Number(b.nutzung_anzahl ?? 0) - Number(a.nutzung_anzahl ?? 0),
+  )) {
+    const erster = behalten.get(norm(z.name!));
+    if (!erster) behalten.set(norm(z.name!), z);
+    else {
+      z.entscheidung = 'nicht';
+      z.hinweis = verbinden(z.hinweis!, `Dublette von access_id ${erster.access_id}`);
+    }
+  }
 }
 
 const verbinden = (...teile: string[]) => teile.filter(Boolean).join('; ');
