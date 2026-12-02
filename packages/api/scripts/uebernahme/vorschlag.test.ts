@@ -1,0 +1,120 @@
+import { describe, expect, it } from 'vitest';
+import { saldenlisteBauen } from './salden';
+import { leereAccessDaten, leereAppDaten } from './testdaten';
+import { vorschlagBauen } from './vorschlag';
+
+describe('vorschlagBauen', () => {
+  it('schlägt zusammen, nicht und uebernehmen vor', () => {
+    const access = leereAccessDaten();
+    access.rechnungssteller = [
+      { Rechnungssteller_ID: '1', Bezeichnung: ' Alt  GmbH ' },
+      { Rechnungssteller_ID: '2', Bezeichnung: 'Lange her' },
+      { Rechnungssteller_ID: '3', Bezeichnung: 'Aktiv' },
+    ];
+    access.belege = [
+      { Beleg_ID: '1', Buchungsdatum: '2026-03-01', Rechnungssteller_ID: '3' },
+      { Beleg_ID: '2', Buchungsdatum: '2022-03-01', Rechnungssteller_ID: '2' },
+    ];
+    const app = leereAppDaten();
+    app.rechnungssteller = [{ id: 'app-1', name: 'alt gmbh' }];
+    const r = vorschlagBauen(access, app).rechnungssteller;
+    expect(r.map((z) => z.entscheidung)).toEqual(['zusammen:app-1', 'nicht', 'uebernehmen']);
+    expect(r[2]).toMatchObject({ nutzung_anzahl: '1', letzte_verwendung: '2026-03-01' });
+  });
+
+  it('schlägt Buchseiten per E-Mail vor und lässt Salden ≠ 0 nie auf nicht', () => {
+    const access = leereAccessDaten();
+    access.mitglieder = [
+      {
+        Mitglied_ID: '1',
+        Vorname: 'Erika',
+        Nachname: 'Muster',
+        Mail: 'E#mailto:Erika@Example.org#',
+      },
+      { Mitglied_ID: '2', Vorname: 'Gast', Nachname: 'Beispiel', Mail: '' },
+    ];
+    access.buch = [
+      { Buch_ID: '7', Mitglied_ID: '1', Anfangsbestand: '0' },
+      { Buch_ID: '8', Mitglied_ID: '2', Anfangsbestand: '5' },
+    ];
+    access.abrechnungen = [
+      { Mitglied_ID: '1', Datum: '2020-01-01', Striche: '1', Cash: '0', Abzahlung: '0' },
+    ];
+    const app = leereAppDaten();
+    app.konten = [{ sub: 'sub-e', username: 'erika', email: 'erika@example.org' }];
+    const b = vorschlagBauen(access, app).buch;
+    expect(b[0]).toMatchObject({
+      mitglied_sub: 'sub-e',
+      username: 'erika',
+      extern_name: '',
+      saldo_cent: '-110',
+      entscheidung: 'uebernehmen',
+    });
+    expect(b[1]).toMatchObject({
+      mitglied_sub: '',
+      extern_name: 'Gast Beispiel',
+      saldo_cent: '500',
+      entscheidung: 'uebernehmen',
+    });
+  });
+
+  it('führt gleiche Gebinde und Seiten bestehender Mitglieder zusammen', () => {
+    const access = leereAccessDaten();
+    access.gebinde = [
+      {
+        Gebinde_ID: '1',
+        Kolli: '1',
+        Volumen: '0.5',
+        Einheit: 'l',
+        Pfand: '0.08',
+        Untereinheit: '',
+      },
+    ];
+    access.belegPosten = [{ Beleg_ID: '1', Gebinde_ID: '1' }];
+    access.belege = [{ Beleg_ID: '1', Buchungsdatum: '2026-01-01' }];
+    access.mitglieder = [{ Mitglied_ID: '1', Vorname: 'A', Nachname: 'B', Mail: 'a@x.de' }];
+    access.buch = [{ Buch_ID: '3', Mitglied_ID: '1', Anfangsbestand: '0' }];
+    const app = leereAppDaten();
+    app.gebinde = [
+      {
+        id: 'g9',
+        menge: 0.5,
+        einheit: 'l',
+        verpackungseinheit: 'flasche',
+        pfandCent: 8,
+        unterGebindeId: null,
+        unterAnzahl: null,
+      },
+    ];
+    app.konten = [{ sub: 's', username: null, email: 'a@x.de' }];
+    app.seiten = [{ id: 'seite-1', nummer: 99, mitgliedSub: 's', externName: null }];
+    const csv = vorschlagBauen(access, app);
+    expect(csv.gebinde[0]!.entscheidung).toBe('zusammen:g9');
+    expect(csv.buch[0]!.entscheidung).toBe('zusammen:seite-1');
+  });
+});
+
+describe('saldenlisteBauen', () => {
+  it('rechnet bis zum Stichtag und setzt Saldo 0 auf nicht', () => {
+    const access = leereAccessDaten();
+    access.mitglieder = [{ Mitglied_ID: '1', Vorname: 'A', Nachname: 'B' }];
+    access.buch = [
+      { Buch_ID: '3', Mitglied_ID: '1', Anfangsbestand: '1' },
+      { Buch_ID: '4', Mitglied_ID: '9', Anfangsbestand: '0' },
+    ];
+    access.abrechnungen = [
+      { Mitglied_ID: '1', Datum: '2026-12-31', Striche: '1', Cash: '0', Abzahlung: '0' },
+      { Mitglied_ID: '1', Datum: '2027-01-05', Striche: '5', Cash: '0', Abzahlung: '0' },
+    ];
+    const z = saldenlisteBauen(access, { buch: { '3': 'seite-3' } });
+    expect(z[0]).toMatchObject({
+      nummer: '3',
+      seite_id: 'seite-3',
+      saldo_cent: '-10',
+      anzahl_abrechnungen: '1',
+      entscheidung: 'uebernehmen',
+      letzte_abrechnung: '2026-12-31',
+    });
+    expect(z[1]).toMatchObject({ nummer: '4', entscheidung: 'nicht' });
+  });
+});
