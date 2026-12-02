@@ -104,6 +104,7 @@ export const buchRoutes = (ctx: RoutenKontext) => {
 
   const eintragDto = (v: BuchVerlaufEintrag, mitglied: MitgliedSuche): BuchEintragDto => ({
     id: v.row.id,
+    art: v.row.art ?? 'eintrag',
     abrechnungId: v.row.abrechnungId,
     stornoVon: v.row.stornoVon,
     storniert: v.storniert,
@@ -306,9 +307,7 @@ export const buchRoutes = (ctx: RoutenKontext) => {
           const ueberzug = ergebnis.saldi.flatMap((x) => {
             const s = nachId.get(x.seiteId);
             const tarif = s && tarifFuer(s, mitglied, tarife);
-            return s && tarif && istUeberzug(x.saldoCent, tarif.maxUeberzugCent)
-              ? [{ s, x }]
-              : [];
+            return s && tarif && istUeberzug(x.saldoCent, tarif.maxUeberzugCent) ? [{ s, x }] : [];
           });
           if (!ergebnis.wiederholt) {
             // The overdrawn members hear about it; failures never break the Abrechnung.

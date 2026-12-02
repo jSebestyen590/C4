@@ -12,6 +12,7 @@ import {
   SEITE_NUMMER_VERGEBEN,
   STORNO_NICHT_STORNIERBAR,
   stornoEintrag,
+  uebertragEintrag,
   type BuchAbrechnungErgebnis,
   type BuchSeiteMitSaldo,
   type BuchStore,
@@ -153,8 +154,17 @@ export function createFakeBuchStore() {
       eintraege.push(neu);
       return { id: neu.id, seiteId: neu.seiteId };
     },
+    async uebertragAnlegen(daten, sub) {
+      const schon = eintraege.find((e) => e.idempotenzSchluessel === daten.idempotenzSchluessel);
+      if (schon) return { id: schon.id, neu: false };
+      if (!seiten.some((s) => s.id === daten.seiteId)) throw new BuchKonflikt(SEITE_NICHT_AKTIV);
+      const neu = uebertragEintrag(daten, sub, new Date());
+      eintraege.push(neu);
+      return { id: neu.id, neu: true };
+    },
     async fuerRangliste() {
       return eintraege.flatMap((e) => {
+        if (e.art === 'uebertrag') return [];
         const s = seiten.find((x) => x.id === e.seiteId);
         return s
           ? [
