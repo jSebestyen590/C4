@@ -99,6 +99,7 @@ export function MitgliederPage() {
   const [sortierung, setSortierung] = useState<Sortierung>('username');
   const [aufsteigend, setAufsteigend] = useState(true);
   const [mitDeaktivierten, setMitDeaktivierten] = useState(false);
+  const [pushFilter, setPushFilter] = useState<string>('alle');
   const zeigeDeaktivierte = istAdmin && mitDeaktivierten;
   // Own cache entry: the default `['mitglieder']` list feeds the pickers and must never contain deactivated members.
   const mitglieder = useQuery({
@@ -125,6 +126,11 @@ export function MitgliederPage() {
         .toLowerCase()
         .includes(suche.trim().toLowerCase()),
     )
+    .filter((m) =>
+      !istAdmin || pushFilter === 'alle' || m.pushGeraete === undefined
+        ? true
+        : (m.pushGeraete > 0) === (pushFilter === 'aktiviert'),
+    )
     .sort((a, b) => {
       const [x, y] = [a[sortierung] ?? '', b[sortierung] ?? ''];
       const richtung = x === '' || y === '' ? 1 : aufsteigend ? 1 : -1;
@@ -149,12 +155,27 @@ export function MitgliederPage() {
       </Flex>
       {mitglieder.data && <StatusUebersicht mitglieder={mitglieder.data} />}
       {istAdmin && (
-        <Switch
-          label="Deaktivierte anzeigen"
-          size="md"
-          checked={mitDeaktivierten}
-          onChange={(e) => setMitDeaktivierten(e.currentTarget.checked)}
-        />
+        <Group align="flex-end" gap="md">
+          <Select
+            size="md"
+            label="Benachrichtigungen"
+            data={[
+              { value: 'alle', label: 'Alle' },
+              { value: 'aktiviert', label: 'Aktiviert' },
+              { value: 'nicht', label: 'Nicht aktiviert' },
+            ]}
+            value={pushFilter}
+            onChange={(v) => v && setPushFilter(v)}
+            allowDeselect={false}
+            w={{ base: '100%', sm: 220 }}
+          />
+          <Switch
+            label="Deaktivierte anzeigen"
+            size="md"
+            checked={mitDeaktivierten}
+            onChange={(e) => setMitDeaktivierten(e.currentTarget.checked)}
+          />
+        </Group>
       )}
       <Select
         hiddenFrom="sm"
@@ -214,6 +235,11 @@ export function MitgliederPage() {
                         Noch nicht aktiviert
                       </Badge>
                     )}
+                    {m.pushGeraete === 0 && !m.deaktiviert && (
+                      <Badge color="orange" variant="light" mt={4}>
+                        Keine Benachrichtigungen
+                      </Badge>
+                    )}
                   </div>
                 </Group>
                 {m.email && (
@@ -256,20 +282,29 @@ export function MitgliederPage() {
             <Table.Td>
               <Group gap="sm" wrap="nowrap">
                 <Avatar src={m.profilbildUrl} size={32} radius="xl" alt="" />
-                {/* Only the username leads to the detail page, not the whole row. */}
-                <Link to={mitgliedLink(m)} style={{ textDecoration: 'none' }}>
-                  <StatusName status={m.status}>{m.username ?? '–'}</StatusName>
-                </Link>
-                {m.deaktiviert && (
-                  <Badge color="gray" variant="light">
-                    Deaktiviert
-                  </Badge>
-                )}
-                {!m.aktiviert && !m.deaktiviert && (
-                  <Badge color="yellow" variant="light">
-                    Noch nicht aktiviert
-                  </Badge>
-                )}
+                <Stack gap={4}>
+                  {/* Only the username leads to the detail page, not the whole row. */}
+                  <Link to={mitgliedLink(m)} style={{ textDecoration: 'none', whiteSpace: 'nowrap' }}>
+                    <StatusName status={m.status}>{m.username ?? '–'}</StatusName>
+                  </Link>
+                  <Group gap={4}>
+                    {m.deaktiviert && (
+                      <Badge color="gray" variant="light">
+                        Deaktiviert
+                      </Badge>
+                    )}
+                    {!m.aktiviert && !m.deaktiviert && (
+                      <Badge color="yellow" variant="light">
+                        Noch nicht aktiviert
+                      </Badge>
+                    )}
+                    {m.pushGeraete === 0 && !m.deaktiviert && (
+                      <Badge color="orange" variant="light">
+                        Keine Benachrichtigungen
+                      </Badge>
+                    )}
+                  </Group>
+                </Stack>
               </Group>
             </Table.Td>
             <Table.Td>{m.vorname}</Table.Td>

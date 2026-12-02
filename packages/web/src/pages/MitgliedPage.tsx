@@ -82,6 +82,15 @@ export function MitgliedPage() {
                   Noch nicht aktiviert
                 </Badge>
               )}
+              {m.pushGeraete !== undefined && !m.deaktiviert && (
+                <Badge color={m.pushGeraete === 0 ? 'orange' : 'gray'} variant="light" mt={4}>
+                  {m.pushGeraete === 0
+                    ? 'Keine Benachrichtigungen'
+                    : m.pushGeraete === 1
+                      ? 'Benachrichtigungen auf 1 Gerät'
+                      : `Benachrichtigungen auf ${m.pushGeraete} Geräten`}
+                </Badge>
+              )}
             </div>
           </Group>
           <StatusFeld sub={m.sub} status={m.status} anrede={m.anrede} deaktiviert={m.deaktiviert} />

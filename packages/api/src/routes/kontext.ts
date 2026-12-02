@@ -93,6 +93,7 @@ export function baueKontext(deps: AppDeps) {
     konto: Konto | undefined,
     rollen?: string[],
     posten: AktuellerPosten[] = [],
+    pushGeraete?: number,
   ): Promise<Mitglied> => ({
     sub,
     vorname: row?.vorname ?? '',
@@ -125,6 +126,7 @@ export function baueKontext(deps: AppDeps) {
       bezeichnung: bezeichnungFuer(p, row?.anrede ?? 'neutral'),
     })),
     ...(rollen && { rollen }),
+    ...(pushGeraete !== undefined && { pushGeraete }),
   });
 
   /** Adds the Cognito username to the `ersteller` of Vorgänge/Inventuren (the store only knows the profile row). */
@@ -305,14 +307,15 @@ export function baueKontext(deps: AppDeps) {
 
   /** All members: every profile row plus every enabled account that has no profile yet. */
   const alleMitglieder = async (
-    mitRollen: boolean,
+    verwaltet: boolean,
     mitDeaktivierten: boolean,
   ): Promise<Mitglied[]> => {
-    const [rows, konten, rollen, posten] = await Promise.all([
+    const [rows, konten, rollen, posten, geraete] = await Promise.all([
       deps.mitglieder.alle(),
       deps.userAdmin.konten(),
-      mitRollen ? deps.userAdmin.rollen() : undefined,
+      verwaltet ? deps.userAdmin.rollen() : undefined,
       deps.posten.aktuelleNachMitglied(),
+      verwaltet ? deps.benachrichtigungen.geraeteAnzahl() : undefined,
     ]);
     const nachSub = new Map(rows.map((r) => [r.sub, r]));
     const subs = [
@@ -327,6 +330,7 @@ export function baueKontext(deps: AppDeps) {
           konten.get(s),
           rollen && (rollen.get(s) ?? []),
           posten.get(s),
+          geraete && (geraete.get(s) ?? 0),
         ),
       ),
     );

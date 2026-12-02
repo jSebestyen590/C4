@@ -81,6 +81,7 @@ Abschnitte: Dateien, Konzept, Tabellen, API, Versand und Job, Verlauf, Kalender-
   zuerst, `weiter` ist der `vor`-Cursor); `GET …/verlauf/ungelesen` → `{ anzahl }`; `POST …/verlauf/:id/gelesen` → 204
   (fremde oder unbekannte id: 404); `POST …/verlauf/gelesen` `{ art?, bereich? }` → 204, markiert alle zum Filter passenden.
 - Alle brauchen `profil:bearbeiten` und eine Profilzeile.
+- `GET /api/mitglieder…` liefert Admins (`users:manage`) zusätzlich `pushGeraete`, die Anzahl der Abos je Mitglied.
 
 ## Versand und Job
 
