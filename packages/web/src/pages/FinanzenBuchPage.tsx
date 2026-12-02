@@ -5,7 +5,6 @@ import {
   Loader,
   Modal,
   SegmentedControl,
-  Select,
   Stack,
   Table,
   Text,
@@ -24,7 +23,8 @@ import { HILFE } from '../finanzenHilfe';
 import { jsonOderFehler } from '../finanzenDaten';
 import { FeldLabel } from '../InfoHinweis';
 import { KartenOderTabelle, KlickKarte } from '../KartenOderTabelle';
-import { mitgliedOptionen, useMitgliederListe } from '../organisator';
+import { MitgliedSelect } from '../MitgliedSelect';
+import { useMitgliederListe } from '../organisator';
 import { fehlerText } from '../warenApi';
 import { ZahlFeld } from '../ZahlFeld';
 import { ZurueckLink } from '../ZurueckLink';
@@ -52,9 +52,7 @@ function SeiteAnlegenModal({
   const [externName, setExternName] = useState('');
 
   const vergeben = new Set(seiten.flatMap((s) => (s.mitglied ? [s.mitglied.sub] : [])));
-  const optionen = mitgliedOptionen(
-    (mitglieder.data ?? []).filter((m) => !m.deaktiviert && !vergeben.has(m.sub)),
-  );
+  const kandidaten = (mitglieder.data ?? []).filter((m) => !m.deaktiviert && !vergeben.has(m.sub));
   const nummerOk = typeof nummer === 'number' && Number.isInteger(nummer) && nummer >= 1;
   const nummerBelegt = nummerOk && seiten.some((s) => s.nummer === nummer);
   const inhaberOk = art === 'mitglied' ? sub !== null : externName.trim() !== '';
@@ -112,12 +110,10 @@ function SeiteAnlegenModal({
             ]}
           />
           {art === 'mitglied' ? (
-            <Select
-              size="md"
+            <MitgliedSelect
               label={<FeldLabel text="Mitglied" hilfe={HILFE.buch.inhaber} />}
               placeholder="Mitglied suchen"
-              searchable
-              data={optionen}
+              mitglieder={kandidaten}
               value={sub}
               onChange={setSub}
               nothingFoundMessage="Nichts gefunden"

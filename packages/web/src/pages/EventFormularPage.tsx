@@ -59,7 +59,8 @@ import {
   type SchichtBasis,
 } from '../KalenderFormular';
 import { PersonName } from '../KalenderAnzeige';
-import { mitgliedOptionen, useMitgliederListe } from '../organisator';
+import { MitgliedSelect } from '../MitgliedSelect';
+import { useMitgliederListe } from '../organisator';
 import {
   eingeladeneAus,
   keineTeilnahme,
@@ -449,13 +450,12 @@ function Formular({
         kategorien={ersetzeSerie ? kategorien.filter((k) => k.art !== 'teilnahme') : kategorien}
       />
       <EventDatumFelder werte={werte} dauer={dauer} onChange={setWerte} />
-      <Select
+      <MitgliedSelect
         label="Verantwortlich (optional)"
         description="Bekommt das Event im Kalender-Abo und Hinweise zu Änderungen und fehlenden Diensten."
         placeholder="Niemand"
-        searchable
         clearable
-        data={mitgliedOptionen(mitglieder.data ?? [])}
+        mitglieder={mitglieder.data ?? []}
         value={werte.verantwortlichSub}
         onChange={(verantwortlichSub) => setWerte({ ...werte, verantwortlichSub })}
         nothingFoundMessage="Niemand gefunden"

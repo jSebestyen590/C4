@@ -42,6 +42,10 @@ Dialoge und Hinweise, Sortieren, Entwürfe und Netz, Was es (noch) nicht gibt
   wenn Select/MultiSelect direkt gebraucht werden (z. B. `PersonenKnopf.tsx`).
 - `MitgliedSelect` (`MitgliedSelect.tsx`): `ListenSelect` zur Wahl eines Mitglieds per `sub` aus einer Mitgliederliste
   (`mitgliedOptionen`), Optionen fett in Statusfarbe; z. B. „An“ in den Schlüssel-Übergabe-Dialogen.
+  `MitgliederMultiSelect` (gleiche Datei): Mehrfachauswahl (Werte = `sub`, `ListenMultiSelect`; mit übergebenem `dropdownOpened`
+  das Listenverhalten des Aufrufers). Beide: `mitglieder` (`email` optional), `optionenAendern` für Zusatz-/Sperr-Optionen oder
+  Label-Zusätze; `mitgliedRenderOption(statusProValue)` für Selects mit eigenen Werten (z. B. Historie, Rechnungsempfänger).
+  **Jede Mitglied-Auswahl nutzt diese Bausteine**, kein eigenes `Select` mit `mitgliedOptionen`.
 - `RechteUeberlassungDialog` (`RechteUeberlassungDialog.tsx`): Dialog zum Überlassen bzw. Vergeben von Rechten (Mitglied-Select,
   Rechte als Checkboxen, Start/Ende) und, mit `ueberlassung`, zum Ändern und Beenden. `postenId` = aus der eigenen Besetzung
   (Rechte = Postenrechte), sonst direkte Vergabe (Rechte = eigene); `empfaenger` legt die Person fest. Dazu

@@ -50,7 +50,8 @@ import { unwrap, useApi } from '../api';
 import { BestaetigenDialog } from '../BestaetigenDialog';
 import { DatumFeld } from '../DatumFeld';
 import { labelFuer, MITGLIED_STATUS_LABELS, UMFRAGE_ERGEBNISSE_LABELS } from '../i18n';
-import { mitgliedOptionen, useMitgliederListe } from '../organisator';
+import { MitgliederMultiSelect } from '../MitgliedSelect';
+import { useMitgliederListe } from '../organisator';
 import { erinnerungLabel, umfrageLink, umfragenInvalidieren, useUmfrage } from '../umfrageDaten';
 import { useEventKategorien, useVorlagen } from '../kalenderDaten';
 import {
@@ -367,17 +368,12 @@ function KreisFelder({
         value={kreis.posten}
         onChange={(v) => onChange({ ...kreis, posten: v })}
       />
-      <MultiSelect
-        size="md"
+      <MitgliederMultiSelect
         label="Einzelne Personen"
         placeholder={kreis.personen.length === 0 ? 'Personen wählen' : undefined}
-        searchable
         clearable
         hidePickedOptions
-        nothingFoundMessage="Niemand gefunden"
-        data={mitgliedOptionen(
-          (mitglieder.data ?? []).filter((m) => !anderer.personen.includes(m.sub)),
-        )}
+        mitglieder={(mitglieder.data ?? []).filter((m) => !anderer.personen.includes(m.sub))}
         value={kreis.personen}
         onChange={(v) => onChange({ ...kreis, personen: v })}
       />

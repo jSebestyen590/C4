@@ -26,7 +26,8 @@ import { kalenderInvalidieren, useExterne } from './kalenderDaten';
 import { personAnzeigename } from './KalenderAnzeige';
 import { ListenMultiSelect } from './ListenSelect';
 import { anzeigename } from './mitglied';
-import { mitgliedOptionen, useMitgliederListe } from './organisator';
+import { MitgliederMultiSelect } from './MitgliedSelect';
+import { useMitgliederListe } from './organisator';
 import { fehlerText, pruefen } from './warenApi';
 
 export type EintragModus = 'selbst' | 'extern' | 'mitglied';
@@ -201,21 +202,20 @@ export function DienstEintragenModal({
     >
       <Stack>
         {modus === 'mitglied' && (
-          <ListenMultiSelect
+          <MitgliederMultiSelect
             label="Mitglieder"
             placeholder={mitgliedSubs.length === 0 ? 'Mitglieder wählen' : undefined}
-            searchable
             data-autofocus
             // Closes after a choice (opening on focus is off via the theme).
             schliessenNachWahl
-            data={mitgliedOptionen(
-              (mitglieder.data ?? []).filter((m) => !bereitsEingetragen.has(m.sub)),
-            ).map((o) =>
-              abgesagtSubs.has(o.value) ? { ...o, label: `${o.label} (nicht verfügbar)` } : o,
-            )}
+            mitglieder={(mitglieder.data ?? []).filter((m) => !bereitsEingetragen.has(m.sub))}
+            optionenAendern={(optionen) =>
+              optionen.map((o) =>
+                abgesagtSubs.has(o.value) ? { ...o, label: `${o.label} (nicht verfügbar)` } : o,
+              )
+            }
             value={mitgliedSubs}
             onChange={setMitgliedSubs}
-            nothingFoundMessage="Niemand gefunden"
           />
         )}
         {gewaehlteAbsagen.length > 0 && (

@@ -1,4 +1,4 @@
-import { Alert, Button, Checkbox, Modal, Select, Stack, Text } from '@mantine/core';
+import { Alert, Button, Checkbox, Modal, Stack, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
@@ -18,7 +18,8 @@ import { DatumFeld } from './DatumFeld';
 import { PERMISSION_LABELS } from './i18n';
 import { mitgliedName } from './mitglied';
 import { StatusName } from './StatusAnzeige';
-import { mitgliedOptionen, useEigeneSub, useMitgliederListe } from './organisator';
+import { MitgliedSelect } from './MitgliedSelect';
+import { useEigeneSub, useMitgliederListe } from './organisator';
 import { mitgliederKeys, postenKeys, ueberlassungKeys } from './queryKeys';
 import { fehlerText, pruefen } from './warenApi';
 
@@ -145,9 +146,7 @@ export function RechteUeberlassungDialog({
     speichern.mutate(eingabe);
   };
 
-  const optionenMitglieder = mitgliedOptionen(
-    (mitglieder.data ?? []).filter((m) => m.sub !== eigeneSub),
-  );
+  const kandidaten = (mitglieder.data ?? []).filter((m) => m.sub !== eigeneSub);
 
   return (
     <>
@@ -169,15 +168,12 @@ export function RechteUeberlassungDialog({
               </Text>
             )}
             {!ueberlassung && (
-              <Select
+              <MitgliedSelect
                 label="Mitglied"
-                searchable
-                placeholder="Mitglied wählen"
-                data={optionenMitglieder}
+                mitglieder={kandidaten}
                 value={sub}
                 onChange={setSub}
                 disabled={empfaenger !== undefined}
-                nothingFoundMessage="Kein Mitglied gefunden"
                 data-autofocus
               />
             )}

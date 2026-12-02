@@ -8,7 +8,6 @@ import {
   Loader,
   Modal,
   Paper,
-  Select,
   Stack,
   Text,
   Title,
@@ -38,7 +37,8 @@ import { DatumFeld } from '../DatumFeld';
 import { BestaetigenDialog } from '../BestaetigenDialog';
 import { PostenFelder, postenWerte, type PostenWerte } from '../PostenFelder';
 import { mitgliedLink } from '../mitglied';
-import { mitgliedOptionen, useEigeneSub } from '../organisator';
+import { MitgliedSelect } from '../MitgliedSelect';
+import { useEigeneSub } from '../organisator';
 import { StatusName } from '../StatusAnzeige';
 import { besetzungName } from './PostenPage';
 import { mitgliederKeys, postenKeys, ueberlassungKeys } from '../queryKeys';
@@ -211,14 +211,11 @@ function BesetzungDialog({
     >
       <form onSubmit={onSubmit}>
         <Stack>
-          <Select
+          <MitgliedSelect
             label="Mitglied"
-            searchable
-            placeholder="Mitglied wählen"
-            data={mitgliedOptionen(mitglieder.data ?? [])}
+            mitglieder={mitglieder.data ?? []}
             value={sub}
             onChange={setSub}
-            nothingFoundMessage="Kein Mitglied gefunden"
           />
           <DatumFeld
             label="Start"
