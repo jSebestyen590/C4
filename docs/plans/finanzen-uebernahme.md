@@ -83,4 +83,4 @@ Verwendung seit 2024 schlägt das Skript mit `nicht` vor.
   abgeschlossen; keine Übernahme.
 - Buchseiten ohne App-Mitglied werden ebenfalls angelegt (`extern_name`, Name aus Access).
 - Buch-Saldo wie in Access: `Anfangsbestand + Σ (Abzahlung − Striche × 1,10 € − Cash)` (fester Strichwert
-  1,10 €). Vorzeichen von `Cash` gegen die Access-Ansicht prüfen.
+  1,10 €). Vorzeichen bestätigt aus der Access-Abfrage `qry_04_rpt_Buch` (`-1,1*Striche - Cash + Abzahlung`).
