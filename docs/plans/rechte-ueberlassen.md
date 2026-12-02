@@ -10,12 +10,13 @@ Bisher: `Rechte = STATUS_PERMISSIONS[Status] ∪ ROLE_PERMISSIONS[Gruppen] ∪ R
    dieses Postens einem anderen Mitglied überlassen, optional befristet. Sie endet automatisch, sobald die Besetzung der
    überlassenden Person ihre Rechte verliert (Rechtezeitraum inkl. Übergangsmonat), der Posten archiviert wird oder der
    Posten das Recht nicht mehr gewährt.
-2. **Direkte Vergabe:** Admins/Vorstände (`users:manage`) können jedem Mitglied einzelne Rechte geben, optional befristet,
+2. **Direkte Vergabe:** Wer das neue Recht `rechte:vergeben` hat (Admins und Vorstandsposten), kann jedem Mitglied einzelne Rechte geben, optional befristet,
    ohne Bindung an einen Posten.
 3. Die empfangende Person bekommt eine Push-Benachrichtigung (kein Mailversand: das System verschickt keine Mails an Mitglieder).
 
 ## Entscheidungen
 
+- **Eigenes Recht `rechte:vergeben`** (nicht `users:manage`): steuert direkte Vergabe und Verwaltung fremder Überlassungen. In `PERMISSIONS`, `POSTEN_RECHTE`, `ROLE_PERMISSIONS.admin` (`packages/shared/src/roles.ts`), Label „Rechte vergeben“ in `i18n.ts`. Eine idempotente Migration gibt es den Vorstandsposten `vorstandsvorsitz`, `stellvertretender-vorstandsvorsitz`, `buchhaltung` (Muster wie `0086`/`0142`). Welche Rechte ein Posten gewährt, setzen weiter nur `users:manage`.
 - **Umfang:** Auswahl einzelner Rechte. Wählbar sind bei einer Postenüberlassung nur Rechte, die der Posten aktuell gewährt
   (`posten_rechte`), bei direkter Vergabe alle aus `POSTEN_RECHTE`, aber nur solche, die die vergebende Person selbst hat
   (gleiche Regel wie beim Besetzen: „… gewährt Rechte, die du selbst nicht hast“, 403). Admins haben alle.
@@ -27,10 +28,10 @@ Bisher: `Rechte = STATUS_PERMISSIONS[Status] ∪ ROLE_PERMISSIONS[Gruppen] ∪ R
   Gibt sie den Posten ab, endet die Überlassung mit dem Rechtezeitraum dieser Besetzung, auch wenn andere den Posten weiter innehaben.
   Wiedergewählte behalten ihre Besetzung (siehe Protokoll-Wahlen), Überlassungen laufen also weiter.
 - **Keine Weitergabe:** Überlassene Rechte lassen sich nicht weiter überlassen. Quelle einer Postenüberlassung ist immer eine
-  eigene, rechte-aktive Besetzung. Ausnahme ergibt sich nur, wenn jemandem `users:manage` überlassen wird: dann darf er wie
-  ein Admin direkt vergeben (bewusst so, `users:manage` ist ohnehin Admin-Niveau).
+  eigene, rechte-aktive Besetzung. Ausnahme ergibt sich nur, wenn jemandem `rechte:vergeben` überlassen wird: dann darf er selbst
+  direkt vergeben (bewusst so, aber nur Rechte, die er selbst hat).
 - **Verwaltung:** Ändern (Rechte, Zeitraum) und Beenden einer Postenüberlassung dürfen alle Personen, die den Posten aktuell
-  (rechte-aktiv) innehaben, sowie `users:manage`. Direkte Vergaben ändern/beenden nur `users:manage`. Die empfangende Person darf
+  (rechte-aktiv) innehaben, sowie `rechte:vergeben`. Direkte Vergaben ändern/beenden nur `rechte:vergeben`. Die empfangende Person darf
   jede Überlassung an sich selbst zurückgeben (DELETE). Die `besetzung_id` bleibt beim Ändern die der ursprünglich überlassenden Person.
 - **Beenden = löschen** (keine Historie, kein GoBD-Bezug). `erstellt_von_sub` und `erstellt_am` bleiben zur Nachvollziehbarkeit, solange sie besteht.
 - Empfänger:in ≠ vergebende Person; Empfänger:in muss eine Profilzeile haben und aktiv (nicht deaktiviert) sein (400).
@@ -54,6 +55,7 @@ DSQL: ein DDL-Statement pro Migration, Down-Migrationen in `packages/api/src/db/
 | `0284_rechte_ueberlassung_rechte.sql`      | `rechte_ueberlassung_rechte`: `ueberlassung_id` → `rechte_ueberlassungen` (on delete cascade, falls DSQL das kann, sonst im Store in einer Transaktion löschen), `recht` text; PK (`ueberlassung_id`, `recht`)                                    |
 | `0285_…_empfaenger_idx.sql` (async index) | Index auf `rechte_ueberlassungen(empfaenger_sub)`                                                                                                                                                                                            |
 | `0286_…_besetzung_idx.sql`                | Index auf `rechte_ueberlassungen(besetzung_id)`                                                                                                                                                                                              |
+| `0287_vorstand_rechte_vergeben.sql`        | `posten_rechte`: `rechte:vergeben` für die drei Vorstandsposten (idempotent) |
 
 Muster für Tabellen/Indizes und Drizzle-Schema wie bei `posten_rechte`/`posten_besetzungen` (Schema-Datei des API, dort wo `postenRechte` definiert ist).
 
@@ -84,7 +86,7 @@ Muster für Tabellen/Indizes und Drizzle-Schema wie bei `posten_rechte`/`posten_
 | ---------------------------------------------- | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | `GET /api/rechte-ueberlassungen?posten=<id>`   | `posten:lesen`                                                               | Überlassungen aus Besetzungen dieses Postens (auch nicht mehr wirksame, solange vorhanden)    |
 | `GET /api/rechte-ueberlassungen?mitglied=<sub>` | `mitglieder:lesen`                                                           | an dieses Mitglied (Postenüberlassungen und direkte)                                          |
-| `POST /api/rechte-ueberlassungen`              | mit `postenId`: rechte-aktive:r Inhaber:in des Postens oder `users:manage`; ohne: `users:manage` | Rechte ⊆ Postenrechte bzw. ⊆ eigene Rechte (403). Besetzung = eigene rechte-aktive Besetzung des Postens; Admin ohne Besetzung kann keine Postenüberlassung anlegen (400 „Du hast diesen Posten nicht inne.“) – für Admins gibt es die direkte Vergabe. Danach Push. |
+| `POST /api/rechte-ueberlassungen`              | mit `postenId`: rechte-aktive:r Inhaber:in des Postens oder `rechte:vergeben`; ohne: `rechte:vergeben` | Rechte ⊆ Postenrechte bzw. ⊆ eigene Rechte (403). Besetzung = eigene rechte-aktive Besetzung des Postens; Admin ohne Besetzung kann keine Postenüberlassung anlegen (400 „Du hast diesen Posten nicht inne.“) – für Admins gibt es die direkte Vergabe. Danach Push. |
 | `PUT /api/rechte-ueberlassungen/:id`           | siehe Verwaltung                                                             | `{ rechte, start, ende }`, gleiche Prüfungen                                                  |
 | `DELETE /api/rechte-ueberlassungen/:id`        | siehe Verwaltung + Empfänger:in                                              |                                                                                               |
 
@@ -101,9 +103,9 @@ Vor der Umsetzung `docs/ui-bausteine.md` lesen (Dialog-, Mitglied-Auswahl-, Datu
   Zeitraum („seit 01.12.2026“, „bis 31.12.2026“, „unbefristet“), Quelle („von <username> als <Bezeichnung>“ bzw. „direkt von <username>“);
   nicht (mehr) wirksame grau mit Hinweis (z. B. „Posten abgegeben“, „beginnt am …“, „Recht vom Posten entfernt“). Ganze Karte/Zeile klickbar → Dialog, wenn `darfBearbeiten`.
 - **`PostenDetailPage.tsx`:** Abschnitt „Überlassene Rechte“ unter „Besetzung“, Button „Rechte überlassen“ für rechte-aktive Inhaber:innen und
-  `users:manage` mit eigener Besetzung; Rechteauswahl = Postenrechte.
-- **`MitgliedPage.tsx`:** Abschnitt „Überlassene Rechte“ (an dieses Mitglied), nur wenn vorhanden oder für `users:manage`; Button
-  „Rechte vergeben“ für `users:manage` (direkte Vergabe, Rechteauswahl = eigene Rechte ∩ `POSTEN_RECHTE`).
+  `rechte:vergeben` mit eigener Besetzung; Rechteauswahl = Postenrechte.
+- **`MitgliedPage.tsx`:** Abschnitt „Überlassene Rechte“ (an dieses Mitglied), nur wenn vorhanden oder für `rechte:vergeben`; Button
+  „Rechte vergeben“ für `rechte:vergeben` (direkte Vergabe, Rechteauswahl = eigene Rechte ∩ `POSTEN_RECHTE`).
 - **`ProfilPage.tsx`:** Abschnitt „Mir überlassene Rechte“ (nur wenn vorhanden), mit „Zurückgeben“ (Bestätigung). Ziel der Push-URL.
 - Nach Änderungen `me` neu laden (Query invalidieren), damit `can()` sofort stimmt, wenn man sich selbst betrifft (Zurückgeben).
 - `i18n.ts`: Label der neuen Benachrichtigungsart.
