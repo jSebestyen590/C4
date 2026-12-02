@@ -69,7 +69,8 @@ export const theme = createTheme({
     Switch: Switch.extend({
       styles: {
         body: { minHeight: '2.625rem', alignItems: 'center' },
-        labelWrapper: { display: 'flex', alignItems: 'center', minHeight: '2.625rem' },
+        // Mantine's labelWrapper is a column flex box: `justifyContent` centers the label vertically.
+        labelWrapper: { display: 'flex', justifyContent: 'center', minHeight: '2.625rem' },
       },
     }),
     Textarea: Textarea.extend({ defaultProps: { size: 'md' } }),
