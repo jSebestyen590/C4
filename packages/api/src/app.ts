@@ -5,6 +5,8 @@ import { HTTPException } from 'hono/http-exception';
 import { type UserAdmin } from './admin';
 import { type EmailAenderung } from './emailaenderung';
 import { type PostenStore } from './posten';
+import { type RechteUeberlassungenStore } from './rechteUeberlassungen';
+import { rechteUeberlassungenRoutes } from './routes/rechteUeberlassungen';
 import { type KalenderStore } from './kalender';
 import { type Benachrichtigungen } from './benachrichtigungen';
 import { type PartyMail } from './partymailTypen';
@@ -58,6 +60,8 @@ export interface AppDeps {
   emailAenderung: EmailAenderung;
   mitglieder: MitgliederStore;
   posten: PostenStore;
+  /** Rights passed on between members; part of the effective permissions. */
+  rechteUeberlassungen: RechteUeberlassungenStore;
   waren: WarenStore;
   inventar: InventarStore;
   kalender: KalenderStore;
@@ -118,6 +122,7 @@ export function createApp(deps: AppDeps) {
       .route('/', mitgliederRoutes(ctx))
       .route('/', adminRoutes(ctx))
       .route('/', postenRoutes(ctx))
+      .route('/', rechteUeberlassungenRoutes(ctx))
       .route('/', schluesselRoutes(ctx))
       .route('/', privatpartysRoutes(ctx))
       .route('/', todosRoutes(ctx))

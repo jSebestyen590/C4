@@ -20,4 +20,16 @@ describe('mitgliederMitRecht', () => {
     );
     expect(subs.sort()).toEqual(['a', 'b', 'c']);
   });
+
+  it('also counts recipients of an applicable Überlassung', async () => {
+    const subs = await mitgliederMitRecht(
+      {
+        posten: { inhaberMitRecht: async () => ['a'] },
+        rechteUeberlassungen: { empfaengerMitRecht: async () => ['a', 'f'] },
+        userAdmin: { rollen: async () => new Map() },
+      },
+      'finanzen:buchen',
+    );
+    expect(subs.sort()).toEqual(['a', 'f']);
+  });
 });

@@ -11,6 +11,7 @@ import {
 } from '@c4/shared';
 import type { Db } from './db/client';
 import { sperreBeruehren } from './db/sperren';
+import { ueberlassungenDerBesetzungenLoeschen } from './rechteUeberlassungen';
 import {
   posten,
   postenBesetzungen,
@@ -294,11 +295,16 @@ export function createPostenStore(db: Db): PostenStore {
       });
     },
     async besetzungLoeschen(postenId, id) {
-      const rows = await db
-        .delete(postenBesetzungen)
-        .where(and(eq(postenBesetzungen.id, id), eq(postenBesetzungen.postenId, postenId)))
-        .returning({ id: postenBesetzungen.id });
-      return rows.length > 0;
+      // The Überlassungen bound to the Besetzung go with it (no cascade in DSQL), in the same transaction.
+      return db.transaction(async (tx) => {
+        const rows = await tx
+          .delete(postenBesetzungen)
+          .where(and(eq(postenBesetzungen.id, id), eq(postenBesetzungen.postenId, postenId)))
+          .returning({ id: postenBesetzungen.id });
+        if (rows.length === 0) return false;
+        await ueberlassungenDerBesetzungenLoeschen(tx, [id]);
+        return true;
+      });
     },
     async besetzungenVon(sub) {
       const rows = await db

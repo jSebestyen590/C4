@@ -47,7 +47,8 @@ export function createCognitoVerifier(
 
 /**
  * Verifies the token and derives the effective permissions from the member's status (database), the
- * token's groups and the permissions of the Posten the member currently holds (database). A member
+ * token's groups, the permissions of the Posten the member currently holds and the rights passed on to
+ * them by Überlassungen that apply today (`postenRechteOf` returns both, see `effektiveRechte`). A member
  * without a profile row counts as a candidate. Deactivated members are rejected with 403 (the access
  * token stays valid for up to an hour after Cognito disabled the account, so the database decides).
  */

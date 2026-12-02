@@ -6,6 +6,7 @@ import { loadConfig } from './config';
 import { createDb, createPool } from './db/client';
 import { createMitgliederStore } from './mitglieder';
 import { createPostenStore } from './posten';
+import { createRechteUeberlassungenStore } from './rechteUeberlassungen';
 import { createInventarStore } from './inventar';
 import {
   createBenachrichtigungen,
@@ -79,6 +80,7 @@ export function createProduction() {
     userAdmin,
   });
   const posten = createPostenStore(db);
+  const rechteUeberlassungen = createRechteUeberlassungenStore(db);
   const todos = createTodosStore(db);
   registriereTodoAufgaben(benachrichtigungen, todos);
   const umfragen = createUmfragenStore(db);
@@ -144,6 +146,7 @@ export function createProduction() {
     emailAenderung: createCognitoEmailAenderung(config.region),
     mitglieder,
     posten,
+    rechteUeberlassungen,
     waren: createWarenStore(db),
     inventar: createInventarStore(db),
     kalender,
@@ -175,14 +178,24 @@ export function createProduction() {
     pingDb,
     finanzExportJob: (jetzt: Date) =>
       finanzExport(
-        { store: finanzen, archiv: finanzarchiv, benachrichtigungen, posten, userAdmin },
+        {
+          store: finanzen,
+          archiv: finanzarchiv,
+          benachrichtigungen,
+          posten,
+          rechteUeberlassungen,
+          userAdmin,
+        },
         jetzt,
       ),
     datenexportJob,
     sumupJob,
     pushJob: (jetzt: Date) => benachrichtigungen.pushJob(jetzt),
     mailJob: (jetzt: Date) =>
-      mailJobAusfuehren({ partymail, privatpartys, benachrichtigungen, posten, userAdmin }, jetzt),
+      mailJobAusfuehren(
+        { partymail, privatpartys, benachrichtigungen, posten, rechteUeberlassungen, userAdmin },
+        jetzt,
+      ),
   };
 }
 

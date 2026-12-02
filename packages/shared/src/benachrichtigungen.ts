@@ -175,6 +175,13 @@ export const BENACHRICHTIGUNGS_ARTEN = [
     standardAktiv: true,
     minuten: null,
   },
+  {
+    // Rights were passed on to the member (from a Posten or directly); sent right when it is created.
+    key: 'rechte.ueberlassen',
+    bereich: 'rechte',
+    standardAktiv: true,
+    minuten: null,
+  },
 ] as const satisfies readonly BenachrichtigungsArt[];
 
 export type BenachrichtigungsArtKey = (typeof BENACHRICHTIGUNGS_ARTEN)[number]['key'];
