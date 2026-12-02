@@ -33,6 +33,8 @@ export interface RechteUeberlassung {
   rechte: PostenRecht[];
   start: string;
   ende: string | null;
+  /** The Besetzung of the giver this Überlassung hangs on; null for a direct grant. */
+  besetzungId: string | null;
   /** The Posten of a Überlassung from a Posten; null for a direct grant. */
   posten: UeberlassungPosten | null;
   /** The giver: the holder of the Besetzung, or the granting member for a direct grant. */
@@ -45,6 +47,10 @@ export interface RechteUeberlassung {
   wirksameRechte: PostenRecht[];
   /** Reason why the Überlassung does not or only partly apply today; null otherwise. */
   hinweis: UeberlassungHinweis | null;
+  /** Effective end: the own `ende` or, if earlier, the end of the Besetzung's rights (null = open). */
+  wirksamBis: string | null;
+  /** Whether `wirksamBis` stems from the Besetzung (end of the Posten rights), not from the own `ende`. */
+  wirksamBisAusPosten: boolean;
   /** Whether the requesting member may change or end it. */
   darfBearbeiten: boolean;
 }
@@ -67,6 +73,21 @@ export interface UeberlassungBesetzung {
 
 const istPostenRecht = (r: string): r is PostenRecht =>
   (POSTEN_RECHTE as readonly string[]).includes(r);
+
+/**
+ * Effective end of a Überlassung: the earlier of its own end and the end of the rights of the Besetzung
+ * (incl. transition month). `ausPosten` is true if the Besetzung's end decides.
+ */
+export function ueberlassungEnde(
+  u: Pick<UeberlassungZeitraum, 'ende' | 'besetzungId'>,
+  besetzung?: Pick<UeberlassungBesetzung, 'startDatum' | 'endDatum'>,
+): { ende: string | null; ausPosten: boolean } {
+  if (u.besetzungId === null || !besetzung) return { ende: u.ende, ausPosten: false };
+  const { bis } = rechteZeitraum(besetzung.startDatum, besetzung.endDatum);
+  if (bis === null) return { ende: u.ende, ausPosten: false };
+  if (u.ende === null || bis < u.ende) return { ende: bis, ausPosten: true };
+  return { ende: u.ende, ausPosten: false };
+}
 
 /**
  * Which rights of a Überlassung apply on `heute`, and why not if they don't.

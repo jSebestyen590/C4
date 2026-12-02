@@ -35,6 +35,7 @@ import { unwrap, useApi } from '../api';
 import { useAuth } from '../auth';
 import { PERMISSION_LABELS } from '../i18n';
 import { DatumFeld } from '../DatumFeld';
+import { BestaetigenDialog } from '../BestaetigenDialog';
 import { PostenFelder, postenWerte, type PostenWerte } from '../PostenFelder';
 import { mitgliedLink } from '../mitglied';
 import { mitgliedOptionen, useEigeneSub } from '../organisator';
@@ -124,8 +125,22 @@ function BesetzungDialog({
     enabled: opened,
   });
 
+  const [bestaetigung, setBestaetigung] = useState<'loeschen' | 'wechsel' | null>(null);
+  // Überlassungen hanging on this Besetzung end when it is deleted or the holder changes.
+  const ueberlassungen = useQuery({
+    queryKey: ueberlassungKeys.posten(posten.id),
+    queryFn: async () =>
+      unwrap(await api['rechte-ueberlassungen'].$get({ query: { posten: posten.id } })),
+    enabled: opened && !!besetzung,
+  });
+  const anzahl = (ueberlassungen.data ?? []).filter((u) => u.besetzungId === besetzung?.id).length;
+  const hinweisText = `An dieser Besetzung ${anzahl === 1 ? 'hängt 1 Rechteüberlassung' : `hängen ${anzahl} Rechteüberlassungen`}. ${anzahl === 1 ? 'Sie endet' : 'Sie enden'} mit ${bestaetigung === 'wechsel' ? 'dem Wechsel des Mitglieds' : 'dem Löschen'} sofort.`;
+
   const fertig = async () => {
-    await qc.invalidateQueries({ queryKey: postenKeys.alle });
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: postenKeys.alle }),
+      qc.invalidateQueries({ queryKey: ueberlassungKeys.alle }),
+    ]);
     onClose();
   };
   const speichern = useMutation({
@@ -175,7 +190,17 @@ function BesetzungDialog({
     if (zuBeenden.some((b) => b.start >= start))
       return setFehler('Der Start muss nach dem Start der bisherigen Besetzung liegen.');
     setFehler(null);
+    if (besetzung && anzahl > 0 && sub !== besetzung.mitgliedSub) return setBestaetigung('wechsel');
     speichern.mutate({ ...eingabe, ablosung: zuBeenden.map((b) => b.id) });
+  };
+  const speichernBestaetigt = async () => {
+    const zuBeenden = offene.filter((b) => ablosung.includes(b.id));
+    await speichern.mutateAsync({
+      mitgliedSub: sub ?? '',
+      start,
+      ende: ende || null,
+      ablosung: zuBeenden.map((b) => b.id),
+    });
   };
 
   return (
@@ -239,7 +264,9 @@ function BesetzungDialog({
                 ? 'Dieses Mitglied hat noch kein Profil und kann keinem Posten zugewiesen werden.'
                 : speichern.error?.message === 'ueberschneidung'
                   ? 'Diese Person hat den Posten in diesem Zeitraum bereits. Die Zeiträume dürfen sich nicht überschneiden.'
-                  : 'Das Speichern ist fehlgeschlagen.'}
+                  : loeschen.isError
+                    ? 'Das Löschen ist fehlgeschlagen.'
+                    : 'Das Speichern ist fehlgeschlagen.'}
             </Alert>
           )}
           <Button type="submit" loading={speichern.isPending}>
@@ -250,13 +277,25 @@ function BesetzungDialog({
               color="red"
               variant="light"
               loading={loeschen.isPending}
-              onClick={() => loeschen.mutate()}
+              onClick={() => (anzahl > 0 ? setBestaetigung('loeschen') : loeschen.mutate())}
             >
               Besetzung löschen
             </Button>
           )}
         </Stack>
       </form>
+      {bestaetigung && (
+        <BestaetigenDialog
+          titel={bestaetigung === 'loeschen' ? 'Besetzung löschen?' : 'Mitglied wechseln?'}
+          bestaetigenText={bestaetigung === 'loeschen' ? 'Löschen' : 'Wechseln'}
+          onClose={() => setBestaetigung(null)}
+          onBestaetigt={
+            bestaetigung === 'loeschen' ? () => loeschen.mutateAsync() : speichernBestaetigt
+          }
+        >
+          <Text>{hinweisText}</Text>
+        </BestaetigenDialog>
+      )}
     </Modal>
   );
 }

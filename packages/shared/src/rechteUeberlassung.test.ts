@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   rechteUeberlassungAendernSchema,
   rechteUeberlassungDatenSchema,
+  ueberlassungEnde,
   ueberlassungWirksam,
 } from './rechteUeberlassung';
 
@@ -132,5 +133,32 @@ describe('rechteUeberlassungAendernSchema', () => {
     expect(rechteUeberlassungAendernSchema.safeParse({ rechte, start: '2026-01-01' }).success).toBe(
       true,
     );
+  });
+});
+
+describe('ueberlassungEnde', () => {
+  const b = { startDatum: '2026-12-01', endDatum: '2026-12-01' };
+  it('uses the end of the Posten rights (plus transition month) for open Überlassungen', () => {
+    expect(ueberlassungEnde({ ende: null, besetzungId: 'b' }, b)).toEqual({
+      ende: '2027-01-01',
+      ausPosten: true,
+    });
+  });
+  it('keeps an earlier own end', () => {
+    expect(ueberlassungEnde({ ende: '2026-12-15', besetzungId: 'b' }, b)).toEqual({
+      ende: '2026-12-15',
+      ausPosten: false,
+    });
+  });
+  it('stays open for an open Besetzung and for direct grants', () => {
+    const offen = { startDatum: '2026-12-01', endDatum: null };
+    expect(ueberlassungEnde({ ende: null, besetzungId: 'b' }, offen)).toEqual({
+      ende: null,
+      ausPosten: false,
+    });
+    expect(ueberlassungEnde({ ende: null, besetzungId: null })).toEqual({
+      ende: null,
+      ausPosten: false,
+    });
   });
 });

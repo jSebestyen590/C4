@@ -27,7 +27,9 @@ const HINWEIS_TEXT: Record<UeberlassungHinweis, (u: RechteUeberlassung) => strin
 
 const zeitraumText = (u: RechteUeberlassung) =>
   `${u.start > heuteBerlin() ? 'ab' : 'seit'} ${datumAnzeigen(u.start)}, ${
-    u.ende ? `bis ${datumAnzeigen(u.ende)}` : 'unbefristet'
+    u.wirksamBis
+      ? `bis ${datumAnzeigen(u.wirksamBis)}${u.wirksamBisAusPosten ? ' (Ende der Postenrechte)' : ''}`
+      : 'unbefristet'
   }`;
 
 /** A member as a bold, status-coloured link; the link must not trigger the clickable card around it. */

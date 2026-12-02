@@ -4,6 +4,7 @@ import { zValidator } from '@hono/zod-validator';
 import {
   bezeichnungFuer,
   heuteBerlin,
+  ueberlassungEnde,
   rechteUeberlassungAendernSchema,
   rechteUeberlassungDatenSchema,
   type RechteUeberlassung,
@@ -70,12 +71,14 @@ export const rechteUeberlassungenRoutes = (ctx: RoutenKontext) => {
     const zeilen = new Map(rows.map((r) => [r.sub, r]));
     return liste.map((u) => {
       const { wirksameRechte, hinweis } = wirkung(u, heute);
+      const bis = ueberlassungEnde(u, u.besetzung ?? undefined);
       return {
         id: u.id,
         empfaenger: mitgliedDto(u.empfaengerSub, zeilen, konten),
         rechte: u.rechte,
         start: u.start,
         ende: u.ende,
+        besetzungId: u.besetzungId,
         posten: u.posten && {
           id: u.posten.id,
           name: u.posten.name,
@@ -88,6 +91,8 @@ export const rechteUeberlassungenRoutes = (ctx: RoutenKontext) => {
         wirksam: wirksameRechte.length > 0,
         wirksameRechte,
         hinweis,
+        wirksamBis: bis.ende,
+        wirksamBisAusPosten: bis.ausPosten,
         darfBearbeiten: darfVerwalten(u, permissions, eigenePosten),
       };
     });
@@ -148,6 +153,7 @@ export const rechteUeberlassungenRoutes = (ctx: RoutenKontext) => {
         }
 
         let besetzungId: string | null = null;
+        let eigeneBesetzung: { startDatum: string; endDatum: string | null } | undefined;
         let postenBezeichnung: ((anrede: Parameters<typeof bezeichnungFuer>[1]) => string) | null =
           null;
         if (daten.postenId) {
@@ -166,6 +172,7 @@ export const rechteUeberlassungenRoutes = (ctx: RoutenKontext) => {
             throw new HTTPException(403, { message: 'Der Posten gewährt diese Rechte nicht.' });
           }
           besetzungId = eigene.id;
+          eigeneBesetzung = eigene;
           postenBezeichnung = (anrede) => bezeichnungFuer(p, anrede);
         } else {
           if (!permissions.includes(VERGEBEN)) {
@@ -192,13 +199,14 @@ export const rechteUeberlassungenRoutes = (ctx: RoutenKontext) => {
             akteurMitName(akteur),
             deps.mitglieder.holen(akteur),
           ]);
+          const bis = ueberlassungEnde({ ende: daten.ende, besetzungId }, eigeneBesetzung);
           await meldeUeberlassung(deps.benachrichtigungen, {
             empfaengerSub: daten.empfaengerSub,
             vonName: von.name,
             postenBezeichnung: postenBezeichnung?.(profil?.anrede ?? 'neutral') ?? null,
             rechte: daten.rechte,
             start: daten.start,
-            ende: daten.ende,
+            ende: bis.ende,
             heute,
           });
         });
