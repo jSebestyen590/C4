@@ -129,3 +129,69 @@ Danach `tester` (Typecheck, Unit, Lint, `pnpm e2e` gegen lokalen Stack), dann `b
 **Migrationen → Deploy auf dev nötig** (vorher `gh run list --workflow deploy.yml --limit 5` prüfen, siehe CLAUDE.md).
 
 ## Prüfabläufe
+
+### Postenüberlassung anlegen, ändern und beenden
+Route: /posten/:id · Breite: Telefon · Spec: ja
+Vorbedingung: Ein nicht archivierter Posten "E2E Rechte" mit Besetzungsbezeichnung (männlich "Tester", weiblich "Testerin", neutral "Tester:in") und den Rechten "Waren verwalten" und "Inventar verwalten". Testuser2 ist dort über "Zuweisen" mit Start heute besetzt. Ein weiteres Mitglied "Leon (Leon Pinker)" existiert. Der Posten wird über "Posten anlegen" mit Name "E2E Rechte" angelegt und beim Aufräumen archiviert.
+1. Auf /posten/<id> Button "Rechte überlassen" klicken (nur sichtbar, wenn der Posten mindestens ein Recht hat und Testuser2 aktiv besetzt ist).
+2. Feld "Mitglied": "Leon" tippen, Option "Leon (Leon Pinker)" wählen.
+3. Checkbox "Waren verwalten" anhaken. Start ist mit heute vorbelegt.
+4. Feld "Ende (optional)" = Datum in ca. einem Monat.
+5. Klick Button "Überlassen".
+Erwartet: Meldung "Die Rechte wurden überlassen."; unter "Überlassene Rechte" eine Karte mit "Leon", Badge "Waren verwalten", Text "seit <heute>, bis <Ende>" und "von Testuser2 als Tester:in".
+6. Klick auf die Karte (nicht auf den Namenslink "Leon"). Dialog "Überlassung ändern" mit "Für Leon" erscheint.
+7. Checkbox "Inventar verwalten" anhaken, Feld "Ende (optional)" leeren, Klick Button "Speichern".
+Erwartet: Meldung "Die Überlassung wurde gespeichert."; Karte zeigt beide Badges und "unbefristet".
+8. Karte erneut öffnen, Feld "Ende (optional)" = Datum vor dem Start, Klick Button "Speichern".
+Erwartet: Fehlertext "Das Ende darf nicht vor dem Start liegen." am Feld; Dialog bleibt offen.
+9. Klick Button "Überlassung beenden". Bestätigungsdialog "Überlassung beenden?" erscheint, dann Klick Button "Beenden".
+Erwartet: Meldung "Die Überlassung wurde beendet."; Liste zeigt "Es sind keine Rechte überlassen."
+10. Zusätzlich: Seite hat keinen horizontalen Scroll, die Konsole hat keine Fehler.
+Aufräumen: Button "Archivieren" auf dem Posten; danach ist "Rechte überlassen" nicht mehr sichtbar.
+
+Hinweis für die Spec: Datumsfelder sind native date-Inputs, Wert über `fill` setzen.
+
+### Direkte Vergabe (Mitgliedsseite)
+Route: /mitglieder/<kennung> (z. B. /mitglieder/Leon) · Breite: Telefon · Spec: ja
+Vorbedingung: Angemeldet als Admin (Testuser2). Ein anderes Mitglied (Leon) ohne aktive Überlassung.
+1. Öffne /mitglieder/Leon; Abschnitt "Überlassene Rechte" zeigt "Diesem Mitglied sind keine Rechte überlassen."
+2. Klick Button "Rechte vergeben"
+3. Dialog "Rechte vergeben": Feld "Mitglied" ist deaktiviert und zeigt "Leon (Leon Pinker)"; Feld "Start" = heutiges Datum
+4. Checkbox "Waren verwalten" anhaken
+5. Feld "Ende (optional)" = Datum in einer Woche
+6. Klick Button "Vergeben"
+Erwartet: Meldung "Die Rechte wurden überlassen."; Dialog zu; Karte mit Badge "Waren verwalten", "seit <heute>, bis <Ende>" und "direkt von Testuser2".
+7. Klick auf die Karte; Dialog "Überlassung ändern" mit "Für Leon"
+8. Feld "Ende (optional)" = Ende + 1 Tag; Klick Button "Speichern"
+Erwartet: Meldung "Die Überlassung wurde gespeichert."; Karte zeigt neues Ende.
+9. Klick auf die Karte, Klick Button "Überlassung beenden", im Dialog "Überlassung beenden?" Klick Button "Beenden"
+Erwartet: Meldung "Die Überlassung wurde beendet."; Abschnitt zeigt wieder "Diesem Mitglied sind keine Rechte überlassen."
+10. Öffne /mitglieder/Testuser2 (eigene Seite)
+Erwartet: Kein Button "Rechte vergeben".
+
+### Zurückgeben im Profil
+Route: /profil · Breite: Telefon · Spec: nein (braucht eine Überlassung an den eingeloggten Account von einem zweiten Account)
+Vorbedingung: Ein zweites Mitglied mit `rechte:vergeben` (oder einer rechte-aktiven Besetzung) hat dem eingeloggten Mitglied ein Recht überlassen.
+1. Öffne /profil; Abschnitt "Mir überlassene Rechte" zeigt die Überlassung (Rechte-Badges, Zeitraum, Quelle).
+2. Klick Button "Zurückgeben", Bestätigung bestätigen.
+Erwartet: Eintrag verschwindet, Abschnitt verschwindet ohne weitere Einträge; überlassenes Recht ist sofort weg (z. B. Menüpunkt), ohne Neu-Login.
+Ohne Überlassung: Abschnitt "Mir überlassene Rechte" erscheint nicht (geprüft).
+
+## Stand der Umsetzung
+
+Branch `rechte-ueberlassen`, auf dev deployt (Migrationen 0283–0287 laufen dort). Typecheck, Lint, Unit (shared/api/web) und `pnpm e2e` (210) grün; Flows Postenüberlassung und direkte Vergabe im Browser geprüft.
+
+Wichtige Dateien:
+- Shared: `packages/shared/src/rechteUeberlassung.ts` (DTO, Schemas, `ueberlassungWirksam`), `roles.ts` (`rechte:vergeben`, `PERMISSION_LABELS` jetzt hier, von `web/src/i18n.ts` re-exportiert).
+- API: Store `packages/api/src/rechteUeberlassungen.ts`, Routen `routes/rechteUeberlassungen.ts`, Push `rechteUeberlassungBenachrichtigung.ts`, effektive Rechte `effektiveRechte(sub)` in `routes/kontext.ts` (auch vCard, Kalender-Feed), `mitgliederMitRecht` vereinigt Empfänger:innen, `posten.ts` löscht Überlassungen mit der Besetzung (Transaktion).
+- Web: `RechteUeberlassungDialog.tsx`, `RechteUeberlassungListe.tsx`, Abschnitte in `PostenDetailPage.tsx`, `MitgliedPage.tsx`, `ProfilPage.tsx`; `auth.tsx` hat `rechteNeuLaden()` (`me` ist keine react-query-Query).
+
+Abweichungen vom Plan:
+- IDs `text` (randomUUID) wie `posten_besetzungen`; DTO hat zusätzlich `hinweis` (Grund der Unwirksamkeit).
+- Beim Ändern werden nur neu hinzugefügte Rechte geprüft; Ende darf beim Ändern in der Vergangenheit liegen.
+- `GET ?mitglied=` ohne `mitglieder:lesen` erlaubt, wenn es die eigene sub ist (Profil).
+- Store-Tests decken nur die reine Funktion `wirkung` ab (keine DB-Testinfrastruktur).
+
+Offen:
+- „Zurückgeben im Profil“ und der echte Push-Versand nur mit zweitem Account prüfbar (Re-Test durch User).
+- Test-Posten "E2E Rechte" auf dev ist archiviert, die Besetzung von Testuser2 daran bleibt (UI kann sie nicht löschen).

@@ -209,7 +209,7 @@ export function RechteUeberlassungDialog({
             {fehler && <Alert color="red">{fehler}</Alert>}
             {speichern.isError && <Alert color="red">{fehlerText(speichern.error)}</Alert>}
             <Button type="submit" loading={speichern.isPending}>
-              {ueberlassung ? 'Speichern' : 'Überlassen'}
+              {ueberlassung ? 'Speichern' : postenId ? 'Überlassen' : 'Vergeben'}
             </Button>
             {ueberlassung && (
               <Button color="red" variant="light" onClick={() => setBeendenOffen(true)}>
