@@ -39,6 +39,14 @@ describe('pruefen', () => {
     expect(fehlerNach((c) => (c.rechnungssteller[0]!.entscheidung = 'zusammen:x'), a)).toEqual([]);
   });
 
+  it('listet Warengruppen ohne Kategorie als Warnung, nicht als Fehler', () => {
+    const c = beispielCsv();
+    c.warengruppen[0]!.kategorie = '';
+    const r = pruefen(c, app());
+    expect(r.fehler).toEqual([]);
+    expect(r.warnungen[0]).toContain('keine kategorie');
+  });
+
   it('meldet unbekannte Kategorie', () => {
     expect(fehlerNach((c) => (c.warengruppen[0]!.kategorie = 'Gibt es nicht'))[0]).toContain(
       'kein aktives Aufwand-Konto',

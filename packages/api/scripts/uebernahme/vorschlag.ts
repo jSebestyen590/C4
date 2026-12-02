@@ -57,6 +57,42 @@ function nachNamen<T extends { id: string; name: string }>(liste: T[]): Map<stri
   return m;
 }
 
+/** Short description of a Gebinde row, e.g. `0.5 l flasche` or `20 × 0.5 l flasche`. */
+export function gebindeBeschreibung(z: Datensatz, alle: Map<string, Datensatz>): string {
+  const unter = alle.get((z.unter_access_id ?? '').trim());
+  if (unter) return `${z.unter_anzahl} × ${gebindeBeschreibung(unter, alle)}`;
+  return [z.menge, z.einheit, z.verpackungseinheit].filter(Boolean).join(' ');
+}
+
+/** Makes the names of the rows to take over unique: adds the Warengruppe, then the Gebinde. */
+function artikelNamenEindeutig(
+  artikel: Datensatz[],
+  access: AccessDaten,
+  gebinde: Map<string, Datensatz>,
+): void {
+  const gruppen = new Map(
+    access.warengruppen.map((g) => [g.Warengruppen_ID!, (g.Bezeichnung ?? '').trim()]),
+  );
+  const doppelt = (zeilen: Datensatz[]) => {
+    const anzahl = new Map<string, number>();
+    for (const z of zeilen) anzahl.set(norm(z.name!), (anzahl.get(norm(z.name!)) ?? 0) + 1);
+    return zeilen.filter((z) => (anzahl.get(norm(z.name!)) ?? 0) > 1);
+  };
+  const offen = () => artikel.filter((z) => z.entscheidung === 'uebernehmen');
+  const ergaenzen = (z: Datensatz, teil: string, hinweis: string) => {
+    z.name = teil ? `${z.name} (${teil})` : z.name!;
+    z.hinweis = verbinden(z.hinweis!, hinweis);
+  };
+  for (const z of doppelt(offen())) {
+    const wg = gruppen.get(z.warengruppe_access_id!) ?? '';
+    ergaenzen(z, wg, 'Name ergänzt, weil mehrfach');
+  }
+  for (const z of doppelt(offen())) {
+    const g = gebinde.get(z.gebinde_access_id!);
+    if (g) z.name = `${z.name!.replace(/\)$/, '')}, ${gebindeBeschreibung(g, gebinde)})`;
+  }
+}
+
 const verbinden = (...teile: string[]) => teile.filter(Boolean).join('; ');
 
 /** One row per Access record with the proposal; pure, no IO. */
@@ -122,7 +158,7 @@ export function vorschlagBauen(access: AccessDaten, app: AppDaten): CsvDaten {
       ust_id: '',
       ...nutzungSpalten(n),
       entscheidung: e.entscheidung,
-      hinweis: e.hinweis,
+      hinweis: verbinden(e.hinweis, anschrift(r) ? '' : 'Anschrift fehlt: ergänzen oder nicht'),
     };
   });
 
@@ -189,7 +225,11 @@ export function vorschlagBauen(access: AccessDaten, app: AppDaten): CsvDaten {
       unter_anzahl: v.unterAnzahl === null ? '' : String(v.unterAnzahl),
       ...nutzungSpalten(n),
       entscheidung: e.entscheidung,
-      hinweis: verbinden(v.hinweis.trim(), e.hinweis),
+      hinweis: verbinden(
+        v.hinweis.trim(),
+        v.unterAccessId === '' && v.menge === null ? 'Menge fehlt: ergänzen' : '',
+        e.hinweis,
+      ),
     });
   }
   const gebinde = access.gebinde.map((g) => gebindeZeilen.get(g.Gebinde_ID!)!);
@@ -212,6 +252,8 @@ export function vorschlagBauen(access: AccessDaten, app: AppDaten): CsvDaten {
       hinweis: verbinden(e.hinweis, steuer ? '' : `Steuersatz „${a.Steuersatz ?? ''}“ unbekannt`),
     };
   });
+
+  artikelNamenEindeutig(artikel, access, gebindeZeilen);
 
   // Buch pages with their member.
   const mitgliedNachId = new Map(access.mitglieder.map((m) => [m.Mitglied_ID!, m]));

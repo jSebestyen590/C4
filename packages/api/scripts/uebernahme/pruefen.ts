@@ -24,6 +24,8 @@ export interface Zaehler {
 export interface PruefErgebnis {
   zusammenfassung: Record<Bereich, Zaehler>;
   fehler: string[];
+  /** Things worth a look that do not stop the import. */
+  warnungen: string[];
 }
 
 const MAX_NAME = 120;
@@ -82,6 +84,7 @@ export function gebindeDatenAus(z: Datensatz): { daten: Omit<Gebinde, 'id'>; feh
 /** Validates the Lauf 1 CSVs against the target environment; writes nothing. */
 export function pruefen(csv: CsvDaten, app: AppDaten, zuordnung: Zuordnung = {}): PruefErgebnis {
   const fehler: string[] = [];
+  const warnungen: string[] = [];
   const zusammenfassung = Object.fromEntries(
     (Object.keys(csv) as Bereich[]).map((b) => [b, { neu: 0, zusammen: 0, nicht: 0 }]),
   ) as Record<Bereich, Zaehler>;
@@ -164,7 +167,9 @@ export function pruefen(csv: CsvDaten, app: AppDaten, zuordnung: Zuordnung = {})
     if (!uebernommen('warengruppen', z)) continue;
     nameLaenge('warengruppen', z);
     const k = (z.kategorie ?? '').trim();
-    if (k !== '' && !kategorieFinden(k, app.aufwandKonten))
+    if (k === '')
+      warnungen.push(`warengruppen.csv, access_id ${z.access_id}: keine kategorie („${z.name}“)`);
+    else if (!kategorieFinden(k, app.aufwandKonten))
       f('warengruppen', z, `kategorie „${k}“ ist kein aktives Aufwand-Konto`);
   }
   doppelteNamen('warengruppen', 'Warengruppe');
@@ -274,7 +279,7 @@ export function pruefen(csv: CsvDaten, app: AppDaten, zuordnung: Zuordnung = {})
     if (extern.length > MAX_NAME) f('buch', z, `extern_name ist länger als ${MAX_NAME} Zeichen`);
   }
 
-  return { zusammenfassung, fehler };
+  return { zusammenfassung, fehler, warnungen };
 }
 
 /** Checks the Saldenliste of Lauf 2. */

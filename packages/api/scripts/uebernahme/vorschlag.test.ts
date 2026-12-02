@@ -94,6 +94,63 @@ describe('vorschlagBauen', () => {
   });
 });
 
+describe('Vorschlag: Hinweise und Namen', () => {
+  it('ergänzt doppelte Artikelnamen und setzt Hinweise', () => {
+    const access = leereAccessDaten();
+    access.warengruppen = [
+      { Warengruppen_ID: '1', Bezeichnung: 'Bar' },
+      { Warengruppen_ID: '2', Bezeichnung: 'Küche' },
+    ];
+    access.gebinde = [
+      { Gebinde_ID: '1', Kolli: '1', Volumen: '0.5', Einheit: 'l', Pfand: '', Untereinheit: '' },
+      { Gebinde_ID: '2', Kolli: '1', Volumen: '', Einheit: 'kg', Pfand: '', Untereinheit: '' },
+    ];
+    access.artikel = [
+      {
+        Artikel_ID: '1',
+        Warengruppen_ID: '1',
+        Bezeichnung: 'Sonstiges',
+        Steuersatz: '0.19',
+        Gebinde_ID: '1',
+      },
+      {
+        Artikel_ID: '2',
+        Warengruppen_ID: '2',
+        Bezeichnung: 'Sonstiges',
+        Steuersatz: '0.19',
+        Gebinde_ID: '1',
+      },
+      {
+        Artikel_ID: '3',
+        Warengruppen_ID: '2',
+        Bezeichnung: 'Eis',
+        Steuersatz: '0.19',
+        Gebinde_ID: '1',
+      },
+      {
+        Artikel_ID: '4',
+        Warengruppen_ID: '2',
+        Bezeichnung: 'Eis',
+        Steuersatz: '0.19',
+        Gebinde_ID: '2',
+      },
+    ];
+    access.belege = [{ Beleg_ID: '1', Buchungsdatum: '2026-01-01' }];
+    access.belegPosten = [1, 2, 3, 4].map((i) => ({ Beleg_ID: '1', Artikel_ID: String(i) }));
+    access.empfaenger = [{ RE_Empfaenger_ID: '1', Vorname: 'A', Nachname: 'B' }];
+    const csv = vorschlagBauen(access, leereAppDaten());
+    expect(csv.artikel.map((a) => a.name)).toEqual([
+      'Sonstiges (Bar)',
+      'Sonstiges (Küche)',
+      'Eis (Küche, 0.5 l flasche)',
+      'Eis (Küche, kg packung)',
+    ]);
+    expect(csv.artikel[0]!.hinweis).toContain('Name ergänzt, weil mehrfach');
+    expect(csv.gebinde[1]!.hinweis).toContain('Menge fehlt: ergänzen');
+    expect(csv.rechnungsempfaenger[0]!.hinweis).toContain('Anschrift fehlt: ergänzen oder nicht');
+  });
+});
+
 describe('saldenlisteBauen', () => {
   it('rechnet bis zum Stichtag und setzt Saldo 0 auf nicht', () => {
     const access = leereAccessDaten();

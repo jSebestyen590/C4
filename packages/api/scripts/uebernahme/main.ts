@@ -125,6 +125,10 @@ async function main(): Promise<void> {
       const zuordnung = await zuordnungLesen(ordner);
       const ergebnis = pruefen(csv, await appDatenLaden(v), zuordnung);
       zusammenfassungAusgeben(ergebnis);
+      if (ergebnis.warnungen.length) {
+        console.log(`\n${ergebnis.warnungen.length} Warnungen:`);
+        for (const w of ergebnis.warnungen) console.log(`- ${w}`);
+      }
       if (ergebnis.fehler.length) {
         console.error(`\n${ergebnis.fehler.length} Fehler:`);
         for (const f of ergebnis.fehler) console.error(`- ${f}`);

@@ -7,10 +7,14 @@ const ausfuehren = promisify(execFile);
 
 /** One Access table via mdbtools; dates as `YYYY-MM-DD`. */
 export async function accessTabelle(accdb: string, tabelle: string): Promise<Datensatz[]> {
-  const { stdout } = await ausfuehren('mdb-export', ['-D', '%Y-%m-%d', accdb, tabelle], {
-    maxBuffer: 512 * 1024 * 1024,
-    encoding: 'utf8',
-  });
+  const { stdout } = await ausfuehren(
+    'mdb-export',
+    ['-D', '%Y-%m-%d', '-T', '%Y-%m-%d', accdb, tabelle],
+    {
+      maxBuffer: 512 * 1024 * 1024,
+      encoding: 'utf8',
+    },
+  );
   return csvAlsDatensaetze(stdout, ',');
 }
 
