@@ -22,6 +22,7 @@ import { Link, useParams } from 'react-router-dom';
 import {
   besetzungEingabeSchema,
   datumAnzeigen,
+  heuteBerlin,
   rechteZeitraum,
   tagVorher,
   POSTEN_RECHTE,
@@ -36,10 +37,12 @@ import { PERMISSION_LABELS } from '../i18n';
 import { DatumFeld } from '../DatumFeld';
 import { PostenFelder, postenWerte, type PostenWerte } from '../PostenFelder';
 import { mitgliedLink } from '../mitglied';
-import { mitgliedOptionen } from '../organisator';
+import { mitgliedOptionen, useEigeneSub } from '../organisator';
 import { StatusName } from '../StatusAnzeige';
 import { besetzungName } from './PostenPage';
-import { mitgliederKeys, postenKeys } from '../queryKeys';
+import { mitgliederKeys, postenKeys, ueberlassungKeys } from '../queryKeys';
+import { RechteUeberlassungDialog } from '../RechteUeberlassungDialog';
+import { RechteUeberlassungListe } from '../RechteUeberlassungListe';
 import { ZurueckLink } from '../ZurueckLink';
 
 const zeitraum = (b: Besetzung) =>
@@ -295,6 +298,47 @@ function BesetzungZeile({
   );
 }
 
+/** Rights the holders of this Posten handed over to others; holders with active rights can hand over more. */
+function UeberlassungAbschnitt({ posten }: Readonly<{ posten: Posten }>) {
+  const api = useApi();
+  const eigeneSub = useEigeneSub();
+  const [offen, { open, close }] = useDisclosure(false);
+  const liste = useQuery({
+    queryKey: ueberlassungKeys.posten(posten.id),
+    queryFn: async () =>
+      unwrap(await api['rechte-ueberlassungen'].$get({ query: { posten: posten.id } })),
+  });
+  // Rights are active from the start of the Besetzung until the end of the month after it ends.
+  const heute = heuteBerlin();
+  const eigeneBesetzung = posten.besetzungen.some((b) => {
+    if (b.mitgliedSub !== eigeneSub) return false;
+    const { von, bis } = rechteZeitraum(b.start, b.ende);
+    return von <= heute && (bis === null || bis >= heute);
+  });
+  const darfUeberlassen = eigeneBesetzung && !posten.archiviert && posten.rechte.length > 0;
+  const eintraege = liste.data ?? [];
+
+  return (
+    <>
+      <Group justify="space-between">
+        <Title order={4}>Überlassene Rechte</Title>
+        {darfUeberlassen && (
+          <Button leftSection={<IconPlus size={18} />} onClick={open}>
+            Rechte überlassen
+          </Button>
+        )}
+      </Group>
+      {liste.isPending && <Loader size="sm" aria-label="Überlassungen werden geladen" />}
+      {liste.isError && <Alert color="red">Die Überlassungen konnten nicht geladen werden.</Alert>}
+      {liste.isSuccess && eintraege.length === 0 && (
+        <Text c="dimmed">Es sind keine Rechte überlassen.</Text>
+      )}
+      <RechteUeberlassungListe eintraege={eintraege} />
+      {offen && <RechteUeberlassungDialog postenId={posten.id} opened onClose={close} />}
+    </>
+  );
+}
+
 /** Admins decide which permissions come with the Posten. */
 function RechteFeld({ posten }: Readonly<{ posten: Posten }>) {
   const api = useApi();
@@ -432,6 +476,7 @@ export function PostenDetailPage() {
             <BesetzungZeile key={b.id} posten={p} besetzung={b} darfBearbeiten={darfBearbeiten} />
           ))}
           {zuweisen && <BesetzungDialog posten={p} opened onClose={close} />}
+          <UeberlassungAbschnitt posten={p} />
         </>
       )}
     </Stack>

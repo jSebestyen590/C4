@@ -42,7 +42,9 @@ import { ProfilbildAnzeige } from '../ProfilbildAnzeige';
 import { profilbilderErzeugen, type Ausschnitt } from '../profilbild';
 import { ProfilbildZuschnitt } from '../ProfilbildZuschnitt';
 import { zodFeldFehler } from '../zodFehler';
-import { mitgliederKeys } from '../queryKeys';
+import { mitgliederKeys, ueberlassungKeys } from '../queryKeys';
+import { useEigeneSub } from '../organisator';
+import { RechteUeberlassungListe } from '../RechteUeberlassungListe';
 
 type Fehler = Partial<
   Record<
@@ -403,6 +405,7 @@ export function ProfilFormular({
         </Stack>
       </form>
       {mitglied?.email && <EmailAendern email={mitglied.email} />}
+      <MirUeberlasseneRechte />
       <Modal
         opened={blocker.state === 'blocked'}
         onClose={() => blocker.reset?.()}
@@ -422,6 +425,25 @@ export function ProfilFormular({
           </Button>
         </Stack>
       </Modal>
+    </Stack>
+  );
+}
+
+/** Rights others handed to the signed-in member; each can be given back. Hidden without any. */
+function MirUeberlasseneRechte() {
+  const api = useApi();
+  const eigeneSub = useEigeneSub();
+  const liste = useQuery({
+    queryKey: ueberlassungKeys.mitglied(eigeneSub ?? ''),
+    queryFn: async () =>
+      unwrap(await api['rechte-ueberlassungen'].$get({ query: { mitglied: eigeneSub ?? '' } })),
+    enabled: eigeneSub !== undefined,
+  });
+  if (!liste.data || liste.data.length === 0) return null;
+  return (
+    <Stack gap="xs">
+      <Title order={4}>Mir überlassene Rechte</Title>
+      <RechteUeberlassungListe eintraege={liste.data} empfaengerZeigen={false} zurueckgeben />
     </Stack>
   );
 }

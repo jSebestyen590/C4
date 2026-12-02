@@ -43,3 +43,10 @@ export const inventurKeys = {
 export const systemKeys = {
   health: ['health'] as const,
 };
+
+/** Rechteüberlassungen of one Posten (`posten`) or to one member (`mitglied`). */
+export const ueberlassungKeys = {
+  alle: ['rechte-ueberlassungen'] as const,
+  posten: (id: string) => ['rechte-ueberlassungen', 'posten', id] as const,
+  mitglied: (sub: string) => ['rechte-ueberlassungen', 'mitglied', sub] as const,
+};

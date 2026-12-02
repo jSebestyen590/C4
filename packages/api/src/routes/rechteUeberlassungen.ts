@@ -117,7 +117,8 @@ export const rechteUeberlassungenRoutes = (ctx: RoutenKontext) => {
           await alsDtos(await deps.rechteUeberlassungen.fuerPosten(postenId), akteur, permissions),
         );
       }
-      if (!permissions.includes('mitglieder:lesen')) {
+      // Everyone may read the rights passed on to themselves (profile page).
+      if (mitglied !== akteur && !permissions.includes('mitglieder:lesen')) {
         throw new HTTPException(403, { message: 'Forbidden' });
       }
       return c.json(

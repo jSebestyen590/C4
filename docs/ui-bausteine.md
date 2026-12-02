@@ -42,6 +42,10 @@ Dialoge und Hinweise, Sortieren, Entwürfe und Netz, Was es (noch) nicht gibt
   wenn Select/MultiSelect direkt gebraucht werden (z. B. `PersonenKnopf.tsx`).
 - `MitgliedSelect` (`MitgliedSelect.tsx`): `ListenSelect` zur Wahl eines Mitglieds per `sub` aus einer Mitgliederliste
   (`mitgliedOptionen`), Optionen fett in Statusfarbe; z. B. „An“ in den Schlüssel-Übergabe-Dialogen.
+- `RechteUeberlassungDialog` (`RechteUeberlassungDialog.tsx`): Dialog zum Überlassen bzw. Vergeben von Rechten (Mitglied-Select,
+  Rechte als Checkboxen, Start/Ende) und, mit `ueberlassung`, zum Ändern und Beenden. `postenId` = aus der eigenen Besetzung
+  (Rechte = Postenrechte), sonst direkte Vergabe (Rechte = eigene); `empfaenger` legt die Person fest. Dazu
+  `useUeberlassungBeenden` und `useUeberlassungenAktualisieren` (Queries, `me` und `can()` neu laden).
 - `PersonenKnopf` (`PersonenKnopf.tsx`): Icon-Knopf mit Anzahl, öffnet einen Dialog zum Eintragen der Personen eines
   Dienstes (Mitglieder, Anwärter:innen, EMs); im Schicht-Editor des Protokolls und beim Anlegen eines Events.
 - `PfadSelect` (`PfadSelect.tsx`): Select für lange Pfad-Labels („Lager › Regal › Brett“), gewähltes Label umbrochen darunter.
@@ -77,6 +81,9 @@ Dialoge und Hinweise, Sortieren, Entwürfe und Netz, Was es (noch) nicht gibt
 - `KartenOderTabelle` (`KartenOderTabelle.tsx`): Karten unter `sm`, Tabelle (in `Table.ScrollContainer` mit `minWidth`) ab
   `sm`; die Seite liefert `karte`, `kopf`, `zeile`. Ohne `minWidth` ohne Scroll-Container (Finanzen-Arbeitsseiten).
   Handgeschrieben, weil nicht passend: Journal, Kontenplan, Bargeld. `KlickKarte`: ganze Karte als Link (`to`).
+- `RechteUeberlassungListe` (`RechteUeberlassungListe.tsx`): Überlassungen als Karten (Handy) bzw. Tabelle ab `sm` über
+  `KartenOderTabelle`; nicht wirksame Rechte grau mit Hinweis, ganze Karte/Zeile öffnet den Dialog bei `darfBearbeiten`.
+  Props `eintraege`, `empfaengerZeigen`, `zurueckgeben` (Knopf „Zurückgeben“ statt Bearbeiten, für die eigene Liste).
 - `FeldZeile` (`FeldZeile.tsx`): Felder einer Zeile gleich hoch, unten ausgerichtet, Platz für Fehlertexte (`platz`).
 - `BereichLink` (`BereichLink.tsx`): Link von einer Finanzen-Seite in einen anderen Bereich (Event, Ware, Mitglied), öffnet
   in neuem Tab mit kleinem Pfeil-Symbol; `to` plus Anchor-Props (`inherit`, `fw`, `underline`). Links innerhalb der

@@ -15,7 +15,7 @@ Abschnitte: Invarianten, Dateien, Datenmodell, Was andere Mitglieder sehen, Stat
   geändert wird der Verlauf, nie die Spalte allein.
 - Username und E-Mail liegen nur in Cognito, nie in der Datenbank. Die Mitgliederliste ist die Vereinigung aus Profilzeilen und aktivierten
   Cognito-Konten; eine Selbstregistrierung gibt es nicht.
-- Die Rechte werden bei jedem Request neu berechnet (Status ∪ Gruppen ∪ Rechte der aktuellen Posten); ohne Profilzeile gilt `anwaerter`. Status und Posten kommen dabei aus der Datenbank, die Gruppen aus dem Access-Token (bis zu 60 Minuten alt, siehe [querschnitt.md](./querschnitt.md#auth-modell)).
+- Die Rechte werden bei jedem Request neu berechnet (Status ∪ Gruppen ∪ Rechte der aktuellen Posten ∪ wirksame Überlassungen); ohne Profilzeile gilt `anwaerter`. Status und Posten kommen dabei aus der Datenbank, die Gruppen aus dem Access-Token (bis zu 60 Minuten alt, siehe [querschnitt.md](./querschnitt.md#auth-modell)).
 - `deaktiviert_am` ist die Wahrheit über einen deaktivierten Account (403 auf jeder Route); sein Status und seine Historie sind gesperrt (409),
   neue Einträge für ihn (Dienst, Trichter, Schlüsselübergabe …) lehnt die API mit 400 ab. Das eigene Konto lässt sich nicht deaktivieren
   und die eigene Admin-Rolle nicht entziehen.
@@ -123,8 +123,11 @@ Die effektiven Rechte berechnet das API bei jedem Request (`packages/shared/src/
 `packages/api/src/auth.ts`):
 
 ```
-Rechte = STATUS_PERMISSIONS[Status]  ∪  ROLE_PERMISSIONS[Cognito-Gruppen]  ∪  Rechte der aktuellen Posten
+Rechte = STATUS_PERMISSIONS[Status]  ∪  ROLE_PERMISSIONS[Cognito-Gruppen]  ∪  Rechte der aktuellen Posten  ∪  wirksame Überlassungen
 ```
+
+Berechnet wird das in `effektiveRechte(sub)` (`packages/api/src/routes/kontext.ts`); es gilt auch für vCard-Link und Kalender-Feed.
+`mitgliederMitRecht` vereinigt die Empfänger:innen wirksamer Überlassungen (Privatparty-Benachrichtigungen, Finanzexport, Finanzen).
 
 - Der `status` kommt aus der Profilzeile. Ohne Zeile gilt `anwaerter`.
 - Die einzige Cognito-Gruppe ist `admin` (`users:manage`). Alles andere folgt aus dem Status.
@@ -138,6 +141,13 @@ Rechte = STATUS_PERMISSIONS[Status]  ∪  ROLE_PERMISSIONS[Cognito-Gruppen]  ∪
   [umfragen.md](./umfragen.md), [trichter.md](./trichter.md), [protokolle.md](./protokolle.md), [privatpartys.md](./privatpartys.md).
 - Zusätzliche Rechte kommen über Posten: Wer einen Posten aktuell innehat, erhält dessen Rechte
   (siehe [posten.md](./posten.md)).
+- **Überlassungen** sind die vierte Quelle: Einzelne Rechte, die ein Mitglied von einem Posten oder direkt von `rechte:vergeben`
+  bekommt, optional befristet (siehe [posten.md](./posten.md#rechte-überlassen)). Sie stehen auf `/profil` („Mir überlassene Rechte“,
+  mit „Zurückgeben“) und in `/mitglieder/<name>` (Vergabe, Ändern, Beenden).
+- **`rechte:vergeben`** steuert die direkte Vergabe und die Verwaltung fremder Überlassungen. Es haben Admins und die Vorstandsposten
+  `vorstandsvorsitz`, `stellvertretender-vorstandsvorsitz` und `buchhaltung` (Migration `0287`). Die Labels aller Rechte
+  (`PERMISSION_LABELS`) liegen in `@c4/shared` und werden von `packages/web/src/i18n.ts` re-exportiert.
+- Web: `rechteNeuLaden()` in `auth.tsx` lädt nach Mutationen `/api/me` neu.
 
 ## Accounts deaktivieren
 
@@ -270,6 +280,7 @@ hat, muss sich neu anmelden.
 | `PUT/DELETE /api/admin/mitglieder/:sub/status-verlauf/:id`                    | Admin; 409 bei deaktiviertem Account oder doppeltem Datum, 400 beim letzten Eintrag           |
 | `PUT /api/admin/mitglieder/:sub/rollen`                                       | Admin; die eigene Admin-Rolle bleibt erhalten                                                 |
 | `POST /api/admin/users`                                                       | Admin; Einladung samt Profilzeile                                                             |
+| `GET /api/rechte-ueberlassungen?mitglied=<sub>`                               | `mitglieder:lesen` oder eigene `sub`; Überlassungen an ein Mitglied (weitere Routen: [posten.md](./posten.md#rechte-überlassen)) |
 
 Die Lambda braucht die Cognito-Berechtigungen aus `infra/modules/app/main.tf`, darunter
 `ListUsersInGroup` für die Rollenspalte.
