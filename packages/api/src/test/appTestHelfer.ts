@@ -66,6 +66,8 @@ import { createFakeOneDrive } from '../onedrive.fake';
 import { createMemoryFreigabenStore, createMemoryOrdnerCacheStore } from '../onedrive';
 import { createFakePartyMail } from '../partymail.fake';
 import { createFakePrivatpartysStore } from '../privatpartys.fake';
+import { createFakeSchulungenStore } from '../schulungen.fake';
+import type { EventDaten } from '../schulungen';
 import { createFakeProtokolleStore } from '../protokolle.fake';
 import { createFakeSchluesselAnfragenStore } from '../schluesselAnfragen.fake';
 import { createFakeTodosStore } from '../todos.fake';
@@ -906,6 +908,21 @@ export function makeApp(pingDb = async () => {}, appUrl?: string) {
     liste: privatpartyListe,
     nachrichtenListe: privatpartyNachrichten,
   } = createFakePrivatpartysStore();
+  // Schulungen: a fake with a real hash chain; tests put the events of its Termine into `schulungEvents`.
+  const schulungEvents = new Map<string, EventDaten>();
+  const schulungenFake = createFakeSchulungenStore({
+    events: schulungEvents,
+    aktive: () =>
+      [...zeilen.values()]
+        .filter((z) => (z.status === 'anwaerter' || z.status === 'mitglied') && !z.deaktiviertAm)
+        .map((z) => z.sub),
+    posten: postenListe,
+  });
+  kalender.eventAnlegen.mockImplementation(async (_daten, _von, schulung) => {
+    const id = 'e1';
+    if (schulung) schulungenFake.terminAnlegen(schulung.schulungId, id, schulung.einladenMonate);
+    return id;
+  });
   const partymail = createFakePartyMail();
   const profilbilder = {
     uploadVorbereiten: vi.fn(async (sub: string) => ({
@@ -1037,6 +1054,7 @@ export function makeApp(pingDb = async () => {}, appUrl?: string) {
     buch,
     protokolle,
     privatpartys,
+    schulungen: schulungenFake.store,
     partymail: partymail.mail,
     benachrichtigungen,
     onedrive,
@@ -1093,6 +1111,8 @@ export function makeApp(pingDb = async () => {}, appUrl?: string) {
     privatpartyPersonen,
     privatpartyListe,
     privatpartyNachrichten,
+    schulungenFake,
+    schulungEvents,
     partymail: partymail.zustand,
     push,
     pushMitglieder,

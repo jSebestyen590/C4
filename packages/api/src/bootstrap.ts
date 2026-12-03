@@ -28,6 +28,7 @@ import { registriereKalenderSerien } from './kalenderSerien';
 import { createPartyMail } from './partymail';
 import { mailJob as mailJobAusfuehren } from './privatpartyMail';
 import { createPrivatpartysStore } from './privatpartys';
+import { createSchulungenStore } from './schulungen';
 import { createSchluesselStore } from './schluessel';
 import { createSchluesselAnfragenStore } from './schluesselAnfragen';
 import { registriereSchluesselAufgaben } from './schluesselBenachrichtigungen';
@@ -96,6 +97,7 @@ export function createProduction() {
     ...(config.partymailSecretArn && { secretArn: config.partymailSecretArn }),
   });
   const privatpartys = createPrivatpartysStore(db);
+  const schulungen = createSchulungenStore(db);
   const pingDb = async () => {
     await pool.query('select 1');
   };
@@ -160,6 +162,7 @@ export function createProduction() {
     buch: createBuchStore(db),
     protokolle: createProtokolleStore(db),
     privatpartys,
+    schulungen,
     partymail,
     benachrichtigungen,
     onedrive,

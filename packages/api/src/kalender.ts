@@ -92,6 +92,8 @@ import {
   serienTermine,
   vorlageBedarfe,
   vorlageSchichten,
+  schulungTermine,
+  schulungen as schulungenTabelle,
 } from './db/schema';
 
 // ---------------------------------------------------------------------------------------------
@@ -382,7 +384,15 @@ export interface KalenderStore {
    */
   events(von: string, bis: string, sub?: string): Promise<EventDto[]>;
   event(id: string, sub?: string): Promise<EventDto | undefined>;
-  eventAnlegen(daten: EventEingabe, von: string): Promise<string>;
+  /**
+   * With `schulung` the event becomes a Termin of that Schulung in the same transaction (the Kategorie
+   * must be a participation one, the Schulung must exist and not be archived).
+   */
+  eventAnlegen(
+    daten: EventEingabe,
+    von: string,
+    schulung?: { schulungId: string; einladenMonate: number },
+  ): Promise<string>;
   /**
    * Reconciles the Schicht tree. Throws EntfernungBestaetigen when Dienste would be deleted and
    * `daten.bestaetigt` is not true. Returns undefined when the event does not exist.
@@ -1102,8 +1112,12 @@ export function createKalenderStore(db: Db): KalenderStore {
     von: string | null,
     serie: string | null,
     id: string = randomUUID(),
+    schulung?: { schulungId: string; einladenMonate: number },
   ) => {
     const kategorie = await kategorieMussExistieren(tx, daten.kategorieId);
+    if (schulung && kategorie.art !== 'teilnahme') {
+      throw new KalenderUngueltig('Schulungstermine brauchen eine Kategorie mit Teilnahme.');
+    }
     const kreis = artPruefen(kategorie, daten);
     dauerPruefen(kategorie, daten);
     await dienstformenMuessenExistieren(tx, dienstformIdsVon(daten.schichten));
@@ -1129,6 +1143,20 @@ export function createKalenderStore(db: Db): KalenderStore {
       id,
       daten.schichten.map((eingabe, index) => ({ index, eingabe })),
     );
+    if (schulung) {
+      const [s] = await tx
+        .select({ archiviert: schulungenTabelle.archiviert })
+        .from(schulungenTabelle)
+        .where(eq(schulungenTabelle.id, schulung.schulungId));
+      if (!s) throw new KalenderUngueltig('Die Schulung gibt es nicht.');
+      if (s.archiviert) throw new KalenderUngueltig('Die Schulung ist archiviert.');
+      await tx.insert(schulungTermine).values({
+        id: randomUUID(),
+        schulungId: schulung.schulungId,
+        eventId: id,
+        einladenMonate: schulung.einladenMonate,
+      });
+    }
     return id;
   };
 
@@ -1472,7 +1500,7 @@ export function createKalenderStore(db: Db): KalenderStore {
       throw new SerieBetroffen(unveraendert, kuenftig.length - unveraendert);
     }
   };
-  type Sperre = 'protokoll' | 'finanzen' | 'dienste';
+  type Sperre = 'protokoll' | 'finanzen' | 'dienste' | 'schulung';
   /**
    * Deletes the events with their Schichten, Teilnahmen and Abos in one batch (one statement per table).
    * Events with a Protokoll, Finanzen rows (insert-only, they reference the event) or Dienste are left
@@ -1515,6 +1543,17 @@ export function createKalenderStore(db: Db): KalenderStore {
     for (const r of [...mitBuchung, ...mitZaehlung, ...mitKassenzaehlung, ...mitKassenabrechnung]) {
       if (r.id && !gesperrt.has(r.id)) gesperrt.set(r.id, 'finanzen');
     }
+    // A closed Schulung-Termin is part of the hash chain and stays; an open one goes with its event.
+    const terminZeilen = await tx
+      .select({
+        eventId: schulungTermine.eventId,
+        abgeschlossenSeq: schulungTermine.abgeschlossenSeq,
+      })
+      .from(schulungTermine)
+      .where(inArray(schulungTermine.eventId, echte));
+    for (const r of terminZeilen) {
+      if (r.abgeschlossenSeq !== null) gesperrt.set(r.eventId, 'schulung');
+    }
     const schichtRows = await tx
       .select({ id: schichten.id, eventId: schichten.eventId })
       .from(schichten)
@@ -1546,6 +1585,7 @@ export function createKalenderStore(db: Db): KalenderStore {
     // Kassen assignments are master data, not records: they go with the event.
     await tx.delete(finEventKassen).where(inArray(finEventKassen.eventId, frei));
     await tx.delete(finEventKassenAngepasst).where(inArray(finEventKassenAngepasst.eventId, frei));
+    await tx.delete(schulungTermine).where(inArray(schulungTermine.eventId, frei));
     await tx.delete(eventTeilnahmen).where(inArray(eventTeilnahmen.eventId, frei));
     await tx.delete(kalenderEventAbos).where(inArray(kalenderEventAbos.eventId, frei));
     await tx.delete(events).where(inArray(events.id, frei));
@@ -1614,8 +1654,8 @@ export function createKalenderStore(db: Db): KalenderStore {
     async event(id, sub) {
       return (await eventsFuerBedingung(eq(events.id, id), sub))[0];
     },
-    async eventAnlegen(daten, von) {
-      return db.transaction((tx) => eventErzeugen(tx, daten, von, null));
+    async eventAnlegen(daten, von, schulung) {
+      return db.transaction((tx) => eventErzeugen(tx, daten, von, null, randomUUID(), schulung));
     },
     async serienTage(serie) {
       const rows = await db
@@ -1756,6 +1796,9 @@ export function createKalenderStore(db: Db): KalenderStore {
           throw new KalenderKonflikt(
             'Zum Event gibt es Buchungen oder Kassenzählungen und es kann nicht gelöscht werden. Sage es stattdessen ab.',
           );
+        }
+        if (sperre === 'schulung') {
+          throw new KalenderKonflikt('Die Schulung ist abgeschlossen.');
         }
         if (sperre === 'dienste') {
           throw new KalenderKonflikt(
