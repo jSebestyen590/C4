@@ -16,7 +16,7 @@ describe('abschlussKandidaten', () => {
     expect(r.map((p) => p.sub)).toEqual(['a', 'c']);
   });
 
-  it('leaves out inactive members', () => {
+  it('leaves out deactivated members', () => {
     const liste = [t('a', 'teilnahme'), t('b', 'teilnahme')];
     const r = abschlussKandidaten(
       liste,

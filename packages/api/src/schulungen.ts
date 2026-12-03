@@ -186,6 +186,8 @@ export interface SchulungenStore {
   terminHolen(terminId: string): Promise<TerminDetail | undefined>;
   /** Standing of every active member (also those without any Nachweis) for the Schulung. */
   stand(schulungId: string): Promise<StandZeile[]>;
+  /** Like `stand`, but for the not deactivated EMs (Status `em`), for the invitation proposal. */
+  standEm(schulungId: string): Promise<StandZeile[]>;
   /** Standing for several Schulungen at once (list view). */
   standAlle(schulungIds: readonly string[]): Promise<Map<string, StandZeile[]>>;
   /** The caller's confirmed Nachweise per Schulung and the Termine still waiting for their answer. */
@@ -268,7 +270,7 @@ export function abschlussPruefen(p: {
   zustand: TerminZustand;
   event: Pick<EventDaten, 'beginn' | 'abgesagt'> | undefined;
   teilnehmende: readonly string[];
-  /** Which of `teilnehmende` are active members. */
+  /** Which of `teilnehmende` are not deactivated members. */
   aktive: ReadonlySet<string>;
   jetzt: Date;
 }): void {
@@ -304,7 +306,7 @@ function nurAktive(teilnehmende: readonly string[], aktive: ReadonlySet<string>)
   if (teilnehmende.length === 0)
     throw new SchulungUngueltig('Bitte wähle mindestens eine Person aus.');
   if (teilnehmende.some((s) => !aktive.has(s))) {
-    throw new SchulungUngueltig('Nur aktive Mitglieder können teilnehmen.');
+    throw new SchulungUngueltig('Nur nicht deaktivierte Mitglieder können teilnehmen.');
   }
 }
 
@@ -345,7 +347,7 @@ export function abschlussInhalt(
   };
 }
 
-/** Combines Termin, event and chain state; `aktiveSubs` marks who still counts. */
+/** Combines Termin, event and chain state; `aktiveSubs` marks the members that are not deactivated. */
 export function terminDetail(
   t: TerminDaten,
   event: EventDaten,
@@ -495,6 +497,15 @@ export function createSchulungenStore(db: Db): SchulungenStore {
     return new Set(rows.map((r) => r.sub));
   };
 
+  /** Subs of all members that are not deactivated, whatever their Status (may take part). */
+  const nichtDeaktivierteLaden = async (q: Pick<Db, 'select'>): Promise<Set<string>> => {
+    const rows = await q
+      .select({ sub: mitglieder.sub })
+      .from(mitglieder)
+      .where(isNull(mitglieder.deaktiviertAm));
+    return new Set(rows.map((r) => r.sub));
+  };
+
   const termineLaden = async (q: Pick<Db, 'select'>, bedingung?: ReturnType<typeof eq>) => {
     const rows = await q
       .select({ t: schulungTermine, e: events, k: eventKategorien })
@@ -525,7 +536,10 @@ export function createSchulungenStore(db: Db): SchulungenStore {
   };
 
   const details = async (q: Pick<Db, 'select'>, bedingung?: ReturnType<typeof eq>) => {
-    const [liste, aktive] = await Promise.all([termineLaden(q, bedingung), aktiveSubsLaden(q)]);
+    const [liste, aktive] = await Promise.all([
+      termineLaden(q, bedingung),
+      nichtDeaktivierteLaden(q),
+    ]);
     const eintraege = await eintraegeFuer(
       q,
       liste.map((l) => l.termin.id),
@@ -568,13 +582,7 @@ export function createSchulungenStore(db: Db): SchulungenStore {
     const rows = await tx
       .select({ sub: mitglieder.sub })
       .from(mitglieder)
-      .where(
-        and(
-          inArray(mitglieder.sub, [...subs]),
-          inArray(mitglieder.status, [...AKTIVE_STATI]),
-          isNull(mitglieder.deaktiviertAm),
-        ),
-      );
+      .where(and(inArray(mitglieder.sub, [...subs]), isNull(mitglieder.deaktiviertAm)));
     return new Set(rows.map((r) => r.sub));
   };
 
@@ -821,6 +829,30 @@ export function createSchulungenStore(db: Db): SchulungenStore {
     },
     async stand(schulungId) {
       return (await store.standAlle([schulungId])).get(schulungId) ?? [];
+    },
+    async standEm(schulungId) {
+      return db.transaction(async (tx) => {
+        const termine = await tx
+          .select()
+          .from(schulungTermine)
+          .where(eq(schulungTermine.schulungId, schulungId));
+        const rows = await tx
+          .select({ sub: mitglieder.sub })
+          .from(mitglieder)
+          .where(and(eq(mitglieder.status, 'em'), isNull(mitglieder.deaktiviertAm)));
+        const eintraege = await eintraegeFuer(
+          tx,
+          termine.map((t) => t.id),
+        );
+        return (
+          standBerechnen(
+            [schulungId],
+            termine,
+            eintraege,
+            rows.map((r) => r.sub),
+          ).get(schulungId) ?? []
+        );
+      });
     },
     async standAlle(schulungIds) {
       if (schulungIds.length === 0) return new Map();

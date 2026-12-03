@@ -391,7 +391,8 @@ function Formular({
   const [einladenMonate, setEinladenMonate] = useState(
     Math.min(4, schulung?.gueltigkeitMonate ?? 4),
   );
-  const vorschlag = useEinladungsvorschlag(schulung?.id, werte.datum, einladenMonate);
+  const [einladenEm, setEinladenEm] = useState(false);
+  const vorschlag = useEinladungsvorschlag(schulung?.id, werte.datum, einladenMonate, einladenEm);
   // The proposal (re)fills the invited people whenever date or months change; manual edits are overwritten.
   const [angewandt, setAngewandt] = useState<readonly string[] | undefined>(undefined);
   if (vorschlag.data && vorschlag.data !== angewandt) {
@@ -491,6 +492,13 @@ function Formular({
               if (Number.isFinite(n))
                 setEinladenMonate(Math.max(0, Math.min(schulung.gueltigkeitMonate, n)));
             }}
+          />
+          <Checkbox
+            size="md"
+            label="Auch EMs mit ablaufender Schulung einladen"
+            description="EMs ohne bisherige Schulung werden nicht eingeladen."
+            checked={einladenEm}
+            onChange={(e) => setEinladenEm(e.currentTarget.checked)}
           />
         </Stack>
       )}

@@ -385,6 +385,17 @@ describe('schulungen: Abschluss, Antwort, Fälligkeit', () => {
     expect((await t.antwort(terminId, 'reader-token', true)).status).toBe(403);
   });
 
+  it('lets every not deactivated member take part, also EMs, but only active ones count as due', async () => {
+    const t = await setup();
+    const id = await t.anlegen();
+    const terminId = await t.termin(id);
+    await t.mitglieder.statusSetzen('m3', 'em');
+    expect((await t.abschliessen(terminId, ['m3'])).status).toBe(200);
+    expect((await t.antwort(terminId, 'member-token', true)).status).not.toBe(400);
+    const stand = await t.schulungenFake.store.stand(id);
+    expect(stand.map((z) => z.sub)).not.toContain('m3');
+  });
+
   it('adds forgotten participants (Nachtrag) with the same Datum and gueltigBis', async () => {
     const t = await setup();
     const id = await t.anlegen();
@@ -431,6 +442,23 @@ describe('schulungen: Abschluss, Antwort, Fälligkeit', () => {
       await vorschlag(`${Number(heute.slice(0, 4)) + 1}-12-01`, 4)
     ).json()) as { subs: string[] };
     expect(spaeter.subs).toContain('r');
+    // EMs only on request, and only with a confirmed Nachweis
+    await t.mitglieder.statusSetzen('m3', 'em');
+    await t.mitglieder.statusSetzen('r', 'em');
+    const mitEm = async (datum: string) =>
+      (
+        (await (
+          await t.app.request(
+            `/api/schulungen/${id}/einladungsvorschlag?datum=${datum}&monate=4&em=1`,
+            json('admin-token', 'GET'),
+          )
+        ).json()) as { subs: string[] }
+      ).subs;
+    const ohne = (await (await vorschlag(heute, 4)).json()) as { subs: string[] };
+    expect(ohne.subs).not.toContain('m3');
+    expect(await mitEm(heute)).not.toContain('m3'); // EM without Nachweis
+    expect(await mitEm(heute)).not.toContain('r'); // Nachweis still valid for > 4 months
+    expect(await mitEm(`${Number(heute.slice(0, 4)) + 1}-12-01`)).toContain('r');
     expect((await vorschlag(heute, 4, 'reader-token')).status).toBe(403);
     expect((await vorschlag('kein-datum', 4)).status).toBe(400);
   });

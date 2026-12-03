@@ -65,22 +65,23 @@ export function useSchulungAntwort() {
   });
 }
 
-/** Members to invite for a Termin on `datum`: no valid Nachweis or one ending within `monate` months. */
+/** Members to invite for a Termin on `datum`: no valid Nachweis or one ending within `monate` months; `mitEm` adds EMs with an expiring Nachweis. */
 export function useEinladungsvorschlag(
   schulungId: string | undefined,
   datum: string,
   monate: number,
+  mitEm = false,
 ) {
   const api = useApi();
   return useQuery({
-    queryKey: ['schulungen', 'einladungsvorschlag', schulungId, datum, monate] as const,
+    queryKey: ['schulungen', 'einladungsvorschlag', schulungId, datum, monate, mitEm] as const,
     enabled: !!schulungId && !!datum,
     queryFn: async () =>
       (
         (await unwrap(
           await api.schulungen[':id'].einladungsvorschlag.$get({
             param: { id: schulungId ?? '' },
-            query: { datum, monate: String(monate) },
+            query: { datum, monate: String(monate), ...(mitEm && { em: '1' as const }) },
           }),
         )) as { subs: string[] }
       ).subs,

@@ -29,12 +29,12 @@ Ablehnen, Hash-Kette, Archiv, Kette prüfen, Push, Seiten, API, Bausteine, Bekan
 
 ## Dateien
 
-| Bereich | Dateien                                                                                                                                                                                                                                                                                                                 |
-| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Shared  | `packages/shared/src/schulungen.ts` (Schemas, DTOs, Fälligkeit, Einladungsvorschlag, Eintragsformat, Hash, `pruefeSchulungsKette`), `kette.ts` (`GENESIS_HASH`, `kanonischJson`, `sha256Hex`), `status.ts` (`AKTIVE_STATI`), `roles.ts`, `kalender.ts` (`schulungId`, `EventDto.schulung`), `benachrichtigungen.ts` |
-| API     | `schulungen.ts` (Store, Logik), `schulungen.fake.ts`, `schulungAnsicht.ts` (`darfSchulung`, Fälligkeiten, `eventSchulung`), `schulungKette.ts` (Anhängen, Laden), `schulungExport.ts` (Tagesexport, `exporteAusfuehren`), `schulungBenachrichtigungen.ts`, `routes/schulungen.ts`, Kalender-Integration in `routes/kalender.ts` |
+| Bereich | Dateien                                                                                                                                                                                                                                                                                                                                                                                      |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Shared  | `packages/shared/src/schulungen.ts` (Schemas, DTOs, Fälligkeit, Einladungsvorschlag, Eintragsformat, Hash, `pruefeSchulungsKette`), `kette.ts` (`GENESIS_HASH`, `kanonischJson`, `sha256Hex`), `status.ts` (`AKTIVE_STATI`), `roles.ts`, `kalender.ts` (`schulungId`, `EventDto.schulung`), `benachrichtigungen.ts`                                                                          |
+| API     | `schulungen.ts` (Store, Logik), `schulungen.fake.ts`, `schulungAnsicht.ts` (`darfSchulung`, Fälligkeiten, `eventSchulung`), `schulungKette.ts` (Anhängen, Laden), `schulungExport.ts` (Tagesexport, `exporteAusfuehren`), `schulungBenachrichtigungen.ts`, `routes/schulungen.ts`, Kalender-Integration in `routes/kalender.ts`                                                              |
 | Web     | `pages/SchulungenPage.tsx`, `SchulungDetailPage.tsx`, `SchulungFormularPage.tsx`, `SchulungenKettePage.tsx`, `MeineSchulungen.tsx`, `SchulungFaelligkeiten.tsx`, `SchulungZustaendigkeit.tsx`, `EventSchulung.tsx`, `schulungAnzeige.tsx`, `schulungDaten.ts`, `schulungHilfen.ts`, `routes/schulungenRouten.tsx`; Abschnitt „Schulung“ in `pages/EventFormularPage.tsx`; Texte in `i18n.ts` |
-| DB      | Migrationen `0288`–`0299` (siehe [datenbank.md](./datenbank.md))                                                                                                                                                                                                                                                        |
+| DB      | Migrationen `0288`–`0299` (siehe [datenbank.md](./datenbank.md))                                                                                                                                                                                                                                                                                                                             |
 
 ## Rechte
 
@@ -53,14 +53,14 @@ Ablehnen, Hash-Kette, Archiv, Kette prüfen, Push, Seiten, API, Bausteine, Bekan
 
 Migrationen `0288`–`0299`, Schema in `packages/api/src/db/schema.ts`.
 
-| Tabelle                     | Inhalt                                                                                                                                                                  |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `schulungen`                | `id`, `name` (eindeutig), `beschreibung`, `gueltigkeit_monate` (1–120), `archiviert`, `angelegt_am`                                                                     |
-| `schulung_zustaendigkeiten` | `schulung_id`, `posten_id`, `start_datum`, `end_datum` (inklusive, `null` = offen); je Schulung keine Überschneidung (Sperre `schulung:<id>`)                           |
+| Tabelle                     | Inhalt                                                                                                                                                                           |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `schulungen`                | `id`, `name` (eindeutig), `beschreibung`, `gueltigkeit_monate` (1–120), `archiviert`, `angelegt_am`                                                                              |
+| `schulung_zustaendigkeiten` | `schulung_id`, `posten_id`, `start_datum`, `end_datum` (inklusive, `null` = offen); je Schulung keine Überschneidung (Sperre `schulung:<id>`)                                    |
 | `schulung_termine`          | `schulung_id`, `event_id` (eindeutig, kein FK auf `events`), `einladen_monate`, `abgeschlossen_seq` (`null` = offen; die einzige änderbare Spalte, schützt vor Doppel-Abschluss) |
-| `schulung_eintraege`        | Hash-Kette: `seq`, `id`, `typ` (`abschluss`, `nachtrag`, `bestaetigung`, `ablehnung`), `termin_id`, `inhalt` (JSON-Text), `erstellt_von`, `erstellt_am`, `prev_hash`, `hash` |
-| `schulung_zaehler`          | Zeile `kette`: `wert` (letzte `seq`), `letzter_hash`; Genesis (0, 64 Nullen) per Migration                                                                              |
-| `schulung_exporte`          | je Tagesexport `bis_seq`, `kopf_hash`, `schluessel`, `erstellt_am`                                                                                                      |
+| `schulung_eintraege`        | Hash-Kette: `seq`, `id`, `typ` (`abschluss`, `nachtrag`, `bestaetigung`, `ablehnung`), `termin_id`, `inhalt` (JSON-Text), `erstellt_von`, `erstellt_am`, `prev_hash`, `hash`     |
+| `schulung_zaehler`          | Zeile `kette`: `wert` (letzte `seq`), `letzter_hash`; Genesis (0, 64 Nullen) per Migration                                                                                       |
+| `schulung_exporte`          | je Tagesexport `bis_seq`, `kopf_hash`, `schluessel`, `erstellt_am`                                                                                                               |
 
 Die Verknüpfung Termin zu Event liegt auf der Gegenseite wie bei `privatpartys.eventId`. Löschen des Events (vor dem Abschluss)
 löscht die Verknüpfung mit.
@@ -70,12 +70,15 @@ löscht die Verknüpfung mit.
 Je aktivem Mitglied und Schulung (`faelligkeit` in `shared/schulungen.ts`, reine Funktion): `gueltigBis` = größtes `gueltig_bis`
 der bestätigten Nachweise, dazu `offen` = Anzahl noch nicht beantworteter Termine. Zustand:
 
-| Zustand      | Bedeutung                                                            |
-| ------------ | -------------------------------------------------------------------- |
-| `nie`        | kein bestätigter Nachweis                                            |
-| `abgelaufen` | `gueltigBis` liegt vor heute                                         |
+| Zustand      | Bedeutung                                                              |
+| ------------ | ---------------------------------------------------------------------- |
+| `nie`        | kein bestätigter Nachweis                                              |
+| `abgelaufen` | `gueltigBis` liegt vor heute                                           |
 | `laeuft_ab`  | `gueltigBis` endet innerhalb von 2 Monaten (`FAELLIGKEIT_WARN_MONATE`) |
-| `gueltig`    | sonst                                                                |
+| `gueltig`    | sonst                                                                  |
+
+Fällig sind nur aktive Mitglieder (Übersicht „Fällig“, Zähler auf Liste und Detail); Nachweise anderer Mitglieder (z. B. EM) werden trotzdem
+erfasst und stehen unter „Meine Schulungen“. Erinnerungen gehen an alle nicht deaktivierten Aufgeführten ohne Antwort.
 
 Sortierung (`sortiereFaelligkeiten`): `nie`, dann nach `gueltigBis` aufsteigend (abgelaufen vor läuft ab vor gültig). Deaktivierte
 Mitglieder fallen aus allen Listen, auch ihre offenen Bestätigungen.
@@ -87,7 +90,10 @@ Auf `/schulungen/:id` öffnet „Termin anlegen“ das Event-Formular mit `?schu
 Gültigkeit innerhalb von … Monaten abläuft“ (Standard 4, `EINLADEN_MONATE_STANDARD`).
 
 - **Einladungsvorschlag:** `GET /api/schulungen/:id/einladungsvorschlag?datum=&monate=` (`darfSchulung`). Eingeladen wird jedes
-  aktive Mitglied ohne gültigen Nachweis oder mit `gueltig_bis` vor Termin-Tag plus N Monate (`einladungsvorschlag`). Die Liste füllt
+  aktive Mitglied ohne gültigen Nachweis oder mit `gueltig_bis` vor Termin-Tag plus N Monate (`einladungsvorschlag`). Mit `&em=1`
+  kommen zusätzlich EMs (nicht deaktiviert) dazu, die mindestens einen bestätigten Nachweis haben und deren `gueltig_bis` vor
+  Termin-Tag plus N Monate liegt, auch abgelaufene (`emEinladungsvorschlag`; EMs ohne Nachweis nie). Im Formular steuert das die
+  Checkbox „Auch EMs mit ablaufender Schulung einladen“ (Standard aus; Änderung löst die Neuberechnung aus). Die Liste füllt
   „Einzelne Personen einladen“ vor und bleibt änderbar (Snapshot im bestehenden `eingeladen`, kein dynamischer Kreis). Bei Änderung
   von Datum oder N wird neu berechnet (Hinweis: manuelle Änderungen werden überschrieben).
 - `eventEingabeSchema` hat optional `schulungId` und `schulungEinladenMonate` (nur beim Anlegen). Die API prüft `darfSchulung` und
@@ -99,12 +105,12 @@ Gültigkeit innerhalb von … Monaten abläuft“ (Standard 4, `EINLADEN_MONATE_
 Auf der Event-Seite zeigt `EventSchulung.tsx` den Abschnitt „Schulung: <Name>“ (für alle sichtbar, Aktionen mit `darfSchulung`).
 
 - **Abschluss:** Button „Schulung abschließen“ ab Event-Beginn, nicht bei abgesagten Events. Der Dialog listet die effektiv
-  Teilnehmenden vorausgewählt (Checkboxen) und erlaubt weitere aktive Mitglieder; Hinweis „Kann nicht rückgängig gemacht werden.“
+  Teilnehmenden vorausgewählt (Checkboxen) und erlaubt weitere nicht deaktivierte Mitglieder (jeder Status); Hinweis „Kann nicht rückgängig gemacht werden.“
   Mindestens eine Person. `POST /api/schulungen/termine/:terminId/abschluss` `{ teilnehmende: [sub] }` hängt einen Eintrag `abschluss` an und setzt
   `abgeschlossen_seq`. Ein zweiter Abschluss antwortet 409.
 - **Nachtrag:** Auf einem abgeschlossenen Termin „Teilnehmende nachtragen“ (Dialog ohne die schon Aufgeführten): Eintrag `nachtrag`
   mit gleichem Datum und `gueltig_bis` wie der Abschluss. Es gibt kein Entfernen.
-- Nur aktive Mitglieder können aufgeführt werden (400 sonst). Danach bekommen alle Aufgeführten die Bitte zu bestätigen (siehe Push).
+- Teilnehmen können alle nicht deaktivierten Mitglieder, auch EM und Externe (400 „Nur nicht deaktivierte Mitglieder können teilnehmen.“ sonst). Danach bekommen alle Aufgeführten die Bitte zu bestätigen (siehe Push).
 - **Sperren nach Abschluss:** Löschen, Absagen, Ändern von Beginn/Ende und Wechsel der Art (Kategorie) antworten 409
   („Die Schulung ist abgeschlossen.“), ebenso Teilnahme-Antworten. Titel und Beschreibung bleiben änderbar.
 
@@ -112,7 +118,7 @@ Auf der Event-Seite zeigt `EventSchulung.tsx` den Abschnitt „Schulung: <Name>�
 
 Nur für sich selbst, einmalig und endgültig (`BestaetigenDialog` mit Hinweis). Buttons „Ich habe teilgenommen“ / „Ich war nicht
 dabei“ auf „Meine Schulungen“ und im Abschnitt der Event-Seite. `PUT /api/schulungen/termine/:terminId/antwort`
-`{ teilgenommen: boolean }` hängt `bestaetigung` bzw. `ablehnung` an. Fehler: 403, wenn man nicht aufgeführt oder deaktiviert ist;
+`{ teilgenommen: boolean }` hängt `bestaetigung` bzw. `ablehnung` an. Bestätigen darf jedes aufgeführte, nicht deaktivierte Mitglied. Fehler: 403, wenn man nicht aufgeführt oder deaktiviert ist;
 409, wenn der Termin nicht abgeschlossen ist oder schon geantwortet wurde. Es gibt keine Frist: offen bleibt offen, Zuständige sehen
 es in der Übersicht. Nur die Bestätigung macht die Schulung gültig; eine Ablehnung zählt nicht.
 
@@ -129,15 +135,15 @@ hash = SHA-256-hex( prev_hash + "\n" + kanonisches_JSON )
 `kanonischJson` liegt in `packages/shared/src/kette.ts` (gleiche Funktion wie bei den Finanzen). Eintrag (Format Version 1,
 `schulungsEintragKanonisch`), snake_case wie in der Datenbank:
 
-| Feld                                                                                       | Wert                                                   |
-| ------------------------------------------------------------------------------------------ | ------------------------------------------------------ |
-| `v`                                                                                        | `1`                                                    |
-| `seq`, `id`, `typ`, `termin_id`, `erstellt_von`                                            | wie in `schulung_eintraege`                            |
-| `erstellt_am`                                                                              | ISO-8601 UTC mit Millisekunden                         |
-| nur `abschluss`/`nachtrag`: `schulung_id`, `schulung_name`, `event_id`                     | Schulung und Event                                     |
-| nur `abschluss`/`nachtrag`: `datum`, `gueltigkeit_monate`, `gueltig_bis`                   | Schulungsdatum, Gültigkeit, letzter gültiger Tag       |
-| nur `abschluss`/`nachtrag`: `teilnehmende`                                                 | Subs, aufsteigend sortiert                             |
-| nur `bestaetigung`/`ablehnung`: `sub`                                                      | wer antwortet                                          |
+| Feld                                                                     | Wert                                             |
+| ------------------------------------------------------------------------ | ------------------------------------------------ |
+| `v`                                                                      | `1`                                              |
+| `seq`, `id`, `typ`, `termin_id`, `erstellt_von`                          | wie in `schulung_eintraege`                      |
+| `erstellt_am`                                                            | ISO-8601 UTC mit Millisekunden                   |
+| nur `abschluss`/`nachtrag`: `schulung_id`, `schulung_name`, `event_id`   | Schulung und Event                               |
+| nur `abschluss`/`nachtrag`: `datum`, `gueltigkeit_monate`, `gueltig_bis` | Schulungsdatum, Gültigkeit, letzter gültiger Tag |
+| nur `abschluss`/`nachtrag`: `teilnehmende`                               | Subs, aufsteigend sortiert                       |
+| nur `bestaetigung`/`ablehnung`: `sub`                                    | wer antwortet                                    |
 
 `prev_hash` und `hash` gehören nicht in das JSON. Nachrechnen (Python, wie bei den Finanzen), `entry` = das Objekt wie oben:
 
@@ -206,13 +212,13 @@ Einträge, die älter als 6 Tage sind, lösen nichts mehr aus.
 
 ## Seiten
 
-| Seite                                      | Zweck                                                                                                                                                                              |
-| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/schulungen`                              | „Meine Schulungen“ (offene Bestätigungen mit beiden Buttons, je Schulung „gültig bis“ bzw. „keine gültige Schulung“), darunter für Zuständige/Verwalter „Verwaltete Schulungen“ (Karte je Schulung mit Zahlen) und „Schulung anlegen“ (`schulungen:verwalten`) |
-| `/schulungen/neu`, `…/:id/bearbeiten`      | Name, Beschreibung, Gültigkeit (`ZahlFeld`, Monate)                                                                                                                                |
-| `/schulungen/:id`                          | Kopf, „Fällig“ (Karten je Mitglied mit `StatusName`, Zustand-Badge, gültig bis, offen; Filter „nur fällige“), „Termine“, „Zuständigkeit“ (Historie, Pflege nur mit `schulungen:verwalten`), „Termin anlegen“, Archivieren |
-| `/schulungen/kette`                        | Kette prüfen (`schulungen:verwalten`)                                                                                                                                              |
-| `/kalender/events/:id`                     | Abschnitt „Schulung“ (Abschluss, Nachtrag, eigene Antwort, für Verwalter Liste der Teilnehmenden mit Antwort)                                                                      |
+| Seite                                 | Zweck                                                                                                                                                                                                                                                          |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/schulungen`                         | „Meine Schulungen“ (offene Bestätigungen mit beiden Buttons, je Schulung „gültig bis“ bzw. „keine gültige Schulung“), darunter für Zuständige/Verwalter „Verwaltete Schulungen“ (Karte je Schulung mit Zahlen) und „Schulung anlegen“ (`schulungen:verwalten`) |
+| `/schulungen/neu`, `…/:id/bearbeiten` | Name, Beschreibung, Gültigkeit (`ZahlFeld`, Monate)                                                                                                                                                                                                            |
+| `/schulungen/:id`                     | Kopf, „Fällig“ (Karten je Mitglied mit `StatusName`, Zustand-Badge, gültig bis, offen; Filter „nur fällige“), „Termine“, „Zuständigkeit“ (Historie, Pflege nur mit `schulungen:verwalten`), „Termin anlegen“, Archivieren                                      |
+| `/schulungen/kette`                   | Kette prüfen (`schulungen:verwalten`)                                                                                                                                                                                                                          |
+| `/kalender/events/:id`                | Abschnitt „Schulung“ (Abschluss, Nachtrag, eigene Antwort, für Verwalter Liste der Teilnehmenden mit Antwort)                                                                                                                                                  |
 
 Menüpunkt „Schulungen“ in `AppLayout` für alle mit Profilzeile; E2E-Routen in `packages/e2e/routen.ts`.
 
@@ -220,20 +226,20 @@ Menüpunkt „Schulungen“ in `AppLayout` für alle mit Profilzeile; E2E-Routen
 
 Alle Routen unter `/api` in `routes/schulungen.ts`; `nurVerwalter` = `schulungen:verwalten`, `darfSchulung` siehe Rechte.
 
-| Route                                                  | Recht                     | Hinweise                                                                                                       |
-| ------------------------------------------------------ | ------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `GET /schulungen`                                      | eingeloggt                | Liste; Fälligkeitszahlen nur, wo `darfSchulung`                                                                |
-| `POST /schulungen`, `PUT /schulungen/:id`              | `schulungen:verwalten`    | 409 bei doppeltem Namen                                                                                        |
-| `PUT /schulungen/:id/archiv`                           | `schulungen:verwalten`    | `{ archiviert }`                                                                                               |
-| `DELETE /schulungen/:id`                               | `schulungen:verwalten`    | 409, solange Termine existieren (dann archivieren)                                                             |
-| `GET /schulungen/:id`                                  | eingeloggt                | Detail; Fälligkeiten und Antworten der Termine nur mit `darfSchulung`                                          |
-| `POST/PUT/DELETE /schulungen/:id/zustaendigkeiten[/:zid]` | `schulungen:verwalten` | `{ postenId, startDatum, endDatum }`; 409 bei Überschneidung, 400 bei unbekanntem Posten                       |
-| `GET /schulungen/:id/einladungsvorschlag?datum=&monate=` | `darfSchulung`          | Subs der Einladungsliste                                                                                       |
-| `GET /schulungen/meine`                                | eingeloggt                | eigene Nachweise und offene Bestätigungen                                                                      |
-| `POST /schulungen/termine/:terminId/abschluss`         | `darfSchulung`            | `{ teilnehmende }`; 409, wenn schon abgeschlossen, Event fehlt oder abgesagt oder Beginn liegt in der Zukunft  |
-| `POST /schulungen/termine/:terminId/nachtrag`          | `darfSchulung`            | `{ teilnehmende }`; 409 vor dem Abschluss oder wenn jemand schon aufgeführt ist                                |
-| `PUT /schulungen/termine/:terminId/antwort`            | eigene Person             | `{ teilgenommen }`; siehe „Bestätigen und Ablehnen“                                                            |
-| `GET /schulungen/kette`                                | `schulungen:verwalten`    | Prüfergebnis (`SchulungsKettenDto`)                                                                            |
+| Route                                                           | Recht                  | Hinweise                                                                                                      |
+| --------------------------------------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `GET /schulungen`                                               | eingeloggt             | Liste; Fälligkeitszahlen nur, wo `darfSchulung`                                                               |
+| `POST /schulungen`, `PUT /schulungen/:id`                       | `schulungen:verwalten` | 409 bei doppeltem Namen                                                                                       |
+| `PUT /schulungen/:id/archiv`                                    | `schulungen:verwalten` | `{ archiviert }`                                                                                              |
+| `DELETE /schulungen/:id`                                        | `schulungen:verwalten` | 409, solange Termine existieren (dann archivieren)                                                            |
+| `GET /schulungen/:id`                                           | eingeloggt             | Detail; Fälligkeiten und Antworten der Termine nur mit `darfSchulung`                                         |
+| `POST/PUT/DELETE /schulungen/:id/zustaendigkeiten[/:zid]`       | `schulungen:verwalten` | `{ postenId, startDatum, endDatum }`; 409 bei Überschneidung, 400 bei unbekanntem Posten                      |
+| `GET /schulungen/:id/einladungsvorschlag?datum=&monate=[&em=1]` | `darfSchulung`         | Subs der Einladungsliste (`em=1`: zusätzlich EMs mit ablaufendem Nachweis)                                    |
+| `GET /schulungen/meine`                                         | eingeloggt             | eigene Nachweise und offene Bestätigungen                                                                     |
+| `POST /schulungen/termine/:terminId/abschluss`                  | `darfSchulung`         | `{ teilnehmende }`; 409, wenn schon abgeschlossen, Event fehlt oder abgesagt oder Beginn liegt in der Zukunft |
+| `POST /schulungen/termine/:terminId/nachtrag`                   | `darfSchulung`         | `{ teilnehmende }`; 409 vor dem Abschluss oder wenn jemand schon aufgeführt ist                               |
+| `PUT /schulungen/termine/:terminId/antwort`                     | eigene Person          | `{ teilgenommen }`; siehe „Bestätigen und Ablehnen“                                                           |
+| `GET /schulungen/kette`                                         | `schulungen:verwalten` | Prüfergebnis (`SchulungsKettenDto`)                                                                           |
 
 Kalender: `POST /kalender/events` mit `schulungId` (siehe oben), `GET /kalender/events/:id` trägt `schulung` (`EventSchulungDto`).
 

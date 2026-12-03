@@ -20,7 +20,7 @@ unumstößlich: eigene Hash-Kette wie das Finanzjournal, täglich ins Object-Loc
    eine spätere Änderung der Gültigkeit wirkt nur auf neue Abschlüsse. Eine späte Bestätigung verlängert nichts.
    Gültig ist nur, was bestätigt ist; offene Bestätigungen zählen nicht (werden aber angezeigt).
 3. **Kein Nachtrag** von Schulungen ohne Event oder aus der Zeit vor der App. Anfangs sind alle aktiven Mitglieder fällig.
-4. **Aktiv** = Status `anwaerter`/`mitglied`, `deaktiviert_am` leer. Neue Konstante `AKTIVE_STATI` in
+4. **Aktiv** = Status `anwaerter`/`mitglied`, `deaktiviert_am` leer. (geändert 03.12.2026 nach User-Vorgabe) Fälligkeit und Ziel „jedes aktive Mitglied gültig“ gelten nur für Aktive; Teilnahme, Bestätigung und Erinnerung gelten für alle nicht Deaktivierten (jeder Status, auch EM/extern). Neue Konstante `AKTIVE_STATI` in
    `packages/shared/src/status.ts` (bestehende lokale Listen in `protokolle.ts`/`protokolleAnsicht.ts` dürfen sie nutzen, kein Muss).
 5. **Rechte:**
    - Neues Recht `schulungen:verwalten` (in `PERMISSIONS`, `POSTEN_RECHTE`, Label „Schulungen verwalten“): Schulungen anlegen,
@@ -36,7 +36,7 @@ unumstößlich: eigene Hash-Kette wie das Finanzjournal, täglich ins Object-Loc
 7. **Termin anlegen:** Auf der Schulungsseite „Termin anlegen“ öffnet das Event-Formular (`KalenderFormular`) mit
    `?schulung=<id>`. Das Formular bekommt dann einen Abschnitt „Schulung“: feste Schulung (Anzeige), Kategorie nur
    Teilnahme-Kategorien, Teilnahme-Kreis „Niemand vorab“, und `ZahlFeld` „Einladen, wenn die Gültigkeit innerhalb von … Monaten
-   abläuft“ (Standard 4, 0–Gültigkeit). Bezugsdatum ist der Termin-Tag: eingeladen wird jedes aktive Mitglied ohne gültigen
+   abläuft“ (Standard 4, 0–Gültigkeit) und Checkbox „Auch EMs mit ablaufender Schulung einladen“ (Standard aus, `?em=1`: EMs mit mind. einem bestätigten Nachweis und `gueltig_bis` < Termin-Tag + N, auch abgelaufene; geändert 03.12.2026 nach User-Vorgabe). Bezugsdatum ist der Termin-Tag: eingeladen wird jedes aktive Mitglied ohne gültigen
    Nachweis oder mit `gueltig_bis` < Termin-Tag + N Monate. Die berechnete Liste füllt „Einzelne Personen einladen“ vor und bleibt
    dort änderbar (Snapshot über das bestehende `eingeladen`, kein dynamischer Kreis). Neuberechnung bei Änderung von Datum oder N
    (Hinweis, dass manuelle Änderungen dabei überschrieben werden). Vorschlag kommt von
@@ -49,7 +49,7 @@ unumstößlich: eigene Hash-Kette wie das Finanzjournal, täglich ins Object-Loc
    Titel/Beschreibung bleiben änderbar.
 9. **Abschluss:** Auf der Event-Seite Abschnitt „Schulung: <Name>“ (für alle sichtbar, Aktionen nur mit `darfSchulung`).
    Button „Schulung abschließen“ ab Event-Beginn, nicht bei abgesagten Events. Dialog: Liste der effektiv Teilnehmenden
-   (`teilnehmend`) vorausgewählt (Checkboxen), dazu Auswahl weiterer aktiver Mitglieder; Hinweis „Kann nicht rückgängig gemacht
+   (`teilnehmend`) vorausgewählt (Checkboxen), dazu Auswahl weiterer nicht deaktivierter Mitglieder (jeder Status; geändert 03.12.2026 nach User-Vorgabe); Hinweis „Kann nicht rückgängig gemacht
    werden. Die Ausgewählten werden gebeten, ihre Teilnahme zu bestätigen.“ Ergebnis: Ketteneintrag `abschluss`. Mindestens eine
    Person.
 10. **Nachtragen:** Auf einem abgeschlossenen Termin „Teilnehmende nachtragen“ (vergessene Personen, gleicher Dialog ohne die
@@ -57,7 +57,7 @@ unumstößlich: eigene Hash-Kette wie das Finanzjournal, täglich ins Object-Loc
     aufgeführt ist, lehnt selbst ab; es gibt kein Entfernen.
 11. **Bestätigen / Ablehnen:** Nur für sich selbst, einmalig und endgültig (Dialog mit Hinweis). Buttons „Ich habe
     teilgenommen“ / „Ich war nicht dabei“ auf „Meine Schulungen“ und im Abschnitt der Event-Seite. Ketteneintrag `bestaetigung`
-    bzw. `ablehnung`. Zweite Antwort 409. Deaktivierte können nicht antworten; ihre offenen Bestätigungen fallen aus den Listen.
+    bzw. `ablehnung`. Zweite Antwort 409. Alle aufgeführten nicht Deaktivierten können antworten (geändert 03.12.2026 nach User-Vorgabe); Deaktivierte nicht; ihre offenen Bestätigungen fallen aus den Listen.
     Keine Frist: offen bleibt offen, Zuständige sehen es.
 12. **Push:** Art `schulungen.bestaetigen` (Bereich „Schulungen“, standardmäßig an, nicht abschaltbar), Titel „Schulung
     bestätigen“, Text „Bitte bestätige deine Teilnahme an der Schulung <Name> vom TT.MM.JJJJ.“, Ziel `/app/schulungen`. Sofort
@@ -70,7 +70,7 @@ unumstößlich: eigene Hash-Kette wie das Finanzjournal, täglich ins Object-Loc
     standardmäßig an, abschaltbar): Titel „Schulung nicht bestätigt“, Text „Noch nicht bestätigt (<Name>, TT.MM.JJJJ):
     user1, user2, …“ (Usernames, Fallback Vorname Nachname; ab 5 Namen „user1, user2, user3 und n weitere“), Ziel die
     Event-Seite. Nur wenn noch jemand offen ist. Keine Push an Zuständige bei Ablehnung (sichtbar in der Übersicht).
-13. **Fälligkeit** (`packages/shared/src/schulungen.ts`, reine Funktionen mit Tests): je aktivem Mitglied und Schulung
+13. **Fälligkeit** (geändert 03.12.2026 nach User-Vorgabe) (`packages/shared/src/schulungen.ts`, reine Funktionen mit Tests; bleibt bei aktiven Mitgliedern, Nachweise von EMs zählen trotzdem für „Meine Schulungen“): je aktivem Mitglied und Schulung
     `gueltigBis` = max. `gueltig_bis` der bestätigten Nachweise, Zustand `nie` / `abgelaufen` / `laeuft_ab` (innerhalb von
     `warnMonate`, fest 2 Monate) / `gueltig`, dazu `offen` (Anzahl unbestätigter Termine). Sortierung: nie, abgelaufen,
     nach `gueltigBis` aufsteigend.
@@ -215,15 +215,16 @@ Nachbedingung: Schulung „E2E Hygiene" bleibt für Folgeprüfungen bestehen (Au
 
 ### Schulungstermin anlegen und Schulung abschließen
 Route: /schulungen/:id → /kalender/events/neu?schulung=:id · Breite: Telefon · Spec: ja
-Vorbedingung: Schulung „E2E Hygiene" (Gültigkeit 13 Monate), Login als Admin Testuser2; mindestens zwei aktive Mitglieder (Status Anwärter:in/Mitglied) in der Einladungsliste. Testuser2 ist EM und kann deshalb nicht geschult werden.
+Vorbedingung: Schulung „E2E Hygiene" (Gültigkeit 13 Monate), Login als Admin Testuser2; mindestens zwei aktive Mitglieder (Status Anwärter:in/Mitglied) in der Einladungsliste. Testuser2 ist EM und kann als nicht deaktiviertes Mitglied teilnehmen (geändert 03.12.2026 nach User-Vorgabe).
 1. Öffne Schulung „E2E Hygiene", Klick „Termin anlegen"
 2. Erwartet: Abschnitt „Schulung" mit „Dieses Event ist ein Termin der Schulung E2E Hygiene.", Feld „Einladen, wenn die Gültigkeit innerhalb von … Monaten abläuft" = 4
 3. Feld „Kategorie" = „Sitzung · Teilnahme" (Liste enthält nur „· Teilnahme"-Kategorien)
 4. Klick Button „Erhöhen" am Monatsfeld (Wert 5), danach „Verringern" (Wert 4); Feld „Einzelne Personen einladen" bleibt gefüllt
+4a. Checkbox „Auch EMs mit ablaufender Schulung einladen" anhaken: Liste „Einzelne Personen einladen" wird neu berechnet (EMs ohne bisherige Schulung bleiben draußen); wieder abwählen
 5. Feld „Titel (optional)" = „E2E Hygieneschulung"; Felder „Beginn" = jetzt minus 1 Stunde, „Ende" = jetzt plus 1 Stunde; Checkbox „Bilder-Ordner in OneDrive anlegen" abwählen
 6. Klick Button „Speichern"
 7. Erwartet: Event-Seite „E2E Hygieneschulung" mit Abschnitt „Schulung: E2E Hygiene", Text „Noch nicht abgeschlossen." und Button „Schulung abschließen"
-8. Klick Button „Schulung abschließen"; im Dialog nur aktive Mitglieder gelistet; nur eines angehakt lassen, Text „Kann nicht rückgängig gemacht werden" sichtbar
+8. Klick Button „Schulung abschließen"; im Dialog alle nicht deaktivierten Mitglieder wählbar (auch EM, z. B. Testuser2); nur eines angehakt lassen, Text „Kann nicht rückgängig gemacht werden" sichtbar
 9. Klick Button „Schulung abschließen" im Dialog
 10. Erwartet: Meldung „Die Schulung ist abgeschlossen."; Text „Abgeschlossen, gültig bis <Datum + 13 Monate>."; „Teilnehmende (1)" mit Antwort „OFFEN"; Text „Das Event kann nicht mehr gelöscht, abgesagt oder verschoben werden."; Menü (Dreipunkt) enthält nur „Bearbeiten"; Hinweis „Die Schulung ist abgeschlossen, die Teilnahme kann nicht mehr geändert werden."
 11. Klick Button „Teilnehmende nachtragen", ein weiteres aktives Mitglied anhaken, Klick Button „Nachtragen"
@@ -233,6 +234,23 @@ Vorbedingung: Schulung „E2E Hygiene" (Gültigkeit 13 Monate), Login als Admin 
 15. Öffne Schulung „E2E Hygiene"
 16. Erwartet: unter „Termine" der Eintrag „E2E Hygieneschulung" mit „ABGESCHLOSSEN" und „0 bestätigt / 0 abgelehnt / 2 offen"
 Nachbedingung: Event und Ketteneinträge bleiben (unumstößlich); Push an die echten Teilnehmenden auf dev
+
+### Teilnahme bestätigen auf dem Handy
+Route: /schulungen · Breite: Telefon · Spec: ja
+Vorbedingung: Schulung „E2E Hygiene" mit abgeschlossenem Termin (Event „E2E Hygieneschulung", Kategorie Sitzung); Testuser2 (Admin, EM, nicht deaktiviert) ist noch nicht unter den Teilnehmenden
+1. Öffne /kalender/events/<id des Events „E2E Hygieneschulung">
+2. Klick Button „Teilnehmende nachtragen"
+3. Dialog: Checkbox „Testuser2" anhaken (alle nicht deaktivierten Mitglieder wählbar, auch EM)
+4. Klick Button „Nachtragen"
+5. Erwartet: Liste „Teilnehmende (n)" enthält „Testuser2" mit Badge „OFFEN"; Text „Bitte bestätige deine Teilnahme." mit Buttons „Ich habe teilgenommen" und „Ich war nicht dabei"
+6. Öffne /schulungen
+7. Erwartet: Abschnitt „Bitte bestätigen" mit Eintrag „E2E Hygiene" und beiden Buttons
+8. Klick Button „Ich habe teilgenommen"
+9. Dialog „Teilnahme bestätigen?" mit Text „Deine Antwort gilt einmalig und endgültig und kann nicht geändert werden."; Klick Button „Ich habe teilgenommen" im Dialog
+10. Erwartet: Abschnitt „Bitte bestätigen" verschwindet; Karte „E2E Hygiene" zeigt „gültig bis <Datum>" und Badge „GÜLTIG"
+11. Öffne das Event erneut: „Deine Antwort:" Badge „BESTÄTIGT", Testuser2 in „Teilnehmende" mit „BESTÄTIGT"
+12. Öffne /schulungen/<id von „E2E Hygiene">: Termin zeigt „1 bestätigt / 0 abgelehnt / n-1 offen"; Testuser2 erscheint als EM nicht in „Fällig" (nur aktive Mitglieder)
+Nachbedingung: Antwort ist endgültig; Spec braucht ein frisch angelegtes Event/Schulung mit Präfix E2E
 
 ## Offen / später
 

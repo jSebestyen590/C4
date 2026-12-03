@@ -7,6 +7,7 @@ import {
   GUELTIGKEIT_MONATE_MAX,
   datumSchema,
   einladungsvorschlag,
+  emEinladungsvorschlag,
   faelligkeit,
   heuteBerlin,
   schulungAbschlussSchema,
@@ -36,6 +37,8 @@ const vorschlagSchema = z.object({
     .min(0)
     .max(GUELTIGKEIT_MONATE_MAX)
     .default(EINLADEN_MONATE_STANDARD),
+  /** `1`: also propose EMs with an expiring Nachweis. */
+  em: z.enum(['0', '1']).optional(),
 });
 
 export const schulungenRoutes = (ctx: RoutenKontext) => {
@@ -288,14 +291,22 @@ export const schulungenRoutes = (ctx: RoutenKontext) => {
           const id = c.req.param('id');
           gefunden(await deps.schulungen.holen(id), 'Schulung nicht gefunden');
           if (!(await ansicht.darfSchulung(sub, c.get('permissions'), id))) verboten();
-          const { datum, monate } = c.req.valid('query');
+          const { datum, monate, em } = c.req.valid('query');
           const heute = heuteBerlin();
           const stand = await deps.schulungen.stand(id);
           const mitglieder = stand.map((z) => ({
             sub: z.sub,
             gueltigBis: faelligkeit(z.gueltigBisListe, z.offen, heute).gueltigBis,
           }));
-          return c.json({ subs: einladungsvorschlag(mitglieder, datum, monate) });
+          const subs = einladungsvorschlag(mitglieder, datum, monate);
+          if (em === '1') {
+            const ems = (await deps.schulungen.standEm(id)).map((z) => ({
+              sub: z.sub,
+              gueltigBis: faelligkeit(z.gueltigBisListe, z.offen, heute).gueltigBis,
+            }));
+            subs.push(...emEinladungsvorschlag(ems, datum, monate));
+          }
+          return c.json({ subs });
         },
       )
       .post(

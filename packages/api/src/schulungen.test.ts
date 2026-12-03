@@ -33,7 +33,14 @@ function fake() {
       },
     ],
   ]);
-  const f = createFakeSchulungenStore({ events, aktive: () => aktive, posten });
+  const em = ['e'];
+  const f = createFakeSchulungenStore({
+    events,
+    aktive: () => aktive,
+    nichtDeaktiviert: () => [...aktive, ...em],
+    em: () => em,
+    posten,
+  });
   return { ...f, events, aktive, posten };
 }
 
@@ -128,7 +135,7 @@ describe('Abschluss, Nachtrag, Antwort', () => {
     expect(eintraege[0]!.inhalt).toMatchObject({ teilnehmende: ['a', 'b'] });
   });
 
-  it('answers only once, only for listed active members, only after Abschluss', async () => {
+  it('answers only once, only for listed not deactivated members, only after Abschluss', async () => {
     const { store, terminId, aktive } = await mitTermin();
     await expect(store.antworten(terminId, 'a', true, heute)).rejects.toBeInstanceOf(
       SchulungKonflikt,
@@ -183,6 +190,14 @@ describe('Fälligkeit', () => {
     // deactivated members drop out of the standing
     aktive.splice(aktive.indexOf('c'), 1);
     expect((await store.stand(id)).map((z) => z.sub).sort()).toEqual(['a', 'b']);
+  });
+
+  it('lets EMs take part, but they are not part of the standing; the EM proposal source sees them', async () => {
+    const { store, id, terminId } = await mitTermin();
+    await store.abschliessen(terminId, { teilnehmende: ['a', 'e'] }, 'a', heute);
+    await store.antworten(terminId, 'e', true, heute);
+    expect((await store.stand(id)).map((z) => z.sub)).not.toContain('e');
+    expect(await store.standEm(id)).toMatchObject([{ sub: 'e', gueltigBisListe: ['2028-12-01'] }]);
   });
 
   it('computes several Schulungen and their latest Nachweis', async () => {

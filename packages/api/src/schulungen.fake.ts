@@ -27,6 +27,10 @@ export interface SchulungenQuellen {
   events: Map<string, EventDaten>;
   /** Subs of the active members. */
   aktive: () => string[];
+  /** Subs of all members that are not deactivated (default: `aktive`). */
+  nichtDeaktiviert?: () => string[];
+  /** Subs of the not deactivated EMs (default: none). */
+  em?: () => string[];
   /** Posten with their Besetzungen. */
   posten: Map<
     string,
@@ -62,6 +66,7 @@ export function createFakeSchulungenStore(quellen: SchulungenQuellen) {
   const exporte: { bisSeq: number; kopfHash: string; schluessel: string; erstelltAm: Date }[] = [];
 
   const aktive = () => new Set(quellen.aktive());
+  const nichtDeaktiviert = () => new Set((quellen.nichtDeaktiviert ?? quellen.aktive)());
   const eintraegeVon = (terminId: string) => eintraege.filter((e) => e.terminId === terminId);
   const nameBelegt = (name: string, ausser?: string) =>
     [...schulungen.values()].some(
@@ -71,7 +76,9 @@ export function createFakeSchulungenStore(quellen: SchulungenQuellen) {
   /** The Termin as detail (its event must exist). */
   const detail = (t: TerminDaten) => {
     const event = quellen.events.get(t.eventId);
-    return event ? terminDetail(t, event, terminZustand(eintraegeVon(t.id)), aktive()) : undefined;
+    return event
+      ? terminDetail(t, event, terminZustand(eintraegeVon(t.id)), nichtDeaktiviert())
+      : undefined;
   };
 
   const anhaengen = async (
@@ -103,7 +110,7 @@ export function createFakeSchulungenStore(quellen: SchulungenQuellen) {
     if (!t || !schulung) return undefined;
     const event = quellen.events.get(t.eventId);
     const zustand = terminZustand(eintraegeVon(terminId));
-    const aktiveHier = new Set(teilnehmende.filter((s) => aktive().has(s)));
+    const aktiveHier = new Set(teilnehmende.filter((s) => nichtDeaktiviert().has(s)));
     if (art === 'abschluss') {
       abschlussPruefen({ termin: t, zustand, event, teilnehmende, aktive: aktiveHier, jetzt });
     } else {
@@ -282,6 +289,16 @@ export function createFakeSchulungenStore(quellen: SchulungenQuellen) {
         []
       );
     },
+    async standEm(schulungId) {
+      return (
+        standBerechnen(
+          [schulungId],
+          [...termine.values()],
+          eintraege,
+          (quellen.em ?? (() => []))(),
+        ).get(schulungId) ?? []
+      );
+    },
     async standAlle(schulungIds) {
       return standBerechnen(schulungIds, [...termine.values()], eintraege, aktive());
     },
@@ -308,7 +325,7 @@ export function createFakeSchulungenStore(quellen: SchulungenQuellen) {
       antwortPruefen({
         zustand: terminZustand(eintraegeVon(terminId)),
         sub,
-        aktiv: aktive().has(sub),
+        aktiv: nichtDeaktiviert().has(sub),
       });
       const seq = await anhaengen(
         teilgenommen ? 'bestaetigung' : 'ablehnung',

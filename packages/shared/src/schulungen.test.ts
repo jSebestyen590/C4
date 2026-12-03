@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   einladungsvorschlag,
+  emEinladungsvorschlag,
   faelligkeit,
   gueltigBis,
   GENESIS_HASH,
@@ -83,6 +84,19 @@ describe('einladungsvorschlag', () => {
   it('lädt ohne oder mit bald endendem Nachweis ein (strikt vor Termin + N Monate)', () => {
     expect(einladungsvorschlag(m, '2027-06-15', 4)).toEqual(['nie', 'abgelaufen', 'bald']);
     expect(einladungsvorschlag(m, '2027-06-15', 0)).toEqual(['nie', 'abgelaufen']);
+  });
+});
+
+describe('emEinladungsvorschlag', () => {
+  it('lädt nur EMs mit bestätigtem, bald endendem oder abgelaufenem Nachweis ein', () => {
+    const ems = [
+      { sub: 'nie', gueltigBis: null },
+      { sub: 'abgelaufen', gueltigBis: '2027-05-01' },
+      { sub: 'bald', gueltigBis: '2027-09-30' },
+      { sub: 'spaet', gueltigBis: '2028-01-01' },
+    ];
+    expect(emEinladungsvorschlag(ems, '2027-06-15', 4)).toEqual(['abgelaufen', 'bald']);
+    expect(emEinladungsvorschlag(ems, '2027-06-15', 0)).toEqual(['abgelaufen']);
   });
 });
 

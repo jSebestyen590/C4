@@ -211,6 +211,20 @@ export function einladungsvorschlag(
   return mitglieder.filter((m) => m.gueltigBis === null || m.gueltigBis < grenze).map((m) => m.sub);
 }
 
+/**
+ * Subs of EMs to additionally invite: only those with a confirmed Nachweis (`gueltigBis` not
+ * null) that ends before `termintag` + `monate` (expired ones included). EMs without any
+ * Nachweis are left out. Input order is kept.
+ */
+export function emEinladungsvorschlag(
+  ems: readonly { sub: string; gueltigBis: string | null }[],
+  termintag: string,
+  monate: number,
+): string[] {
+  const grenze = monateVerschieben(termintag, monate);
+  return ems.filter((m) => m.gueltigBis !== null && m.gueltigBis < grenze).map((m) => m.sub);
+}
+
 // ----- Hash chain
 
 export const SCHULUNG_EINTRAG_TYPEN = [

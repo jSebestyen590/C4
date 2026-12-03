@@ -916,6 +916,9 @@ export function makeApp(pingDb = async () => {}, appUrl?: string) {
       [...zeilen.values()]
         .filter((z) => (z.status === 'anwaerter' || z.status === 'mitglied') && !z.deaktiviertAm)
         .map((z) => z.sub),
+    nichtDeaktiviert: () => [...zeilen.values()].filter((z) => !z.deaktiviertAm).map((z) => z.sub),
+    em: () =>
+      [...zeilen.values()].filter((z) => z.status === 'em' && !z.deaktiviertAm).map((z) => z.sub),
     posten: postenListe,
   });
   kalender.eventAnlegen.mockImplementation(async (_daten, _von, schulung) => {

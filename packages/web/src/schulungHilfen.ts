@@ -2,7 +2,7 @@ import type { TeilnahmeDto } from '@c4/shared';
 
 /**
  * Subs of the effectively taking-part members of an event (not declined), sorted by `name`, minus
- * those already listed on the Termin and those not `aktiv` (the API only accepts active members). These are the checkboxes of the Abschluss/Nachtrag dialog.
+ * those already listed on the Termin and those not `aktiv` (not deactivated; the API accepts every not deactivated member). These are the checkboxes of the Abschluss/Nachtrag dialog.
  */
 export function abschlussKandidaten(
   teilnahmen: readonly TeilnahmeDto[],

@@ -109,7 +109,7 @@ export async function schulungErinnerungen(
   }
 }
 
-/** Members listed in the entry who are active and have not answered yet. */
+/** Members listed in the entry who are not deactivated and have not answered yet. */
 async function offeneSubs(
   deps: SchulungErinnerungDeps,
   e: KettenSchulungsEintrag,

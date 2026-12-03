@@ -15,7 +15,7 @@ import {
 import { notifications } from '@mantine/notifications';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AKTIVE_STATI, datumAnzeigen, datumBerlin, type EventDto } from '@c4/shared';
+import { datumAnzeigen, datumBerlin, type EventDto } from '@c4/shared';
 import { BestaetigenDialog } from './BestaetigenDialog';
 import { personAnzeigename } from './KalenderAnzeige';
 import { MitgliederMultiSelect } from './MitgliedSelect';
@@ -58,11 +58,7 @@ function AbschlussInhalt({
   const s = e.schulung!;
   const abschluss = useSchulungAbschluss();
   const bereits = new Set((s.teilnehmende ?? []).map((t) => t.mitglied.sub));
-  const aktive = new Set(
-    mitglieder
-      .filter((m) => !m.deaktiviert && (AKTIVE_STATI as readonly string[]).includes(m.status))
-      .map((m) => m.sub),
-  );
+  const aktive = new Set(mitglieder.filter((m) => !m.deaktiviert).map((m) => m.sub));
   const kandidaten = abschlussKandidaten(e.teilnahmen, bereits, personAnzeigename, (sub) =>
     aktive.has(sub),
   );
@@ -112,8 +108,7 @@ function AbschlussInhalt({
         )}
         {ausgelassen > 0 && (
           <Text size="sm" c="dimmed">
-            Nur aktive Mitglieder (Anwärter:innen und Mitglieder) können geschult werden.
-            Eingeladene EM, Externe und deaktivierte Mitglieder ({ausgelassen}) sind nicht
+            Deaktivierte Mitglieder ({ausgelassen}) können nicht teilnehmen und sind nicht
             aufgeführt.
           </Text>
         )}
