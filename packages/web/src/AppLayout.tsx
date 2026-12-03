@@ -3,6 +3,7 @@ import {
   AppShell,
   Avatar,
   Badge,
+  ActionIcon,
   Burger,
   Button,
   Group,
@@ -16,6 +17,7 @@ import {
   useMantineColorScheme,
 } from '@mantine/core';
 import { useDisclosure, useMediaQuery } from '@mantine/hooks';
+import { notifications } from '@mantine/notifications';
 import {
   IconBeer,
   IconBook,
@@ -43,6 +45,7 @@ import {
   IconSun,
   IconUser,
   IconUsersGroup,
+  IconShare,
   IconWifiOff,
 } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
@@ -65,6 +68,34 @@ const FARBMODI: { wert: MantineColorScheme; text: string; icon: ReactNode }[] = 
 ];
 
 /** Own profile picture in the header; opens the menu with the profile link and the light/dark/system choice. */
+/** Shares the current page via the system share sheet (needed in the installed PWA, which has no browser UI). */
+function TeilenKnopf() {
+  async function teilen() {
+    const url = window.location.href;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: document.title, url });
+      } catch (e) {
+        if ((e as Error).name !== 'AbortError') {
+          notifications.show({ color: 'red', message: 'Teilen hat nicht geklappt.' });
+        }
+      }
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      notifications.show({ color: 'green', message: 'Link in die Zwischenablage kopiert.' });
+    } catch {
+      notifications.show({ color: 'red', message: 'Link konnte nicht kopiert werden.' });
+    }
+  }
+  return (
+    <ActionIcon variant="subtle" size={42} radius="xl" aria-label="Seite teilen" onClick={teilen}>
+      <IconShare size={22} />
+    </ActionIcon>
+  );
+}
+
 function ProfilMenue() {
   const api = useApi();
   const { can } = useAuth();
@@ -322,7 +353,10 @@ export function AppLayout({ children }: Readonly<{ children: ReactNode }>) {
                 aria-label="Menü"
               />
             )}
-            <UnstyledButton component={Link} to="/" aria-label="C4 – zur Startseite"
+            <UnstyledButton
+              component={Link}
+              to="/"
+              aria-label="C4 – zur Startseite"
               lh={0}
               mih={42}
               miw={42}
@@ -350,6 +384,7 @@ export function AppLayout({ children }: Readonly<{ children: ReactNode }>) {
               >
                 Abmelden
               </Button>
+              <TeilenKnopf />
               <ProfilMenue />
             </Group>
           )}
