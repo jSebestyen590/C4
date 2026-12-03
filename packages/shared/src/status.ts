@@ -2,6 +2,9 @@
 export const MITGLIED_STATI = ['anwaerter', 'mitglied', 'em', 'extern'] as const;
 export type MitgliedStatus = (typeof MITGLIED_STATI)[number];
 
+/** Statuses of active members (together with not being deactivated): Anwärter:in and Mitglied. */
+export const AKTIVE_STATI = ['anwaerter', 'mitglied'] as const satisfies readonly MitgliedStatus[];
+
 /** The usual path through the club; each step goes to the next one. */
 const STUFEN: readonly MitgliedStatus[] = ['anwaerter', 'mitglied', 'em'];
 

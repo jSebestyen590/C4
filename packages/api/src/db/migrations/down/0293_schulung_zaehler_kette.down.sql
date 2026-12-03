@@ -1,0 +1,1 @@
+DELETE FROM schulung_zaehler WHERE name = 'kette'

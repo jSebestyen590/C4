@@ -108,11 +108,22 @@ export const BENACHRICHTIGUNG_BEREICH_LABELS: Record<string, string> = {
   belege: 'Belege',
   finanzen: 'Finanzen',
   rechte: 'Rechte',
+  schulungen: 'Schulungen',
 };
 
 /** Notification types (key = `art` in BENACHRICHTIGUNGS_ARTEN): title and one-line explanation. */
 export const BENACHRICHTIGUNG_ART_LABELS: Record<string, { titel: string; beschreibung: string }> =
   {
+    'schulungen.bestaetigen': {
+      titel: 'Schulung bestätigen',
+      beschreibung:
+        'Wenn du nach einer Schulung deine Teilnahme bestätigen sollst. Wird täglich wiederholt, bis du antwortest.',
+    },
+    'schulungen.unbestaetigt': {
+      titel: 'Schulung nicht bestätigt',
+      beschreibung:
+        'Wenn für eine Schulung, für die du zuständig bist, Teilnahmen noch nicht bestätigt sind.',
+    },
     'rechte.ueberlassen': {
       titel: 'Rechte überlassen',
       beschreibung: 'Wenn dir jemand Rechte überlässt oder vergibt.',

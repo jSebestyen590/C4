@@ -1,9 +1,12 @@
 import { z } from 'zod';
 import type { Anrede } from './anrede';
+import { GENESIS_HASH, kanonischJson, sha256Hex, type Kanonisch } from './kette';
 import { name } from './bausteine';
 import { euerZeileSchema, kontoHatEuerZeile, type EuerZeile } from './finanzenEuer';
 import type { MitgliedStatus } from './status';
 import { steuersatzArtSchema, type SteuersatzArt } from './steuersaetze';
+
+export { GENESIS_HASH, kanonischJson };
 
 // Finanzen: chart of accounts and the append-only journal with double-entry bookkeeping, a gapless
 // `seq` and a SHA-256 hash chain (see docs/finanzen.md). Money is always whole cents; a line's
@@ -46,9 +49,6 @@ export const NENNWERTE_CENT = [
   1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000,
 ] as const;
 export type NennwertCent = (typeof NENNWERTE_CENT)[number];
-
-/** `prev_hash` of the first entry (and `fin_zaehler.letzter_hash` before the first booking). */
-export const GENESIS_HASH = '0'.repeat(64);
 
 /** Largest amount of one line: 10 million EUR. */
 export const BETRAG_MAX_CENT = 1_000_000_000;
@@ -434,36 +434,6 @@ export interface KettenBuchung extends HashBuchung {
   hash: string;
 }
 
-type Kanonisch = string | number | boolean | null | Kanonisch[] | { [k: string]: Kanonisch };
-
-/**
- * JCS-like serialisation (RFC 8785 in spirit): object keys sorted by UTF-16 code units, no
- * whitespace, strings NFC-normalised and escaped like `JSON.stringify`. Only strings, safe
- * integers, booleans, null, arrays and objects are allowed; anything else throws.
- */
-export function kanonischJson(wert: unknown): string {
-  if (wert === null) return 'null';
-  switch (typeof wert) {
-    case 'string':
-      return JSON.stringify(wert.normalize('NFC'));
-    case 'boolean':
-      return wert ? 'true' : 'false';
-    case 'number':
-      if (!Number.isSafeInteger(wert)) throw new Error(`Nicht kanonisierbare Zahl: ${wert}`);
-      return String(wert === 0 ? 0 : wert);
-    case 'object': {
-      if (Array.isArray(wert)) return `[${wert.map(kanonischJson).join(',')}]`;
-      const objekt = wert as Record<string, unknown>;
-      const schluessel = Object.keys(objekt).sort();
-      return `{${schluessel
-        .map((k) => `${JSON.stringify(k.normalize('NFC'))}:${kanonischJson(objekt[k])}`)
-        .join(',')}}`;
-    }
-    default:
-      throw new Error(`Nicht kanonisierbarer Wert vom Typ ${typeof wert}`);
-  }
-}
-
 const zeitpunkt = (t: string | Date): string => new Date(t).toISOString();
 
 /**
@@ -503,11 +473,6 @@ export function kanonisch(buchung: HashBuchung): string {
       .sort()
       .map((sha256) => ({ sha256 })),
   });
-}
-
-async function sha256Hex(text: string): Promise<string> {
-  const digest = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 /** `SHA-256-hex(prevHash + "\n" + kanonisch(buchung))`. */
