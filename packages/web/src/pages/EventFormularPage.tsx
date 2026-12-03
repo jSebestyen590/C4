@@ -1,6 +1,7 @@
 import {
   Alert,
   Anchor,
+  Box,
   Button,
   Checkbox,
   Group,
@@ -81,6 +82,9 @@ import {
 } from '../kalenderDaten';
 import { ApiFehler, fehlerText, pruefen } from '../warenApi';
 import { ZurueckLink } from '../ZurueckLink';
+import { ZahlFeld } from '../ZahlFeld';
+import { MitgliederMultiSelect } from '../MitgliedSelect';
+import { useEinladungsvorschlag, useSchulung } from '../schulungDaten';
 
 interface EventSchichtForm extends SchichtBasis {
   /** Set for Schichten that already exist, so their Dienste are kept. */
@@ -344,8 +348,14 @@ function Formular({
   bilderOrdnerUrl,
   dienstformen,
   kategorien,
+  schulung,
+  schulungAbgeschlossen = false,
 }: Readonly<{
   anfang: EventWerte;
+  /** New Termin of this Schulung (create only): fixes the Kategorie kind and the circle, adds the invitation proposal. */
+  schulung?: { id: string; name: string; gueltigkeitMonate: number };
+  /** The edited event is the Termin of a closed Schulung: date and Kategorie are locked. */
+  schulungAbgeschlossen?: boolean;
   eventId?: string;
   /** Saving detaches the (generated) event from its series, e.g. a planned event replaced by another event. */
   ersetzeSerie?: boolean;
@@ -367,6 +377,16 @@ function Formular({
   const art = kategorien.find((k) => k.id === werte.kategorieId)?.art ?? null;
   const dauer = kategorien.find((k) => k.id === werte.kategorieId)?.dauer ?? 'eintaegig';
   const mitglieder = useMitgliederListe();
+  const [einladenMonate, setEinladenMonate] = useState(
+    Math.min(4, schulung?.gueltigkeitMonate ?? 4),
+  );
+  const vorschlag = useEinladungsvorschlag(schulung?.id, werte.datum, einladenMonate);
+  // The proposal (re)fills the invited people whenever date or months change; manual edits are overwritten.
+  const [angewandt, setAngewandt] = useState<readonly string[] | undefined>(undefined);
+  if (vorschlag.data && vorschlag.data !== angewandt) {
+    setAngewandt(vorschlag.data);
+    setWerte({ ...werte, teilnahme: { ...werte.teilnahme, eingeladen: [...vorschlag.data] } });
+  }
 
   const eventBeginnIso =
     werte.datum && werte.beginnZeit ? berlinZuUtc(werte.datum, werte.beginnZeit) : undefined;
@@ -385,6 +405,8 @@ function Formular({
         ...ergebnis.json,
         ...(bestaetigt && { bestaetigt: true }),
         ...(ersetzeSerie && { ersetzeSerie: true }),
+        ...(schulung &&
+          !eventId && { schulungId: schulung.id, schulungEinladenMonate: einladenMonate }),
       };
       let id = eventId;
       let bilderHinweis: string | undefined;
@@ -440,16 +462,60 @@ function Formular({
           Serien-Event wird nie zu einem Event mit Teilnahme.
         </Alert>
       )}
+      {schulung && (
+        <Stack gap="xs">
+          <Title order={4}>Schulung</Title>
+          <Text>
+            Dieses Event ist ein Termin der Schulung <b>{schulung.name}</b>.
+          </Text>
+          <ZahlFeld
+            label="Einladen, wenn die Gültigkeit innerhalb von … Monaten abläuft"
+            description="Eingeladen wird, wer noch keine gültige Schulung hat oder wessen Gültigkeit bis dahin abläuft. Bezugsdatum ist der Tag des Termins (0 = nur ohne gültige Schulung)."
+            min={0}
+            max={schulung.gueltigkeitMonate}
+            allowDecimal={false}
+            value={einladenMonate}
+            onChange={(v) => {
+              const n = typeof v === 'number' ? v : Number.parseInt(v, 10);
+              if (Number.isFinite(n))
+                setEinladenMonate(Math.max(0, Math.min(schulung.gueltigkeitMonate, n)));
+            }}
+          />
+        </Stack>
+      )}
+      {schulungAbgeschlossen && (
+        <Alert color="blue">
+          Die Schulung ist abgeschlossen: Datum und Kategorie können nicht mehr geändert werden.
+        </Alert>
+      )}
       <KopfFelder
         werte={werte}
+        kategorieGesperrt={schulungAbgeschlossen}
         onChange={(k) => {
-          const neu = teilnahmeNachKategorie(werte, { ...werte, ...k }, kategorien);
+          let neu = teilnahmeNachKategorie(werte, { ...werte, ...k }, kategorien);
+          if (schulung) {
+            neu = { ...neu, teilnahme: { ...neu.teilnahme, modus: 'eingeladen', status: [] } };
+          }
           const neueDauer = kategorien.find((x) => x.id === neu.kategorieId)?.dauer ?? 'eintaegig';
           setWerte(datenNachDauer(neu, neueDauer));
         }}
-        kategorien={ersetzeSerie ? kategorien.filter((k) => k.art !== 'teilnahme') : kategorien}
+        kategorien={
+          ersetzeSerie
+            ? kategorien.filter((k) => k.art !== 'teilnahme')
+            : schulung
+              ? kategorien.filter((k) => k.art === 'teilnahme')
+              : kategorien
+        }
       />
-      <EventDatumFelder werte={werte} dauer={dauer} onChange={setWerte} />
+      <Box
+        component="fieldset"
+        disabled={schulungAbgeschlossen}
+        style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}
+      >
+        <Stack gap="md">
+          <EventDatumFelder werte={werte} dauer={dauer} onChange={setWerte} />
+        </Stack>
+      </Box>
       <MitgliedSelect
         label="Verantwortlich (optional)"
         description="Bekommt das Event im Kalender-Abo und Hinweise zu Änderungen und fehlenden Diensten."
@@ -465,7 +531,24 @@ function Formular({
           Wähle eine Kategorie. Danach erscheinen je nach Art die Schichten oder die Teilnahme.
         </Text>
       )}
-      {art === 'teilnahme' && (
+      {art === 'teilnahme' && schulung && (
+        <Stack gap="xs">
+          <Title order={4}>Teilnahme</Title>
+          <MitgliederMultiSelect
+            label="Einzelne Personen einladen"
+            description="Vorschlag nach der Gültigkeit der Schulung; du kannst ihn ändern. Ändern sich Datum oder Monate, wird der Vorschlag neu berechnet und deine Änderungen werden überschrieben. Niemand wird vorab dazugerechnet, alle anderen können sich selbst eintragen."
+            placeholder={werte.teilnahme.eingeladen.length === 0 ? 'Personen wählen' : undefined}
+            clearable
+            hidePickedOptions
+            mitglieder={mitglieder.data ?? []}
+            value={werte.teilnahme.eingeladen}
+            onChange={(eingeladen) =>
+              setWerte({ ...werte, teilnahme: { ...werte.teilnahme, eingeladen } })
+            }
+          />
+        </Stack>
+      )}
+      {art === 'teilnahme' && !schulung && (
         <TeilnahmeFelder
           werte={werte.teilnahme}
           onChange={(teilnahme) => setWerte({ ...werte, teilnahme })}
@@ -614,6 +697,16 @@ function datumAusSuche(wert: string | null): string {
   return heuteBerlin();
 }
 
+/** Start values of a Schulung Termin: circle "Niemand vorab", the only Teilnahme Kategorie preselected. */
+function schulungWerte(datum: string, kategorien: EventKategorieDto[]): EventWerte {
+  const frei = kategorien.filter((k) => k.art === 'teilnahme' && !k.archiviert);
+  return {
+    ...leereWerte(datum),
+    kategorieId: frei.length === 1 ? frei[0]!.id : null,
+    teilnahme: { modus: 'eingeladen', status: [], eingeladen: [] },
+  };
+}
+
 /** New event: choose a Vorlage and a date first, then edit everything. */
 function NeuesEvent({
   dienstformen,
@@ -734,15 +827,27 @@ export function EventFormularPage() {
   const event = useKalenderEvent(id);
   const dienstformen = useDienstformen();
   const kategorien = useEventKategorien();
+  const schulungId = id ? undefined : (suche.get('schulung') ?? undefined);
+  const schulung = useSchulung(schulungId);
 
-  const laedt = (id && event.isPending) || dienstformen.isPending || kategorien.isPending;
-  const fehler = event.isError || dienstformen.isError || kategorien.isError;
+  const laedt =
+    (id && event.isPending) ||
+    dienstformen.isPending ||
+    kategorien.isPending ||
+    (!!schulungId && schulung.isPending);
+  const fehler =
+    event.isError ||
+    dienstformen.isError ||
+    kategorien.isError ||
+    (!!schulungId && schulung.isError);
   return (
     <Stack maw={700}>
       <ZurueckLink to={id ? `/kalender/events/${id}` : kalenderLink(suche.get('datum'))}>
         {id ? 'Zurück zum Event' : 'Zurück zum Kalender'}
       </ZurueckLink>
-      <Title order={2}>{id ? 'Event bearbeiten' : 'Event anlegen'}</Title>
+      <Title order={2}>
+        {id ? 'Event bearbeiten' : schulungId ? 'Schulungstermin anlegen' : 'Event anlegen'}
+      </Title>
       {fehler ? (
         <Alert color="red">Die Daten konnten nicht geladen werden.</Alert>
       ) : laedt ? (
@@ -754,6 +859,18 @@ export function EventFormularPage() {
           bilderOrdnerUrl={event.data!.bilderOrdnerUrl}
           dienstformen={dienstformen.liste}
           kategorien={kategorien.liste}
+          schulungAbgeschlossen={event.data!.schulung?.abgeschlossen === true}
+        />
+      ) : schulungId && schulung.data ? (
+        <Formular
+          anfang={schulungWerte(datumAusSuche(suche.get('datum')), kategorien.liste)}
+          dienstformen={dienstformen.liste}
+          kategorien={kategorien.liste}
+          schulung={{
+            id: schulungId,
+            name: schulung.data.name,
+            gueltigkeitMonate: schulung.data.gueltigkeitMonate,
+          }}
         />
       ) : (
         <NeuesEvent dienstformen={dienstformen.liste} kategorien={kategorien.liste} />

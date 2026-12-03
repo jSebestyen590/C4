@@ -55,6 +55,7 @@ import { kalenderLink, zeitraumAnzeigen } from '../kalenderZeit';
 import { useBilderTeilen } from '../bilderTeilen';
 import { useEigeneSub } from '../organisator';
 import { EventKasse } from '../EventKasse';
+import { EventSchulung } from '../EventSchulung';
 import { EventAboButton, EventTeilnahme, EventVerfuegbarkeit } from '../EventTeilnahme';
 import { SCHICHT_ART_LABELS } from '../i18n';
 import { fehlerAnzeigen, pruefen } from '../warenApi';
@@ -97,6 +98,7 @@ export function EventDetailPage() {
   if (event.isPending || dienstformen.isPending) return <Loader m="md" />;
   const e: EventDto = event.data;
   const hatDienste = e.schichten.some((s) => s.dienste.length > 0);
+  const schulungAbgeschlossen = e.schulung?.abgeschlossen === true;
 
   const meineSchichten = e.schichten.filter((s) =>
     s.dienste.some((d) => d.person.art === 'mitglied' && d.person.sub === eigeneSub),
@@ -171,7 +173,7 @@ export function EventDetailPage() {
               text: 'Absagen',
               icon: <IconBan size={18} />,
               onClick: () => setDialog({ art: 'absagen' }),
-              sichtbar: verwalten && !e.abgesagt,
+              sichtbar: verwalten && !e.abgesagt && !schulungAbgeschlossen,
             },
             {
               text: 'Wieder aufnehmen',
@@ -185,7 +187,7 @@ export function EventDetailPage() {
               color: 'red',
               trenner: true,
               onClick: () => setDialog({ art: 'loeschen' }),
-              sichtbar: verwalten && !hatDienste,
+              sichtbar: verwalten && !hatDienste && !schulungAbgeschlossen,
             },
           ]}
         />
@@ -257,7 +259,8 @@ export function EventDetailPage() {
           </Group>
         )
       )}
-      {e.art === 'teilnahme' && <EventTeilnahme event={e} />}
+      <EventSchulung event={e} />
+      {e.art === 'teilnahme' && <EventTeilnahme event={e} gesperrt={schulungAbgeschlossen} />}
       {ueberlappungen.length > 0 && (
         <Alert color="yellow" title="Überschneidung">
           {ueberlappungen.map(([a, b]) => (

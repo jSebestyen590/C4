@@ -106,6 +106,9 @@ Dialoge und Hinweise, Sortieren, Entwürfe und Netz, Was es (noch) nicht gibt
 
 - `BestaetigenDialog` (`BestaetigenDialog.tsx`): Bestätigung vor destruktiven Aktionen, zeigt den API-Fehlertext;
   `titel`, `bestaetigenText`, `color`, `gesperrt`, `groesse`, `onBestaetigt` (async). Kein `window.confirm`.
+- `SchulungAntwortButtons` / `SchulungAntwortBadge` (`schulungAnzeige.tsx`): die zwei einmaligen, endgültigen Antwort-Buttons
+  („Ich habe teilgenommen“ / „Ich war nicht dabei“, mit `BestaetigenDialog`) und das Antwort-Badge; auf „Meine Schulungen“ und
+  im Abschnitt „Schulung“ der Event-Seite (`EventSchulung.tsx`).
 - `LoeschenDialog` (`LoeschenDialog.tsx`): Löschen mit Angebot „stattdessen archivieren“ bei 409.
 - `InfoHinweis` / `FeldLabel` (`InfoHinweis.tsx`): Hilfetext per Info-Icon an einem Feld bzw. Label mit Hilfe. Breite nach Inhalt, höchstens `min(36rem, 100vw - 2rem)`; `\n` im Text wird als Zeilenumbruch gezeigt.
 - Fehlertexte: `fehlerText(e, standard)` und `fehlerAnzeigen(e)` aus `warenApi.ts`; Feldfehler aus zod über

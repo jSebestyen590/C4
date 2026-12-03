@@ -1,28 +1,13 @@
-import {
-  Alert,
-  Anchor,
-  Badge,
-  Button,
-  Group,
-  Loader,
-  Paper,
-  Stack,
-  Text,
-  Title,
-} from '@mantine/core';
-import { useState } from 'react';
+import { Alert, Anchor, Badge, Group, Loader, Paper, Stack, Text, Title } from '@mantine/core';
 import { Link } from 'react-router-dom';
 import { datumAnzeigen, type MeineOffeneBestaetigungDto } from '@c4/shared';
-import { BestaetigenDialog } from './BestaetigenDialog';
-import { SchulungZustandBadge } from './schulungAnzeige';
-import { useMeineSchulungen, useSchulungAntwort } from './schulungDaten';
+import { SchulungAntwortButtons, SchulungZustandBadge } from './schulungAnzeige';
+import { useMeineSchulungen } from './schulungDaten';
 
 const eventLink = (eventId: string) => `/kalender/events/${encodeURIComponent(eventId)}`;
 
 /** The open confirmations of the caller; each answer is single and final, so a dialog asks first. */
 function OffeneBestaetigung({ b }: Readonly<{ b: MeineOffeneBestaetigungDto }>) {
-  const antwort = useSchulungAntwort();
-  const [frage, setFrage] = useState<boolean | null>(null);
   return (
     <Paper withBorder p="md">
       <Stack gap="sm">
@@ -38,33 +23,12 @@ function OffeneBestaetigung({ b }: Readonly<{ b: MeineOffeneBestaetigungDto }>) 
             . Bitte bestätige deine Teilnahme.
           </Text>
         </div>
-        <Group grow preventGrowOverflow={false}>
-          <Button color="green" onClick={() => setFrage(true)}>
-            Ich habe teilgenommen
-          </Button>
-          <Button variant="default" onClick={() => setFrage(false)}>
-            Ich war nicht dabei
-          </Button>
-        </Group>
+        <SchulungAntwortButtons
+          terminId={b.terminId}
+          schulungName={b.schulungName}
+          datum={b.datum}
+        />
       </Stack>
-      {frage !== null && (
-        <BestaetigenDialog
-          titel={frage ? 'Teilnahme bestätigen?' : 'Teilnahme ablehnen?'}
-          bestaetigenText={frage ? 'Ich habe teilgenommen' : 'Ich war nicht dabei'}
-          color={frage ? 'green' : 'red'}
-          onClose={() => setFrage(null)}
-          onBestaetigt={() => antwort.mutateAsync({ terminId: b.terminId, teilgenommen: frage })}
-        >
-          <Text>
-            {frage
-              ? `Du bestätigst, dass du an der Schulung „${b.schulungName}“ vom ${datumAnzeigen(b.datum)} teilgenommen hast.`
-              : `Du gibst an, dass du bei der Schulung „${b.schulungName}“ vom ${datumAnzeigen(b.datum)} nicht dabei warst.`}
-          </Text>
-          <Text fw={600}>
-            Deine Antwort gilt einmalig und endgültig und kann nicht geändert werden.
-          </Text>
-        </BestaetigenDialog>
-      )}
     </Paper>
   );
 }

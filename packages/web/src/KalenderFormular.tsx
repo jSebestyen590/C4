@@ -474,11 +474,14 @@ export function KopfFelder({
   werte,
   onChange,
   kategorien,
+  kategorieGesperrt = false,
 }: Readonly<{
   werte: KopfWerte;
   onChange: (w: KopfWerte) => void;
   /** All Kategorien; an archived one is only offered while it is selected. */
   kategorien: EventKategorieDto[];
+  /** The Kategorie cannot be changed (e.g. the Termin of a closed Schulung). */
+  kategorieGesperrt?: boolean;
 }>) {
   const gewaehlt = kategorien.find((k) => k.id === werte.kategorieId);
   return (
@@ -492,6 +495,7 @@ export function KopfFelder({
           searchable
           nothingFoundMessage="Keine Kategorie gefunden"
           allowDeselect={false}
+          disabled={kategorieGesperrt}
           data={kategorien
             .filter((k) => !k.archiviert || k.id === werte.kategorieId)
             .map((k) => ({

@@ -1,4 +1,5 @@
-import { Route } from 'react-router-dom';
+import type { ReactNode } from 'react';
+import { Route, useSearchParams } from 'react-router-dom';
 import { EventDetailPage } from '../pages/EventDetailPage';
 import { EventFormularPage } from '../pages/EventFormularPage';
 import { KalenderEinrichtungPage } from '../pages/KalenderEinrichtungPage';
@@ -6,6 +7,19 @@ import { KalenderMeinKalenderPage } from '../pages/KalenderMeinKalenderPage';
 import { KalenderPage } from '../pages/KalenderPage';
 import { KalenderStatistikPage } from '../pages/KalenderStatistikPage';
 import { Protected, RequireUsername } from './Geschuetzt';
+
+/**
+ * A new event needs `events:verwalten`; a new Schulung Termin (`?schulung=`) only needs to be
+ * reachable: whether the caller is responsible for that Schulung is decided by the API.
+ */
+function NeuesEventGeschuetzt({ children }: Readonly<{ children: ReactNode }>) {
+  const [suche] = useSearchParams();
+  return suche.get('schulung') ? (
+    <Protected permission="kalender:lesen">{children}</Protected>
+  ) : (
+    <Protected permission="events:verwalten">{children}</Protected>
+  );
+}
 
 export function kalenderRouten() {
   return (
@@ -53,11 +67,11 @@ export function kalenderRouten() {
       <Route
         path="/kalender/events/neu"
         element={
-          <Protected permission="events:verwalten">
+          <NeuesEventGeschuetzt>
             <RequireUsername>
               <EventFormularPage />
             </RequireUsername>
-          </Protected>
+          </NeuesEventGeschuetzt>
         }
       />
       <Route
