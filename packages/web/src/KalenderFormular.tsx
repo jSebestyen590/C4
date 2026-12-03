@@ -96,7 +96,9 @@ export function UhrzeitFelder({
   onChange,
   beginnNaechsterTag = false,
   fehler,
+  gesperrt = false,
 }: Readonly<{
+  gesperrt?: boolean;
   beginn: string;
   ende: string;
   onChange: (zeiten: { beginnZeit: string; endeZeit: string }) => void;
@@ -111,6 +113,7 @@ export function UhrzeitFelder({
         <TextInput
           label={beginnNaechsterTag ? 'Beginn (nächster Tag)' : 'Beginn'}
           type="time"
+          disabled={gesperrt}
           value={beginn}
           onChange={(e) => onChange({ beginnZeit: e.currentTarget.value, endeZeit: ende })}
           style={{ minWidth: 0 }}
@@ -118,6 +121,7 @@ export function UhrzeitFelder({
         <TextInput
           label={endeNaechsterTag ? 'Ende (nächster Tag)' : 'Ende'}
           type="time"
+          disabled={gesperrt}
           value={ende}
           error={fehler}
           onChange={(e) => onChange({ beginnZeit: beginn, endeZeit: e.currentTarget.value })}

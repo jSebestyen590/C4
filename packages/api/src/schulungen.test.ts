@@ -44,6 +44,17 @@ async function mitTermin() {
   return { ...f, id, terminId };
 }
 
+it('name is unique case-insensitively, ignoring the own id on update', async () => {
+  const f = fake();
+  const a = await f.store.anlegen({ name: 'Hygiene', beschreibung: null, gueltigkeitMonate: 12 });
+  await expect(
+    f.store.anlegen({ name: 'hYGIENE', beschreibung: null, gueltigkeitMonate: 12 }),
+  ).rejects.toBeInstanceOf(SchulungKonflikt);
+  await expect(
+    f.store.aktualisieren(a, { name: 'HYGIENE', beschreibung: null, gueltigkeitMonate: 6 }),
+  ).resolves.toBe(true);
+});
+
 describe('Zuständigkeit', () => {
   it('finds holders of the Posten in effect, including the transition period', async () => {
     const { store, id } = await mitTermin();

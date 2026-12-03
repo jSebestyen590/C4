@@ -2,15 +2,19 @@ import type { TeilnahmeDto } from '@c4/shared';
 
 /**
  * Subs of the effectively taking-part members of an event (not declined), sorted by `name`, minus
- * those already listed on the Termin. These are the checkboxes of the Abschluss/Nachtrag dialog.
+ * those already listed on the Termin and those not `aktiv` (the API only accepts active members). These are the checkboxes of the Abschluss/Nachtrag dialog.
  */
 export function abschlussKandidaten(
   teilnahmen: readonly TeilnahmeDto[],
   bereitsEnthalten: ReadonlySet<string>,
   name: (p: TeilnahmeDto['person']) => string,
+  aktiv: (sub: string) => boolean = () => true,
 ): TeilnahmeDto['person'][] {
   return teilnahmen
-    .filter((t) => t.zustand === 'teilnahme' && !bereitsEnthalten.has(t.person.sub))
+    .filter(
+      (t) =>
+        t.zustand === 'teilnahme' && !bereitsEnthalten.has(t.person.sub) && aktiv(t.person.sub),
+    )
     .map((t) => t.person)
     .sort((a, b) => name(a).localeCompare(name(b), 'de'));
 }

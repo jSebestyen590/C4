@@ -64,7 +64,9 @@ export function createFakeSchulungenStore(quellen: SchulungenQuellen) {
   const aktive = () => new Set(quellen.aktive());
   const eintraegeVon = (terminId: string) => eintraege.filter((e) => e.terminId === terminId);
   const nameBelegt = (name: string, ausser?: string) =>
-    [...schulungen.values()].some((s) => s.name === name && s.id !== ausser);
+    [...schulungen.values()].some(
+      (s) => s.name.toLowerCase() === name.toLowerCase() && s.id !== ausser,
+    );
 
   /** The Termin as detail (its event must exist). */
   const detail = (t: TerminDaten) => {

@@ -50,7 +50,7 @@ function SchulungFormular({ schulung }: Readonly<{ schulung?: SchulungDetailDto 
     },
     onSuccess: async (id) => {
       await schulungenInvalidieren(qc);
-      void navigate(detailLink(id));
+      void navigate(detailLink(id), { replace: true });
     },
   });
   const archivieren = async (archiviert: boolean) => {

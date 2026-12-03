@@ -12,7 +12,7 @@ import {
   type SchulungEingabe,
   type ZustaendigkeitEingabe,
 } from '@c4/shared';
-import { and, asc, desc, eq, gte, inArray, isNull, ne } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, ne, sql } from 'drizzle-orm';
 import type { Db } from './db/client';
 import { sperreBeruehren } from './db/sperren';
 import {
@@ -654,7 +654,7 @@ export function createSchulungenStore(db: Db): SchulungenStore {
           const [vorhanden] = await tx
             .select({ id: schulungen.id })
             .from(schulungen)
-            .where(eq(schulungen.name, daten.name));
+            .where(sql`lower(${schulungen.name}) = ${daten.name.toLowerCase()}`);
           if (vorhanden) throw new SchulungKonflikt(NAME_BELEGT);
           await tx.insert(schulungen).values({
             id,
@@ -677,7 +677,12 @@ export function createSchulungenStore(db: Db): SchulungenStore {
           const [vorhanden] = await tx
             .select({ id: schulungen.id })
             .from(schulungen)
-            .where(and(eq(schulungen.name, daten.name), ne(schulungen.id, id)));
+            .where(
+              and(
+                sql`lower(${schulungen.name}) = ${daten.name.toLowerCase()}`,
+                ne(schulungen.id, id),
+              ),
+            );
           if (vorhanden) throw new SchulungKonflikt(NAME_BELEGT);
           const rows = await tx
             .update(schulungen)

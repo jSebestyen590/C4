@@ -191,7 +191,48 @@ Abschluss, Bestätigen/Ablehnen auf dem Handy, Kette prüfen.
 
 ## Prüfabläufe
 
-(werden von den `browser-check`-Läufen ergänzt)
+### Schulung anlegen + Zuständigkeit
+Route: /schulungen/neu · Breite: Telefon · Spec: ja
+Vorbedingung: Testuser2 (Admin) eingeloggt; es gibt keine Schulung „E2E Hygiene"; mindestens zwei Posten existieren (z. B. „Buchhaltung")
+1. Gehe zu /schulungen; Überschrift „Schulungen", Button „Schulung anlegen" und Button „Kette prüfen" sind sichtbar
+2. Klick Button „Schulung anlegen"
+3. Feld „Name" = "E2E Hygiene"
+4. Feld „Beschreibung" = "Hygieneschulung für den Thekendienst"
+5. Feld „Gültigkeit in Monaten" steht auf 12 (ZahlFeld)
+6. Klick Button „Anlegen"
+7. Erwartet: Detailseite mit Überschrift „E2E Hygiene", Text „Gültigkeit: 12 Monate", Text „Zuständig: kein Posten zugeordnet", Abschnitte „Fällig", „Termine" („Noch keine Termine."), „Zuständigkeit"; Schalter „Nur fällige anzeigen" ist an; Mitglieder mit Zustand „NIE GESCHULT"
+8. Klick Button „Posten zuordnen"
+9. Auswahl „Posten" = „Buchhaltung"; Feld „Start" = heutiges Datum
+10. Klick Button „Speichern"
+11. Erwartet: Dialog schließt; „Zuständig: Buchhaltung"; Eintrag „Buchhaltung" mit „<Start> – unbefristet" und Link „Ändern"
+12. Klick Button „Posten zuordnen"; Auswahl „Posten" = ein anderer Posten; Feld „Start" = heute + 7 Tage; Klick Button „Speichern"
+13. Erwartet: Dialog bleibt offen mit Meldung „Die Zuständigkeit überschneidet sich mit einer anderen dieser Schulung."; Dialog schließen (Escape)
+14. Klick Button „Bearbeiten"; Klick „Erhöhen" am Feld „Gültigkeit in Monaten" (13); Klick Button „Speichern"
+15. Erwartet: zurück auf der Detailseite mit „Gültigkeit: 13 Monate"
+16. Gehe zu /schulungen/neu; Feld „Name" = "E2E Hygiene"; Klick Button „Anlegen"
+17. Erwartet: bleibt auf /schulungen/neu mit Meldung „Es gibt schon eine Schulung mit diesem Namen."
+Nachbedingung: Schulung „E2E Hygiene" bleibt für Folgeprüfungen bestehen (Aufräumen: Bearbeiten → „Löschen" → Bestätigung „Löschen")
+
+### Schulungstermin anlegen und Schulung abschließen
+Route: /schulungen/:id → /kalender/events/neu?schulung=:id · Breite: Telefon · Spec: ja
+Vorbedingung: Schulung „E2E Hygiene" (Gültigkeit 13 Monate), Login als Admin Testuser2; mindestens zwei aktive Mitglieder (Status Anwärter:in/Mitglied) in der Einladungsliste. Testuser2 ist EM und kann deshalb nicht geschult werden.
+1. Öffne Schulung „E2E Hygiene", Klick „Termin anlegen"
+2. Erwartet: Abschnitt „Schulung" mit „Dieses Event ist ein Termin der Schulung E2E Hygiene.", Feld „Einladen, wenn die Gültigkeit innerhalb von … Monaten abläuft" = 4
+3. Feld „Kategorie" = „Sitzung · Teilnahme" (Liste enthält nur „· Teilnahme"-Kategorien)
+4. Klick Button „Erhöhen" am Monatsfeld (Wert 5), danach „Verringern" (Wert 4); Feld „Einzelne Personen einladen" bleibt gefüllt
+5. Feld „Titel (optional)" = „E2E Hygieneschulung"; Felder „Beginn" = jetzt minus 1 Stunde, „Ende" = jetzt plus 1 Stunde; Checkbox „Bilder-Ordner in OneDrive anlegen" abwählen
+6. Klick Button „Speichern"
+7. Erwartet: Event-Seite „E2E Hygieneschulung" mit Abschnitt „Schulung: E2E Hygiene", Text „Noch nicht abgeschlossen." und Button „Schulung abschließen"
+8. Klick Button „Schulung abschließen"; im Dialog nur aktive Mitglieder gelistet; nur eines angehakt lassen, Text „Kann nicht rückgängig gemacht werden" sichtbar
+9. Klick Button „Schulung abschließen" im Dialog
+10. Erwartet: Meldung „Die Schulung ist abgeschlossen."; Text „Abgeschlossen, gültig bis <Datum + 13 Monate>."; „Teilnehmende (1)" mit Antwort „OFFEN"; Text „Das Event kann nicht mehr gelöscht, abgesagt oder verschoben werden."; Menü (Dreipunkt) enthält nur „Bearbeiten"; Hinweis „Die Schulung ist abgeschlossen, die Teilnahme kann nicht mehr geändert werden."
+11. Klick Button „Teilnehmende nachtragen", ein weiteres aktives Mitglied anhaken, Klick Button „Nachtragen"
+12. Erwartet: Meldung „Die Teilnehmenden wurden nachgetragen."; „Teilnehmende (2)", beide „OFFEN"
+13. Menü → „Bearbeiten"
+14. Erwartet: Text „Die Schulung ist abgeschlossen: Datum und Kategorie können nicht mehr geändert werden."; Felder „Kategorie" und „Datum" gesperrt, Feld „Titel (optional)" änderbar
+15. Öffne Schulung „E2E Hygiene"
+16. Erwartet: unter „Termine" der Eintrag „E2E Hygieneschulung" mit „ABGESCHLOSSEN" und „0 bestätigt / 0 abgelehnt / 2 offen"
+Nachbedingung: Event und Ketteneinträge bleiben (unumstößlich); Push an die echten Teilnehmenden auf dev
 
 ## Offen / später
 

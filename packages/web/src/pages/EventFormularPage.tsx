@@ -278,12 +278,19 @@ function EventDatumFelder({
   werte,
   dauer,
   onChange,
-}: Readonly<{ werte: EventWerte; dauer: EventDauer; onChange: (w: EventWerte) => void }>) {
+  gesperrt = false,
+}: Readonly<{
+  werte: EventWerte;
+  dauer: EventDauer;
+  onChange: (w: EventWerte) => void;
+  gesperrt?: boolean;
+}>) {
   if (dauer === 'ganztaegig') {
     const letzterTag = datumPlusTage(werte.bis, -1);
     return (
       <ZeitraumFeld
         label="Zeitraum"
+        disabled={gesperrt}
         von={werte.datum}
         bis={letzterTag < werte.datum ? werte.datum : letzterTag}
         onWert={({ von, bis }) =>
@@ -303,6 +310,7 @@ function EventDatumFelder({
       <TextInput
         label={label}
         type="time"
+        disabled={gesperrt}
         value={wert}
         onChange={(e) => setzen(e.currentTarget.value)}
         style={{ minWidth: 0 }}
@@ -312,6 +320,7 @@ function EventDatumFelder({
       <Stack gap="xs">
         <ZeitraumFeld
           label="Zeitraum"
+          disabled={gesperrt}
           von={werte.datum}
           bis={werte.bis < werte.datum ? werte.datum : werte.bis}
           onWert={({ von, bis }) => onChange({ ...werte, datum: von, bis })}
@@ -327,6 +336,7 @@ function EventDatumFelder({
     <>
       <DatumFeld
         label="Datum"
+        disabled={gesperrt}
         value={werte.datum}
         onWert={(datum) => onChange({ ...werte, datum })}
         loeschbar={false}
@@ -334,6 +344,7 @@ function EventDatumFelder({
       <UhrzeitFelder
         beginn={werte.beginnZeit}
         ende={werte.endeZeit}
+        gesperrt={gesperrt}
         onChange={(z) => onChange({ ...werte, ...z })}
       />
     </>
@@ -513,7 +524,12 @@ function Formular({
         style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}
       >
         <Stack gap="md">
-          <EventDatumFelder werte={werte} dauer={dauer} onChange={setWerte} />
+          <EventDatumFelder
+            werte={werte}
+            dauer={dauer}
+            onChange={setWerte}
+            gesperrt={schulungAbgeschlossen}
+          />
         </Stack>
       </Box>
       <MitgliedSelect

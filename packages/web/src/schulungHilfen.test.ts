@@ -15,6 +15,17 @@ describe('abschlussKandidaten', () => {
     const r = abschlussKandidaten(liste, new Set(['d']), (p) => (p as { sub: string }).sub);
     expect(r.map((p) => p.sub)).toEqual(['a', 'c']);
   });
+
+  it('leaves out inactive members', () => {
+    const liste = [t('a', 'teilnahme'), t('b', 'teilnahme')];
+    const r = abschlussKandidaten(
+      liste,
+      new Set(),
+      (p) => (p as { sub: string }).sub,
+      (s) => s === 'b',
+    );
+    expect(r.map((p) => p.sub)).toEqual(['b']);
+  });
 });
 
 describe('abschlussAuswahl', () => {

@@ -1,8 +1,21 @@
-import { Alert, Anchor, Checkbox, Group, Paper, Stack, Text, Title, Button } from '@mantine/core';
+import {
+  Alert,
+  Anchor,
+  Center,
+  Checkbox,
+  Loader,
+  Modal,
+  Group,
+  Paper,
+  Stack,
+  Text,
+  Title,
+  Button,
+} from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { datumAnzeigen, datumBerlin, type EventDto } from '@c4/shared';
+import { AKTIVE_STATI, datumAnzeigen, datumBerlin, type EventDto } from '@c4/shared';
 import { BestaetigenDialog } from './BestaetigenDialog';
 import { personAnzeigename } from './KalenderAnzeige';
 import { MitgliederMultiSelect } from './MitgliedSelect';
@@ -15,23 +28,52 @@ import { mitgliedLink, mitgliedName } from './mitglied';
 import { useAuth } from './auth';
 
 /** Dialog to close a Termin (preselecting the effective participants) or to add forgotten people. */
-function AbschlussDialog({
+function AbschlussDialog(
+  props: Readonly<{ event: EventDto; nachtrag: boolean; onClose: () => void }>,
+) {
+  const mitglieder = useMitgliederListe();
+  if (!mitglieder.data) {
+    return (
+      <Modal opened onClose={props.onClose} title="Schulung">
+        <Center py="md">
+          <Loader />
+        </Center>
+      </Modal>
+    );
+  }
+  return <AbschlussInhalt {...props} mitglieder={mitglieder.data} />;
+}
+
+function AbschlussInhalt({
   event: e,
   nachtrag,
   onClose,
-}: Readonly<{ event: EventDto; nachtrag: boolean; onClose: () => void }>) {
+  mitglieder,
+}: Readonly<{
+  event: EventDto;
+  nachtrag: boolean;
+  onClose: () => void;
+  mitglieder: NonNullable<ReturnType<typeof useMitgliederListe>['data']>;
+}>) {
   const s = e.schulung!;
-  const mitglieder = useMitgliederListe();
   const abschluss = useSchulungAbschluss();
   const bereits = new Set((s.teilnehmende ?? []).map((t) => t.mitglied.sub));
-  const kandidaten = abschlussKandidaten(e.teilnahmen, bereits, personAnzeigename);
+  const aktive = new Set(
+    mitglieder
+      .filter((m) => !m.deaktiviert && (AKTIVE_STATI as readonly string[]).includes(m.status))
+      .map((m) => m.sub),
+  );
+  const kandidaten = abschlussKandidaten(e.teilnahmen, bereits, personAnzeigename, (sub) =>
+    aktive.has(sub),
+  );
+  const ausgelassen = e.teilnahmen.filter(
+    (t) => t.zustand === 'teilnahme' && !bereits.has(t.person.sub) && !aktive.has(t.person.sub),
+  ).length;
   const [abgehakt, setAbgehakt] = useState<string[]>(nachtrag ? [] : kandidaten.map((p) => p.sub));
   const [weitere, setWeitere] = useState<string[]>([]);
   const gewaehlt = abschlussAuswahl(abgehakt, weitere);
   const ausgeschlossen = new Set([...bereits, ...kandidaten.map((p) => p.sub)]);
-  const waehlbar = (mitglieder.data ?? []).filter(
-    (m) => !m.deaktiviert && !ausgeschlossen.has(m.sub),
-  );
+  const waehlbar = mitglieder.filter((m) => aktive.has(m.sub) && !ausgeschlossen.has(m.sub));
   return (
     <BestaetigenDialog
       titel={nachtrag ? 'Teilnehmende nachtragen' : 'Schulung abschließen'}
@@ -67,6 +109,13 @@ function AbschlussDialog({
               ))}
             </Stack>
           </Checkbox.Group>
+        )}
+        {ausgelassen > 0 && (
+          <Text size="sm" c="dimmed">
+            Nur aktive Mitglieder (Anwärter:innen und Mitglieder) können geschult werden.
+            Eingeladene EM, Externe und deaktivierte Mitglieder ({ausgelassen}) sind nicht
+            aufgeführt.
+          </Text>
         )}
         <MitgliederMultiSelect
           label="Weitere Mitglieder"
