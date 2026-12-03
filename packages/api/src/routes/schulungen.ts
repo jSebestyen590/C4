@@ -13,12 +13,15 @@ import {
   schulungAntwortSchema,
   schulungEingabeSchema,
   zustaendigkeitEingabeSchema,
+  pruefeSchulungsKette,
   type MeineSchulungenDto,
   type SchulungDetailDto,
   type SchulungDto,
   type SchulungTerminDto,
+  type SchulungsKettenDto,
 } from '@c4/shared';
 import { bestEffort } from '../benachrichtigungen';
+import { SCHULUNG_ARCHIV_PRAEFIXE, archivLaden } from '../finanzarchiv';
 import { type AuthEnv } from '../auth';
 import { baueSchulungAnsicht, schulungFehler } from '../schulungAnsicht';
 import type { SchulungKern, StandZeile } from '../schulungen';
@@ -89,6 +92,31 @@ export const schulungenRoutes = (ctx: RoutenKontext) => {
 
   return (
     new Hono<AuthEnv>()
+      // Before `/schulungen/:id`.
+      .get('/schulungen/kette', auth, async (c) => {
+        nurVerwalter(c.get('permissions'));
+        const { eintraege, zaehler } = await deps.schulungen.kettenDaten();
+        const archiv = deps.finanzarchiv.eingerichtet
+          ? await archivLaden(deps.finanzarchiv, [], SCHULUNG_ARCHIV_PRAEFIXE)
+              .then(({ objekte }) => ({ objekte }))
+              .catch(() => {
+                throw new HTTPException(502, {
+                  message: 'Das Archiv ist nicht erreichbar. Bitte versuche es später noch einmal.',
+                });
+              })
+          : null;
+        const ergebnis = await pruefeSchulungsKette(eintraege, zaehler, archiv);
+        const dto: SchulungsKettenDto = {
+          ...ergebnis,
+          zaehlerWert: zaehler.wert,
+          zaehlerHash: zaehler.letzterHash,
+          zaehlerPasst: !ergebnis.fehler.some((f) => f.art === 'zaehler'),
+          archivEingerichtet: archiv !== null,
+          ok: ergebnis.fehler.length === 0,
+          geprueftAm: new Date().toISOString(),
+        };
+        return c.json(dto);
+      })
       .get('/schulungen', auth, async (c) => {
         const { sub } = c.get('user');
         const permissions = c.get('permissions');

@@ -40,6 +40,8 @@ import { createProtokolleStore } from './protokolle';
 import { createTrichterStore } from './trichter';
 import { createLagerAbgleichStore } from './lagerAbgleich';
 import { finanzExport } from './finanzExport';
+import { exporteAusfuehren, schulungExport } from './schulungExport';
+import { registriereSchulungAufgaben, schulungSofortPush } from './schulungBenachrichtigungen';
 import { datenexportMitBelegdateien } from './finanzenDatenexportJob';
 import { sumupAbrufen } from './finanzenSumupJob';
 import { createSumup, createSumupSecretLeser } from './sumup';
@@ -98,6 +100,25 @@ export function createProduction() {
   });
   const privatpartys = createPrivatpartysStore(db);
   const schulungen = createSchulungenStore(db);
+  registriereSchulungAufgaben(benachrichtigungen, {
+    benachrichtigungen,
+    store: schulungen,
+    namen: async (subs) => {
+      const [rows, konten] = await Promise.all([mitglieder.alle(), userAdmin.konten()]);
+      return new Map(
+        subs.map((sub) => {
+          const zeile = rows.find((r) => r.sub === sub);
+          return [
+            sub,
+            konten.get(sub)?.username ?? (zeile ? `${zeile.vorname} ${zeile.nachname}` : sub),
+          ];
+        }),
+      );
+    },
+    posten,
+    rechteUeberlassungen,
+    userAdmin,
+  });
   const pingDb = async () => {
     await pool.query('select 1');
   };
@@ -163,6 +184,7 @@ export function createProduction() {
     protokolle: createProtokolleStore(db),
     privatpartys,
     schulungen,
+    schulungNachAbschluss: (e) => schulungSofortPush(benachrichtigungen, e),
     partymail,
     benachrichtigungen,
     onedrive,
@@ -179,18 +201,23 @@ export function createProduction() {
   return {
     app,
     pingDb,
+    /** Daily archive export: Finanzen and Schulungen as two independent steps. */
     finanzExportJob: (jetzt: Date) =>
-      finanzExport(
-        {
-          store: finanzen,
-          archiv: finanzarchiv,
-          benachrichtigungen,
-          posten,
-          rechteUeberlassungen,
-          userAdmin,
-        },
-        jetzt,
-      ),
+      exporteAusfuehren({
+        finanzen: () =>
+          finanzExport(
+            {
+              store: finanzen,
+              archiv: finanzarchiv,
+              benachrichtigungen,
+              posten,
+              rechteUeberlassungen,
+              userAdmin,
+            },
+            jetzt,
+          ),
+        schulungen: () => schulungExport({ store: schulungen, archiv: finanzarchiv }, jetzt),
+      }),
     datenexportJob,
     sumupJob,
     pushJob: (jetzt: Date) => benachrichtigungen.pushJob(jetzt),

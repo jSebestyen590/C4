@@ -12,7 +12,7 @@ import {
   type SchulungEingabe,
   type ZustaendigkeitEingabe,
 } from '@c4/shared';
-import { and, asc, desc, eq, inArray, isNull, ne } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, ne } from 'drizzle-orm';
 import type { Db } from './db/client';
 import { sperreBeruehren } from './db/sperren';
 import {
@@ -22,12 +22,13 @@ import {
   posten,
   postenBesetzungen,
   schulungEintraege,
+  schulungExporte,
   schulungTermine,
   schulungZustaendigkeiten,
   schulungen,
 } from './db/schema';
 import { istAktuell, rechteAktiv, ueberschneiden } from './posten';
-import { eintragAnhaengen, zeileZuEintrag } from './schulungKette';
+import { eintragAnhaengen, ketteLaden, zeileZuEintrag } from './schulungKette';
 import { istEindeutigVerletzt } from './kalender';
 
 // Schulungen (docs/schulungen.md): store and logic. The hash chain (`schulungKette.ts`) is the
@@ -212,6 +213,23 @@ export interface SchulungenStore {
     teilgenommen: boolean,
     jetzt?: Date,
   ): Promise<AntwortErgebnis | undefined>;
+
+  // ----- Chain reading (check, export, reminders)
+  /** Entries after `nachSeq` (default: all) and the counter row, read from one snapshot. */
+  kettenDaten(nachSeq?: number): Promise<{
+    eintraege: KettenSchulungsEintrag[];
+    zaehler: { wert: number; letzterHash: string };
+  }>;
+  /** `abschluss`/`nachtrag` entries created at or after `seit`, ordered by `seq`. */
+  abschluesseSeit(seit: Date): Promise<KettenSchulungsEintrag[]>;
+  /** `bis_seq` of the last archive export (0 = none yet). */
+  letzterExportSeq(): Promise<number>;
+  exportEintragen(e: {
+    bisSeq: number;
+    kopfHash: string;
+    schluessel: string;
+    erstelltAm: Date;
+  }): Promise<void>;
 }
 
 // ----- Pure logic (shared by the database store and the fake)
@@ -862,6 +880,32 @@ export function createSchulungenStore(db: Db): SchulungenStore {
         );
         return { seq, terminId, teilgenommen };
       });
+    },
+
+    kettenDaten: (nachSeq = 0) => ketteLaden(db, nachSeq),
+    async abschluesseSeit(seit) {
+      const zeilen = await db
+        .select()
+        .from(schulungEintraege)
+        .where(
+          and(
+            inArray(schulungEintraege.typ, ['abschluss', 'nachtrag']),
+            gte(schulungEintraege.erstelltAm, seit),
+          ),
+        )
+        .orderBy(asc(schulungEintraege.seq));
+      return zeilen.map(zeileZuEintrag);
+    },
+    async letzterExportSeq() {
+      const [r] = await db
+        .select({ bisSeq: schulungExporte.bisSeq })
+        .from(schulungExporte)
+        .orderBy(desc(schulungExporte.bisSeq))
+        .limit(1);
+      return r?.bisSeq ?? 0;
+    },
+    async exportEintragen(e) {
+      await db.insert(schulungExporte).values({ id: randomUUID(), ...e });
     },
   };
 

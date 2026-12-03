@@ -183,16 +183,21 @@ async function begrenzt<T, R>(liste: readonly T[], f: (x: T) => Promise<R>): Pro
   return ergebnis;
 }
 
-/** Reads everything `pruefeArchiv` needs: all versions of the export, anchor and Festschreibung objects and the Beleg checksums. */
+/** Key prefixes of the Finanzen archive objects (`pruefeArchiv`). */
+export const FINANZ_ARCHIV_PRAEFIXE = ['export/', 'anker/', 'festschreibung/'] as const;
+/** Key prefixes of the Schulungen archive objects (`pruefeSchulungsKette`), same bucket. */
+export const SCHULUNG_ARCHIV_PRAEFIXE = ['schulungen/export/', 'schulungen/anker/'] as const;
+
+/**
+ * Reads everything `pruefeArchiv` needs: all versions of the objects below `praefixe` (Finanzen:
+ * export, anchor and Festschreibung; Schulungen: `schulungen/export|anker`) and the Beleg checksums.
+ */
 export async function archivLaden(
   archiv: Finanzarchiv,
   belegDateien: readonly { sha256: string; schluessel: string }[],
+  praefixe: readonly string[] = FINANZ_ARCHIV_PRAEFIXE,
 ): Promise<ArchivDaten> {
-  const gelistet = (
-    await Promise.all(
-      ['export/', 'anker/', 'festschreibung/'].map((p) => archiv.versionenAuflisten(p)),
-    )
-  ).flat();
+  const gelistet = (await Promise.all(praefixe.map((p) => archiv.versionenAuflisten(p)))).flat();
   const objekte = await begrenzt(gelistet, async (o) => ({
     schluessel: o.schluessel,
     versionen: await Promise.all(o.versionIds.map((v) => archiv.lesen(o.schluessel, v))),

@@ -8,7 +8,7 @@ const httpHandler = handle(app);
 
 /**
  * Invoked by API Gateway (HTTP) and by the EventBridge schedule (`{ "c4": "push-job" }`, every
- * 5 minutes, see docs/benachrichtigungen.md) and `{ "c4": "mail-job" }` (every 2 minutes, Party-Mail) and `{ "c4": "finanz-export" }` (daily, Finanzarchiv) and `{ "c4": "sumup-job" }` (hourly, SumUp transactions and payouts).
+ * 5 minutes, see docs/benachrichtigungen.md) and `{ "c4": "mail-job" }` (every 2 minutes, Party-Mail) and `{ "c4": "finanz-export" }` (daily, Finanzarchiv and Schulungen archive, two independent steps; the result lists both) and `{ "c4": "sumup-job" }` (hourly, SumUp transactions and payouts).
  * `{ "c4": "datenexport", id, von, bis, sub }` is the asynchronous Datenexport with Beleg files (self-invoke from the API).
  * `{ "c4": "health" }` checks the database (deploy smoke test, `aws lambda invoke`); it throws when the DB is down.
  */
@@ -33,7 +33,7 @@ export const handler = async (event: unknown, context: unknown): Promise<unknown
     event !== null &&
     (event as { c4?: unknown }).c4 === 'finanz-export'
   ) {
-    return { ok: true, ...(await finanzExportJob(new Date())) };
+    return await finanzExportJob(new Date());
   }
   if (
     typeof event === 'object' &&

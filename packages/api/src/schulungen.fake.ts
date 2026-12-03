@@ -59,6 +59,7 @@ export function createFakeSchulungenStore(quellen: SchulungenQuellen) {
   >();
   const termine = new Map<string, TerminDaten>();
   const eintraege: KettenSchulungsEintrag[] = [];
+  const exporte: { bisSeq: number; kopfHash: string; schluessel: string; erstelltAm: Date }[] = [];
 
   const aktive = () => new Set(quellen.aktive());
   const eintraegeVon = (terminId: string) => eintraege.filter((e) => e.terminId === terminId);
@@ -316,6 +317,25 @@ export function createFakeSchulungenStore(quellen: SchulungenQuellen) {
       );
       return { seq, terminId, teilgenommen };
     },
+
+    async kettenDaten(nachSeq = 0) {
+      const letzte = eintraege.at(-1);
+      return {
+        eintraege: eintraege.filter((e) => e.seq > nachSeq),
+        zaehler: { wert: letzte?.seq ?? 0, letzterHash: letzte?.hash ?? GENESIS_HASH },
+      };
+    },
+    async abschluesseSeit(seit) {
+      return eintraege.filter(
+        (e) => (e.typ === 'abschluss' || e.typ === 'nachtrag') && new Date(e.erstelltAm) >= seit,
+      );
+    },
+    async letzterExportSeq() {
+      return exporte.at(-1)?.bisSeq ?? 0;
+    },
+    async exportEintragen(e) {
+      exporte.push(e);
+    },
   };
 
   return {
@@ -324,6 +344,7 @@ export function createFakeSchulungenStore(quellen: SchulungenQuellen) {
     zustaendigkeiten,
     termine,
     eintraege,
+    exporte,
     /** Links an event to a Schulung like `KalenderStore.eventAnlegen` does with its third argument. */
     terminAnlegen: (schulungId: string, eventId: string, einladenMonate: number) => {
       const id = randomUUID();

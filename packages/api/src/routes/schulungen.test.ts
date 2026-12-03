@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   pruefeSchulungsKette,
+  schulungsExportZeile,
   type EventDto,
   type MeineSchulungenDto,
   type SchulungDetailDto,
@@ -558,5 +559,93 @@ describe('schulungen: Event-Regeln und Event-Abschnitt', () => {
     expect(
       (await t.app.request('/api/kalender/events/e1', json('admin-token', 'DELETE'))).status,
     ).toBe(200);
+  });
+});
+
+describe('schulungen: Kette prüfen', () => {
+  type Kette = {
+    ok: boolean;
+    anzahl: number;
+    zaehlerPasst: boolean;
+    archivEingerichtet: boolean;
+    exporte: number;
+    anker: number;
+    nichtExportiert: number;
+    fehler: { seq: number; art: string; schluessel?: string }[];
+  };
+  const kette = async (t: Awaited<ReturnType<typeof setup>>, token = 'admin-token') =>
+    t.app.request('/api/schulungen/kette', json(token, 'GET'));
+
+  /** An Abschluss with one answer: entries 1 and 2. */
+  const mitEintraegen = async () => {
+    const t = await setup();
+    const id = await t.anlegen();
+    const terminId = await t.termin(id);
+    await t.abschliessen(terminId, ['m3', 'r']);
+    await t.antwort(terminId, 'reader-token', true);
+    return t;
+  };
+
+  it('is only for schulungen:verwalten (also not for the responsible Posten holder)', async () => {
+    const t = await setup();
+    const id = await t.anlegen();
+    await t.zustaendig(id);
+    expect((await kette(t, 'reader-token')).status).toBe(403);
+    expect((await kette(t, 'member-token')).status).toBe(403);
+    expect((await kette(t)).status).toBe(200);
+  });
+
+  it('accepts a matching archive and counts what is not exported yet', async () => {
+    const t = await mitEintraegen();
+    const e1 = t.schulungenFake.eintraege[0]!;
+    t.archivObjekte.set('schulungen/export/2027-01-07.jsonl', [schulungsExportZeile(e1) + '\n']);
+    t.archivObjekte.set('schulungen/anker/2027-01-07.json', [
+      JSON.stringify({ bis_seq: 1, kopf_hash: e1.hash, erstellt_am: 'x' }),
+    ]);
+    // Finanzen objects are not mixed up with the Schulungen ones
+    t.archivObjekte.set('export/2027-01-07.jsonl', ['kein json']);
+    const dto = (await (await kette(t)).json()) as Kette;
+    expect(dto).toMatchObject({
+      ok: true,
+      anzahl: 2,
+      zaehlerPasst: true,
+      archivEingerichtet: true,
+      exporte: 1,
+      anker: 1,
+      nichtExportiert: 1,
+      fehler: [],
+    });
+  });
+
+  it('finds a manipulated line and a second version', async () => {
+    const t = await mitEintraegen();
+    const e1 = t.schulungenFake.eintraege[0]!;
+    t.archivObjekte.set('schulungen/export/a.jsonl', [
+      schulungsExportZeile(e1).replace('"schulung_name":"Hygiene"', '"schulung_name":"X"') + '\n',
+    ]);
+    t.archivObjekte.set('schulungen/anker/a.json', [
+      JSON.stringify({ bis_seq: 1, kopf_hash: e1.hash, erstellt_am: 'x' }),
+      JSON.stringify({ bis_seq: 1, kopf_hash: e1.hash, erstellt_am: 'y' }),
+    ]);
+    const dto = (await (await kette(t)).json()) as Kette;
+    expect(dto.ok).toBe(false);
+    expect(dto.fehler.map((f) => f.art).sort()).toEqual([
+      'archiv_abweichung',
+      'archiv_ueberschrieben',
+    ]);
+  });
+
+  it('finds a tampered entry in the database', async () => {
+    const t = await mitEintraegen();
+    t.schulungenFake.eintraege[0]!.erstelltVon = 'jemand-anderes';
+    const dto = (await (await kette(t)).json()) as Kette;
+    expect(dto.ok).toBe(false);
+    expect(dto.fehler).toContainEqual({ seq: 1, art: 'hash' });
+  });
+
+  it('answers 502 when the archive cannot be read', async () => {
+    const t = await mitEintraegen();
+    t.finanzarchiv.versionenAuflisten.mockRejectedValueOnce(new Error('S3'));
+    expect((await kette(t)).status).toBe(502);
   });
 });

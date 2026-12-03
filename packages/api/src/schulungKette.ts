@@ -137,13 +137,16 @@ export async function eintraegeJeTermin(
   return zeilen.map(zeileZuEintrag);
 }
 
-/** The whole chain and the counter row, read from one snapshot. */
-export async function ketteLaden(db: Db): Promise<{
+/** The chain (after `nachSeq`) and the counter row, read from one snapshot. */
+export async function ketteLaden(
+  db: Db,
+  nachSeq = 0,
+): Promise<{
   eintraege: KettenSchulungsEintrag[];
   zaehler: { wert: number; letzterHash: string };
 }> {
   return db.transaction(async (tx) => {
-    const eintraege = await eintraegeLaden(tx);
+    const eintraege = await eintraegeLaden(tx, nachSeq);
     const [z] = await tx.select().from(schulungZaehler).where(eq(schulungZaehler.name, 'kette'));
     return { eintraege, zaehler: { wert: z?.wert ?? 0, letzterHash: z?.letzterHash ?? '' } };
   });

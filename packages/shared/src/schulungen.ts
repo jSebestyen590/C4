@@ -349,6 +349,19 @@ export interface SchulungsKettenErgebnis {
   nichtExportiert: number;
 }
 
+/** `GET /api/schulungen/kette`. */
+export interface SchulungsKettenDto extends SchulungsKettenErgebnis {
+  /** `schulung_zaehler` 'kette': last `seq` and hash; must match the last entry. */
+  zaehlerWert: number;
+  zaehlerHash: string;
+  zaehlerPasst: boolean;
+  /** False without an archive bucket (local development): only the database was checked. */
+  archivEingerichtet: boolean;
+  /** No errors and the counter matches. */
+  ok: boolean;
+  geprueftAm: string;
+}
+
 function istObjekt(w: unknown): w is Record<string, unknown> {
   return typeof w === 'object' && w !== null && !Array.isArray(w);
 }
