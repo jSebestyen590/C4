@@ -8,15 +8,15 @@ Tabellen (`push_abos`, `benachrichtigung_einstellungen`, `push_versand`, `push_s
 
 ## Überblick
 
-Allgemeines Modul für Web-Push-Nachrichten, das keinen Feature-Bereich kennt: Kalender, Geburtstage, Schlüssel, Umfragen, Todos, Privatpartys und Rechte-Überlassungen nutzen es über je ein Modul `*Benachrichtigungen.ts`. Arten stehen in der Registry `BENACHRICHTIGUNGS_ARTEN` (`packages/shared/src/benachrichtigungen.ts`); pro Person wird je Art gespeichert, ob sie aktiv ist, und jedes Gerät muss Push selbst aktivieren. Versand und Job liegen in `packages/api/src/benachrichtigungen.ts`, die Einstellungen auf der Seite `/benachrichtigungen`.
+Allgemeines Modul für Web-Push-Nachrichten, das keinen Feature-Bereich kennt: Kalender, Geburtstage, Schlüssel, Umfragen, Todos, Privatpartys, Rechte-Überlassungen und Schulungen nutzen es über je ein Modul `*Benachrichtigungen.ts`. Arten stehen in der Registry `BENACHRICHTIGUNGS_ARTEN` (`packages/shared/src/benachrichtigungen.ts`); pro Person wird je Art gespeichert, ob sie aktiv ist, und jedes Gerät muss Push selbst aktivieren. Versand und Job liegen in `packages/api/src/benachrichtigungen.ts`, die Einstellungen auf der Seite `/benachrichtigungen`.
 
-Abschnitte: Dateien, Konzept, Tabellen, API, Versand und Job, Verlauf, Kalender-Arten, Umfragen, Privatpartys, Todos, Geburtstage, Web, iOS, Kosten und Betrieb, Schlüssel-Anfragen: stündliche Wiederholung
+Abschnitte: Dateien, Konzept, Tabellen, API, Versand und Job, Verlauf, Kalender-Arten, Umfragen, Privatpartys, Schulungen, Todos, Geburtstage, Web, iOS, Kosten und Betrieb, Schlüssel-Anfragen: stündliche Wiederholung
 
 ## Dateien
 
 | Bereich | Dateien                                                                                                                                                                                                                                                                                                                                   |
 | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| API     | `packages/api/src/benachrichtigungen.ts` (Versand, Job), `benachrichtigungen.fake.ts`; je Bereich `kalenderBenachrichtigungen.ts`, `geburtstagBenachrichtigungen.ts`, `schluesselBenachrichtigungen.ts`, `umfrageBenachrichtigungen.ts`, `todoBenachrichtigungen.ts`, `privatpartyBenachrichtigungen.ts`; Registrierung in `bootstrap.ts` |
+| API     | `packages/api/src/benachrichtigungen.ts` (Versand, Job), `benachrichtigungen.fake.ts`; je Bereich `kalenderBenachrichtigungen.ts`, `geburtstagBenachrichtigungen.ts`, `schluesselBenachrichtigungen.ts`, `umfrageBenachrichtigungen.ts`, `todoBenachrichtigungen.ts`, `privatpartyBenachrichtigungen.ts`, `schulungBenachrichtigungen.ts`; Registrierung in `bootstrap.ts` |
 | Shared  | `packages/shared/src/benachrichtigungen.ts` (`BENACHRICHTIGUNGS_ARTEN`, `effektiveEinstellung`)                                                                                                                                                                                                                                           |
 | Web     | `pages/BenachrichtigungenPage.tsx`, `pages/BenachrichtigungsVerlaufPage.tsx`, `benachrichtigungVerlauf.ts`, `verlaufFilter.ts`, `PushAbfrage.tsx`, `pushGeraet.ts`, `usePushGeraet.ts`, `public/sw.js`                                                                                                                                    |
 | Tests   | `packages/api/src/benachrichtigungen.test.ts`, die `*Benachrichtigungen.test.ts` der Bereiche; `packages/shared/src/benachrichtigungen.test.ts`; `packages/web/src/pushGeraet.test.ts`, `packages/web/src/verlaufFilter.test.ts`                                                                                                          |
@@ -56,6 +56,8 @@ Abschnitte: Dateien, Konzept, Tabellen, API, Versand und Job, Verlauf, Kalender-
 | `todo.frist`                    | Ein offenes Todo ist heute oder in den nächsten 2 Tagen fällig; ab 9 Uhr (Berlin), einmal je Todo, Deadline und Person; überfällige offene Todos täglich („Todo überfällig“, siehe [todos.md](./todos.md))                                                                     | an, nicht abschaltbar            |
 | `buch.ueberzug`                 | Nach einer Buch-Abrechnung liegt dein Buch unter dem erlaubten Überzug (Text: „Du bist mit 30,50 € in der Barzahlung“); Link auf `/app/buch` (siehe [buch.md](./buch.md))                                                                                                      | an                               |
 | `privatpartys.anfrage`          | Neue Privatparty-Anfrage; nur Inhaber:innen von `privatpartys:verwalten` (siehe [privatpartys.md](./privatpartys.md))                                                                                                                                                          | an                               |
+| `schulungen.bestaetigen`        | Bitte, die Teilnahme an einer Schulung zu bestätigen (Abschluss/Nachtrag, dann täglich ab 18 Uhr an 4 Tagen); (siehe [schulungen.md](./schulungen.md#push)) | an, nicht abschaltbar            |
+| `schulungen.unbestaetigt`       | Wer eine Schulung noch nicht bestätigt hat (am 5. Tag, an die Zuständigen der Schulung) | an                               |
 | `privatpartys.nachricht`        | Weitere Nachricht zu einer bestehenden Privatparty; nur Inhaber:innen von `privatpartys:verwalten`                                                                                                                                                                             | an                               |
 | `rechte.ueberlassen`            | Dir wurden Rechte überlassen (nur beim Anlegen, nicht beim Ändern); Text nennt Posten und Rechte, Link `/app/profil` (siehe [posten.md](./posten.md#rechte-überlassen))                                                                                                      | an                               |
 
@@ -155,6 +157,18 @@ bestehenden Privatparty); beide an alle mit dem Recht `privatpartys:verwalten`. 
 gleiche Regeln wie `rechteVon`) plus Admins aus den Cognito-Rollen. Verschickt werden sie vom Mail-Abruf-Job
 (siehe [privatpartys.md](./privatpartys.md)), Dedupe-Schlüssel ist die `Message-ID`. Die Nachricht beim Event aus der Umfrage ist `umfrage.termin` (alle Mitglieder
 sind im Kreis der Umfrage).
+
+## Schulungen
+
+Bereich „Schulungen“ (`packages/api/src/schulungBenachrichtigungen.ts`, Details in [schulungen.md](./schulungen.md#push)):
+
+- `schulungen.bestaetigen` (an, **nicht abschaltbar**): Bitte, die Teilnahme zu bestätigen, sofort nach Abschluss/Nachtrag an alle
+  Aufgeführten und als tägliche Erinnerung ab 18 Uhr an den 4 Tagen danach, solange offen. Schlüssel
+  `schulung-bestaetigen:<seq>:<sub>:<datum>`, Link `/app/schulungen`.
+- `schulungen.unbestaetigt` (an): am 5. Tag ab 18 Uhr einmal an die Zuständigen der Schulung (ohne Zuständigkeit: Inhaber von
+  `schulungen:verwalten`), wer noch offen ist. Schlüssel `schulung-offen:<seq>`, Link auf die Event-Seite.
+
+Die Erinnerungen laufen als Job-Aufgabe `schulungen.erinnerungen` (`registriereAufgabe`, in `bootstrap.ts` registriert).
 
 ## Todos
 
