@@ -1,0 +1,200 @@
+# Schulungen
+
+Plan vom 03.12.2026. Umsetzung in einer eigenen Session (siehe CLAUDE.md, größeres Feature).
+
+## Ziel
+
+Schulungen (z. B. Hygiene) werden in der App historisiert. Jede Schulung hat eine Gültigkeit in Monaten; jedes aktive Mitglied
+(Status `anwaerter` oder `mitglied`, nicht deaktiviert) soll immer eine gültige Schulung haben. Ein Posten ist für eine Schulung
+zuständig (Zuordnung mit Historie). Der zuständige Posten sieht, wer bis wann nachgeschult werden muss, legt Schulungstermine als
+Teilnahme-Events an, lädt dabei automatisch alle ein, deren Gültigkeit bald endet, und schließt den Termin nach der Schulung ab.
+Danach bestätigt jede:r Teilnehmende per Push-Aufforderung die Teilnahme oder lehnt ab. Abschluss, Bestätigung und Ablehnung sind
+unumstößlich: eigene Hash-Kette wie das Finanzjournal, täglich ins Object-Lock-Archiv.
+
+## Entscheidungen
+
+1. **Begriffe:** *Schulung* = Art (Name, Beschreibung, Gültigkeit), Tabelle `schulungen`. *Termin* = Event mit Verknüpfung
+   (`schulung_termine`). *Nachweis* = bestätigte Teilnahme an einem abgeschlossenen Termin.
+2. **Gültigkeit ab Schulungsdatum:** Schulungsdatum = Kalendertag des Event-Beginns (Europe/Berlin). `gueltig_bis` =
+   `monateVerschieben(datum, gueltigkeit_monate)` (inklusive). Der Wert wird beim Abschluss in den Ketteneintrag geschrieben;
+   eine spätere Änderung der Gültigkeit wirkt nur auf neue Abschlüsse. Eine späte Bestätigung verlängert nichts.
+   Gültig ist nur, was bestätigt ist; offene Bestätigungen zählen nicht (werden aber angezeigt).
+3. **Kein Nachtrag** von Schulungen ohne Event oder aus der Zeit vor der App. Anfangs sind alle aktiven Mitglieder fällig.
+4. **Aktiv** = Status `anwaerter`/`mitglied`, `deaktiviert_am` leer. Neue Konstante `AKTIVE_STATI` in
+   `packages/shared/src/status.ts` (bestehende lokale Listen in `protokolle.ts`/`protokolleAnsicht.ts` dürfen sie nutzen, kein Muss).
+5. **Rechte:**
+   - Neues Recht `schulungen:verwalten` (in `PERMISSIONS`, `POSTEN_RECHTE`, Label „Schulungen verwalten“): Schulungen anlegen,
+     bearbeiten, archivieren, Zuständigkeit (Posten) zuordnen, alles was der zuständige Posten darf, Kette prüfen. Admins haben es.
+   - **Zuständig für eine Schulung** ist, wer den an diesem Tag zugeordneten Posten innerhalb der Übergangszeit hält
+     (`rechteAktiv` aus `posten.ts`). Kein eigenes Recht nötig, berechnet je Schulung: `darfSchulung(sub, schulungId)` =
+     `schulungen:verwalten` ODER zuständig. Zuständige legen Termine an, schließen ab, tragen nach, sehen Fälligkeiten.
+   - Alle Status sehen ihre eigenen Schulungen (Menüpunkt „Schulungen“ für alle mit Profilzeile). Fremde Nachweise sehen nur
+     Zuständige und `schulungen:verwalten`; nicht auf Mitgliederseiten.
+6. **Zuständigkeit mit Historie:** Tabelle `schulung_zustaendigkeiten` (Posten mit `start_datum`, `end_datum` inklusive, null =
+   offen), keine Überschneidung je Schulung (Prüfung wie `keineUeberschneidung` mit `sperreBeruehren(tx, 'schulung:<id>')`).
+   Pflege auf der Schulungsseite wie Besetzungen bei Posten. Ohne aktuelle Zuständigkeit verwaltet nur `schulungen:verwalten`.
+7. **Termin anlegen:** Auf der Schulungsseite „Termin anlegen“ öffnet das Event-Formular (`KalenderFormular`) mit
+   `?schulung=<id>`. Das Formular bekommt dann einen Abschnitt „Schulung“: feste Schulung (Anzeige), Kategorie nur
+   Teilnahme-Kategorien, Teilnahme-Kreis „Niemand vorab“, und `ZahlFeld` „Einladen, wenn die Gültigkeit innerhalb von … Monaten
+   abläuft“ (Standard 4, 0–Gültigkeit). Bezugsdatum ist der Termin-Tag: eingeladen wird jedes aktive Mitglied ohne gültigen
+   Nachweis oder mit `gueltig_bis` < Termin-Tag + N Monate. Die berechnete Liste füllt „Einzelne Personen einladen“ vor und bleibt
+   dort änderbar (Snapshot über das bestehende `eingeladen`, kein dynamischer Kreis). Neuberechnung bei Änderung von Datum oder N
+   (Hinweis, dass manuelle Änderungen dabei überschrieben werden). Vorschlag kommt von
+   `GET /api/schulungen/:id/einladungsvorschlag?datum=&monate=`.
+   `eventEingabeSchema` bekommt optional `schulungId` (nur beim Anlegen; Prüfung `darfSchulung`, Kategorie muss Teilnahme sein).
+   Die Zeile in `schulung_termine` entsteht in derselben Transaktion wie das Event. Muster: Verknüpfung auf der Gegenseite wie
+   `privatpartys.eventId`, kein FK auf `events`.
+8. **Event-Regeln** solange nicht abgeschlossen: normales Event, Löschen löscht die Verknüpfung mit. **Nach Abschluss:** Löschen,
+   Absagen, Datum ändern und Wechsel der Art antworten 409 („Die Schulung ist abgeschlossen.“); Teilnahme-Antworten ebenfalls 409.
+   Titel/Beschreibung bleiben änderbar.
+9. **Abschluss:** Auf der Event-Seite Abschnitt „Schulung: <Name>“ (für alle sichtbar, Aktionen nur mit `darfSchulung`).
+   Button „Schulung abschließen“ ab Event-Beginn, nicht bei abgesagten Events. Dialog: Liste der effektiv Teilnehmenden
+   (`teilnehmend`) vorausgewählt (Checkboxen), dazu Auswahl weiterer aktiver Mitglieder; Hinweis „Kann nicht rückgängig gemacht
+   werden. Die Ausgewählten werden gebeten, ihre Teilnahme zu bestätigen.“ Ergebnis: Ketteneintrag `abschluss`. Mindestens eine
+   Person.
+10. **Nachtragen:** Auf einem abgeschlossenen Termin „Teilnehmende nachtragen“ (vergessene Personen, gleicher Dialog ohne die
+    schon Enthaltenen): Ketteneintrag `nachtrag` mit gleichem Datum und `gueltig_bis` wie der Abschluss. Wer zu Unrecht
+    aufgeführt ist, lehnt selbst ab; es gibt kein Entfernen.
+11. **Bestätigen / Ablehnen:** Nur für sich selbst, einmalig und endgültig (Dialog mit Hinweis). Buttons „Ich habe
+    teilgenommen“ / „Ich war nicht dabei“ auf „Meine Schulungen“ und im Abschnitt der Event-Seite. Ketteneintrag `bestaetigung`
+    bzw. `ablehnung`. Zweite Antwort 409. Deaktivierte können nicht antworten; ihre offenen Bestätigungen fallen aus den Listen.
+    Keine Frist: offen bleibt offen, Zuständige sehen es.
+12. **Push:** Art `schulungen.bestaetigen` (Bereich „Schulungen“, standardmäßig an, nicht abschaltbar), Titel „Schulung
+    bestätigen“, Text „Bitte bestätige deine Teilnahme an der Schulung <Name> vom TT.MM.JJJJ.“, Ziel `/app/schulungen`. Sofort
+    bei Abschluss/Nachtrag (best effort, nicht die handelnde Person ausnehmen: auch sie muss bestätigen). Erinnerung über
+    `registriereAufgabe`: **täglich** ab 18 Uhr (`stundeBerlin`) an den 4 Tagen nach dem Abschluss- bzw. Nachtragstag, solange
+    offen (`dedupeSchluessel: schulung-bestaetigen:<eintrag-seq>:<sub>:<datum>`), also höchstens 4 Erinnerungen.
+    **Danach** (am 5. Tag ab 18 Uhr, einmal je Abschluss/Nachtrag, `dedupeSchluessel: schulung-offen:<eintrag-seq>`) bekommen
+    alle Zuständigen der Schulung (Posten-Inhaber nach `rechteAktiv` an diesem Tag; ohne Zuständigkeit die Inhaber von
+    `schulungen:verwalten`, Helper wie `mitgliederMitRecht`) die Art `schulungen.unbestaetigt` (Bereich „Schulungen“,
+    standardmäßig an, abschaltbar): Titel „Schulung nicht bestätigt“, Text „Noch nicht bestätigt (<Name>, TT.MM.JJJJ):
+    user1, user2, …“ (Usernames, Fallback Vorname Nachname; ab 5 Namen „user1, user2, user3 und n weitere“), Ziel die
+    Event-Seite. Nur wenn noch jemand offen ist. Keine Push an Zuständige bei Ablehnung (sichtbar in der Übersicht).
+13. **Fälligkeit** (`packages/shared/src/schulungen.ts`, reine Funktionen mit Tests): je aktivem Mitglied und Schulung
+    `gueltigBis` = max. `gueltig_bis` der bestätigten Nachweise, Zustand `nie` / `abgelaufen` / `laeuft_ab` (innerhalb von
+    `warnMonate`, fest 2 Monate) / `gueltig`, dazu `offen` (Anzahl unbestätigter Termine). Sortierung: nie, abgelaufen,
+    nach `gueltigBis` aufsteigend.
+14. **Hash-Kette** (eigene, unabhängig vom Journal):
+    - Tabelle `schulung_eintraege`: `seq` (lückenlos ab 1, PK), `id` (uuid), `typ` (`abschluss`/`nachtrag`/`bestaetigung`/
+      `ablehnung`), `termin_id`, `inhalt` (jsonb, die Fachdaten), `erstellt_von`, `erstellt_am`, `prev_hash`, `hash`.
+      Zähler-Tabelle `schulung_zaehler` (`name`, `wert`, `letzter_hash`, Genesis-Zeile `kette`, 0, 64 Nullen) wie `fin_zaehler`;
+      Anhängen wie `einfuegen` in `finanzen.ts:741-800` (UPDATE … RETURNING, OCC-Retry über `transaktionenWiederholen`).
+    - Hash = SHA-256-hex(`prev_hash` + "\n" + `kanonischJson`(Eintrag)). Eintrag (Version 1): `v`, `seq`, `id`, `typ`,
+      `termin_id`, `erstellt_von`, `erstellt_am` (ISO UTC mit ms) und je Typ:
+      - `abschluss`/`nachtrag`: `schulung_id`, `schulung_name`, `event_id`, `datum`, `gueltigkeit_monate`, `gueltig_bis`,
+        `teilnehmende` (Subs, sortiert)
+      - `bestaetigung`/`ablehnung`: `sub`
+      Nur Subs, keine Namen oder Usernames in der Kette (Archiv ist 10 Jahre nicht löschbar).
+    - `kanonischJson`, `sha256Hex` und `GENESIS_HASH` wandern aus `packages/shared/src/finanzen.ts` nach
+      `packages/shared/src/kette.ts`; `finanzen.ts` importiert und re-exportiert sie (Finanz-Hashes bleiben bitgleich, Tests
+      in `finanzen.test.ts` müssen grün bleiben).
+    - Fachliche Prüfungen vor dem Anhängen in derselben Transaktion (Termin abgeschlossen? Sub unter den Teilnehmenden? schon
+      geantwortet?). Gegen Doppel-Abschluss: `schulung_termine.abgeschlossen_seq` setzen (die Verknüpfungstabelle ist die
+      einzige änderbare; Zustand sonst aus den Einträgen abgeleitet).
+    - Insert-only: `schulung_eintraege` und `schulung_exporte` in `finanzenNurInsert.test.ts` aufnehmen (beide Listen + Detektor-Assert).
+15. **Archiv:** gleicher Bucket wie das Finanzarchiv (Object Lock, 10 Jahre), Präfix `schulungen/`:
+    `schulungen/export/<datum>.jsonl` (neue Einträge als kanonische JSON-Zeilen inkl. `prev_hash`/`hash`) und
+    `schulungen/anker/<datum>.json` (`{ bis_seq, kopf_hash, erstellt_am }`), Tabelle `schulung_exporte` (nur INSERT, `bis_seq`,
+    Schlüssel). Täglich im bestehenden Lauf `{ c4: "finanz-export" }` (03:00) als zweiter, unabhängiger Schritt (Fehler des
+    einen bricht den anderen nicht ab), **ohne** den Startstichtag 01.01.2027 der Finanzen. Keine Terraform-Änderung: die
+    Lambda schreibt bereits in den Bucket (vom User bestätigt). `archivLaden` bekommt die Präfixe als Parameter.
+16. **Kette prüfen:** `GET /api/schulungen/kette` (`schulungen:verwalten`), Seite `/schulungen/kette`: Lücken, `prev_hash`,
+    Hash, Zähler, Abgleich mit `schulungen/export|anker` (mehrere Versionen = Fehler). Die Prüflogik aus `pruefeKette` /
+    `pruefeArchiv` nur so weit verallgemeinern, wie es ohne Verbiegen geht; sonst eigene schlanke `pruefeSchulungsKette` in
+    `shared/schulungen.ts`. Anzeige wie `/finanzen/kette`.
+17. **Schulung archivieren** statt löschen (`archiviert`), sobald es Termine gibt; ohne Termine darf gelöscht werden.
+
+## Datenmodell
+
+Migrationen ab `0288` (Down-Dateien in `migrations/down/`, Indizes als eigene Dateien, kein DEFAULT bei ADD COLUMN, keine
+FK-Kaskaden). Tabellen auch in `schema.ts` und `docs/datenbank.md`.
+
+| Tabelle                     | Spalten                                                                                                           |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `schulungen`                | `id`, `name` (eindeutig), `beschreibung`, `gueltigkeit_monate` (1–120), `archiviert`, `angelegt_am`               |
+| `schulung_zustaendigkeiten` | `id`, `schulung_id` → `schulungen`, `posten_id` → `posten`, `start_datum`, `end_datum`                            |
+| `schulung_termine`          | `id`, `schulung_id` → `schulungen`, `event_id` (unique, kein FK), `einladen_monate`, `abgeschlossen_seq` (null)   |
+| `schulung_eintraege`        | siehe Entscheidung 14, Index auf `termin_id`                                                                       |
+| `schulung_zaehler`          | `name` PK, `wert`, `letzter_hash`; Genesis-Zeile per Migration                                                    |
+| `schulung_exporte`          | `id`, `bis_seq`, `kopf_hash`, `schluessel`, `erstellt_am`                                                         |
+
+## Shared (`packages/shared`)
+
+- `kette.ts`: `GENESIS_HASH`, `kanonischJson`, `sha256Hex` (aus `finanzen.ts` verschoben, dort re-exportiert).
+- `status.ts`: `AKTIVE_STATI`.
+- `roles.ts`: `schulungen:verwalten` in `PERMISSIONS`, `POSTEN_RECHTE`, `PERMISSION_LABELS`.
+- `schulungen.ts`: Zod-Schemas (Schulung, Zuständigkeit, Abschluss `{ teilnehmende: string[] }`, Antwort), DTOs
+  (`SchulungDto`, `SchulungDetailDto` mit Zuständigkeiten, Terminen, Fälligkeiten; `MeineSchulungenDto`; `EventSchulungDto`),
+  `gueltigBis`, `faelligkeit`, `einladungsvorschlag`, Ketten-Eintrag-Typ + `schulungsEintragHash`, Prüfung. Tests.
+- `benachrichtigungen.ts`: Arten `schulungen.bestaetigen` und `schulungen.unbestaetigt`.
+- `kalender.ts`: `eventEingabeSchema.schulungId?`, `EventDto.schulung?: EventSchulungDto` (`schulungId`, `name`,
+  `abgeschlossen`, `darfVerwalten`, `meineAntwort`: `offen`/`bestaetigt`/`abgelehnt`/null, für Verwalter: Teilnehmende mit Antwort).
+
+## API (`packages/api`)
+
+- `schulungen.ts` (Store + Logik), `schulungKette.ts` (Anhängen, Laden, Prüfen), `schulungExport.ts` (Tagesexport),
+  `schulungBenachrichtigungen.ts` (Sofort-Push, Erinnerungsaufgabe), `routes/schulungen.ts`, Fakes für Tests wie bei den
+  bestehenden Stores.
+- Routen:
+  - `GET /api/schulungen` (eingeloggt: Liste; Fälligkeitszahlen nur wo `darfSchulung`), `POST`, `PUT /:id`, `DELETE /:id`
+    (`schulungen:verwalten`)
+  - `GET /api/schulungen/:id` (Detail; Fälligkeiten/Termin-Antworten nur mit `darfSchulung`)
+  - `POST|PUT|DELETE /api/schulungen/:id/zustaendigkeiten[/:zid]` (`schulungen:verwalten`)
+  - `GET /api/schulungen/:id/einladungsvorschlag?datum=&monate=` (`darfSchulung`)
+  - `GET /api/schulungen/meine` (eigene Nachweise, offene Bestätigungen)
+  - `POST /api/schulungen/termine/:terminId/abschluss` und `…/nachtrag` (`darfSchulung`), `PUT …/antwort`
+    `{ teilgenommen: boolean }` (selbst)
+  - `GET /api/schulungen/kette` (`schulungen:verwalten`)
+- Kalender: `eventAnlegen` mit `schulungId`; Sperren nach Abschluss (Entscheidung 8) in Update, Absage, Löschen, Teilnahme;
+  `EventDto.schulung` in `GET /kalender/events/:id` (Liste muss es nicht tragen, höchstens ein Badge-Flag).
+- Lambda: Schritt Schulungsexport im `finanz-export`-Handler (`lambda.ts`, `bootstrap.ts`).
+
+## Web (`packages/web`)
+
+Mobile first (alle Seiten für Mitglieder und Posten). Vor dem Bauen `docs/ui-bausteine.md` lesen (Listen als Karten, `StatusName`,
+`ZahlFeld`, Dialoge, Datumsfelder).
+
+- `AppLayout`: Menüpunkt „Schulungen“ (für alle mit Profilzeile).
+- `/schulungen`: oben „Meine Schulungen“ (offene Bestätigungen mit beiden Buttons, darunter je Schulung „gültig bis TT.MM.JJJJ“
+  bzw. „keine gültige Schulung“), darunter für Zuständige/Verwalter „Verwaltete Schulungen“ (Karte je Schulung: zuständiger
+  Posten, Anzahl abgelaufen/läuft ab/offen), Button „Schulung anlegen“ (`schulungen:verwalten`).
+- `/schulungen/neu`, `/schulungen/:id/bearbeiten`: Formular Name, Beschreibung, Gültigkeit (`ZahlFeld`, Monate).
+- `/schulungen/:id`: Kopf (Gültigkeit, zuständiger Posten), Abschnitt „Fällig“ (Karten je Mitglied: `StatusName`, Zustand-Badge,
+  gültig bis, offen; Filter „nur fällige“), Abschnitt „Termine“ (Datum, Event-Link, abgeschlossen ja/nein, x bestätigt / y
+  abgelehnt / z offen), Abschnitt „Zuständigkeit“ (Historie, pflegen nur `schulungen:verwalten`), Button „Termin anlegen“.
+- `KalenderFormular`: Schulungsabschnitt bei `?schulung=` (Entscheidung 7).
+- Event-Seite: Abschnitt „Schulung“ (Entscheidungen 9–11): Zustand, Abschluss-/Nachtrag-Dialog, eigene Antwort, für Verwalter
+  Liste der Teilnehmenden mit Antwort.
+- `/schulungen/kette`: wie `/finanzen/kette`.
+- `i18n.ts`: Bereich „Schulungen“, Art-Texte, Zustands-Labels.
+- `packages/e2e/routen.ts` (+ `setup/idQuellen.ts` für `:id`).
+
+## Doku (im selben Change)
+
+- Neue Seite `docs/schulungen.md` (Überblick, Invarianten, Dateien, Rechte, Datenmodell, Fälligkeit, Termin und Abschluss,
+  Bestätigung, Hash-Kette mit Eintragsformat und Python-Nachrechnung, Archiv, Kette prüfen, Push, API) + Zeile in `docs/README.md`.
+- Ergänzen: `kalender.md` (Schulungs-Events, Sperren), `posten.md` (Zuständigkeit für Schulungen), `benachrichtigungen.md`
+  (Art), `finanzen.md` (Archiv-Präfix `schulungen/`, verschobene Hash-Helfer, Export-Lauf), `datenbank.md`, `ui-bausteine.md`
+  (falls neue Bausteine).
+
+## Phasen (je ein `implementer`)
+
+1. Shared (`kette.ts`-Verschiebung, Rechte, Status, `schulungen.ts` mit Tests) + Migrationen + Schema + Kette
+   (`schulungKette.ts`, Insert-only-Test).
+2. API: Store, Routen, Kalender-Integration, Push + Erinnerungsaufgabe, Export + Kette prüfen. Tests.
+3. Web: Seiten, Formular, Event-Abschnitt, Menü, i18n, E2E-Routen.
+4. Doku.
+
+Danach `tester` (Unit, Typen, Lint, Build), Dev-Deploy (Migrationen, vorher `gh run list --workflow deploy.yml --limit 5`
+prüfen), `tester` mit `pnpm e2e`, `browser-check` je Flow: Schulung anlegen + Zuständigkeit, Termin anlegen mit Vorschlag,
+Abschluss, Bestätigen/Ablehnen auf dem Handy, Kette prüfen.
+
+## Prüfabläufe
+
+(werden von den `browser-check`-Läufen ergänzt)
+
+## Offen / später
+
+- Push an Mitglieder, deren Schulung bald abläuft (bewusst nicht: der Posten lädt ein).
+- Schulungen in der Historie/Mitgliederseite anderer anzeigen.
+- Mehrere Schulungen an einem Termin.
