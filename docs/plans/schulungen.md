@@ -271,6 +271,42 @@ Vorbedingung: Admin-Login (Testuser2); mindestens ein Abschluss-Eintrag in der K
 1. Klick Button „Kette prüfen"
 2. Erwartet: „Kette intakt" („Alle N Einträge sind unverändert"); „Anzahl Einträge: N", „Letzte Nr.: N", „Zähler passt: ja", „Kopf-Hash" (64 Zeichen); Block „Archiv" mit Exporte, Anker, „Noch nicht exportierte Einträge" (bis der Tagesexport um 03:00 läuft); „Geprüft am"; kein horizontales Scrollen auf Phone
 
+### Terminfindung für eine Schulung → Event
+Route: /schulungen/:id → /umfragen/neu?schulung=:id · Breite: Telefon · Spec: ja
+Vorbedingung: Schulung „E2E Hygiene“ (Gültigkeit 13 Monate) mit mehreren Personen ohne gültige Schulung; Testuser2 (EM) hat einen Schulungsnachweis bis 03.01.2028; Kategorie „Sitzung (Teilnahme)“ vorhanden; eingeloggt als Testuser2 (Admin).
+1. Route /schulungen/:id öffnen. Erwartet: Buttons „Termin anlegen“ und „Terminfindung starten“ sichtbar.
+2. Klick „Terminfindung starten“. Erwartet: Überschrift „Terminfindung für Schulung“; Feld „Titel“ = „E2E Hygiene“; Abschnitt „Schulung“ sichtbar.
+3. Feld „Kategorie des Events“ = „Sitzung (Teilnahme)“ (die Optionen sind nur Teilnahme-Kategorien).
+4. Klick Checkbox „Auch EMs mit ablaufender Schulung einladen“. Erwartet: „Müssen abstimmen“ enthält Testuser2 noch nicht.
+5. Klick „Erhöhen“ im Feld „Einladen, wenn die Gültigkeit innerhalb von … Monaten abläuft“ bis der Wert 14 ist (Start: 4). Erwartet: „Müssen abstimmen“ enthält jetzt Testuser2 (eine Person mehr).
+6. Klick „Termin hinzufügen“. Erwartet: „Termin 1“ = 10.12.2026 und „Termin 2“ = 11.12.2026 (im Test automatisch vorbelegt; später ein Datum in der nahen Zukunft eintragen).
+7. Feld „Titel“ = „E2E Hygiene Terminfindung“.
+8. Klick Button „Erstellen“. Erwartet: Umfrage-Seite „E2E Hygiene Terminfindung“ mit Badges „PFLICHT“ und „TERMINFINDUNG“, Text „Terminfindung für die Schulung E2E Hygiene.“ und Link „E2E Hygiene“.
+9. Route /schulungen/:id öffnen. Erwartet: Bei „Termine“ eine Karte „E2E Hygiene Terminfindung“ mit „TERMINFINDUNG“ und „läuft bis …“.
+10. Zurück auf die Umfrage; Checkbox „Do, 10.12.2026“ ankreuzen, Klick Button „Abstimmen“. Erwartet: „1 von 33 abgestimmt“, Testuser2 unter „Abgestimmt (1)“.
+11. Menü „Aktionen zur Umfrage“ öffnen, Klick „Vorzeitig beenden“, im Dialog Klick „Beenden“. Erwartet: Badge „BEENDET“; je Termin ein Button „Als Termin festlegen“.
+12. Klick „Als Termin festlegen“ beim Termin „Do, 10.12.2026“, im Dialog Klick „Event anlegen“. Erwartet: Weiterleitung auf /kalender/events/:id.
+Erwartet (Ende): Event-Seite zeigt „E2E Hygiene Terminfindung“, „Do, 10.12.2026 19:00–21:00 Uhr“, Abschnitt „Schulung: E2E Hygiene“ und „Nehmen teil (1)“ mit Testuser2. /schulungen/:id listet das Event unter „Termine“ (Status „NICHT ABGESCHLOSSEN“); die Terminfindungs-Karte ist verschwunden. Keine Konsolenfehler.
+Hinweis: Das Datum in Schritt 6 muss in der Zukunft liegen. Der Test legt jedes Mal ein Event und eine Umfrage an, die Daten müssen aufgeräumt werden oder das Datum muss variieren.
+
+### Schulungstermin bearbeiten und absagen
+Route: /kalender/events/<id> (mit /bearbeiten) · Breite: Telefon · Spec: ja
+Vorbedingung: Ein Event "E2E Hygiene Terminfindung" der Kategorie "Sitzung" als Termin der Schulung "E2E Hygiene", nicht abgeschlossen, 19:00–21:00 Uhr, Testuser2 eingeladen. Eingeloggt als Admin mit events:verwalten.
+1. Klick Button "Event-Aktionen"; Menüpunkte "Bearbeiten", "Absagen", "Löschen" sind sichtbar
+2. Klick Menüpunkt "Bearbeiten"
+3. Prüfe: Link "E2E Hygiene" (Ziel /schulungen/<id>) ist sichtbar, Text "Die Schulung lässt sich nicht ändern"; kein Abschnitt zur Schulungs-Einladung bzw. Neuberechnung
+4. Klick Combobox "Kategorie wählen" (Liste öffnen): alle Optionen der Kategorien enden auf "· Teilnahme"; Escape
+5. Feld "Beschreibung" = "E2E bearbeitet"
+6. Feld "Ende" = "21:30"
+7. Klick Button "Speichern"
+8. Erwartet: Meldung "Das Event wurde gespeichert."; Event-Seite zeigt "19:00–21:30 Uhr" und "E2E bearbeitet"; Abschnitt "Schulung: E2E Hygiene" mit "Noch nicht abgeschlossen." unverändert
+9. Klick Button "Event-Aktionen", Klick Menüpunkt "Absagen"
+10. Dialog "Event absagen": Klick Button "Absagen"
+11. Erwartet: Text "ABGESAGT" und "Dieses Event findet nicht statt."; Menü "Event-Aktionen" enthält "Bearbeiten", "Wieder aufnehmen", "Löschen"
+12. Klick Menüpunkt "Wieder aufnehmen" (kein Bestätigungsdialog)
+13. Erwartet: "ABGESAGT" verschwindet, "1 nimmt teil" wieder sichtbar; nicht löschen
+Aufräumen: "Ende" wieder auf "21:00" und "Beschreibung" leeren (oder nur Zielwerte prüfen).
+
 ## Offen / später
 
 - Push an Mitglieder, deren Schulung bald abläuft (bewusst nicht: der Posten lädt ein).
@@ -305,6 +341,19 @@ Stand 03.12.2026, Branch `schulungen`, auf dev deployt (Migrationen 0288–0299)
 - Schulungsname eindeutig ohne Groß-/Kleinschreibung (per Sperre + Abfrage, kein DB-Index auf `lower(name)`).
 - Lambda `finanz-export` liefert jetzt `{ ok, finanzen, schulungen }`.
 
+**Feedback-Runde 1 (03.12.2026)**
+- Autofill: Theme-Default `autoComplete: 'off'` für `TextInput`/`Textarea` (`theme.ts`); explizite Tokens bleiben in `ProfilPage`,
+  `EmailAendern`.
+- Terminfindung für eine Schulung: Migrationen 0300/0301 (`schulung_umfragen`: Umfrage ↔ Schulung, `einladen_monate`, `em`),
+  `umfrageEingabeSchema.schulung`, Helfer `schulungAnsicht.schulungTerminPruefen` (Event anlegen, Umfrage anlegen, Event aus Umfrage),
+  `Aufrufer.schulungen` (Zuständige sehen/bearbeiten/beenden/legen Event an; Löschen der Umfrage bleibt bei `umfragen:verwalten`),
+  `SchulungDetailDto.terminfindungen`. Web: `SchulungEinladungFelder.tsx` (aus dem Event-Formular gezogen),
+  `UmfrageFormularPage.tsx` mit `?schulung=`, `SchulungDetailPage.tsx`, `UmfragePage.tsx`. Eine Schulung mit Terminfindung lässt
+  sich nicht löschen (409).
+- Termin-Events ohne `events:verwalten`: Middleware `eventsOderTerminVerwalten` (PUT, Absage, DELETE); Kategorie bleibt Teilnahme,
+  `schulungId` unveränderlich; Web: `EventDetailPage.tsx`, Guard `EventBearbeitenGeschuetzt` in `kalenderRouten.tsx`, Formular
+  zeigt die Schulung fest. `eventsVerwalten` aus `routes/kontext.ts` entfernt.
+
 **Bekannte offene Punkte**
 - Grenze Einladungsvorschlag: `gueltig_bis` gleich Termin-Tag + N Monate zählt nicht als ablaufend (strikt `<`, wie im Plan).
 - `/schulungen/kette` hat kein Info-Icon mit Erklärung wie `/finanzen/kette`.
@@ -313,6 +362,16 @@ Stand 03.12.2026, Branch `schulungen`, auf dev deployt (Migrationen 0288–0299)
 - Flow-Specs für Prüfabläufe mit `Spec: ja` folgen in der letzten Feedback-Runde.
 - Testdaten auf dev: Schulung „E2E Hygiene“, Event „E2E Hygieneschulung“ (abgeschlossen, Push an kyra/Lena ging raus), Testuser2
   hat als EM einen bestätigten Nachweis bis 03.01.2028. Testuser2 war am 03.12.2026 von 12:36 bis 12:38 kurz „Mitglied“
-  (Statuseintrag wieder gelöscht, Ausgangszustand EM).
+  (Statuseintrag wieder gelöscht, Ausgangszustand EM). Seit Runde 1 zusätzlich: Umfrage „E2E Hygiene Terminfindung“ (beendet,
+  Push ging an 33 Personen) und daraus das offene Event „E2E Hygiene Terminfindung“ am 10.12.2026 (Ende 21:30, Beschreibung
+  „E2E bearbeitet“).
+- Rechte ohne `events:verwalten`/`umfragen:verwalten` nur per API-Tests geprüft (Testuser2 ist Admin); im Browser fehlt ein
+  Zuständigen-Konto ohne diese Rechte.
+- Autofill auf dem iPhone nur per Code (Theme-Default) gelöst, nicht auf einem Gerät geprüft; iOS-Safari kann `autocomplete="off"`
+  bei Feldern mit Label „Name“ ignorieren.
+- Checkbox „Bilder-Ordner in OneDrive anlegen“ bleibt im Bearbeiten-Formular eines Schulungstermins sichtbar (nicht geprüft für
+  Zuständige ohne `events:verwalten`).
 
-**Branch/PR/Deploy:** Branch `schulungen`, PR https://github.com/jSebestyen590/C4/pull/124, dev zuletzt deployt mit Run 47098449764.
+**Branch/PR/Deploy:** Branch `schulungen`, PR https://github.com/jSebestyen590/C4/pull/124, dev zuletzt deployt mit Run 47169440400
+(Migrationen bis 0301). Runde 1: Unit-Tests, Typen, Lint, Build und `pnpm e2e` (220/220) grün; Browser-Checks der beiden neuen
+Prüfabläufe auf dev bestanden.
