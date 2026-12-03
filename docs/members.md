@@ -265,22 +265,22 @@ hat, muss sich neu anmelden.
 | `/mitglieder/<name>` | `mitglieder:lesen` | Detail; die eigene Seite ist bearbeitbar; Admins ändern Status, Rollen, Account und die Status-Historie                                                                                |
 | `/historie`          | `mitglieder:lesen` | Zeitstrahl von Status und Posten, siehe [historie.md](./historie.md)                                                                                                                   |
 
-| Route                                                                         | Hinweise                                                                                      |
-| ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `GET/PUT /api/me/mitglied`                                                    | Eigenes Profil                                                                                |
-| `PUT /api/me/username`, `PUT /api/me/email`, `POST /api/me/email/bestaetigen` | Über Cognito                                                                                  |
-| `POST /api/me/vcard-token`, `GET /api/vcard/:token/:datei`                    | vCard-Link; die GET-Route ist öffentlich (Token in der URL), 404 bei ungültigem Token         |
-| `POST /api/me/profilbild`                                                     | Presigned Upload-URLs (groß und klein)                                                        |
+| Route                                                                         | Hinweise                                                                                                                             |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET/PUT /api/me/mitglied`                                                    | Eigenes Profil                                                                                                                       |
+| `PUT /api/me/username`, `PUT /api/me/email`, `POST /api/me/email/bestaetigen` | Über Cognito                                                                                                                         |
+| `POST /api/me/vcard-token`, `GET /api/vcard/:token/:datei`                    | vCard-Link; die GET-Route ist öffentlich (Token in der URL), 404 bei ungültigem Token                                                |
+| `POST /api/me/profilbild`                                                     | Presigned Upload-URLs (groß und klein)                                                                                               |
 | `GET /api/mitglieder`, `GET /api/mitglieder/:kennung`                         | `rollen` und `pushGeraete` (Anzahl Push-Geräte) nur für Admins; `posten` für alle; `?deaktivierte=1` (Admin) nimmt Deaktivierte dazu |
-| `GET /api/admin/mitglieder/:sub/deaktivieren-vorschau`                        | Admin; offene Dienste, Posten, Schlüssel, Buch-Salden                                         |
-| `PUT /api/admin/mitglieder/:sub/aktiv`                                        | Admin; Body `{ aktiv }`, 400 bei sich selbst                                                  |
-| `PUT /api/admin/mitglieder/:sub/status`                                       | Admin; Body `{ status, ab? }` (`ab` Standard heute, nicht in der Zukunft)                     |
-| `GET /api/mitglieder/:kennung/historie`                                       | `mitglieder:lesen`; Status-Verlauf, Besetzungen, `deaktiviertAm` (auch für Deaktivierte)      |
-| `POST /api/admin/mitglieder/:sub/status-verlauf`                              | Admin; `{ status, ab }`, 201 mit dem Verlauf                                                  |
-| `PUT/DELETE /api/admin/mitglieder/:sub/status-verlauf/:id`                    | Admin; 409 bei deaktiviertem Account oder doppeltem Datum, 400 beim letzten Eintrag           |
-| `PUT /api/admin/mitglieder/:sub/rollen`                                       | Admin; die eigene Admin-Rolle bleibt erhalten                                                 |
-| `POST /api/admin/users`                                                       | Admin; Einladung samt Profilzeile                                                             |
-| `GET /api/rechte-ueberlassungen?mitglied=<sub>`                               | `mitglieder:lesen` oder eigene `sub`; Überlassungen an ein Mitglied (weitere Routen: [posten.md](./posten.md#rechte-überlassen)) |
+| `GET /api/admin/mitglieder/:sub/deaktivieren-vorschau`                        | Admin; offene Dienste, Posten, Schlüssel, Buch-Salden                                                                                |
+| `PUT /api/admin/mitglieder/:sub/aktiv`                                        | Admin; Body `{ aktiv }`, 400 bei sich selbst                                                                                         |
+| `PUT /api/admin/mitglieder/:sub/status`                                       | Admin; Body `{ status, ab? }` (`ab` Standard heute, nicht in der Zukunft)                                                            |
+| `GET /api/mitglieder/:kennung/historie`                                       | `mitglieder:lesen`; Status-Verlauf, Besetzungen, `deaktiviertAm` (auch für Deaktivierte)                                             |
+| `POST /api/admin/mitglieder/:sub/status-verlauf`                              | Admin; `{ status, ab }`, 201 mit dem Verlauf                                                                                         |
+| `PUT/DELETE /api/admin/mitglieder/:sub/status-verlauf/:id`                    | Admin; 409 bei deaktiviertem Account oder doppeltem Datum, 400 beim letzten Eintrag                                                  |
+| `PUT /api/admin/mitglieder/:sub/rollen`                                       | Admin; die eigene Admin-Rolle bleibt erhalten                                                                                        |
+| `POST /api/admin/users`                                                       | Admin; Einladung samt Profilzeile                                                                                                    |
+| `GET /api/rechte-ueberlassungen?mitglied=<sub>`                               | `mitglieder:lesen` oder eigene `sub`; Überlassungen an ein Mitglied (weitere Routen: [posten.md](./posten.md#rechte-überlassen))     |
 
 Die Lambda braucht die Cognito-Berechtigungen aus `infra/modules/app/main.tf`, darunter
 `ListUsersInGroup` für die Rollenspalte.

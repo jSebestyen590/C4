@@ -85,18 +85,18 @@ einem anderen gibt. Wirksam wird sie bei jedem Request berechnet (`effektiveRech
 | `/posten`      | `posten:lesen` | Kacheln (Handy) bzw. Tabelle (ab `sm`) mit Name und aktuellen Besetzern (Username); Editoren: Anlegen, Archiv-Schalter |
 | `/posten/<id>` | `posten:lesen` | Detail; Editoren bearbeiten, archivieren, besetzen; Admins setzen die Rechte                                           |
 
-| Route                                                | Wer                 | Hinweise                                              |
-| ---------------------------------------------------- | ------------------- | ----------------------------------------------------- |
-| `GET /api/posten`, `GET /api/posten/:id`             | `posten:lesen`      | Archivierte nur mit `posten:bearbeiten` (`?archiv=1`) |
-| `POST /api/posten`, `PUT /api/posten/:id`            | `posten:bearbeiten` |                                                       |
-| `PUT /api/posten/:id/archiv`                         | `posten:bearbeiten` | `{ archiviert }`                                      |
-| `POST/PUT/DELETE /api/posten/:id/besetzungen[/:bid]` | `posten:bearbeiten` | Ende darf nicht vor dem Start liegen                  |
-| `PUT /api/admin/posten/:id/rechte`                   | Admin               | `{ rechte }`                                          |
-| `GET /api/rechte-ueberlassungen?posten=<id>`         | `posten:lesen`      | Überlassungen eines Postens                           |
-| `GET /api/rechte-ueberlassungen?mitglied=<sub>`      | `mitglieder:lesen` oder eigene `sub` | Überlassungen an ein Mitglied        |
-| `POST /api/rechte-ueberlassungen`                    | Posteninhaber:in oder `rechte:vergeben` | 201 `{ id }`; mit `postenId` oder direkt |
-| `PUT /api/rechte-ueberlassungen/:id`                 | Verwaltung (s. o.)  | Rechte, Zeitraum                                      |
-| `DELETE /api/rechte-ueberlassungen/:id`              | Verwaltung oder Empfänger:in | Beenden bzw. Zurückgeben                     |
+| Route                                                | Wer                                     | Hinweise                                              |
+| ---------------------------------------------------- | --------------------------------------- | ----------------------------------------------------- |
+| `GET /api/posten`, `GET /api/posten/:id`             | `posten:lesen`                          | Archivierte nur mit `posten:bearbeiten` (`?archiv=1`) |
+| `POST /api/posten`, `PUT /api/posten/:id`            | `posten:bearbeiten`                     |                                                       |
+| `PUT /api/posten/:id/archiv`                         | `posten:bearbeiten`                     | `{ archiviert }`                                      |
+| `POST/PUT/DELETE /api/posten/:id/besetzungen[/:bid]` | `posten:bearbeiten`                     | Ende darf nicht vor dem Start liegen                  |
+| `PUT /api/admin/posten/:id/rechte`                   | Admin                                   | `{ rechte }`                                          |
+| `GET /api/rechte-ueberlassungen?posten=<id>`         | `posten:lesen`                          | Überlassungen eines Postens                           |
+| `GET /api/rechte-ueberlassungen?mitglied=<sub>`      | `mitglieder:lesen` oder eigene `sub`    | Überlassungen an ein Mitglied                         |
+| `POST /api/rechte-ueberlassungen`                    | Posteninhaber:in oder `rechte:vergeben` | 201 `{ id }`; mit `postenId` oder direkt              |
+| `PUT /api/rechte-ueberlassungen/:id`                 | Verwaltung (s. o.)                      | Rechte, Zeitraum                                      |
+| `DELETE /api/rechte-ueberlassungen/:id`              | Verwaltung oder Empfänger:in            | Beenden bzw. Zurückgeben                              |
 
 Mitgliederliste und -detail führen die aktuellen Posten eines Mitglieds als Links auf (Feld `posten`
 in `GET /api/mitglieder`).

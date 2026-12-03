@@ -254,60 +254,64 @@ Feedback-Runde 3 (keine Migration):
 ## Feedback-Runde 2 (umgesetzt)
 
 - [x] **Links in neuem Tab (nur Finanzen):** Links aus Finanzen-Seiten in andere Bereiche (Events, Waren,
-  Mitglieder …) öffnen in neuem Tab (`target="_blank"`, `rel="noopener"`) mit kleinem Pfeil-Symbol
-  daneben; gemeinsamer Baustein, Links innerhalb der Finanzen bleiben wie sie sind.
+      Mitglieder …) öffnen in neuem Tab (`target="_blank"`, `rel="noopener"`) mit kleinem Pfeil-Symbol
+      daneben; gemeinsamer Baustein, Links innerhalb der Finanzen bleiben wie sie sind.
 - [x] **Events-Diagramm:** Tooltip je Eintrag oben „Gesamt: x €“ (fett) über alle Kategorien, darunter
-  die Kategorien.
+      die Kategorien.
 - [x] **USt:** Kz 81/86 exakt mit Cent, daneben die USt („360,95 € (USt.: 68,59 €)“), klein darunter
-  „in ELSTER: 360“ (volle Euro abgerundet, Vorgabe von ELSTER). Alle übrigen Werte exakt.
+      „in ELSTER: 360“ (volle Euro abgerundet, Vorgabe von ELSTER). Alle übrigen Werte exakt.
 - [x] **USt:** Kacheln mit den ELSTER-Kennzahlen ab großen Screens vier nebeneinander.
 - [x] **USt:** Erklärung der Kennzahlen (Info-Icon, ausführlich): „Kz“ = Kennzahl, die feste Nummer eines
-  Eingabefelds in ELSTER bzw. im amtlichen Vordruck, **nicht** die Zeilennummer im Formular (Zeilen
-  wechseln jährlich, Kennzahlen bleiben). 81 = Bemessung 19 %, 86 = 7 %, 66 = Vorsteuer aus Rechnungen,
-  83 = verbleibende Vorauszahlung (negativ: Überschuss). Hinweis: gilt für die Voranmeldung (UStVA); die
-  Jahreserklärung zeigt ELSTER ohne Kennzahlen, dafür gibt es die Jahresansicht (nächster Punkt).
+      Eingabefelds in ELSTER bzw. im amtlichen Vordruck, **nicht** die Zeilennummer im Formular (Zeilen
+      wechseln jährlich, Kennzahlen bleiben). 81 = Bemessung 19 %, 86 = 7 %, 66 = Vorsteuer aus Rechnungen,
+      83 = verbleibende Vorauszahlung (negativ: Überschuss). Hinweis: gilt für die Voranmeldung (UStVA); die
+      Jahreserklärung zeigt ELSTER ohne Kennzahlen, dafür gibt es die Jahresansicht (nächster Punkt).
 - [x] **USt: Jahresansicht für die Umsatzsteuererklärung:** Intervall „Jahr“ (bzw. eigener Block) mit den
-  Werten des Kalenderjahrs, beschriftet mit den sprechenden Feldnamen des ELSTER-Formulars (dort keine
-  Kennzahlen sichtbar), sinngemäß: „Steuerpflichtige Umsätze zum Steuersatz von 19 %“ (Bemessung + USt),
-  „… von 7 %“ (Bemessung + USt), „Vorsteuerbeträge aus Rechnungen von anderen Unternehmern“,
-  „Vorauszahlungssoll“ (Summe der Zahlungen/Erstattungen auf `ust-finanzamt` im Jahr) und die
-  verbleibende Abschlusszahlung/Erstattung (USt − Vorsteuer − Vorauszahlungen). Exakte Werte mit Cent.
-  Genaue Feldnamen beim Nutzer bzw. am ELSTER-Formular 2026 bestätigen lassen, bevor sie fest in den
-  Code gehen; ins CSV übernehmen.
+      Werten des Kalenderjahrs, beschriftet mit den sprechenden Feldnamen des ELSTER-Formulars (dort keine
+      Kennzahlen sichtbar), sinngemäß: „Steuerpflichtige Umsätze zum Steuersatz von 19 %“ (Bemessung + USt),
+      „… von 7 %“ (Bemessung + USt), „Vorsteuerbeträge aus Rechnungen von anderen Unternehmern“,
+      „Vorauszahlungssoll“ (Summe der Zahlungen/Erstattungen auf `ust-finanzamt` im Jahr) und die
+      verbleibende Abschlusszahlung/Erstattung (USt − Vorsteuer − Vorauszahlungen). Exakte Werte mit Cent.
+      Genaue Feldnamen beim Nutzer bzw. am ELSTER-Formular 2026 bestätigen lassen, bevor sie fest in den
+      Code gehen; ins CSV übernehmen.
 - [x] **G+V:** Info-Text: „positiv ein Gewinn (Überschuss), negativ ein Verlust (Fehlbetrag)“.
 - [x] **Einkauf:** Schalter Netto/Brutto, Standard Brutto (betrifft Netto-Spalte, Durchschnittspreise,
-  Summe, CSV; Pfand bleibt separat).
+      Summe, CSV; Pfand bleibt separat).
 - [x] **Einkauf:** Suche über Name und Aliasse der Ware.
 - [x] **Einkauf:** Schalter und Suche als Query-Parameter (wie die übrigen URL-Filter in `Bausteine.tsx`).
 - [x] **Einkauf:** Zeitraum Start- und Endjahr, Standard aktuelles Jahr in beiden.
 - [x] **Einkauf:** Jede Waren-Zeile aufklappbar mit Blasendiagramm: X Kaufdatum, Y Preis je Einheit
-  (netto/brutto nach Schalter), Blasengröße Menge; Tooltip Datum, Menge, Preis, Link zum Beleg.
-  Braucht Einzelkäufe je Ware (API-Erweiterung).
+      (netto/brutto nach Schalter), Blasengröße Menge; Tooltip Datum, Menge, Preis, Link zum Beleg.
+      Braucht Einzelkäufe je Ware (API-Erweiterung).
 
 ## Prüfabläufe
 
 Nur lesende Seiten, Layout deckt der Smoke-Test ab; daher keine Specs.
 
 ### Einkauf filtern und Einzelkäufe ansehen
+
 Route: /finanzen/auswertungen/einkauf · Breite: Desktop und Telefon · Spec: nein (nur Anzeige)
 Vorbedingung: gebuchte Belege mit Warenposten im aktuellen Jahr, eine Ware mit Alias
+
 1. Segment "Netto" wählen
 2. Feld "Ware suchen" = Alias der Ware
 3. Select "Von Jahr" = Vorjahr
 4. Klick auf die Zeile der Ware
 5. Klick auf eine Blase im Diagramm
 6. Klick Link "Beleg öffnen"
-Erwartet: URL enthält `betrag=netto`, `suche=…`, `vonJahr=…`; Spaltenkopf "Netto"; unter dem Namen "Alias: …"; Summe
-heißt "Summe (gefiltert)"; Pfandsaldo-Titel "<Vorjahr> bis <Jahr>"; Tooltip zeigt Datum, Menge, Preis je Einheit, Betrag;
-Link führt zu /finanzen/belege/<id>; am Telefon passt das Diagramm in den sichtbaren Bereich. "Von Jahr" nach "Bis Jahr"
-zeigt "Das erste Jahr liegt nach dem letzten Jahr."
+   Erwartet: URL enthält `betrag=netto`, `suche=…`, `vonJahr=…`; Spaltenkopf "Netto"; unter dem Namen "Alias: …"; Summe
+   heißt "Summe (gefiltert)"; Pfandsaldo-Titel "<Vorjahr> bis <Jahr>"; Tooltip zeigt Datum, Menge, Preis je Einheit, Betrag;
+   Link führt zu /finanzen/belege/<id>; am Telefon passt das Diagramm in den sichtbaren Bereich. "Von Jahr" nach "Bis Jahr"
+   zeigt "Das erste Jahr liegt nach dem letzten Jahr."
 
 ### USt-Werte für die Umsatzsteuererklärung
+
 Route: /finanzen/auswertungen/ust · Breite: Desktop · Spec: nein (nur Anzeige)
 Vorbedingung: Buchungen mit USt und Vorsteuer im Jahr
+
 1. Intervall "Quartal": Kacheln prüfen
 2. Intervall "Jahr" wählen
-Erwartet: Quartal: Kz 81/86 mit Cent, "(USt.: … €)" und "in ELSTER: <volle Euro>"; Kopieren liefert den Euro-Wert.
-Jahr: Titel "Werte für die Umsatzsteuererklärung", Kachel "Umsatzsteuererklärung <Jahr>" mit den Feldnamen aus
-`UST_ERKLAERUNG_FELDER`; letzter Wert = USt − Vorsteuer − Vorauszahlungssoll, beschriftet "Abschlusszahlung" bzw.
-"Erstattung".
+   Erwartet: Quartal: Kz 81/86 mit Cent, "(USt.: … €)" und "in ELSTER: <volle Euro>"; Kopieren liefert den Euro-Wert.
+   Jahr: Titel "Werte für die Umsatzsteuererklärung", Kachel "Umsatzsteuererklärung <Jahr>" mit den Feldnamen aus
+   `UST_ERKLAERUNG_FELDER`; letzter Wert = USt − Vorsteuer − Vorauszahlungssoll, beschriftet "Abschlusszahlung" bzw.
+   "Erstattung".

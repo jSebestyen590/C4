@@ -54,9 +54,7 @@ export function SchluesselAnfragePage() {
   const anfrage = useAnfrage(id);
   const schluessel = useSchluesselListe();
 
-  const zurueck = (
-    <ZurueckLink to="/schluessel">Zurück zu den Schlüsseln</ZurueckLink>
-  );
+  const zurueck = <ZurueckLink to="/schluessel">Zurück zu den Schlüsseln</ZurueckLink>;
   if (anfrage.isPending) return <Loader m="md" aria-label="Anfrage wird geladen" />;
   if (anfrage.isError) {
     return (

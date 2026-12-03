@@ -322,7 +322,10 @@ export function AppLayout({ children }: Readonly<{ children: ReactNode }>) {
                 aria-label="Menü"
               />
             )}
-            <UnstyledButton component={Link} to="/" aria-label="C4 – zur Startseite"
+            <UnstyledButton
+              component={Link}
+              to="/"
+              aria-label="C4 – zur Startseite"
               lh={0}
               mih={42}
               miw={42}

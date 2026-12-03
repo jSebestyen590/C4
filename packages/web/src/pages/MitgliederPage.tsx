@@ -129,7 +129,7 @@ export function MitgliederPage() {
     .filter((m) =>
       !istAdmin || pushFilter === 'alle' || m.pushGeraete === undefined
         ? true
-        : (m.pushGeraete > 0) === (pushFilter === 'aktiviert'),
+        : m.pushGeraete > 0 === (pushFilter === 'aktiviert'),
     )
     .sort((a, b) => {
       const [x, y] = [a[sortierung] ?? '', b[sortierung] ?? ''];
@@ -284,7 +284,10 @@ export function MitgliederPage() {
                 <Avatar src={m.profilbildUrl} size={32} radius="xl" alt="" />
                 <Stack gap={4}>
                   {/* Only the username leads to the detail page, not the whole row. */}
-                  <Link to={mitgliedLink(m)} style={{ textDecoration: 'none', whiteSpace: 'nowrap' }}>
+                  <Link
+                    to={mitgliedLink(m)}
+                    style={{ textDecoration: 'none', whiteSpace: 'nowrap' }}
+                  >
                     <StatusName status={m.status}>{m.username ?? '–'}</StatusName>
                   </Link>
                   <Group gap={4}>

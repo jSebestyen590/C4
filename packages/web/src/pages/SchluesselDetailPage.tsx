@@ -1,14 +1,4 @@
-import {
-  Alert,
-  Badge,
-  Button,
-  Group,
-  Loader,
-  Paper,
-  Stack,
-  Text,
-  Title,
-} from '@mantine/core';
+import { Alert, Badge, Button, Group, Loader, Paper, Stack, Text, Title } from '@mantine/core';
 import { IconArchive, IconArchiveOff, IconArrowRight, IconPencil } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -63,9 +53,7 @@ export function SchluesselDetailPage() {
   const schluessel = useSchluessel(id);
   const [dialog, setDialog] = useState<'bearbeiten' | 'archiv' | null>(null);
 
-  const zurueck = (
-    <ZurueckLink to="/schluessel">Zurück zur Liste</ZurueckLink>
-  );
+  const zurueck = <ZurueckLink to="/schluessel">Zurück zur Liste</ZurueckLink>;
   if (schluessel.isPending) return <Loader m="md" aria-label="Schlüssel wird geladen" />;
   if (schluessel.isError) {
     return (

@@ -162,7 +162,14 @@ export function anwesenheitPerson(wahl: BausteinWahl): string | null {
 }
 
 export type SlashStufe =
-  'bausteine' | 'vorlagen' | 'events' | 'abstimmung' | 'zitat' | 'dienst' | 'schicht' | AnwesenheitArt;
+  | 'bausteine'
+  | 'vorlagen'
+  | 'events'
+  | 'abstimmung'
+  | 'zitat'
+  | 'dienst'
+  | 'schicht'
+  | AnwesenheitArt;
 
 /** Lower case, umlauts spelled out (`Anwärter` = `anwaerter`), single spaces. */
 export function normalisieren(text: string): string {

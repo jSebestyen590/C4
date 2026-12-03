@@ -493,9 +493,9 @@ describe('Schicht', () => {
     ).toEqual([]);
     expect(slashEintraege('schicht ', mitEvent)).toEqual([]);
     // No longer an alias of /dienst.
-    expect(
-      slashEintraege('dienst', mitEvent, false, false, { event }).map((e) => e.titel),
-    ).toEqual(['Dienst']);
+    expect(slashEintraege('dienst', mitEvent, false, false, { event }).map((e) => e.titel)).toEqual(
+      ['Dienst'],
+    );
   });
   it('stage 1: the whole event time or a typed span', () => {
     expect(eintraege('schicht ')[0]?.aktion).toEqual({ art: 'weiter', text: 'schicht gesamt › ' });

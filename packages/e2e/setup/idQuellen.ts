@@ -44,7 +44,12 @@ export function idQuellen(): IdQuelle[] {
       feld: (m) => m.username || m.sub,
     },
     { routen: ['/posten/:id'], param: 'id', abfragen: [{ api: '/api/posten' }], feld: 'id' },
-    { routen: ['/schluessel/:id'], param: 'id', abfragen: [{ api: '/api/schluessel' }], feld: 'id' },
+    {
+      routen: ['/schluessel/:id'],
+      param: 'id',
+      abfragen: [{ api: '/api/schluessel' }],
+      feld: 'id',
+    },
     {
       routen: ['/schluessel/anfragen/:id'],
       param: 'id',

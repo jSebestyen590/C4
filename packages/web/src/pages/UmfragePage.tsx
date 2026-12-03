@@ -404,9 +404,7 @@ export function UmfragePage() {
   const [dialog, setDialog] = useState<'beenden' | 'loeschen' | null>(null);
   const [festlegen, setFestlegen] = useState<UmfrageOptionDto | null>(null);
 
-  const zurueck = (
-    <ZurueckLink to="/umfragen">Zurück zur Liste</ZurueckLink>
-  );
+  const zurueck = <ZurueckLink to="/umfragen">Zurück zur Liste</ZurueckLink>;
   if (umfrage.isPending) return <Loader m="md" aria-label="Umfrage wird geladen" />;
   if (umfrage.isError) {
     return (

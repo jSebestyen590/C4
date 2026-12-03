@@ -306,9 +306,7 @@ export const buchRoutes = (ctx: RoutenKontext) => {
           const ueberzug = ergebnis.saldi.flatMap((x) => {
             const s = nachId.get(x.seiteId);
             const tarif = s && tarifFuer(s, mitglied, tarife);
-            return s && tarif && istUeberzug(x.saldoCent, tarif.maxUeberzugCent)
-              ? [{ s, x }]
-              : [];
+            return s && tarif && istUeberzug(x.saldoCent, tarif.maxUeberzugCent) ? [{ s, x }] : [];
           });
           if (!ergebnis.wiederholt) {
             // The overdrawn members hear about it; failures never break the Abrechnung.

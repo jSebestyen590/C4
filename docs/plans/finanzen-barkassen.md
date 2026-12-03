@@ -9,17 +9,17 @@ oder als erledigt markieren.
 
 ## Entscheidungen (geklärt)
 
-| Thema                  | Entscheidung                                                                                                                                                                                                      |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Kasse im Kontenplan    | **Eine Kasse ist ein Safe-Fach** (Bargeld, Stückelung, Eltern `safe`) mit Zusatzdaten in `fin_kassen`. Keine eigene Kontogruppe.                                                                                   |
-| Grundbestand           | Je Nennwert an der Kasse (Stammdaten, änderbar durch `finanzen:verwalten`).                                                                                                                                       |
-| Einsatzort             | **Entfällt.** Nur der Name der Kasse (= Kontoname).                                                                                                                                                               |
-| Steuer / Erlöskonto    | Kasse hat ein **Standard-Erlöskonto**; die Abrechnung übernimmt es, änderbar auf jedes Erlöskonto. Die **gesamte** Einnahme der Abrechnung geht auf dieses eine Konto, Steuersatz = `steuersatz_standard` des Kontos. Keine Aufteilung 19/7 innerhalb einer Abrechnung (getrennte Kassen für Getränke/Essen). |
-| Rückführung            | Überschuss bzw. fehlende Münzen gehen an / kommen aus einem **Ziel-Fach**: Standard je Kasse, in der Abrechnung änderbar.                                                                                          |
-| Dienst-Zählung         | Jede:r mit `kasse:zaehlen` (alle Status, existiert schon) darf an jedem Event zählen. **Unverbindlich**: nur Übersicht und Zuordnung der Einnahmen auf Events für interne Auswertungen, keine Buchung.               |
-| Finanzer-Zählung       | Nur die Zählung in der Abrechnung ist buchhalterisch relevant.                                                                                                                                                    |
-| Fehler                 | Einnahme gesamt − Summe der Event-Einnahmen = **Fehler ohne Event** (z. B. Finanzer 100 €, Event 1 50 €, Event 2 40 € → Fehler 10 €). Gebucht wird die gesamte Einnahme als Erlös; der Fehler steht nur in der Zuordnung. |
-| Erinnerung             | **Kein Push.** Nur ein Hinweis am Event „Kasse noch nicht gezählt“.                                                                                                                                               |
+| Thema               | Entscheidung                                                                                                                                                                                                                                                                                                  |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Kasse im Kontenplan | **Eine Kasse ist ein Safe-Fach** (Bargeld, Stückelung, Eltern `safe`) mit Zusatzdaten in `fin_kassen`. Keine eigene Kontogruppe.                                                                                                                                                                              |
+| Grundbestand        | Je Nennwert an der Kasse (Stammdaten, änderbar durch `finanzen:verwalten`).                                                                                                                                                                                                                                   |
+| Einsatzort          | **Entfällt.** Nur der Name der Kasse (= Kontoname).                                                                                                                                                                                                                                                           |
+| Steuer / Erlöskonto | Kasse hat ein **Standard-Erlöskonto**; die Abrechnung übernimmt es, änderbar auf jedes Erlöskonto. Die **gesamte** Einnahme der Abrechnung geht auf dieses eine Konto, Steuersatz = `steuersatz_standard` des Kontos. Keine Aufteilung 19/7 innerhalb einer Abrechnung (getrennte Kassen für Getränke/Essen). |
+| Rückführung         | Überschuss bzw. fehlende Münzen gehen an / kommen aus einem **Ziel-Fach**: Standard je Kasse, in der Abrechnung änderbar.                                                                                                                                                                                     |
+| Dienst-Zählung      | Jede:r mit `kasse:zaehlen` (alle Status, existiert schon) darf an jedem Event zählen. **Unverbindlich**: nur Übersicht und Zuordnung der Einnahmen auf Events für interne Auswertungen, keine Buchung.                                                                                                        |
+| Finanzer-Zählung    | Nur die Zählung in der Abrechnung ist buchhalterisch relevant.                                                                                                                                                                                                                                                |
+| Fehler              | Einnahme gesamt − Summe der Event-Einnahmen = **Fehler ohne Event** (z. B. Finanzer 100 €, Event 1 50 €, Event 2 40 € → Fehler 10 €). Gebucht wird die gesamte Einnahme als Erlös; der Fehler steht nur in der Zuordnung.                                                                                     |
+| Erinnerung          | **Kein Push.** Nur ein Hinweis am Event „Kasse noch nicht gezählt“.                                                                                                                                                                                                                                           |
 
 ## Fachlicher Ablauf
 
@@ -70,7 +70,7 @@ oder als erledigt markieren.
      - Ziel-Fach +Transfer, Stückelung +Transfer (nur wenn Transfer ≠ 0)
      - je Nachschub-Fach: Fach −Rollen und Ziel-Fach +Rollen (mit Stückelung); das Auffüllen der Kasse aus dem Ziel-Fach steckt in den Transfer-Zeilen oben
      - Einnahme 0 → keine Erlös-/Einnahme-Zeilen; ganz ohne Zeilen → Abrechnung ohne Buchung (`buchung_id` null), wie `zaehlenTx`.
-     Bestandsregel `pruefeBestand` gilt in der Transaktion.
+       Bestandsregel `pruefeBestand` gilt in der Transaktion.
    - Danach: „Abrechnung gespeichert – Buchung Nr. X ansehen“.
 4. **Storno**: Über das Journal (bestehender Storno). Eine Abrechnung, deren Buchung storniert ist, gilt
    nicht mehr als „letzte Abrechnung“; ihre Dienst-Zählungen erscheinen in der nächsten Abrechnung wieder.
@@ -126,18 +126,18 @@ oder als erledigt markieren.
 Store-Erweiterung in `packages/api/src/finanzen.ts` (`FinanzenStore`) + Fake `finanzen.fake.ts`; Insert-Pfad
 über `einfuegen(tx, entwurf)` mit `mitWiederholung`, Idempotenz wie `zaehlenTx` (Lookup + `istDoppelt` bei 23505).
 
-| Route                                               | Recht                | Inhalt                                                                                     |
-| --------------------------------------------------- | -------------------- | ------------------------------------------------------------------------------------------ |
-| `GET /api/finanzen/kassen`                          | `finanzen:lesen`     | alle Kassen (`?archiviert=1`) als `KasseDto`                                                |
-| `POST /api/finanzen/kassen`                         | `finanzen:verwalten` | legt Fach unter `safe` (Bargeld, Stückelung) + `fin_kassen` + Grundbestand an; `{ kontoId }` |
-| `PUT /api/finanzen/kassen/:kontoId`                 | `finanzen:verwalten` | Grundbestand, Standardkonten; Erlöskonto muss Art `erloes`, Ziel-Fach ein Fach ≠ Kasse sein |
-| `GET /api/finanzen/kassen/:kontoId/abrechnung`      | `finanzen:lesen`     | Vorschau: Bestand, Grundbestand, Standardkonten, Dienst-Zählungen seit letzter Abrechnung   |
-| `POST /api/finanzen/kassenabrechnungen`             | `finanzen:buchen`    | 201 `{ id, buchungId, buchungSeq }`, 200 bei bekanntem Schlüssel; 400/409 über `finanzenFehler` |
-| `GET /api/finanzen/kassenabrechnungen`              | `finanzen:lesen`     | `?kontoId=`; neueste zuerst, max 2000 (`gekappt`), mit `storniert`                          |
-| `GET /api/finanzen/kassenabrechnungen/:id`          | `finanzen:lesen`     | Posten, Events (Titel, Datum, Betrag), Fehler, Verweis Buchung                              |
-| `GET /api/kassen`                                   | `kasse:zaehlen`      | aktive Kassen nur mit `kontoId`, `name` (keine Bestände)                                    |
-| `GET /api/kassen/zaehlungen?eventId=`               | `kasse:zaehlen`      | Zählungen des Events (Kasse, Summe, Posten, wer, wann)                                      |
-| `POST /api/kassen/zaehlungen`                       | `kasse:zaehlen`      | Event muss existieren und darf nicht abgesagt sein; Kasse aktiv; 201/200 wie oben            |
+| Route                                          | Recht                | Inhalt                                                                                          |
+| ---------------------------------------------- | -------------------- | ----------------------------------------------------------------------------------------------- |
+| `GET /api/finanzen/kassen`                     | `finanzen:lesen`     | alle Kassen (`?archiviert=1`) als `KasseDto`                                                    |
+| `POST /api/finanzen/kassen`                    | `finanzen:verwalten` | legt Fach unter `safe` (Bargeld, Stückelung) + `fin_kassen` + Grundbestand an; `{ kontoId }`    |
+| `PUT /api/finanzen/kassen/:kontoId`            | `finanzen:verwalten` | Grundbestand, Standardkonten; Erlöskonto muss Art `erloes`, Ziel-Fach ein Fach ≠ Kasse sein     |
+| `GET /api/finanzen/kassen/:kontoId/abrechnung` | `finanzen:lesen`     | Vorschau: Bestand, Grundbestand, Standardkonten, Dienst-Zählungen seit letzter Abrechnung       |
+| `POST /api/finanzen/kassenabrechnungen`        | `finanzen:buchen`    | 201 `{ id, buchungId, buchungSeq }`, 200 bei bekanntem Schlüssel; 400/409 über `finanzenFehler` |
+| `GET /api/finanzen/kassenabrechnungen`         | `finanzen:lesen`     | `?kontoId=`; neueste zuerst, max 2000 (`gekappt`), mit `storniert`                              |
+| `GET /api/finanzen/kassenabrechnungen/:id`     | `finanzen:lesen`     | Posten, Events (Titel, Datum, Betrag), Fehler, Verweis Buchung                                  |
+| `GET /api/kassen`                              | `kasse:zaehlen`      | aktive Kassen nur mit `kontoId`, `name` (keine Bestände)                                        |
+| `GET /api/kassen/zaehlungen?eventId=`          | `kasse:zaehlen`      | Zählungen des Events (Kasse, Summe, Posten, wer, wann)                                          |
+| `POST /api/kassen/zaehlungen`                  | `kasse:zaehlen`      | Event muss existieren und darf nicht abgesagt sein; Kasse aktiv; 201/200 wie oben               |
 
 `EventDto` bekommt **kein** neues Feld; der Hinweis „Kasse noch nicht gezählt“ kommt aus
 `GET /api/kassen/zaehlungen?eventId=` (leer) auf der Event-Seite.
