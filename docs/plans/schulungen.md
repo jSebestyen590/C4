@@ -252,8 +252,68 @@ Vorbedingung: Schulung „E2E Hygiene" mit abgeschlossenem Termin (Event „E2E 
 12. Öffne /schulungen/<id von „E2E Hygiene">: Termin zeigt „1 bestätigt / 0 abgelehnt / n-1 offen"; Testuser2 erscheint als EM nicht in „Fällig" (nur aktive Mitglieder)
 Nachbedingung: Antwort ist endgültig; Spec braucht ein frisch angelegtes Event/Schulung mit Präfix E2E
 
+### Einladungsvorschlag mit EMs
+Route: /kalender/events/neu?schulung=:id (Einstieg über /schulungen/:id) · Breite: Telefon · Spec: ja
+Vorbedingung: Schulung „E2E Hygiene" (13 Monate); Testuser2 (EM) hat einen bestätigten Nachweis bis 03.01.2028; weitere EMs ohne Nachweis; Termin-Tag + 13 Monate liegt nach dem 03.01.2028
+1. Auf /schulungen/:id Klick Button „Termin anlegen"
+2. Feld „Kategorie" = „Sitzung · Teilnahme"
+3. Erwartet: Checkbox „Auch EMs mit ablaufender Schulung einladen" ist aus; „Einzelne Personen einladen" enthält „Testuser2" nicht
+4. Klick Checkbox „Auch EMs mit ablaufender Schulung einladen"; Feld „Einladen, wenn die Gültigkeit innerhalb von … Monaten abläuft" = 13 (Maximum)
+5. Feld „Datum" = 10.12.2026 (ein Tag, an dem Termin-Tag + 13 Monate nach 03.01.2028 liegt)
+6. Erwartet: Liste enthält „Testuser2" (und nur diesen einen EM mehr)
+7. Klick Checkbox „Auch EMs mit ablaufender Schulung einladen" (aus)
+8. Erwartet: „Testuser2" verschwindet wieder; EMs ohne Nachweis erscheinen in keinem Schritt
+Nachbedingung: nicht speichern, Formular über „Abbrechen" verlassen
+
+### Schulungen-Kette prüfen
+Route: /schulungen/kette · Breite: Desktop, danach Telefon · Spec: nein
+Vorbedingung: Admin-Login (Testuser2); mindestens ein Abschluss-Eintrag in der Kette
+1. Klick Button „Kette prüfen"
+2. Erwartet: „Kette intakt" („Alle N Einträge sind unverändert"); „Anzahl Einträge: N", „Letzte Nr.: N", „Zähler passt: ja", „Kopf-Hash" (64 Zeichen); Block „Archiv" mit Exporte, Anker, „Noch nicht exportierte Einträge" (bis der Tagesexport um 03:00 läuft); „Geprüft am"; kein horizontales Scrollen auf Phone
+
 ## Offen / später
 
 - Push an Mitglieder, deren Schulung bald abläuft (bewusst nicht: der Posten lädt ein).
 - Schulungen in der Historie/Mitgliederseite anderer anzeigen.
 - Mehrere Schulungen an einem Termin.
+
+## Stand der Umsetzung
+
+Stand 03.12.2026, Branch `schulungen`, auf dev deployt (Migrationen 0288–0299). Unit-Tests, Typen, Lint, Build und `pnpm e2e`
+(220/220) grün; Browser-Checks aller Prüfabläufe oben auf dev bestanden.
+
+**Dateien je Bereich**
+- Shared: `packages/shared/src/kette.ts` (Hash-Helfer, aus `finanzen.ts` verschoben), `schulungen.ts` (+Test: Schemas, DTOs,
+  Fälligkeit, `einladungsvorschlag`, `emEinladungsvorschlag`, Kettenformat, `pruefeSchulungsKette`), `status.ts` (`AKTIVE_STATI`),
+  `roles.ts`, `benachrichtigungen.ts`, `kalender.ts` (`schulungId`, `schulungEinladenMonate`, `EventDto.schulung`).
+- API: `schulungen.ts` (Store, reine Logik) + `schulungen.fake.ts`, `schulungAnsicht.ts` (`darfSchulung`, Event-Ansicht),
+  `schulungKette.ts`, `schulungBenachrichtigungen.ts` (Sofort-Push, Aufgabe `schulungen.erinnerungen`), `schulungExport.ts`
+  (`exporteAusfuehren`: Finanzen + Schulungen unabhängig, wirft danach bei Fehler), `routes/schulungen.ts`, Kalender-Integration in
+  `kalender.ts`/`routes/kalender.ts`, `finanzarchiv.ts` (`archivLaden` mit Präfixen), `lambda.ts`, `bootstrap.ts`.
+- Web: `pages/Schulung*.tsx`, `MeineSchulungen.tsx`, `SchulungFaelligkeiten.tsx`, `SchulungZustaendigkeit.tsx`, `EventSchulung.tsx`,
+  `schulungAnzeige.tsx`, `schulungDaten.ts`, `schulungHilfen.ts`, `routes/schulungenRouten.tsx`, `EventFormularPage.tsx`,
+  `EventDetailPage.tsx`, `EventTeilnahme.tsx`, `AppLayout.tsx`, `i18n.ts`; E2E-Routen in `packages/e2e/routen.ts`/`setup/idQuellen.ts`.
+- Doku: `docs/schulungen.md` (neu), `kalender.md`, `posten.md`, `benachrichtigungen.md`, `finanzen.md`, `datenbank.md`,
+  `ui-bausteine.md`.
+
+**Abweichungen vom Plan**
+- `schulung_eintraege.inhalt` ist `text` (JSON), nicht `jsonb` (DSQL).
+- Eigene `pruefeSchulungsKette` statt Verallgemeinerung von `pruefeKette`/`pruefeArchiv`.
+- Zusätzliche Route `PUT /api/schulungen/:id/archiv`; Feld `schulungEinladenMonate` im Event-Eingabeschema.
+- Nach User-Vorgabe (03.12.2026): Teilnehmen/Bestätigen für jedes nicht deaktivierte Mitglied (auch EM/extern); Einladungsvorschlag
+  optional mit EMs (`?em=1`, Checkbox); Fälligkeit bleibt bei aktiven Mitgliedern.
+- Schulungsname eindeutig ohne Groß-/Kleinschreibung (per Sperre + Abfrage, kein DB-Index auf `lower(name)`).
+- Lambda `finanz-export` liefert jetzt `{ ok, finanzen, schulungen }`.
+
+**Bekannte offene Punkte**
+- Zuständige ohne `events:verwalten` können Schulungstermine anlegen, aber nicht über das Formular bearbeiten.
+- Grenze Einladungsvorschlag: `gueltig_bis` gleich Termin-Tag + N Monate zählt nicht als ablaufend (strikt `<`, wie im Plan).
+- `/schulungen/kette` hat kein Info-Icon mit Erklärung wie `/finanzen/kette`.
+- Auf dev erscheinen Konten ohne Username und Namen als „–“ (bestehender Fallback `mitgliedName`, Dev-Daten).
+- Tagesexport `schulungen/` noch nicht live gelaufen (erst 03:00); Archivabgleich danach prüfen.
+- Flow-Specs für Prüfabläufe mit `Spec: ja` folgen in der letzten Feedback-Runde.
+- Testdaten auf dev: Schulung „E2E Hygiene“, Event „E2E Hygieneschulung“ (abgeschlossen, Push an kyra/Lena ging raus), Testuser2
+  hat als EM einen bestätigten Nachweis bis 03.01.2028. Testuser2 war am 03.12.2026 von 12:36 bis 12:38 kurz „Mitglied“
+  (Statuseintrag wieder gelöscht, Ausgangszustand EM).
+
+**Branch/PR/Deploy:** Branch `schulungen`, PR siehe unten, dev zuletzt deployt mit Run 47098449764.
