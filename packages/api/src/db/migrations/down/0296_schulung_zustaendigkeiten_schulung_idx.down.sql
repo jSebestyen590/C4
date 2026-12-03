@@ -1,0 +1,1 @@
+DROP INDEX IF EXISTS schulung_zustaendigkeiten_schulung_idx

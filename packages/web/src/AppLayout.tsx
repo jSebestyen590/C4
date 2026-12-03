@@ -42,6 +42,7 @@ import {
   IconLogout,
   IconTimeline,
   IconMoon,
+  IconSchool,
   IconSun,
   IconUser,
   IconUsersGroup,
@@ -269,6 +270,12 @@ export function AppLayout({ children }: Readonly<{ children: ReactNode }>) {
       label: 'Todos',
       icon: <IconChecklist size={20} />,
       show: !!user,
+    },
+    {
+      to: '/schulungen',
+      label: 'Schulungen',
+      icon: <IconSchool size={20} />,
+      show: can('profil:bearbeiten'),
     },
     {
       to: '/posten',

@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX ASYNC IF NOT EXISTS schulung_termine_event_idx ON schulung_termine (event_id)

@@ -182,6 +182,21 @@ export const BENACHRICHTIGUNGS_ARTEN = [
     standardAktiv: true,
     minuten: null,
   },
+  {
+    // After an Abschluss/Nachtrag of a Schulung: asks the participant to confirm (push, then daily reminders).
+    key: 'schulungen.bestaetigen',
+    bereich: 'schulungen',
+    standardAktiv: true,
+    minuten: null,
+    abschaltbar: false,
+  },
+  {
+    // Confirmations are still open after the reminders; goes to those responsible for the Schulung.
+    key: 'schulungen.unbestaetigt',
+    bereich: 'schulungen',
+    standardAktiv: true,
+    minuten: null,
+  },
 ] as const satisfies readonly BenachrichtigungsArt[];
 
 export type BenachrichtigungsArtKey = (typeof BENACHRICHTIGUNGS_ARTEN)[number]['key'];

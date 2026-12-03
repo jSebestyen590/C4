@@ -2011,3 +2011,81 @@ export const einstellungen = pgTable('einstellungen', {
   geaendertVon: text('geaendert_von').notNull(),
   geaendertAm: timestamp('geaendert_am', { withTimezone: true }).notNull(),
 });
+
+// ----- Schulungen (docs/schulungen.md)
+
+/** A training kind; `archiviert` instead of deleting once it has Termine. */
+export const schulungen = pgTable('schulungen', {
+  id: text('id').primaryKey(),
+  /** Unique (index). */
+  name: text('name').notNull(),
+  beschreibung: text('beschreibung'),
+  gueltigkeitMonate: integer('gueltigkeit_monate').notNull(),
+  archiviert: boolean('archiviert').notNull().default(false),
+  angelegtAm: timestamp('angelegt_am', { withTimezone: true }).notNull(),
+});
+
+/** Posten responsible for a Schulung, with history (`endDatum` inclusive, null = open). */
+export const schulungZustaendigkeiten = pgTable('schulung_zustaendigkeiten', {
+  id: text('id').primaryKey(),
+  schulungId: text('schulung_id')
+    .notNull()
+    .references(() => schulungen.id),
+  postenId: text('posten_id')
+    .notNull()
+    .references(() => posten.id),
+  startDatum: date('start_datum', { mode: 'string' }).notNull(),
+  endDatum: date('end_datum', { mode: 'string' }),
+});
+
+/** Link Schulung - event (no FK on events, unique `eventId`); `abgeschlossenSeq` is the only mutable column. */
+export const schulungTermine = pgTable('schulung_termine', {
+  id: text('id').primaryKey(),
+  schulungId: text('schulung_id')
+    .notNull()
+    .references(() => schulungen.id),
+  eventId: text('event_id').notNull(),
+  einladenMonate: integer('einladen_monate').notNull(),
+  /** `seq` of the Abschluss entry; null = not closed. */
+  abgeschlossenSeq: bigint('abgeschlossen_seq', { mode: 'number' }),
+});
+
+/** Link Terminfindung (poll) - Schulung (no FK on umfragen); immutable. */
+export const schulungUmfragen = pgTable('schulung_umfragen', {
+  umfrageId: text('umfrage_id').primaryKey(),
+  schulungId: text('schulung_id')
+    .notNull()
+    .references(() => schulungen.id),
+  einladenMonate: integer('einladen_monate').notNull(),
+  em: boolean('em').notNull().default(false),
+  erstelltAm: timestamp('erstellt_am', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Append-only hash chain (insert-only). `inhalt` is the facts as JSON text (snake_case, as hashed). */
+export const schulungEintraege = pgTable('schulung_eintraege', {
+  seq: bigint('seq', { mode: 'number' }).primaryKey(),
+  id: text('id').notNull(),
+  typ: text('typ').$type<'abschluss' | 'nachtrag' | 'bestaetigung' | 'ablehnung'>().notNull(),
+  terminId: text('termin_id').notNull(),
+  inhalt: text('inhalt').notNull(),
+  erstelltVon: text('erstellt_von').notNull(),
+  erstelltAm: timestamp('erstellt_am', { withTimezone: true }).notNull(),
+  prevHash: text('prev_hash').notNull(),
+  hash: text('hash').notNull(),
+});
+
+/** Counter rows; 'kette' holds the last `seq` and the hash of the last entry. */
+export const schulungZaehler = pgTable('schulung_zaehler', {
+  name: text('name').primaryKey(),
+  wert: bigint('wert', { mode: 'number' }).notNull(),
+  letzterHash: text('letzter_hash').notNull(),
+});
+
+/** Daily export of the chain to the archive bucket (insert-only). */
+export const schulungExporte = pgTable('schulung_exporte', {
+  id: text('id').primaryKey(),
+  bisSeq: bigint('bis_seq', { mode: 'number' }).notNull(),
+  kopfHash: text('kopf_hash').notNull(),
+  schluessel: text('schluessel').notNull(),
+  erstelltAm: timestamp('erstellt_am', { withTimezone: true }).notNull(),
+});

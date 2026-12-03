@@ -34,6 +34,7 @@ import {
   umfragen,
   umfrageStimmen,
   umfrageTermine,
+  schulungUmfragen,
   type UmfrageRow,
 } from './db/schema';
 
@@ -82,6 +83,15 @@ export interface UmfrageDaten extends UmfrageSpeichern {
   /** The event created from a scheduling poll, and the answer it was created for. */
   eventId: string | null;
   eventOptionId: string | null;
+  /** The Schulung whose Termin the poll finds (immutable); absent/null otherwise. */
+  schulung?: SchulungVerknuepfung | null;
+}
+
+/** Link of a Terminfindung to a Schulung (table `schulung_umfragen`). */
+export interface SchulungVerknuepfung {
+  schulungId: string;
+  einladenMonate: number;
+  em: boolean;
 }
 
 export interface UmfrageDetails extends UmfrageDaten {
@@ -109,7 +119,14 @@ export interface UmfragenStore {
   /** Up to `limit` polls that ended before or on `heute`, newest first, after `nach`. */
   beendete(heute: string, limit: number, nach?: UmfragenCursor): Promise<UmfrageDaten[]>;
   holen(id: string): Promise<UmfrageDetails | undefined>;
-  anlegen(daten: UmfrageSpeichern, ersteller: string): Promise<string>;
+  /** With `schulung` the link row is written in the same transaction. */
+  anlegen(
+    daten: UmfrageSpeichern,
+    ersteller: string,
+    schulung?: SchulungVerknuepfung,
+  ): Promise<string>;
+  /** Poll id -> Schulung id of all Terminfindungen linked to a Schulung. */
+  schulungsUmfragen(): Promise<Map<string, string>>;
   /**
    * Replaces data, circles, questions and options; first deletes the answers in `loeschen`, then
    * marks the votes of `erneut` as to be repeated. False when the poll does not exist.
@@ -247,6 +264,7 @@ function alsDaten(
   fragen: UmfrageFrage[],
   abgaben: Abgabe[],
   termin: TerminRow | undefined,
+  schulung: SchulungVerknuepfung | null,
 ): UmfrageDaten {
   const kreisVon = (pflicht: boolean, status: string): UmfrageKreis => ({
     status: teilnahmeKreisLesen(status) ?? [],
@@ -273,6 +291,7 @@ function alsDaten(
     terminFrei: row.terminFrei,
     eventId: termin?.eventId ?? null,
     eventOptionId: termin?.optionId ?? null,
+    schulung,
   };
 }
 
@@ -281,7 +300,7 @@ export function createUmfragenStore(db: Db): UmfragenStore {
   async function vervollstaendigen(rows: UmfrageRow[]): Promise<UmfrageDaten[]> {
     if (rows.length === 0) return [];
     const ids = rows.map((r) => r.id);
-    const [kreis, fragen, abgaben, termine] = await Promise.all([
+    const [kreis, fragen, abgaben, termine, schulungen] = await Promise.all([
       db.select().from(umfrageKreis).where(inArray(umfrageKreis.umfrageId, ids)),
       db
         .select()
@@ -290,6 +309,7 @@ export function createUmfragenStore(db: Db): UmfragenStore {
         .orderBy(asc(umfrageFragen.position)),
       db.select().from(umfrageAbgaben).where(inArray(umfrageAbgaben.umfrageId, ids)),
       db.select().from(umfrageTermine).where(inArray(umfrageTermine.umfrageId, ids)),
+      db.select().from(schulungUmfragen).where(inArray(schulungUmfragen.umfrageId, ids)),
     ]);
     const optionen =
       fragen.length === 0
@@ -349,6 +369,7 @@ export function createUmfragenStore(db: Db): UmfragenStore {
             erneutNoetig: a.erneutNoetig,
           })),
         termine.find((t) => t.umfrageId === r.id),
+        schulungen.find((x) => x.umfrageId === r.id) ?? null,
       ),
     );
   }
@@ -401,11 +422,12 @@ export function createUmfragenStore(db: Db): UmfragenStore {
       };
     },
 
-    async anlegen(daten, ersteller) {
+    async anlegen(daten, ersteller, schulung) {
       const id = randomUUID();
       await db.transaction(async (tx) => {
         await tx.insert(umfragen).values({ id, erstellerSub: ersteller, ...zeileSpalten(daten) });
         await inhaltSchreiben(tx, id, daten);
+        if (schulung) await tx.insert(schulungUmfragen).values({ umfrageId: id, ...schulung });
       });
       return id;
     },
@@ -505,12 +527,18 @@ export function createUmfragenStore(db: Db): UmfragenStore {
         await tx.delete(umfrageFragen).where(eq(umfrageFragen.umfrageId, id));
         await tx.delete(umfrageKreis).where(eq(umfrageKreis.umfrageId, id));
         await tx.delete(umfrageTermine).where(eq(umfrageTermine.umfrageId, id));
+        await tx.delete(schulungUmfragen).where(eq(schulungUmfragen.umfrageId, id));
         const rows = await tx
           .delete(umfragen)
           .where(eq(umfragen.id, id))
           .returning({ id: umfragen.id });
         return rows.length > 0;
       });
+    },
+
+    async schulungsUmfragen() {
+      const rows = await db.select().from(schulungUmfragen);
+      return new Map(rows.map((x) => [x.umfrageId, x.schulungId]));
     },
 
     async eventSetzen(id, eventId, optionId) {

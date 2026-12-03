@@ -68,7 +68,6 @@ export function baueKontext(deps: AppDeps) {
   const inventarUmraeumen = requirePermission('inventar:umraeumen');
   const inventarVerwalten = requirePermission('inventar:verwalten');
   const kalenderLesen = requirePermission('kalender:lesen');
-  const eventsVerwalten = requirePermission('events:verwalten');
   const kalenderEinrichten = requirePermission('kalender:einrichten');
   const schluesselLesen = requirePermission('schluessel:lesen');
   const schluesselVerwalten = requirePermission('schluessel:verwalten');
@@ -362,7 +361,6 @@ export function baueKontext(deps: AppDeps) {
     inventarUmraeumen,
     inventarVerwalten,
     kalenderLesen,
-    eventsVerwalten,
     kalenderEinrichten,
     schluesselLesen,
     schluesselVerwalten,

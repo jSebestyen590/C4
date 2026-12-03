@@ -11,6 +11,7 @@ import { type KalenderStore } from './kalender';
 import { type Benachrichtigungen } from './benachrichtigungen';
 import { type PartyMail } from './partymailTypen';
 import { type PrivatpartysStore } from './privatpartys';
+import { type AbschlussErgebnis, type SchulungenStore } from './schulungen';
 import { type FreigabenStore, type OneDrive, type OrdnerCacheStore } from './onedrive';
 import { type WarenStore } from './waren';
 import { type InventarStore } from './inventar';
@@ -36,6 +37,7 @@ import { adminRoutes } from './routes/admin';
 import { postenRoutes } from './routes/posten';
 import { schluesselRoutes } from './routes/schluessel';
 import { privatpartysRoutes } from './routes/privatpartys';
+import { schulungenRoutes } from './routes/schulungen';
 import { todosRoutes } from './routes/todos';
 import { protokolleRoutes } from './routes/protokolle';
 import { trichterRoutes } from './routes/trichter';
@@ -75,6 +77,12 @@ export interface AppDeps {
   buch: BuchStore;
   protokolle: ProtokollStore;
   privatpartys: PrivatpartysStore;
+  schulungen: SchulungenStore;
+  /**
+   * Called (best effort) after an Abschluss or Nachtrag of a Schulung-Termin, e.g. to push the
+   * participants the request to confirm. Left out = nothing happens.
+   */
+  schulungNachAbschluss?: (ergebnis: AbschlussErgebnis) => Promise<void>;
   /** The Party-Mail mailbox (IMAP/SMTP); `eingerichtet()` is false without the secret. */
   partymail: PartyMail;
   benachrichtigungen: Benachrichtigungen;
@@ -125,6 +133,7 @@ export function createApp(deps: AppDeps) {
       .route('/', rechteUeberlassungenRoutes(ctx))
       .route('/', schluesselRoutes(ctx))
       .route('/', privatpartysRoutes(ctx))
+      .route('/', schulungenRoutes(ctx))
       .route('/', todosRoutes(ctx))
       .route('/', protokolleRoutes(ctx))
       .route('/', trichterRoutes(ctx))

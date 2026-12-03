@@ -22,6 +22,7 @@ import {
   privatpartyOptionName,
 } from '@c4/shared';
 import { bestEffort } from '../benachrichtigungen';
+import { baueSchulungAnsicht } from '../schulungAnsicht';
 import { UmfrageKonflikt, type UmfragenCursor } from '../umfragen';
 import {
   alsDetailDto,
@@ -60,6 +61,8 @@ export const umfragenRoutes = (ctx: RoutenKontext) => {
     akteurMitName,
   } = ctx;
 
+  const schulungAnsicht = baueSchulungAnsicht(deps);
+
   const umfrageAufrufer = (c: {
     get(k: 'user'): { sub: string };
     get(k: 'permissions'): string[];
@@ -68,11 +71,58 @@ export const umfragenRoutes = (ctx: RoutenKontext) => {
     verwaltung: c.get('permissions').includes('umfragen:verwalten'),
   });
 
-  /** Like `umfrageAufrufer`; holders of `privatpartys:verwalten` also see, handle and vote in the polls of Privatpartys. */
-  const aufruferMitParty = async (c: Parameters<typeof umfrageAufrufer>[0]): Promise<Aufrufer> => {
+  /** Ids of the polls linked to a Schulung the caller manages (all with `schulungen:verwalten`). */
+  const schulungsUmfragen = async (c: Parameters<typeof umfrageAufrufer>[0]) => {
+    const alle = await deps.umfragen.schulungsUmfragen();
+    if (alle.size === 0) return undefined;
+    if (c.get('permissions').includes('schulungen:verwalten')) return new Set(alle.keys());
+    const zustaendig = await deps.schulungen.zustaendigeSchulungen(
+      c.get('user').sub,
+      heuteBerlin(),
+    );
+    return new Set(
+      [...alle].flatMap(([umfrageId, schulungId]) =>
+        zustaendig.has(schulungId) ? [umfrageId] : [],
+      ),
+    );
+  };
+
+  /**
+   * Like `umfrageAufrufer`; holders of `privatpartys:verwalten` also see, handle and vote in the polls of
+   * Privatpartys (`mitParty`), and those who manage a Schulung handle its Terminfindungen.
+   */
+  const aufruferMitParty = async (
+    c: Parameters<typeof umfrageAufrufer>[0],
+    mitParty = true,
+  ): Promise<Aufrufer> => {
     const a = umfrageAufrufer(c);
-    if (a.verwaltung || !c.get('permissions').includes('privatpartys:verwalten')) return a;
-    return { ...a, privatpartys: await deps.privatpartys.umfrageIds() };
+    if (a.verwaltung) return a;
+    const [privatpartys, schulungen] = await Promise.all([
+      mitParty && c.get('permissions').includes('privatpartys:verwalten')
+        ? deps.privatpartys.umfrageIds()
+        : undefined,
+      schulungsUmfragen(c),
+    ]);
+    return { ...a, ...(privatpartys && { privatpartys }), ...(schulungen && { schulungen }) };
+  };
+
+  /** Names of the Schulungen the given polls are linked to (empty when none is linked). */
+  const schulungNamen = async (
+    liste: readonly { schulung?: { schulungId: string } | null }[],
+  ): Promise<Map<string, string>> =>
+    liste.some((u) => u.schulung)
+      ? new Map((await deps.schulungen.alle()).map((s) => [s.id, s.name]))
+      : new Map();
+
+  /** The DTO with `schulung: { id, name }` of the linked Schulung (null when not linked). */
+  const mitSchulung = <T extends UmfrageListeDto>(
+    dto: T,
+    u: { schulung?: { schulungId: string } | null },
+    namen: ReadonlyMap<string, string>,
+  ): T => {
+    const id = u.schulung?.schulungId;
+    const name = id ? namen.get(id) : undefined;
+    return { ...dto, schulung: id && name !== undefined ? { id, name } : null };
   };
 
   /** The poll if the caller may see it; 404 otherwise, so other polls stay hidden. */
@@ -132,10 +182,13 @@ export const umfragenRoutes = (ctx: RoutenKontext) => {
           deps.umfragen.laufende(heuteBerlin()),
           umfrageKontext(),
         ]);
+        const namen = await schulungNamen(liste);
         return c.json(
           liste.flatMap((u) => {
             const kreis = kreisDerUmfrage(u, k);
-            return darfSehen(u, kreis, a) ? [alsListeDto(u, k, a, kreis)] : [];
+            return darfSehen(u, kreis, a)
+              ? [mitSchulung(alsListeDto(u, k, a, kreis), u, namen)]
+              : [];
           }),
         );
       })
@@ -145,7 +198,11 @@ export const umfragenRoutes = (ctx: RoutenKontext) => {
         const heute = heuteBerlin();
         const k = await umfrageKontext();
         let nach = cursorLesen(c.req.query('nach'));
-        const seite: { dto: UmfrageListeDto; cursor: UmfragenCursor }[] = [];
+        const seite: {
+          dto: UmfrageListeDto;
+          cursor: UmfragenCursor;
+          schulung?: { schulungId: string } | null;
+        }[] = [];
         // Visibility is checked here, so read on until the page and one more are found.
         for (;;) {
           const stapel = await deps.umfragen.beendete(heute, UMFRAGEN_STAPEL, nach);
@@ -153,22 +210,23 @@ export const umfragenRoutes = (ctx: RoutenKontext) => {
             const kreis = kreisDerUmfrage(u, k);
             nach = { erstelltAm: u.erstelltAm, id: u.id };
             if (darfSehen(u, kreis, a))
-              seite.push({ dto: alsListeDto(u, k, a, kreis), cursor: nach });
+              seite.push({ dto: alsListeDto(u, k, a, kreis), cursor: nach, schulung: u.schulung });
             if (seite.length > UMFRAGEN_SEITE) break;
           }
           if (seite.length > UMFRAGEN_SEITE || stapel.length < UMFRAGEN_STAPEL) break;
         }
         const umfragen = seite.slice(0, UMFRAGEN_SEITE);
         const letzte = umfragen.at(-1)?.cursor;
+        const namen = await schulungNamen(umfragen);
         return c.json({
-          umfragen: umfragen.map((e) => e.dto),
+          umfragen: umfragen.map((e) => mitSchulung(e.dto, e, namen)),
           weiter: seite.length > UMFRAGEN_SEITE && letzte ? cursorSchreiben(letzte) : null,
         });
       })
       .get('/umfragen/:id', auth, umfragenLesen, async (c) => {
         const a = await aufruferMitParty(c);
         const { u, k } = await sichtbareUmfrage(c.req.param('id'), a);
-        const dto = alsDetailDto(u, k, a);
+        const dto = mitSchulung(alsDetailDto(u, k, a), u, await schulungNamen([u]));
         return c.json(u.termin ? { ...dto, ...(await terminAnzeige(u.termin)) } : dto);
       })
       .post(
@@ -180,8 +238,17 @@ export const umfragenRoutes = (ctx: RoutenKontext) => {
           const sub = c.get('user').sub;
           await eigenesProfilMussExistieren(sub);
           const eingabe = await terminVorbereiten(c.req.valid('json'));
+          const verknuepfung = eingabe.schulung;
+          if (verknuepfung && eingabe.termin) {
+            await schulungAnsicht.schulungTerminPruefen(
+              sub,
+              c.get('permissions'),
+              verknuepfung.schulungId,
+              eingabe.termin.kategorieId,
+            );
+          }
           await personenAktivPruefen([...eingabe.pflicht.personen, ...eingabe.optional.personen]);
-          const id = await deps.umfragen.anlegen(umfrageSpeichern(eingabe), sub);
+          const id = await deps.umfragen.anlegen(umfrageSpeichern(eingabe), sub, verknuepfung);
           await bestEffort(async () => {
             const [u, k, akteur] = await Promise.all([
               deps.umfragen.holen(id),
@@ -199,13 +266,40 @@ export const umfragenRoutes = (ctx: RoutenKontext) => {
         umfragenLesen,
         zValidator('json', umfrageEingabeSchema),
         async (c) => {
-          const a = umfrageAufrufer(c);
+          const a = await aufruferMitParty(c, false);
           const { u, k } = await sichtbareUmfrage(c.req.param('id'), a);
           if (!darfBearbeiten(u, a)) throw new HTTPException(403, { message: 'Forbidden' });
           if (!umfrageLaeuft(u)) {
             throw new HTTPException(409, { message: 'Die Umfrage ist beendet.' });
           }
           const eingabe = await terminVorbereiten(c.req.valid('json'));
+          // The link to a Schulung is immutable (left out = unchanged); the Kategorie stays Teilnahme.
+          const neu = eingabe.schulung;
+          if (
+            neu &&
+            (neu.schulungId !== u.schulung?.schulungId ||
+              neu.einladenMonate !== u.schulung.einladenMonate ||
+              neu.em !== u.schulung.em)
+          ) {
+            throw new HTTPException(400, {
+              message: 'Die Schulung einer Terminfindung lässt sich nicht ändern.',
+            });
+          }
+          if (u.schulung && !eingabe.termin) {
+            throw new HTTPException(400, {
+              message: 'Eine Terminfindung einer Schulung bleibt eine Terminumfrage.',
+            });
+          }
+          if (u.schulung && eingabe.termin) {
+            const kategorie = (await deps.kalender.kategorien(true)).find(
+              (x) => x.id === eingabe.termin!.kategorieId,
+            );
+            if (kategorie && kategorie.art !== 'teilnahme') {
+              throw new HTTPException(400, {
+                message: 'Schulungstermine brauchen eine Kategorie mit Teilnahme.',
+              });
+            }
+          }
           // Persons already in the circle may stay, even if they were deactivated since.
           const bisher = new Set([...u.pflicht.personen, ...u.optional.personen]);
           await personenAktivPruefen(
@@ -286,6 +380,7 @@ export const umfragenRoutes = (ctx: RoutenKontext) => {
         zValidator('json', terminWahlSchema),
         async (c) => {
           const a = await aufruferMitParty(c);
+          const permissions = c.get('permissions');
           const { u, k } = await sichtbareUmfrage(c.req.param('id'), a);
           if (!darfBearbeiten(u, a)) throw new HTTPException(403, { message: 'Forbidden' });
           const termin = u.termin;
@@ -387,7 +482,25 @@ export const umfragenRoutes = (ctx: RoutenKontext) => {
               eingeladen: teilnahme ? zustimmende : [],
             });
           }
-          const eventId = await deps.kalender.eventAnlegen(eingabe, a.sub).catch(kalenderFehler);
+          // The poll of a Schulung: the event becomes its Termin (same checks as creating one in the calendar).
+          let schulung: { schulungId: string; einladenMonate: number } | undefined;
+          if (u.schulung) {
+            await schulungAnsicht.schulungTerminPruefen(
+              a.sub,
+              permissions,
+              u.schulung.schulungId,
+              kategorie.id,
+            );
+            schulung = {
+              schulungId: u.schulung.schulungId,
+              einladenMonate: u.schulung.einladenMonate,
+            };
+          }
+          const eventId = await (
+            schulung
+              ? deps.kalender.eventAnlegen(eingabe, a.sub, schulung)
+              : deps.kalender.eventAnlegen(eingabe, a.sub)
+          ).catch(kalenderFehler);
           await deps.umfragen.eventSetzen(u.id, eventId, option.id);
           if (privatparty) {
             await deps.privatpartys.zusagen(privatparty.id, wunschTermin?.id ?? null, eventId);
