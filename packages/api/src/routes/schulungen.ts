@@ -13,6 +13,7 @@ import {
   schulungAbschlussSchema,
   schulungAntwortSchema,
   schulungEingabeSchema,
+  umfrageLaeuft,
   zustaendigkeitEingabeSchema,
   pruefeSchulungsKette,
   type MeineSchulungenDto,
@@ -209,9 +210,28 @@ export const schulungenRoutes = (ctx: RoutenKontext) => {
             offen: darf ? aktive.filter((x) => x.antwort === null).length : null,
           };
         });
+        // Polls finding a date, still without a (living) event; only for those who manage the Schulung.
+        const terminfindungen: SchulungDetailDto['terminfindungen'] = [];
+        if (darf) {
+          const verknuepft = [...(await deps.umfragen.schulungsUmfragen())].filter(
+            ([, schulungId]) => schulungId === s.id,
+          );
+          for (const [umfrageId] of verknuepft) {
+            const u = await deps.umfragen.holen(umfrageId);
+            if (!u || (u.eventId && (await deps.kalender.event(u.eventId)))) continue;
+            terminfindungen.push({
+              umfrageId,
+              titel: u.titel,
+              endetAm: u.endetAm,
+              beendet: !umfrageLaeuft(u),
+              eventId: null,
+            });
+          }
+        }
         const dto: SchulungDetailDto = {
           ...alsSchulung(s, posten.get(s.id), darf, stand, heute),
           zustaendigkeiten,
+          terminfindungen,
           termine: terminDtos,
           faelligkeiten,
         };

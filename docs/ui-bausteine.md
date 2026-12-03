@@ -19,6 +19,9 @@ Dialoge und Hinweise, Sortieren, Entwürfe und Netz, Was es (noch) nicht gibt
 
 - Eingaben und Buttons (`Button`, `TextInput`, `Textarea`, `Select`, `MultiSelect`, `NumberInput`, `Autocomplete`,
   `TagsInput`, `FileInput`, `PasswordInput`, `Checkbox`, `Chip`): `size: 'md'` (42px hoch, 16px Schrift, kein iOS-Zoom).
+- `TextInput` und `Textarea`: `autoComplete: 'off'`, damit iOS im Feld „Name“ einer Schulung, eines Events usw. nicht den
+  eigenen Namen vorschlägt. Felder für echte Personendaten setzen explizite Tokens (`username`, `given-name`, `family-name`,
+  `tel`, `street-address`, `bday`, `email` wie in `ProfilPage`/`EmailAendern`); kein `name="name"` an Sachformularen.
 - `Select` und `MultiSelect`: `autoComplete: 'off'`, `openOnFocus: false`. Die Liste öffnet erst bei Klick oder Eingabe;
   Enter springt per Tastatur zum nächsten Feld.
 - `Popover` (und damit Dropdowns von Select/MultiSelect/Autocomplete/TagsInput, Menüs): `floatingStrategy: 'fixed'`, damit
@@ -111,6 +114,9 @@ Dialoge und Hinweise, Sortieren, Entwürfe und Netz, Was es (noch) nicht gibt
 - `SchulungAntwortButtons` / `SchulungAntwortBadge` (`schulungAnzeige.tsx`): die zwei einmaligen, endgültigen Antwort-Buttons
   („Ich habe teilgenommen“ / „Ich war nicht dabei“, mit `BestaetigenDialog`) und das Antwort-Badge; auf „Meine Schulungen“ und
   im Abschnitt „Schulung“ der Event-Seite (`EventSchulung.tsx`).
+- `SchulungEinladungFelder` (`SchulungEinladungFelder.tsx`): Abschnitt „Schulung“ mit `ZahlFeld` „Einladen, wenn die Gültigkeit innerhalb
+  von … Monaten abläuft“ und Checkbox „Auch EMs mit ablaufender Schulung einladen“; zusammen mit `useEinladungsvorschlag`
+  (`schulungDaten.ts`) im Event- und im Umfrage-Formular.
 - `LoeschenDialog` (`LoeschenDialog.tsx`): Löschen mit Angebot „stattdessen archivieren“ bei 409.
 - `InfoHinweis` / `FeldLabel` (`InfoHinweis.tsx`): Hilfetext per Info-Icon an einem Feld bzw. Label mit Hilfe. Breite nach Inhalt, höchstens `min(36rem, 100vw - 2rem)`; `\n` im Text wird als Zeilenumbruch gezeigt.
 - Fehlertexte: `fehlerText(e, standard)` und `fehlerAnzeigen(e)` aus `warenApi.ts`; Feldfehler aus zod über

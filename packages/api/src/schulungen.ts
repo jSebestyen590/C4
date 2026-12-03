@@ -24,6 +24,7 @@ import {
   schulungEintraege,
   schulungExporte,
   schulungTermine,
+  schulungUmfragen,
   schulungZustaendigkeiten,
   schulungen,
 } from './db/schema';
@@ -732,6 +733,16 @@ export function createSchulungenStore(db: Db): SchulungenStore {
         if (termine.length > 0) {
           throw new SchulungKonflikt(
             'Zu dieser Schulung gibt es Termine. Archiviere sie stattdessen.',
+          );
+        }
+        const terminfindungen = await tx
+          .select({ id: schulungUmfragen.umfrageId })
+          .from(schulungUmfragen)
+          .where(eq(schulungUmfragen.schulungId, id))
+          .limit(1);
+        if (terminfindungen.length > 0) {
+          throw new SchulungKonflikt(
+            'Zu dieser Schulung gibt es Terminfindungen. Archiviere sie stattdessen.',
           );
         }
         await tx

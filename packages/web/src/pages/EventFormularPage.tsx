@@ -82,9 +82,9 @@ import {
 } from '../kalenderDaten';
 import { ApiFehler, fehlerText, pruefen } from '../warenApi';
 import { ZurueckLink } from '../ZurueckLink';
-import { ZahlFeld } from '../ZahlFeld';
 import { MitgliederMultiSelect } from '../MitgliedSelect';
 import { useEinladungsvorschlag, useSchulung } from '../schulungDaten';
+import { SchulungEinladungFelder } from '../SchulungEinladungFelder';
 
 interface EventSchichtForm extends SchichtBasis {
   /** Set for Schichten that already exist, so their Dienste are kept. */
@@ -361,12 +361,15 @@ function Formular({
   kategorien,
   schulung,
   schulungAbgeschlossen = false,
+  schulungTermin,
 }: Readonly<{
   anfang: EventWerte;
   /** New Termin of this Schulung (create only): fixes the Kategorie kind and the circle, adds the invitation proposal. */
   schulung?: { id: string; name: string; gueltigkeitMonate: number };
   /** The edited event is the Termin of a closed Schulung: date and Kategorie are locked. */
   schulungAbgeschlossen?: boolean;
+  /** The edited event is a Termin of this Schulung: shown fixed, only Teilnahme Kategorien. */
+  schulungTermin?: { id: string; name: string };
   eventId?: string;
   /** Saving detaches the (generated) event from its series, e.g. a planned event replaced by another event. */
   ersetzeSerie?: boolean;
@@ -475,32 +478,27 @@ function Formular({
         </Alert>
       )}
       {schulung && (
-        <Stack gap="xs">
-          <Title order={4}>Schulung</Title>
+        <SchulungEinladungFelder
+          gueltigkeitMonate={schulung.gueltigkeitMonate}
+          monate={einladenMonate}
+          em={einladenEm}
+          onMonate={setEinladenMonate}
+          onEm={setEinladenEm}
+          bezug="der Tag des Termins"
+        >
           <Text>
             Dieses Event ist ein Termin der Schulung <b>{schulung.name}</b>.
           </Text>
-          <ZahlFeld
-            label="Einladen, wenn die Gültigkeit innerhalb von … Monaten abläuft"
-            description="Eingeladen wird, wer noch keine gültige Schulung hat oder wessen Gültigkeit bis dahin abläuft. Bezugsdatum ist der Tag des Termins (0 = nur ohne gültige Schulung)."
-            min={0}
-            max={schulung.gueltigkeitMonate}
-            allowDecimal={false}
-            value={einladenMonate}
-            onChange={(v) => {
-              const n = typeof v === 'number' ? v : Number.parseInt(v, 10);
-              if (Number.isFinite(n))
-                setEinladenMonate(Math.max(0, Math.min(schulung.gueltigkeitMonate, n)));
-            }}
-          />
-          <Checkbox
-            size="md"
-            label="Auch EMs mit ablaufender Schulung einladen"
-            description="EMs ohne bisherige Schulung werden nicht eingeladen."
-            checked={einladenEm}
-            onChange={(e) => setEinladenEm(e.currentTarget.checked)}
-          />
-        </Stack>
+        </SchulungEinladungFelder>
+      )}
+      {schulungTermin && (
+        <Text>
+          Dieses Event ist ein Termin der Schulung{' '}
+          <Anchor component={Link} to={`/schulungen/${schulungTermin.id}`} fw={600}>
+            {schulungTermin.name}
+          </Anchor>
+          . Die Schulung lässt sich nicht ändern, die Kategorie muss eine mit Teilnahme bleiben.
+        </Text>
       )}
       {schulungAbgeschlossen && (
         <Alert color="blue">
@@ -521,7 +519,7 @@ function Formular({
         kategorien={
           ersetzeSerie
             ? kategorien.filter((k) => k.art !== 'teilnahme')
-            : schulung
+            : schulung || schulungTermin
               ? kategorien.filter((k) => k.art === 'teilnahme')
               : kategorien
         }
@@ -884,6 +882,11 @@ export function EventFormularPage() {
           dienstformen={dienstformen.liste}
           kategorien={kategorien.liste}
           schulungAbgeschlossen={event.data!.schulung?.abgeschlossen === true}
+          schulungTermin={
+            event.data!.schulung
+              ? { id: event.data!.schulung.schulungId, name: event.data!.schulung.schulungName }
+              : undefined
+          }
         />
       ) : schulungId && schulung.data ? (
         <Formular

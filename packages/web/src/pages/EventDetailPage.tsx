@@ -99,6 +99,8 @@ export function EventDetailPage() {
   const e: EventDto = event.data;
   const hatDienste = e.schichten.some((s) => s.dienste.length > 0);
   const schulungAbgeschlossen = e.schulung?.abgeschlossen === true;
+  // Those responsible for the Schulung manage its Termin even without `events:verwalten`.
+  const darfBearbeiten = verwalten || e.schulung?.darfVerwalten === true;
 
   const meineSchichten = e.schichten.filter((s) =>
     s.dienste.some((d) => d.person.art === 'mitglied' && d.person.sub === eigeneSub),
@@ -167,19 +169,19 @@ export function EventDetailPage() {
               text: 'Bearbeiten',
               icon: <IconEdit size={18} />,
               onClick: () => void navigate(`/kalender/events/${e.id}/bearbeiten`),
-              sichtbar: verwalten,
+              sichtbar: darfBearbeiten,
             },
             {
               text: 'Absagen',
               icon: <IconBan size={18} />,
               onClick: () => setDialog({ art: 'absagen' }),
-              sichtbar: verwalten && !e.abgesagt && !schulungAbgeschlossen,
+              sichtbar: darfBearbeiten && !e.abgesagt && !schulungAbgeschlossen,
             },
             {
               text: 'Wieder aufnehmen',
               icon: <IconPlayerPlay size={18} />,
               onClick: () => void absageSetzen(false),
-              sichtbar: verwalten && e.abgesagt,
+              sichtbar: darfBearbeiten && e.abgesagt,
             },
             {
               text: 'Löschen',
@@ -187,7 +189,7 @@ export function EventDetailPage() {
               color: 'red',
               trenner: true,
               onClick: () => setDialog({ art: 'loeschen' }),
-              sichtbar: verwalten && !hatDienste && !schulungAbgeschlossen,
+              sichtbar: darfBearbeiten && !hatDienste && !schulungAbgeschlossen,
             },
           ]}
         />

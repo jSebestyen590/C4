@@ -72,6 +72,30 @@ export function baueSchulungAnsicht(deps: AppDeps) {
     permissions.includes('schulungen:verwalten') ||
     (await deps.schulungen.zustaendigeSchulungen(sub, heute)).has(schulungId);
 
+  /**
+   * Checks that `sub` may create a Termin (event or poll) of the Schulung with the Kategorie:
+   * 403 without `darfSchulung`, 400 for an unknown or archived Schulung or a Kategorie without Teilnahme.
+   */
+  const schulungTerminPruefen = async (
+    sub: string,
+    permissions: readonly Permission[],
+    schulungId: string,
+    kategorieId: string,
+  ): Promise<void> => {
+    if (!(await darfSchulung(sub, permissions, schulungId))) {
+      throw new HTTPException(403, { message: 'Forbidden' });
+    }
+    const s = await deps.schulungen.holen(schulungId);
+    if (!s) throw new HTTPException(400, { message: 'Die Schulung gibt es nicht.' });
+    if (s.archiviert) throw new HTTPException(400, { message: 'Die Schulung ist archiviert.' });
+    const kategorie = (await deps.kalender.kategorien(true)).find((k) => k.id === kategorieId);
+    if (kategorie && kategorie.art !== 'teilnahme') {
+      throw new HTTPException(400, {
+        message: 'Schulungstermine brauchen eine Kategorie mit Teilnahme.',
+      });
+    }
+  };
+
   /** Fälligkeiten of the active members, sorted (never, then by `gueltigBis`). */
   const faelligkeiten = (
     zeilen: readonly StandZeile[],
@@ -120,7 +144,14 @@ export function baueSchulungAnsicht(deps: AppDeps) {
     };
   };
 
-  return { mitgliederAnsicht, alsMitglied, darfSchulung, faelligkeiten, eventSchulung };
+  return {
+    mitgliederAnsicht,
+    alsMitglied,
+    darfSchulung,
+    schulungTerminPruefen,
+    faelligkeiten,
+    eventSchulung,
+  };
 }
 
 export type SchulungAnsicht = ReturnType<typeof baueSchulungAnsicht>;

@@ -1,12 +1,18 @@
 import { Alert, Badge, Button, Group, Loader, Stack, Table, Text, Title } from '@mantine/core';
-import { IconPencil, IconPlus } from '@tabler/icons-react';
+import { IconCalendarQuestion, IconPencil, IconPlus } from '@tabler/icons-react';
 import { Link, useParams } from 'react-router-dom';
-import { datumAnzeigen, heuteBerlin, type SchulungTerminDto } from '@c4/shared';
+import {
+  datumAnzeigen,
+  heuteBerlin,
+  type SchulungTerminDto,
+  type SchulungTerminfindungDto,
+} from '@c4/shared';
 import { useAuth } from '../auth';
 import { KartenOderTabelle, KlickKarte } from '../KartenOderTabelle';
 import { SchulungFaelligkeiten } from '../SchulungFaelligkeiten';
 import { SchulungZustaendigkeit } from '../SchulungZustaendigkeit';
 import { useSchulung } from '../schulungDaten';
+import { umfrageLink } from '../umfrageDaten';
 import { ZurueckLink } from '../ZurueckLink';
 
 const eventLink = (eventId: string) => `/kalender/events/${encodeURIComponent(eventId)}`;
@@ -32,11 +38,45 @@ const antwortenText = (t: SchulungTerminDto) =>
     ? ''
     : `${t.bestaetigt} bestätigt / ${t.abgelehnt ?? 0} abgelehnt / ${t.offen ?? 0} offen`;
 
-function Termine({ termine }: Readonly<{ termine: SchulungTerminDto[] }>) {
+/** Scheduling polls of this Schulung that have no event yet. */
+function Terminfindungen({ liste }: Readonly<{ liste: SchulungTerminfindungDto[] }>) {
+  return (
+    <Stack gap="xs">
+      {liste.map((u) => (
+        <KlickKarte key={u.umfrageId} to={umfrageLink(u.umfrageId)}>
+          <Stack gap={4}>
+            <Group gap="xs" wrap="nowrap" align="flex-start">
+              <IconCalendarQuestion size={20} style={{ flexShrink: 0 }} />
+              <Text fw={600} style={{ overflowWrap: 'anywhere' }}>
+                {u.titel}
+              </Text>
+            </Group>
+            <Group gap={6}>
+              <Badge color={u.beendet ? 'orange' : 'blue'} variant="light">
+                Terminfindung
+              </Badge>
+              <Text size="sm" c="dimmed">
+                {u.beendet ? 'beendet – Termin wählen' : `läuft bis ${datumAnzeigen(u.endetAm)}`}
+              </Text>
+            </Group>
+          </Stack>
+        </KlickKarte>
+      ))}
+    </Stack>
+  );
+}
+
+function Termine({
+  termine,
+  terminfindungen,
+}: Readonly<{ termine: SchulungTerminDto[]; terminfindungen: SchulungTerminfindungDto[] }>) {
   return (
     <Stack>
       <Title order={4}>Termine</Title>
-      {termine.length === 0 && <Text c="dimmed">Noch keine Termine.</Text>}
+      <Terminfindungen liste={terminfindungen} />
+      {termine.length === 0 && terminfindungen.length === 0 && (
+        <Text c="dimmed">Noch keine Termine.</Text>
+      )}
       <KartenOderTabelle
         zeilen={termine}
         zeilenKey={(t) => t.id}
@@ -133,6 +173,16 @@ export function SchulungDetailPage() {
               Termin anlegen
             </Button>
           )}
+          {s.darfVerwalten && !s.archiviert && (
+            <Button
+              component={Link}
+              to={`/umfragen/neu?schulung=${encodeURIComponent(s.id)}`}
+              variant="default"
+              leftSection={<IconCalendarQuestion size={18} />}
+            >
+              Terminfindung starten
+            </Button>
+          )}
           {darfVerwalter && (
             <Button
               component={Link}
@@ -146,7 +196,7 @@ export function SchulungDetailPage() {
         </Group>
       )}
       {s.faelligkeiten && <SchulungFaelligkeiten faelligkeiten={s.faelligkeiten} />}
-      <Termine termine={s.termine} />
+      <Termine termine={s.termine} terminfindungen={s.terminfindungen} />
       <SchulungZustaendigkeit schulung={s} heute={heuteBerlin()} darfPflegen={darfVerwalter} />
     </Stack>
   );

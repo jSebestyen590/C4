@@ -306,7 +306,6 @@ Stand 03.12.2026, Branch `schulungen`, auf dev deployt (Migrationen 0288–0299)
 - Lambda `finanz-export` liefert jetzt `{ ok, finanzen, schulungen }`.
 
 **Bekannte offene Punkte**
-- Zuständige ohne `events:verwalten` können Schulungstermine anlegen, aber nicht über das Formular bearbeiten.
 - Grenze Einladungsvorschlag: `gueltig_bis` gleich Termin-Tag + N Monate zählt nicht als ablaufend (strikt `<`, wie im Plan).
 - `/schulungen/kette` hat kein Info-Icon mit Erklärung wie `/finanzen/kette`.
 - Auf dev erscheinen Konten ohne Username und Namen als „–“ (bestehender Fallback `mitgliedName`, Dev-Daten).

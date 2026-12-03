@@ -2050,6 +2050,17 @@ export const schulungTermine = pgTable('schulung_termine', {
   abgeschlossenSeq: bigint('abgeschlossen_seq', { mode: 'number' }),
 });
 
+/** Link Terminfindung (poll) - Schulung (no FK on umfragen); immutable. */
+export const schulungUmfragen = pgTable('schulung_umfragen', {
+  umfrageId: text('umfrage_id').primaryKey(),
+  schulungId: text('schulung_id')
+    .notNull()
+    .references(() => schulungen.id),
+  einladenMonate: integer('einladen_monate').notNull(),
+  em: boolean('em').notNull().default(false),
+  erstelltAm: timestamp('erstellt_am', { withTimezone: true }).notNull().defaultNow(),
+});
+
 /** Append-only hash chain (insert-only). `inhalt` is the facts as JSON text (snake_case, as hashed). */
 export const schulungEintraege = pgTable('schulung_eintraege', {
   seq: bigint('seq', { mode: 'number' }).primaryKey(),

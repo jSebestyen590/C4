@@ -1,11 +1,14 @@
 import type { ReactNode } from 'react';
-import { Route, useSearchParams } from 'react-router-dom';
+import { Loader } from '@mantine/core';
+import { Route, useParams, useSearchParams } from 'react-router-dom';
 import { EventDetailPage } from '../pages/EventDetailPage';
 import { EventFormularPage } from '../pages/EventFormularPage';
 import { KalenderEinrichtungPage } from '../pages/KalenderEinrichtungPage';
 import { KalenderMeinKalenderPage } from '../pages/KalenderMeinKalenderPage';
 import { KalenderPage } from '../pages/KalenderPage';
 import { KalenderStatistikPage } from '../pages/KalenderStatistikPage';
+import { useKalenderEvent } from '../kalenderDaten';
+import { useAuth } from '../auth';
 import { Protected, RequireUsername } from './Geschuetzt';
 
 /**
@@ -15,6 +18,24 @@ import { Protected, RequireUsername } from './Geschuetzt';
 function NeuesEventGeschuetzt({ children }: Readonly<{ children: ReactNode }>) {
   const [suche] = useSearchParams();
   return suche.get('schulung') ? (
+    <Protected permission="kalender:lesen">{children}</Protected>
+  ) : (
+    <Protected permission="events:verwalten">{children}</Protected>
+  );
+}
+
+/**
+ * Editing needs `events:verwalten`; the Termin of a Schulung also those responsible for it (the API
+ * decides again).
+ */
+function EventBearbeitenGeschuetzt({ children }: Readonly<{ children: ReactNode }>) {
+  const { id } = useParams();
+  const { can } = useAuth();
+  const event = useKalenderEvent(can('events:verwalten') ? undefined : id);
+  if (can('events:verwalten'))
+    return <Protected permission="events:verwalten">{children}</Protected>;
+  if (event.isPending) return <Loader m="md" />;
+  return event.data?.schulung?.darfVerwalten ? (
     <Protected permission="kalender:lesen">{children}</Protected>
   ) : (
     <Protected permission="events:verwalten">{children}</Protected>
@@ -87,11 +108,11 @@ export function kalenderRouten() {
       <Route
         path="/kalender/events/:id/bearbeiten"
         element={
-          <Protected permission="events:verwalten">
+          <EventBearbeitenGeschuetzt>
             <RequireUsername>
               <EventFormularPage />
             </RequireUsername>
-          </Protected>
+          </EventBearbeitenGeschuetzt>
         }
       />
     </>

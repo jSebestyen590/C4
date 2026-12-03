@@ -64,7 +64,6 @@ export const kalenderRoutes = (ctx: RoutenKontext) => {
     deps,
     auth,
     kalenderLesen,
-    eventsVerwalten,
     kalenderEinrichten,
     bilderLesen,
     kalenderFehler,
@@ -98,6 +97,28 @@ export const kalenderRoutes = (ctx: RoutenKontext) => {
     await next();
   });
 
+  /**
+   * Editing, cancelling and deleting an event needs `events:verwalten`; for the Termin of a Schulung
+   * the people who manage that Schulung may do it too. Other events stay with `events:verwalten`.
+   */
+  const eventsOderTerminVerwalten = createMiddleware<AuthEnv>(async (c, next) => {
+    if (!c.get('permissions').includes('events:verwalten')) {
+      const id = c.req.param('id');
+      const termin = id ? await deps.schulungen.terminZuEvent(id) : undefined;
+      if (
+        !termin ||
+        !(await schulungAnsicht.darfSchulung(
+          c.get('user').sub,
+          c.get('permissions'),
+          termin.schulungId,
+        ))
+      ) {
+        throw new HTTPException(403, { message: 'Forbidden' });
+      }
+    }
+    await next();
+  });
+
   /** 409 when the event is the Termin of an already closed Schulung (it is part of the hash chain). */
   const schulungNichtAbgeschlossen = async (eventId: string): Promise<void> => {
     const termin = await deps.schulungen.terminZuEvent(eventId);
@@ -110,17 +131,31 @@ export const kalenderRoutes = (ctx: RoutenKontext) => {
    */
   const schulungAenderungPruefen = async (eventId: string, daten: EventEingabe): Promise<void> => {
     const termin = await deps.schulungen.terminZuEvent(eventId);
-    if (!termin?.abgeschlossen) return;
-    const bisher = await deps.kalender.event(eventId);
-    if (!bisher) return;
+    if (!termin) return;
     const kategorie = (await deps.kalender.kategorien(true)).find(
       (k) => k.id === daten.kategorieId,
     );
-    const zeitGleich =
-      new Date(bisher.beginn).getTime() === new Date(daten.beginn).getTime() &&
-      new Date(bisher.ende).getTime() === new Date(daten.ende).getTime();
-    if (!zeitGleich || (kategorie && kategorie.art !== bisher.art)) {
-      throw new HTTPException(409, { message: SCHULUNG_ABGESCHLOSSEN });
+    if (termin.abgeschlossen) {
+      const bisher = await deps.kalender.event(eventId);
+      if (bisher) {
+        const zeitGleich =
+          new Date(bisher.beginn).getTime() === new Date(daten.beginn).getTime() &&
+          new Date(bisher.ende).getTime() === new Date(daten.ende).getTime();
+        if (!zeitGleich || (kategorie && kategorie.art !== bisher.art)) {
+          throw new HTTPException(409, { message: SCHULUNG_ABGESCHLOSSEN });
+        }
+      }
+    }
+    // The link is immutable and a Termin always has a Kategorie with Teilnahme.
+    if (daten.schulungId !== undefined && daten.schulungId !== termin.schulungId) {
+      throw new HTTPException(400, {
+        message: 'Die Schulung eines Termins lässt sich nicht ändern.',
+      });
+    }
+    if (kategorie && kategorie.art !== 'teilnahme') {
+      throw new HTTPException(400, {
+        message: 'Schulungstermine brauchen eine Kategorie mit Teilnahme.',
+      });
     }
   };
 
@@ -446,21 +481,12 @@ export const kalenderRoutes = (ctx: RoutenKontext) => {
           let schulung: { schulungId: string; einladenMonate: number } | undefined;
           if (daten.schulungId) {
             // A Schulung-Termin may be created by whoever manages that Schulung (also without `events:verwalten`).
-            if (!(await schulungAnsicht.darfSchulung(sub, permissions, daten.schulungId))) {
-              throw new HTTPException(403, { message: 'Forbidden' });
-            }
-            const s = await deps.schulungen.holen(daten.schulungId);
-            if (!s) throw new HTTPException(400, { message: 'Die Schulung gibt es nicht.' });
-            if (s.archiviert)
-              throw new HTTPException(400, { message: 'Die Schulung ist archiviert.' });
-            const kategorie = (await deps.kalender.kategorien(true)).find(
-              (k) => k.id === daten.kategorieId,
+            await schulungAnsicht.schulungTerminPruefen(
+              sub,
+              permissions,
+              daten.schulungId,
+              daten.kategorieId,
             );
-            if (kategorie && kategorie.art !== 'teilnahme') {
-              throw new HTTPException(400, {
-                message: 'Schulungstermine brauchen eine Kategorie mit Teilnahme.',
-              });
-            }
             schulung = {
               schulungId: daten.schulungId,
               einladenMonate: daten.schulungEinladenMonate ?? EINLADEN_MONATE_STANDARD,
@@ -490,7 +516,7 @@ export const kalenderRoutes = (ctx: RoutenKontext) => {
       .put(
         '/kalender/events/:id',
         auth,
-        eventsVerwalten,
+        eventsOderTerminVerwalten,
         zValidator('json', eventEingabeSchema),
         async (c) => {
           let aenderung: EventAenderung;
@@ -522,7 +548,7 @@ export const kalenderRoutes = (ctx: RoutenKontext) => {
       .put(
         '/kalender/events/:id/absage',
         auth,
-        eventsVerwalten,
+        eventsOderTerminVerwalten,
         zValidator('json', z.object({ abgesagt: z.boolean() })),
         async (c) => {
           const { abgesagt } = c.req.valid('json');
@@ -617,7 +643,7 @@ export const kalenderRoutes = (ctx: RoutenKontext) => {
         );
         return c.json({ imAbo: false });
       })
-      .delete('/kalender/events/:id', auth, eventsVerwalten, async (c) => {
+      .delete('/kalender/events/:id', auth, eventsOderTerminVerwalten, async (c) => {
         await schulungNichtAbgeschlossen(c.req.param('id'));
         gefunden(await eventLoeschenMitPruefung(c.req.param('id')), 'Event nicht gefunden');
         return c.json({ ok: true });

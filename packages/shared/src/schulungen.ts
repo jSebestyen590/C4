@@ -116,9 +116,22 @@ export interface SchulungTerminDto {
   offen: number | null;
 }
 
+/** A Terminfindung (poll) of a Schulung that has no event yet. */
+export interface SchulungTerminfindungDto {
+  umfrageId: string;
+  titel: string;
+  endetAm: string;
+  /** Ended (by hand or by date); the event can be created now. */
+  beendet: boolean;
+  /** The event created from the poll; always null here (only polls without a living event are listed). */
+  eventId: string | null;
+}
+
 export interface SchulungDetailDto extends SchulungDto {
   zustaendigkeiten: SchulungZustaendigkeitDto[];
   termine: SchulungTerminDto[];
+  /** Polls finding the date of a Termin, still without an event; empty without `darfVerwalten`. */
+  terminfindungen: SchulungTerminfindungDto[];
   /** Sorted with `sortiereFaelligkeiten`; null where the caller may not see them. */
   faelligkeiten: FaelligkeitDto[] | null;
 }

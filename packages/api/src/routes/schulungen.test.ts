@@ -6,6 +6,7 @@ import {
   type MeineSchulungenDto,
   type SchulungDetailDto,
   type SchulungDto,
+  type UmfrageDetailDto,
 } from '@c4/shared';
 import { makeApp, bearer } from '../test/appTestHelfer';
 
@@ -675,5 +676,311 @@ describe('schulungen: Kette prüfen', () => {
     const t = await mitEintraegen();
     t.finanzarchiv.versionenAuflisten.mockRejectedValueOnce(new Error('S3'));
     expect((await kette(t)).status).toBe(502);
+  });
+});
+
+describe('schulungen: Terminfindung', () => {
+  const terminUmfrage = (schulungId: string, extra: Record<string, unknown> = {}) => ({
+    titel: 'Hygieneschulung',
+    beschreibung: null,
+    endetAm: '2099-01-31',
+    anonym: false,
+    ergebnisse: 'sofort',
+    pflicht: { status: [], posten: [], personen: ['m3'] },
+    optional: { status: [], posten: [], personen: [] },
+    erinnerungenPflicht: [],
+    erinnerungenOptional: [],
+    fragen: [
+      {
+        text: '',
+        freitext: false,
+        maxAntworten: null,
+        optionen: [
+          { text: '', termin: { datum: '2099-01-10', beginn: null, ende: null } },
+          { text: '', termin: { datum: '2099-01-11', beginn: null, ende: null } },
+        ],
+      },
+    ],
+    termin: {
+      kategorieId: 'k1',
+      vorlageId: null,
+      jeTermin: false,
+      beginn: '19:00',
+      ende: '21:00',
+      bedarf: null,
+    },
+    schulung: { schulungId, einladenMonate: 6, em: false },
+    ...extra,
+  });
+  const anlegenUmfrage = (t: Awaited<ReturnType<typeof setup>>, token: string, body: unknown) =>
+    t.app.request('/api/umfragen', json(token, 'POST', body));
+  const detail = async (t: Awaited<ReturnType<typeof setup>>, id: string, token: string) =>
+    (await (
+      await t.app.request(`/api/schulungen/${id}`, json(token, 'GET'))
+    ).json()) as SchulungDetailDto;
+
+  it('may be created by whoever manages the Schulung, for a participation Kategorie, no Vorlage', async () => {
+    const t = await setup();
+    const id = await t.anlegen();
+    expect((await anlegenUmfrage(t, 'member-token', terminUmfrage(id))).status).toBe(403);
+    await t.zustaendig(id);
+    expect((await anlegenUmfrage(t, 'member-token', terminUmfrage(id))).status).toBe(201);
+    expect((await anlegenUmfrage(t, 'admin-token', terminUmfrage(id))).status).toBe(201);
+    expect(
+      (await anlegenUmfrage(t, 'admin-token', terminUmfrage(crypto.randomUUID()))).status,
+    ).toBe(400);
+    const ohneTermin = await anlegenUmfrage(t, 'admin-token', {
+      ...terminUmfrage(id),
+      termin: null,
+    });
+    expect(ohneTermin.status).toBe(400);
+    const mitVorlage = await anlegenUmfrage(
+      t,
+      'admin-token',
+      terminUmfrage(id, {
+        termin: {
+          kategorieId: null,
+          vorlageId: crypto.randomUUID(),
+          jeTermin: false,
+          beginn: null,
+          ende: null,
+          bedarf: null,
+        },
+      }),
+    );
+    expect(mitVorlage.status).toBe(400);
+    t.kalender.kategorien.mockResolvedValue([
+      { ...kategorieTeilnahme, art: 'dienste', teilnahmeStatus: null },
+    ]);
+    const dienste = await anlegenUmfrage(t, 'admin-token', {
+      ...terminUmfrage(id),
+      termin: {
+        kategorieId: 'k1',
+        vorlageId: null,
+        jeTermin: false,
+        beginn: '19:00',
+        ende: '21:00',
+        bedarf: { dienstformId: 'x', minimum: 1, wunsch: 2 },
+      },
+    });
+    expect(dienste.status).toBe(400);
+    t.kalender.kategorien.mockResolvedValue([kategorieTeilnahme]);
+    await t.app.request(
+      `/api/schulungen/${id}/archiv`,
+      json('admin-token', 'PUT', { archiviert: true }),
+    );
+    expect((await anlegenUmfrage(t, 'admin-token', terminUmfrage(id))).status).toBe(400);
+  });
+
+  it('is handled by the responsible member (not the creator): see, end, create the Termin', async () => {
+    const t = await setup();
+    const id = await t.anlegen();
+    await t.zustaendig(id);
+    const res = await anlegenUmfrage(t, 'admin-token', terminUmfrage(id));
+    const { id: umfrageId } = (await res.json()) as { id: string };
+    const ansicht = async (token: string) =>
+      t.app.request(`/api/umfragen/${umfrageId}`, json(token, 'GET'));
+    const zustaendig = (await (await ansicht('member-token')).json()) as UmfrageDetailDto;
+    expect(zustaendig).toMatchObject({ darfBearbeiten: true, schulung: { id, name: 'Hygiene' } });
+    expect((await ansicht('reader-token')).status).toBe(404);
+
+    // before the end: listed as running
+    expect((await detail(t, id, 'member-token')).terminfindungen).toMatchObject([
+      { umfrageId, titel: 'Hygieneschulung', beendet: false, eventId: null },
+    ]);
+    expect((await detail(t, id, 'reader-token')).terminfindungen).toEqual([]);
+
+    const frage = zustaendig.fragen[0]!;
+    await t.app.request(
+      `/api/umfragen/${umfrageId}/stimme`,
+      json('member-token', 'PUT', {
+        antworten: [{ frageId: frage.id, optionIds: [frage.optionen[0]!.id] }],
+      }),
+    );
+    expect(
+      (await t.app.request(`/api/umfragen/${umfrageId}/beenden`, json('reader-token', 'POST')))
+        .status,
+    ).toBe(404);
+    expect(
+      (await t.app.request(`/api/umfragen/${umfrageId}/beenden`, json('member-token', 'POST')))
+        .status,
+    ).toBe(200);
+    expect((await detail(t, id, 'member-token')).terminfindungen[0]).toMatchObject({
+      beendet: true,
+    });
+
+    const event = await t.app.request(
+      `/api/umfragen/${umfrageId}/event`,
+      json('member-token', 'POST', { optionId: frage.optionen[0]!.id }),
+    );
+    expect(event.status).toBe(201);
+    expect(t.kalender.eventAnlegen).toHaveBeenLastCalledWith(
+      expect.objectContaining({ kategorieId: 'k1' }),
+      'm2',
+      { schulungId: id, einladenMonate: 6 },
+    );
+    t.schulungEvents.set('e1', {
+      id: 'e1',
+      beginn: new Date(Date.now() + 3600_000),
+      abgesagt: false,
+      titel: 'Hygieneschulung',
+    });
+    t.kalender.event.mockResolvedValue({ id: 'e1' } as EventDto);
+    const danach = await detail(t, id, 'member-token');
+    expect(danach.termine).toHaveLength(1);
+    expect(danach.terminfindungen).toEqual([]);
+  });
+
+  it('keeps the link and the Kategorie of the poll when editing', async () => {
+    const t = await setup();
+    const id = await t.anlegen();
+    await t.zustaendig(id);
+    const res = await anlegenUmfrage(t, 'admin-token', terminUmfrage(id));
+    const { id: umfrageId } = (await res.json()) as { id: string };
+    const put = (token: string, body: unknown) =>
+      t.app.request(`/api/umfragen/${umfrageId}`, json(token, 'PUT', body));
+    const aktuell = (await (
+      await t.app.request(`/api/umfragen/${umfrageId}`, json('admin-token', 'GET'))
+    ).json()) as UmfrageDetailDto;
+    const bearbeitet = (extra: Record<string, unknown>) => ({
+      ...terminUmfrage(id),
+      fragen: [
+        {
+          ...aktuell.fragen[0],
+          optionen: aktuell.fragen[0]!.optionen.map((o) => ({
+            id: o.id,
+            text: '',
+            termin: o.termin,
+          })),
+        },
+      ],
+      ...extra,
+    });
+    expect((await put('member-token', bearbeitet({ titel: 'Neu' }))).status).toBe(200);
+    expect(
+      (
+        await put(
+          'member-token',
+          bearbeitet({ schulung: { schulungId: id, einladenMonate: 12, em: false } }),
+        )
+      ).status,
+    ).toBe(400);
+    expect((await put('member-token', bearbeitet({ schulung: undefined }))).status).toBe(200);
+    t.kalender.kategorien.mockResolvedValue([
+      kategorieTeilnahme,
+      { ...kategorieTeilnahme, id: 'k2', art: 'dienste', teilnahmeStatus: null },
+    ]);
+    expect(
+      (
+        await put(
+          'member-token',
+          bearbeitet({
+            termin: {
+              kategorieId: 'k2',
+              vorlageId: null,
+              jeTermin: false,
+              beginn: '19:00',
+              ende: '21:00',
+              bedarf: { dienstformId: 'x', minimum: 1, wunsch: 2 },
+            },
+          }),
+        )
+      ).status,
+    ).toBe(400);
+  });
+});
+
+describe('schulungen: Termin-Event ohne events:verwalten bearbeiten', () => {
+  const eventDto = () => ({ id: 'e1', art: 'teilnahme' }) as unknown as EventDto;
+  const einrichten = async () => {
+    const t = await setup();
+    const id = await t.anlegen();
+    await t.zustaendig(id);
+    const terminId = await t.termin(id);
+    t.kalender.event.mockResolvedValue({
+      ...eventDto(),
+      beginn: eventBody.beginn,
+      ende: eventBody.ende,
+    } as unknown as EventDto);
+    return { ...t, id, terminId };
+  };
+
+  it('lets the responsible member edit, cancel and delete the Termin', async () => {
+    const t = await einrichten();
+    expect(
+      (
+        await t.app.request(
+          '/api/kalender/events/e1',
+          json('member-token', 'PUT', { ...eventBody, titel: 'Neu' }),
+        )
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await t.app.request(
+          '/api/kalender/events/e1/absage',
+          json('member-token', 'PUT', { abgesagt: true }),
+        )
+      ).status,
+    ).toBe(200);
+    expect(
+      (await t.app.request('/api/kalender/events/e1', json('member-token', 'DELETE'))).status,
+    ).toBe(200);
+  });
+
+  it('keeps others out: plain events, foreign Schulungen, members without responsibility', async () => {
+    const t = await einrichten();
+    // r is not responsible for anything
+    for (const [pfad, methode, body] of [
+      ['/api/kalender/events/e1', 'PUT', eventBody],
+      ['/api/kalender/events/e1/absage', 'PUT', { abgesagt: true }],
+      ['/api/kalender/events/e1', 'DELETE', undefined],
+    ] as const) {
+      expect((await t.app.request(pfad, json('reader-token', methode, body))).status).toBe(403);
+    }
+    // an event without Termin is only for events:verwalten
+    for (const [pfad, methode, body] of [
+      ['/api/kalender/events/e9', 'PUT', eventBody],
+      ['/api/kalender/events/e9/absage', 'PUT', { abgesagt: true }],
+      ['/api/kalender/events/e9', 'DELETE', undefined],
+    ] as const) {
+      expect((await t.app.request(pfad, json('member-token', methode, body))).status).toBe(403);
+    }
+  });
+
+  it('does not let a Termin change its Schulung or Kategorie, and keeps the lock after the Abschluss', async () => {
+    const t = await einrichten();
+    const put = (body: unknown) =>
+      t.app.request('/api/kalender/events/e1', json('member-token', 'PUT', body));
+    expect((await put({ ...eventBody, schulungId: crypto.randomUUID() })).status).toBe(400);
+    expect((await put({ ...eventBody, schulungId: t.id })).status).toBe(200);
+    t.kalender.kategorien.mockResolvedValue([
+      kategorieTeilnahme,
+      { ...kategorieTeilnahme, id: 'k2', art: 'dienste', teilnahmeStatus: null },
+    ]);
+    expect((await put({ ...eventBody, kategorieId: 'k2', teilnahmeStatus: null })).status).toBe(
+      400,
+    );
+    await t.abschliessen(t.terminId, ['m3'], 'member-token');
+    expect(
+      (
+        await put({
+          ...eventBody,
+          beginn: '2026-06-06T17:00:00.000Z',
+          ende: '2026-06-06T19:00:00.000Z',
+        })
+      ).status,
+    ).toBe(409);
+    expect(
+      (
+        await t.app.request(
+          '/api/kalender/events/e1/absage',
+          json('member-token', 'PUT', { abgesagt: true }),
+        )
+      ).status,
+    ).toBe(409);
+    expect(
+      (await t.app.request('/api/kalender/events/e1', json('member-token', 'DELETE'))).status,
+    ).toBe(409);
   });
 });
