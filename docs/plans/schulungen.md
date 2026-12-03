@@ -191,8 +191,10 @@ Abschluss, Bestätigen/Ablehnen auf dem Handy, Kette prüfen.
 
 ## Prüfabläufe
 
+Abweichungen der Spec `packages/e2e/schulungen.spec.ts` (Telefon-Projekt `flows`, je Ablauf eine frisch angelegte Schulung „E2E Hygiene <Suffix>“, danach gelöscht bzw. archiviert): Push-Schutz: Es werden nur die Testkonten `Testuser2` und `Testuser` eingeladen bzw. nachgetragen; der Einladungsvorschlag wird nur auf Anzeige geprüft und vor dem Speichern auf `Testuser2` reduziert (Termin anlegen; Terminfindung: „Müssen abstimmen“ = nur Testuser2, daher „1 von 1 abgestimmt“). „Weiteres aktives Mitglied nachtragen“ ist `Testuser`. Vorbedingungen (Nachweis, abgeschlossener Termin, Termin in einer Woche) legt die Spec per API an. In der Terminfindung steigt die Monatszahl bis 13 (Maximum), die Termine liegen in 7 und 8 Tagen. „Abbrechen“ im Event-Formular führt in den Kalender.
+
 ### Schulung anlegen + Zuständigkeit
-Route: /schulungen/neu · Breite: Telefon · Spec: ja
+Route: /schulungen/neu · Breite: Telefon · Spec: schulungen.spec.ts
 Vorbedingung: Testuser2 (Admin) eingeloggt; es gibt keine Schulung „E2E Hygiene"; mindestens zwei Posten existieren (z. B. „Buchhaltung")
 1. Gehe zu /schulungen; Überschrift „Schulungen", Button „Schulung anlegen" und Button „Kette prüfen" sind sichtbar
 2. Klick Button „Schulung anlegen"
@@ -214,7 +216,7 @@ Vorbedingung: Testuser2 (Admin) eingeloggt; es gibt keine Schulung „E2E Hygien
 Nachbedingung: Schulung „E2E Hygiene" bleibt für Folgeprüfungen bestehen (Aufräumen: Bearbeiten → „Löschen" → Bestätigung „Löschen")
 
 ### Schulungstermin anlegen und Schulung abschließen
-Route: /schulungen/:id → /kalender/events/neu?schulung=:id · Breite: Telefon · Spec: ja
+Route: /schulungen/:id → /kalender/events/neu?schulung=:id · Breite: Telefon · Spec: schulungen.spec.ts
 Vorbedingung: Schulung „E2E Hygiene" (Gültigkeit 13 Monate), Login als Admin Testuser2; mindestens zwei aktive Mitglieder (Status Anwärter:in/Mitglied) in der Einladungsliste. Testuser2 ist EM und kann als nicht deaktiviertes Mitglied teilnehmen (geändert 03.12.2026 nach User-Vorgabe).
 1. Öffne Schulung „E2E Hygiene", Klick „Termin anlegen"
 2. Erwartet: Abschnitt „Schulung" mit „Dieses Event ist ein Termin der Schulung E2E Hygiene.", Feld „Einladen, wenn die Gültigkeit innerhalb von … Monaten abläuft" = 4
@@ -236,7 +238,7 @@ Vorbedingung: Schulung „E2E Hygiene" (Gültigkeit 13 Monate), Login als Admin 
 Nachbedingung: Event und Ketteneinträge bleiben (unumstößlich); Push an die echten Teilnehmenden auf dev
 
 ### Teilnahme bestätigen auf dem Handy
-Route: /schulungen · Breite: Telefon · Spec: ja
+Route: /schulungen · Breite: Telefon · Spec: schulungen.spec.ts
 Vorbedingung: Schulung „E2E Hygiene" mit abgeschlossenem Termin (Event „E2E Hygieneschulung", Kategorie Sitzung); Testuser2 (Admin, EM, nicht deaktiviert) ist noch nicht unter den Teilnehmenden
 1. Öffne /kalender/events/<id des Events „E2E Hygieneschulung">
 2. Klick Button „Teilnehmende nachtragen"
@@ -253,7 +255,7 @@ Vorbedingung: Schulung „E2E Hygiene" mit abgeschlossenem Termin (Event „E2E 
 Nachbedingung: Antwort ist endgültig; Spec braucht ein frisch angelegtes Event/Schulung mit Präfix E2E
 
 ### Einladungsvorschlag mit EMs
-Route: /kalender/events/neu?schulung=:id (Einstieg über /schulungen/:id) · Breite: Telefon · Spec: ja
+Route: /kalender/events/neu?schulung=:id (Einstieg über /schulungen/:id) · Breite: Telefon · Spec: schulungen.spec.ts
 Vorbedingung: Schulung „E2E Hygiene" (13 Monate); Testuser2 (EM) hat einen bestätigten Nachweis bis 03.01.2028; weitere EMs ohne Nachweis; Termin-Tag + 13 Monate liegt nach dem 03.01.2028
 1. Auf /schulungen/:id Klick Button „Termin anlegen"
 2. Feld „Kategorie" = „Sitzung · Teilnahme"
@@ -272,7 +274,7 @@ Vorbedingung: Admin-Login (Testuser2); mindestens ein Abschluss-Eintrag in der K
 2. Erwartet: „Kette intakt" („Alle N Einträge sind unverändert"); „Anzahl Einträge: N", „Letzte Nr.: N", „Zähler passt: ja", „Kopf-Hash" (64 Zeichen); Block „Archiv" mit Exporte, Anker, „Noch nicht exportierte Einträge" (bis der Tagesexport um 03:00 läuft); „Geprüft am"; kein horizontales Scrollen auf Phone
 
 ### Terminfindung für eine Schulung → Event
-Route: /schulungen/:id → /umfragen/neu?schulung=:id · Breite: Telefon · Spec: ja
+Route: /schulungen/:id → /umfragen/neu?schulung=:id · Breite: Telefon · Spec: schulungen.spec.ts
 Vorbedingung: Schulung „E2E Hygiene“ (Gültigkeit 13 Monate) mit mehreren Personen ohne gültige Schulung; Testuser2 (EM) hat einen Schulungsnachweis bis 03.01.2028; Kategorie „Sitzung (Teilnahme)“ vorhanden; eingeloggt als Testuser2 (Admin).
 1. Route /schulungen/:id öffnen. Erwartet: Buttons „Termin anlegen“ und „Terminfindung starten“ sichtbar.
 2. Klick „Terminfindung starten“. Erwartet: Überschrift „Terminfindung für Schulung“; Feld „Titel“ = „E2E Hygiene“; Abschnitt „Schulung“ sichtbar.
@@ -290,7 +292,7 @@ Erwartet (Ende): Event-Seite zeigt „E2E Hygiene Terminfindung“, „Do, 10.12
 Hinweis: Das Datum in Schritt 6 muss in der Zukunft liegen. Der Test legt jedes Mal ein Event und eine Umfrage an, die Daten müssen aufgeräumt werden oder das Datum muss variieren.
 
 ### Schulungstermin bearbeiten und absagen
-Route: /kalender/events/<id> (mit /bearbeiten) · Breite: Telefon · Spec: ja
+Route: /kalender/events/<id> (mit /bearbeiten) · Breite: Telefon · Spec: schulungen.spec.ts
 Vorbedingung: Ein Event "E2E Hygiene Terminfindung" der Kategorie "Sitzung" als Termin der Schulung "E2E Hygiene", nicht abgeschlossen, 19:00–21:00 Uhr, Testuser2 eingeladen. Eingeloggt als Admin mit events:verwalten.
 1. Klick Button "Event-Aktionen"; Menüpunkte "Bearbeiten", "Absagen", "Löschen" sind sichtbar
 2. Klick Menüpunkt "Bearbeiten"
@@ -354,24 +356,16 @@ Stand 03.12.2026, Branch `schulungen`, auf dev deployt (Migrationen 0288–0299)
   `schulungId` unveränderlich; Web: `EventDetailPage.tsx`, Guard `EventBearbeitenGeschuetzt` in `kalenderRouten.tsx`, Formular
   zeigt die Schulung fest. `eventsVerwalten` aus `routes/kontext.ts` entfernt.
 
-**Bekannte offene Punkte**
-- Grenze Einladungsvorschlag: `gueltig_bis` gleich Termin-Tag + N Monate zählt nicht als ablaufend (strikt `<`, wie im Plan).
-- `/schulungen/kette` hat kein Info-Icon mit Erklärung wie `/finanzen/kette`.
-- Auf dev erscheinen Konten ohne Username und Namen als „–“ (bestehender Fallback `mitgliedName`, Dev-Daten).
-- Tagesexport `schulungen/` noch nicht live gelaufen (erst 03:00); Archivabgleich danach prüfen.
-- Flow-Specs für Prüfabläufe mit `Spec: ja` folgen in der letzten Feedback-Runde.
-- Testdaten auf dev: Schulung „E2E Hygiene“, Event „E2E Hygieneschulung“ (abgeschlossen, Push an kyra/Lena ging raus), Testuser2
-  hat als EM einen bestätigten Nachweis bis 03.01.2028. Testuser2 war am 03.12.2026 von 12:36 bis 12:38 kurz „Mitglied“
-  (Statuseintrag wieder gelöscht, Ausgangszustand EM). Seit Runde 1 zusätzlich: Umfrage „E2E Hygiene Terminfindung“ (beendet,
-  Push ging an 33 Personen) und daraus das offene Event „E2E Hygiene Terminfindung“ am 10.12.2026 (Ende 21:30, Beschreibung
-  „E2E bearbeitet“).
-- Rechte ohne `events:verwalten`/`umfragen:verwalten` nur per API-Tests geprüft (Testuser2 ist Admin); im Browser fehlt ein
-  Zuständigen-Konto ohne diese Rechte.
-- Autofill auf dem iPhone nur per Code (Theme-Default) gelöst, nicht auf einem Gerät geprüft; iOS-Safari kann `autocomplete="off"`
-  bei Feldern mit Label „Name“ ignorieren.
-- Checkbox „Bilder-Ordner in OneDrive anlegen“ bleibt im Bearbeiten-Formular eines Schulungstermins sichtbar (nicht geprüft für
-  Zuständige ohne `events:verwalten`).
+**Offene Punkte (vom User akzeptiert, 03.12.2026)**
+- iPhone schlägt im Feld „Name“ trotz `autoComplete="off"` weiter den eigenen Namen vor (bleibt so).
+- Checkbox „Bilder-Ordner in OneDrive anlegen“ bleibt im Bearbeiten-Formular eines Schulungstermins (bleibt so).
 
-**Branch/PR/Deploy:** Branch `schulungen`, PR https://github.com/jSebestyen590/C4/pull/124, dev zuletzt deployt mit Run 47169440400
-(Migrationen bis 0301). Runde 1: Unit-Tests, Typen, Lint, Build und `pnpm e2e` (220/220) grün; Browser-Checks der beiden neuen
-Prüfabläufe auf dev bestanden.
+**Hinweise**
+- Grenze Einladungsvorschlag: `gueltig_bis` gleich Termin-Tag + N Monate zählt nicht als ablaufend (strikt `<`, wie im Plan).
+- Flow-Specs: `packages/e2e/schulungen.spec.ts` (Projekt `flows`, Helfer in `packages/e2e/helfer/`) deckt alle Prüfabläufe mit
+  `Spec: schulungen.spec.ts` ab; Abweichungen unter `## Prüfabläufe`. Lauf gegen den lokalen Stack: 6/6 grün, Gesamtsuite grün.
+- Testdaten auf dev: archivierte Schulungen „E2E Hygiene <Suffix>“ mit Ketteneinträgen aus den Spec-Läufen sowie die Daten aus
+  der Umsetzung („E2E Hygiene“, Events „E2E Hygieneschulung“/„E2E Hygiene Terminfindung“); bis zum ersten Prod-Release löschbar.
+
+**Branch/PR/Deploy:** Branch `schulungen`, PR https://github.com/jSebestyen590/C4/pull/124, zum Merge freigegeben (03.12.2026).
+Nach dem Merge wird dev von `main` neu deployt.
