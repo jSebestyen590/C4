@@ -212,7 +212,7 @@ Schulungsschritt hat keinen Startstichtag. Keine Terraform-Änderung nötig.
 
 ## Kette prüfen
 
-`GET /api/schulungen/kette` (`schulungen:verwalten`, Seite `/schulungen/kette`, Anzeige wie `/finanzen/kette`) lädt alle Einträge und
+`GET /api/schulungen/kette` (`schulungen:verwalten`, Seite `/schulungen/kette`, Anzeige wie `/finanzen/kette` samt Info-Hinweisen zu Prüfung und Archiv) lädt alle Einträge und
 den Zähler und prüft mit `pruefeSchulungsKette` (`shared/schulungen.ts`):
 
 - `seq` lückenlos, `prev_hash` stimmt, gespeicherter `hash` = neu berechnet, Zähler passt zu letzter `seq` und letztem Hash

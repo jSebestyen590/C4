@@ -5,8 +5,14 @@ import { SCHULUNGS_KETTEN_FEHLER_LABELS, type SchulungsKettenDto } from '@c4/sha
 import { useApi } from '../api';
 import { formatDatumZeit } from '../datum';
 import { HashAnzeige } from '../HashAnzeige';
+import { InfoHinweis } from '../InfoHinweis';
 import { fehlerText, pruefen } from '../warenApi';
 import { ZurueckLink } from '../ZurueckLink';
+
+const HILFE_ERGEBNIS =
+  'Abschlüsse von Schulungsterminen, nachgetragene Teilnahmen und die Antworten (bestätigt/abgelehnt) stehen in einer Kette: Jeder Eintrag hat eine fortlaufende Nummer und verweist per Hash auf den vorigen. Die Prüfung liest alle Einträge und kontrolliert lückenlose Nummern, die Verweise, die Hashes (erkennen nachträglich veränderte Inhalte) und den Zähler. „Kette intakt“ heißt: nichts wurde verändert. Ist das Archiv eingerichtet, vergleicht sie die Datenbank außerdem mit dem Archiv.';
+const HILFE_ARCHIV =
+  'Das Archiv ist ein unveränderlicher Speicher außerhalb der Datenbank, in den die Einträge täglich exportiert werden. „Noch nicht exportiert“ sind Einträge seit dem letzten Export; das ist kein Fehler.';
 
 const zeitText = (iso: string) => formatDatumZeit(iso, 'mittelSekunden');
 
@@ -26,7 +32,10 @@ export function SchulungenKettePage() {
   return (
     <Stack maw={900}>
       <ZurueckLink to="/schulungen">Schulungen</ZurueckLink>
-      <Title order={2}>Kette prüfen</Title>
+      <Group gap={4}>
+        <Title order={2}>Kette prüfen</Title>
+        <InfoHinweis feld="Kette prüfen" text={HILFE_ERGEBNIS} />
+      </Group>
       <Text c="dimmed">
         Prüft alle Einträge zu Abschlüssen, Nachträgen und Antworten: lückenlose Nummern, Verweise
         auf den vorigen Eintrag, Hashes und den Zähler, bei eingerichtetem Archiv auch den Abgleich
@@ -75,7 +84,12 @@ export function SchulungenKettePage() {
           <Text>Letzte Nr.: {e.letzteSeq}</Text>
           <Text>Zähler passt: {e.zaehlerPasst ? 'ja' : 'nein'}</Text>
           <HashAnzeige label="Kopf-Hash" wert={e.kopfHash} />
-          <Title order={4}>Archiv</Title>
+          <Title order={4}>
+            <Group gap={4}>
+              Archiv
+              <InfoHinweis feld="Archiv" text={HILFE_ARCHIV} />
+            </Group>
+          </Title>
           {e.archivEingerichtet ? (
             <Stack gap={2}>
               <Text>Exporte: {e.exporte}</Text>
