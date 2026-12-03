@@ -11,6 +11,7 @@
     "build": "pnpm -r build",
     "lint": "eslint .",
     "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
     "dev:env": "bash scripts/dev-env.sh",
@@ -21,7 +22,8 @@
     "db:rollback": "pnpm --filter @c4/api rollback",
     "e2e": "pnpm --filter @c4/e2e e2e",
     "db:seed": "pnpm --filter @c4/api seed",
-    "stats": "node scripts/stats.mjs"
+    "stats": "node scripts/stats.mjs",
+    "prepare": "git config core.hooksPath .githooks || true"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -18,8 +18,11 @@ infra/local-db    throwaway per-developer DSQL cluster
 
 ```bash
 pnpm install
-pnpm lint && pnpm typecheck && pnpm test && pnpm build
+pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build
 ```
+
+`pnpm install` sets `core.hooksPath` to `.githooks`: the `pre-push` hook runs `prettier --check .` and blocks the
+push if files are unformatted (fix with `pnpm format`). CI runs the same check.
 
 Browser E2E tests (Playwright, against dev or the local stack, not part of CI): `pnpm e2e`; setup in [docs/e2e.md](docs/e2e.md).
 
