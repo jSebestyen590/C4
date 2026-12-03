@@ -28,11 +28,8 @@ interface Ueberlassung {
   id: string;
 }
 
-// Gemeinsame Testdaten (ein Posten, ein Empfänger); die Abläufe laufen nacheinander, nur im Telefon-Projekt.
+// Gemeinsame Testdaten (ein Posten, ein Empfänger); die Abläufe laufen nacheinander (Projekt `flows`).
 test.describe.configure({ mode: 'serial' });
-test.setTimeout(60_000);
-test.use({ actionTimeout: 10_000 });
-test.skip(({ isMobile }) => !isMobile, 'Prüfablauf gilt für Telefonbreite');
 
 async function mitglied(request: APIRequestContext, username: string): Promise<Mitglied> {
   const liste = await api(request).get<Mitglied[]>('/api/mitglieder');

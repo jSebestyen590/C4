@@ -4,7 +4,7 @@
 
 Das Paket `packages/e2e` (`@c4/e2e`) prüft die App automatisiert im Browser (Playwright, nur Chromium) gegen
 `https://dev.c4-leipzig.de/app/` oder gegen den lokalen Stack mit dev-Ressourcen (siehe Einrichtung). Der Lauf ist deutlich billiger als ein `browser-check` im eingebauten Browser und
-wird vom `tester`-Agenten ausgeführt. Es gibt einen **Layout-Smoke-Test über alle Routen** und erste **Flow-Specs** (`schulungen.spec.ts`). Die Tests laufen **nicht in CI**.
+wird vom `tester`-Agenten ausgeführt. Es gibt einen **Layout-Smoke-Test über alle Routen** und **Flow-Specs** (`schulungen.spec.ts`, `rechte-ueberlassen.spec.ts`). Die Tests laufen **nicht in CI**.
 
 Abschnitte: Einrichtung, Aufruf, Projekte und Prüfungen, Routen pflegen, Ausnahmen, Flow-Specs, Testdaten, Grenzen.
 
@@ -37,7 +37,7 @@ sie in `.auth/ids.json` ab, Schlüssel ist der Router-Pfad. Ist eine Liste leer,
 ## Projekte und Prüfungen
 
 Projekte: `setup`, `phone` (375x812, Touch), `desktop` (1440x900) und `flows` (Telefon-Viewport, nur die Flow-Specs, ohne Retry, 90 s je Test, Tests nacheinander); alle hängen von `setup` ab.
-`phone` und `desktop` führen den Smoke-Test aus (`smoke.spec.ts`, `pruefungen.ts`; `desktop` zusätzlich `routen-vollstaendig.spec.ts`), `flows` die Flow-Specs. Eine neue Flow-Spec trägst du in `testMatch` des Projekts `flows` ein. Aufruf: `pnpm e2e --project=flows`. Je Route und Projekt prüft der Smoke-Test:
+`phone` und `desktop` führen den Smoke-Test aus (`smoke.spec.ts`, `pruefungen.ts`; `desktop` zusätzlich `routen-vollstaendig.spec.ts`), `flows` die Flow-Specs. `flows` nimmt jede neue `*.spec.ts` automatisch auf (außer den beiden Smoke-Dateien). Aufruf: `pnpm e2e --project=flows`. Je Route und Projekt prüft der Smoke-Test:
 
 - keine horizontale Seitenscroll
 - keine Console-Fehler, Page-Errors oder 5xx-Antworten
