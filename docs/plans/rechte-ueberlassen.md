@@ -131,7 +131,7 @@ Danach `tester` (Typecheck, Unit, Lint, `pnpm e2e` gegen lokalen Stack), dann `b
 ## Prüfabläufe
 
 ### Postenüberlassung anlegen, ändern und beenden
-Route: /posten/:id · Breite: Telefon · Spec: ja
+Route: /posten/:id · Breite: Telefon · Spec: rechte-ueberlassen.spec.ts
 Vorbedingung: Ein nicht archivierter Posten "E2E Rechte" mit Besetzungsbezeichnung (männlich "Tester", weiblich "Testerin", neutral "Tester:in") und den Rechten "Waren verwalten" und "Inventar verwalten". Testuser2 ist dort über "Zuweisen" mit Start heute besetzt. Ein weiteres Mitglied "Leon (Leon Pinker)" existiert. Der Posten wird über "Posten anlegen" mit Name "E2E Rechte" angelegt und beim Aufräumen archiviert.
 1. Auf /posten/<id> Button "Rechte überlassen" klicken (nur sichtbar, wenn der Posten mindestens ein Recht hat und Testuser2 aktiv besetzt ist).
 2. Feld "Mitglied": "Leon" tippen, Option "Leon (Leon Pinker)" wählen.
@@ -152,7 +152,7 @@ Aufräumen: Button "Archivieren" auf dem Posten; danach ist "Rechte überlassen"
 Hinweis für die Spec: Datumsfelder sind native date-Inputs, Wert über `fill` setzen.
 
 ### Direkte Vergabe (Mitgliedsseite)
-Route: /mitglieder/<kennung> (z. B. /mitglieder/Leon) · Breite: Telefon · Spec: ja
+Route: /mitglieder/<kennung> (z. B. /mitglieder/Leon) · Breite: Telefon · Spec: rechte-ueberlassen.spec.ts
 Vorbedingung: Angemeldet als Admin (Testuser2). Ein anderes Mitglied (Leon) ohne aktive Überlassung.
 1. Öffne /mitglieder/Leon; Abschnitt "Überlassene Rechte" zeigt "Diesem Mitglied sind keine Rechte überlassen."
 2. Klick Button "Rechte vergeben"

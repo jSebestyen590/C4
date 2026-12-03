@@ -123,7 +123,7 @@ und „Meine Belege“ (375 px). Prüfabläufe hier eintragen.
 ## Prüfabläufe
 
 Prüfablauf: Finanzen > Auswertungen > Auslagen
-Spec: nein
+Spec: nein (nur Anzeige)
 Rolle: Testuser2 (Admin)
 1. Öffne `/finanzen/auswertungen/auslagen`. Erwartet: Tab „Auslagen" aktiv und vor „Einkauf", ZeitraumLeiste mit Sortierung Summe/Verzögerung und Knöpfen „Rangliste als CSV" und „Belege als CSV", Hilfetext sichtbar.
 2. Prüfe die sechs Kacheln. Erwartet: Ausgelegt = Erstattet + Offen, Zahlweg-Aufschlüsselung bar/Bank unter „Erstattet", „Älteste offene Auslage" mit Datum.

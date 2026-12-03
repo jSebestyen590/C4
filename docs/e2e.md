@@ -75,6 +75,8 @@ Fachliche Abläufe werden erst zur Spec, wenn das Feature stabil ist (letzte Fee
 - Keine festen Wartezeiten (`waitForTimeout`), sondern `expect(...).toBeVisible()` u. ä.
 - Wiederkehrende Bedienung (z. B. `ZahlFeld`, Mitglied wählen, Bestätigungsdialog) als Helfer in `packages/e2e/helfer/`;
   vor einer neuen Spec dort nachsehen, neue Helfer dort ablegen.
+  Bisher: `api.ts` (API-Aufruf mit Token aus `.auth/state.json`, `datum()`), `bedienung.ts` (Mitglied wählen,
+  Bestätigungsdialog, Meldungen schließen, kein horizontaler Scroll).
 - Vorbedingungen möglichst per API anlegen statt über die Oberfläche (schneller, weniger anfällig).
 - Fehler aus der Playwright-Ausgabe und `test-results/**/error-context.md` (Seitenbaum zum Fehlerzeitpunkt) beheben,
   nicht im Browser-Pane.
@@ -88,3 +90,10 @@ dev-Bestand gelöscht werden.
 
 Nur dev, nur Chromium (kein WebKit/iOS-Safari), nicht in CI. Visuelle Urteile (Überlappung, Farben) und neue, noch nicht
 als Spec geschriebene Flows prüft weiter der `browser-check`-Agent.
+
+Flows ohne Spec: Abläufe, die Daten ändern, aber technisch nicht als Spec machbar sind (`Spec: nein` mit Grund im Plan).
+Sie bleiben Handarbeit für den `browser-check`-Agent.
+
+| Ablauf                | Plan                    | Grund                                                           |
+| --------------------- | ----------------------- | --------------------------------------------------------------- |
+| Zurückgeben im Profil | `rechte-ueberlassen.md` | Braucht eine Überlassung an Testuser2 von einem zweiten Account |

@@ -289,7 +289,7 @@ Feedback-Runde 3 (keine Migration):
 Nur lesende Seiten, Layout deckt der Smoke-Test ab; daher keine Specs.
 
 ### Einkauf filtern und Einzelkäufe ansehen
-Route: /finanzen/auswertungen/einkauf · Breite: Desktop und Telefon · Spec: nein
+Route: /finanzen/auswertungen/einkauf · Breite: Desktop und Telefon · Spec: nein (nur Anzeige)
 Vorbedingung: gebuchte Belege mit Warenposten im aktuellen Jahr, eine Ware mit Alias
 1. Segment "Netto" wählen
 2. Feld "Ware suchen" = Alias der Ware
@@ -303,7 +303,7 @@ Link führt zu /finanzen/belege/<id>; am Telefon passt das Diagramm in den sicht
 zeigt "Das erste Jahr liegt nach dem letzten Jahr."
 
 ### USt-Werte für die Umsatzsteuererklärung
-Route: /finanzen/auswertungen/ust · Breite: Desktop · Spec: nein
+Route: /finanzen/auswertungen/ust · Breite: Desktop · Spec: nein (nur Anzeige)
 Vorbedingung: Buchungen mit USt und Vorsteuer im Jahr
 1. Intervall "Quartal": Kacheln prüfen
 2. Intervall "Jahr" wählen
