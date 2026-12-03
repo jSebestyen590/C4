@@ -1,41 +1,171 @@
 import { readFileSync } from 'node:fs';
-import type { APIRequestContext } from '@playwright/test';
+import { berlinZeit } from './bedienung';
+import { expect, type APIRequestContext, type APIResponse } from '@playwright/test';
 
-/** Access-Token aus dem vom Setup geschriebenen Anmeldezustand (`.auth/state.json`). */
-function token(): string {
+/**
+ * API-Aufrufe mit dem Login-Token aus `.auth/state.json` (vom Setup-Projekt geschrieben), um Vorbedingungen
+ * von Flow-Specs anzulegen und aufzuräumen. Pfade mit führendem Slash (`/api/...`), wie in `setup/idQuellen.ts`.
+ */
+export function zugangstoken(): string {
   const state = JSON.parse(readFileSync('.auth/state.json', 'utf8')) as {
     origins: { localStorage: { name: string; value: string }[] }[];
   };
   for (const origin of state.origins) {
     const eintrag = origin.localStorage.find((e) => e.name.startsWith('oidc.user:'));
-    if (eintrag) return (JSON.parse(eintrag.value) as { access_token: string }).access_token;
+    if (eintrag) {
+      const token = (JSON.parse(eintrag.value) as { access_token?: string }).access_token;
+      if (token) return token;
+    }
   }
-  throw new Error('Kein Access-Token in .auth/state.json gefunden');
+  throw new Error('Kein Access-Token in .auth/state.json (Setup-Projekt gelaufen?)');
 }
 
-/** Ruft die API als der angemeldete Testuser auf (Pfad mit führendem Slash, z. B. `/api/posten`). */
-export async function api<T = unknown>(
-  request: APIRequestContext,
-  methode: 'GET' | 'POST' | 'PUT' | 'DELETE',
-  pfad: string,
-  daten?: unknown,
-): Promise<T> {
-  const antwort = await request.fetch(pfad, {
-    method: methode,
-    headers: { authorization: `Bearer ${token()}` },
-    data: daten,
+export interface Api {
+  get<T>(pfad: string, query?: Record<string, string>): Promise<T>;
+  post<T = unknown>(pfad: string, json?: unknown): Promise<T>;
+  put<T = unknown>(pfad: string, json?: unknown): Promise<T>;
+  /** Löschen; schlägt nicht fehl, wenn der Server ablehnt (Aufräumen ist best effort). */
+  loesche(pfad: string): Promise<APIResponse>;
+}
+
+export function api(request: APIRequestContext): Api {
+  const headers = () => ({ authorization: `Bearer ${zugangstoken()}` });
+  const lesen = async <T>(antwort: APIResponse, was: string): Promise<T> => {
+    expect(antwort.ok(), `${was}: ${antwort.status()} ${await antwort.text()}`).toBe(true);
+    return (antwort.status() === 204 ? undefined : await antwort.json()) as T;
+  };
+  return {
+    get: async (pfad, query) =>
+      lesen(await request.get(pfad, { headers: headers(), params: query }), `GET ${pfad}`),
+    post: async (pfad, json) =>
+      lesen(await request.post(pfad, { headers: headers(), data: json }), `POST ${pfad}`),
+    put: async (pfad, json) =>
+      lesen(await request.put(pfad, { headers: headers(), data: json }), `PUT ${pfad}`),
+    loesche: (pfad) => request.delete(pfad, { headers: headers() }),
+  };
+}
+
+/** Eindeutiger Suffix je Lauf, damit wiederholte Läufe keine Namen doppeln (Schulungsnamen sind eindeutig). */
+export function suffix(): string {
+  return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+}
+
+/** Heute plus `tage` als `YYYY-MM-DD` (Berlin, wie die App). */
+export function datumIso(tage = 0): string {
+  const d = new Date(Date.now() + tage * 86_400_000);
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(d);
+}
+
+/** `YYYY-MM-DD` -> `TT.MM.JJJJ`. */
+export const datumDe = (iso: string): string => iso.split('-').reverse().join('.');
+
+export interface Ich {
+  sub: string;
+  username: string;
+}
+
+export async function ich(a: Api): Promise<Ich> {
+  const me = await a.get<{ sub: string; preferredUsername: string | null }>('/api/me');
+  return { sub: me.sub, username: me.preferredUsername ?? '' };
+}
+
+export async function kategorieId(a: Api, name: string): Promise<string> {
+  const liste = await a.get<{ id: string; name: string; art: string }[]>(
+    '/api/kalender/kategorien',
+  );
+  const treffer = liste.find((k) => k.name === name && k.art === 'teilnahme');
+  if (!treffer) throw new Error(`Keine Teilnahme-Kategorie „${name}“`);
+  return treffer.id;
+}
+
+export async function postenListe(a: Api): Promise<{ id: string; name: string }[]> {
+  return a.get('/api/posten');
+}
+
+/** Legt eine Schulung an (Name mit Präfix E2E und Suffix). */
+export async function legeSchulungAn(
+  a: Api,
+  name: string,
+  gueltigkeitMonate = 13,
+): Promise<string> {
+  const { id } = await a.post<{ id: string }>('/api/schulungen', {
+    name,
+    beschreibung: 'E2E-Testschulung',
+    gueltigkeitMonate,
   });
-  if (!antwort.ok()) {
-    throw new Error(`${methode} ${pfad}: ${antwort.status()} ${await antwort.text()}`);
-  }
-  return (await antwort.json()) as T;
+  return id;
 }
 
-/** Heute plus `tage` als `YYYY-MM-DD` und als `TT.MM.JJJJ` (Berliner Zeit, wie die App). */
-export function datum(tage = 0): { iso: string; anzeige: string } {
-  const jetzt = new Date();
-  jetzt.setUTCDate(jetzt.getUTCDate() + tage);
-  const iso = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(jetzt);
-  const [j, m, t] = iso.split('-');
-  return { iso, anzeige: `${t}.${m}.${j}` };
+/** Löscht die Schulung; geht das nicht (Abschlüsse in der Kette), wird sie archiviert. */
+export async function raeumeSchulungAuf(a: Api, id: string): Promise<void> {
+  const antwort = await a.loesche(`/api/schulungen/${id}`);
+  if (!antwort.ok()) await a.put(`/api/schulungen/${id}/archiv`, { archiviert: true });
+}
+
+/**
+ * Legt ein Schulungs-Event an. Ohne `tage` läuft es heute von jetzt -1 h bis +1 h (abschließbar), sonst am Tag
+ * `heute + tage` von 19:00 bis 21:00 Uhr. Eingeladen werden nur die übergebenen Personen (nie echte Mitglieder).
+ */
+export async function legeTerminAn(
+  a: Api,
+  opts: {
+    schulungId: string;
+    kategorie: string;
+    titel: string;
+    eingeladen: string[];
+    tage?: number;
+  },
+): Promise<string> {
+  const zukunft = opts.tage !== undefined && opts.tage > 0;
+  const tag = datumIso(opts.tage ?? 0);
+  const { id } = await a.post<{ id: string }>('/api/kalender/events', {
+    titel: opts.titel,
+    beschreibung: '',
+    kategorieId: opts.kategorie,
+    beginn: zukunft ? berlinZeit(tag, '19:00') : new Date(Date.now() - 3_600_000).toISOString(),
+    ende: zukunft ? berlinZeit(tag, '21:00') : new Date(Date.now() + 3_600_000).toISOString(),
+    schichten: [],
+    teilnahmeStatus: [],
+    eingeladen: opts.eingeladen,
+    bilderOrdner: false,
+    schulungId: opts.schulungId,
+    schulungEinladenMonate: 4,
+  });
+  return id;
+}
+
+/** ID des Schulungstermins (nicht des Events) zu einem Event. */
+export async function terminId(a: Api, schulungId: string, eventId: string): Promise<string> {
+  const detail = await a.get<{ termine: { id: string; eventId: string }[] }>(
+    `/api/schulungen/${schulungId}`,
+  );
+  const termin = detail.termine.find((t) => t.eventId === eventId);
+  if (!termin) throw new Error('Termin zum Event nicht gefunden');
+  return termin.id;
+}
+
+/** Sub eines Mitglieds anhand des Usernames (Testkonten wie `Testuser2`, `Testuser`). */
+export async function mitgliedSub(a: Api, username: string): Promise<string> {
+  const liste = await a.get<{ sub: string; username: string | null }[]>('/api/mitglieder');
+  const treffer = liste.find((m) => m.username === username);
+  if (!treffer) throw new Error(`Mitglied „${username}“ nicht gefunden`);
+  return treffer.sub;
+}
+
+/**
+ * Beantwortet alle offenen Teilnahme-Bestätigungen des angemeldeten Kontos (Testkonto) mit „teilgenommen“.
+ * Räumt Reste früherer Abläufe weg, damit „Bitte bestätigen“ in der Oberfläche nur den eigenen Fall zeigt.
+ */
+export async function beantworteOffene(a: Api): Promise<void> {
+  const meine = await a.get<{ offen: { terminId: string }[] }>('/api/schulungen/meine');
+  for (const b of meine.offen) {
+    await a
+      .put(`/api/schulungen/termine/${b.terminId}/antwort`, { teilgenommen: true })
+      .catch(() => {});
+  }
+}
+
+/** Schließt einen Termin mit genau diesen Teilnehmenden ab (nur Testkonten übergeben). */
+export async function schliesseAb(a: Api, termin: string, teilnehmende: string[]): Promise<void> {
+  await a.post(`/api/schulungen/termine/${termin}/abschluss`, { teilnehmende });
 }

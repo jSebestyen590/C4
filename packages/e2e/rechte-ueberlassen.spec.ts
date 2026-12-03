@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
-import { api, datum } from './helfer/api';
+import { api, datumDe, datumIso } from './helfer/api';
 import {
   bestaetigen,
   keinHorizontalScroll,
@@ -7,6 +7,12 @@ import {
   mitgliedWaehlen,
 } from './helfer/bedienung';
 import { beobachteConsole } from './pruefungen';
+
+/** Heute plus `tage` als ISO und als Anzeige `TT.MM.JJJJ`. */
+function datum(tage = 0): { iso: string; anzeige: string } {
+  const iso = datumIso(tage);
+  return { iso, anzeige: datumDe(iso) };
+}
 
 interface Mitglied {
   sub: string;
@@ -29,7 +35,7 @@ test.use({ actionTimeout: 10_000 });
 test.skip(({ isMobile }) => !isMobile, 'Prüfablauf gilt für Telefonbreite');
 
 async function mitglied(request: APIRequestContext, username: string): Promise<Mitglied> {
-  const liste = await api<Mitglied[]>(request, 'GET', '/api/mitglieder');
+  const liste = await api(request).get<Mitglied[]>('/api/mitglieder');
   const m = liste.find((e) => e.username === username);
   if (!m) throw new Error(`Mitglied ${username} nicht gefunden`);
   return m;
@@ -37,12 +43,10 @@ async function mitglied(request: APIRequestContext, username: string): Promise<M
 
 /** Beendet alle Überlassungen an das Mitglied, damit Läufe unabhängig voneinander sind. */
 async function ueberlassungenLoeschen(request: APIRequestContext, sub: string): Promise<void> {
-  const liste = await api<Ueberlassung[]>(
-    request,
-    'GET',
+  const liste = await api(request).get<Ueberlassung[]>(
     `/api/rechte-ueberlassungen?mitglied=${encodeURIComponent(sub)}`,
   );
-  for (const u of liste) await api(request, 'DELETE', `/api/rechte-ueberlassungen/${u.id}`);
+  for (const u of liste) await api(request).loesche(`/api/rechte-ueberlassungen/${u.id}`);
 }
 
 test('Postenüberlassung anlegen, ändern und beenden', async ({ page, request }) => {
@@ -51,16 +55,16 @@ test('Postenüberlassung anlegen, ändern und beenden', async ({ page, request }
   await ueberlassungenLoeschen(request, leon.sub);
 
   // Vorbedingung per API: Posten mit Rechten, Testuser2 ab heute besetzt.
-  const { id } = await api<{ id: string }>(request, 'POST', '/api/posten', {
+  const { id } = await api(request).post<{ id: string }>('/api/posten', {
     name: 'E2E Rechte',
     bezeichnungMaennlich: 'Tester',
     bezeichnungWeiblich: 'Testerin',
     bezeichnungNeutral: 'Tester:in',
   });
-  await api(request, 'PUT', `/api/admin/posten/${id}/rechte`, {
+  await api(request).put(`/api/admin/posten/${id}/rechte`, {
     rechte: ['waren:verwalten', 'inventar:verwalten'],
   });
-  await api(request, 'POST', `/api/posten/${id}/besetzungen`, {
+  await api(request).post(`/api/posten/${id}/besetzungen`, {
     mitgliedSub: ich.sub,
     start: datum().iso,
   });
@@ -116,12 +120,12 @@ test('Postenüberlassung anlegen, ändern und beenden', async ({ page, request }
   } finally {
     // Aufräumen auch bei Fehlern: Überlassungen weg, Besetzung gelöscht, Posten archiviert.
     await ueberlassungenLoeschen(request, leon.sub);
-    const posten = await api<Posten>(request, 'GET', `/api/posten/${id}`);
+    const posten = await api(request).get<Posten>(`/api/posten/${id}`);
     for (const b of posten.besetzungen) {
-      await api(request, 'DELETE', `/api/posten/${id}/besetzungen/${b.id}`);
+      await api(request).loesche(`/api/posten/${id}/besetzungen/${b.id}`);
     }
     if (!posten.archiviert) {
-      await api(request, 'PUT', `/api/posten/${id}/archiv`, { archiviert: true });
+      await api(request).put(`/api/posten/${id}/archiv`, { archiviert: true });
     }
   }
 });

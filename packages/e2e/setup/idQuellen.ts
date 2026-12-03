@@ -80,6 +80,12 @@ export function idQuellen(): IdQuelle[] {
       abfragen: [{ api: '/api/privatpartys/personen' }],
       feld: 'id',
     },
+    {
+      routen: ['/schulungen/:id', '/schulungen/:id/bearbeiten'],
+      param: 'id',
+      abfragen: [{ api: '/api/schulungen' }],
+      feld: 'id',
+    },
     { routen: ['/waren/:id'], param: 'id', abfragen: [{ api: '/api/waren' }], feld: 'id' },
     {
       routen: ['/lager/inventur/:id'],

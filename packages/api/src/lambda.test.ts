@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const pingDb = vi.fn<() => Promise<void>>();
-const finanzExportJob = vi.fn(async () => ({ neu: 2, bisSeq: 5 }));
+const finanzExportJob = vi.fn(async () => ({
+  ok: true,
+  finanzen: { neu: 2, bisSeq: 5 },
+  schulungen: { neu: 1, bisSeq: 3 },
+}));
 const datenexportJob = vi.fn<(e: unknown) => Promise<{ ok: boolean; id: string }>>(async () => ({
   ok: true,
   id: 'x1',
@@ -46,7 +50,11 @@ describe('lambda handler', () => {
 
   it('finanz-export event runs the export job', async () => {
     const { handler } = await import('./lambda');
-    expect(await handler({ c4: 'finanz-export' }, {})).toEqual({ ok: true, neu: 2, bisSeq: 5 });
+    expect(await handler({ c4: 'finanz-export' }, {})).toEqual({
+      ok: true,
+      finanzen: { neu: 2, bisSeq: 5 },
+      schulungen: { neu: 1, bisSeq: 3 },
+    });
     expect(finanzExportJob).toHaveBeenCalledTimes(1);
   });
 

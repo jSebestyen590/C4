@@ -11,6 +11,8 @@ import type {
   ProtokollTeilnahmeWert,
   Quelle,
   Role,
+  FaelligkeitZustand,
+  SchulungEintragTyp,
   EventArt,
   EventDauer,
   SchichtArt,
@@ -108,11 +110,22 @@ export const BENACHRICHTIGUNG_BEREICH_LABELS: Record<string, string> = {
   belege: 'Belege',
   finanzen: 'Finanzen',
   rechte: 'Rechte',
+  schulungen: 'Schulungen',
 };
 
 /** Notification types (key = `art` in BENACHRICHTIGUNGS_ARTEN): title and one-line explanation. */
 export const BENACHRICHTIGUNG_ART_LABELS: Record<string, { titel: string; beschreibung: string }> =
   {
+    'schulungen.bestaetigen': {
+      titel: 'Schulung bestätigen',
+      beschreibung:
+        'Wenn du nach einer Schulung deine Teilnahme bestätigen sollst. Wird täglich wiederholt, bis du antwortest.',
+    },
+    'schulungen.unbestaetigt': {
+      titel: 'Schulung nicht bestätigt',
+      beschreibung:
+        'Wenn für eine Schulung, für die du zuständig bist, Teilnahmen noch nicht bestätigt sind.',
+    },
     'rechte.ueberlassen': {
       titel: 'Rechte überlassen',
       beschreibung: 'Wenn dir jemand Rechte überlässt oder vergibt.',
@@ -375,3 +388,19 @@ export const PRIVATPARTY_STATUS_LABELS: Record<PrivatpartyStatus, string> = {
 
 // How much a wish date is wanted; the labels live in shared because the poll options use them, too.
 export { PRIVATPARTY_STUFEN_NAMEN as PRIVATPARTY_STUFE_LABELS } from '@c4/shared';
+
+/** State of a member for a Schulung (`FaelligkeitZustand`). */
+export const SCHULUNG_ZUSTAND_LABELS: Record<FaelligkeitZustand, string> = {
+  nie: 'Nie geschult',
+  abgelaufen: 'Abgelaufen',
+  laeuft_ab: 'Läuft bald ab',
+  gueltig: 'Gültig',
+};
+
+/** Entry types of the Schulungen hash chain. */
+export const SCHULUNG_EINTRAG_TYP_LABELS: Record<SchulungEintragTyp, string> = {
+  abschluss: 'Abschluss',
+  nachtrag: 'Nachtrag',
+  bestaetigung: 'Bestätigung',
+  ablehnung: 'Ablehnung',
+};

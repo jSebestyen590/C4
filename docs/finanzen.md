@@ -164,7 +164,7 @@ Jede Buchung trägt `prev_hash` (Hash der vorigen Buchung; bei der ersten 64 Nul
 hash = SHA-256-hex( prev_hash + "\n" + kanonisches_JSON )
 ```
 
-`kanonisch` in `packages/shared/src/finanzen.ts` (Format Version 1, JCS-artig): ein JSON-Objekt ohne
+`kanonisch` (`kanonischJson`, dazu `sha256Hex` und `GENESIS_HASH` liegen in `packages/shared/src/kette.ts`, `finanzen.ts` re-exportiert sie; die Kette der [Schulungen](./schulungen.md#hash-kette) nutzt dieselben Helfer; Format Version 1, JCS-artig): ein JSON-Objekt ohne
 Leerzeichen, Schlüssel aller Objekte aufsteigend sortiert (UTF-16-Reihenfolge), Strings Unicode-NFC
 normalisiert und wie `JSON.stringify` escaped, Zahlen nur sichere Ganzzahlen. Inhalt:
 
@@ -598,6 +598,11 @@ Entwürfe, Buchen, Erstattung und Rechnungssteller `finanzen:buchen`, Einreichen
   schreibt der Job `export/<JJJJ-MM-TT>.jsonl` (alle neuen Buchungen seit dem letzten Export, je Zeile das kanonische JSON
   `{ hash, prev_hash, buchung }` mit Zeilen, Stückelung und Beleg-Hashes) und `anker/<JJJJ-MM-TT>.json`
   (`{ bis_seq, kopf_hash, erstellt_am }`), danach eine Zeile in `fin_exporte`. Ohne neue Buchungen gibt es nur den Anker.
+  Im selben Lauf läuft als zweiter, unabhängiger Schritt der Export der Schulungen-Kette (`schulungen/export/…`, `schulungen/anker/…`,
+  ohne Startstichtag, siehe [schulungen.md](./schulungen.md#archiv)); scheitert einer der Schritte, läuft der andere trotzdem und der
+  Lauf wirft danach (`exporteAusfuehren` in `schulungExport.ts`). Das Archiv hat damit die Präfixe `export/`, `anker/`, `festschreibung/`
+  (Finanzen) und `schulungen/`; `archivLaden(archiv, belegDateien, praefixe)` liest je nach Aufrufer die Präfixe der Finanzen (Standard)
+  oder die der Schulungen (`SCHULUNG_ARCHIV_PRAEFIXE`).
 - **Journal:** Das Buchungsdetail verlinkt bei `quelle_typ` `beleg` auf den Beleg, bei `erstattung` auf „Offene Auslagen“.
 
 ## Lager-Beleg-Abgleich

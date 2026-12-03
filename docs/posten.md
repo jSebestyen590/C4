@@ -7,7 +7,7 @@ Beschreibung und beliebig viele **Besetzungen**: ein Mitglied mit Startdatum und
 
 Ein Posten ist eine Verantwortlichkeit im Verein (z. B. Kassenwart) mit Namen, Beschreibung und beliebig vielen Besetzungen (Mitglied mit Startdatum und optionalem Enddatum). Posten können Rechte gewähren und archiviert werden; es gibt feste Vorstandsposten, und jeder Posten kann als „Vorstandsposten“ für Rechnungen markiert werden. Code in `packages/api/src/posten.ts`, Migrationen `0006`–`0009`.
 
-Abschnitte: Datenmodell, Rechte (inkl. Rechte überlassen), Seiten und API, Vorstandsposten
+Abschnitte: Datenmodell, Rechte (inkl. Rechte überlassen, Zuständigkeit für Schulungen), Seiten und API, Vorstandsposten
 
 ## Datenmodell
 
@@ -45,7 +45,7 @@ sich allein nach Start und Ende; die Detailseite nennt den Rechtezeitraum je Bes
   archivieren und besetzen, auch ohne selbst einen Posten zu halten.
 - Welche Rechte ein Posten gewährt, ändern nur Admins (`users:manage`) auf der Detailseite. Zur Wahl
   stehen die Rechte aus `POSTEN_RECHTE` (`packages/shared/src/roles.ts`: `users:manage`, `posten:bearbeiten`,
-  `waren:verwalten`, `inventar:verwalten`, `events:verwalten`, `kalender:einrichten`, `schluessel:verwalten`, `umfragen:verwalten`, `trichter:verwalten`, `protokolle:schreiben`, `privatpartys:verwalten`, `finanzen:lesen`, `finanzen:buchen`, `finanzen:verwalten`, `finanzen:pruefen`); weitere Rechte
+  `waren:verwalten`, `inventar:verwalten`, `events:verwalten`, `kalender:einrichten`, `schluessel:verwalten`, `umfragen:verwalten`, `trichter:verwalten`, `protokolle:schreiben`, `privatpartys:verwalten`, `finanzen:lesen`, `finanzen:buchen`, `finanzen:verwalten`, `finanzen:pruefen`, `schulungen:verwalten`); weitere Rechte
   trägt man dort ein.
 - **Nur Posten mit eigenen Rechten:** Wer einen Posten besetzen will (`POST` und `PUT` einer Besetzung) oder einen archivierten
   Posten wieder aktiviert (`archiviert: false`), muss selbst alle Rechte halten, die der Posten gewährt, sonst 403
@@ -54,6 +54,12 @@ sich allein nach Start und Ende; die Detailseite nennt den Rechtezeitraum je Bes
 - Das Ende einer bestehenden Besetzung lässt sich auch setzen, wenn das Mitglied inzwischen deaktiviert ist; ein anderes Mitglied
   einzusetzen, geht nur mit einem aktiven (400 sonst).
 - Es gibt keine eigene Vorstandsrolle: Archivierte Posten sehen und reaktivieren alle mit `posten:bearbeiten`.
+
+### Zuständigkeit für Schulungen
+
+Ein Posten kann für eine Schulung zuständig sein (Tabelle `schulung_zustaendigkeiten` mit Start- und Enddatum, Pflege auf der
+Schulungsseite mit `schulungen:verwalten`). Zuständig ist, wer den Posten am jeweiligen Tag innerhalb der Übergangszeit hält
+(`rechteAktiv`); das braucht kein Postenrecht und ist nicht `posten_rechte`. Details in [schulungen.md](./schulungen.md#rechte).
 
 ### Rechte überlassen
 

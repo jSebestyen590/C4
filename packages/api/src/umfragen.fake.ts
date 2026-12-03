@@ -30,7 +30,7 @@ export function createFakeUmfragenStore() {
       const u = liste.get(id);
       return u && structuredClone(u);
     },
-    async anlegen(daten, ersteller) {
+    async anlegen(daten, ersteller, schulung) {
       const id = `u${naechste++}`;
       liste.set(id, {
         ...structuredClone(daten),
@@ -40,6 +40,7 @@ export function createFakeUmfragenStore() {
         beendetAm: null,
         eventId: null,
         eventOptionId: null,
+        schulung: schulung ?? null,
         abgaben: [],
         stimmen: [],
       });
@@ -60,6 +61,11 @@ export function createFakeUmfragenStore() {
     },
     async loeschen(id) {
       return liste.delete(id);
+    },
+    async schulungsUmfragen() {
+      return new Map(
+        [...liste.values()].flatMap((u) => (u.schulung ? [[u.id, u.schulung.schulungId]] : [])),
+      ) as Map<string, string>;
     },
     async eventSetzen(id, eventId, optionId) {
       const u = liste.get(id);

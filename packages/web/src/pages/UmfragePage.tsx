@@ -1,5 +1,6 @@
 import {
   Alert,
+  Anchor,
   Badge,
   Button,
   Checkbox,
@@ -460,6 +461,15 @@ export function UmfragePage() {
         {laufzeitText(u)} · {u.abgaben} von {u.kreisGroesse} abgestimmt
       </Text>
       {u.beschreibung && <Text style={{ whiteSpace: 'pre-wrap' }}>{u.beschreibung}</Text>}
+      {u.schulung && (
+        <Text size="sm">
+          Terminfindung für die Schulung{' '}
+          <Anchor component={Link} to={`/schulungen/${encodeURIComponent(u.schulung.id)}`} fw={600}>
+            {u.schulung.name}
+          </Anchor>
+          .
+        </Text>
+      )}
 
       {u.termin && u.eventId && (
         <Alert color="green" title="Termin steht fest">

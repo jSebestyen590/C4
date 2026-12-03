@@ -1,6 +1,7 @@
 import {
   ActionIcon,
   Alert,
+  Anchor,
   Button,
   Checkbox,
   Chip,
@@ -29,7 +30,7 @@ import {
 } from '@tabler/icons-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   heuteBerlin,
   leererKreis,
@@ -68,6 +69,8 @@ import {
 } from '../UmfrageTerminFelder';
 import { SortierbareListe } from '../SortierbareListe';
 import { ZahlFeld } from '../ZahlFeld';
+import { SchulungEinladungFelder } from '../SchulungEinladungFelder';
+import { useEinladungsvorschlag, useSchulung } from '../schulungDaten';
 import { ApiFehler, fehlerText } from '../warenApi';
 import { postenKeys } from '../queryKeys';
 import { ZurueckLink } from '../ZurueckLink';
@@ -550,11 +553,55 @@ function FrageEditor({
   );
 }
 
-function Formular({ umfrage, typ }: Readonly<{ umfrage?: UmfrageDetailDto; typ: UmfrageTyp }>) {
+/** The Schulung a new scheduling poll is for (`?schulung=`). */
+interface SchulungVorgabe {
+  id: string;
+  name: string;
+  gueltigkeitMonate: number;
+}
+
+function Formular({
+  umfrage,
+  typ,
+  schulung,
+}: Readonly<{ umfrage?: UmfrageDetailDto; typ: UmfrageTyp; schulung?: SchulungVorgabe }>) {
   const api = useApi();
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const [w, setW] = useState<Werte>(() => (umfrage ? werteAus(umfrage) : neueWerte(typ)));
+  const [w, setW] = useState<Werte>(() => {
+    if (umfrage) return werteAus(umfrage);
+    const neu = neueWerte(typ);
+    // Poll for a Schulung: the required circle is the invitation proposal, not all members.
+    return schulung
+      ? { ...neu, titel: schulung.name, pflicht: { ...leererKreis(), status: [] } }
+      : neu;
+  });
+  const [einladenMonate, setEinladenMonate] = useState(
+    Math.min(4, schulung?.gueltigkeitMonate ?? 4),
+  );
+  const [einladenEm, setEinladenEm] = useState(false);
+  // Reference date of the proposal: the earliest date of the poll, else today.
+  const fruehesterTermin =
+    w.termin?.termine
+      .map((t) => t.datum)
+      .filter((d) => d !== '')
+      .sort()[0] ?? heuteBerlin();
+  const vorschlag = useEinladungsvorschlag(
+    schulung?.id,
+    fruehesterTermin,
+    einladenMonate,
+    einladenEm,
+  );
+  // The proposal (re)fills the required circle whenever date, months or EM option change; manual edits are overwritten.
+  const [angewandt, setAngewandt] = useState<readonly string[] | undefined>(undefined);
+  if (schulung && vorschlag.data && vorschlag.data !== angewandt) {
+    setAngewandt(vorschlag.data);
+    setW({
+      ...w,
+      pflicht: { ...w.pflicht, status: [], posten: [], personen: [...vorschlag.data] },
+    });
+  }
+  const nurTeilnahme = !!schulung || !!umfrage?.schulung;
   const [fehler, setFehler] = useState<string | null>(null);
   const [laeuft, setLaeuft] = useState(false);
   const [betroffene, setBetroffene] = useState<number | null>(null);
@@ -576,7 +623,13 @@ function Formular({ umfrage, typ }: Readonly<{ umfrage?: UmfrageDetailDto; typ: 
     ) {
       return setFehler('Bitte wähle die Dienstform.');
     }
-    const json = eingabeAus(w, kategorie);
+    const json = {
+      ...eingabeAus(w, kategorie),
+      ...(schulung &&
+        !umfrage && {
+          schulung: { schulungId: schulung.id, einladenMonate: einladenMonate, em: einladenEm },
+        }),
+    };
     const parsed = umfrageEingabeSchema.safeParse(json);
     if (!parsed.success) {
       return setFehler(parsed.error.issues[0]?.message ?? 'Ungültige Eingabe.');
@@ -634,7 +687,26 @@ function Formular({ umfrage, typ }: Readonly<{ umfrage?: UmfrageDetailDto; typ: 
     >
       <Stack>
         {/* The Kategorie or Vorlage decides what the rest of the form asks for. */}
-        {w.termin && <TerminQuelleFelder werte={w.termin} onChange={(t) => set('termin', t)} />}
+        {umfrage?.schulung && (
+          <Text>
+            Terminfindung für die Schulung{' '}
+            <Anchor
+              component={Link}
+              to={`/schulungen/${encodeURIComponent(umfrage.schulung.id)}`}
+              fw={600}
+            >
+              {umfrage.schulung.name}
+            </Anchor>
+            . Die Kategorie muss eine mit Teilnahme bleiben.
+          </Text>
+        )}
+        {w.termin && (
+          <TerminQuelleFelder
+            werte={w.termin}
+            onChange={(t) => set('termin', t)}
+            nurTeilnahme={nurTeilnahme}
+          />
+        )}
         <TextInput
           size="md"
           label="Titel"
@@ -722,6 +794,23 @@ function Formular({ umfrage, typ }: Readonly<{ umfrage?: UmfrageDetailDto; typ: 
               Frage hinzufügen
             </Button>
           </>
+        )}
+
+        {schulung && !umfrage && (
+          <SchulungEinladungFelder
+            gueltigkeitMonate={schulung.gueltigkeitMonate}
+            monate={einladenMonate}
+            em={einladenEm}
+            onMonate={setEinladenMonate}
+            onEm={setEinladenEm}
+            bezug="der früheste Termin der Umfrage (ohne Termin: heute)"
+            ueberschreibHinweis="Der Vorschlag füllt „Müssen abstimmen“ bei „Einzelne Personen“. Ändern sich der früheste Termin, die Monate oder die EM-Auswahl, wird er neu berechnet und deine Änderungen dort werden überschrieben."
+          >
+            <Text>
+              Diese Terminfindung ist für die Schulung <b>{schulung.name}</b>. Der gewählte Termin
+              wird ein Termin der Schulung.
+            </Text>
+          </SchulungEinladungFelder>
         )}
 
         <Title order={3} mt="md">
@@ -825,14 +914,29 @@ function Formular({ umfrage, typ }: Readonly<{ umfrage?: UmfrageDetailDto; typ: 
 export function UmfrageFormularPage() {
   const { id } = useParams();
   const umfrage = useUmfrage(id);
-  // New polls start with the choice of their kind; the form follows it.
-  const [typ, setTyp] = useState<UmfrageTyp | null>(null);
+  const [suche] = useSearchParams();
+  const schulungId = id ? undefined : (suche.get('schulung') ?? undefined);
+  const schulungAbfrage = useSchulung(schulungId);
+  // New polls start with the choice of their kind; the form follows it. A poll for a Schulung is
+  // always a scheduling poll with a Kategorie.
+  const [gewaehlt, setTyp] = useState<UmfrageTyp | null>(null);
+  const typ = schulungId ? 'termin' : gewaehlt;
   return (
     <Stack maw={720}>
-      <ZurueckLink to={id ? umfrageLink(id) : '/umfragen'}>Zurück</ZurueckLink>
-      <Title order={2}>{id ? 'Umfrage bearbeiten' : 'Umfrage erstellen'}</Title>
+      <ZurueckLink
+        to={id ? umfrageLink(id) : schulungId ? `/schulungen/${schulungId}` : '/umfragen'}
+      >
+        Zurück
+      </ZurueckLink>
+      <Title order={2}>
+        {id
+          ? 'Umfrage bearbeiten'
+          : schulungId
+            ? 'Terminfindung für Schulung'
+            : 'Umfrage erstellen'}
+      </Title>
       {!id && !typ && <TypWahl onWahl={setTyp} />}
-      {!id && typ && (
+      {!id && typ && !schulungId && (
         <Group justify="space-between" wrap="wrap" gap="xs">
           <Text fw={600} style={{ flex: '1 1 auto', minWidth: 0 }}>
             {UMFRAGE_TYPEN.find((t) => t.typ === typ)?.titel}
@@ -850,7 +954,24 @@ export function UmfrageFormularPage() {
       {id && umfrage.data?.darfBearbeiten && (
         <Formular key={umfrage.data.id} umfrage={umfrage.data} typ={typVon(umfrage.data)} />
       )}
-      {!id && typ && <Formular key={typ} typ={typ} />}
+      {schulungId && schulungAbfrage.isPending && (
+        <Loader m="md" aria-label="Schulung wird geladen" />
+      )}
+      {schulungId && schulungAbfrage.isError && (
+        <Alert color="red">Die Schulung konnte nicht geladen werden.</Alert>
+      )}
+      {schulungId && schulungAbfrage.data && (
+        <Formular
+          key={schulungId}
+          typ="termin"
+          schulung={{
+            id: schulungId,
+            name: schulungAbfrage.data.name,
+            gueltigkeitMonate: schulungAbfrage.data.gueltigkeitMonate,
+          }}
+        />
+      )}
+      {!id && typ && !schulungId && <Formular key={typ} typ={typ} />}
     </Stack>
   );
 }

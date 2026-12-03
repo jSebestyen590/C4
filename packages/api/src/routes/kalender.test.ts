@@ -1191,6 +1191,8 @@ describe('kalender', () => {
         'finanzen.festschreibung_faellig',
         'finanzen.datenexport_fertig',
         'rechte.ueberlassen',
+        'schulungen.bestaetigen',
+        'schulungen.unbestaetigt',
       ]);
       expect(anfang[5]).toMatchObject({ aktiv: true, abschaltbar: false });
       expect(
