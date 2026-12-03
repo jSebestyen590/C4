@@ -316,4 +316,4 @@ Stand 03.12.2026, Branch `schulungen`, auf dev deployt (Migrationen 0288–0299)
   hat als EM einen bestätigten Nachweis bis 03.01.2028. Testuser2 war am 03.12.2026 von 12:36 bis 12:38 kurz „Mitglied“
   (Statuseintrag wieder gelöscht, Ausgangszustand EM).
 
-**Branch/PR/Deploy:** Branch `schulungen`, PR siehe unten, dev zuletzt deployt mit Run 47098449764.
+**Branch/PR/Deploy:** Branch `schulungen`, PR https://github.com/jSebestyen590/C4/pull/124, dev zuletzt deployt mit Run 47098449764.
