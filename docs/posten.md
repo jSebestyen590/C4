@@ -64,7 +64,7 @@ einem anderen gibt. Wirksam wird sie bei jedem Request berechnet (`effektiveRech
   `besetzung_id` der überlassenden Person und endet mit deren Rechtezeitraum, mit dem Archivieren oder wenn der Posten das Recht nicht mehr gewährt.
   Das Löschen einer Besetzung löscht ihre Überlassungen in derselben Transaktion.
   Dasselbe gilt, wenn bei einer Besetzung das Mitglied gewechselt wird. Im Besetzungsdialog fragt vorher ein
-  Bestätigungsdialog („An dieser Besetzung hängen N Rechteüberlassungen. Sie enden … sofort.“).
+  Bestätigungsdialog („Damit wird auch die Rechteüberlassung für X, Y gelöscht.“, Empfänger:innen per `StatusName`).
   Die Liste zeigt das effektive Ende (`wirksamBis`): das frühere von eigenem Ende und Ende der Postenrechte der
   Besetzung (inkl. Übergangsmonat, „bis … (Ende der Postenrechte)“); derselbe Wert steht im Push-Text.
 - **Direkte Vergabe:** Wer `rechte:vergeben` hat, vergibt beliebige Rechte aus `POSTEN_RECHTE`, aber nur solche, die er selbst hat (sonst 403).

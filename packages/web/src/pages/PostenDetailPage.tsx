@@ -16,7 +16,7 @@ import { useDisclosure } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import { IconPlus } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type SubmitEvent } from 'react';
+import { Fragment, useState, type SubmitEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   besetzungEingabeSchema,
@@ -36,7 +36,7 @@ import { PERMISSION_LABELS } from '../i18n';
 import { DatumFeld } from '../DatumFeld';
 import { BestaetigenDialog } from '../BestaetigenDialog';
 import { PostenFelder, postenWerte, type PostenWerte } from '../PostenFelder';
-import { mitgliedLink } from '../mitglied';
+import { mitgliedLink, mitgliedName } from '../mitglied';
 import { MitgliedSelect } from '../MitgliedSelect';
 import { useEigeneSub } from '../organisator';
 import { StatusName } from '../StatusAnzeige';
@@ -133,8 +133,15 @@ function BesetzungDialog({
       unwrap(await api['rechte-ueberlassungen'].$get({ query: { posten: posten.id } })),
     enabled: opened && !!besetzung,
   });
-  const anzahl = (ueberlassungen.data ?? []).filter((u) => u.besetzungId === besetzung?.id).length;
-  const hinweisText = `An dieser Besetzung ${anzahl === 1 ? 'hängt 1 Rechteüberlassung' : `hängen ${anzahl} Rechteüberlassungen`}. ${anzahl === 1 ? 'Sie endet' : 'Sie enden'} mit ${bestaetigung === 'wechsel' ? 'dem Wechsel des Mitglieds' : 'dem Löschen'} sofort.`;
+  // Recipients whose Überlassung ends with this Besetzung (each named once).
+  const betroffene = [
+    ...new Map(
+      (ueberlassungen.data ?? [])
+        .filter((u) => u.besetzungId === besetzung?.id)
+        .map((u) => [u.empfaenger.sub, u.empfaenger]),
+    ).values(),
+  ];
+  const anzahl = betroffene.length;
 
   const fertig = async () => {
     await Promise.all([
@@ -290,7 +297,16 @@ function BesetzungDialog({
             bestaetigung === 'loeschen' ? () => loeschen.mutateAsync() : speichernBestaetigt
           }
         >
-          <Text>{hinweisText}</Text>
+          <Text>
+            Damit wird auch die Rechteüberlassung für{' '}
+            {betroffene.map((m, i) => (
+              <Fragment key={m.sub}>
+                {i > 0 && ', '}
+                <StatusName status={m.status}>{mitgliedName(m)}</StatusName>
+              </Fragment>
+            ))}{' '}
+            gelöscht.
+          </Text>
         </BestaetigenDialog>
       )}
     </Modal>
