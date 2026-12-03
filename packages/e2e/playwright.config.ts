@@ -45,7 +45,8 @@ export default defineConfig({
     // Flow-Specs (`<feature>.spec.ts`): Telefon-Viewport, ohne Retry (die Abläufe legen Daten an).
     {
       name: 'flows',
-      testMatch: /schulungen\.spec\.ts/,
+      testMatch: /\.spec\.ts$/,
+      testIgnore: /(smoke|routen-vollstaendig)\.spec\.ts/,
       dependencies: ['setup'],
       retries: 0,
       // Die Abläufe teilen sich das Testkonto (offene Bestätigungen), deshalb nacheinander.

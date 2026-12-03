@@ -125,10 +125,16 @@ See `docs/e2e.md`. Package `packages/e2e`, runs against dev or the local stack
      `docs/e2e.md` (section "Flow-Specs") and the existing helpers, writes specs for the flows marked `Spec: ja`
      and runs them itself against the local stack. It debugs failures from Playwright's output and
      `error-context.md`, not in the browser pane. Mark converted flows `Spec: <file>`.
+  4. Merge gate: before merging (or enabling auto-merge on) a feature PR, run
+     `grep -rn 'Spec: ja' docs/plans/`. If a flow of this feature is still `Spec: ja`, do step 3 first, in the same PR.
+     Whether a round is the last one is often only clear at merge time, so this check runs at every merge.
   - Once a flow has a spec, a change to that flow updates the spec in the same change, and `pnpm e2e` replaces the
     `browser-check` for it.
-  - Specs only for flows that change data, have several steps or are costly when broken (Finanzen paths first).
-    Read-only pages are covered by the layout smoke test. Test data uses the prefix `E2E`.
+  - Every flow that changes data gets `Spec: ja` (Finanzen paths first). `Spec: nein` only for read-only flows
+    (covered by the layout smoke test) or when a spec is technically not feasible; every `nein` carries its reason
+    in parentheses. A not-feasible `nein` is also listed in `docs/e2e.md` ("Grenzen", "Flows ohne Spec") in the same
+    change, so the gaps stay visible. The main chat checks the `ja`/`nein` when copying a Prüfablauf and corrects
+    it if it doesn't follow this rule. Test data uses the prefix `E2E`.
 
 ## UI: mobile first (important)
 

@@ -375,7 +375,7 @@ FinTS-Überweisungen, E-Rechnung.
 | Ü Übernahme               | offen                                                                                                                                                                                                               |
 | 10 Unentgeltliche Abgaben | offen                                                                                                                                                                                                               |
 | 11 Navigation             | offen (Untermenü; Idee „zwei Seiten nebeneinander" noch zu durchdenken)                                                                                                                                             |
-| 12 Auslagen-Auswertung    | umgesetzt, Plan [finanzen-auslagen.md](./finanzen-auslagen.md) |
+| 12 Auslagen-Auswertung    | umgesetzt, Plan [finanzen-auslagen.md](./finanzen-auslagen.md)                                                                                                                                                      |
 
 ## Verifikation (je Scheibe)
 

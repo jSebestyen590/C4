@@ -21,7 +21,7 @@ When you walked a flow (several steps, data changed), add a `Prüfablauf` per fl
 
 ```
 ### <Name des Ablaufs>
-Route: /kassen/neu · Breite: Telefon · Spec: ja|nein (ja = ändert Daten, mehrere Schritte oder teuer bei Fehler)
+Route: /kassen/neu · Breite: Telefon · Spec: ja|nein (<Grund>) (ja = Standard, sobald der Ablauf Daten ändert; nein nur für reine Anzeige oder wenn eine Spec technisch nicht machbar ist, immer mit Grund in Klammern)
 Vorbedingung: <nötige Daten, z. B. ein Event mit Kasse>
 1. Klick Button "Kasse anlegen"
 2. Feld "Name" = "E2E Kasse"

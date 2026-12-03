@@ -23,7 +23,7 @@ Jede Seite beginnt direkt unter dem Titel mit einem `## Überblick` (kurze Zusam
 | [benachrichtigungen.md](./benachrichtigungen.md) | Benachrichtigungen: Web Push, Arten, Einstellungen, Job                                                   |
 | [buch.md](./buch.md)                             | Buch: Strichlisten-Seiten, Tarife, Abrechnung, Storno, eigene Seite, Rangliste, Push                      |
 | [finanzen.md](./finanzen.md)                     | Finanzen: Kontenplan, Journal, Hash-Kette, Rechte; Plan in `plans/finanzen.md`                            |
-| [schulungen.md](./schulungen.md)                 | Schulungen: Gültigkeit, Fälligkeit, Termine, Abschluss, Bestätigung, Hash-Kette, Archiv, Push              |
+| [schulungen.md](./schulungen.md)                 | Schulungen: Gültigkeit, Fälligkeit, Termine, Abschluss, Bestätigung, Hash-Kette, Archiv, Push             |
 | [datenbank.md](./datenbank.md)                   | Datenbank: Migrationen, Rollback mit Down-Dateien, Reset (nur dev)                                        |
 | [querschnitt.md](./querschnitt.md)               | Querschnitt: Auth-Modell, Rechteberechnung, Fehler-Mapping, DSQL-Wiederholung, PWA-Icons, Offline-Hinweis |
 | [ui-bausteine.md](./ui-bausteine.md)             | UI-Bausteine: Auswahl-, Zahl- und Datumsfelder, Listen, Dialoge, Theme-Defaults (vor neuer UI lesen)      |

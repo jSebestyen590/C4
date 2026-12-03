@@ -13,8 +13,8 @@ unumstößlich: eigene Hash-Kette wie das Finanzjournal, täglich ins Object-Loc
 
 ## Entscheidungen
 
-1. **Begriffe:** *Schulung* = Art (Name, Beschreibung, Gültigkeit), Tabelle `schulungen`. *Termin* = Event mit Verknüpfung
-   (`schulung_termine`). *Nachweis* = bestätigte Teilnahme an einem abgeschlossenen Termin.
+1. **Begriffe:** _Schulung_ = Art (Name, Beschreibung, Gültigkeit), Tabelle `schulungen`. _Termin_ = Event mit Verknüpfung
+   (`schulung_termine`). _Nachweis_ = bestätigte Teilnahme an einem abgeschlossenen Termin.
 2. **Gültigkeit ab Schulungsdatum:** Schulungsdatum = Kalendertag des Event-Beginns (Europe/Berlin). `gueltig_bis` =
    `monateVerschieben(datum, gueltigkeit_monate)` (inklusive). Der Wert wird beim Abschluss in den Ketteneintrag geschrieben;
    eine spätere Änderung der Gültigkeit wirkt nur auf neue Abschlüsse. Eine späte Bestätigung verlängert nichts.
@@ -84,7 +84,7 @@ unumstößlich: eigene Hash-Kette wie das Finanzjournal, täglich ins Object-Loc
       - `abschluss`/`nachtrag`: `schulung_id`, `schulung_name`, `event_id`, `datum`, `gueltigkeit_monate`, `gueltig_bis`,
         `teilnehmende` (Subs, sortiert)
       - `bestaetigung`/`ablehnung`: `sub`
-      Nur Subs, keine Namen oder Usernames in der Kette (Archiv ist 10 Jahre nicht löschbar).
+        Nur Subs, keine Namen oder Usernames in der Kette (Archiv ist 10 Jahre nicht löschbar).
     - `kanonischJson`, `sha256Hex` und `GENESIS_HASH` wandern aus `packages/shared/src/finanzen.ts` nach
       `packages/shared/src/kette.ts`; `finanzen.ts` importiert und re-exportiert sie (Finanz-Hashes bleiben bitgleich, Tests
       in `finanzen.test.ts` müssen grün bleiben).
@@ -109,14 +109,14 @@ unumstößlich: eigene Hash-Kette wie das Finanzjournal, täglich ins Object-Loc
 Migrationen ab `0288` (Down-Dateien in `migrations/down/`, Indizes als eigene Dateien, kein DEFAULT bei ADD COLUMN, keine
 FK-Kaskaden). Tabellen auch in `schema.ts` und `docs/datenbank.md`.
 
-| Tabelle                     | Spalten                                                                                                           |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `schulungen`                | `id`, `name` (eindeutig), `beschreibung`, `gueltigkeit_monate` (1–120), `archiviert`, `angelegt_am`               |
-| `schulung_zustaendigkeiten` | `id`, `schulung_id` → `schulungen`, `posten_id` → `posten`, `start_datum`, `end_datum`                            |
-| `schulung_termine`          | `id`, `schulung_id` → `schulungen`, `event_id` (unique, kein FK), `einladen_monate`, `abgeschlossen_seq` (null)   |
-| `schulung_eintraege`        | siehe Entscheidung 14, Index auf `termin_id`                                                                       |
-| `schulung_zaehler`          | `name` PK, `wert`, `letzter_hash`; Genesis-Zeile per Migration                                                    |
-| `schulung_exporte`          | `id`, `bis_seq`, `kopf_hash`, `schluessel`, `erstellt_am`                                                         |
+| Tabelle                     | Spalten                                                                                                         |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `schulungen`                | `id`, `name` (eindeutig), `beschreibung`, `gueltigkeit_monate` (1–120), `archiviert`, `angelegt_am`             |
+| `schulung_zustaendigkeiten` | `id`, `schulung_id` → `schulungen`, `posten_id` → `posten`, `start_datum`, `end_datum`                          |
+| `schulung_termine`          | `id`, `schulung_id` → `schulungen`, `event_id` (unique, kein FK), `einladen_monate`, `abgeschlossen_seq` (null) |
+| `schulung_eintraege`        | siehe Entscheidung 14, Index auf `termin_id`                                                                    |
+| `schulung_zaehler`          | `name` PK, `wert`, `letzter_hash`; Genesis-Zeile per Migration                                                  |
+| `schulung_exporte`          | `id`, `bis_seq`, `kopf_hash`, `schluessel`, `erstellt_am`                                                       |
 
 ## Shared (`packages/shared`)
 
@@ -194,8 +194,10 @@ Abschluss, Bestätigen/Ablehnen auf dem Handy, Kette prüfen.
 Abweichungen der Spec `packages/e2e/schulungen.spec.ts` (Telefon-Projekt `flows`, je Ablauf eine frisch angelegte Schulung „E2E Hygiene <Suffix>“, danach gelöscht bzw. archiviert): Push-Schutz: Es werden nur die Testkonten `Testuser2` und `Testuser` eingeladen bzw. nachgetragen; der Einladungsvorschlag wird nur auf Anzeige geprüft und vor dem Speichern auf `Testuser2` reduziert (Termin anlegen; Terminfindung: „Müssen abstimmen“ = nur Testuser2, daher „1 von 1 abgestimmt“). „Weiteres aktives Mitglied nachtragen“ ist `Testuser`. Vorbedingungen (Nachweis, abgeschlossener Termin, Termin in einer Woche) legt die Spec per API an. In der Terminfindung steigt die Monatszahl bis 13 (Maximum), die Termine liegen in 7 und 8 Tagen. „Abbrechen“ im Event-Formular führt in den Kalender.
 
 ### Schulung anlegen + Zuständigkeit
+
 Route: /schulungen/neu · Breite: Telefon · Spec: schulungen.spec.ts
 Vorbedingung: Testuser2 (Admin) eingeloggt; es gibt keine Schulung „E2E Hygiene"; mindestens zwei Posten existieren (z. B. „Buchhaltung")
+
 1. Gehe zu /schulungen; Überschrift „Schulungen", Button „Schulung anlegen" und Button „Kette prüfen" sind sichtbar
 2. Klick Button „Schulung anlegen"
 3. Feld „Name" = "E2E Hygiene"
@@ -213,16 +215,18 @@ Vorbedingung: Testuser2 (Admin) eingeloggt; es gibt keine Schulung „E2E Hygien
 15. Erwartet: zurück auf der Detailseite mit „Gültigkeit: 13 Monate"
 16. Gehe zu /schulungen/neu; Feld „Name" = "E2E Hygiene"; Klick Button „Anlegen"
 17. Erwartet: bleibt auf /schulungen/neu mit Meldung „Es gibt schon eine Schulung mit diesem Namen."
-Nachbedingung: Schulung „E2E Hygiene" bleibt für Folgeprüfungen bestehen (Aufräumen: Bearbeiten → „Löschen" → Bestätigung „Löschen")
+    Nachbedingung: Schulung „E2E Hygiene" bleibt für Folgeprüfungen bestehen (Aufräumen: Bearbeiten → „Löschen" → Bestätigung „Löschen")
 
 ### Schulungstermin anlegen und Schulung abschließen
+
 Route: /schulungen/:id → /kalender/events/neu?schulung=:id · Breite: Telefon · Spec: schulungen.spec.ts
 Vorbedingung: Schulung „E2E Hygiene" (Gültigkeit 13 Monate), Login als Admin Testuser2; mindestens zwei aktive Mitglieder (Status Anwärter:in/Mitglied) in der Einladungsliste. Testuser2 ist EM und kann als nicht deaktiviertes Mitglied teilnehmen (geändert 03.12.2026 nach User-Vorgabe).
+
 1. Öffne Schulung „E2E Hygiene", Klick „Termin anlegen"
 2. Erwartet: Abschnitt „Schulung" mit „Dieses Event ist ein Termin der Schulung E2E Hygiene.", Feld „Einladen, wenn die Gültigkeit innerhalb von … Monaten abläuft" = 4
 3. Feld „Kategorie" = „Sitzung · Teilnahme" (Liste enthält nur „· Teilnahme"-Kategorien)
 4. Klick Button „Erhöhen" am Monatsfeld (Wert 5), danach „Verringern" (Wert 4); Feld „Einzelne Personen einladen" bleibt gefüllt
-4a. Checkbox „Auch EMs mit ablaufender Schulung einladen" anhaken: Liste „Einzelne Personen einladen" wird neu berechnet (EMs ohne bisherige Schulung bleiben draußen); wieder abwählen
+   4a. Checkbox „Auch EMs mit ablaufender Schulung einladen" anhaken: Liste „Einzelne Personen einladen" wird neu berechnet (EMs ohne bisherige Schulung bleiben draußen); wieder abwählen
 5. Feld „Titel (optional)" = „E2E Hygieneschulung"; Felder „Beginn" = jetzt minus 1 Stunde, „Ende" = jetzt plus 1 Stunde; Checkbox „Bilder-Ordner in OneDrive anlegen" abwählen
 6. Klick Button „Speichern"
 7. Erwartet: Event-Seite „E2E Hygieneschulung" mit Abschnitt „Schulung: E2E Hygiene", Text „Noch nicht abgeschlossen." und Button „Schulung abschließen"
@@ -235,11 +239,13 @@ Vorbedingung: Schulung „E2E Hygiene" (Gültigkeit 13 Monate), Login als Admin 
 14. Erwartet: Text „Die Schulung ist abgeschlossen: Datum und Kategorie können nicht mehr geändert werden."; Felder „Kategorie" und „Datum" gesperrt, Feld „Titel (optional)" änderbar
 15. Öffne Schulung „E2E Hygiene"
 16. Erwartet: unter „Termine" der Eintrag „E2E Hygieneschulung" mit „ABGESCHLOSSEN" und „0 bestätigt / 0 abgelehnt / 2 offen"
-Nachbedingung: Event und Ketteneinträge bleiben (unumstößlich); Push an die echten Teilnehmenden auf dev
+    Nachbedingung: Event und Ketteneinträge bleiben (unumstößlich); Push an die echten Teilnehmenden auf dev
 
 ### Teilnahme bestätigen auf dem Handy
+
 Route: /schulungen · Breite: Telefon · Spec: schulungen.spec.ts
 Vorbedingung: Schulung „E2E Hygiene" mit abgeschlossenem Termin (Event „E2E Hygieneschulung", Kategorie Sitzung); Testuser2 (Admin, EM, nicht deaktiviert) ist noch nicht unter den Teilnehmenden
+
 1. Öffne /kalender/events/<id des Events „E2E Hygieneschulung">
 2. Klick Button „Teilnehmende nachtragen"
 3. Dialog: Checkbox „Testuser2" anhaken (alle nicht deaktivierten Mitglieder wählbar, auch EM)
@@ -252,11 +258,13 @@ Vorbedingung: Schulung „E2E Hygiene" mit abgeschlossenem Termin (Event „E2E 
 10. Erwartet: Abschnitt „Bitte bestätigen" verschwindet; Karte „E2E Hygiene" zeigt „gültig bis <Datum>" und Badge „GÜLTIG"
 11. Öffne das Event erneut: „Deine Antwort:" Badge „BESTÄTIGT", Testuser2 in „Teilnehmende" mit „BESTÄTIGT"
 12. Öffne /schulungen/<id von „E2E Hygiene">: Termin zeigt „1 bestätigt / 0 abgelehnt / n-1 offen"; Testuser2 erscheint als EM nicht in „Fällig" (nur aktive Mitglieder)
-Nachbedingung: Antwort ist endgültig; Spec braucht ein frisch angelegtes Event/Schulung mit Präfix E2E
+    Nachbedingung: Antwort ist endgültig; Spec braucht ein frisch angelegtes Event/Schulung mit Präfix E2E
 
 ### Einladungsvorschlag mit EMs
+
 Route: /kalender/events/neu?schulung=:id (Einstieg über /schulungen/:id) · Breite: Telefon · Spec: schulungen.spec.ts
 Vorbedingung: Schulung „E2E Hygiene" (13 Monate); Testuser2 (EM) hat einen bestätigten Nachweis bis 03.01.2028; weitere EMs ohne Nachweis; Termin-Tag + 13 Monate liegt nach dem 03.01.2028
+
 1. Auf /schulungen/:id Klick Button „Termin anlegen"
 2. Feld „Kategorie" = „Sitzung · Teilnahme"
 3. Erwartet: Checkbox „Auch EMs mit ablaufender Schulung einladen" ist aus; „Einzelne Personen einladen" enthält „Testuser2" nicht
@@ -265,17 +273,21 @@ Vorbedingung: Schulung „E2E Hygiene" (13 Monate); Testuser2 (EM) hat einen bes
 6. Erwartet: Liste enthält „Testuser2" (und nur diesen einen EM mehr)
 7. Klick Checkbox „Auch EMs mit ablaufender Schulung einladen" (aus)
 8. Erwartet: „Testuser2" verschwindet wieder; EMs ohne Nachweis erscheinen in keinem Schritt
-Nachbedingung: nicht speichern, Formular über „Abbrechen" verlassen
+   Nachbedingung: nicht speichern, Formular über „Abbrechen" verlassen
 
 ### Schulungen-Kette prüfen
+
 Route: /schulungen/kette · Breite: Desktop, danach Telefon · Spec: nein
 Vorbedingung: Admin-Login (Testuser2); mindestens ein Abschluss-Eintrag in der Kette
+
 1. Klick Button „Kette prüfen"
 2. Erwartet: „Kette intakt" („Alle N Einträge sind unverändert"); „Anzahl Einträge: N", „Letzte Nr.: N", „Zähler passt: ja", „Kopf-Hash" (64 Zeichen); Block „Archiv" mit Exporte, Anker, „Noch nicht exportierte Einträge" (bis der Tagesexport um 03:00 läuft); „Geprüft am"; kein horizontales Scrollen auf Phone
 
 ### Terminfindung für eine Schulung → Event
+
 Route: /schulungen/:id → /umfragen/neu?schulung=:id · Breite: Telefon · Spec: schulungen.spec.ts
 Vorbedingung: Schulung „E2E Hygiene“ (Gültigkeit 13 Monate) mit mehreren Personen ohne gültige Schulung; Testuser2 (EM) hat einen Schulungsnachweis bis 03.01.2028; Kategorie „Sitzung (Teilnahme)“ vorhanden; eingeloggt als Testuser2 (Admin).
+
 1. Route /schulungen/:id öffnen. Erwartet: Buttons „Termin anlegen“ und „Terminfindung starten“ sichtbar.
 2. Klick „Terminfindung starten“. Erwartet: Überschrift „Terminfindung für Schulung“; Feld „Titel“ = „E2E Hygiene“; Abschnitt „Schulung“ sichtbar.
 3. Feld „Kategorie des Events“ = „Sitzung (Teilnahme)“ (die Optionen sind nur Teilnahme-Kategorien).
@@ -288,12 +300,14 @@ Vorbedingung: Schulung „E2E Hygiene“ (Gültigkeit 13 Monate) mit mehreren Pe
 10. Zurück auf die Umfrage; Checkbox „Do, 10.12.2026“ ankreuzen, Klick Button „Abstimmen“. Erwartet: „1 von 33 abgestimmt“, Testuser2 unter „Abgestimmt (1)“.
 11. Menü „Aktionen zur Umfrage“ öffnen, Klick „Vorzeitig beenden“, im Dialog Klick „Beenden“. Erwartet: Badge „BEENDET“; je Termin ein Button „Als Termin festlegen“.
 12. Klick „Als Termin festlegen“ beim Termin „Do, 10.12.2026“, im Dialog Klick „Event anlegen“. Erwartet: Weiterleitung auf /kalender/events/:id.
-Erwartet (Ende): Event-Seite zeigt „E2E Hygiene Terminfindung“, „Do, 10.12.2026 19:00–21:00 Uhr“, Abschnitt „Schulung: E2E Hygiene“ und „Nehmen teil (1)“ mit Testuser2. /schulungen/:id listet das Event unter „Termine“ (Status „NICHT ABGESCHLOSSEN“); die Terminfindungs-Karte ist verschwunden. Keine Konsolenfehler.
-Hinweis: Das Datum in Schritt 6 muss in der Zukunft liegen. Der Test legt jedes Mal ein Event und eine Umfrage an, die Daten müssen aufgeräumt werden oder das Datum muss variieren.
+    Erwartet (Ende): Event-Seite zeigt „E2E Hygiene Terminfindung“, „Do, 10.12.2026 19:00–21:00 Uhr“, Abschnitt „Schulung: E2E Hygiene“ und „Nehmen teil (1)“ mit Testuser2. /schulungen/:id listet das Event unter „Termine“ (Status „NICHT ABGESCHLOSSEN“); die Terminfindungs-Karte ist verschwunden. Keine Konsolenfehler.
+    Hinweis: Das Datum in Schritt 6 muss in der Zukunft liegen. Der Test legt jedes Mal ein Event und eine Umfrage an, die Daten müssen aufgeräumt werden oder das Datum muss variieren.
 
 ### Schulungstermin bearbeiten und absagen
+
 Route: /kalender/events/<id> (mit /bearbeiten) · Breite: Telefon · Spec: schulungen.spec.ts
 Vorbedingung: Ein Event "E2E Hygiene Terminfindung" der Kategorie "Sitzung" als Termin der Schulung "E2E Hygiene", nicht abgeschlossen, 19:00–21:00 Uhr, Testuser2 eingeladen. Eingeloggt als Admin mit events:verwalten.
+
 1. Klick Button "Event-Aktionen"; Menüpunkte "Bearbeiten", "Absagen", "Löschen" sind sichtbar
 2. Klick Menüpunkt "Bearbeiten"
 3. Prüfe: Link "E2E Hygiene" (Ziel /schulungen/<id>) ist sichtbar, Text "Die Schulung lässt sich nicht ändern"; kein Abschnitt zur Schulungs-Einladung bzw. Neuberechnung
@@ -307,7 +321,7 @@ Vorbedingung: Ein Event "E2E Hygiene Terminfindung" der Kategorie "Sitzung" als 
 11. Erwartet: Text "ABGESAGT" und "Dieses Event findet nicht statt."; Menü "Event-Aktionen" enthält "Bearbeiten", "Wieder aufnehmen", "Löschen"
 12. Klick Menüpunkt "Wieder aufnehmen" (kein Bestätigungsdialog)
 13. Erwartet: "ABGESAGT" verschwindet, "1 nimmt teil" wieder sichtbar; nicht löschen
-Aufräumen: "Ende" wieder auf "21:00" und "Beschreibung" leeren (oder nur Zielwerte prüfen).
+    Aufräumen: "Ende" wieder auf "21:00" und "Beschreibung" leeren (oder nur Zielwerte prüfen).
 
 ## Offen / später
 
@@ -321,6 +335,7 @@ Stand 03.12.2026, Branch `schulungen`, auf dev deployt (Migrationen 0288–0299)
 (220/220) grün; Browser-Checks aller Prüfabläufe oben auf dev bestanden.
 
 **Dateien je Bereich**
+
 - Shared: `packages/shared/src/kette.ts` (Hash-Helfer, aus `finanzen.ts` verschoben), `schulungen.ts` (+Test: Schemas, DTOs,
   Fälligkeit, `einladungsvorschlag`, `emEinladungsvorschlag`, Kettenformat, `pruefeSchulungsKette`), `status.ts` (`AKTIVE_STATI`),
   `roles.ts`, `benachrichtigungen.ts`, `kalender.ts` (`schulungId`, `schulungEinladenMonate`, `EventDto.schulung`).
@@ -335,6 +350,7 @@ Stand 03.12.2026, Branch `schulungen`, auf dev deployt (Migrationen 0288–0299)
   `ui-bausteine.md`.
 
 **Abweichungen vom Plan**
+
 - `schulung_eintraege.inhalt` ist `text` (JSON), nicht `jsonb` (DSQL).
 - Eigene `pruefeSchulungsKette` statt Verallgemeinerung von `pruefeKette`/`pruefeArchiv`.
 - Zusätzliche Route `PUT /api/schulungen/:id/archiv`; Feld `schulungEinladenMonate` im Event-Eingabeschema.
@@ -344,6 +360,7 @@ Stand 03.12.2026, Branch `schulungen`, auf dev deployt (Migrationen 0288–0299)
 - Lambda `finanz-export` liefert jetzt `{ ok, finanzen, schulungen }`.
 
 **Feedback-Runde 1 (03.12.2026)**
+
 - Autofill: Theme-Default `autoComplete: 'off'` für `TextInput`/`Textarea` (`theme.ts`); explizite Tokens bleiben in `ProfilPage`,
   `EmailAendern`.
 - Terminfindung für eine Schulung: Migrationen 0300/0301 (`schulung_umfragen`: Umfrage ↔ Schulung, `einladen_monate`, `em`),
@@ -357,10 +374,12 @@ Stand 03.12.2026, Branch `schulungen`, auf dev deployt (Migrationen 0288–0299)
   zeigt die Schulung fest. `eventsVerwalten` aus `routes/kontext.ts` entfernt.
 
 **Offene Punkte (vom User akzeptiert, 03.12.2026)**
+
 - iPhone schlägt im Feld „Name“ trotz `autoComplete="off"` weiter den eigenen Namen vor (bleibt so).
 - Checkbox „Bilder-Ordner in OneDrive anlegen“ bleibt im Bearbeiten-Formular eines Schulungstermins (bleibt so).
 
 **Hinweise**
+
 - Grenze Einladungsvorschlag: `gueltig_bis` gleich Termin-Tag + N Monate zählt nicht als ablaufend (strikt `<`, wie im Plan).
 - Flow-Specs: `packages/e2e/schulungen.spec.ts` (Projekt `flows`, Helfer in `packages/e2e/helfer/`) deckt alle Prüfabläufe mit
   `Spec: schulungen.spec.ts` ab; Abweichungen unter `## Prüfabläufe`. Lauf gegen den lokalen Stack: 6/6 grün, Gesamtsuite grün.

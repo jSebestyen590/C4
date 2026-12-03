@@ -10,7 +10,8 @@ export interface Funde {
 export function beobachteConsole(page: Page): () => string[] {
   const meldungen: string[] = [];
   page.on('console', (nachricht) => {
-    if (nachricht.type() === 'error') meldungen.push(
+    if (nachricht.type() === 'error')
+      meldungen.push(
         `console: ${kuerzen(nachricht.text(), 150)}${nachricht.location().url ? ` ${new URL(nachricht.location().url).pathname}` : ''}`,
       );
   });

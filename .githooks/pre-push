@@ -1,0 +1,6 @@
+#!/bin/sh
+# Block pushes with unformatted files; CI runs the same check.
+if ! pnpm exec prettier --check . --log-level warn; then
+  echo "Prettier: Dateien sind nicht formatiert. 'pnpm format' ausführen, committen, erneut pushen." >&2
+  exit 1
+fi

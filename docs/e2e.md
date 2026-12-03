@@ -4,7 +4,7 @@
 
 Das Paket `packages/e2e` (`@c4/e2e`) prüft die App automatisiert im Browser (Playwright, nur Chromium) gegen
 `https://dev.c4-leipzig.de/app/` oder gegen den lokalen Stack mit dev-Ressourcen (siehe Einrichtung). Der Lauf ist deutlich billiger als ein `browser-check` im eingebauten Browser und
-wird vom `tester`-Agenten ausgeführt. Es gibt einen **Layout-Smoke-Test über alle Routen** und erste **Flow-Specs** (`schulungen.spec.ts`). Die Tests laufen **nicht in CI**.
+wird vom `tester`-Agenten ausgeführt. Es gibt einen **Layout-Smoke-Test über alle Routen** und **Flow-Specs** (`schulungen.spec.ts`, `rechte-ueberlassen.spec.ts`). Die Tests laufen **nicht in CI**.
 
 Abschnitte: Einrichtung, Aufruf, Projekte und Prüfungen, Routen pflegen, Ausnahmen, Flow-Specs, Testdaten, Grenzen.
 
@@ -37,7 +37,7 @@ sie in `.auth/ids.json` ab, Schlüssel ist der Router-Pfad. Ist eine Liste leer,
 ## Projekte und Prüfungen
 
 Projekte: `setup`, `phone` (375x812, Touch), `desktop` (1440x900) und `flows` (Telefon-Viewport, nur die Flow-Specs, ohne Retry, 90 s je Test, Tests nacheinander); alle hängen von `setup` ab.
-`phone` und `desktop` führen den Smoke-Test aus (`smoke.spec.ts`, `pruefungen.ts`; `desktop` zusätzlich `routen-vollstaendig.spec.ts`), `flows` die Flow-Specs. Eine neue Flow-Spec trägst du in `testMatch` des Projekts `flows` ein. Aufruf: `pnpm e2e --project=flows`. Je Route und Projekt prüft der Smoke-Test:
+`phone` und `desktop` führen den Smoke-Test aus (`smoke.spec.ts`, `pruefungen.ts`; `desktop` zusätzlich `routen-vollstaendig.spec.ts`), `flows` die Flow-Specs. `flows` nimmt jede neue `*.spec.ts` automatisch auf (außer den beiden Smoke-Dateien). Aufruf: `pnpm e2e --project=flows`. Je Route und Projekt prüft der Smoke-Test:
 
 - keine horizontale Seitenscroll
 - keine Console-Fehler, Page-Errors oder 5xx-Antworten
@@ -74,7 +74,7 @@ Fachliche Abläufe werden erst zur Spec, wenn das Feature stabil ist (letzte Fee
 - Keine festen Wartezeiten (`waitForTimeout`), sondern `expect(...).toBeVisible()` u. ä.
 - Wiederkehrende Bedienung (z. B. `ZahlFeld`, Mitglied wählen, Bestätigungsdialog) als Helfer in `packages/e2e/helfer/`;
   vor einer neuen Spec dort nachsehen, neue Helfer dort ablegen. Bisher: `bedienung.ts` (`zahlFeld`, `waehle` für
-  Mantine-Selects, `waehleMitglied`/`leereMehrfachauswahl` für Mitglieder-Mehrfachauswahlen, `dialog`, `berlinZeit`) und
+  Mantine-Selects, `waehleMitglied`/`leereMehrfachauswahl` für Mitglieder-Mehrfachauswahlen, `dialog`, `berlinZeit`, `mitgliedWaehlen` für `MitgliedSelect`, `bestaetigen`, `meldungenSchliessen`, `keinHorizontalScroll`) und
   `api.ts` (`api(request)` mit dem Login-Token aus `.auth/state.json`, Schulungs-Fabriken, `suffix()`, `datumIso()`).
   Optionen und Pillen einer Mehrfachauswahl unterscheidet nur die Sichtbarkeit (`getByText(...).filter({ visible: true })`).
 - Vorbedingungen möglichst per API anlegen statt über die Oberfläche (schneller, weniger anfällig).
@@ -92,3 +92,10 @@ Prod-Release darf der dev-Bestand gelöscht werden.
 
 Nur dev, nur Chromium (kein WebKit/iOS-Safari), nicht in CI. Visuelle Urteile (Überlappung, Farben) und neue, noch nicht
 als Spec geschriebene Flows prüft weiter der `browser-check`-Agent.
+
+Flows ohne Spec: Abläufe, die Daten ändern, aber technisch nicht als Spec machbar sind (`Spec: nein` mit Grund im Plan).
+Sie bleiben Handarbeit für den `browser-check`-Agent.
+
+| Ablauf                | Plan                    | Grund                                                           |
+| --------------------- | ----------------------- | --------------------------------------------------------------- |
+| Zurückgeben im Profil | `rechte-ueberlassen.md` | Braucht eine Überlassung an Testuser2 von einem zweiten Account |
