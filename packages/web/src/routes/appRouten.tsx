@@ -13,6 +13,7 @@ import { postenRouten } from './postenRouten';
 import { privatpartysRouten } from './privatpartysRouten';
 import { protokolleRouten } from './protokolleRouten';
 import { schluesselRouten } from './schluesselRouten';
+import { schulungenRouten } from './schulungenRouten';
 import { trichterRouten } from './trichterRouten';
 import { umfragenRouten } from './umfragenRouten';
 
@@ -30,6 +31,7 @@ export function appRouten(config: AppConfig) {
       {finanzenRouten()}
       {buchRouten()}
       {schluesselRouten()}
+      {schulungenRouten()}
       {trichterRouten()}
       {bilderRouten()}
       {privatpartysRouten()}

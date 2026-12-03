@@ -40,6 +40,7 @@ import {
   IconLogout,
   IconTimeline,
   IconMoon,
+  IconSchool,
   IconSun,
   IconUser,
   IconUsersGroup,
@@ -240,6 +241,12 @@ export function AppLayout({ children }: Readonly<{ children: ReactNode }>) {
       show: !!user,
     },
     {
+      to: '/schulungen',
+      label: 'Schulungen',
+      icon: <IconSchool size={20} />,
+      show: can('profil:bearbeiten'),
+    },
+    {
       to: '/posten',
       label: 'Posten',
       icon: <IconBriefcase size={20} />,
@@ -322,7 +329,10 @@ export function AppLayout({ children }: Readonly<{ children: ReactNode }>) {
                 aria-label="Menü"
               />
             )}
-            <UnstyledButton component={Link} to="/" aria-label="C4 – zur Startseite"
+            <UnstyledButton
+              component={Link}
+              to="/"
+              aria-label="C4 – zur Startseite"
               lh={0}
               mih={42}
               miw={42}

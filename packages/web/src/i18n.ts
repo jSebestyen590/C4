@@ -11,6 +11,8 @@ import type {
   ProtokollTeilnahmeWert,
   Quelle,
   Role,
+  FaelligkeitZustand,
+  SchulungEintragTyp,
   EventArt,
   EventDauer,
   SchichtArt,
@@ -386,3 +388,19 @@ export const PRIVATPARTY_STATUS_LABELS: Record<PrivatpartyStatus, string> = {
 
 // How much a wish date is wanted; the labels live in shared because the poll options use them, too.
 export { PRIVATPARTY_STUFEN_NAMEN as PRIVATPARTY_STUFE_LABELS } from '@c4/shared';
+
+/** State of a member for a Schulung (`FaelligkeitZustand`). */
+export const SCHULUNG_ZUSTAND_LABELS: Record<FaelligkeitZustand, string> = {
+  nie: 'Nie geschult',
+  abgelaufen: 'Abgelaufen',
+  laeuft_ab: 'Läuft bald ab',
+  gueltig: 'Gültig',
+};
+
+/** Entry types of the Schulungen hash chain. */
+export const SCHULUNG_EINTRAG_TYP_LABELS: Record<SchulungEintragTyp, string> = {
+  abschluss: 'Abschluss',
+  nachtrag: 'Nachtrag',
+  bestaetigung: 'Bestätigung',
+  ablehnung: 'Ablehnung',
+};
