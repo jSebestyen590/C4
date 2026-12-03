@@ -11,6 +11,7 @@ import {
 } from '@c4/shared';
 import type { Db } from './db/client';
 import { sperreBeruehren } from './db/sperren';
+import { ueberlassungenDerBesetzungenLoeschen } from './rechteUeberlassungen';
 import {
   posten,
   postenBesetzungen,
@@ -281,6 +282,14 @@ export function createPostenStore(db: Db): PostenStore {
     async besetzungAendern(postenId, id, daten) {
       return db.transaction(async (tx) => {
         await keineUeberschneidung(tx, postenId, daten, id);
+        // A changed holder: the Überlassungen belong to the previous person's Besetzung and end now.
+        const alt = await tx
+          .select({ mitgliedSub: postenBesetzungen.mitgliedSub })
+          .from(postenBesetzungen)
+          .where(and(eq(postenBesetzungen.id, id), eq(postenBesetzungen.postenId, postenId)));
+        if (alt.length > 0 && alt[0]!.mitgliedSub !== daten.mitgliedSub) {
+          await ueberlassungenDerBesetzungenLoeschen(tx, [id]);
+        }
         const rows = await tx
           .update(postenBesetzungen)
           .set({
@@ -294,11 +303,18 @@ export function createPostenStore(db: Db): PostenStore {
       });
     },
     async besetzungLoeschen(postenId, id) {
-      const rows = await db
-        .delete(postenBesetzungen)
-        .where(and(eq(postenBesetzungen.id, id), eq(postenBesetzungen.postenId, postenId)))
-        .returning({ id: postenBesetzungen.id });
-      return rows.length > 0;
+      // The Überlassungen bound to the Besetzung go with it (no cascade in DSQL), in the same transaction.
+      return db.transaction(async (tx) => {
+        const vorhanden = await tx
+          .select({ id: postenBesetzungen.id })
+          .from(postenBesetzungen)
+          .where(and(eq(postenBesetzungen.id, id), eq(postenBesetzungen.postenId, postenId)));
+        if (vorhanden.length === 0) return false;
+        // Überlassungen first: their foreign key points at the Besetzung.
+        await ueberlassungenDerBesetzungenLoeschen(tx, [id]);
+        await tx.delete(postenBesetzungen).where(eq(postenBesetzungen.id, id));
+        return true;
+      });
     },
     async besetzungenVon(sub) {
       const rows = await db

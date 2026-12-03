@@ -5,7 +5,6 @@ import type {
   MhdArt,
   EventBewertung,
   MitgliedStatus,
-  Permission,
   PrivatpartyStatus,
   ProtokollArt,
   ProtokollStatus,
@@ -51,40 +50,8 @@ export const ANREDE_LABELS: Gegendert = {
   neutral: 'Neutral (z. B. Anwärter:in)',
 };
 
-export const PERMISSION_LABELS: Record<Permission, string> = {
-  'users:manage': 'Benutzer verwalten',
-  'content:read': 'Inhalte lesen',
-  'mitglieder:lesen': 'Mitglieder ansehen',
-  'profil:bearbeiten': 'Eigenes Profil bearbeiten',
-  'posten:lesen': 'Posten ansehen',
-  'posten:bearbeiten': 'Posten bearbeiten',
-  'waren:lesen': 'Waren ansehen',
-  'bestand:buchen': 'Bestand buchen',
-  'waren:verwalten': 'Waren verwalten',
-  'inventar:lesen': 'Inventar ansehen',
-  'inventar:umraeumen': 'Inventar umräumen und verleihen',
-  'inventar:verwalten': 'Inventar verwalten',
-  'kalender:lesen': 'Kalender ansehen',
-  'events:verwalten': 'Events verwalten',
-  'kalender:einrichten': 'Kalender einrichten',
-  'schluessel:lesen': 'Schlüssel ansehen und übergeben',
-  'schluessel:verwalten': 'Schlüssel verwalten',
-  'umfragen:lesen': 'Umfragen ansehen, erstellen und abstimmen',
-  'umfragen:verwalten': 'Alle Umfragen verwalten',
-  'trichter:lesen': 'Trichter sehen und Durchgänge eintragen',
-  'trichter:verwalten': 'Trichter verwalten',
-  'bilder:lesen': 'Bilder ansehen und Ordner anlegen',
-  'protokolle:lesen': 'Protokolle lesen',
-  'protokolle:schreiben': 'Protokolle schreiben',
-  'privatpartys:verwalten': 'Privatpartys verwalten',
-  'buch:lesen': 'Eigenes Buch lesen',
-  'kasse:zaehlen': 'Kasse zählen',
-  'belege:einreichen': 'Belege einreichen',
-  'finanzen:lesen': 'Finanzen lesen',
-  'finanzen:buchen': 'Finanzen buchen',
-  'finanzen:verwalten': 'Finanzen verwalten',
-  'finanzen:pruefen': 'Finanzen prüfen',
-};
+/** German permission labels live in `@c4/shared` (the API needs them for push texts). */
+export { PERMISSION_LABELS } from '@c4/shared';
 
 export const MITGLIED_STATUS_LABELS: Record<MitgliedStatus, Gegendert> = {
   anwaerter: { maennlich: 'Anwärter', weiblich: 'Anwärterin', neutral: 'Anwärter:in' },
@@ -140,11 +107,16 @@ export const BENACHRICHTIGUNG_BEREICH_LABELS: Record<string, string> = {
   buch: 'Buch',
   belege: 'Belege',
   finanzen: 'Finanzen',
+  rechte: 'Rechte',
 };
 
 /** Notification types (key = `art` in BENACHRICHTIGUNGS_ARTEN): title and one-line explanation. */
 export const BENACHRICHTIGUNG_ART_LABELS: Record<string, { titel: string; beschreibung: string }> =
   {
+    'rechte.ueberlassen': {
+      titel: 'Rechte überlassen',
+      beschreibung: 'Wenn dir jemand Rechte überlässt oder vergibt.',
+    },
     'buch.ueberzug': {
       titel: 'Buch überzogen',
       beschreibung: 'Wenn dein Buch nach einer Abrechnung unter dem erlaubten Überzug liegt.',

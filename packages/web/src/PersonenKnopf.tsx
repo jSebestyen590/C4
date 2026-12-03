@@ -1,8 +1,10 @@
-import { ActionIcon, Button, Indicator, Modal, MultiSelect, Stack } from '@mantine/core';
+import { ActionIcon, Button, Indicator, Modal, Stack } from '@mantine/core';
+import type { ComboboxItem } from '@mantine/core';
 import { IconUsers } from '@tabler/icons-react';
 import { useRef, useState } from 'react';
 import { useListeUmschalten } from './ListenSelect';
-import { mitgliedOptionen, useMitgliederListe } from './organisator';
+import { MitgliederMultiSelect } from './MitgliedSelect';
+import { useMitgliederListe } from './organisator';
 
 /** Persons that can be entered for a Dienst: Mitglieder, Anwärter:innen and EMs (not external ones). */
 const EINTRAG_STATI = new Set(['anwaerter', 'mitglied', 'em']);
@@ -23,11 +25,13 @@ export function PersonenKnopf({
   const liste = (mitglieder.data ?? []).filter(
     (m) => EINTRAG_STATI.has(m.status) && !m.deaktiviert,
   );
-  const optionen = mitgliedOptionen(liste);
   // Already entered people that are not (or no longer) in the list stay visible and removable.
-  for (const sub of personen) {
-    if (!optionen.some((o) => o.value === sub)) optionen.push({ value: sub, label: 'Unbekannt' });
-  }
+  const unbekannt = (optionen: ComboboxItem[]) => {
+    for (const sub of personen) {
+      if (!optionen.some((o) => o.value === sub)) optionen.push({ value: sub, label: 'Unbekannt' });
+    }
+    return optionen;
+  };
   return (
     <>
       <Indicator label={personen.length} size={18} disabled={personen.length === 0} offset={4}>
@@ -55,14 +59,13 @@ export function PersonenKnopf({
               e.stopPropagation();
             }}
           >
-            <MultiSelect
-              size="md"
+            <MitgliederMultiSelect
               label="Personen"
               placeholder={personen.length === 0 ? 'Person suchen' : undefined}
-              searchable
               data-autofocus
               {...listeUmschalten.props}
-              data={optionen}
+              mitglieder={liste}
+              optionenAendern={unbekannt}
               value={[...personen]}
               onChange={(werte) => {
                 // Close the list after a choice so the "Fertig" button stays reachable on a phone.

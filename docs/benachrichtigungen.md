@@ -8,7 +8,7 @@ Tabellen (`push_abos`, `benachrichtigung_einstellungen`, `push_versand`, `push_s
 
 ## Überblick
 
-Allgemeines Modul für Web-Push-Nachrichten, das keinen Feature-Bereich kennt: Kalender, Geburtstage, Schlüssel, Umfragen, Todos und Privatpartys nutzen es über je ein Modul `*Benachrichtigungen.ts`. Arten stehen in der Registry `BENACHRICHTIGUNGS_ARTEN` (`packages/shared/src/benachrichtigungen.ts`); pro Person wird je Art gespeichert, ob sie aktiv ist, und jedes Gerät muss Push selbst aktivieren. Versand und Job liegen in `packages/api/src/benachrichtigungen.ts`, die Einstellungen auf der Seite `/benachrichtigungen`.
+Allgemeines Modul für Web-Push-Nachrichten, das keinen Feature-Bereich kennt: Kalender, Geburtstage, Schlüssel, Umfragen, Todos, Privatpartys und Rechte-Überlassungen nutzen es über je ein Modul `*Benachrichtigungen.ts`. Arten stehen in der Registry `BENACHRICHTIGUNGS_ARTEN` (`packages/shared/src/benachrichtigungen.ts`); pro Person wird je Art gespeichert, ob sie aktiv ist, und jedes Gerät muss Push selbst aktivieren. Versand und Job liegen in `packages/api/src/benachrichtigungen.ts`, die Einstellungen auf der Seite `/benachrichtigungen`.
 
 Abschnitte: Dateien, Konzept, Tabellen, API, Versand und Job, Verlauf, Kalender-Arten, Umfragen, Privatpartys, Todos, Geburtstage, Web, iOS, Kosten und Betrieb, Schlüssel-Anfragen: stündliche Wiederholung
 
@@ -57,6 +57,7 @@ Abschnitte: Dateien, Konzept, Tabellen, API, Versand und Job, Verlauf, Kalender-
 | `buch.ueberzug`                 | Nach einer Buch-Abrechnung liegt dein Buch unter dem erlaubten Überzug (Text: „Du bist mit 30,50 € in der Barzahlung“); Link auf `/app/buch` (siehe [buch.md](./buch.md))                                                                                                      | an                               |
 | `privatpartys.anfrage`          | Neue Privatparty-Anfrage; nur Inhaber:innen von `privatpartys:verwalten` (siehe [privatpartys.md](./privatpartys.md))                                                                                                                                                          | an                               |
 | `privatpartys.nachricht`        | Weitere Nachricht zu einer bestehenden Privatparty; nur Inhaber:innen von `privatpartys:verwalten`                                                                                                                                                                             | an                               |
+| `rechte.ueberlassen`            | Dir wurden Rechte überlassen (nur beim Anlegen, nicht beim Ändern); Text nennt Posten und Rechte, Link `/app/profil` (siehe [posten.md](./posten.md#rechte-überlassen))                                                                                                      | an                               |
 
 ## Tabellen
 

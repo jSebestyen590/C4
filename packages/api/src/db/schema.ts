@@ -137,6 +137,37 @@ export const postenBesetzungen = pgTable('posten_besetzungen', {
 });
 export type BesetzungRow = typeof postenBesetzungen.$inferSelect;
 
+/**
+ * Rights a member passes on to another one. `besetzungId` set = from a Posten (bound to the Besetzung of the
+ * giver), null = granted directly. No foreign key cascade (DSQL): the stores delete the rights rows themselves.
+ */
+export const rechteUeberlassungen = pgTable('rechte_ueberlassungen', {
+  id: text('id').primaryKey(),
+  empfaengerSub: text('empfaenger_sub')
+    .notNull()
+    .references(() => mitglieder.sub),
+  besetzungId: text('besetzung_id').references(() => postenBesetzungen.id),
+  startDatum: date('start_datum', { mode: 'string' }).notNull(),
+  endDatum: date('end_datum', { mode: 'string' }),
+  erstelltVonSub: text('erstellt_von_sub')
+    .notNull()
+    .references(() => mitglieder.sub),
+  erstelltAm: timestamp('erstellt_am', { withTimezone: true }).notNull(),
+});
+export type RechteUeberlassungRow = typeof rechteUeberlassungen.$inferSelect;
+
+/** The single rights of a Überlassung. */
+export const rechteUeberlassungRechte = pgTable(
+  'rechte_ueberlassung_rechte',
+  {
+    ueberlassungId: text('ueberlassung_id')
+      .notNull()
+      .references(() => rechteUeberlassungen.id),
+    recht: text('recht').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.ueberlassungId, t.recht] })],
+);
+
 // ---------------------------------------------------------------------------
 // Waren
 

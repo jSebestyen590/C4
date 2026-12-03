@@ -1,15 +1,4 @@
-import {
-  Alert,
-  Anchor,
-  Button,
-  Loader,
-  MultiSelect,
-  Select,
-  Stack,
-  Switch,
-  Text,
-  Title,
-} from '@mantine/core';
+import { Alert, Anchor, Button, Loader, Select, Stack, Switch, Text, Title } from '@mantine/core';
 import { DateTimePicker } from '@mantine/dates';
 import { useMediaQuery } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
@@ -19,7 +8,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { durchgangEingabeSchema, heuteBerlin, mlZuLiter } from '@c4/shared';
 import { useApi } from '../api';
 import { useAuth } from '../auth';
-import { mitgliedOptionen, useEigeneSub, useMitgliederListe } from '../organisator';
+import { MitgliederMultiSelect } from '../MitgliedSelect';
+import { useEigeneSub, useMitgliederListe } from '../organisator';
 import { alsZahl } from '../zahlSchritt';
 import { ZahlFeld } from '../ZahlFeld';
 import { jePersonMl, literAnzeigen, trichterOptionLabel } from '../trichterAnzeige';
@@ -58,8 +48,8 @@ export function TrichterDurchgangPage() {
   const volumenWert = volumen === '' && maxLiter !== undefined ? maxLiter : volumen;
   const liter = alsZahl(volumenWert);
 
-  const optionen = useMemo(
-    () => mitgliedOptionen((mitglieder.data ?? []).filter((m) => m.sub !== eigeneSub)),
+  const kandidaten = useMemo(
+    () => (mitglieder.data ?? []).filter((m) => m.sub !== eigeneSub),
     [mitglieder.data, eigeneSub],
   );
 
@@ -129,8 +119,7 @@ export function TrichterDurchgangPage() {
               allowDeselect={false}
               onChange={trichterWechseln}
             />
-            <MultiSelect
-              size="md"
+            <MitgliederMultiSelect
               label="Teilnehmende"
               description={
                 trichter
@@ -139,11 +128,10 @@ export function TrichterDurchgangPage() {
               }
               placeholder="Mitglieder auswählen"
               required
-              searchable
               hidePickedOptions
-              nothingFoundMessage="Niemand gefunden"
+              mitglieder={kandidaten}
               // Once every outlet is taken the others are greyed out instead of looking pickable.
-              data={
+              optionenAendern={(optionen) =>
                 trichter && teilnehmende.length >= trichter.auslaesse
                   ? // Picked ones stay enabled, otherwise their chips lose the remove button.
                     optionen.map((o) => ({ ...o, disabled: !teilnehmende.includes(o.value) }))

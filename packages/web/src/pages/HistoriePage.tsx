@@ -28,6 +28,7 @@ import { unwrap, useApi } from '../api';
 import { useAuth } from '../auth';
 import { labelFuer, MITGLIED_STATUS_LABELS } from '../i18n';
 import { anzeigename, mitgliedLink, mitgliedName, nebenname } from '../mitglied';
+import { mitgliedRenderOption } from '../MitgliedSelect';
 import { BADGE_FARBE, StatusName } from '../StatusAnzeige';
 import { Zeitstrahl, ZeitstrahlGruppe, ZeitstrahlStyle, type ZeitZeile } from '../Zeitstrahl';
 import {
@@ -366,6 +367,10 @@ export function HistoriePage() {
         .sort((a, b) => a.label.localeCompare(b.label, 'de')),
     [mitglieder.data],
   );
+  const mitgliedStatus = useMemo(
+    () => new Map((mitglieder.data ?? []).map((m) => [m.username ?? m.sub, m.status])),
+    [mitglieder.data],
+  );
   const postenOptionen = useMemo(
     () =>
       (posten.data ?? [])
@@ -413,6 +418,7 @@ export function HistoriePage() {
             placeholder="Mitglieder wählen"
             searchable
             data={mitgliedOptionen}
+            renderOption={mitgliedRenderOption(mitgliedStatus)}
             value={kennungen}
             onChange={(v) => setze({ mitglieder: v.join(',') })}
             nothingFoundMessage="Kein Mitglied gefunden"

@@ -74,6 +74,7 @@ export const kalenderRoutes = (ctx: RoutenKontext) => {
     gefunden,
     akteurMitName,
     mitgliedMussExistieren,
+    effektiveRechte,
   } = ctx;
 
   /**
@@ -826,7 +827,7 @@ export const kalenderRoutes = (ctx: RoutenKontext) => {
         const [inhaber, rollen, rechte] = await Promise.all([
           deps.mitglieder.holen(sub),
           deps.userAdmin.rollen(),
-          deps.posten.rechteVon(sub),
+          effektiveRechte(sub),
         ]);
         const erlaubt = permissionsFor(
           rollen.get(sub) ?? [],

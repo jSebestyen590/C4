@@ -1,0 +1,1 @@
+DROP INDEX IF EXISTS rechte_ueberlassungen_besetzung_idx

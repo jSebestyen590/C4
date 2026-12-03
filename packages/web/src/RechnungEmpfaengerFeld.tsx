@@ -11,6 +11,7 @@ import { blurWaehltMarkierte, enterWaehltErsteOption } from './belegAuswahl';
 import { HILFE } from './finanzenHilfe';
 import { FeldLabel } from './InfoHinweis';
 import { mitgliedLink, mitgliedName } from './mitglied';
+import { mitgliedRenderOption } from './MitgliedSelect';
 import { mitgliedOptionen } from './organisator';
 import { RechnungsempfaengerDialog } from './RechnungsempfaengerDialog';
 import { StatusName } from './StatusAnzeige';
@@ -107,6 +108,9 @@ export function RechnungEmpfaengerFeld({
         onFocus={(ev) => ev.currentTarget.select()}
         selectFirstOptionOnChange
         data={daten}
+        renderOption={mitgliedRenderOption(
+          new Map(mitglieder.map((x) => [`m:${x.sub}`, x.status])),
+        )}
         filter={empfaengerFilter}
         searchValue={suche}
         onSearchChange={setSuche}

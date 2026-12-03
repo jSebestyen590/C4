@@ -34,7 +34,8 @@ import {
 } from '../finanzenDaten';
 import { KartenOderTabelle, KlickKarte } from '../KartenOderTabelle';
 import { mitgliedName } from '../mitglied';
-import { mitgliedOptionen, useMitgliederListe } from '../organisator';
+import { MitgliedSelect } from '../MitgliedSelect';
+import { useMitgliederListe } from '../organisator';
 import { StatusName } from '../StatusAnzeige';
 import { SortierAuswahl, SortierKopf, useSortierung, type SortSpalte } from '../sortierung';
 import { ZurueckLink } from '../ZurueckLink';
@@ -310,12 +311,11 @@ export function FinanzenBelegePage() {
         />
         <DatumFeld label="Belegdatum von" value={von} onWert={setVon} />
         <DatumFeld label="Belegdatum bis" value={bis} onWert={setBis} />
-        <Select
+        <MitgliedSelect
           label="Mitglied (Auslage)"
           placeholder="Alle"
           clearable
-          searchable
-          data={mitgliedOptionen(mitglieder.data ?? [])}
+          mitglieder={mitglieder.data ?? []}
           value={mitglied}
           onChange={setMitglied}
         />
