@@ -1088,3 +1088,38 @@ export function ProtokollDokumentAnsicht({
     </DokumentRahmen>
   );
 }
+
+/**
+ * Free text of a Baustein (TipTap nodes) outside of a protocol, e.g. the notes of a Thema in an earlier
+ * protocol. Same renderer as the document view; there are no attendance data, so @mentions of people
+ * show as plain text and nested Bausteine render without document context.
+ */
+export function ProtokollNotizenAnsicht({ knoten }: Readonly<{ knoten: ProtokollKnoten[] }>) {
+  const inhalt: ProtokollKnoten = { type: 'doc', content: knoten };
+  const eingabe = {
+    inhalt,
+    kopf: {},
+    teilnahme: [],
+    ems: [],
+    sitzung: { titel: '', beginn: new Date().toISOString(), art: 'sitzung' },
+    mitglieder: [],
+    ich: null,
+  } as unknown as DokumentEingabe;
+  const ctx: Kontext = {
+    eingabe,
+    verlauf: anwesenheitsVerlauf(
+      { type: 'doc', content: [] } as unknown as DokumentEingabe['inhalt'],
+      { art: 'sitzung', teilnahme: [], ems: [], emsFreitext: [] },
+    ),
+    ids: new Map(),
+    erwIds: new Map(),
+    bildNr: new Map(),
+    ebene: 2,
+    person: () => null,
+  };
+  return (
+    <div className="pk-dok" data-testid="protokoll-notizen">
+      <Notizen knoten={knoten} ctx={ctx} />
+    </div>
+  );
+}

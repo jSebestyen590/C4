@@ -103,6 +103,12 @@ Dialoge und Hinweise, Sortieren, Entwürfe und Netz, Was es (noch) nicht gibt
 - `ZurueckLink` (`ZurueckLink.tsx`): Zurück-Link am Seitenanfang; Rücksprung-Ziele über `ruecksprung.ts`.
 - `AktionsMenue` (`AktionsMenue.tsx`): „…“-Menü; Einträge vom Typ `Aktion` (`text`, `icon`, `onClick`, `color`,
   `disabled`, `sichtbar`, `primaer`, `trenner`), rendert nichts ohne Einträge.
+- `KommentarListe` (`themen/KommentarListe.tsx`): Kommentare unter einem Eintrag: Liste (Verfasser:in als `StatusName`, Zeit,
+  „bearbeitet“), Eingabe unten (`Textarea` + „Kommentieren“), eigene bearbeiten, eigene bzw. mit Recht löschen über `AktionsMenue`.
+  Props `kommentare` (`ThemaKommentarDto[]`), `onKommentieren`, `onAendern`, `onLoeschen` (async, Fehler erscheinen am Feld bzw.
+  im Bestätigen-Dialog). `ThemaKommentare` (`themaId`, `kommentare`) hängt sie an die Themen-API. Dazu `ThemaVerlauf`
+  (`themen/ThemaVerlauf.tsx`, Props `verlauf`, `ohneProtokollId`): Notizen der Protokolle zu einem Thema, gerendert mit
+  `ProtokollNotizenAnsicht` (`protokoll/ProtokollDokumentAnsicht.tsx`, Props `knoten`: Freitext eines Bausteins außerhalb eines Protokolls).
 - `PullToRefresh` (nur in `AppLayout`), `WischZumGelesen` (Wischgeste „gelesen“).
 
 ## Dialoge und Hinweise

@@ -25,6 +25,7 @@ import {
   IconBell,
   IconBriefcase,
   IconChecklist,
+  IconMessages,
   IconConfetti,
   IconCalendar,
   IconNotes,
@@ -264,6 +265,12 @@ export function AppLayout({ children }: Readonly<{ children: ReactNode }>) {
       label: 'Privatpartys',
       icon: <IconConfetti size={20} />,
       show: can('privatpartys:verwalten'),
+    },
+    {
+      to: '/themen',
+      label: 'Themen',
+      icon: <IconMessages size={20} />,
+      show: !!user,
     },
     {
       to: '/todos',
