@@ -1193,6 +1193,7 @@ describe('kalender', () => {
         'rechte.ueberlassen',
         'schulungen.bestaetigen',
         'schulungen.unbestaetigt',
+        'mitglieder.aktiviert',
       ]);
       expect(anfang[5]).toMatchObject({ aktiv: true, abschaltbar: false });
       expect(

@@ -116,6 +116,9 @@ Eintrag und wird bei jeder Änderung des Verlaufs nachgezogen.
 Ein Admin lädt ein Mitglied per E-Mail ein (`POST /api/admin/users`). Dabei entstehen das Cognito-Konto
 **und** die Profilzeile mit dem gewählten Anfangsstatus. Beim ersten Login wird das Mitglied auf
 `/profil` geleitet, bis Username und Name gesetzt sind. Eine Selbstregistrierung gibt es nicht.
+Sobald das neue Mitglied zum ersten Mal Username oder Namen speichert, bekommen alle anderen aktiven Mitglieder
+einmalig die nicht abschaltbare Push-Benachrichtigung `mitglieder.aktiviert` („Neues Mitglied“, siehe
+[benachrichtigungen.md](./benachrichtigungen.md)).
 
 ## Rechte
 

@@ -197,6 +197,14 @@ export const BENACHRICHTIGUNGS_ARTEN = [
     standardAktiv: true,
     minuten: null,
   },
+  {
+    // A new member saved username or name for the first time; goes to all other members.
+    key: 'mitglieder.aktiviert',
+    bereich: 'mitglieder',
+    standardAktiv: true,
+    minuten: null,
+    abschaltbar: false,
+  },
 ] as const satisfies readonly BenachrichtigungsArt[];
 
 export type BenachrichtigungsArtKey = (typeof BENACHRICHTIGUNGS_ARTEN)[number]['key'];

@@ -12,8 +12,10 @@ import {
 import { UsernameTakenError } from '../admin';
 import { CodeUngueltig, EmailVergeben, NeuAnmeldungNoetig } from '../emailaenderung';
 import { kanaeleSchreiben } from '../mitglieder';
+import { meldeMitgliedAktiviert } from '../mitgliedAktiviertBenachrichtigung';
 import { profilbildPrefix } from '../profilbilder';
 import { type AuthEnv } from '../auth';
+import { bestEffort } from '../benachrichtigungen';
 import type { RoutenKontext } from './kontext';
 
 /** Maps the email-change errors to HTTP statuses the web app can tell apart. */
@@ -36,6 +38,13 @@ export const meRoutes = (ctx: RoutenKontext) => {
   const eigenePosten = async (sub: string) =>
     (await deps.posten.aktuelleNachMitglied()).get(sub) ?? [];
 
+  /**
+   * Whether the member already activated their account. Only the member sets the username (the admin may
+   * set the name when inviting), so a missing username means "not yet"; the dedupe key keeps it to one message.
+   */
+  const istAktiviert = async (kennung: string) =>
+    Boolean(await deps.userAdmin.getPreferredUsername(kennung));
+
   return new Hono<AuthEnv>()
     .get('/me', auth, async (c) => {
       const user = c.get('user');
@@ -51,6 +60,8 @@ export const meRoutes = (ctx: RoutenKontext) => {
     .put('/me/username', auth, zValidator('json', setUsernameSchema), async (c) => {
       const user = c.get('user');
       const { username } = c.req.valid('json');
+      const kennung = user.username ?? user.sub;
+      const warAktiviert = await istAktiviert(kennung);
       try {
         await deps.userAdmin.setPreferredUsername(user.username ?? user.sub, username);
       } catch (err) {
@@ -58,6 +69,17 @@ export const meRoutes = (ctx: RoutenKontext) => {
           throw new HTTPException(409, { message: 'Username already taken' });
         }
         throw err;
+      }
+      if (!warAktiviert) {
+        await bestEffort(async () => {
+          const profil = await deps.mitglieder.holen(user.sub);
+          await meldeMitgliedAktiviert(deps.benachrichtigungen, {
+            sub: user.sub,
+            username,
+            vorname: profil?.vorname ?? '',
+            nachname: profil?.nachname ?? '',
+          });
+        });
       }
       return c.json({ username });
     })
@@ -104,6 +126,8 @@ export const meRoutes = (ctx: RoutenKontext) => {
           throw new HTTPException(400, { message: 'Ungültiges Profilbild' });
         }
         const vorher = await deps.mitglieder.holen(sub);
+        const kennung = c.get('user').username ?? sub;
+        const warAktiviert = await istAktiviert(kennung);
         await deps.mitglieder.speichern(sub, {
           ...daten,
           kontaktkanaele: kanaeleSchreiben(kontaktkanaele),
@@ -116,6 +140,16 @@ export const meRoutes = (ctx: RoutenKontext) => {
         }
         const row = await deps.mitglieder.holen(sub);
         if (!row) throw new Error('Mitglied nach dem Speichern nicht gefunden');
+        if (!warAktiviert && (row.vorname || row.nachname)) {
+          await bestEffort(async () => {
+            await meldeMitgliedAktiviert(deps.benachrichtigungen, {
+              sub,
+              username: null,
+              vorname: row.vorname,
+              nachname: row.nachname,
+            });
+          });
+        }
         return c.json(
           await alsMitglied(
             sub,

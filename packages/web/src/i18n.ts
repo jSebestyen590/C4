@@ -111,11 +111,16 @@ export const BENACHRICHTIGUNG_BEREICH_LABELS: Record<string, string> = {
   finanzen: 'Finanzen',
   rechte: 'Rechte',
   schulungen: 'Schulungen',
+  mitglieder: 'Mitglieder',
 };
 
 /** Notification types (key = `art` in BENACHRICHTIGUNGS_ARTEN): title and one-line explanation. */
 export const BENACHRICHTIGUNG_ART_LABELS: Record<string, { titel: string; beschreibung: string }> =
   {
+    'mitglieder.aktiviert': {
+      titel: 'Neues Mitglied',
+      beschreibung: 'Wenn ein neues Mitglied seinen Account aktiviert hat.',
+    },
     'schulungen.bestaetigen': {
       titel: 'Schulung bestätigen',
       beschreibung:
