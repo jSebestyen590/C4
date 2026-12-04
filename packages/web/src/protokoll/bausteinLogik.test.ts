@@ -22,6 +22,7 @@ import {
   bedarfSetzen,
   dokumentNormalisieren,
   ersterLeererFeld,
+  sitzungsthemaIds,
   todoNurEinePerson,
   todoZustaendigAusWert,
   todoZustaendigSetzen,
@@ -743,5 +744,23 @@ describe('sitzungsthemaDatenAktualisiert', () => {
     expect(sitzungsthemaDatenAktualisiert(alt, null)).toBeNull();
     expect(sitzungsthemaDatenAktualisiert(alt, undefined)).toBeNull();
     expect(sitzungsthemaDatenAktualisiert({ titel: 'x' }, thema('Neu'))).toBeNull();
+  });
+});
+
+describe('sitzungsthemaIds', () => {
+  it('finds Eingereichtes Thema blocks at any depth', () => {
+    const st = (id: string, content: unknown[] = []) => ({
+      type: 'bausteinSitzungsthema',
+      attrs: { daten: { themaId: id } },
+      content,
+    });
+    const doc = {
+      type: 'doc',
+      content: [
+        { type: 'abschnitt', content: [st('a'), { type: 'bausteinThema', content: [st('b')] }] },
+      ],
+    };
+    expect([...sitzungsthemaIds(doc)].sort()).toEqual(['a', 'b']);
+    expect(sitzungsthemaIds(null).size).toBe(0);
   });
 });

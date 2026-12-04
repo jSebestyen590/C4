@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   bausteinErzeugen,
-  fehlendeThemen,
   protokollDokumentPruefen,
   protokollLeer,
   protokollThemaIds,
   protokollVorschlag,
-  themenEinfuegen,
+  sitzungsthemaBaustein,
   type ProtokollDokument,
   type ProtokollKnoten,
 } from './protokolle';
@@ -21,40 +20,27 @@ import {
 
 const ID1 = '11111111-1111-4111-8111-111111111111';
 const ID2 = '22222222-2222-4222-8222-222222222222';
-const ID3 = '33333333-3333-4333-8333-333333333333';
 
 const thema = (id: string, extra: Partial<ThemaKurz> = {}): ThemaKurz => ({
   id,
   titel: `Thema ${id.slice(0, 1)}`,
   beschreibung: 'Text',
   erstelltVon: 'sub-a',
-  abschnitt: 'gegenwaertiges',
   erstelltAm: '2026-11-01T10:00:00.000Z',
   ...extra,
 });
-
-const abschnittInhalt = (d: ProtokollDokument, art: string): ProtokollKnoten[] =>
-  d.content.find((a) => a.attrs?.art === art)!.content ?? [];
-const themaIdsIn = (d: ProtokollDokument, art: string): string[] =>
-  abschnittInhalt(d, art).flatMap((k) =>
-    k.type === 'bausteinSitzungsthema' ? [(k.attrs!.daten as { themaId: string }).themaId] : [],
-  );
 
 describe('themaEingabeSchema', () => {
   it('trims, defaults and checks the limits', () => {
     expect(themaEingabeSchema.parse({ titel: '  Kasse  ' })).toEqual({
       titel: 'Kasse',
       beschreibung: '',
-      abschnitt: 'gegenwaertiges',
     });
     expect(themaEingabeSchema.safeParse({ titel: '   ' }).success).toBe(false);
     expect(themaEingabeSchema.safeParse({ titel: 'a'.repeat(201) }).success).toBe(false);
     expect(
       themaEingabeSchema.safeParse({ titel: 'a', beschreibung: 'b'.repeat(5001) }).success,
     ).toBe(false);
-    expect(themaEingabeSchema.safeParse({ titel: 'a', abschnitt: 'zukuenftiges' }).success).toBe(
-      false,
-    );
     expect(themaKommentarEingabeSchema.safeParse({ text: ' ' }).success).toBe(false);
   });
 });
@@ -84,14 +70,20 @@ describe('Baustein Eingereichtes Thema', () => {
     );
   });
 
-  it('rejects nesting (in notes or in a list)', () => {
+  it('may be nested in a Thema (notes or list), but not directly in another one', () => {
     const aussen = bausteinErzeugen('bausteinThema', { titel: 'x' }, [baustein(ID1)]);
-    expect(protokollDokumentPruefen(mitThemen(aussen))).toMatch(/nicht verschachtelt/);
+    expect(protokollDokumentPruefen(mitThemen(aussen))).toBeNull();
     const liste: ProtokollKnoten = {
       type: 'bulletList',
       content: [{ type: 'listItem', content: [{ type: 'paragraph' }, baustein(ID1)] }],
     };
-    expect(protokollDokumentPruefen(mitThemen(liste))).toMatch(/nicht verschachtelt/);
+    expect(protokollDokumentPruefen(mitThemen(liste))).toBeNull();
+    const eingereicht = bausteinErzeugen(
+      'bausteinSitzungsthema',
+      baustein(ID2).attrs.daten as never,
+      [baustein(ID1)],
+    );
+    expect(protokollDokumentPruefen(mitThemen(eingereicht))).toMatch(/nicht in einem anderen/);
   });
 
   it('rejects unknown fields and a bad themaId', () => {
@@ -116,65 +108,58 @@ describe('Baustein Eingereichtes Thema', () => {
   });
 });
 
-describe('protokollVorschlag mit Themen', () => {
-  it('puts the Themen into their sections, oldest first', () => {
-    const doc = protokollVorschlag({
-      sitzungDatum: '2026-12-01',
-      letztes: null,
-      themen: [
-        thema(ID2, { erstelltAm: '2026-11-03T10:00:00.000Z' }),
-        thema(ID1),
-        thema(ID3, { abschnitt: 'sonstiges' }),
-      ],
-    });
-    expect(themaIdsIn(doc, 'gegenwaertiges')).toEqual([ID1, ID2]);
-    expect(themaIdsIn(doc, 'sonstiges')).toEqual([ID3]);
-    expect(protokollDokumentPruefen(doc)).toBeNull();
-    const k = abschnittInhalt(doc, 'gegenwaertiges')[0]!;
-    expect(k.attrs!.daten).toEqual({
+describe('protokollVorschlag', () => {
+  it('has no Thema blocks', () => {
+    const doc = protokollVorschlag({ sitzungDatum: '2026-12-01', letztes: null });
+    expect(protokollThemaIds(doc)).toEqual([]);
+  });
+});
+
+describe('sitzungsthemaBaustein', () => {
+  it('builds a block from a Thema, which may stand nested but not in another one', () => {
+    const k = sitzungsthemaBaustein(thema(ID1));
+    expect(k.attrs.daten).toEqual({
       themaId: ID1,
       titel: 'Thema 1',
       beschreibung: 'Text',
       eingereichtVon: 'sub-a',
       erledigt: false,
     });
-  });
-
-  it('does not copy a Thema block of the previous protocol', () => {
-    const letztes = protokollVorschlag({
-      sitzungDatum: '2026-11-01',
-      letztes: null,
-      themen: [thema(ID1)],
-    });
-    const doc = protokollVorschlag({ sitzungDatum: '2026-12-01', letztes });
-    expect(protokollThemaIds(doc)).toEqual([]);
-  });
-});
-
-describe('themenEinfuegen', () => {
-  it('inserts only the missing Themen before the closing empty paragraph', () => {
-    const doc = protokollLeer();
-    doc.content[1]!.content = [
-      { type: 'paragraph', content: [{ type: 'text', text: 'Text' }] },
-      { type: 'paragraph' },
+    const d = protokollLeer();
+    d.content[1]!.content = [bausteinErzeugen('bausteinThema', { titel: 'Oben' }, [k])];
+    expect(protokollDokumentPruefen(d)).toBeNull();
+    d.content[1]!.content = [
+      bausteinErzeugen('bausteinSitzungsthema', k.attrs.daten as never, [
+        sitzungsthemaBaustein(thema(ID2)),
+      ]),
     ];
-    const neu = themenEinfuegen(doc, [thema(ID1), thema(ID2, { abschnitt: 'sonstiges' })]);
-    const g = abschnittInhalt(neu, 'gegenwaertiges');
-    expect(g.map((k) => k.type)).toEqual(['paragraph', 'bausteinSitzungsthema', 'paragraph']);
-    expect(g[2]).toEqual({ type: 'paragraph' });
-    expect(themaIdsIn(neu, 'sonstiges')).toEqual([ID2]);
-    expect(doc.content[1]!.content).toHaveLength(2);
-    expect(protokollDokumentPruefen(neu)).toBeNull();
-
-    const nochmal = themenEinfuegen(neu, [thema(ID1), thema(ID2, { abschnitt: 'sonstiges' })]);
-    expect(nochmal).toBe(neu);
-    expect(fehlendeThemen(neu, [thema(ID1), thema(ID3)]).map((t) => t.id)).toEqual([ID3]);
+    expect(protokollDokumentPruefen(d)).not.toBeNull();
+    d.content[1]!.content = [
+      bausteinErzeugen('bausteinThema', { titel: 'A' }, [sitzungsthemaBaustein(thema(ID1))]),
+      sitzungsthemaBaustein(thema(ID1)),
+    ];
+    expect(protokollDokumentPruefen(d)).toBe('Ein Thema steht mehrfach im Protokoll.');
   });
 
-  it('appends when the section does not end with an empty paragraph', () => {
-    const doc = protokollVorschlag({ sitzungDatum: '2026-12-01', letztes: null });
-    const neu = themenEinfuegen(doc, [thema(ID1)]);
-    expect(themaIdsIn(neu, 'gegenwaertiges')).toEqual([ID1]);
+  it('is found nested by themaVerlauf', () => {
+    const d = protokollLeer();
+    d.content[1]!.content = [
+      bausteinErzeugen('bausteinThema', { titel: 'Oben' }, [sitzungsthemaBaustein(thema(ID1))]),
+    ];
+    const v = themaVerlauf(
+      [
+        {
+          protokollId: 'p1',
+          status: 'abgeschlossen',
+          fassung: 'normal',
+          sitzungDatum: '2026-12-01',
+          sitzungTitel: 'S',
+          dokument: d,
+        },
+      ],
+      ID1,
+    );
+    expect(v).toHaveLength(1);
   });
 });
 

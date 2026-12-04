@@ -3,19 +3,10 @@ import type { Anrede } from './anrede';
 import type { ProtokollKnoten } from './protokolle';
 import type { MitgliedStatus } from './status';
 
-// Themen (see docs/themen.md): topics all members collect for the next Sitzungen. Open ones land as a
+// Themen (see docs/themen.md): topics all members collect for the next Sitzungen. Open ones can be inserted as a
 // Baustein "Eingereichtes Thema" (`bausteinSitzungsthema`) in the next protocol, where they are discussed
 // and possibly closed. The notes taken in protocols are not stored at the Thema but derived from the
 // protocol documents (`themaVerlauf`).
-
-/** The section of the protocol a Thema lands in. */
-export const THEMA_ABSCHNITTE = ['gegenwaertiges', 'sonstiges'] as const;
-export const themaAbschnittSchema = z.enum(THEMA_ABSCHNITTE);
-export type ThemaAbschnitt = z.infer<typeof themaAbschnittSchema>;
-export const THEMA_ABSCHNITT_LABELS: Record<ThemaAbschnitt, string> = {
-  gegenwaertiges: 'Gegenwärtiges',
-  sonstiges: 'Sonstiges',
-};
 
 export const THEMA_STATI = ['offen', 'geschlossen'] as const;
 export const themaStatusSchema = z.enum(THEMA_STATI);
@@ -44,7 +35,6 @@ export const themaEingabeSchema = z.strictObject({
       `Die Beschreibung darf höchstens ${THEMA_BESCHREIBUNG_MAX} Zeichen haben.`,
     )
     .default(''),
-  abschnitt: themaAbschnittSchema.default('gegenwaertiges'),
 });
 export type ThemaEingabe = z.infer<typeof themaEingabeSchema>;
 
@@ -69,7 +59,6 @@ export interface ThemaKurz {
   beschreibung: string;
   /** Sub of the person who submitted it. */
   erstelltVon: string;
-  abschnitt: ThemaAbschnitt;
   /** ISO instant. */
   erstelltAm: string;
 }
@@ -97,7 +86,6 @@ export interface ThemaListeDto {
   id: string;
   titel: string;
   beschreibung: string;
-  abschnitt: ThemaAbschnitt;
   status: ThemaStatus;
   erstelltVon: ThemaMitglied;
   /** ISO instant. */

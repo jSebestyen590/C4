@@ -31,7 +31,6 @@ import {
   type ProtokollKalenderEvent,
   type ProtokollDokument,
   type ProtokollKnoten,
-  type ThemaKurz,
   type ThemaListeDto,
   type TodoZustaendig,
   type VorlageDto,
@@ -934,12 +933,22 @@ export function sitzungsthemaDatenAktualisiert(
   return gleich ? null : neu;
 }
 
-/** A Thema of the list as "Themen übernehmen" and the pre-filling need it. */
-export const themaKurz = (t: ThemaListeDto): ThemaKurz => ({
-  id: t.id,
-  titel: t.titel,
-  beschreibung: t.beschreibung,
-  erstelltVon: t.erstelltVon.sub,
-  abschnitt: t.abschnitt,
-  erstelltAm: t.erstelltAm,
-});
+/** The ids of all Themen that have an "Eingereichtes Thema" block in the document (at any depth). */
+export function sitzungsthemaIds(dokument: unknown): Set<string> {
+  const ids = new Set<string>();
+  const besuchen = (k: unknown) => {
+    if (!k || typeof k !== 'object') return;
+    const knoten = k as {
+      type?: string;
+      attrs?: { daten?: { themaId?: unknown } };
+      content?: unknown;
+    };
+    if (knoten.type === 'bausteinSitzungsthema') {
+      const id = knoten.attrs?.daten?.themaId;
+      if (typeof id === 'string') ids.add(id);
+    }
+    if (Array.isArray(knoten.content)) knoten.content.forEach(besuchen);
+  };
+  besuchen(dokument);
+  return ids;
+}

@@ -7,6 +7,7 @@ import {
   imVerschachtelbaren,
   slashErlaubt,
   stelleAnwenden,
+  themaEinfuegePosition,
   zitatInPunktVerlassen,
   zitatStelle,
 } from './einfuegen';
@@ -15,7 +16,7 @@ const TEXT = 'paragraph | bulletList';
 const schema = new Schema({
   nodes: {
     doc: { content: 'abschnitt{3}' },
-    abschnitt: { content: 'block+' },
+    abschnitt: { content: 'block+', attrs: { art: { default: 'vergangenes' } } },
     paragraph: { group: 'block', content: 'text*' },
     listItem: {
       content: 'paragraph (bulletList | blockquote | innerbaustein | notizbaustein | thema)*',
@@ -24,6 +25,10 @@ const schema = new Schema({
     bulletList: { group: 'block', content: 'listItem+' },
     bausteinEvent: { group: 'block', content: `(${TEXT} | innerbaustein | thema)+` },
     bausteinThema: { group: 'block thema', content: `(${TEXT} | innerbaustein | thema)+` },
+    bausteinSitzungsthema: {
+      group: 'block thema',
+      content: `(${TEXT} | innerbaustein | bausteinThema)+`,
+    },
     bausteinAnwaerter: { group: 'block', content: `(${TEXT} | innerbaustein | thema)+` },
     bausteinBeschluss: { group: 'block innerbaustein', content: `(${TEXT})+` },
     bausteinMeinungsbild: { group: 'block innerbaustein', content: `(${TEXT})+` },
@@ -283,7 +288,7 @@ describe('slashErlaubt', () => {
     const zitat = new Schema({
       nodes: {
         doc: { content: 'abschnitt{3}' },
-        abschnitt: { content: 'block+' },
+        abschnitt: { content: 'block+', attrs: { art: { default: 'vergangenes' } } },
         paragraph: { group: 'block', content: 'text*' },
         blockquote: { group: 'block', content: 'paragraph+' },
         text: {},
@@ -352,6 +357,38 @@ describe('einfuegeStelle: Thema', () => {
     const tr = EditorState.create({ doc }).tr;
     expect(absatzAmEndeEinfuegen(tr)).toBe(true);
     expect(tr.doc.child(0).child(0).lastChild!.type.name).toBe('paragraph');
+  });
+});
+
+describe('Eingereichtes Thema', () => {
+  const st = 'bausteinSitzungsthema' as never;
+  const abschnittArt = (art: string, ...k: PmNode[]) => schema.nodes.abschnitt!.create({ art }, k);
+  it('goes after another block like a Thema, also nested in a Thema', () => {
+    const doc = abschnitte([n('bausteinThema', p('t1')), p('z')]);
+    expect(ergebnis(doc, stelle(doc, 't1'), st)).toContain('[t1 #]');
+  });
+  it('goes behind an Eingereichtes Thema when the cursor is in its notes', () => {
+    const doc = abschnitte([n('bausteinSitzungsthema', p('s1')), p('z')]);
+    expect(ergebnis(doc, stelle(doc, 's1'), st)).toContain('[[s1] # z]');
+  });
+  it('goes behind the outer Thema from a Thema nested in an Eingereichtes Thema', () => {
+    const doc = abschnitte([
+      n('bausteinThema', p('t'), n('bausteinSitzungsthema', p('s'), n('bausteinThema', p('u')))),
+    ]);
+    // inside "u" (a Thema): nested into u's notes
+    expect(ergebnis(doc, stelle(doc, 'u'), st)).toContain('u #');
+  });
+  it('themaEinfuegePosition: remembered cursor, else end of "gegenwaertiges"', () => {
+    const doc = schema.nodes.doc!.create(null, [
+      abschnittArt('vergangenes', p('a')),
+      abschnittArt('gegenwaertiges', p('b')),
+      abschnittArt('sonstiges', p('c')),
+    ]);
+    expect(themaEinfuegePosition(doc, 3)).toBe(3);
+    const pos = themaEinfuegePosition(doc, null);
+    expect(doc.resolve(pos).parent.type.name).toBe('abschnitt');
+    expect(doc.resolve(pos).parent.attrs.art).toBe('gegenwaertiges');
+    expect(doc.resolve(pos).nodeBefore?.textContent).toBe('b');
   });
 });
 

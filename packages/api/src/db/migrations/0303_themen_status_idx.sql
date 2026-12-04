@@ -1,1 +1,2 @@
-CREATE INDEX ASYNC IF NOT EXISTS themen_status_idx ON themen (status)
+-- Superseded by 0309; kept as a no-op so the numbering stays gapless.
+SELECT 1

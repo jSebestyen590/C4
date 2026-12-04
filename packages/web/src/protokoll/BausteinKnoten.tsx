@@ -15,6 +15,7 @@ import {
   istBausteinInNotizen,
   istMerker,
   istNurInNotizen,
+  istSitzungsthema,
   istThema,
   type BausteinAnwaerterDaten,
   type BausteinAufnahmeDaten,
@@ -64,6 +65,8 @@ const TEXT = 'paragraph | heading | bulletList | orderedList | blockquote | bild
  * never at the top level of a section.
  */
 const FREITEXT = `(${TEXT} | innerbaustein | notizbaustein | thema)+`;
+/** The notes of an "Eingereichtes Thema" take a Thema but no other "Eingereichtes Thema" directly. */
+const FREITEXT_SITZUNGSTHEMA = `(${TEXT} | innerbaustein | notizbaustein | bausteinThema)+`;
 const FREITEXT_NUR_TEXT = `(${TEXT})+`;
 
 /**
@@ -275,7 +278,7 @@ function bausteinKnoten(typ: BausteinTyp, ansicht: (props: ReactNodeViewProps) =
         ? 'block innerbaustein'
         : typ === 'bausteinAnwesenheit' || istMerker(typ)
           ? 'block innerbaustein'
-          : istThema(typ)
+          : istThema(typ) || istSitzungsthema(typ)
             ? 'thema'
             : 'block',
     ...(ohneText
@@ -286,7 +289,9 @@ function bausteinKnoten(typ: BausteinTyp, ansicht: (props: ReactNodeViewProps) =
             ? 'paragraph+'
             : istBausteinInNotizen(typ)
               ? FREITEXT_NUR_TEXT
-              : FREITEXT,
+              : istSitzungsthema(typ)
+                ? FREITEXT_SITZUNGSTHEMA
+                : FREITEXT,
         }),
     isolating: true,
     defining: true,

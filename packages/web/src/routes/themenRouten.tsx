@@ -6,7 +6,7 @@ import { Protected, RequireUsername } from './Geschuetzt';
 
 export function themenRouten() {
   const seite = (element: React.ReactNode) => (
-    <Protected permission="profil:bearbeiten">
+    <Protected permission="protokolle:lesen">
       <RequireUsername>{element}</RequireUsername>
     </Protected>
   );

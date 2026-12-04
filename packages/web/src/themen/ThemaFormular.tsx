@@ -1,22 +1,10 @@
-import {
-  Alert,
-  Button,
-  Group,
-  SegmentedControl,
-  Stack,
-  Text,
-  TextInput,
-  Textarea,
-} from '@mantine/core';
+import { Alert, Button, Group, Stack, TextInput, Textarea } from '@mantine/core';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  THEMA_ABSCHNITTE,
-  THEMA_ABSCHNITT_LABELS,
   THEMA_BESCHREIBUNG_MAX,
   THEMA_TITEL_MAX,
   themaEingabeSchema,
-  type ThemaAbschnitt,
   type ThemaDetailDto,
 } from '@c4/shared';
 import { fehlerText } from '../warenApi';
@@ -29,12 +17,11 @@ export function ThemaFormular({ thema }: Readonly<{ thema?: ThemaDetailDto }>) {
   const speichern = useThemaSpeichern(thema?.id);
   const [titel, setTitel] = useState(thema?.titel ?? '');
   const [beschreibung, setBeschreibung] = useState(thema?.beschreibung ?? '');
-  const [abschnitt, setAbschnitt] = useState<ThemaAbschnitt>(thema?.abschnitt ?? 'gegenwaertiges');
   const [fehler, setFehler] = useState<Record<string, string>>({});
   const [apiFehler, setApiFehler] = useState<string | null>(null);
 
   const absenden = async () => {
-    const ergebnis = themaEingabeSchema.safeParse({ titel, beschreibung, abschnitt });
+    const ergebnis = themaEingabeSchema.safeParse({ titel, beschreibung });
     const felder = zodFeldFehler(ergebnis);
     setFehler(felder);
     setApiFehler(null);
@@ -69,18 +56,6 @@ export function ThemaFormular({ thema }: Readonly<{ thema?: ThemaDetailDto }>) {
         maxRows={16}
         error={fehler.beschreibung}
       />
-      <Stack gap={4}>
-        <Text size="sm" fw={500}>
-          Abschnitt im Protokoll
-        </Text>
-        <SegmentedControl
-          fullWidth
-          size="md"
-          value={abschnitt}
-          onChange={(v) => setAbschnitt(v as ThemaAbschnitt)}
-          data={THEMA_ABSCHNITTE.map((a) => ({ value: a, label: THEMA_ABSCHNITT_LABELS[a] }))}
-        />
-      </Stack>
       {apiFehler && <Alert color="red">{apiFehler}</Alert>}
       <Group>
         <Button size="md" onClick={absenden} loading={speichern.isPending}>

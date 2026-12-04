@@ -21,9 +21,16 @@ import { type ThemaDaten, type ThemaKommentarDaten } from '../themen';
 import { type AuthEnv } from '../auth';
 import type { RoutenKontext } from './kontext';
 
-/** Themen (see docs/themen.md): every member with a profile sees, submits and comments; changing is for the submitter or `themen:verwalten`. */
+/** Themen (see docs/themen.md): every member with `protokolle:lesen` (and a profile to submit / comment) sees, submits and comments; changing is for the submitter or `themen:verwalten`. */
 export const themenRoutes = (ctx: RoutenKontext) => {
-  const { deps, auth, protokollMitglieder, eigenesProfilMussExistieren, gefunden } = ctx;
+  const {
+    deps,
+    auth,
+    protokolleLesen,
+    protokollMitglieder,
+    eigenesProfilMussExistieren,
+    gefunden,
+  } = ctx;
 
   type MitgliederNachSub = ReadonlyMap<string, ProtokollMitglied>;
 
@@ -92,7 +99,6 @@ export const themenRoutes = (ctx: RoutenKontext) => {
     id: t.id,
     titel: t.titel,
     beschreibung: t.beschreibung,
-    abschnitt: t.abschnitt,
     status: t.status,
     erstelltVon: alsMitglied(t.erstelltVon, mitglieder),
     erstelltAm: t.erstelltAm.toISOString(),
@@ -188,7 +194,7 @@ export const themenRoutes = (ctx: RoutenKontext) => {
   };
 
   return new Hono<AuthEnv>()
-    .get('/themen', auth, zValidator('query', themenAbfrageSchema), async (c) => {
+    .get('/themen', auth, protokolleLesen, zValidator('query', themenAbfrageSchema), async (c) => {
       const liste = await deps.themen.liste(c.req.valid('query').status);
       const [mitglieder, anzahlen, quellen] = await Promise.all([
         mitgliederNachSub(),
@@ -200,43 +206,48 @@ export const themenRoutes = (ctx: RoutenKontext) => {
       );
       return c.json(dtos);
     })
-    .post('/themen', auth, zValidator('json', themaEingabeSchema), async (c) => {
+    .post('/themen', auth, protokolleLesen, zValidator('json', themaEingabeSchema), async (c) => {
       const { sub } = c.get('user');
       await eigenesProfilMussExistieren(sub);
       const daten = c.req.valid('json');
       const id = await deps.themen.anlegen({
         titel: daten.titel,
         beschreibung: daten.beschreibung,
-        abschnitt: daten.abschnitt,
         erstelltVon: sub,
       });
       return c.json(await detailFuer(await themaLaden(id), sub, c.get('permissions')), 201);
     })
-    .get('/themen/:id', auth, async (c) => {
+    .get('/themen/:id', auth, protokolleLesen, async (c) => {
       const t = await themaLaden(c.req.param('id'));
       return c.json(await detailFuer(t, c.get('user').sub, c.get('permissions')));
     })
-    .put('/themen/:id', auth, zValidator('json', themaEingabeSchema), async (c) => {
-      const { sub } = c.get('user');
-      const t = await themaLaden(c.req.param('id'));
-      nurBerechtigte(t, sub, c.get('permissions'));
-      const daten = c.req.valid('json');
-      const ergebnis = await deps.themen.aendern(
-        t.id,
-        { titel: daten.titel, beschreibung: daten.beschreibung, abschnitt: daten.abschnitt },
-        sub,
-      );
-      if (ergebnis === 'nicht_gefunden') {
-        throw new HTTPException(404, { message: 'Thema nicht gefunden' });
-      }
-      if (ergebnis === 'geschlossen') {
-        throw new HTTPException(409, {
-          message: 'Ein geschlossenes Thema kannst du nicht bearbeiten. Öffne es zuerst wieder.',
-        });
-      }
-      return c.json(await detailFuer(await themaLaden(t.id), sub, c.get('permissions')));
-    })
-    .post('/themen/:id/schliessen', auth, async (c) => {
+    .put(
+      '/themen/:id',
+      auth,
+      protokolleLesen,
+      zValidator('json', themaEingabeSchema),
+      async (c) => {
+        const { sub } = c.get('user');
+        const t = await themaLaden(c.req.param('id'));
+        nurBerechtigte(t, sub, c.get('permissions'));
+        const daten = c.req.valid('json');
+        const ergebnis = await deps.themen.aendern(
+          t.id,
+          { titel: daten.titel, beschreibung: daten.beschreibung },
+          sub,
+        );
+        if (ergebnis === 'nicht_gefunden') {
+          throw new HTTPException(404, { message: 'Thema nicht gefunden' });
+        }
+        if (ergebnis === 'geschlossen') {
+          throw new HTTPException(409, {
+            message: 'Ein geschlossenes Thema kannst du nicht bearbeiten. Öffne es zuerst wieder.',
+          });
+        }
+        return c.json(await detailFuer(await themaLaden(t.id), sub, c.get('permissions')));
+      },
+    )
+    .post('/themen/:id/schliessen', auth, protokolleLesen, async (c) => {
       const { sub } = c.get('user');
       const t = await themaLaden(c.req.param('id'));
       nurBerechtigte(t, sub, c.get('permissions'));
@@ -249,7 +260,7 @@ export const themenRoutes = (ctx: RoutenKontext) => {
       }
       return c.json(await detailFuer(await themaLaden(t.id), sub, c.get('permissions')));
     })
-    .post('/themen/:id/oeffnen', auth, async (c) => {
+    .post('/themen/:id/oeffnen', auth, protokolleLesen, async (c) => {
       const { sub } = c.get('user');
       const t = await themaLaden(c.req.param('id'));
       nurBerechtigte(t, sub, c.get('permissions'));
@@ -259,7 +270,7 @@ export const themenRoutes = (ctx: RoutenKontext) => {
       gefunden(await deps.themen.oeffnen(t.id, sub), 'Thema nicht gefunden');
       return c.json(await detailFuer(await themaLaden(t.id), sub, c.get('permissions')));
     })
-    .delete('/themen/:id', auth, async (c) => {
+    .delete('/themen/:id', auth, protokolleLesen, async (c) => {
       const t = await themaLaden(c.req.param('id'));
       nurBerechtigte(t, c.get('user').sub, c.get('permissions'));
       if ((await verlaufLaden(t.id)).length > 0) {
@@ -274,6 +285,7 @@ export const themenRoutes = (ctx: RoutenKontext) => {
     .post(
       '/themen/:id/kommentare',
       auth,
+      protokolleLesen,
       zValidator('json', themaKommentarEingabeSchema),
       async (c) => {
         const { sub } = c.get('user');
@@ -290,6 +302,7 @@ export const themenRoutes = (ctx: RoutenKontext) => {
     .put(
       '/themen/:id/kommentare/:kid',
       auth,
+      protokolleLesen,
       zValidator('json', themaKommentarEingabeSchema),
       async (c) => {
         const { sub } = c.get('user');
@@ -307,7 +320,7 @@ export const themenRoutes = (ctx: RoutenKontext) => {
         return c.json(alsKommentarDto(neu, await mitgliederNachSub(), sub, c.get('permissions')));
       },
     )
-    .delete('/themen/:id/kommentare/:kid', auth, async (c) => {
+    .delete('/themen/:id/kommentare/:kid', auth, protokolleLesen, async (c) => {
       const { sub } = c.get('user');
       const k = await kommentarLaden(c.req.param('id'), c.req.param('kid'));
       if (k.verfasstVon !== sub && !darfVerwalten(c.get('permissions'))) {

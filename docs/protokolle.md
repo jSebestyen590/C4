@@ -17,7 +17,7 @@ Unterseiten (Teil dieses Features):
 
 Sitzungsprotokolle der Mitgliederversammlungen und Sitzungen: Ein Protokoll gehört zu genau einem Sitzungs-Event und besteht aus dem Kopf (Teilnahme, EMs, Gäste) und einem Dokument mit vier festen Abschnitten und Bausteinen. Rechte: `protokolle:lesen` (ansehen, drucken) und `protokolle:schreiben` (anlegen, bearbeiten, abschließen, löschen; Admins immer, sonst über einen Posten). Details zu Bausteinen, Abschluss-Aktionen und Ansicht/PDF stehen auf den Unterseiten in `docs/protokolle/`.
 
-Abschnitte: Invarianten, Seiten, Datenmodell, Dateien, Sitzungen, Kopf, Vorbelegung eines neuen Protokolls (mit Themen und Nachziehen), Aktionen beim Abschließen, Offizielles Protokoll, Speichern, Bearbeitungssperre, API
+Abschnitte: Invarianten, Seiten, Datenmodell, Dateien, Sitzungen, Kopf, Vorbelegung eines neuen Protokolls, Aktionen beim Abschließen, Offizielles Protokoll, Speichern, Bearbeitungssperre, API
 
 ## Invarianten
 
@@ -125,7 +125,7 @@ Der Kopf ist ein Formular über dem Dokument, nicht Teil des Editors (`kopf` als
 ## Vorbelegung eines neuen Protokolls
 
 `protokollVorschlag` (Shared, getestet) baut das Dokument aus dem **Kalender** und dem Protokoll der letzten **früheren** Sitzung;
-Der Kopf startet leer, Sonstiges bekommt nur offene Themen (siehe unten, sonst bleibt es leer). Die API (`protokollVorschlagFuer`) lädt dafür die Events ab
+Der Kopf startet leer, Sonstiges bleibt leer. Die API (`protokollVorschlagFuer`) lädt dafür die Events ab
 dem Tag der letzten Sitzung (ohne Vorgänger ab 92 Tage vor der neuen Sitzung) bis drei Jahre nach der neuen Sitzung, dazu die
 Events, auf die das alte Protokoll zeigt.
 
@@ -146,14 +146,7 @@ Events, auf die das alte Protokoll zeigt.
   Stichwahlen und Notizen leer, neue Id, `wiederholung` zeigt auf Datum und Titel der alten Sitzung. Nur das neue Ergebnis zählt. Ist die
   Wiederholung wieder nicht beschlussfähig, kommt sie in der nächsten Sitzung erneut. Die API ermittelt die Ids aus Teilnahme, EMs und
   Art des alten Protokolls (live im Entwurf, Schnappschuss wenn abgeschlossen) und gibt sie als `wiederholen` mit.
-- **Themen:** Die offenen [Themen](./themen.md) (API `protokollVorschlagFuer`, Eingabe `themen` als `ThemaKurz`) werden Bausteine
-  [„Eingereichtes Thema“](./protokolle/bausteine.md#eingereichtes-thema-bausteinsitzungsthema), älteste zuerst (`erstelltAm`): die mit
-  Abschnitt „Gegenwärtiges“ im **Gegenwärtigen** nach den Wiederholungen, die mit „Sonstiges“ in **Sonstiges**. Notizen leer, neue Ids.
-- **Themen nachziehen:** Im Entwurf, im Modus „Bearbeiten“ und nur mit `protokolle:schreiben` vergleicht die Seite
-  `GET /api/themen?status=offen` mit den `themaId`s im Dokument (`fehlendeThemen`). Fehlen welche, steht über dem Editor ein `Alert`
-  „n offene Themen fehlen im Protokoll“ mit dem Button „Themen übernehmen“ (`protokoll/ThemenNachziehen.tsx`) → Modal mit Checkboxen (alle
-  vorgewählt); die gewählten fügt `themenEinfuegen` (Shared, getestet) am Ende ihres Abschnitts ein (vor dem leeren Schlussabsatz). Es
-  wird nie automatisch eingefügt.
+- **Themen:** Neue Protokolle bekommen keine Themen-Bausteine; offene [Themen](./themen.md#zusammenspiel-mit-protokollen) fügt man im Editor über „Offene Themen“ unter der Gliederung ein.
 - **Der Kalender gewinnt:** Name, Datum, Uhrzeiten, Kategorie, Verantwortliche:r und Dienste (`schichtenAusEvent`, Umkehrung der
   Vorlage-Umrechnung `ausVorlage`) kommen aus dem Kalender, die Notizen aus dem alten Protokoll. Alle Bausteine bekommen neue Ids.
 

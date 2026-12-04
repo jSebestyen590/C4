@@ -1,7 +1,6 @@
-import { Anchor, Button, Group, Paper, Stack, Text, Textarea } from '@mantine/core';
+import { Button, Group, Paper, Stack, Text, Textarea } from '@mantine/core';
 import { IconPencil, IconTrash } from '@tabler/icons-react';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import {
   THEMA_KOMMENTAR_MAX,
   themaKommentarEingabeSchema,
@@ -10,7 +9,7 @@ import {
 } from '@c4/shared';
 import { AktionsMenue } from '../AktionsMenue';
 import { BestaetigenDialog } from '../BestaetigenDialog';
-import { mitgliedLink, mitgliedName } from '../mitglied';
+import { mitgliedName } from '../mitglied';
 import { StatusName } from '../StatusAnzeige';
 import { fehlerText } from '../warenApi';
 import { useThemaKommentarAktionen } from './themenDaten';
@@ -94,9 +93,7 @@ function Kommentar({
       <Group justify="space-between" align="flex-start" wrap="nowrap" gap="xs">
         <Stack gap={2} style={{ flex: 1, minWidth: 0 }}>
           <Text size="sm">
-            <Anchor component={Link} to={mitgliedLink(k.verfasstVon)} underline="never">
-              <StatusName status={k.verfasstVon.status}>{mitgliedName(k.verfasstVon)}</StatusName>
-            </Anchor>
+            <StatusName status={k.verfasstVon.status}>{mitgliedName(k.verfasstVon)}</StatusName>
             <Text span c="dimmed">
               {' '}
               · {zeitpunktAnzeigen(k.erstelltAm)}

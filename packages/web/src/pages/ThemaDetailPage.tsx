@@ -4,12 +4,7 @@ import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { zeitpunktAnzeigen } from '@c4/shared';
 import { BestaetigenDialog } from '../BestaetigenDialog';
-import {
-  AbschnittBadge,
-  GeschlossenText,
-  MitgliedLink,
-  ThemaStatusBadge,
-} from '../themen/ThemaAnzeige';
+import { GeschlossenText, MitgliedName, ThemaStatusBadge } from '../themen/ThemaAnzeige';
 import { ThemaKommentare } from '../themen/KommentarListe';
 import { ThemaVerlauf } from '../themen/ThemaVerlauf';
 import { useThema, useThemaAktion } from '../themen/themenDaten';
@@ -46,10 +41,9 @@ export function ThemaDetailPage() {
         </Title>
         <Group gap="xs">
           <ThemaStatusBadge status={t.status} />
-          <AbschnittBadge abschnitt={t.abschnitt} />
         </Group>
         <Text size="sm" component="div">
-          Eingereicht von <MitgliedLink m={t.erstelltVon} /> am {zeitpunktAnzeigen(t.erstelltAm)}
+          Eingereicht von <MitgliedName m={t.erstelltVon} /> am {zeitpunktAnzeigen(t.erstelltAm)}
         </Text>
         <GeschlossenText thema={t} mitMitglied link />
         {t.beschreibung && (

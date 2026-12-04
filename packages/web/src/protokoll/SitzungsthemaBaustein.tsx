@@ -1,9 +1,8 @@
-import { Anchor, Badge, Button, Checkbox, Group, Stack, Text } from '@mantine/core';
+import { Badge, Button, Checkbox, Group, Stack, Text } from '@mantine/core';
 import { IconHistory, IconMessage } from '@tabler/icons-react';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import type { BausteinSitzungsthemaDaten, ThemaListeDto } from '@c4/shared';
-import { mitgliedLink, mitgliedName } from '../mitglied';
+import { mitgliedName } from '../mitglied';
 import { useMitgliederListe } from '../organisator';
 import { StatusName } from '../StatusAnzeige';
 import { useThemenAlle } from '../themen/themenDaten';
@@ -17,6 +16,12 @@ export function useSitzungsthema(themaId: string): ThemaListeDto | null | undefi
   return alle === undefined ? undefined : (alle.find((t) => t.id === themaId) ?? null);
 }
 
+/** Both buttons stay in one row even in a narrow card: the label wraps instead of being cut off. */
+const KNOPF_STILE = {
+  label: { whiteSpace: 'normal', textAlign: 'center', lineHeight: 1.2 },
+  section: { marginInlineEnd: 6 },
+} as const;
+
 /** Buttons "Kommentare (n)" / "Frühere Notizen" that open the Themen drawer (not part of the PDF). */
 export function ThemaKnoepfe({
   themaId,
@@ -28,20 +33,34 @@ export function ThemaKnoepfe({
   // Deleted Themen have nothing to show.
   if (thema === null) return null;
   return (
-    <Group gap="xs" className="protokoll-nicht-drucken" data-druck="aus">
+    <Group gap="xs" wrap="nowrap" className="protokoll-nicht-drucken" data-druck="aus">
       <Button
         variant="light"
         size="md"
-        leftSection={<IconMessage size={18} />}
+        flex="1 1 0"
+        miw={0}
+        px="xs"
+        py={6}
+        h="auto"
+        mih={42}
+        leftSection={<IconMessage size={16} />}
         onClick={() => setTab('kommentare')}
+        styles={KNOPF_STILE}
       >
         {thema ? `Kommentare (${thema.kommentarAnzahl})` : 'Kommentare'}
       </Button>
       <Button
         variant="light"
         size="md"
-        leftSection={<IconHistory size={18} />}
+        flex="1 1 0"
+        miw={0}
+        px="xs"
+        py={6}
+        h="auto"
+        mih={42}
+        leftSection={<IconHistory size={16} />}
         onClick={() => setTab('notizen')}
+        styles={KNOPF_STILE}
       >
         Frühere Notizen
       </Button>
@@ -74,11 +93,7 @@ function Einreicher({
   const liste = useMitgliederListe().data;
   const m = thema?.erstelltVon ?? liste?.find((x) => x.sub === sub);
   if (!m) return null;
-  return (
-    <Anchor component={Link} to={mitgliedLink(m)} underline="never">
-      <StatusName status={m.status}>{mitgliedName(m)}</StatusName>
-    </Anchor>
-  );
+  return <StatusName status={m.status}>{mitgliedName(m)}</StatusName>;
 }
 
 /**

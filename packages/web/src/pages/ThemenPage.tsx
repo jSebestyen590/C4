@@ -13,7 +13,7 @@ import { IconMessage, IconPlus } from '@tabler/icons-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { datumBerlin, datumAnzeigen, type ThemaListeDto, type ThemaStatus } from '@c4/shared';
 import { KartenOderTabelle, KlickKarte } from '../KartenOderTabelle';
-import { AbschnittBadge, GeschlossenText, MitgliedLink } from '../themen/ThemaAnzeige';
+import { GeschlossenText, MitgliedName } from '../themen/ThemaAnzeige';
 import { useThemenListe } from '../themen/themenDaten';
 
 const pfad = (t: ThemaListeDto) => `/themen/${encodeURIComponent(t.id)}`;
@@ -79,13 +79,12 @@ export function ThemenPage() {
                 <Kommentare anzahl={t.kommentarAnzahl} />
               </Group>
               <Group gap="xs">
-                <AbschnittBadge abschnitt={t.abschnitt} />
                 <Text size="sm" c="dimmed">
                   {datum(t)}
                 </Text>
               </Group>
               <Text size="sm" component="div">
-                von <MitgliedLink m={t.erstelltVon} />
+                von <MitgliedName m={t.erstelltVon} />
               </Text>
               <GeschlossenText thema={t} />
             </Stack>
@@ -94,7 +93,6 @@ export function ThemenPage() {
         kopf={
           <Table.Tr>
             <Table.Th>Titel</Table.Th>
-            <Table.Th>Abschnitt</Table.Th>
             <Table.Th>Eingereicht von</Table.Th>
             <Table.Th>Datum</Table.Th>
             <Table.Th>Kommentare</Table.Th>
@@ -111,10 +109,7 @@ export function ThemenPage() {
               {t.titel}
             </Table.Td>
             <Table.Td>
-              <AbschnittBadge abschnitt={t.abschnitt} />
-            </Table.Td>
-            <Table.Td onClick={(e) => e.stopPropagation()}>
-              <MitgliedLink m={t.erstelltVon} />
+              <MitgliedName m={t.erstelltVon} />
             </Table.Td>
             <Table.Td>{datum(t)}</Table.Td>
             <Table.Td>{t.kommentarAnzahl}</Table.Td>

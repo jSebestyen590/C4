@@ -103,16 +103,22 @@ Dialoge und Hinweise, Sortieren, Entwürfe und Netz, Was es (noch) nicht gibt
 - `ZurueckLink` (`ZurueckLink.tsx`): Zurück-Link am Seitenanfang; Rücksprung-Ziele über `ruecksprung.ts`.
 - `AktionsMenue` (`AktionsMenue.tsx`): „…“-Menü; Einträge vom Typ `Aktion` (`text`, `icon`, `onClick`, `color`,
   `disabled`, `sichtbar`, `primaer`, `trenner`), rendert nichts ohne Einträge.
-- `KommentarListe` (`themen/KommentarListe.tsx`): Kommentare unter einem Eintrag: Liste (Verfasser:in als `StatusName`, Zeit,
+- `KommentarListe` (`themen/KommentarListe.tsx`): Kommentare unter einem Eintrag: Liste (Verfasser:in als `StatusName` ohne Link, Zeit,
   „bearbeitet“), Eingabe unten (`Textarea` + „Kommentieren“), eigene bearbeiten, eigene bzw. mit Recht löschen über `AktionsMenue`.
   Props `kommentare` (`ThemaKommentarDto[]`), `onKommentieren`, `onAendern`, `onLoeschen` (async, Fehler erscheinen am Feld bzw.
   im Bestätigen-Dialog). `ThemaKommentare` (`themaId`, `kommentare`) hängt sie an die Themen-API. Dazu `ThemaVerlauf`
   (`themen/ThemaVerlauf.tsx`, Props `verlauf`, `ohneProtokollId`): Notizen der Protokolle zu einem Thema, gerendert mit
   `ProtokollNotizenAnsicht` (`protokoll/ProtokollDokumentAnsicht.tsx`, Props `knoten`: Freitext eines Bausteins außerhalb eines Protokolls).
-- `ThemenDrawer` (`protokoll/ThemenDrawer.tsx`, Props `themaId`, `titel`, `tab`, `protokollId`, `onClose`): `Drawer` von rechts
-  (`min(52rem, 100%)`) mit den Tabs „Kommentare“ (`ThemaKommentare`) und „Frühere Notizen“ (`ThemaVerlauf`); geöffnet über `ThemaKnoepfe`
-  (`protokoll/SitzungsthemaBaustein.tsx`) in Editor und Dokumentansicht. `ThemenNachziehen` (`protokoll/ThemenNachziehen.tsx`): blauer
-  `Alert` über dem Editor mit Button und Modal mit vorgewählten Checkboxen, wenn dem Entwurf offene Themen fehlen. Siehe [themen.md](./themen.md).
+- `ThemenDrawer` (`protokoll/ThemenDrawer.tsx`, Props `themaId`, `titel`, `tab`, `protokollId`, `onEinfuegen?`, `onClose`): `Drawer` von rechts
+  (`min(52rem, 100%)`) mit den Tabs „Beschreibung“ (Einreicher:in ohne Link, Datum), „Kommentare“ (`ThemaKommentare`) und „Frühere Notizen“
+  (`ThemaVerlauf`); mit `onEinfuegen` zusätzlich der Button „An aktueller Position einfügen“. Geöffnet über `ThemaKnoepfe`
+  (`protokoll/SitzungsthemaBaustein.tsx`, beide Buttons stehen auch auf dem Handy in einer Zeile) und über `OffeneThemen`
+  (`protokoll/OffeneThemen.tsx`: Liste offener Themen unter der Gliederung mit „Einfügen“ bzw. Badge „Im Protokoll“). `MitgliedName`
+  (`themen/ThemaAnzeige.tsx`): Name als `StatusName` ohne Link (Einreicher:in, Schließer:in). Siehe [themen.md](./themen.md).
+- Ausklappbarer Navigationseintrag (`NavGruppe` in `AppLayout.tsx`, Logik `navigation.ts`: `navSichtbar`, `pfadAktiv`, `kindAktiv`): Eintrag mit
+  `kinder` (z. B. „Sitzungen“ > Protokolle, Themen). Klick auf den Namen navigiert zum ersten sichtbaren Kind und klappt auf, der Pfeil klappt
+  nur auf/zu (42px Touch-Ziel); offen, solange ein Kind die aktuelle Seite ist; Gruppe aktiv, wenn ein Kind aktiv ist; ohne sichtbare Kinder
+  verschwindet sie.
 - `PullToRefresh` (nur in `AppLayout`), `WischZumGelesen` (Wischgeste „gelesen“).
 
 ## Dialoge und Hinweise

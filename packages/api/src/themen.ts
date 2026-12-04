@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
-import type { ThemaAbschnitt, ThemaKurz, ThemaStatus } from '@c4/shared';
+import type { ThemaStatus } from '@c4/shared';
 import type { Db } from './db/client';
 import { themaKommentare, themen, type ThemaKommentarRow, type ThemaRow } from './db/schema';
 
@@ -9,27 +9,15 @@ import { themaKommentare, themen, type ThemaKommentarRow, type ThemaRow } from '
 export type ThemaDaten = ThemaRow;
 export type ThemaKommentarDaten = ThemaKommentarRow;
 
-/** A Thema as the pre-filling of a protocol needs it. */
-export const alsThemaKurz = (t: ThemaDaten): ThemaKurz => ({
-  id: t.id,
-  titel: t.titel,
-  beschreibung: t.beschreibung,
-  erstelltVon: t.erstelltVon,
-  abschnitt: t.abschnitt,
-  erstelltAm: t.erstelltAm.toISOString(),
-});
-
 export interface ThemaAnlegen {
   titel: string;
   beschreibung: string;
-  abschnitt: ThemaAbschnitt;
   erstelltVon: string;
 }
 
 export interface ThemaAenderung {
   titel: string;
   beschreibung: string;
-  abschnitt: ThemaAbschnitt;
 }
 
 export type ThemaAendernErgebnis = 'ok' | 'nicht_gefunden' | 'geschlossen';
@@ -92,7 +80,6 @@ export function createThemenStore(db: Db): ThemenStore {
         id,
         titel: daten.titel,
         beschreibung: daten.beschreibung,
-        abschnitt: daten.abschnitt,
         erstelltVon: daten.erstelltVon,
       });
       return id;

@@ -49,11 +49,11 @@ Ein von Mitgliedern eingereichtes Thema ([themen.md](../themen.md)) als Baustein
   stehen oben in der Karte und sind im Protokoll nicht editierbar; geändert wird am Thema.
 - Notizen: normaler Freitext wie beim Thema; er nimmt dieselben Bausteine auf (Abstimmung, Meinungsbild, Wahl, Auswahl, Todo, Erscheint/Geht,
   verschachteltes Thema; `kannBausteineEnthalten`).
-- Nur auf oberster Ebene eines Abschnitts (nicht verschachtelt), je `themaId` höchstens einmal pro Dokument
-  (`protokollDokumentPruefen`: „Ein Thema steht mehrfach im Protokoll.“).
-- **Kein Slash-Befehl und kein Eintrag im Button „Baustein“**: eingefügt wird nur über die Vorbelegung und „Themen übernehmen“
-  ([protokolle.md](../protokolle.md#vorbelegung-eines-neuen-protokolls)). Löschen aus dem Entwurf ist erlaubt (das Thema bleibt offen und
-  taucht im Nachzieh-Hinweis wieder auf). Der Vorschlag fürs nächste Protokoll übernimmt den Baustein nicht (die Vorbelegung holt offene Themen frisch).
+- Steht überall, wo ein Thema stehen darf (auch verschachtelt), nur nicht direkt in einem anderen eingereichten Thema; je `themaId`
+  höchstens einmal pro Dokument (`protokollDokumentPruefen`: „Ein Thema steht mehrfach im Protokoll.“).
+- **Kein Slash-Befehl und kein Eintrag im Button „Baustein“**: eingefügt wird nur über „Offene Themen“ unter der Gliederung, an der
+  aktuellen Cursor-Position ([themen.md](../themen.md)). Neue Protokolle enthalten keine eingereichten Themen. Löschen aus dem Entwurf ist
+  erlaubt (das Thema bleibt offen und steht wieder unter „Offene Themen“). Der Vorschlag fürs nächste Protokoll übernimmt den Baustein nicht.
 - **Schnappschuss aktualisieren:** Beim Öffnen eines Entwurfs setzt der Editor einmal Titel, Beschreibung und Einreicher:in aus den aktuellen
   Themen (`sitzungsthemaDatenAktualisiert`, normale Transaktion, Autosave speichert sie, kein Undo-Schritt). Im abgeschlossenen
   Protokoll bleibt der Schnappschuss.

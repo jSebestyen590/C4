@@ -1,1 +1,2 @@
-DROP TABLE IF EXISTS themen
+-- 0302 is a no-op (see 0308).
+SELECT 1

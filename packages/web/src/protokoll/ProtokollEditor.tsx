@@ -6,6 +6,7 @@ import Blockquote from '@tiptap/extension-blockquote';
 import { auswahlNachAenderung, type ExternArt } from './slashLogik';
 import Link from '@tiptap/extension-link';
 import Placeholder from '@tiptap/extension-placeholder';
+import { notifications } from '@mantine/notifications';
 import { useEditor, useEditorState, type Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
@@ -15,9 +16,7 @@ import {
   type ProtokollArt,
   type ProtokollDokument,
   type ProtokollMitgliedDto,
-  type ThemaKurz,
   type ThemaListeDto,
-  themenEinfuegen,
 } from '@c4/shared';
 import './protokoll.css';
 import { BAUSTEIN_KNOTEN } from './BausteinKnoten';
@@ -30,9 +29,15 @@ import {
   type AnwesenheitPerson,
 } from './anwesenheit';
 import { BausteinMenue } from './BausteinMenue';
-import { Gliederung } from './GliederungBaum';
+import { Gliederung, zuBausteinIdScrollen } from './GliederungBaum';
+import { OffeneThemen } from './OffeneThemen';
 import { aktiveStelleId } from './gliederung';
-import { dokumentNormalisieren, sitzungsthemaDatenAktualisiert } from './bausteinLogik';
+import {
+  dokumentNormalisieren,
+  sitzungsthemaDatenAktualisiert,
+  sitzungsthemaIds,
+} from './bausteinLogik';
+import { sitzungsthemaEinfuegen } from './einfuegen';
 import { useSlashDaten } from './daten';
 import { mitgliedName } from '../mitglied';
 import { ProtokollKontext } from './kontext';
@@ -106,7 +111,6 @@ export function ProtokollEditor({
   aktiveStelleRef,
   protokollId,
   themen,
-  themenEinfuegenRef,
 }: Readonly<{
   inhalt: ProtokollDokument;
   editierbar: boolean;
@@ -137,8 +141,6 @@ export function ProtokollEditor({
   protokollId?: string;
   /** All current Themen (open and closed); once loaded, the snapshots of the "Eingereichtes Thema" blocks are refreshed. */
   themen?: readonly ThemaListeDto[];
-  /** Filled with a function that adds "Eingereichtes Thema" blocks for the given Themen (see `themenEinfuegen`). */
-  themenEinfuegenRef?: MutableRefObject<((themen: readonly ThemaKurz[]) => void) | null>;
 }>) {
   const bilderRef = useRef(bilder);
   useEffect(() => {
@@ -232,6 +234,7 @@ export function ProtokollEditor({
     taste: steuerung.taste,
   }));
 
+  const hatFokus = useRef(false);
   const editor = useEditor({
     extensions: [
       ProtokollDokumentKnoten,
@@ -277,6 +280,10 @@ export function ProtokollEditor({
     ],
     content: dokumentNormalisieren(inhalt, editierbar),
     editable: editierbar,
+    // Without focus so far the selection is just the document start, not a place the user chose.
+    onFocus: () => {
+      hatFokus.current = true;
+    },
     onUpdate: ({ editor: e }) => {
       const json = e.getJSON() as ProtokollDokument;
       onChangeRef.current?.(json);
@@ -314,19 +321,6 @@ export function ProtokollEditor({
     if (tr.docChanged) editor.view.dispatch(tr.setMeta('addToHistory', false));
   }, [editor, editierbar, themen]);
 
-  useEffect(() => {
-    if (!themenEinfuegenRef || !editor) return;
-    themenEinfuegenRef.current = (gewaehlt) => {
-      const aktuell = editor.getJSON() as ProtokollDokument;
-      const neu = themenEinfuegen(aktuell, gewaehlt);
-      if (neu === aktuell) return;
-      editor.commands.setContent(dokumentNormalisieren(neu, true), { emitUpdate: true });
-    };
-    return () => {
-      themenEinfuegenRef.current = null;
-    };
-  }, [themenEinfuegenRef, editor]);
-
   // The outline sits beside the editor from `lg` (the app's own sidebar takes the left from `md`),
   // below that it slides in from the right.
   const theme = useMantineTheme();
@@ -339,6 +333,50 @@ export function ProtokollEditor({
       return m ? mitgliedName(m) : undefined;
     },
     [teilnahme, ems],
+  );
+
+  // "Offene Themen": which Themen have a block already, and inserting one at the cursor.
+  const imProtokoll = useMemo(() => sitzungsthemaIds(dokument), [dokument]);
+  const themaEinfuegen = (t: ThemaListeDto) => {
+    if (!editor) return;
+    const gemerkt = hatFokus.current ? editor.state.selection.head : null;
+    schliessen(); // the outline drawer on phones
+    // After the drawers are gone: their focus handling must not take the cursor from the new block.
+    setTimeout(() => {
+      if (editor.isDestroyed) return;
+      const kurz = {
+        id: t.id,
+        titel: t.titel,
+        beschreibung: t.beschreibung,
+        erstelltVon: t.erstelltVon.sub,
+        erstelltAm: t.erstelltAm,
+      };
+      if (!sitzungsthemaEinfuegen(editor, kurz, gemerkt)) {
+        notifications.show({ color: 'yellow', message: 'Das Thema steht schon im Protokoll.' });
+      }
+    }, 100);
+  };
+  const offeneThemen = (
+    <OffeneThemen
+      protokollId={protokollId}
+      imProtokoll={imProtokoll}
+      onEinfuegen={themaEinfuegen}
+      onSpringen={(themaId) => {
+        let id: string | null = null;
+        editor?.state.doc.descendants((n) => {
+          if (id) return false;
+          if (n.type.name === 'bausteinSitzungsthema' && n.attrs.daten?.themaId === themaId) {
+            id = n.attrs.id as string;
+            return false;
+          }
+          return true;
+        });
+        if (id) {
+          schliessen();
+          zuBausteinIdScrollen(id);
+        }
+      }}
+    />
   );
 
   const kontext = useMemo(
@@ -466,6 +504,7 @@ export function ProtokollEditor({
             }}
           >
             <Gliederung editor={editor} personName={personName} kategorien={kategorien} />
+            {offeneThemen}
           </Box>
         )}
       </div>
@@ -476,6 +515,8 @@ export function ProtokollEditor({
           position="right"
           size="min(24rem, 100%)"
           title="Gliederung"
+          // The cursor goes into an inserted Thema block: the focus must not jump back to the toolbar.
+          returnFocus={false}
         >
           <Gliederung
             editor={editor}
@@ -483,6 +524,7 @@ export function ProtokollEditor({
             kategorien={kategorien}
             onGewaehlt={schliessen}
           />
+          {offeneThemen}
         </Drawer>
       )}
       {editierbar && <SlashPopup zustand={slash} auswahl={auswahl} onZeiger={setAuswahl} />}

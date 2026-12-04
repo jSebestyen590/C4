@@ -1,7 +1,5 @@
-import { Anchor, Badge, Text } from '@mantine/core';
-import { Link } from 'react-router-dom';
+import { Badge, Text } from '@mantine/core';
 import {
-  THEMA_ABSCHNITT_LABELS,
   THEMA_STATUS_LABELS,
   datumAnzeigen,
   zeitpunktAnzeigen,
@@ -9,22 +7,13 @@ import {
   type ThemaMitglied,
 } from '@c4/shared';
 import { useAuth } from '../auth';
-import { mitgliedLink, mitgliedName } from '../mitglied';
+import { mitgliedName } from '../mitglied';
 import { NeuerTabLink } from '../NeuerTabLink';
 import { StatusName } from '../StatusAnzeige';
 
-export const MitgliedLink = ({ m }: Readonly<{ m: ThemaMitglied }>) => (
-  <Anchor component={Link} to={mitgliedLink(m)} underline="never">
-    <StatusName status={m.status}>{mitgliedName(m)}</StatusName>
-  </Anchor>
-);
-
-export const AbschnittBadge = ({
-  abschnitt,
-}: Readonly<{ abschnitt: ThemaListeDto['abschnitt'] }>) => (
-  <Badge variant="light" color="gray">
-    {THEMA_ABSCHNITT_LABELS[abschnitt]}
-  </Badge>
+/** Name of a member, bold in the status color, deliberately without a link (submitter / closer of a Thema). */
+export const MitgliedName = ({ m }: Readonly<{ m: ThemaMitglied }>) => (
+  <StatusName status={m.status}>{mitgliedName(m)}</StatusName>
 );
 
 export const ThemaStatusBadge = ({ status }: Readonly<{ status: ThemaListeDto['status'] }>) => (
@@ -58,7 +47,7 @@ export function GeschlossenText({
       {mitMitglied && thema.geschlossenVon && (
         <>
           {' von '}
-          <MitgliedLink m={thema.geschlossenVon} />
+          <MitgliedName m={thema.geschlossenVon} />
           {thema.geschlossenAm && ` am ${zeitpunktAnzeigen(thema.geschlossenAm)}`}
         </>
       )}

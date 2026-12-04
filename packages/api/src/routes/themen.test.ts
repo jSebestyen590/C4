@@ -17,7 +17,6 @@ describe('themen', () => {
   const eingabe = {
     titel: ' Hausordnung ',
     beschreibung: 'Zeile 1\nZeile 2',
-    abschnitt: 'sonstiges',
   };
 
   /** App with profiles for a (admin), r, v, m2 (usernames `user-<sub>`); `m2` is a Mitglied. */
@@ -95,7 +94,6 @@ describe('themen', () => {
     expect(thema).toMatchObject({
       titel: 'Hausordnung',
       beschreibung: 'Zeile 1\nZeile 2',
-      abschnitt: 'sonstiges',
       status: 'offen',
       kommentarAnzahl: 0,
       geschlossenVon: null,
@@ -119,11 +117,8 @@ describe('themen', () => {
     expect(leer.res.status).toBe(400);
     expect(JSON.stringify(await leer.res.clone().json())).toContain('Bitte gib einen Titel an.');
     expect((await t.anlegen('member-token', { titel: 'x'.repeat(201) })).res.status).toBe(400);
-    expect(
-      (await t.anlegen('member-token', { titel: 'a', abschnitt: 'vergangenes' })).res.status,
-    ).toBe(400);
     const { thema } = await t.anlegen('member-token', { titel: 'Nur Titel' });
-    expect(thema).toMatchObject({ beschreibung: '', abschnitt: 'gegenwaertiges' });
+    expect(thema).toMatchObject({ beschreibung: '' });
   });
 
   it('lists by status with comment counts, oldest first', async () => {
@@ -150,11 +145,11 @@ describe('themen', () => {
   it('edits for the submitter and themen:verwalten only, and only while open', async () => {
     const t = await setup();
     const { thema } = await t.anlegen();
-    const neu = { titel: 'Neu', beschreibung: '', abschnitt: 'gegenwaertiges' };
+    const neu = { titel: 'Neu', beschreibung: '' };
     expect((await t.anfrage('reader-token', 'PUT', `/${thema.id}`, neu)).status).toBe(403);
     const vomPosten = await t.anfrage('vorstand-token', 'PUT', `/${thema.id}`, neu);
     expect(vomPosten.status).toBe(200);
-    expect(await vomPosten.json()).toMatchObject({ titel: 'Neu', abschnitt: 'gegenwaertiges' });
+    expect(await vomPosten.json()).toMatchObject({ titel: 'Neu' });
     expect(
       (await t.anfrage('member-token', 'PUT', `/${thema.id}`, { ...neu, titel: 'Eigen' })).status,
     ).toBe(200);

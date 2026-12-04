@@ -1000,8 +1000,6 @@ export const themen = pgTable('themen', {
   id: text('id').primaryKey(),
   titel: text('titel').notNull(),
   beschreibung: text('beschreibung').notNull().default(''),
-  /** `gegenwaertiges` or `sonstiges` (CHECK). */
-  abschnitt: text('abschnitt').$type<'gegenwaertiges' | 'sonstiges'>().notNull(),
   /** `offen` or `geschlossen` (CHECK). */
   status: text('status').$type<'offen' | 'geschlossen'>().notNull().default('offen'),
   geschlossenVon: text('geschlossen_von'),
