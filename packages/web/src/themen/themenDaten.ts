@@ -83,7 +83,11 @@ export function useThemaAktion(id: string) {
     }),
     loeschen: async () => {
       await pruefen(await api.themen[':id'].$delete({ param: { id } }));
-      await nachher();
+      // Refresh everything but the deleted Thema's detail, which would refetch into a 404 while the page is still open.
+      await qc.invalidateQueries({
+        queryKey: themenKeys.alle,
+        predicate: (q) => q.queryKey[1] !== 'detail' || q.queryKey[2] !== id,
+      });
     },
   };
 }

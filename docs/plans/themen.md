@@ -175,11 +175,139 @@ size="min(52rem, 100%)"`), Titel = Thementitel, Tabs „Kommentare“ (`Kommenta
 
 ## Prüfabläufe
 
-(werden von den `browser-check`-Läufen befüllt; erwartete Flows, alle ändern Daten → `Spec: ja`)
+### Thema einreichen, bearbeiten, kommentieren, schließen, öffnen, löschen
 
-- Thema einreichen, bearbeiten, kommentieren, Kommentar bearbeiten/löschen (Handy).
-- Thema außerhalb schließen und wieder öffnen; löschen.
-- Neues Protokoll anlegen → offene Themen in Gegenwärtiges/Sonstiges; danach eingereichtes Thema über „Themen übernehmen“.
-- Im Protokoll Kommentare-Drawer öffnen und kommentieren; Thema abhaken, Protokoll abschließen → Thema geschlossen,
-  Verlauf am Thema zeigt Notizen und „hier abgeschlossen“.
-- Thema ohne Haken → im nächsten Protokoll „Frühere Notizen“ sichtbar.
+Route: /themen · Breite: Telefon · Spec: ja (ändert Daten)
+Vorbedingung: eingeloggt als Testuser2 (Admin); keine weitere Datenvorbereitung nötig
+
+1. Navigiere zu `/themen` (alternativ Burger-Menü, Link "Themen"); Tab "Offen" ist aktiv
+2. Klick Button "Thema einreichen" (Route `/themen/neu`)
+3. Feld "Titel" = "E2E Thema Flow 1"
+4. Feld "Beschreibung" = "Zeile eins" Zeilenumbruch "Zeile zwei"
+5. Abschnitt "Im Protokoll": Klick "Sonstiges" (Radio)
+6. Klick Button "Thema einreichen"
+   Erwartet: Weiterleitung auf `/themen/<id>`; Überschrift "E2E Thema Flow 1"; Badges "Offen" und "Sonstiges"; Text
+   "Eingereicht von Testuser2 am …" (Link auf das Mitglied, fett); Beschreibung mit zwei Zeilen; Buttons "Bearbeiten",
+   "Schließen", "Löschen"; "Noch in keinem Protokoll besprochen."; "Noch keine Kommentare."
+7. Klick Button "Bearbeiten" (Route `/themen/<id>/bearbeiten`, Felder vorbelegt)
+8. Feld "Titel" = "E2E Thema Flow 1 geändert"
+9. Klick "Gegenwärtiges" (Radio)
+10. Klick Button "Speichern"
+    Erwartet: zurück auf `/themen/<id>`; Überschrift "E2E Thema Flow 1 geändert"; Badge "Gegenwärtiges"
+11. Feld "Kommentar schreiben" = "E2E Kommentar"
+12. Klick Button "Kommentieren"
+    Erwartet: Kommentar erscheint mit "Testuser2 · <Datum> <Uhrzeit>" und Text "E2E Kommentar"; Eingabefeld leer
+13. Klick Button "Aktionen für den Kommentar", dann Menüeintrag "Bearbeiten"
+14. Textfeld im Kommentar = "E2E Kommentar neu"; Klick Button "Speichern"
+    Erwartet: Kommentar zeigt "E2E Kommentar neu" und den Zusatz "bearbeitet"
+15. Klick Button "Aktionen für den Kommentar", Menüeintrag "Löschen"; im Dialog "Kommentar löschen" Klick Button "Löschen"
+    Erwartet: "Noch keine Kommentare."
+16. Klick Button "Schließen"
+    Erwartet: Badge "Geschlossen"; Text "außerhalb eines Protokolls geschlossen von Testuser2 am …"; Button "Wieder öffnen"
+    statt "Schließen"; "Bearbeiten" nicht sichtbar
+17. Navigiere zu `/themen`, Klick Tab "Geschlossen"
+    Erwartet: Karte "E2E Thema Flow 1 geändert" (Badge "Gegenwärtiges", "von Testuser2", "außerhalb eines Protokolls
+    geschlossen"); die ganze Karte ist ein Link auf `/themen/<id>`
+18. Klick auf die Karte, dann Klick Button "Wieder öffnen"
+    Erwartet: Badge "Offen"; Buttons "Bearbeiten", "Schließen", "Löschen" wieder da
+19. Klick Button "Löschen"; im Dialog "Thema löschen" (Text enthält „E2E Thema Flow 1 geändert“ … endgültig gelöscht) Klick
+    Button "Löschen"
+    Erwartet: Weiterleitung auf `/themen`; Tab "Offen" zeigt "E2E Thema Flow 1 geändert" nicht mehr; keine
+    Konsolenfehler
+
+### a: Vorbelegung, Nachziehen und Drawer-Kommentar
+
+Route: /themen/neu, /protokolle/neu · Breite: Desktop (Drawer zusätzlich Telefon) · Spec: ja (ändert Daten)
+Vorbedingung: Keine anderen offenen Themen. Eine bereits begonnene Sitzung (Abschließen ist erst ab Sitzungsbeginn
+möglich, daher eine heutige Sitzung nehmen), ohne bestehendes Protokoll.
+
+1. Auf /themen/neu: Feld „Titel“ = „E2E Thema Gegenwärtig“, Feld „Beschreibung“ = „E2E Beschreibung eins“, Abschnitt
+   „Gegenwärtiges“ (Standard), Klick Button „Thema einreichen“
+2. Auf /themen/neu: Feld „Titel“ = „E2E Thema Sonstig“, Abschnitt „Sonstiges“, Klick Button „Thema einreichen“
+3. Auf /protokolle: Klick „Neues Protokoll“, Sitzung wählen (Radio), Klick Button „Protokoll anlegen“
+4. Im Tab „Bearbeiten“: Karten „Eingereichtes Thema“ mit „E2E Thema Gegenwärtig“ (unter Gegenwärtiges) und „E2E Thema
+   Sonstig“ (unter Sonstiges) sind sichtbar, jeweils mit Checkbox „Im Protokoll abschließen“ und Buttons „Kommentare (0)“
+   und „Frühere Notizen“
+5. Auf /themen/neu: Feld „Titel“ = „E2E Thema Nachzügler“, Klick Button „Thema einreichen“
+6. Zurück zum Protokoll-Entwurf (Seite neu laden)
+7. Alert „1 offenes Thema fehlt im Protokoll“, Klick Button „Themen übernehmen“
+8. Im Modal „Themen übernehmen“ ist „E2E Thema Nachzügler (Gegenwärtiges)“ vorgewählt, Klick Button „Übernehmen“
+9. Seite neu laden
+10. In der Karte „E2E Thema Gegenwärtig“: Klick Button „Kommentare (0)“, im Drawer Feld „Kommentar schreiben“ = „E2E
+    Drawer-Kommentar“, Klick Button „Kommentieren“
+11. Drawer schließen (Escape)
+    Erwartet: Karte „E2E Thema Nachzügler“ steht am Ende des Abschnitts Gegenwärtiges (nach dem Neuladen noch da), der
+    Alert ist weg. Der Drawer hat als Titel den Thementitel und zeigt „Kommentare (1)“ und „Frühere Notizen (0)“. Nach dem
+    Schließen zeigt die Karte „Kommentare (1)“. In Handy-Breite (375x812) kein horizontaler Scroll.
+
+### b: Abhaken, Abschließen und Verlauf
+
+Route: /protokolle/<id>, /themen/<id> · Breite: Desktop · Spec: ja (ändert Daten)
+Vorbedingung: Protokoll-Entwurf aus Ablauf a, Sitzung bereits begonnen (Button „Abschließen“ ist aktiv).
+
+1. Notiz in die Karte „E2E Thema Gegenwärtig“ = „E2E Notiz“ (in die Zeile unter dem Label „Notizen“ klicken, nicht auf
+   das Label)
+2. In der Karte „E2E Thema Gegenwärtig“: Checkbox „Im Protokoll abschließen“ setzen
+3. Notiz in die Karte „E2E Thema Sonstig“ = „E2E Notiz offen“, Checkbox NICHT setzen
+4. 3 Sekunden Autosave abwarten, Tab „Dokument“: Überschrift „E2E Thema Gegenwärtig (abgeschlossen)“, Beschreibung,
+   „Kommentare (1)“, „Frühere Notizen“, „E2E Notiz“ sichtbar
+5. Klick Button „Abschließen“
+6. Im Dialog „Protokoll abschließen“ ist genau eine Themen-Aktion sichtbar: „Thema schließen: „E2E Thema Gegenwärtig““.
+   Klick Button „Abschließen“
+7. Navigation zu /themen/<id von „E2E Thema Gegenwärtig“>
+   Erwartet: Meldung „1 Aktion erledigt“, Protokollstatus ABGESCHLOSSEN. Thema „E2E Thema Gegenwärtig“ ist GESCHLOSSEN mit
+   „Geschlossen durch Protokoll … vom …“. „In Protokollen“ enthält einen Link auf das Protokoll mit Badge „HIER
+   ABGESCHLOSSEN“ und der Notiz „E2E Notiz“. Es gibt keinen Button „Löschen“. Bei „E2E Thema Sonstig“ steht der Status
+   OFFEN, „In Protokollen“ enthält „E2E Notiz offen“, Buttons nur „Bearbeiten“, „Schließen“ und „Kommentieren“.
+
+### c: Ohne Haken: Frühere Notizen im nächsten Protokoll
+
+Route: /protokolle/neu, /protokolle/<id> · Breite: Desktop · Spec: ja (ändert Daten)
+Vorbedingung: Ablauf b gelaufen, eine weitere begonnene Sitzung ohne Protokoll.
+
+1. Neues Protokoll anlegen (Sitzung wählen, Klick Button „Protokoll anlegen“)
+2. Im Tab „Bearbeiten“ prüfen: Karten „E2E Thema Sonstig“ und „E2E Thema Nachzügler“ sind vorhanden, „E2E Thema
+   Gegenwärtig“ nicht
+3. In der Karte „E2E Thema Sonstig“: Klick Button „Frühere Notizen“
+4. Menü „Weitere Aktionen“ → Menüpunkt „Löschen“ → im Dialog Klick Button „Löschen“ (Aufräumen des Entwurfs)
+   Erwartet: Drawer mit Titel „E2E Thema Sonstig“, aktivem Tab „Frühere Notizen (1)“ und einem Eintrag „E2E Hygieneschulung
+   <Datum>“ mit „E2E Notiz offen“. Nach dem Löschen Weiterleitung auf /protokolle. Die Themen mit Verlauf (auch „E2E Thema
+   Nachzügler“, das eine leere Karte im abgeschlossenen Protokoll hat) lassen sich nicht löschen (kein Button „Löschen“).
+
+## Stand der Umsetzung
+
+Branch `themen-sammeln`, PR https://github.com/jSebestyen590/C4/pull/134, auf dev deployt (Migrationen 0302–0306 laufen
+dort). Unit-Tests, Typen, Lint, Build und `pnpm e2e` gegen dev grün (einzig `schulungen.spec.ts` einmal flaky, Rerun grün).
+Browser-Checks auf dev: alle Prüfabläufe oben durchgelaufen.
+
+Wichtige Dateien:
+
+- Shared: `packages/shared/src/themen.ts` (Schemas, DTOs, `themaVerlauf`), `protokolle.ts` (`bausteinSitzungsthema`,
+  `sitzungsthemaBaustein`, `fehlendeThemen`, `themenEinfuegen`, Prüfung, Vorschlag), `protokollAktionen.ts`
+  (`thema.schliessen`), `roles.ts` (`themen:verwalten`).
+- API: `packages/api/src/routes/themen.ts`, Store `themen.ts` + `themen.fake.ts`, `protokollAktionen.ts`,
+  `routes/protokolle.ts` (Vorschlag lädt offene Themen), Migrationen `0302`–`0306`.
+- Web Themen: `packages/web/src/themen/` (`themenDaten.ts`, `KommentarListe.tsx`, `ThemaVerlauf.tsx`, `ThemaAnzeige.tsx`,
+  `ThemaFormular.tsx`), Seiten `pages/ThemenPage.tsx`, `ThemaFormularPages.tsx`, `ThemaDetailPage.tsx`, Routen
+  `routes/themenRouten.tsx`.
+- Web Protokoll: `protokoll/SitzungsthemaBaustein.tsx`, `ThemenDrawer.tsx`, `ThemenNachziehen.tsx`, Knoten in
+  `BausteinKnoten.tsx`, Schnappschuss-Aktualisierung in `ProtokollEditor.tsx`, Laden in `pages/ProtokollPage.tsx`.
+
+Abweichungen vom Plan:
+
+- Fünf statt drei Migrationen (DSQL: ein Statement je Datei, Indizes eigene Dateien): 0302 `themen`, 0303 Index, 0304
+  `thema_kommentare`, 0305 Index, 0306 Rechte.
+- „Frühere Notizen“ in der Karte ohne Zahl (die Themenliste liefert keinen Verlauf); Zahl erst im Drawer-Tab.
+- Gliederung zeigt den Thementitel mit Themen-Symbol, ohne Präfix „Thema:“.
+- „Themen übernehmen“ setzt den Inhalt per `setContent` neu; der Cursor springt dabei an den Anfang.
+- @Erwähnungen in Verlauf-Notizen erscheinen ohne Link (kein Mitglieder-Kontext auf der Themenseite).
+- Routen wie Todos mit `profil:bearbeiten` + Benutzername geschützt.
+
+Offene Punkte / Fragen fürs Feedback:
+
+- Ein Thema, das nur als leere Karte (ohne Notiz) in einem abgeschlossenen Protokoll stand, zählt als Verlauf und lässt sich
+  nicht mehr löschen (planmäßig). Gewünscht, oder nur Einträge mit Notizen/Haken zählen?
+- Klick auf das Label „Notizen“ in der Karte setzt keinen Cursor (erst die Zeile darunter).
+- Behoben nach dem ersten Check: 404 auf `GET /api/themen/:id` direkt nach dem Löschen eines Themas.
+- Auf dev bleiben Testdaten: abgeschlossenes Protokoll „E2E Hygieneschulung“ (04.12.) und Themen „E2E Thema Gegenwärtig“
+  (geschlossen), „E2E Thema Sonstig“, „E2E Thema Nachzügler“ (offen).
