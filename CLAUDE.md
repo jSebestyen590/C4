@@ -90,11 +90,12 @@ they only carry the tools they need, so each call starts with a much smaller con
   (`lsof -i :5173 -i :3000`), start the first free slot `dev-1` ... `dev-9` from `.claude/launch.json`
   (web 5173+n, API 3000+n) and pass `E2E_BASE_URL=http://localhost:<web port>/app/` to `tester`.
   Don't edit files while an E2E run is going (Vite/tsx restart and the run fails).
-- **Deploy to dev only when the branch changes migrations, secrets or infra (Terraform)**: those are
-  shared by dev and every local stack. Only one such branch may be on dev at a time. Before deploying,
-  check `gh run list --workflow deploy.yml --limit 5`: if the latest dev deploy is another branch than
-  `main` (or yours), another session is using dev; ask the user before deploying over it. After testing,
-  merging to `main` redeploys dev from `main`.
+- **When a change is done and tested locally: always commit, push and open a PR** (no need to ask), then
+  **deploy the branch to dev** so the user can test it there. Only one branch may be on dev at a time
+  (migrations, secrets and infra are shared by dev and every local stack). Before deploying, check
+  `gh run list --workflow deploy.yml --limit 5`: deploy only if the latest dev deploy is `main` (or your
+  own branch); if it is another branch, another session is using dev, so ask the user first. After
+  testing, merging to `main` redeploys dev from `main`.
 - Deploy with `gh workflow run deploy.yml --ref <branch> -f env=dev` (a push to `main` deploys dev
   automatically, tags `v*` deploy prod after the repo owner approves it in the `prod` environment).
   Commit and push first; the workflow deploys the pushed ref.

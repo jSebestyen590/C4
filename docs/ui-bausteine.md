@@ -117,6 +117,7 @@ Dialoge und Hinweise, Sortieren, Entwürfe und Netz, Was es (noch) nicht gibt
 - `SchulungEinladungFelder` (`SchulungEinladungFelder.tsx`): Abschnitt „Schulung“ mit `ZahlFeld` „Einladen, wenn die Gültigkeit innerhalb
   von … Monaten abläuft“ und Checkbox „Auch EMs mit ablaufender Schulung einladen“; zusammen mit `useEinladungsvorschlag`
   (`schulungDaten.ts`) im Event- und im Umfrage-Formular.
+- Kopieren-Knopf: Mantine `CopyButton` mit `ActionIcon size={42}`, `Tooltip` „Kopiert“ und `IconCopy`/`IconCheck` (`timeout={1500}`). Vorbild `HashAnzeige.tsx`, genutzt auch in den Status-Kacheln auf `/mitglieder` (E-Mail-Adressen für Admins).
 - `LoeschenDialog` (`LoeschenDialog.tsx`): Löschen mit Angebot „stattdessen archivieren“ bei 409.
 - `InfoHinweis` / `FeldLabel` (`InfoHinweis.tsx`): Hilfetext per Info-Icon an einem Feld bzw. Label mit Hilfe. Breite nach Inhalt, höchstens `min(36rem, 100vw - 2rem)`; `\n` im Text wird als Zeilenumbruch gezeigt.
 - Fehlertexte: `fehlerText(e, standard)` und `fehlerAnzeigen(e)` aus `warenApi.ts`; Feldfehler aus zod über
