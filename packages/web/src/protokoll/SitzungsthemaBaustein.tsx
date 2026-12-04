@@ -1,5 +1,6 @@
 import { Badge, Button, Checkbox, Group, Stack, Text } from '@mantine/core';
 import { IconHistory, IconMessage } from '@tabler/icons-react';
+import { useMediaQuery } from '@mantine/hooks';
 import { useState } from 'react';
 import type { BausteinSitzungsthemaDaten, ThemaListeDto } from '@c4/shared';
 import { mitgliedName } from '../mitglied';
@@ -16,9 +17,9 @@ export function useSitzungsthema(themaId: string): ThemaListeDto | null | undefi
   return alle === undefined ? undefined : (alle.find((t) => t.id === themaId) ?? null);
 }
 
-/** Both buttons stay in one row even in a narrow card: the label wraps instead of being cut off. */
+/** Both buttons stay in one row even in a narrow card: single-line labels, no icons on a phone. */
 const KNOPF_STILE = {
-  label: { whiteSpace: 'normal', textAlign: 'center', lineHeight: 1.2 },
+  label: { whiteSpace: 'nowrap', fontSize: 14 },
   section: { marginInlineEnd: 6 },
 } as const;
 
@@ -30,6 +31,8 @@ export function ThemaKnoepfe({
 }: Readonly<{ themaId: string; titel: string; protokollId: string | undefined }>) {
   const thema = useSitzungsthema(themaId);
   const [tab, setTab] = useState<ThemenDrawerTab | null>(null);
+  // Icons only from `sm`: on a phone the labels need the room to stay on one line.
+  const breit = useMediaQuery('(min-width: 48em)', false);
   // Deleted Themen have nothing to show.
   if (thema === null) return null;
   return (
@@ -43,7 +46,7 @@ export function ThemaKnoepfe({
         py={6}
         h="auto"
         mih={42}
-        leftSection={<IconMessage size={16} />}
+        leftSection={breit ? <IconMessage size={16} /> : undefined}
         onClick={() => setTab('kommentare')}
         styles={KNOPF_STILE}
       >
@@ -58,7 +61,7 @@ export function ThemaKnoepfe({
         py={6}
         h="auto"
         mih={42}
-        leftSection={<IconHistory size={16} />}
+        leftSection={breit ? <IconHistory size={16} /> : undefined}
         onClick={() => setTab('notizen')}
         styles={KNOPF_STILE}
       >

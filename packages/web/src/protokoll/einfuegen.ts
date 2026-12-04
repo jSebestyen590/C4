@@ -368,7 +368,7 @@ export function bausteinEinfuegen(
   loeschen?: TextBereich,
   /** Insert here instead of at the selection (the remembered cursor position). */
   position?: number,
-): void {
+): string {
   const { state, view } = editor;
   const tr = state.tr;
   if (loeschen) tr.delete(loeschen.from, loeschen.to);
@@ -394,6 +394,21 @@ export function bausteinEinfuegen(
     return true;
   });
   fokusSetzen(editor, pos, ersterLeererFeld(wahl.typ, wahl.daten));
+  return id;
+}
+
+/**
+ * Scrolls the Baustein `id` to the middle of the window once its node view exists (retries for a short
+ * while), and once more shortly after: the focus handling of the new block may scroll as well.
+ */
+export function zuBausteinMitteScrollen(id: string, versuch = 0): void {
+  const el = document.querySelector<HTMLElement>(`[data-baustein][data-id="${CSS.escape(id)}"]`);
+  if (!el) {
+    if (versuch < 20) setTimeout(() => zuBausteinMitteScrollen(id, versuch + 1), 30);
+    return;
+  }
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  setTimeout(() => el.isConnected && el.scrollIntoView({ block: 'center' }), 400);
 }
 
 /**
@@ -429,7 +444,7 @@ export function sitzungsthemaEinfuegen(
 ): boolean {
   if (sitzungsthemaIds(editor.getJSON()).has(thema.id)) return false;
   const position = themaEinfuegePosition(editor.state.doc, gemerkt);
-  bausteinEinfuegen(
+  const id = bausteinEinfuegen(
     editor,
     {
       typ: 'bausteinSitzungsthema',
@@ -444,6 +459,7 @@ export function sitzungsthemaEinfuegen(
     undefined,
     position,
   );
+  zuBausteinMitteScrollen(id);
   return true;
 }
 

@@ -180,85 +180,91 @@ size="min(52rem, 100%)"`), Titel = Thementitel, Tabs „Kommentare“ (`Kommenta
 Route: /themen · Breite: Telefon · Spec: ja (ändert Daten)
 Vorbedingung: eingeloggt als Testuser2 (Admin); keine weitere Datenvorbereitung nötig
 
-1. Navigiere zu `/themen` (alternativ Burger-Menü, Link "Themen"); Tab "Offen" ist aktiv
+1. Navigiere zu `/themen` (alternativ Burger-Menü, "Sitzungen" → "Themen"); Tab "Offen" ist aktiv
 2. Klick Button "Thema einreichen" (Route `/themen/neu`)
 3. Feld "Titel" = "E2E Thema Flow 1"
 4. Feld "Beschreibung" = "Zeile eins" Zeilenumbruch "Zeile zwei"
-5. Abschnitt "Im Protokoll": Klick "Sonstiges" (Radio)
-6. Klick Button "Thema einreichen"
-   Erwartet: Weiterleitung auf `/themen/<id>`; Überschrift "E2E Thema Flow 1"; Badges "Offen" und "Sonstiges"; Text
-   "Eingereicht von Testuser2 am …" (Link auf das Mitglied, fett); Beschreibung mit zwei Zeilen; Buttons "Bearbeiten",
+5. Klick Button "Thema einreichen"
+   Erwartet: Weiterleitung auf `/themen/<id>`; Überschrift "E2E Thema Flow 1"; Badge "Offen"; Text
+   "Eingereicht von Testuser2 am …" (fett, kein Link); Beschreibung mit zwei Zeilen; Buttons "Bearbeiten",
    "Schließen", "Löschen"; "Noch in keinem Protokoll besprochen."; "Noch keine Kommentare."
-7. Klick Button "Bearbeiten" (Route `/themen/<id>/bearbeiten`, Felder vorbelegt)
-8. Feld "Titel" = "E2E Thema Flow 1 geändert"
-9. Klick "Gegenwärtiges" (Radio)
-10. Klick Button "Speichern"
-    Erwartet: zurück auf `/themen/<id>`; Überschrift "E2E Thema Flow 1 geändert"; Badge "Gegenwärtiges"
-11. Feld "Kommentar schreiben" = "E2E Kommentar"
-12. Klick Button "Kommentieren"
-    Erwartet: Kommentar erscheint mit "Testuser2 · <Datum> <Uhrzeit>" und Text "E2E Kommentar"; Eingabefeld leer
-13. Klick Button "Aktionen für den Kommentar", dann Menüeintrag "Bearbeiten"
-14. Textfeld im Kommentar = "E2E Kommentar neu"; Klick Button "Speichern"
+6. Klick Button "Bearbeiten" (Route `/themen/<id>/bearbeiten`, Felder vorbelegt)
+7. Feld "Titel" = "E2E Thema Flow 1 geändert"
+8. Klick Button "Speichern"
+   Erwartet: zurück auf `/themen/<id>`; Überschrift "E2E Thema Flow 1 geändert"
+9. Feld "Kommentar schreiben" = "E2E Kommentar"
+10. Klick Button "Kommentieren"
+    Erwartet: Kommentar erscheint mit "Testuser2 · <Datum> <Uhrzeit>" (Name ohne Link) und Text "E2E Kommentar"; Eingabefeld leer
+11. Klick Button "Aktionen für den Kommentar", dann Menüeintrag "Bearbeiten"
+12. Textfeld im Kommentar = "E2E Kommentar neu"; Klick Button "Speichern"
     Erwartet: Kommentar zeigt "E2E Kommentar neu" und den Zusatz "bearbeitet"
-15. Klick Button "Aktionen für den Kommentar", Menüeintrag "Löschen"; im Dialog "Kommentar löschen" Klick Button "Löschen"
+13. Klick Button "Aktionen für den Kommentar", Menüeintrag "Löschen"; im Dialog "Kommentar löschen" Klick Button "Löschen"
     Erwartet: "Noch keine Kommentare."
-16. Klick Button "Schließen"
+14. Klick Button "Schließen"
     Erwartet: Badge "Geschlossen"; Text "außerhalb eines Protokolls geschlossen von Testuser2 am …"; Button "Wieder öffnen"
     statt "Schließen"; "Bearbeiten" nicht sichtbar
-17. Navigiere zu `/themen`, Klick Tab "Geschlossen"
-    Erwartet: Karte "E2E Thema Flow 1 geändert" (Badge "Gegenwärtiges", "von Testuser2", "außerhalb eines Protokolls
+15. Navigiere zu `/themen`, Klick Tab "Geschlossen"
+    Erwartet: Karte "E2E Thema Flow 1 geändert" ("von Testuser2", "außerhalb eines Protokolls
     geschlossen"); die ganze Karte ist ein Link auf `/themen/<id>`
-18. Klick auf die Karte, dann Klick Button "Wieder öffnen"
+16. Klick auf die Karte, dann Klick Button "Wieder öffnen"
     Erwartet: Badge "Offen"; Buttons "Bearbeiten", "Schließen", "Löschen" wieder da
-19. Klick Button "Löschen"; im Dialog "Thema löschen" (Text enthält „E2E Thema Flow 1 geändert“ … endgültig gelöscht) Klick
+17. Klick Button "Löschen"; im Dialog "Thema löschen" (Text enthält „E2E Thema Flow 1 geändert“ … endgültig gelöscht) Klick
     Button "Löschen"
     Erwartet: Weiterleitung auf `/themen`; Tab "Offen" zeigt "E2E Thema Flow 1 geändert" nicht mehr; keine
     Konsolenfehler
 
-### a: Vorbelegung, Nachziehen und Drawer-Kommentar
+### a: Offene Themen einfügen und Drawer-Kommentar
 
-Route: /themen/neu, /protokolle/neu · Breite: Desktop (Drawer zusätzlich Telefon) · Spec: ja (ändert Daten)
-Vorbedingung: Keine anderen offenen Themen. Eine bereits begonnene Sitzung (Abschließen ist erst ab Sitzungsbeginn
-möglich, daher eine heutige Sitzung nehmen), ohne bestehendes Protokoll.
+Route: /themen/neu, /protokolle/neu · Breite: Desktop ≥ 1440 (Gliederungs-Drawer zusätzlich Telefon) · Spec: ja (ändert
+Daten)
+Vorbedingung: Keine anderen offenen Themen. Eine bereits begonnene Sitzung (Event-Typ Sitzung, heute, Beginn in der
+Vergangenheit) ohne Protokoll.
 
-1. Auf /themen/neu: Feld „Titel“ = „E2E Thema Gegenwärtig“, Feld „Beschreibung“ = „E2E Beschreibung eins“, Abschnitt
-   „Gegenwärtiges“ (Standard), Klick Button „Thema einreichen“
-2. Auf /themen/neu: Feld „Titel“ = „E2E Thema Sonstig“, Abschnitt „Sonstiges“, Klick Button „Thema einreichen“
+1. Auf /themen/neu: Feld „Titel“ = „E2E Thema Eins“, Feld „Beschreibung“ = „E2E Beschreibung eins“, Klick Button „Thema
+   einreichen“
+2. Auf /themen/neu: Feld „Titel“ = „E2E Thema Zwei“, Klick Button „Thema einreichen“
 3. Auf /protokolle: Klick „Neues Protokoll“, Sitzung wählen (Radio), Klick Button „Protokoll anlegen“
-4. Im Tab „Bearbeiten“: Karten „Eingereichtes Thema“ mit „E2E Thema Gegenwärtig“ (unter Gegenwärtiges) und „E2E Thema
-   Sonstig“ (unter Sonstiges) sind sichtbar, jeweils mit Checkbox „Im Protokoll abschließen“ und Buttons „Kommentare (0)“
-   und „Frühere Notizen“
-5. Auf /themen/neu: Feld „Titel“ = „E2E Thema Nachzügler“, Klick Button „Thema einreichen“
-6. Zurück zum Protokoll-Entwurf (Seite neu laden)
-7. Alert „1 offenes Thema fehlt im Protokoll“, Klick Button „Themen übernehmen“
-8. Im Modal „Themen übernehmen“ ist „E2E Thema Nachzügler (Gegenwärtiges)“ vorgewählt, Klick Button „Übernehmen“
-9. Seite neu laden
-10. In der Karte „E2E Thema Gegenwärtig“: Klick Button „Kommentare (0)“, im Drawer Feld „Kommentar schreiben“ = „E2E
-    Drawer-Kommentar“, Klick Button „Kommentieren“
-11. Drawer schließen (Escape)
-    Erwartet: Karte „E2E Thema Nachzügler“ steht am Ende des Abschnitts Gegenwärtiges (nach dem Neuladen noch da), der
-    Alert ist weg. Der Drawer hat als Titel den Thementitel und zeigt „Kommentare (1)“ und „Frühere Notizen (0)“. Nach dem
-    Schließen zeigt die Karte „Kommentare (1)“. In Handy-Breite (375x812) kein horizontaler Scroll.
+4. Im Tab „Bearbeiten“: keine Karte „Eingereichtes Thema“ im Dokument. Neben der Gliederung (unter 1440px im Drawer
+   „Gliederung“ der Toolbar) Bereich „Offene Themen“ mit „E2E Thema Eins“ und „E2E Thema Zwei“, je mit Button „Einfügen“
+5. Klick in die Abschnittsüberschrift „Gegenwärtiges“ (Cursor am Abschnittsanfang), dann Klick Button „E2E Thema Eins
+   einfügen“
+6. Unter „Offene Themen“ Klick auf den Titel („E2E Thema Zwei ansehen“): Drawer mit Titel „E2E Thema Zwei“, Tab
+   „Beschreibung“ aktiv, Button „An aktueller Position einfügen“; Klick darauf
+7. Seite neu laden
+8. In der Karte „E2E Thema Eins“: Klick Button „Kommentare (0)“, im Drawer (Tab „Kommentare“ aktiv) Feld „Kommentar
+   schreiben“ = „E2E Drawer-Kommentar“, Klick Button „Kommentieren“; Drawer schließen (Escape)
+9. Cursor in die Notizen von „E2E Thema Eins“, dann auf /themen/neu „E2E Thema Drei“ einreichen, zurück, Seite neu
+   laden, Cursor wieder in die Notizen von „E2E Thema Eins“, Klick „E2E Thema Drei einfügen“; danach Karte „E2E Thema
+   Drei“ über „Eingereichtes Thema entfernen“ → Dialog-Button „Entfernen“ wieder löschen
+   Erwartet: Nach Schritt 5 steht die Karte „E2E Thema Eins“ am Anfang von „Gegenwärtiges“; nach Schritt 6 die Karte „E2E
+   Thema Zwei“ direkt dahinter, der Drawer ist zu, die Karte im Blick. Beide nach dem Neuladen noch da; unter „Offene
+   Themen“ stehen beide mit Badge „Im Protokoll“ statt „Einfügen“. Einreicher:in „Testuser2“ in den Karten fett, ohne
+   Link. Der Kommentar-Drawer hat Tabs „Beschreibung“, „Kommentare (1)“, „Frühere Notizen (0)“, aber keinen Button „An
+   aktueller Position einfügen“; danach zeigt die Karte „Kommentare (1)“. In Schritt 9 steht „E2E Thema Drei“ hinter
+   „E2E Thema Eins“, nicht darin. Handy (375x812): Buttons „Kommentare (n)“ und „Frühere Notizen“ einzeilig in einer
+   Zeile; Gliederung über Toolbar-Button „Gliederung“ öffnen, „Offene Themen“ sichtbar, Einfügen schließt den Drawer und
+   scrollt zur neuen Karte; kein horizontaler Scroll.
 
 ### b: Abhaken, Abschließen und Verlauf
 
 Route: /protokolle/<id>, /themen/<id> · Breite: Desktop · Spec: ja (ändert Daten)
 Vorbedingung: Protokoll-Entwurf aus Ablauf a, Sitzung bereits begonnen (Button „Abschließen“ ist aktiv).
 
-1. Notiz in die Karte „E2E Thema Gegenwärtig“ = „E2E Notiz“ (in die Zeile unter dem Label „Notizen“ klicken, nicht auf
-   das Label)
-2. In der Karte „E2E Thema Gegenwärtig“: Checkbox „Im Protokoll abschließen“ setzen
-3. Notiz in die Karte „E2E Thema Sonstig“ = „E2E Notiz offen“, Checkbox NICHT setzen
-4. 3 Sekunden Autosave abwarten, Tab „Dokument“: Überschrift „E2E Thema Gegenwärtig (abgeschlossen)“, Beschreibung,
+1. Notiz in die Karte „E2E Thema Eins“ = „E2E Notiz“ (in die Zeile unter dem Label „Notizen“ klicken, nicht auf das
+   Label)
+2. In der Karte „E2E Thema Eins“: Checkbox „Im Protokoll abschließen“ setzen
+3. Notiz in die Karte „E2E Thema Zwei“ = „E2E Notiz offen“, Checkbox NICHT setzen
+4. 3 Sekunden Autosave abwarten, Tab „Dokument“: Überschrift „E2E Thema Eins (abgeschlossen)“, Beschreibung,
    „Kommentare (1)“, „Frühere Notizen“, „E2E Notiz“ sichtbar
 5. Klick Button „Abschließen“
-6. Im Dialog „Protokoll abschließen“ ist genau eine Themen-Aktion sichtbar: „Thema schließen: „E2E Thema Gegenwärtig““.
-   Klick Button „Abschließen“
-7. Navigation zu /themen/<id von „E2E Thema Gegenwärtig“>
-   Erwartet: Meldung „1 Aktion erledigt“, Protokollstatus ABGESCHLOSSEN. Thema „E2E Thema Gegenwärtig“ ist GESCHLOSSEN mit
+6. Im Dialog „Protokoll abschließen“ ist genau eine Themen-Aktion sichtbar: „Thema schließen: „E2E Thema Eins““. Klick
+   Button „Abschließen“
+7. Navigation zu /themen/<id von „E2E Thema Eins“>
+   Erwartet: Meldung „1 Aktion erledigt“, Protokollstatus ABGESCHLOSSEN. Thema „E2E Thema Eins“ ist GESCHLOSSEN mit
    „Geschlossen durch Protokoll … vom …“. „In Protokollen“ enthält einen Link auf das Protokoll mit Badge „HIER
-   ABGESCHLOSSEN“ und der Notiz „E2E Notiz“. Es gibt keinen Button „Löschen“. Bei „E2E Thema Sonstig“ steht der Status
-   OFFEN, „In Protokollen“ enthält „E2E Notiz offen“, Buttons nur „Bearbeiten“, „Schließen“ und „Kommentieren“.
+   ABGESCHLOSSEN“ und der Notiz „E2E Notiz“. Es gibt keinen Button „Löschen“. Bei „E2E Thema Zwei“ steht der Status
+   OFFEN, „In Protokollen“ enthält „E2E Notiz offen“, Buttons nur „Bearbeiten“, „Schließen“ und „Kommentieren“. Namen
+   (Einreicher:in, Kommentare) ohne Link.
 
 ### c: Ohne Haken: Frühere Notizen im nächsten Protokoll
 
@@ -266,13 +272,26 @@ Route: /protokolle/neu, /protokolle/<id> · Breite: Desktop · Spec: ja (ändert
 Vorbedingung: Ablauf b gelaufen, eine weitere begonnene Sitzung ohne Protokoll.
 
 1. Neues Protokoll anlegen (Sitzung wählen, Klick Button „Protokoll anlegen“)
-2. Im Tab „Bearbeiten“ prüfen: Karten „E2E Thema Sonstig“ und „E2E Thema Nachzügler“ sind vorhanden, „E2E Thema
-   Gegenwärtig“ nicht
-3. In der Karte „E2E Thema Sonstig“: Klick Button „Frühere Notizen“
-4. Menü „Weitere Aktionen“ → Menüpunkt „Löschen“ → im Dialog Klick Button „Löschen“ (Aufräumen des Entwurfs)
-   Erwartet: Drawer mit Titel „E2E Thema Sonstig“, aktivem Tab „Frühere Notizen (1)“ und einem Eintrag „E2E Hygieneschulung
-   <Datum>“ mit „E2E Notiz offen“. Nach dem Löschen Weiterleitung auf /protokolle. Die Themen mit Verlauf (auch „E2E Thema
-   Nachzügler“, das eine leere Karte im abgeschlossenen Protokoll hat) lassen sich nicht löschen (kein Button „Löschen“).
+2. Im Tab „Bearbeiten“ prüfen: keine Karten „Eingereichtes Thema“; „Offene Themen“ zeigt „E2E Thema Zwei“, nicht „E2E
+   Thema Eins“
+3. Klick auf den Titel „E2E Thema Zwei“ unter „Offene Themen“, im Drawer Tab „Frühere Notizen (1)“
+4. Drawer schließen, Menü „Weitere Aktionen“ → Menüpunkt „Löschen“ → im Dialog Klick Button „Löschen“ (Aufräumen des
+   Entwurfs)
+   Erwartet: Drawer mit Titel „E2E Thema Zwei“ und einem Eintrag „<Sitzungstitel> <Datum>“ mit „E2E Notiz offen“. Nach
+   dem Löschen Weiterleitung auf /protokolle. Die Themen mit Verlauf lassen sich nicht löschen (kein Button „Löschen“).
+
+### d: Navigation „Sitzungen“
+
+Route: / · Breite: Telefon und Desktop · Spec: nein (nur Navigation, keine Daten; Layout-Smoke-Test deckt die Routen ab)
+
+1. Telefon: Burger-Menü öffnen, Eintrag „Sitzungen“ (zugeklappt)
+2. Klick auf den Pfeil von „Sitzungen“: klappt auf, zeigt „Protokolle“ und „Themen“, Menü bleibt offen
+3. Klick auf „Themen“
+4. Burger-Menü erneut öffnen
+5. Klick auf den Namen „Sitzungen“
+   Erwartet: Nach Schritt 3 Seite /themen, Menü geschlossen. In Schritt 4 ist „Sitzungen“ aufgeklappt, „Themen“
+   hervorgehoben. Nach Schritt 5 Seite /protokolle, Menü geschlossen. Desktop: Sidebar zeigt dasselbe Verhalten ohne
+   Burger-Menü.
 
 ## Stand der Umsetzung
 
