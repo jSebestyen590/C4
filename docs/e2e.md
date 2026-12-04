@@ -26,6 +26,11 @@ Das Setup-Projekt meldet sich bei jedem Lauf neu über die Cognito-Hosted-UI an 
 sie in `.auth/ids.json` ab, Schlüssel ist der Router-Pfad. Ist eine Liste leer, wird die Route mit Begründung
 übersprungen.
 
+Weitere Testkonten `Testuser3` bis `Testuser5` (gleiches Passwort wie `E2E_USER`) meldet das Setup parallel mit an und
+legt ihren Zustand in `.auth/benutzer/<name>.json` ab. Specs mit mehreren Beteiligten öffnen dafür einen eigenen
+Kontext: `const { context, page } = await alsBenutzer(browser, 'Testuser3', baseURL!)` aus `helfer/benutzer.ts`, am
+Ende `context.close()`. Selbst anmelden (`fill` mit Passwort) nur im Setup-Projekt, dort ist der Trace aus.
+
 ## Aufruf
 
 - Alles: `pnpm e2e 2>&1 | tail -40`
