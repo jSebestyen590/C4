@@ -308,6 +308,7 @@ export function ProfilFormular({
             required
             label="Vorname"
             autoComplete="given-name"
+            description="Verwende bitte deinen echten Namen, da dieser z. B. auch für offizielle Protokolle genutzt wird."
             value={vorname}
             onChange={(e) => setVorname(e.currentTarget.value)}
             error={fehler.vorname}
