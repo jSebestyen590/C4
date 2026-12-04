@@ -831,8 +831,10 @@ export interface BuchungListeEintrag {
   stornoVon: BuchungVerweisDto | null;
   /** The reversal of this entry. */
   storniertDurch: BuchungVerweisDto | null;
-  /** Sum of the positive lines, i.e. the volume of the entry. */
+  /** Amount of the entry, transit accounts counted once (`buchungsBetragCent`). */
   betragCent: number;
+  /** Sum of all positive lines, transit accounts included. */
+  gesamtCent: number;
   erstelltVon: string;
   erstelltAm: string;
 }

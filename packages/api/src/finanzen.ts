@@ -557,6 +557,7 @@ export function createFinanzenStore(db: Db): FinanzenStore {
       stornoVon: (r.stornoVon && original.get(r.stornoVon)) || null,
       storniertDurch: durch.get(r.id) ?? null,
       betragCent: buchungsBetragCent(zeilenJe.get(r.id) ?? []),
+      gesamtCent: (zeilenJe.get(r.id) ?? []).reduce((s, z) => s + Math.max(z.betragCent, 0), 0),
       erstelltVon: r.erstelltVon,
       erstelltAm: r.erstelltAm.toISOString(),
     }));

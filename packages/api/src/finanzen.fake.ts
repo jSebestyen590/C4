@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  buchungsBetragCent,
   anzahlenAus,
   berechneZaehlung,
   buchungsdatumFuer,
@@ -221,7 +222,10 @@ export function createFakeFinanzenStore() {
       eventId: b.eventId,
       stornoVon: original ? { id: original.id, seq: original.seq } : null,
       storniertDurch: durch ? { id: durch.id, seq: durch.seq } : null,
-      betragCent: b.zeilen.filter((z) => z.betragCent > 0).reduce((s, z) => s + z.betragCent, 0),
+      betragCent: buchungsBetragCent(
+        b.zeilen.map((z) => ({ betragCent: z.betragCent, art: konten.get(z.kontoId)!.art })),
+      ),
+      gesamtCent: b.zeilen.reduce((s, z) => s + Math.max(z.betragCent, 0), 0),
       erstelltVon: b.erstelltVon,
       erstelltAm: new Date(b.erstelltAm).toISOString(),
     };

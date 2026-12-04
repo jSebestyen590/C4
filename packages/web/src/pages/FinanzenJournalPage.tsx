@@ -140,6 +140,20 @@ function Richtung({ konten }: Readonly<{ konten: BuchungRichtungDto[] }>) {
 }
 
 /** Account-statement amount: the word says the direction, red and bold only add to it. */
+/** The entry's amount, with the total of all lines below it when transit accounts differ. */
+function Betrag({ b }: Readonly<{ b: BuchungListeDto }>) {
+  return (
+    <>
+      {centAnzeigen(b.betragCent)}
+      {b.gesamtCent !== b.betragCent && (
+        <Text size="xs" c="dimmed" fw={400} style={BETRAG_STIL}>
+          gesamt {centAnzeigen(b.gesamtCent)}
+        </Text>
+      )}
+    </>
+  );
+}
+
 function Bewegung({ cent }: Readonly<{ cent: number }>) {
   return (
     <Text
@@ -313,8 +327,8 @@ export function FinanzenJournalPage() {
                 {b.konto ? (
                   <Bewegung cent={b.konto.betragCent} />
                 ) : (
-                  <Text fw={600} style={BETRAG_STIL}>
-                    {centAnzeigen(b.betragCent)}
+                  <Text fw={600} component="div" style={BETRAG_STIL}>
+                    <Betrag b={b} />
                   </Text>
                 )}
               </Group>
@@ -430,11 +444,7 @@ export function FinanzenJournalPage() {
                       </Table.Td>
                     )}
                     <Table.Td style={BETRAG_STIL}>
-                      {b.konto ? (
-                        <Bewegung cent={b.konto.betragCent} />
-                      ) : (
-                        centAnzeigen(b.betragCent)
-                      )}
+                      {b.konto ? <Bewegung cent={b.konto.betragCent} /> : <Betrag b={b} />}
                     </Table.Td>
                     {b.konto && (
                       <Table.Td style={BETRAG_STIL}>
