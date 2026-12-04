@@ -1,3 +1,4 @@
+import { MITGLIED_STATUS_LABELS, type Anrede, type MitgliedStatus } from '@c4/shared';
 import type { Benachrichtigungen } from './benachrichtigungen';
 
 export const MITGLIED_AKTIVIERT = 'mitglieder.aktiviert';
@@ -7,16 +8,18 @@ export interface AktiviertMeldung {
   username: string | null;
   vorname: string;
   nachname: string;
+  status: MitgliedStatus;
+  anrede: Anrede;
 }
 
 /** Name as shown to members: the username, else "Vorname Nachname". */
 export function aktiviertName(m: AktiviertMeldung): string {
-  return m.username || `${m.vorname} ${m.nachname}`.trim() || 'Ein neues Mitglied';
+  return m.username || `${m.vorname} ${m.nachname}`.trim();
 }
 
-/** Text of the push message: who joined. */
+/** Text of the push message: status in the member's form of address and who joined („Anwärter:in X ist jetzt dabei.“). */
 export function aktiviertText(m: AktiviertMeldung): string {
-  return `${aktiviertName(m)} ist jetzt dabei.`;
+  return `${MITGLIED_STATUS_LABELS[m.status][m.anrede]} ${aktiviertName(m)} ist jetzt dabei.`;
 }
 
 /** Tells all other members that a new member activated their account (once per member). */

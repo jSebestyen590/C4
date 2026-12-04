@@ -204,7 +204,7 @@ describe('api', () => {
       expect(t.gesendet.map((g) => g.endpoint)).toEqual(['https://push.example/a']);
       expect(t.gesendet[0]).toMatchObject({
         titel: 'Neues Mitglied',
-        text: 'reader_one ist jetzt dabei.',
+        text: 'Anwärter:in reader_one ist jetzt dabei.',
         url: '/app/mitglieder/reader_one',
       });
       t.userAdmin.getPreferredUsername.mockResolvedValue('reader_one');

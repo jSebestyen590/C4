@@ -78,6 +78,8 @@ export const meRoutes = (ctx: RoutenKontext) => {
             username,
             vorname: profil?.vorname ?? '',
             nachname: profil?.nachname ?? '',
+            status: profil?.status ?? 'anwaerter',
+            anrede: profil?.anrede ?? 'neutral',
           });
         });
       }
@@ -147,6 +149,8 @@ export const meRoutes = (ctx: RoutenKontext) => {
               username: null,
               vorname: row.vorname,
               nachname: row.nachname,
+              status: row.status,
+              anrede: row.anrede ?? 'neutral',
             });
           });
         }
