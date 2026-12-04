@@ -106,7 +106,6 @@ export function BaumKnotenFormular({
             placeholder="Keine (oberste Ebene)"
             searchable
             clearable
-            inputMode="text"
             nothingFoundMessage={`Keine ${texte.singular} gefunden`}
             data={eltern}
             value={parent}

@@ -154,6 +154,7 @@ describe('finanzen', () => {
       'safe',
       'sumup',
       'sumup-gebuehren',
+      'ust-finanzamt',
     ]);
     expect(konten.every((k) => k.saldoCent === 0)).toBe(true);
 
@@ -233,6 +234,42 @@ describe('finanzen', () => {
     expect(
       (await aendern({ art: 'bank', name: 'Bank neu', steuersatzArt: 'ermaessigt' })).status,
     ).toBe(200);
+  });
+
+  it('stores the EÜR line of an account and validates it', async () => {
+    const t = await setup();
+    type K = { id: string; euerZeile: string | null };
+    const neu = await t.anfrage('admin-token', 'POST', '/konten', {
+      name: 'Werbung',
+      art: 'aufwand',
+      euerZeile: 'werbung',
+    });
+    expect(neu.status).toBe(201);
+    const { id } = (await neu.json()) as { id: string };
+    const zeile = async (kontoId: string) =>
+      (await t.lesen<K[]>('vorstand-token', '/konten')).find((k) => k.id === kontoId)?.euerZeile;
+    expect(await zeile(id)).toBe('werbung');
+    expect(await zeile('kartenerloese')).toBe('umsatz');
+    expect(await zeile('bank')).toBeNull();
+    const aendern = (body: unknown, kontoId = id) =>
+      t.anfrage('admin-token', 'PUT', `/konten/${kontoId}`, body);
+    expect((await aendern({ euerZeile: 'raumkosten' })).status).toBe(200);
+    expect(await zeile(id)).toBe('raumkosten');
+    expect((await aendern({ euerZeile: null })).status).toBe(200);
+    expect(await zeile(id)).toBeNull();
+    // computed lines and unknown values are refused, Bank/Durchlauf accounts take no line
+    expect((await aendern({ euerZeile: 'ust_vereinnahmt' })).status).toBe(400);
+    expect((await aendern({ euerZeile: 'quatsch' })).status).toBe(400);
+    expect((await aendern({ euerZeile: 'werbung' }, 'bank')).status).toBe(400);
+    expect(
+      (
+        await t.anfrage('admin-token', 'POST', '/konten', {
+          name: 'Bank 2',
+          art: 'bank',
+          euerZeile: 'werbung',
+        })
+      ).status,
+    ).toBe(400);
   });
 
   it('books, shows the entry in the journal and moves the balances', async () => {
@@ -915,6 +952,7 @@ describe('finanzen', () => {
         parentId: f,
         stueckelung: true,
         steuersatzArt: null,
+        euerZeile: null,
         archiviert: false,
       });
       const res = await t.anfrage('admin-token', 'POST', `/buchungen/${b.id}/storno`, {
@@ -2513,6 +2551,67 @@ describe('finanzen', () => {
       expect((await erstatten([b2.id])).status).toBe(400);
       const liste = (await t.lesen<Dto>('admin-token', '/belege')).belege as Dto[];
       expect(liste.find((b) => b.id === b2.id)?.status).toBe('storniert');
+    });
+
+    it('evaluates Auslagen: rights, reversed Erstattung, own overview only', async () => {
+      const t = await belegSetup();
+      const auslage = (n: string, extra: Dto = {}) =>
+        t.gebucht({
+          zahlweg: 'auslage',
+          mitgliedId: 'm2',
+          bezahldatum: null,
+          datei: datei(n.repeat(64)),
+          ...extra,
+        });
+      const b1 = await auslage('1');
+      await auslage('2', { belegdatum: '2027-01-07' });
+      await auslage('3', { mitgliedId: 'v' });
+      const res = await t.roh('admin-token', 'POST', '/erstattungen', {
+        idempotenzSchluessel: crypto.randomUUID(),
+        mitgliedId: 'm2',
+        belegIds: [b1.id],
+        datum: '2027-02-01',
+        zahlweg: 'bank',
+      });
+      expect(res.status).toBe(201);
+      const e = (await res.json()) as Dto;
+      const pfad = '/auswertungen/auslagen?von=2027-01-01&bis=2027-02-28&intervall=monat';
+
+      expect((await t.anfrage('member-token', 'GET', pfad)).status).toBe(403);
+      const vorher = await t.lesen<Dto>('vorstand-token', pfad);
+      expect(vorher.gesamt).toMatchObject({
+        anzahl: 3,
+        erstattetCent: 1190,
+        erstattetBankCent: 1190,
+      });
+      expect(vorher.gesamt.verzoegerungBeleg).toMatchObject({ anzahl: 1, maximum: 27 });
+      const m2 = vorher.mitglieder.find((m: Dto) => m.mitgliedId === 'm2');
+      expect(m2).toMatchObject({ anzahl: 2, offenCent: 1190, offenAnzahl: 1 });
+      expect(m2.mitglied.username).toBe('user-m2');
+
+      // Reversing the Erstattung makes the Beleg open again.
+      const storno = await t.anfrage('admin-token', 'POST', `/buchungen/${e.buchungId}/storno`, {
+        datum: '2027-02-02',
+        text: 'Falsch',
+      });
+      expect(storno.status).toBe(201);
+      const nachher = await t.lesen<Dto>('vorstand-token', pfad);
+      expect(nachher.gesamt).toMatchObject({ erstattetCent: 0, offenCent: 3570, offenAnzahl: 3 });
+      expect(nachher.gesamt.verzoegerungBeleg).toBeNull();
+      // Outside the range by Belegdatum nothing counts.
+      const leer = await t.lesen<Dto>(
+        'vorstand-token',
+        '/auswertungen/auslagen?von=2027-02-01&bis=2027-02-28&intervall=monat',
+      );
+      expect(leer.gesamt.anzahl).toBe(0);
+
+      // The own overview only covers the own Auslagen, over all dates.
+      const meine = await t.lesen<Dto>('member-token', '/einreichungen/auslagen');
+      expect(meine).toMatchObject({ offenCent: 2380, offenAnzahl: 2 });
+      expect(meine.aeltesteOffen.belegdatum).toBe('2027-01-05');
+      expect(meine.jahr).toMatchObject({ jahr: 2027, summeCent: 2380, erstattetCent: 0 });
+      // Without any Auslage there is nothing to show.
+      expect(await t.lesen<Dto | null>('reader-token', '/einreichungen/auslagen')).toBeNull();
     });
 
     it('reimburses in cash from a Fach and replays an Erstattung with the same key', async () => {

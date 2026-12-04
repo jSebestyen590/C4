@@ -7,7 +7,7 @@ Beschreibung und beliebig viele **Besetzungen**: ein Mitglied mit Startdatum und
 
 Ein Posten ist eine Verantwortlichkeit im Verein (z. B. Kassenwart) mit Namen, Beschreibung und beliebig vielen Besetzungen (Mitglied mit Startdatum und optionalem Enddatum). Posten können Rechte gewähren und archiviert werden; es gibt feste Vorstandsposten, und jeder Posten kann als „Vorstandsposten“ für Rechnungen markiert werden. Code in `packages/api/src/posten.ts`, Migrationen `0006`–`0009`.
 
-Abschnitte: Datenmodell, Rechte, Seiten und API, Vorstandsposten
+Abschnitte: Datenmodell, Rechte (inkl. Rechte überlassen, Zuständigkeit für Schulungen), Seiten und API, Vorstandsposten
 
 ## Datenmodell
 
@@ -45,7 +45,7 @@ sich allein nach Start und Ende; die Detailseite nennt den Rechtezeitraum je Bes
   archivieren und besetzen, auch ohne selbst einen Posten zu halten.
 - Welche Rechte ein Posten gewährt, ändern nur Admins (`users:manage`) auf der Detailseite. Zur Wahl
   stehen die Rechte aus `POSTEN_RECHTE` (`packages/shared/src/roles.ts`: `users:manage`, `posten:bearbeiten`,
-  `waren:verwalten`, `inventar:verwalten`, `events:verwalten`, `kalender:einrichten`, `schluessel:verwalten`, `umfragen:verwalten`, `trichter:verwalten`, `protokolle:schreiben`, `privatpartys:verwalten`, `finanzen:lesen`, `finanzen:buchen`, `finanzen:verwalten`, `finanzen:pruefen`); weitere Rechte
+  `waren:verwalten`, `inventar:verwalten`, `events:verwalten`, `kalender:einrichten`, `schluessel:verwalten`, `umfragen:verwalten`, `trichter:verwalten`, `protokolle:schreiben`, `privatpartys:verwalten`, `finanzen:lesen`, `finanzen:buchen`, `finanzen:verwalten`, `finanzen:pruefen`, `schulungen:verwalten`); weitere Rechte
   trägt man dort ein.
 - **Nur Posten mit eigenen Rechten:** Wer einen Posten besetzen will (`POST` und `PUT` einer Besetzung) oder einen archivierten
   Posten wieder aktiviert (`archiviert: false`), muss selbst alle Rechte halten, die der Posten gewährt, sonst 403
@@ -55,6 +55,35 @@ sich allein nach Start und Ende; die Detailseite nennt den Rechtezeitraum je Bes
   einzusetzen, geht nur mit einem aktiven (400 sonst).
 - Es gibt keine eigene Vorstandsrolle: Archivierte Posten sehen und reaktivieren alle mit `posten:bearbeiten`.
 
+### Zuständigkeit für Schulungen
+
+Ein Posten kann für eine Schulung zuständig sein (Tabelle `schulung_zustaendigkeiten` mit Start- und Enddatum, Pflege auf der
+Schulungsseite mit `schulungen:verwalten`). Zuständig ist, wer den Posten am jeweiligen Tag innerhalb der Übergangszeit hält
+(`rechteAktiv`); das braucht kein Postenrecht und ist nicht `posten_rechte`. Details in [schulungen.md](./schulungen.md#rechte).
+
+### Rechte überlassen
+
+Eine vierte Rechtequelle (Tabelle `rechte_ueberlassungen`, Migrationen bis `0287`): einzelne Rechte, optional befristet, die ein Mitglied
+einem anderen gibt. Wirksam wird sie bei jedem Request berechnet (`effektiveRechte(sub)`), nichts wird bei Ende aktiv gelöscht.
+
+- **Postenüberlassung:** Wer einen Posten rechte-aktiv innehat, überlässt Rechte, die der Posten gewährt (`posten_rechte`). Sie hängt an der
+  `besetzung_id` der überlassenden Person und endet mit deren Rechtezeitraum, mit dem Archivieren oder wenn der Posten das Recht nicht mehr gewährt.
+  Das Löschen einer Besetzung löscht ihre Überlassungen in derselben Transaktion.
+  Dasselbe gilt, wenn bei einer Besetzung das Mitglied gewechselt wird. Im Besetzungsdialog fragt vorher ein
+  Bestätigungsdialog („Damit wird auch die Rechteüberlassung für X, Y gelöscht.“, Empfänger:innen per `StatusName`).
+  Die Liste zeigt das effektive Ende (`wirksamBis`): das frühere von eigenem Ende und Ende der Postenrechte der
+  Besetzung (inkl. Übergangsmonat, „bis … (Ende der Postenrechte)“); derselbe Wert steht im Push-Text.
+- **Direkte Vergabe:** Wer `rechte:vergeben` hat, vergibt beliebige Rechte aus `POSTEN_RECHTE`, aber nur solche, die er selbst hat (sonst 403).
+- **Keine Weitergabe:** Überlassene Rechte lassen sich nicht weiter überlassen; Ausnahme: wer `rechte:vergeben` überlassen bekommt, darf direkt vergeben.
+- **Verwaltung:** Ändern und Beenden einer Postenüberlassung: aktuelle Posteninhaber:innen und `rechte:vergeben`; direkte Vergaben nur
+  `rechte:vergeben`. Die Empfänger:in darf jede Überlassung an sich zurückgeben. Beenden = löschen, keine Historie.
+- Empfänger:in muss aktiv sein und darf nicht die vergebende Person sein (400); Ende ≥ Start; Start darf in der Zukunft liegen,
+  das Ende beim Anlegen nicht in der Vergangenheit. Beim Ändern werden nur neu hinzugefügte Rechte gegen Posten- bzw. eigene Rechte geprüft
+  und das Ende darf in der Vergangenheit liegen. Mehrere Überlassungen an eine Person werden vereinigt.
+- **Push** `rechte.ueberlassen` beim Anlegen an die Empfänger:in (siehe [benachrichtigungen.md](./benachrichtigungen.md)).
+- UI: `RechteUeberlassungDialog`, `RechteUeberlassungListe` (siehe [ui-bausteine.md](./ui-bausteine.md)); auf der Postendetailseite
+  für Posteninhaber:innen, auf `/mitglieder/<name>` für `rechte:vergeben`, auf `/profil` die eigenen.
+
 ## Seiten und API
 
 | Seite          | Wer            | Zweck                                                                                                                  |
@@ -62,13 +91,18 @@ sich allein nach Start und Ende; die Detailseite nennt den Rechtezeitraum je Bes
 | `/posten`      | `posten:lesen` | Kacheln (Handy) bzw. Tabelle (ab `sm`) mit Name und aktuellen Besetzern (Username); Editoren: Anlegen, Archiv-Schalter |
 | `/posten/<id>` | `posten:lesen` | Detail; Editoren bearbeiten, archivieren, besetzen; Admins setzen die Rechte                                           |
 
-| Route                                                | Wer                 | Hinweise                                              |
-| ---------------------------------------------------- | ------------------- | ----------------------------------------------------- |
-| `GET /api/posten`, `GET /api/posten/:id`             | `posten:lesen`      | Archivierte nur mit `posten:bearbeiten` (`?archiv=1`) |
-| `POST /api/posten`, `PUT /api/posten/:id`            | `posten:bearbeiten` |                                                       |
-| `PUT /api/posten/:id/archiv`                         | `posten:bearbeiten` | `{ archiviert }`                                      |
-| `POST/PUT/DELETE /api/posten/:id/besetzungen[/:bid]` | `posten:bearbeiten` | Ende darf nicht vor dem Start liegen                  |
-| `PUT /api/admin/posten/:id/rechte`                   | Admin               | `{ rechte }`                                          |
+| Route                                                | Wer                                     | Hinweise                                              |
+| ---------------------------------------------------- | --------------------------------------- | ----------------------------------------------------- |
+| `GET /api/posten`, `GET /api/posten/:id`             | `posten:lesen`                          | Archivierte nur mit `posten:bearbeiten` (`?archiv=1`) |
+| `POST /api/posten`, `PUT /api/posten/:id`            | `posten:bearbeiten`                     |                                                       |
+| `PUT /api/posten/:id/archiv`                         | `posten:bearbeiten`                     | `{ archiviert }`                                      |
+| `POST/PUT/DELETE /api/posten/:id/besetzungen[/:bid]` | `posten:bearbeiten`                     | Ende darf nicht vor dem Start liegen                  |
+| `PUT /api/admin/posten/:id/rechte`                   | Admin                                   | `{ rechte }`                                          |
+| `GET /api/rechte-ueberlassungen?posten=<id>`         | `posten:lesen`                          | Überlassungen eines Postens                           |
+| `GET /api/rechte-ueberlassungen?mitglied=<sub>`      | `mitglieder:lesen` oder eigene `sub`    | Überlassungen an ein Mitglied                         |
+| `POST /api/rechte-ueberlassungen`                    | Posteninhaber:in oder `rechte:vergeben` | 201 `{ id }`; mit `postenId` oder direkt              |
+| `PUT /api/rechte-ueberlassungen/:id`                 | Verwaltung (s. o.)                      | Rechte, Zeitraum                                      |
+| `DELETE /api/rechte-ueberlassungen/:id`              | Verwaltung oder Empfänger:in            | Beenden bzw. Zurückgeben                              |
 
 Mitgliederliste und -detail führen die aktuellen Posten eines Mitglieds als Links auf (Feld `posten`
 in `GET /api/mitglieder`).

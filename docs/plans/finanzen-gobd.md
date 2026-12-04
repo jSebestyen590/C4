@@ -10,18 +10,17 @@ nur lokal, falls `packages/api/.env.local` existiert (`pnpm db:up`); sonst über
 
 ## Entscheidungen (mit dem Nutzer geklärt, 22.11.2026)
 
-| Thema           | Entscheidung                                                                                                   |
-| --------------- | -------------------------------------------------------------------------------------------------------------- |
-| Festschreibung  | Manuell durch `finanzen:verwalten`, Monat für Monat der Reihe nach; Push-Erinnerung ab dem 10. des Folgemonats |
-| Storno          | Storno-Datum muss in einem offenen Monat liegen; der festgeschriebene Monat bleibt unverändert                  |
-| CloudTrail      | In Scheibe 5; Bootstrap-Terraform wendet der Nutzer vorher von Hand an                                          |
-| Datenexport     | ZIP mit CSV-Dateien + `index.xml` (Beschreibungsstandard GDPdU) + `beschreibung.txt`                            |
-| Mail            | Keine (kein SES); Push und Anzeige in der App                                                                   |
+| Thema          | Entscheidung                                                                                                   |
+| -------------- | -------------------------------------------------------------------------------------------------------------- |
+| Festschreibung | Manuell durch `finanzen:verwalten`, Monat für Monat der Reihe nach; Push-Erinnerung ab dem 10. des Folgemonats |
+| Storno         | Storno-Datum muss in einem offenen Monat liegen; der festgeschriebene Monat bleibt unverändert                 |
+| CloudTrail     | In Scheibe 5; Bootstrap-Terraform wendet der Nutzer vorher von Hand an                                         |
+| Datenexport    | ZIP mit CSV-Dateien + `index.xml` (Beschreibungsstandard GDPdU) + `beschreibung.txt`                           |
+| Mail           | Keine (kein SES); Push und Anzeige in der App                                                                  |
 
 Weitere Festlegungen (vom Planer, ohne Rückfrage):
 
-- **Buchungsdatum bei fachlichen Quellen:** Freie Buchung, Umbuchung und Storno: Datum in festgeschriebenem Monat →
-  400. Beleg, Erstattung, Zählung, Kassenabrechnung: liegt das fachliche Datum (Beleg-/Bezahl-/Eventdatum) in einem
+- **Buchungsdatum bei fachlichen Quellen:** Freie Buchung, Umbuchung und Storno: Datum in festgeschriebenem Monat → 400. Beleg, Erstattung, Zählung, Kassenabrechnung: liegt das fachliche Datum (Beleg-/Bezahl-/Eventdatum) in einem
   festgeschriebenen Monat, bucht die API mit dem **ersten offenen Tag** als Buchungsdatum; Beleg-, Bezahl- und
   Eventdatum bleiben unverändert gespeichert. Die Seiten zeigen das vor dem Buchen an („Der Monat 01/2027 ist
   festgeschrieben, gebucht wird mit Datum 01.02.2027.“).
@@ -42,6 +41,7 @@ Migrationen (je ein Statement, Down-Dateien in `db/migrations/down/`): `0250_fin
 `0251_fin_festschreibungen_monat_idx.sql` (eindeutig auf `monat`, Muster 0236/0238). Drizzle in `db/schema.ts`.
 
 **Shared** (`packages/shared/src/finanzenAbschluss.ts`, mit Unit-Tests):
+
 - `festgeschriebenBis(monate: string[]): string | null` (letzter Tag des letzten Monats, `JJJJ-MM-TT`)
 - `ersterOffenerTag(festBis)`, `naechsterFestschreibbarerMonat({ letzterFest, fruehesteBuchung, heuteBerlin })`
 - `buchungsdatumFuer(gewuenscht, festBis, verschiebbar)` → `{ datum, verschoben }` oder Fehlermeldung
@@ -61,6 +61,7 @@ liefert die Antwort das tatsächliche Buchungsdatum.
 Festschreibung mit 40001 abbricht. Eindeutiger Index auf `monat` fängt Doppelte zusätzlich.
 
 **Ablauf `POST /api/finanzen/festschreibungen`** (`finanzen:verwalten`, Idempotenz wie beim Buchen):
+
 1. `monat` muss `naechsterFestschreibbarerMonat` sein (sonst 409 „Als Nächstes ist MM/JJJJ dran.“).
 2. Kette laden (`kettenDaten`), `pruefeKette`; bei Fehlern 409 „Die Kette hat Fehler, Festschreibung nicht möglich.“
 3. Archiv schreiben: `festschreibung/<JJJJ-MM>.jsonl` (alle Buchungen mit Datum im Monat, Zeilenformat wie täglicher
@@ -91,6 +92,7 @@ VersionId + Anzahl), `lesen(schluessel, versionId?)` (Text) und `dateiPruefsumme
 
 Reine Prüfung in shared (`pruefeArchiv(db: KettenBuchung[], archiv)`), Ein-/Ausgabe in der Route
 `GET /api/finanzen/kette` (`routes/finanzen.ts` 945):
+
 - `export/*.jsonl` und `festschreibung/*.jsonl` parsen → je `seq`: Hash, `prev_hash` und kanonische Buchung müssen
   mit der Datenbank übereinstimmen (Fehler `archiv_abweichung`); `seq` im Archiv, aber nicht in der DB →
   `archiv_fehlt_in_db`. Buchungen nach dem letzten Export sind kein Fehler, nur `nichtExportiert: n`.
@@ -98,9 +100,9 @@ Reine Prüfung in shared (`pruefeArchiv(db: KettenBuchung[], archiv)`), Ein-/Aus
 - Mehr als eine Version eines Export-/Anker-Objekts → Fehler `archiv_ueberschrieben` (alle Versionen prüfen).
 - Jede Beleg-Datei der Kette: Prüfsumme in S3 = `sha256` (Fehler `beleg_datei`, auch wenn sie fehlt).
 - S3 parallel mit Begrenzung (z. B. 16 gleichzeitig).
-`KettenFehlerArt` und `KETTEN_FEHLER_LABELS` erweitern; `KettenErgebnisDto` bekommt
-`archiv: { exporte, anker, festschreibungen, belegdateien, nichtExportiert, eingerichtet }`. Ohne Bucket:
-`archiv.eingerichtet = false`, nur DB-Prüfung wie bisher.
+  `KettenFehlerArt` und `KETTEN_FEHLER_LABELS` erweitern; `KettenErgebnisDto` bekommt
+  `archiv: { exporte, anker, festschreibungen, belegdateien, nichtExportiert, eingerichtet }`. Ohne Bucket:
+  `archiv.eingerichtet = false`, nur DB-Prüfung wie bisher.
 
 Tests: Fake-Archiv mit manipulierter Exportzeile, abweichendem Anker, zweiter Version, falscher Beleg-Prüfsumme.
 

@@ -10,6 +10,7 @@ import {
   PasswordInput,
   InputClearButton,
   Pill,
+  Popover,
   Select,
   Switch,
   Tabs,
@@ -26,7 +27,9 @@ export const theme = createTheme({
   defaultRadius: 'md',
   components: {
     Button: Button.extend({ defaultProps: { size: 'md' } }),
-    TextInput: TextInput.extend({ defaultProps: { size: 'md' } }),
+    // Free text fields describe things (Schulung, Event, Beleg ...), not the signed-in person: stop iOS
+    // from suggesting the own name/address. Fields for person data set explicit tokens (ProfilPage).
+    TextInput: TextInput.extend({ defaultProps: { size: 'md', autoComplete: 'off' } }),
     PasswordInput: PasswordInput.extend({
       defaultProps: {
         size: 'md',
@@ -45,28 +48,50 @@ export const theme = createTheme({
     InputClearButton: InputClearButton.extend({
       defaultProps: { 'aria-label': 'Leeren' },
       styles: {
-        root: { '--cb-size': '2.625rem', width: '2.625rem', height: '2.625rem', minWidth: '2.625rem' },
+        // Inside the 42px field minus its 1px border, so it doesn't cover the border or the focus ring.
+        root: {
+          '--cb-size': '2.5rem',
+          '--cb-icon-size': '1.125rem',
+          width: '2.5rem',
+          height: '2.5rem',
+          minWidth: '2.5rem',
+          backgroundColor: 'transparent',
+        },
       },
     }),
     // Tab rows and switch rows: 42px touch target.
+    // Dropdowns (Select, MultiSelect, Menu, ...) use `position: fixed` instead of Mantine's default `absolute`.
+    // Modal and Drawer are fixed and lock the body scroll. On iOS focusing a field there scrolls the visual
+    // viewport / layout viewport for a moment; an absolutely positioned dropdown (in a portal on body) is then
+    // measured against a document that is not what the fixed field moves with and stays too low afterwards
+    // (autoUpdate gets no scroll event for it). A fixed dropdown moves with the fixed Modal/Drawer, and Floating
+    // UI corrects fixed positions for the visual viewport offset.
+    Popover: Popover.extend({ defaultProps: { floatingStrategy: 'fixed' } }),
     Tabs: Tabs.extend({ styles: { tab: { minHeight: '2.625rem' } } }),
     Switch: Switch.extend({
       styles: {
         body: { minHeight: '2.625rem', alignItems: 'center' },
-        labelWrapper: { display: 'flex', alignItems: 'center', minHeight: '2.625rem' },
+        // Mantine's labelWrapper is a column flex box: `justifyContent` centers the label vertically.
+        labelWrapper: { display: 'flex', justifyContent: 'center', minHeight: '2.625rem' },
       },
     }),
-    Textarea: Textarea.extend({ defaultProps: { size: 'md' } }),
+    Textarea: Textarea.extend({ defaultProps: { size: 'md', autoComplete: 'off' } }),
     FileInput: FileInput.extend({ defaultProps: { size: 'md' } }),
     // Selects are not free text: stop iOS from offering AutoFill suggestions above the keyboard.
+    // No inputMode default: a non-searchable Select is readOnly and opens no keyboard anyway, a
+    // searchable one needs it for typing.
     // No opening on (keyboard) focus: Enter then moves to the next field instead of picking the
     // highlighted option; a click or typing still opens the dropdown.
     Select: Select.extend({
-      defaultProps: { size: 'md', autoComplete: 'off', inputMode: 'none', openOnFocus: false },
+      defaultProps: { size: 'md', autoComplete: 'off', openOnFocus: false },
     }),
     Autocomplete: Autocomplete.extend({ defaultProps: { size: 'md' } }),
     NumberInput: NumberInput.extend({ defaultProps: { size: 'md' } }),
-    MultiSelect: MultiSelect.extend({ defaultProps: { size: 'md', autoComplete: 'off' } }),
+    // Like Select: no opening on focus (a dialog's autofocus would cover its buttons with the list);
+    // a click, the chevron or typing opens it.
+    MultiSelect: MultiSelect.extend({
+      defaultProps: { size: 'md', autoComplete: 'off', openOnFocus: false },
+    }),
     TagsInput: TagsInput.extend({ defaultProps: { size: 'md' } }),
     Checkbox: Checkbox.extend({ defaultProps: { size: 'md' } }),
     Chip: Chip.extend({ defaultProps: { size: 'md' } }),

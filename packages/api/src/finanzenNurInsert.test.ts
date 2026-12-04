@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest';
 
 // Guard: the journal tables are insert-only. No production code may update or delete them.
 const TABELLEN =
-  'finBuchungen|finBuchungszeilen|finStueckelung|finZaehlungen|finZaehlungPosten|buchEintraege|buchTarife|buchAbrechnungen|buchSeitenVerlauf|finKassenzaehlungen|finKassenzaehlungPosten|finKassenabrechnungen|finKassenabrechnungPosten|finKassenabrechnungTransfers|finKassenabrechnungEvents|finBelege|finBelegposten|finBelegKorrekturen|finErstattungen|finErstattungBelege|finExporte|finFestschreibungen|finDatenexporte|finRechnungEinstellungen|finRechnungen|finRechnungsposten|finRechnungZahlungen|finRechnungDateien|finSumupTransaktionen|finSumupAuszahlungen|finSumupZuordnungen|warenAbgleichKorrekturen';
+  'finBuchungen|finBuchungszeilen|finStueckelung|finZaehlungen|finZaehlungPosten|buchEintraege|buchTarife|buchAbrechnungen|buchSeitenVerlauf|finKassenzaehlungen|finKassenzaehlungPosten|finKassenabrechnungen|finKassenabrechnungPosten|finKassenabrechnungTransfers|finKassenabrechnungEvents|finBelege|finBelegposten|finBelegKorrekturen|finErstattungen|finErstattungBelege|finExporte|finFestschreibungen|finDatenexporte|finRechnungEinstellungen|finRechnungen|finRechnungsposten|finRechnungZahlungen|finRechnungDateien|finSumupTransaktionen|finSumupAuszahlungen|finSumupZuordnungen|warenAbgleichKorrekturen|schulungEintraege|schulungExporte';
 const SQL_TABELLEN =
-  'fin_buchungen|fin_buchungszeilen|fin_stueckelung|fin_zaehlungen|fin_zaehlung_posten|buch_eintraege|buch_tarife|buch_abrechnungen|buch_seiten_verlauf|fin_kassenzaehlungen|fin_kassenzaehlung_posten|fin_kassenabrechnungen|fin_kassenabrechnung_posten|fin_kassenabrechnung_transfers|fin_kassenabrechnung_events|fin_belege|fin_belegposten|fin_beleg_korrekturen|fin_erstattungen|fin_erstattung_belege|fin_exporte|fin_festschreibungen|fin_datenexporte|fin_rechnung_einstellungen|fin_rechnungen|fin_rechnungsposten|fin_rechnung_zahlungen|fin_rechnung_dateien|fin_sumup_transaktionen|fin_sumup_auszahlungen|fin_sumup_zuordnungen|waren_abgleich_korrekturen';
+  'fin_buchungen|fin_buchungszeilen|fin_stueckelung|fin_zaehlungen|fin_zaehlung_posten|buch_eintraege|buch_tarife|buch_abrechnungen|buch_seiten_verlauf|fin_kassenzaehlungen|fin_kassenzaehlung_posten|fin_kassenabrechnungen|fin_kassenabrechnung_posten|fin_kassenabrechnung_transfers|fin_kassenabrechnung_events|fin_belege|fin_belegposten|fin_beleg_korrekturen|fin_erstattungen|fin_erstattung_belege|fin_exporte|fin_festschreibungen|fin_datenexporte|fin_rechnung_einstellungen|fin_rechnungen|fin_rechnungsposten|fin_rechnung_zahlungen|fin_rechnung_dateien|fin_sumup_transaktionen|fin_sumup_auszahlungen|fin_sumup_zuordnungen|waren_abgleich_korrekturen|schulung_eintraege|schulung_exporte';
 
 const MUSTER: RegExp[] = [
   new RegExp(`\\.(update|delete)\\(\\s*(${TABELLEN})\\b`, 'g'),
@@ -51,6 +51,10 @@ describe('Finanz-Journal ist insert-only', () => {
     expect(treffer('UPDATE fin_konten SET x = 1')).toHaveLength(0);
     expect(treffer('db.update(warenAbgleichKorrekturen).set({})')).toHaveLength(1);
     expect(treffer('DELETE FROM waren_abgleich_korrekturen')).toHaveLength(1);
+    expect(treffer('db.update(schulungEintraege).set({})')).toHaveLength(1);
+    expect(treffer('DELETE FROM schulung_exporte')).toHaveLength(1);
+    expect(treffer('db.update(schulungZaehler).set({})')).toHaveLength(0);
+    expect(treffer('db.update(schulungTermine).set({})')).toHaveLength(0);
     expect(treffer('db.update(einstellungen).set({})')).toHaveLength(0);
     expect(treffer('db.insert(finBuchungen).values({})')).toHaveLength(0);
   });

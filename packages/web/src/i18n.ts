@@ -1,17 +1,19 @@
 import type {
   Anrede,
+  Gegendert,
   BuchungsArt,
   Kontaktkanal,
   MhdArt,
   EventBewertung,
   MitgliedStatus,
-  Permission,
   PrivatpartyStatus,
   ProtokollArt,
   ProtokollStatus,
   ProtokollTeilnahmeWert,
   Quelle,
   Role,
+  FaelligkeitZustand,
+  SchulungEintragTyp,
   EventArt,
   EventDauer,
   SchichtArt,
@@ -30,8 +32,8 @@ export { IFCO_GRUNDFLAECHE_LABELS, IFCO_MASSE } from '@c4/shared';
 // Kinds of Lagerort (Lagerort / Regal / Regalboden); the labels live in shared next to the rules.
 export { LAGERORT_ART_LABELS } from '@c4/shared';
 
-/** Labels that name a person: one form per way of addressing them (male, female, neutral). */
-export type Gegendert = Record<Anrede, string>;
+// Gendered labels and the status labels live in `@c4/shared` (the API needs them for push texts).
+export type { Gegendert } from '@c4/shared';
 
 export const ROLE_LABELS: Record<Role, Gegendert> = {
   admin: { maennlich: 'Administrator', weiblich: 'Administratorin', neutral: 'Administrator:in' },
@@ -51,47 +53,10 @@ export const ANREDE_LABELS: Gegendert = {
   neutral: 'Neutral (z. B. Anwärter:in)',
 };
 
-export const PERMISSION_LABELS: Record<Permission, string> = {
-  'users:manage': 'Benutzer verwalten',
-  'content:read': 'Inhalte lesen',
-  'mitglieder:lesen': 'Mitglieder ansehen',
-  'profil:bearbeiten': 'Eigenes Profil bearbeiten',
-  'posten:lesen': 'Posten ansehen',
-  'posten:bearbeiten': 'Posten bearbeiten',
-  'waren:lesen': 'Waren ansehen',
-  'bestand:buchen': 'Bestand buchen',
-  'waren:verwalten': 'Waren verwalten',
-  'inventar:lesen': 'Inventar ansehen',
-  'inventar:umraeumen': 'Inventar umräumen und verleihen',
-  'inventar:verwalten': 'Inventar verwalten',
-  'kalender:lesen': 'Kalender ansehen',
-  'events:verwalten': 'Events verwalten',
-  'kalender:einrichten': 'Kalender einrichten',
-  'schluessel:lesen': 'Schlüssel ansehen und übergeben',
-  'schluessel:verwalten': 'Schlüssel verwalten',
-  'umfragen:lesen': 'Umfragen ansehen, erstellen und abstimmen',
-  'umfragen:verwalten': 'Alle Umfragen verwalten',
-  'trichter:lesen': 'Trichter sehen und Durchgänge eintragen',
-  'trichter:verwalten': 'Trichter verwalten',
-  'bilder:lesen': 'Bilder ansehen und Ordner anlegen',
-  'protokolle:lesen': 'Protokolle lesen',
-  'protokolle:schreiben': 'Protokolle schreiben',
-  'privatpartys:verwalten': 'Privatpartys verwalten',
-  'buch:lesen': 'Eigenes Buch lesen',
-  'kasse:zaehlen': 'Kasse zählen',
-  'belege:einreichen': 'Belege einreichen',
-  'finanzen:lesen': 'Finanzen lesen',
-  'finanzen:buchen': 'Finanzen buchen',
-  'finanzen:verwalten': 'Finanzen verwalten',
-  'finanzen:pruefen': 'Finanzen prüfen',
-};
+/** German permission labels live in `@c4/shared` (the API needs them for push texts). */
+export { PERMISSION_LABELS } from '@c4/shared';
 
-export const MITGLIED_STATUS_LABELS: Record<MitgliedStatus, Gegendert> = {
-  anwaerter: { maennlich: 'Anwärter', weiblich: 'Anwärterin', neutral: 'Anwärter:in' },
-  mitglied: { maennlich: 'Mitglied', weiblich: 'Mitglied', neutral: 'Mitglied' },
-  em: { maennlich: 'EM', weiblich: 'EM', neutral: 'EM' },
-  extern: { maennlich: 'Externer', weiblich: 'Externe', neutral: 'Externe:r' },
-};
+export { MITGLIED_STATUS_LABELS } from '@c4/shared';
 
 /** Plural of each status, used for counts („3 Anwärter:innen“). */
 export const MITGLIED_STATUS_MEHRZAHL: Record<MitgliedStatus, string> = {
@@ -140,11 +105,32 @@ export const BENACHRICHTIGUNG_BEREICH_LABELS: Record<string, string> = {
   buch: 'Buch',
   belege: 'Belege',
   finanzen: 'Finanzen',
+  rechte: 'Rechte',
+  schulungen: 'Schulungen',
+  mitglieder: 'Mitglieder',
 };
 
 /** Notification types (key = `art` in BENACHRICHTIGUNGS_ARTEN): title and one-line explanation. */
 export const BENACHRICHTIGUNG_ART_LABELS: Record<string, { titel: string; beschreibung: string }> =
   {
+    'mitglieder.aktiviert': {
+      titel: 'Neues Mitglied',
+      beschreibung: 'Wenn ein neues Mitglied seinen Account aktiviert hat.',
+    },
+    'schulungen.bestaetigen': {
+      titel: 'Schulung bestätigen',
+      beschreibung:
+        'Wenn du nach einer Schulung deine Teilnahme bestätigen sollst. Wird täglich wiederholt, bis du antwortest.',
+    },
+    'schulungen.unbestaetigt': {
+      titel: 'Schulung nicht bestätigt',
+      beschreibung:
+        'Wenn für eine Schulung, für die du zuständig bist, Teilnahmen noch nicht bestätigt sind.',
+    },
+    'rechte.ueberlassen': {
+      titel: 'Rechte überlassen',
+      beschreibung: 'Wenn dir jemand Rechte überlässt oder vergibt.',
+    },
     'buch.ueberzug': {
       titel: 'Buch überzogen',
       beschreibung: 'Wenn dein Buch nach einer Abrechnung unter dem erlaubten Überzug liegt.',
@@ -403,3 +389,19 @@ export const PRIVATPARTY_STATUS_LABELS: Record<PrivatpartyStatus, string> = {
 
 // How much a wish date is wanted; the labels live in shared because the poll options use them, too.
 export { PRIVATPARTY_STUFEN_NAMEN as PRIVATPARTY_STUFE_LABELS } from '@c4/shared';
+
+/** State of a member for a Schulung (`FaelligkeitZustand`). */
+export const SCHULUNG_ZUSTAND_LABELS: Record<FaelligkeitZustand, string> = {
+  nie: 'Nie geschult',
+  abgelaufen: 'Abgelaufen',
+  laeuft_ab: 'Läuft bald ab',
+  gueltig: 'Gültig',
+};
+
+/** Entry types of the Schulungen hash chain. */
+export const SCHULUNG_EINTRAG_TYP_LABELS: Record<SchulungEintragTyp, string> = {
+  abschluss: 'Abschluss',
+  nachtrag: 'Nachtrag',
+  bestaetigung: 'Bestätigung',
+  ablehnung: 'Ablehnung',
+};

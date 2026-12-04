@@ -3,6 +3,7 @@ import type { Anrede } from './anrede';
 import { beschreibung, eindeutig, idSchema, name, zeitpunktSchema } from './bausteine';
 import { datumAnzeigen } from './datum';
 import { datumSchema } from './schemas';
+import type { EventSchulungDto } from './schulungen';
 import { MITGLIED_STATI, type MitgliedStatus } from './status';
 
 // ---------------------------------------------------------------------------------------------
@@ -129,7 +130,7 @@ export function statistikJahr(iso: string): number {
   return berlinWandzeit(new Date(iso).getTime()).jahr;
 }
 
-function tageDazu(datum: string, tage: number): string {
+export function tageDazu(datum: string, tage: number): string {
   const d = new Date(`${datum}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + tage);
   return d.toISOString().slice(0, 10);
@@ -423,6 +424,20 @@ export function eventZeitenAus(
   };
 }
 
+/**
+ * Subs of members to enter as Dienste right after creating the event (only `POST /kalender/events`;
+ * an update ignores them): per Bedarf for a Betrieb Schicht, per Schicht for Aufbau/Putzen.
+ */
+const personenSchema = z
+  .array(idSchema('Ungültiges Mitglied.'))
+  .max(50, 'Höchstens 50 Personen sind möglich.')
+  .optional();
+
+/** A Bedarf of a new event: `bedarfEingabeSchema` plus the persons to enter. */
+const eventBedarfSchema = z
+  .object({ ...bedarfEingabeSchema.shape, personen: personenSchema })
+  .refine((v) => v.wunsch >= v.minimum, wunschNichtUnterMinimum);
+
 export const schichtEingabeSchema = z.discriminatedUnion('art', [
   z
     .object({
@@ -431,7 +446,12 @@ export const schichtEingabeSchema = z.discriminatedUnion('art', [
       art: z.literal('betrieb'),
       beginn: zeitpunktSchema,
       ende: zeitpunktSchema,
-      bedarfe: bedarfeSchema,
+      bedarfe: z
+        .array(eventBedarfSchema)
+        .min(1, 'Eine Betriebs-Schicht braucht mindestens eine Dienstform.')
+        .refine((b) => eindeutig(b.map((x) => x.dienstformId)), {
+          message: 'Jede Dienstform darf nur einmal vorkommen.',
+        }),
     })
     .refine(schichtEnde, schichtEndeFehler),
   z
@@ -440,6 +460,7 @@ export const schichtEingabeSchema = z.discriminatedUnion('art', [
       ...anzahlFelder,
       beginn: zeitpunktSchema,
       ende: zeitpunktSchema,
+      personen: personenSchema,
     })
     .refine(schichtEnde, schichtEndeFehler)
     .refine((v) => v.wunsch >= v.minimum, wunschNichtUnterMinimum),
@@ -479,6 +500,15 @@ export const eventEingabeSchema = z
     ersetzeSerie: z.boolean().optional(),
     /** Creates the OneDrive photo folder of the event when it has none yet (see bilder.ts). */
     bilderOrdner: z.boolean().optional(),
+    /** Makes the new event a Termin of this Schulung (create only; see schulungen.ts). */
+    schulungId: z.uuid('Ungültige Schulung.').optional(),
+    /** With `schulungId`: members whose validity ends within this many months were invited (kept on the Termin). */
+    schulungEinladenMonate: z
+      .number()
+      .int('Bitte gib eine ganze Zahl an.')
+      .min(0, 'Die Monate dürfen nicht negativ sein.')
+      .max(120, 'Höchstens 120 Monate.')
+      .optional(),
   })
   .refine(eventDauerOk, eventDauerFehlerMeldung);
 export type EventEingabe = z.infer<typeof eventEingabeSchema>;
@@ -720,6 +750,8 @@ export interface EventDto {
   bilderOrdnerId: string | null;
   /** The Privatparty the event was made for; only filled in the detail for holders of `privatpartys:verwalten`. */
   privatpartyId?: string | null;
+  /** The Schulung the event is a Termin of; only in the detail. */
+  schulung?: EventSchulungDto;
 }
 
 /** Title to display: the entered title, else the Kategorie's name, else "Event". */

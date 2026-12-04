@@ -110,6 +110,9 @@ jobs:
         run: |
           BUCKET=$(jq -r .web_bucket app-outputs.json)
           DIST=$(jq -r .distribution_id app-outputs.json)
+          URL=$(jq -r .url app-outputs.json)
+          # Link preview crawlers (e.g. Telegram) need an absolute og:image URL.
+          sed -i "s|content=\"/app/icon-512.png\"|content=\"${URL}icon-512.png\"|" packages/web/dist/index.html
           # Hashed assets are immutable; index.html, the manifest and the service worker must always be revalidated.
           aws s3 sync packages/web/dist "s3://$BUCKET/app" --delete \
             --exclude config.json --exclude index.html --exclude manifest.webmanifest --exclude sw.js \
@@ -120,7 +123,7 @@ jobs:
             --cache-control "no-cache" --content-type application/manifest+json
           aws s3 cp packages/web/dist/sw.js "s3://$BUCKET/app/sw.js" \
             --cache-control "no-cache" --content-type text/javascript
-          aws cloudfront create-invalidation --distribution-id "$DIST" --paths "/app/index.html" "/app/config.json" "/app/manifest.webmanifest" "/app/sw.js"
+          aws cloudfront create-invalidation --distribution-id "$DIST" --paths "/app/*"
 
       # First-ever deploy: the database only exists after apply.
       - name: Migrate database (first deploy)

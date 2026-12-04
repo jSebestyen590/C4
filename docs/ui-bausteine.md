@@ -1,0 +1,144 @@
+# UI-Bausteine
+
+Wiederverwendbare Komponenten, Hooks und Helfer im Web (`packages/web/src`) und die globalen Defaults aus `theme.ts`.
+
+## Überblick
+
+Bevor du ein Feld, einen Dialog, eine Liste oder ein Verhalten (z. B. „Dropdown öffnet erst bei Klick oder Eingabe“) neu
+baust, schau hier nach, ob es das schon gibt, auch in einem anderen Feature. Wer einen Baustein anlegt, ändert oder ein
+Verhalten aus einem Feature allgemein nutzbar macht, trägt ihn hier im selben Change ein: Datei, wofür, wichtige Props.
+Verhalten, das an mehreren Stellen gleich sein soll, gehört in den Baustein oder ins Theme, nicht als Prop-Kombination an
+einzelne Aufrufe.
+
+Abschnitte: Theme-Defaults, Auswahlfelder, Zahlen und Beträge, Datum und Zeit, Mitglieder und Status, Listen und Layout,
+Dialoge und Hinweise, Sortieren, Entwürfe und Netz, Was es (noch) nicht gibt
+
+## Theme-Defaults
+
+`packages/web/src/theme.ts`, gilt für alle Aufrufe ohne eigene Props:
+
+- Eingaben und Buttons (`Button`, `TextInput`, `Textarea`, `Select`, `MultiSelect`, `NumberInput`, `Autocomplete`,
+  `TagsInput`, `FileInput`, `PasswordInput`, `Checkbox`, `Chip`): `size: 'md'` (42px hoch, 16px Schrift, kein iOS-Zoom).
+- `TextInput` und `Textarea`: `autoComplete: 'off'`, damit iOS im Feld „Name“ einer Schulung, eines Events usw. nicht den
+  eigenen Namen vorschlägt. Felder für echte Personendaten setzen explizite Tokens (`username`, `given-name`, `family-name`,
+  `tel`, `street-address`, `bday`, `email` wie in `ProfilPage`/`EmailAendern`); kein `name="name"` an Sachformularen.
+- `Select` und `MultiSelect`: `autoComplete: 'off'`, `openOnFocus: false`. Die Liste öffnet erst bei Klick oder Eingabe;
+  Enter springt per Tastatur zum nächsten Feld.
+- `Popover` (und damit Dropdowns von Select/MultiSelect/Autocomplete/TagsInput, Menüs): `floatingStrategy: 'fixed'`, damit
+  Listen in Modal/Drawer nach dem kurzen iOS-Fokus-Scroll nicht versetzt sitzen.
+- Kein `inputMode` an Selects: Nicht durchsuchbare sind `readOnly` und öffnen keine Tastatur, durchsuchbare sollen sie
+  am Handy öffnen.
+- 42px-Touch-Ziele für `CloseButton`, `InputClearButton` (aria-label „Leeren“), `Tabs`, `Switch`, Umschalter im
+  `PasswordInput`; `Pill` hat das aria-label „Entfernen“.
+- `Switch`: Das Label sitzt immer vertikal mittig zum Schalter (Theme, `labelWrapper` mit `justifyContent: 'center'`,
+  da Mantine ihn als Spalte anlegt). Keine eigenen `mt`/`mb` zum Ausrichten; in einer Zeile mit Feldern reicht
+  `Group align="flex-end"`, der Switch ist wie ein `md`-Feld 42px hoch.
+
+## Auswahlfelder
+
+- `ListenSelect` / `ListenMultiSelect` (`ListenSelect.tsx`): durchsuchbares Select bzw. MultiSelect, dessen Liste sich per
+  Chevron oder zweitem Klick ins Feld wieder schließt. `ListenMultiSelect` hat `schliessenNachWahl` (Liste schließt nach
+  jeder Wahl, damit „Fertig“ im Dialog am Handy erreichbar bleibt). Für die Auswahl mehrerer Personen im Dialog:
+  `ListenMultiSelect` mit `data-autofocus` und `schliessenNachWahl` (Vorbild `protokoll/BausteinFormulare.tsx`,
+  `DienstEintragenModal.tsx`).
+- `useListeUmschalten` (`ListenSelect.tsx`): derselbe Mechanismus als Hook (`{ offen, schliessen, props }` zum Spreaden),
+  wenn Select/MultiSelect direkt gebraucht werden (z. B. `PersonenKnopf.tsx`).
+- `MitgliedSelect` (`MitgliedSelect.tsx`): `ListenSelect` zur Wahl eines Mitglieds per `sub` aus einer Mitgliederliste
+  (`mitgliedOptionen`), Optionen fett in Statusfarbe; z. B. „An“ in den Schlüssel-Übergabe-Dialogen.
+  `MitgliederMultiSelect` (gleiche Datei): Mehrfachauswahl (Werte = `sub`, `ListenMultiSelect`; mit übergebenem `dropdownOpened`
+  das Listenverhalten des Aufrufers). Beide: `mitglieder` (`email` optional), `optionenAendern` für Zusatz-/Sperr-Optionen oder
+  Label-Zusätze; `mitgliedRenderOption(statusProValue)` für Selects mit eigenen Werten (z. B. Historie, Rechnungsempfänger).
+  **Jede Mitglied-Auswahl nutzt diese Bausteine**, kein eigenes `Select` mit `mitgliedOptionen`.
+- `RechteUeberlassungDialog` (`RechteUeberlassungDialog.tsx`): Dialog zum Überlassen bzw. Vergeben von Rechten (Mitglied-Select,
+  Rechte als Checkboxen, Start/Ende) und, mit `ueberlassung`, zum Ändern und Beenden. `postenId` = aus der eigenen Besetzung
+  (Rechte = Postenrechte), sonst direkte Vergabe (Rechte = eigene); `empfaenger` legt die Person fest. Dazu
+  `useUeberlassungBeenden` und `useUeberlassungenAktualisieren` (Queries, `me` und `can()` neu laden).
+- `PersonenKnopf` (`PersonenKnopf.tsx`): Icon-Knopf mit Anzahl, öffnet einen Dialog zum Eintragen der Personen eines
+  Dienstes (Mitglieder, Anwärter:innen, EMs); im Schicht-Editor des Protokolls und beim Anlegen eines Events.
+- `PfadSelect` (`PfadSelect.tsx`): Select für lange Pfad-Labels („Lager › Regal › Brett“), gewähltes Label umbrochen darunter.
+- Häufige Props am rohen `Select`: `searchable`, `allowDeselect={false}`, `nothingFoundMessage`, `selectFirstOptionOnChange`.
+
+## Zahlen und Beträge
+
+- `ZahlFeld` (`ZahlFeld.tsx`): statt `NumberInput`; große -/+ Buttons, die die Tastatur nicht öffnen.
+- `BetragFeld` (`BetragFeld.tsx`): Eurobetrag in ganzen Cent (`value: number | null`), `onWert(cent, exaktCent?, formel?)`,
+  `negativ`, `rechnen` (Rechnen im Feld), `formel`.
+- `StueckelungFeld` (`StueckelungFeld.tsx`): Bargeld-Stückelung.
+
+## Datum und Zeit
+
+- `DatumFeld` (`DatumFeld.tsx`): Wert als ISO-String, `onWert`, `loeschbar` (Default true), `tippbar` (TT.MM.JJJJ mit
+  Kalender-Popover, für Desktop-Seiten), `min`. Dazu `datumParsen`, `datumAlsIso`, `datumTextAlsIso`, `datumWertAlsIso`.
+- `ZeitFeld` (`ZeitFeld.tsx`): Uhrzeit als String; `ZeitraumFeld` (`ZeitraumFeld.tsx`): Von/bis-Paar mit Handy-Layout.
+- `datum.ts`: `formatDatum`, `formatDatumZeit` (Stile z. B. `ohneJahr`, `mittel`), `formatZeit` in `Europe/Berlin`.
+  Reine Datumsstrings (`YYYY-MM-DD`) über `datumAnzeigen` aus `@c4/shared`.
+
+## Mitglieder und Status
+
+- `StatusName` (`StatusAnzeige.tsx`): jede Erwähnung eines Mitglieds, fett in Statusfarbe, mit `mitgliedLink` (`mitglied.ts`)
+  zur Mitgliedsseite. Daneben `StatusBadge`, `StatusTitel`, `StatusFeld`, `useStatusFarbe`.
+- `mitglied.ts`: `anzeigename`, `mitgliedName`, `nebenname` (Username mit Fallback auf den Namen), `kontaktangaben`.
+- `KontaktkanalIcons`, `KontaktkanalAuswahl`, `KontaktSpeichernButton` (`KontaktkanalIcons.tsx`), `ProfilbildAnzeige`,
+  `RollenAnzeige`.
+
+## Listen und Layout
+
+- `KennzahlKachel`, `tageAnzeige` (`KennzahlKachel.tsx`): kleine Karte mit Bezeichnung, großem Wert und Zusatzzeile in einem
+  `SimpleGrid` (Auswertung „Auslagen“, „Meine Belege“); `tageAnzeige` formatiert „12,5 Tage“.
+- `KartenOderTabelle` (`KartenOderTabelle.tsx`): Karten unter `sm`, Tabelle (in `Table.ScrollContainer` mit `minWidth`) ab
+  `sm`; die Seite liefert `karte`, `kopf`, `zeile`. Ohne `minWidth` ohne Scroll-Container (Finanzen-Arbeitsseiten).
+  Handgeschrieben, weil nicht passend: Journal, Kontenplan, Bargeld. `KlickKarte`: ganze Karte als Link (`to`).
+- `RechteUeberlassungListe` (`RechteUeberlassungListe.tsx`): Überlassungen als Karten (Handy) bzw. Tabelle ab `sm` über
+  `KartenOderTabelle`; nicht wirksame Rechte grau mit Hinweis, ganze Karte/Zeile öffnet den Dialog bei `darfBearbeiten`.
+  Props `eintraege`, `empfaengerZeigen`, `zurueckgeben` (Knopf „Zurückgeben“ statt Bearbeiten, für die eigene Liste).
+- `FeldZeile` (`FeldZeile.tsx`): Felder einer Zeile gleich hoch, unten ausgerichtet, Platz für Fehlertexte (`platz`).
+- `BereichLink` (`BereichLink.tsx`): Link von einer Finanzen-Seite in einen anderen Bereich (Event, Ware, Mitglied), öffnet
+  in neuem Tab mit kleinem Pfeil-Symbol; `to` plus Anchor-Props (`inherit`, `fw`, `underline`). Links innerhalb der
+  Finanzen bleiben normale `Anchor component={Link}`.
+- Auswertungen (`auswertungen/Bausteine.tsx`): URL-Filter-Hooks `useZeitraumFilter`, `useJahrFilter`, `useJahreFilter`
+  (Von/Bis-Jahr), `useTextParam(name, standard)` (Standardwert nicht in der URL) und `setzer` zum Schreiben der Query mit
+  `replace`; Filterleisten `ZeitraumLeiste`, `JahrLeiste`, `JahreLeiste` (je mit `extra` für weitere Felder) mit `CsvKnopf` (Prop `label` für weitere Exporte, an `ZeitraumLeiste` als `csvLabel`); `BetragSchalter` + `useBetragParam` (Brutto/Netto, Query `betrag`, Standard Brutto; Einkauf und G+V); `Betrag`; `AuswertungTabelle`
+  (scrollende Tabelle mit `container-type: inline-size`, sodass aufgeklappte Detailzeilen mit `position: sticky` und
+  `100cqw` auf die sichtbare Breite passen, Vorbild `EinkaufTab.tsx`). CSV-Download über `csvHerunterladen.ts`.
+- `ZurueckLink` (`ZurueckLink.tsx`): Zurück-Link am Seitenanfang; Rücksprung-Ziele über `ruecksprung.ts`.
+- `AktionsMenue` (`AktionsMenue.tsx`): „…“-Menü; Einträge vom Typ `Aktion` (`text`, `icon`, `onClick`, `color`,
+  `disabled`, `sichtbar`, `primaer`, `trenner`), rendert nichts ohne Einträge.
+- `PullToRefresh` (nur in `AppLayout`), `WischZumGelesen` (Wischgeste „gelesen“).
+
+## Dialoge und Hinweise
+
+- `BestaetigenDialog` (`BestaetigenDialog.tsx`): Bestätigung vor destruktiven Aktionen, zeigt den API-Fehlertext;
+  `titel`, `bestaetigenText`, `color`, `gesperrt`, `groesse`, `onBestaetigt` (async). Kein `window.confirm`.
+- `SchulungZustandBadge` (`schulungAnzeige.tsx`): Badge für den Fälligkeitszustand (`nie`, `abgelaufen`, `laeuft_ab`, `gueltig`) in Farbe
+  und deutschem Label; auf „Meine Schulungen“ und in der Fällig-Liste der Schulungsseite.
+- `SchulungAntwortButtons` / `SchulungAntwortBadge` (`schulungAnzeige.tsx`): die zwei einmaligen, endgültigen Antwort-Buttons
+  („Ich habe teilgenommen“ / „Ich war nicht dabei“, mit `BestaetigenDialog`) und das Antwort-Badge; auf „Meine Schulungen“ und
+  im Abschnitt „Schulung“ der Event-Seite (`EventSchulung.tsx`).
+- `SchulungEinladungFelder` (`SchulungEinladungFelder.tsx`): Abschnitt „Schulung“ mit `ZahlFeld` „Einladen, wenn die Gültigkeit innerhalb
+  von … Monaten abläuft“ und Checkbox „Auch EMs mit ablaufender Schulung einladen“; zusammen mit `useEinladungsvorschlag`
+  (`schulungDaten.ts`) im Event- und im Umfrage-Formular.
+- `LoeschenDialog` (`LoeschenDialog.tsx`): Löschen mit Angebot „stattdessen archivieren“ bei 409.
+- `InfoHinweis` / `FeldLabel` (`InfoHinweis.tsx`): Hilfetext per Info-Icon an einem Feld bzw. Label mit Hilfe. Breite nach Inhalt, höchstens `min(36rem, 100vw - 2rem)`; `\n` im Text wird als Zeilenumbruch gezeigt.
+- Fehlertexte: `fehlerText(e, standard)` und `fehlerAnzeigen(e)` aus `warenApi.ts`; Feldfehler aus zod über
+  `zodFeldFehler(...ergebnisse)` (`zodFehler.ts`, erste Meldung je Feld für `error={fehler.feld}`).
+- Fokus im Modal: `data-autofocus` am ersten Feld.
+- `NeuerTabLink` (`NeuerTabLink.tsx`) / `BereichLink` (mit Icon): interner Link, der die Zielseite im `TabDrawer` (`TabDrawer.tsx`, Drawer von rechts) öffnet, damit die aktuelle Seite bleibt. Normaler Linksklick = Drawer; Mittelklick, Cmd/Ctrl/Shift-Klick = Browser-Standard (neuer Tab, `href` bleibt). „Hier öffnen“ navigiert das Hauptfenster; Ein `NeuerTabLink`/`BereichLink` im Drawer öffnet einen zweiten Drawer über dem ersten (Stapel); X, Escape und Overlay schließen nur die oberste Ebene. Jede Navigation des Hauptfensters (auch „Hier öffnen“ jeder Ebene, normale Links im Drawer, Browser-Zurück) schließt den ganzen Stapel. `ZurueckLink` ist im Drawer ausgeblendet (`useImTabDrawer()`). Interne Links „daneben öffnen“ immer darüber, nie rohes `target="_blank"` mit `Link`.
+- Teilen: `TeilenKnopf` (`AppLayout.tsx`) in der Kopfleiste neben dem Profilbild teilt die aktuelle Seite über den Teilen-Dialog des Systems (`navigator.share`, wichtig in der Homescreen-App ohne Browserleiste); ohne Web Share API wird der Link in die Zwischenablage kopiert. Das Icon oben im iOS-Teilen-Dialog ist nicht steuerbar (Kompass); die Link-Vorschau beim Empfänger kommt aus den `og:`-Tags in `index.html` (Logo `icon-512.png`; der Deploy macht den Bildpfad absolut, sonst zeigt Telegram kein Bild).
+
+## Sortieren
+
+- `sortierung.tsx`: `useSortierung`, `SortierKopf` (Tabellenkopf), `SortierAuswahl` (Auswahl am Handy), `sortiere`.
+- `SortierbareListe` (`SortierbareListe.tsx`): Drag-and-drop-Liste mit `Griff`, `umsortieren`.
+- `feldReihenfolge.ts`: Reihenfolge von Zeilen/Spalten.
+
+## Entwürfe und Netz
+
+- `entwurfSpeicher.ts`: lokaler Entwurf (`lokalSpeichern`, `lokalLesen`, `lokalLoeschen`, `lokalIstNeuer`).
+- `fetchWiederholen.ts`: `fetchMitWiederholung` (Wiederholung nach 400/1200 ms). Query-Keys siehe `querschnitt.md`.
+
+## Was es (noch) nicht gibt
+
+Kein eigener Baustein für Leerzustand, Seitenkopf, Lade- oder Fehleranzeige (Mantine `Loader` direkt), Datei-Upload
+(Mantine `FileInput`) oder einen Editor außerhalb des Protokolls (`ProtokollEditor.tsx`). Die Handy-Abfrage
+`useMediaQuery('(max-width: 48em)')` steht einzeln in den Dateien. Wer so etwas ein zweites Mal braucht, macht daraus
+einen Baustein und trägt ihn hier ein.

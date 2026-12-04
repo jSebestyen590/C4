@@ -1,0 +1,1 @@
+CREATE INDEX ASYNC IF NOT EXISTS schulung_umfragen_schulung_idx ON schulung_umfragen (schulung_id)

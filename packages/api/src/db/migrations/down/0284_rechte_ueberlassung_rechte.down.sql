@@ -1,0 +1,1 @@
+DROP TABLE IF EXISTS rechte_ueberlassung_rechte

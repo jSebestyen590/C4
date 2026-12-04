@@ -44,7 +44,12 @@ export function idQuellen(): IdQuelle[] {
       feld: (m) => m.username || m.sub,
     },
     { routen: ['/posten/:id'], param: 'id', abfragen: [{ api: '/api/posten' }], feld: 'id' },
-    { routen: ['/schluessel/:id'], param: 'id', abfragen: [{ api: '/api/schluessel' }], feld: 'id' },
+    {
+      routen: ['/schluessel/:id'],
+      param: 'id',
+      abfragen: [{ api: '/api/schluessel' }],
+      feld: 'id',
+    },
     {
       routen: ['/schluessel/anfragen/:id'],
       param: 'id',
@@ -73,6 +78,12 @@ export function idQuellen(): IdQuelle[] {
       routen: ['/privatpartys/personen/:id'],
       param: 'id',
       abfragen: [{ api: '/api/privatpartys/personen' }],
+      feld: 'id',
+    },
+    {
+      routen: ['/schulungen/:id', '/schulungen/:id/bearbeiten'],
+      param: 'id',
+      abfragen: [{ api: '/api/schulungen' }],
       feld: 'id',
     },
     { routen: ['/waren/:id'], param: 'id', abfragen: [{ api: '/api/waren' }], feld: 'id' },

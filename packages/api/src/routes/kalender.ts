@@ -1,9 +1,12 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
+import { createMiddleware } from 'hono/factory';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import {
   dienstEintragenSchema,
+  type DienstEintragen,
+  type EventEingabe,
   verfuegbarkeitSchema,
   permissionsFor,
   dienstformEingabeSchema,
@@ -29,6 +32,8 @@ import {
   erinnerungenEingabeSchema,
   type DienstPerson,
   type EventDto,
+  EINLADEN_MONATE_STANDARD,
+  heuteBerlin,
 } from '@c4/shared';
 import {
   EntfernungBestaetigen,
@@ -40,6 +45,7 @@ import {
 } from '../kalender';
 import { bestEffort } from '../benachrichtigungen';
 import { NichtVerbunden, OrdnerExistiert, OrdnerFehlt } from '../onedrive';
+import { SCHULUNG_ABGESCHLOSSEN, baueSchulungAnsicht } from '../schulungAnsicht';
 import { serieSofortErzeugen, serienMarkeFreigeben } from '../kalenderSerien';
 import {
   meldeAbsage,
@@ -58,7 +64,6 @@ export const kalenderRoutes = (ctx: RoutenKontext) => {
     deps,
     auth,
     kalenderLesen,
-    eventsVerwalten,
     kalenderEinrichten,
     bilderLesen,
     kalenderFehler,
@@ -72,7 +77,182 @@ export const kalenderRoutes = (ctx: RoutenKontext) => {
     gefunden,
     akteurMitName,
     mitgliedMussExistieren,
+    effektiveRechte,
   } = ctx;
+  const schulungAnsicht = baueSchulungAnsicht(deps);
+
+  /**
+   * Creating events needs `events:verwalten`; the people who manage a Schulung may also create its
+   * Termine (the handler checks which Schulung).
+   */
+  const eventsOderSchulungVerwalten = createMiddleware<AuthEnv>(async (c, next) => {
+    const permissions = c.get('permissions');
+    if (
+      !permissions.includes('events:verwalten') &&
+      !permissions.includes('schulungen:verwalten') &&
+      (await deps.schulungen.zustaendigeSchulungen(c.get('user').sub, heuteBerlin())).size === 0
+    ) {
+      throw new HTTPException(403, { message: 'Forbidden' });
+    }
+    await next();
+  });
+
+  /**
+   * Editing, cancelling and deleting an event needs `events:verwalten`; for the Termin of a Schulung
+   * the people who manage that Schulung may do it too. Other events stay with `events:verwalten`.
+   */
+  const eventsOderTerminVerwalten = createMiddleware<AuthEnv>(async (c, next) => {
+    if (!c.get('permissions').includes('events:verwalten')) {
+      const id = c.req.param('id');
+      const termin = id ? await deps.schulungen.terminZuEvent(id) : undefined;
+      if (
+        !termin ||
+        !(await schulungAnsicht.darfSchulung(
+          c.get('user').sub,
+          c.get('permissions'),
+          termin.schulungId,
+        ))
+      ) {
+        throw new HTTPException(403, { message: 'Forbidden' });
+      }
+    }
+    await next();
+  });
+
+  /** 409 when the event is the Termin of an already closed Schulung (it is part of the hash chain). */
+  const schulungNichtAbgeschlossen = async (eventId: string): Promise<void> => {
+    const termin = await deps.schulungen.terminZuEvent(eventId);
+    if (termin?.abgeschlossen) throw new HTTPException(409, { message: SCHULUNG_ABGESCHLOSSEN });
+  };
+
+  /**
+   * After the Abschluss only title and description may change: not the time, not the kind of the
+   * Kategorie (the Teilnahme answers are part of what was closed).
+   */
+  const schulungAenderungPruefen = async (eventId: string, daten: EventEingabe): Promise<void> => {
+    const termin = await deps.schulungen.terminZuEvent(eventId);
+    if (!termin) return;
+    const kategorie = (await deps.kalender.kategorien(true)).find(
+      (k) => k.id === daten.kategorieId,
+    );
+    if (termin.abgeschlossen) {
+      const bisher = await deps.kalender.event(eventId);
+      if (bisher) {
+        const zeitGleich =
+          new Date(bisher.beginn).getTime() === new Date(daten.beginn).getTime() &&
+          new Date(bisher.ende).getTime() === new Date(daten.ende).getTime();
+        if (!zeitGleich || (kategorie && kategorie.art !== bisher.art)) {
+          throw new HTTPException(409, { message: SCHULUNG_ABGESCHLOSSEN });
+        }
+      }
+    }
+    // The link is immutable and a Termin always has a Kategorie with Teilnahme.
+    if (daten.schulungId !== undefined && daten.schulungId !== termin.schulungId) {
+      throw new HTTPException(400, {
+        message: 'Die Schulung eines Termins lässt sich nicht ändern.',
+      });
+    }
+    if (kategorie && kategorie.art !== 'teilnahme') {
+      throw new HTTPException(400, {
+        message: 'Schulungstermine brauchen eine Kategorie mit Teilnahme.',
+      });
+    }
+  };
+
+  /**
+   * Enters a Dienst: oneself, another member (they get a notice) or an Externe. Everybody with
+   * `kalender:lesen` may enter any member that has a profile row.
+   */
+  const dienstDurchEintragen = async (
+    schichtId: string,
+    daten: DienstEintragen,
+    sub: string,
+  ): Promise<{ id: string; absageAufgehoben: boolean }> => {
+    if (daten.mitgliedSub !== undefined && daten.mitgliedSub !== sub) {
+      await mitgliedMussExistieren(daten.mitgliedSub);
+    }
+    await eigenesProfilMussExistieren(sub);
+    const { id, absageAufgehoben } = gefunden(
+      await deps.kalender.dienstEintragen(schichtId, daten, sub).catch(kalenderFehler),
+      'Schicht nicht gefunden',
+    );
+    if (daten.mitgliedSub !== undefined && daten.mitgliedSub !== sub) {
+      await bestEffort(async () => {
+        const dienst = await deps.kalender.dienstHolen(id);
+        if (dienst) {
+          await meldeDienstDurchAndere(
+            deps.benachrichtigungen,
+            dienst,
+            true,
+            await akteurMitName(sub),
+          );
+        }
+      });
+    }
+    return { id, absageAufgehoben };
+  };
+
+  /**
+   * Enters the persons chosen in the form into the just created event (per Bedarf / Schicht). A
+   * failure of one person does not undo the event: returns a German hint for those not entered.
+   */
+  const personenEintragen = async (
+    eventId: string,
+    daten: EventEingabe,
+    sub: string,
+  ): Promise<string | undefined> => {
+    type Wunsch = { s: EventEingabe['schichten'][number]; dienstformId?: string; sub: string };
+    const gewuenscht = daten.schichten.flatMap((s): Wunsch[] =>
+      s.art === 'betrieb'
+        ? s.bedarfe.flatMap((b) =>
+            [...new Set(b.personen ?? [])].map((p) => ({
+              s,
+              dienstformId: b.dienstformId,
+              sub: p,
+            })),
+          )
+        : [...new Set(s.personen ?? [])].map((p) => ({
+            s,
+            sub: p,
+          })),
+    );
+    if (gewuenscht.length === 0) return undefined;
+    const event = await deps.kalender.event(eventId);
+    const frei = [...(event?.schichten ?? [])];
+    // The created Schicht of an input Schicht: same art and times (equal ones are taken in order).
+    const gefundene = new Map<unknown, string>();
+    for (const s of daten.schichten) {
+      const i = frei.findIndex(
+        (f) =>
+          f.art === s.art &&
+          Date.parse(f.beginn) === Date.parse(s.beginn) &&
+          Date.parse(f.ende) === Date.parse(s.ende),
+      );
+      if (i >= 0) gefundene.set(s, frei.splice(i, 1)[0]!.id);
+    }
+    let fehlgeschlagen = 0;
+    for (const w of gewuenscht) {
+      const schichtId = gefundene.get(w.s);
+      try {
+        if (!schichtId) throw new Error('Schicht fehlt');
+        await dienstDurchEintragen(
+          schichtId,
+          {
+            kommentar: null,
+            mitgliedSub: w.sub,
+            ...(w.dienstformId !== undefined && { dienstformId: w.dienstformId }),
+          },
+          sub,
+        );
+      } catch {
+        fehlgeschlagen += 1;
+      }
+    }
+    if (fehlgeschlagen === 0) return undefined;
+    return fehlgeschlagen === 1
+      ? 'Das Event ist angelegt, aber eine Person konnte nicht eingetragen werden. Trage sie auf der Event-Seite nach.'
+      : `Das Event ist angelegt, aber ${fehlgeschlagen} Personen konnten nicht eingetragen werden. Trage sie auf der Event-Seite nach.`;
+  };
 
   /** Creates the due events of a just saved series in the request; never fails the save. */
   const serieSofort = async (id: string): Promise<number> => {
@@ -279,35 +459,70 @@ export const kalenderRoutes = (ctx: RoutenKontext) => {
           'Event nicht gefunden',
         );
         const dto = (await eventsMitUsernames([event]))[0]!;
-        if (!c.get('permissions').includes('privatpartys:verwalten')) return c.json(dto);
+        const schulung = await schulungAnsicht.eventSchulung(
+          event.id,
+          c.get('user').sub,
+          c.get('permissions'),
+        );
+        const mitSchulung = schulung ? { ...dto, schulung } : dto;
+        if (!c.get('permissions').includes('privatpartys:verwalten')) return c.json(mitSchulung);
         const privatparty = await deps.privatpartys.nachEvent(event.id);
-        return c.json({ ...dto, privatpartyId: privatparty?.id ?? null });
+        return c.json({ ...mitSchulung, privatpartyId: privatparty?.id ?? null });
       })
       .post(
         '/kalender/events',
         auth,
-        eventsVerwalten,
+        eventsOderSchulungVerwalten,
         zValidator('json', eventEingabeSchema),
         async (c) => {
           const daten = c.req.valid('json');
-          const id = await deps.kalender
-            .eventAnlegen(daten, c.get('user').sub)
-            .catch(kalenderFehler);
+          const sub = c.get('user').sub;
+          const permissions = c.get('permissions');
+          let schulung: { schulungId: string; einladenMonate: number } | undefined;
+          if (daten.schulungId) {
+            // A Schulung-Termin may be created by whoever manages that Schulung (also without `events:verwalten`).
+            await schulungAnsicht.schulungTerminPruefen(
+              sub,
+              permissions,
+              daten.schulungId,
+              daten.kategorieId,
+            );
+            schulung = {
+              schulungId: daten.schulungId,
+              einladenMonate: daten.schulungEinladenMonate ?? EINLADEN_MONATE_STANDARD,
+            };
+          } else if (!permissions.includes('events:verwalten')) {
+            throw new HTTPException(403, { message: 'Forbidden' });
+          }
+          const id = await (
+            schulung
+              ? deps.kalender.eventAnlegen(daten, sub, schulung)
+              : deps.kalender.eventAnlegen(daten, sub)
+          ).catch(kalenderFehler);
           const bilderHinweis = daten.bilderOrdner
             ? await bilderOrdnerAbgleichen(id, true)
             : undefined;
-          return c.json({ id, ...(bilderHinweis && { bilderHinweis }) }, 201);
+          const dienstHinweis = await personenEintragen(id, daten, c.get('user').sub);
+          return c.json(
+            {
+              id,
+              ...(bilderHinweis && { bilderHinweis }),
+              ...(dienstHinweis && { dienstHinweis }),
+            },
+            201,
+          );
         },
       )
       .put(
         '/kalender/events/:id',
         auth,
-        eventsVerwalten,
+        eventsOderTerminVerwalten,
         zValidator('json', eventEingabeSchema),
         async (c) => {
           let aenderung: EventAenderung;
           const id = c.req.param('id');
           const daten = c.req.valid('json');
+          await schulungAenderungPruefen(id, daten);
           try {
             aenderung = gefunden(
               await deps.kalender.eventAktualisieren(id, daten),
@@ -333,11 +548,12 @@ export const kalenderRoutes = (ctx: RoutenKontext) => {
       .put(
         '/kalender/events/:id/absage',
         auth,
-        eventsVerwalten,
+        eventsOderTerminVerwalten,
         zValidator('json', z.object({ abgesagt: z.boolean() })),
         async (c) => {
           const { abgesagt } = c.req.valid('json');
           const id = c.req.param('id');
+          await schulungNichtAbgeschlossen(id);
           const ergebnis = gefunden(
             await deps.kalender.absageSetzen(id, abgesagt),
             'Event nicht gefunden',
@@ -371,6 +587,7 @@ export const kalenderRoutes = (ctx: RoutenKontext) => {
           const sub = c.get('user').sub;
           await eigenesProfilMussExistieren(sub);
           const { teilnahme } = c.req.valid('json');
+          await schulungNichtAbgeschlossen(c.req.param('id'));
           gefunden(
             await deps.kalender
               .teilnahmeSetzen(c.req.param('id'), sub, teilnahme)
@@ -426,7 +643,8 @@ export const kalenderRoutes = (ctx: RoutenKontext) => {
         );
         return c.json({ imAbo: false });
       })
-      .delete('/kalender/events/:id', auth, eventsVerwalten, async (c) => {
+      .delete('/kalender/events/:id', auth, eventsOderTerminVerwalten, async (c) => {
+        await schulungNichtAbgeschlossen(c.req.param('id'));
         gefunden(await eventLoeschenMitPruefung(c.req.param('id')), 'Event nicht gefunden');
         return c.json({ ok: true });
       })
@@ -453,30 +671,11 @@ export const kalenderRoutes = (ctx: RoutenKontext) => {
         async (c) => {
           const daten = c.req.valid('json');
           const sub = c.get('user').sub;
-          // Everybody with `kalender:lesen` may enter any member that has a profile row.
-          if (daten.mitgliedSub !== undefined && daten.mitgliedSub !== sub) {
-            await mitgliedMussExistieren(daten.mitgliedSub);
-          }
-          await eigenesProfilMussExistieren(sub);
-          const { id, absageAufgehoben } = gefunden(
-            await deps.kalender
-              .dienstEintragen(c.req.param('id'), daten, sub)
-              .catch(kalenderFehler),
-            'Schicht nicht gefunden',
+          const { id, absageAufgehoben } = await dienstDurchEintragen(
+            c.req.param('id'),
+            daten,
+            sub,
           );
-          if (daten.mitgliedSub !== undefined && daten.mitgliedSub !== sub) {
-            await bestEffort(async () => {
-              const dienst = await deps.kalender.dienstHolen(id);
-              if (dienst) {
-                await meldeDienstDurchAndere(
-                  deps.benachrichtigungen,
-                  dienst,
-                  true,
-                  await akteurMitName(sub),
-                );
-              }
-            });
-          }
           return c.json({ id, absageAufgehoben }, 201);
         },
       )
@@ -740,7 +939,7 @@ export const kalenderRoutes = (ctx: RoutenKontext) => {
         const [inhaber, rollen, rechte] = await Promise.all([
           deps.mitglieder.holen(sub),
           deps.userAdmin.rollen(),
-          deps.posten.rechteVon(sub),
+          effektiveRechte(sub),
         ]);
         const erlaubt = permissionsFor(
           rollen.get(sub) ?? [],

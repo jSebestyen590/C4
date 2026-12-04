@@ -21,6 +21,7 @@ import type {
   KontoArt,
   SteuerArt,
   SteuersatzArt,
+  EuerZeile,
   IfcoGrundflaeche,
   LagerortArt,
   MhdArt,
@@ -135,6 +136,37 @@ export const postenBesetzungen = pgTable('posten_besetzungen', {
   endDatum: date('end_datum', { mode: 'string' }),
 });
 export type BesetzungRow = typeof postenBesetzungen.$inferSelect;
+
+/**
+ * Rights a member passes on to another one. `besetzungId` set = from a Posten (bound to the Besetzung of the
+ * giver), null = granted directly. No foreign key cascade (DSQL): the stores delete the rights rows themselves.
+ */
+export const rechteUeberlassungen = pgTable('rechte_ueberlassungen', {
+  id: text('id').primaryKey(),
+  empfaengerSub: text('empfaenger_sub')
+    .notNull()
+    .references(() => mitglieder.sub),
+  besetzungId: text('besetzung_id').references(() => postenBesetzungen.id),
+  startDatum: date('start_datum', { mode: 'string' }).notNull(),
+  endDatum: date('end_datum', { mode: 'string' }),
+  erstelltVonSub: text('erstellt_von_sub')
+    .notNull()
+    .references(() => mitglieder.sub),
+  erstelltAm: timestamp('erstellt_am', { withTimezone: true }).notNull(),
+});
+export type RechteUeberlassungRow = typeof rechteUeberlassungen.$inferSelect;
+
+/** The single rights of a Überlassung. */
+export const rechteUeberlassungRechte = pgTable(
+  'rechte_ueberlassung_rechte',
+  {
+    ueberlassungId: text('ueberlassung_id')
+      .notNull()
+      .references(() => rechteUeberlassungen.id),
+    recht: text('recht').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.ueberlassungId, t.recht] })],
+);
 
 // ---------------------------------------------------------------------------
 // Waren
@@ -770,7 +802,7 @@ export const pushVersand = pgTable('push_versand', {
   gesendet: timestamp('gesendet', { withTimezone: true }).notNull().defaultNow(),
 });
 
-/** @deprecated The VAPID pair lives in Secrets Manager (c4-<env>-vapid); the table is unused and emptied by migration 0281. */
+/** @deprecated The VAPID pair lives in Secrets Manager (c4-<env>-vapid); the table is unused and emptied by migration 0303. */
 export const pushSchluessel = pgTable('push_schluessel', {
   id: text('id').primaryKey(),
   publicKey: text('public_key').notNull(),
@@ -783,7 +815,7 @@ export const onedriveVerbindung = pgTable('onedrive_verbindung', {
   id: text('id').primaryKey(),
   clientId: text('client_id'),
   // Deprecated: client_secret, refresh_token, access_token, access_ablauf live in Secrets Manager
-  // (c4-<env>-onedrive); the columns stay unused and are NULL (migration 0280, DSQL cannot drop columns).
+  // (c4-<env>-onedrive); the columns stay unused and are NULL (migration 0302, DSQL cannot drop columns).
   clientSecret: text('client_secret'),
   basisPfad: text('basis_pfad').notNull().default('Cloud4/Bilder'),
   refreshToken: text('refresh_token'),
@@ -1244,6 +1276,8 @@ export const finKonten = pgTable('fin_konten', {
   stueckelung: boolean('stueckelung').notNull().default(false),
   /** Default tax rate as Art; the old column `steuersatz_standard` is no longer read or written. */
   steuersatzArt: text('steuersatz_art').$type<SteuersatzArt>(),
+  /** EÜR line (`EUER_ZEILEN` in `@c4/shared`; only Erlös, Aufwand, Neutral); no check constraint, validated in the API. */
+  euerZeile: text('euer_zeile').$type<EuerZeile>(),
   archiviert: boolean('archiviert').notNull().default(false),
   erstelltAm: timestamp('erstellt_am', { withTimezone: true }).notNull().defaultNow(),
 });
@@ -1978,4 +2012,82 @@ export const einstellungen = pgTable('einstellungen', {
   wert: text('wert').notNull(),
   geaendertVon: text('geaendert_von').notNull(),
   geaendertAm: timestamp('geaendert_am', { withTimezone: true }).notNull(),
+});
+
+// ----- Schulungen (docs/schulungen.md)
+
+/** A training kind; `archiviert` instead of deleting once it has Termine. */
+export const schulungen = pgTable('schulungen', {
+  id: text('id').primaryKey(),
+  /** Unique (index). */
+  name: text('name').notNull(),
+  beschreibung: text('beschreibung'),
+  gueltigkeitMonate: integer('gueltigkeit_monate').notNull(),
+  archiviert: boolean('archiviert').notNull().default(false),
+  angelegtAm: timestamp('angelegt_am', { withTimezone: true }).notNull(),
+});
+
+/** Posten responsible for a Schulung, with history (`endDatum` inclusive, null = open). */
+export const schulungZustaendigkeiten = pgTable('schulung_zustaendigkeiten', {
+  id: text('id').primaryKey(),
+  schulungId: text('schulung_id')
+    .notNull()
+    .references(() => schulungen.id),
+  postenId: text('posten_id')
+    .notNull()
+    .references(() => posten.id),
+  startDatum: date('start_datum', { mode: 'string' }).notNull(),
+  endDatum: date('end_datum', { mode: 'string' }),
+});
+
+/** Link Schulung - event (no FK on events, unique `eventId`); `abgeschlossenSeq` is the only mutable column. */
+export const schulungTermine = pgTable('schulung_termine', {
+  id: text('id').primaryKey(),
+  schulungId: text('schulung_id')
+    .notNull()
+    .references(() => schulungen.id),
+  eventId: text('event_id').notNull(),
+  einladenMonate: integer('einladen_monate').notNull(),
+  /** `seq` of the Abschluss entry; null = not closed. */
+  abgeschlossenSeq: bigint('abgeschlossen_seq', { mode: 'number' }),
+});
+
+/** Link Terminfindung (poll) - Schulung (no FK on umfragen); immutable. */
+export const schulungUmfragen = pgTable('schulung_umfragen', {
+  umfrageId: text('umfrage_id').primaryKey(),
+  schulungId: text('schulung_id')
+    .notNull()
+    .references(() => schulungen.id),
+  einladenMonate: integer('einladen_monate').notNull(),
+  em: boolean('em').notNull().default(false),
+  erstelltAm: timestamp('erstellt_am', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Append-only hash chain (insert-only). `inhalt` is the facts as JSON text (snake_case, as hashed). */
+export const schulungEintraege = pgTable('schulung_eintraege', {
+  seq: bigint('seq', { mode: 'number' }).primaryKey(),
+  id: text('id').notNull(),
+  typ: text('typ').$type<'abschluss' | 'nachtrag' | 'bestaetigung' | 'ablehnung'>().notNull(),
+  terminId: text('termin_id').notNull(),
+  inhalt: text('inhalt').notNull(),
+  erstelltVon: text('erstellt_von').notNull(),
+  erstelltAm: timestamp('erstellt_am', { withTimezone: true }).notNull(),
+  prevHash: text('prev_hash').notNull(),
+  hash: text('hash').notNull(),
+});
+
+/** Counter rows; 'kette' holds the last `seq` and the hash of the last entry. */
+export const schulungZaehler = pgTable('schulung_zaehler', {
+  name: text('name').primaryKey(),
+  wert: bigint('wert', { mode: 'number' }).notNull(),
+  letzterHash: text('letzter_hash').notNull(),
+});
+
+/** Daily export of the chain to the archive bucket (insert-only). */
+export const schulungExporte = pgTable('schulung_exporte', {
+  id: text('id').primaryKey(),
+  bisSeq: bigint('bis_seq', { mode: 'number' }).notNull(),
+  kopfHash: text('kopf_hash').notNull(),
+  schluessel: text('schluessel').notNull(),
+  erstelltAm: timestamp('erstellt_am', { withTimezone: true }).notNull(),
 });

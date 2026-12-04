@@ -42,7 +42,9 @@ import { ProfilbildAnzeige } from '../ProfilbildAnzeige';
 import { profilbilderErzeugen, type Ausschnitt } from '../profilbild';
 import { ProfilbildZuschnitt } from '../ProfilbildZuschnitt';
 import { zodFeldFehler } from '../zodFehler';
-import { mitgliederKeys } from '../queryKeys';
+import { mitgliederKeys, ueberlassungKeys } from '../queryKeys';
+import { useEigeneSub } from '../organisator';
+import { RechteUeberlassungListe } from '../RechteUeberlassungListe';
 
 type Fehler = Partial<
   Record<
@@ -168,13 +170,14 @@ export function ProfilFormular({
       username: string;
       daten: ReturnType<typeof mitgliedAktualisierenSchema.parse>;
     }) => {
+      // Profile first: setting the first username announces the new member with the saved name.
+      const res = await api.me.mitglied.$put({ json: eingabe.daten });
+      if (!res.ok) throw new Error('Speichern fehlgeschlagen');
       if (eingabe.username !== aktuellerUsername) {
         const res = await api.me.username.$put({ json: { username: eingabe.username } });
         if (res.status === 409) throw new UsernameVergeben();
         if (!res.ok) throw new Error('Benutzername konnte nicht gespeichert werden');
       }
-      const res = await api.me.mitglied.$put({ json: eingabe.daten });
-      if (!res.ok) throw new Error('Speichern fehlgeschlagen');
     },
     onSuccess: async (_, eingabe) => {
       notifications.show({ color: 'green', message: 'Dein Profil wurde gespeichert.' });
@@ -305,6 +308,7 @@ export function ProfilFormular({
             required
             label="Vorname"
             autoComplete="given-name"
+            description="Verwende bitte deinen echten Namen, da dieser z. B. auch für offizielle Protokolle genutzt wird."
             value={vorname}
             onChange={(e) => setVorname(e.currentTarget.value)}
             error={fehler.vorname}
@@ -403,6 +407,7 @@ export function ProfilFormular({
         </Stack>
       </form>
       {mitglied?.email && <EmailAendern email={mitglied.email} />}
+      <MirUeberlasseneRechte />
       <Modal
         opened={blocker.state === 'blocked'}
         onClose={() => blocker.reset?.()}
@@ -422,6 +427,25 @@ export function ProfilFormular({
           </Button>
         </Stack>
       </Modal>
+    </Stack>
+  );
+}
+
+/** Rights others handed to the signed-in member; each can be given back. Hidden without any. */
+function MirUeberlasseneRechte() {
+  const api = useApi();
+  const eigeneSub = useEigeneSub();
+  const liste = useQuery({
+    queryKey: ueberlassungKeys.mitglied(eigeneSub ?? ''),
+    queryFn: async () =>
+      unwrap(await api['rechte-ueberlassungen'].$get({ query: { mitglied: eigeneSub ?? '' } })),
+    enabled: eigeneSub !== undefined,
+  });
+  if (!liste.data || liste.data.length === 0) return null;
+  return (
+    <Stack gap="xs">
+      <Title order={4}>Mir überlassene Rechte</Title>
+      <RechteUeberlassungListe eintraege={liste.data} empfaengerZeigen={false} zurueckgeben />
     </Stack>
   );
 }

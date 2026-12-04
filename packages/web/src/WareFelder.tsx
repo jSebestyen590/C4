@@ -1,12 +1,4 @@
-import {
-  Input,
-  MultiSelect,
-  SegmentedControl,
-  Select,
-  Stack,
-  TagsInput,
-  TextInput,
-} from '@mantine/core';
+import { MultiSelect, Select, Stack, TagsInput, TextInput } from '@mantine/core';
 import { useMemo } from 'react';
 import {
   gebindeBezeichnung,
@@ -111,21 +103,18 @@ export function WareFelder({
         label="Warengruppe"
         placeholder="Warengruppe wählen"
         searchable
-        inputMode="text"
         nothingFoundMessage="Keine Warengruppe gefunden"
         data={gruppenDaten}
         value={werte.warengruppeId}
         onChange={(warengruppeId) => onChange({ ...werte, warengruppeId })}
       />
-      <Input.Wrapper label="Mindesthaltbarkeit (MHD)">
-        <SegmentedControl
-          fullWidth
-          size="lg"
-          data={MHD_ARTEN.map((a) => ({ value: a, label: MHD_ART_LABELS[a] }))}
-          value={werte.mhdArt}
-          onChange={(v) => onChange({ ...werte, mhdArt: v as MhdArt })}
-        />
-      </Input.Wrapper>
+      <Select
+        label="Mindesthaltbarkeit (MHD)"
+        allowDeselect={false}
+        data={MHD_ARTEN.map((a) => ({ value: a, label: MHD_ART_LABELS[a] }))}
+        value={werte.mhdArt}
+        onChange={(v) => v && onChange({ ...werte, mhdArt: v as MhdArt })}
+      />
       <MultiSelect
         label="Gebinde"
         description="Mit einem Obergebinde wird sein Untergebinde automatisch mit ausgewählt."

@@ -5,10 +5,13 @@ import { HTTPException } from 'hono/http-exception';
 import { type UserAdmin } from './admin';
 import { type EmailAenderung } from './emailaenderung';
 import { type PostenStore } from './posten';
+import { type RechteUeberlassungenStore } from './rechteUeberlassungen';
+import { rechteUeberlassungenRoutes } from './routes/rechteUeberlassungen';
 import { type KalenderStore } from './kalender';
 import { type Benachrichtigungen } from './benachrichtigungen';
 import { type PartyMail } from './partymailTypen';
 import { type PrivatpartysStore } from './privatpartys';
+import { type AbschlussErgebnis, type SchulungenStore } from './schulungen';
 import { type FreigabenStore, type OneDrive, type OrdnerCacheStore } from './onedrive';
 import { type WarenStore } from './waren';
 import { type InventarStore } from './inventar';
@@ -34,11 +37,13 @@ import { adminRoutes } from './routes/admin';
 import { postenRoutes } from './routes/posten';
 import { schluesselRoutes } from './routes/schluessel';
 import { privatpartysRoutes } from './routes/privatpartys';
+import { schulungenRoutes } from './routes/schulungen';
 import { todosRoutes } from './routes/todos';
 import { protokolleRoutes } from './routes/protokolle';
 import { trichterRoutes } from './routes/trichter';
 import { finanzenRoutes } from './routes/finanzen';
 import { finanzenRechnungenRoutes } from './routes/finanzenRechnungen';
+import { finanzenAuswertungenRoutes } from './routes/finanzenAuswertungen';
 import { finanzenSumupRoutes } from './routes/finanzenSumup';
 import { lagerAbgleichRoutes } from './routes/lagerAbgleich';
 import { buchRoutes } from './routes/buch';
@@ -57,6 +62,8 @@ export interface AppDeps {
   emailAenderung: EmailAenderung;
   mitglieder: MitgliederStore;
   posten: PostenStore;
+  /** Rights passed on between members; part of the effective permissions. */
+  rechteUeberlassungen: RechteUeberlassungenStore;
   waren: WarenStore;
   inventar: InventarStore;
   kalender: KalenderStore;
@@ -70,6 +77,12 @@ export interface AppDeps {
   buch: BuchStore;
   protokolle: ProtokollStore;
   privatpartys: PrivatpartysStore;
+  schulungen: SchulungenStore;
+  /**
+   * Called (best effort) after an Abschluss or Nachtrag of a Schulung-Termin, e.g. to push the
+   * participants the request to confirm. Left out = nothing happens.
+   */
+  schulungNachAbschluss?: (ergebnis: AbschlussErgebnis) => Promise<void>;
   /** The Party-Mail mailbox (IMAP/SMTP); `eingerichtet()` is false without the secret. */
   partymail: PartyMail;
   benachrichtigungen: Benachrichtigungen;
@@ -117,14 +130,17 @@ export function createApp(deps: AppDeps) {
       .route('/', mitgliederRoutes(ctx))
       .route('/', adminRoutes(ctx))
       .route('/', postenRoutes(ctx))
+      .route('/', rechteUeberlassungenRoutes(ctx))
       .route('/', schluesselRoutes(ctx))
       .route('/', privatpartysRoutes(ctx))
+      .route('/', schulungenRoutes(ctx))
       .route('/', todosRoutes(ctx))
       .route('/', protokolleRoutes(ctx))
       .route('/', trichterRoutes(ctx))
       .route('/', finanzenRoutes(ctx))
       .route('/', finanzenRechnungenRoutes(ctx))
       .route('/', finanzenSumupRoutes(ctx))
+      .route('/', finanzenAuswertungenRoutes(ctx))
       .route('/', lagerAbgleichRoutes(ctx))
       .route('/', buchRoutes(ctx))
       .route('/', umfragenRoutes(ctx))

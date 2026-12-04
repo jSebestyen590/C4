@@ -115,14 +115,7 @@ Präfix, die Arrays dürfen sich deshalb nicht ändern; `queryKeys.test.ts` sich
 
 ## Wiederkehrende Helfer im Web
 
-- `KartenOderTabelle` (`packages/web/src/KartenOderTabelle.tsx`): Liste als Karten unter `sm`, als Tabelle (in `Table.ScrollContainer`
-  mit `minWidth`) ab `sm`. Die Seite liefert Karte, Kopfzeile und Tabellenzeile; für ganze Karten als Link gibt es `KlickKarte`.
-  Ohne `minWidth` steht die Tabelle ohne Scroll-Container (Finanzen-Arbeitsseiten). Nicht passend und daher handgeschrieben:
-  Journal, Kontenplan, Bargeld.
-- `datum.ts`: `formatDatum`, `formatDatumZeit` (mit Stil, z. B. `ohneJahr`, `mittel`) und `formatZeit` für Zeitpunkte in
-  `Europe/Berlin` (de-DE). Reine Datumsstrings (`YYYY-MM-DD`) bleiben bei `datumAnzeigen` aus `@c4/shared`.
-- `zodFeldFehler(...ergebnisse)` (`zodFehler.ts`): erste Meldung je Feld (`path[0]`) aus einem oder mehreren `safeParse`-Ergebnissen,
-  z. B. für `error={fehler.feld}` an Formularfeldern.
+Komponenten, Hooks und Helfer fürs UI sowie die Theme-Defaults stehen in [ui-bausteine.md](./ui-bausteine.md).
 
 ## PWA: Icons und Offline-Hinweis
 

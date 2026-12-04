@@ -100,7 +100,6 @@ export function BuchungszeilenTabelle({
         aria-label={`Konto der Zeile ${i + 1}`}
         placeholder="Konto suchen"
         searchable
-        inputMode="text"
         data={optionen as { value: string; label: string }[]}
         value={z.kontoId}
         onChange={(v) => {

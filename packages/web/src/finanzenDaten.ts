@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   centAnzeigen,
+  type AuswertungIntervall,
   type KontoDto,
   type SteuersatzArt,
   type SteuersatzZeitraumEingabe,
@@ -406,5 +407,82 @@ export function useArtikelSteuersatzArt() {
       void qc.invalidateQueries({ queryKey: finanzenKeys.artikelVorschlaege });
       void qc.invalidateQueries({ queryKey: finanzenKeys.belegWaren });
     },
+  });
+}
+
+export interface AuswertungZeitraumFilter {
+  von: string;
+  bis: string;
+  intervall: AuswertungIntervall;
+}
+
+export function useAuswertungEvents(filter: AuswertungZeitraumFilter | null) {
+  const api = useApi();
+  return useQuery({
+    queryKey: ['finanzen', 'auswertung', 'events', filter] as const,
+    enabled: filter !== null,
+    queryFn: async () => unwrap(await api.finanzen.auswertungen.events.$get({ query: filter! })),
+  });
+}
+
+export function useAuswertungAuslagen(filter: AuswertungZeitraumFilter | null) {
+  const api = useApi();
+  return useQuery({
+    queryKey: ['finanzen', 'auswertung', 'auslagen', filter] as const,
+    enabled: filter !== null,
+    queryFn: async () => unwrap(await api.finanzen.auswertungen.auslagen.$get({ query: filter! })),
+  });
+}
+
+/** Overview of the member's own Auslagen; null if there never was one. Below `einreichungen`, so it is invalidated with them. */
+export function useMeineAuslagen() {
+  const api = useApi();
+  return useQuery({
+    queryKey: [...finanzenKeys.einreichungen, 'auslagen'] as const,
+    queryFn: async () => unwrap(await api.finanzen.einreichungen.auslagen.$get()),
+  });
+}
+
+export function useAuswertungUst(filter: AuswertungZeitraumFilter | null) {
+  const api = useApi();
+  return useQuery({
+    queryKey: ['finanzen', 'auswertung', 'ust', filter] as const,
+    enabled: filter !== null,
+    queryFn: async () => unwrap(await api.finanzen.auswertungen.ust.$get({ query: filter! })),
+  });
+}
+
+export function useAuswertungGuv(filter: AuswertungZeitraumFilter | null, brutto: boolean) {
+  const api = useApi();
+  const betrag = brutto ? 'brutto' : 'netto';
+  return useQuery({
+    queryKey: ['finanzen', 'auswertung', 'guv', filter, betrag] as const,
+    enabled: filter !== null,
+    queryFn: async () =>
+      unwrap(await api.finanzen.auswertungen.guv.$get({ query: { ...filter!, betrag } })),
+  });
+}
+
+export function useAuswertungEuer(jahr: number | null) {
+  const api = useApi();
+  return useQuery({
+    queryKey: ['finanzen', 'auswertung', 'euer', jahr] as const,
+    enabled: jahr !== null,
+    queryFn: async () =>
+      unwrap(await api.finanzen.auswertungen.euer.$get({ query: { jahr: String(jahr) } })),
+  });
+}
+
+export function useAuswertungEinkauf(vonJahr: number | null, bisJahr: number | null) {
+  const api = useApi();
+  return useQuery({
+    queryKey: ['finanzen', 'auswertung', 'einkauf', vonJahr, bisJahr] as const,
+    enabled: vonJahr !== null && bisJahr !== null,
+    queryFn: async () =>
+      unwrap(
+        await api.finanzen.auswertungen.einkauf.$get({
+          query: { vonJahr: String(vonJahr), bisJahr: String(bisJahr) },
+        }),
+      ),
   });
 }

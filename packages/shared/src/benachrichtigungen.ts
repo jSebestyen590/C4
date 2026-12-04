@@ -175,6 +175,36 @@ export const BENACHRICHTIGUNGS_ARTEN = [
     standardAktiv: true,
     minuten: null,
   },
+  {
+    // Rights were passed on to the member (from a Posten or directly); sent right when it is created.
+    key: 'rechte.ueberlassen',
+    bereich: 'rechte',
+    standardAktiv: true,
+    minuten: null,
+  },
+  {
+    // After an Abschluss/Nachtrag of a Schulung: asks the participant to confirm (push, then daily reminders).
+    key: 'schulungen.bestaetigen',
+    bereich: 'schulungen',
+    standardAktiv: true,
+    minuten: null,
+    abschaltbar: false,
+  },
+  {
+    // Confirmations are still open after the reminders; goes to those responsible for the Schulung.
+    key: 'schulungen.unbestaetigt',
+    bereich: 'schulungen',
+    standardAktiv: true,
+    minuten: null,
+  },
+  {
+    // A new member saved username or name for the first time; goes to all other members.
+    key: 'mitglieder.aktiviert',
+    bereich: 'mitglieder',
+    standardAktiv: true,
+    minuten: null,
+    abschaltbar: false,
+  },
 ] as const satisfies readonly BenachrichtigungsArt[];
 
 export type BenachrichtigungsArtKey = (typeof BENACHRICHTIGUNGS_ARTEN)[number]['key'];

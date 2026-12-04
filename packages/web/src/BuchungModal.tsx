@@ -161,7 +161,6 @@ export function BuchungModal({
             label="Lagerort"
             placeholder="Lagerort wählen"
             searchable
-            inputMode="text"
             nothingFoundMessage="Kein Lagerort gefunden"
             data={lagerDaten}
             value={lagerortId}

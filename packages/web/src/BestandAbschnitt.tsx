@@ -130,7 +130,10 @@ export function BestandAbschnitt({
             Keine Waren.
           </Text>
         )}
-        <Anchor component="button" type="button" size="sm"
+        <Anchor
+          component="button"
+          type="button"
+          size="sm"
           mih={42}
           px="xs"
           onClick={() => setDialog(true)}

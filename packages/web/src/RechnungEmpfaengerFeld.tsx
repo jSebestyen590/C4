@@ -1,6 +1,6 @@
 import { Alert, Select, Stack, Text, type ComboboxItem, type OptionsFilter } from '@mantine/core';
+import { BereichLink } from './BereichLink';
 import { useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import type {
   Mitglied,
   RechnungEmpfaenger,
@@ -11,6 +11,7 @@ import { blurWaehltMarkierte, enterWaehltErsteOption } from './belegAuswahl';
 import { HILFE } from './finanzenHilfe';
 import { FeldLabel } from './InfoHinweis';
 import { mitgliedLink, mitgliedName } from './mitglied';
+import { mitgliedRenderOption } from './MitgliedSelect';
 import { mitgliedOptionen } from './organisator';
 import { RechnungsempfaengerDialog } from './RechnungsempfaengerDialog';
 import { StatusName } from './StatusAnzeige';
@@ -107,6 +108,9 @@ export function RechnungEmpfaengerFeld({
         onFocus={(ev) => ev.currentTarget.select()}
         selectFirstOptionOnChange
         data={daten}
+        renderOption={mitgliedRenderOption(
+          new Map(mitglieder.map((x) => [`m:${x.sub}`, x.status])),
+        )}
         filter={empfaengerFilter}
         searchValue={suche}
         onSearchChange={setSuche}
@@ -152,9 +156,9 @@ export function RechnungEmpfaengerFeld({
       {anzeige?.adresseFehlt && m && (
         <Alert color="red" py="xs">
           Für{' '}
-          <Text span fw={600} component={Link} to={mitgliedLink(m)} inherit>
+          <BereichLink fw={600} to={mitgliedLink(m)} inherit>
             {mitgliedName(m)}
-          </Text>{' '}
+          </BereichLink>{' '}
           ist im Profil keine Adresse hinterlegt. Ohne Adresse lässt sich die Rechnung nicht
           stellen.
         </Alert>

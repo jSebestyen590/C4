@@ -12,6 +12,9 @@ die Abschnitte, die du brauchst (`grep -n '^## '` liefert die Zeilen), nicht die
 ein Feature anlegst oder änderst, aktualisiere dessen Seite im selben Change. Für neue Feature-Bereiche
 legst du eine neue Seite samt Zeile in `docs/README.md` an. Halte sie kurz und sachlich.
 
+Vor neuer oder geänderter UI liest du `docs/ui-bausteine.md` und prüfst, ob es den Baustein oder das Verhalten schon gibt,
+auch in einem anderen Feature. Neue oder allgemein nutzbar gemachte Bausteine trägst du dort im selben Change ein.
+
 Vor einem Review oder Refactoring liest du `docs/refactoring.md`: Dort steht, was bereits geprüft und
 behoben ist und was offen bleibt. Erledigte Punkte trägst du dort aus.
 
@@ -53,6 +56,13 @@ they only carry the tools they need, so each call starts with a much smaller con
   end with the `- [ ]` checklist of open and re-test points and propose a new session that starts
   from that checklist and the PR/branch. Long multi-day feedback sessions grew to 200k+ average main
   context and were the most expensive sessions by far (150M+ each).
+- This starts with the first feedback round: when the implementation session of a larger feature is
+  done, it adds a section `## Stand der Umsetzung` to `docs/plans/<feature>.md` (key files per area,
+  deviations from the plan, known open points, branch/PR/deploy state), commits and pushes it, and
+  proposes a fresh session "Feedback <feature>" (context `fresh`, not `fork`; `use_worktree: false`,
+  same worktree and branch) whose brief points to that plan file, the branch and the PR. The user
+  starts it after testing on dev and gives the feedback there. Each feedback round updates that
+  section. Small features stay in one session.
 - Split the implementation of a larger plan into phases (e.g. shared types + API/DB, web, docs) and
   start a fresh `implementer` per phase with only its part of the plan plus the files the previous
   phases touched. One agent for everything grows its context to 400k+ and re-reads it on every
@@ -71,19 +81,31 @@ they only carry the tools they need, so each call starts with a much smaller con
 
 ## Testing on dev
 
-- Deploy a feature branch to dev with the Deploy workflow:
-  `gh workflow run deploy.yml --ref <branch> -f env=dev` (a push to `main` deploys dev automatically,
-  tags `v*` deploy prod after the repo owner approves it in the `prod` environment).
+- **Default: test locally against dev resources, without a deploy.** `pnpm dev:env` (once per worktree,
+  writes `packages/api/.env.local` and `config.json` from dev), then start `api` and `web` from
+  `.claude/launch.json` via `preview_start` in the main chat, and run `tester` with
+  `E2E_BASE_URL=http://localhost:5173/app/`. Never run `pnpm db:migrate` with that setup (it migrates
+  the shared dev database).
+- Other sessions may run their own local stack at the same time: if port 5173 or 3000 is taken
+  (`lsof -i :5173 -i :3000`), start the first free slot `dev-1` ... `dev-9` from `.claude/launch.json`
+  (web 5173+n, API 3000+n) and pass `E2E_BASE_URL=http://localhost:<web port>/app/` to `tester`.
+  Don't edit files while an E2E run is going (Vite/tsx restart and the run fails).
+- **Deploy to dev only when the branch changes migrations, secrets or infra (Terraform)**: those are
+  shared by dev and every local stack. Only one such branch may be on dev at a time. Before deploying,
+  check `gh run list --workflow deploy.yml --limit 5`: if the latest dev deploy is another branch than
+  `main` (or yours), another session is using dev; ask the user before deploying over it. After testing,
+  merging to `main` redeploys dev from `main`.
+- Deploy with `gh workflow run deploy.yml --ref <branch> -f env=dev` (a push to `main` deploys dev
+  automatically, tags `v*` deploy prod after the repo owner approves it in the `prod` environment).
   Commit and push first; the workflow deploys the pushed ref.
-- Browser checks then run on https://dev.c4-leipzig.de/app/ (`browser-check` agent). Log in through the dev
-  Cognito hosted UI with the admin test account `Testuser2`; the password is in the user's memory
+- Browser checks run locally or on https://dev.c4-leipzig.de/app/ (`browser-check` agent). Log in through
+  the dev Cognito hosted UI with the admin test account `Testuser2`; the password is in the user's memory
   (`reference_dev_testuser.md`), never put it into the repo or chat.
-- The local API (`pnpm dev`) needs `packages/api/.env.local` from `pnpm db:up` (README); without it,
-  use dev.
 
 ## E2E tests (Playwright)
 
-See `docs/e2e.md`. Package `packages/e2e`, runs against dev, not in CI.
+See `docs/e2e.md`. Package `packages/e2e`, runs against dev or the local stack
+(`E2E_BASE_URL=http://localhost:5173/app/`), not in CI.
 
 - `packages/e2e/.env.e2e` is gitignored, so it is missing in a new worktree. If it is missing, the main chat
   creates it itself (`E2E_USER=Testuser2`, `E2E_PASSWORD=` taken from the user's memory
@@ -92,10 +114,27 @@ See `docs/e2e.md`. Package `packages/e2e`, runs against dev, not in CI.
 - Layout checks (no horizontal scroll, touch targets, input font size, console errors) run via `pnpm e2e` in a
   `tester` agent, not via `browser-check`. A new route needs an entry in `packages/e2e/routen.ts` (plus
   `setup/idQuellen.ts` if it has a param).
-- When a `browser-check` flow would have to run a second time (e.g. after a fix), write it as a Playwright spec in
-  `packages/e2e` instead and let `tester` run it.
-- Full E2E flows only for stable, critical Finanzen paths (Kassenzählung, Kassenabrechnung, Buchung, Beleg
-  einreichen, Rechnung), written once the slice is functionally stable. Test data uses the prefix `E2E`.
+- Flow specs are written only once a feature is stable, not during implementation or feedback (behaviour still
+  changes there, and every change would have to be made in the spec too). Until then flows live as text:
+  1. Implementation: every `browser-check` that walks a new flow returns a `Prüfablauf` (format in its agent
+     definition). The main chat copies it unchanged into `## Prüfabläufe` of `docs/plans/<feature>.md` (small
+     features without a plan file: `docs/plans/<feature>-pruefablaeufe.md`).
+  2. Feedback rounds: when behaviour changes, edit the affected lines of the Prüfablauf in the same change. The
+     re-test checklist names the affected Prüfabläufe.
+  3. Last feedback round (nothing open, before the merge): one `implementer` gets only `## Prüfabläufe`,
+     `docs/e2e.md` (section "Flow-Specs") and the existing helpers, writes specs for the flows marked `Spec: ja`
+     and runs them itself against the local stack. It debugs failures from Playwright's output and
+     `error-context.md`, not in the browser pane. Mark converted flows `Spec: <file>`.
+  4. Merge gate: before merging (or enabling auto-merge on) a feature PR, run
+     `grep -rn 'Spec: ja' docs/plans/`. If a flow of this feature is still `Spec: ja`, do step 3 first, in the same PR.
+     Whether a round is the last one is often only clear at merge time, so this check runs at every merge.
+  - Once a flow has a spec, a change to that flow updates the spec in the same change, and `pnpm e2e` replaces the
+    `browser-check` for it.
+  - Every flow that changes data gets `Spec: ja` (Finanzen paths first). `Spec: nein` only for read-only flows
+    (covered by the layout smoke test) or when a spec is technically not feasible; every `nein` carries its reason
+    in parentheses. A not-feasible `nein` is also listed in `docs/e2e.md` ("Grenzen", "Flows ohne Spec") in the same
+    change, so the gaps stay visible. The main chat checks the `ja`/`nein` when copying a Prüfablauf and corrects
+    it if it doesn't follow this rule. Test data uses the prefix `E2E`.
 
 ## UI: mobile first (important)
 
@@ -139,6 +178,10 @@ add code-splitting or chunk-size tweaks to silence it.
 The whole application is **in German**: all UI texts, labels, buttons, validation and error
 messages, and `<html lang="de">`. Use the informal "du" form. Every new text must be German from the
 start; don't add English user-facing strings.
+
+**Communication is always in German**: replies to the user, plans, questions, wrap-ups, and
+everything exchanged with sub-agents and other sessions (prompts, briefs, `SendMessage`, their
+reports). Tell every agent/session in its prompt to answer in German.
 
 - Fixed backend values (roles, permissions, user statuses, ...) are translated in
   `packages/web/src/i18n.ts`. When you add a role, permission or status, add its German label there.

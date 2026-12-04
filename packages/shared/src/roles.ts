@@ -32,6 +32,7 @@ export const PERMISSIONS = [
   'protokolle:lesen',
   'protokolle:schreiben',
   'privatpartys:verwalten',
+  'schulungen:verwalten',
   'buch:lesen',
   'kasse:zaehlen',
   'belege:einreichen',
@@ -39,6 +40,7 @@ export const PERMISSIONS = [
   'finanzen:buchen',
   'finanzen:verwalten',
   'finanzen:pruefen',
+  'rechte:vergeben',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -55,12 +57,52 @@ export const POSTEN_RECHTE = [
   'trichter:verwalten',
   'protokolle:schreiben',
   'privatpartys:verwalten',
+  'schulungen:verwalten',
   'finanzen:lesen',
   'finanzen:buchen',
   'finanzen:verwalten',
   'finanzen:pruefen',
+  'rechte:vergeben',
 ] as const satisfies readonly Permission[];
 export type PostenRecht = (typeof POSTEN_RECHTE)[number];
+
+/** German label of each permission (web UI and push texts). */
+export const PERMISSION_LABELS: Record<Permission, string> = {
+  'users:manage': 'Benutzer verwalten',
+  'content:read': 'Inhalte lesen',
+  'mitglieder:lesen': 'Mitglieder ansehen',
+  'profil:bearbeiten': 'Eigenes Profil bearbeiten',
+  'posten:lesen': 'Posten ansehen',
+  'posten:bearbeiten': 'Posten bearbeiten',
+  'waren:lesen': 'Waren ansehen',
+  'bestand:buchen': 'Bestand buchen',
+  'waren:verwalten': 'Waren verwalten',
+  'inventar:lesen': 'Inventar ansehen',
+  'inventar:umraeumen': 'Inventar umräumen und verleihen',
+  'inventar:verwalten': 'Inventar verwalten',
+  'kalender:lesen': 'Kalender ansehen',
+  'events:verwalten': 'Events verwalten',
+  'kalender:einrichten': 'Kalender einrichten',
+  'schluessel:lesen': 'Schlüssel ansehen und übergeben',
+  'schluessel:verwalten': 'Schlüssel verwalten',
+  'umfragen:lesen': 'Umfragen ansehen, erstellen und abstimmen',
+  'umfragen:verwalten': 'Alle Umfragen verwalten',
+  'trichter:lesen': 'Trichter sehen und Durchgänge eintragen',
+  'trichter:verwalten': 'Trichter verwalten',
+  'bilder:lesen': 'Bilder ansehen und Ordner anlegen',
+  'protokolle:lesen': 'Protokolle lesen',
+  'protokolle:schreiben': 'Protokolle schreiben',
+  'privatpartys:verwalten': 'Privatpartys verwalten',
+  'schulungen:verwalten': 'Schulungen verwalten',
+  'buch:lesen': 'Eigenes Buch lesen',
+  'kasse:zaehlen': 'Kasse zählen',
+  'belege:einreichen': 'Belege einreichen',
+  'finanzen:lesen': 'Finanzen lesen',
+  'finanzen:buchen': 'Finanzen buchen',
+  'finanzen:verwalten': 'Finanzen verwalten',
+  'finanzen:pruefen': 'Finanzen prüfen',
+  'rechte:vergeben': 'Rechte vergeben',
+};
 
 /** Extra permissions of a Cognito group, on top of those of the member's status. */
 export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
@@ -76,10 +118,12 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'trichter:verwalten',
     'protokolle:schreiben',
     'privatpartys:verwalten',
+    'schulungen:verwalten',
     'finanzen:lesen',
     'finanzen:buchen',
     'finanzen:verwalten',
     'finanzen:pruefen',
+    'rechte:vergeben',
   ],
 };
 

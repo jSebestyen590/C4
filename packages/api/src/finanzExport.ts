@@ -11,6 +11,7 @@ import type { Finanzarchiv } from './finanzarchiv';
 import type { FinanzenStore } from './finanzen';
 import { datumBerlin } from './finanzenBelege';
 import type { PostenStore } from './posten';
+import type { RechteUeberlassungenStore } from './rechteUeberlassungen';
 import { mitgliederMitRecht } from './privatpartyBenachrichtigungen';
 
 /** From this day of the month on, the Finanzer:innen are reminded of an open Festschreibung. */
@@ -43,6 +44,7 @@ export async function finanzExport(
     /** Without these, no Festschreibung reminder is sent. */
     benachrichtigungen?: Pick<Benachrichtigungen, 'senden'>;
     posten?: Pick<PostenStore, 'inhaberMitRecht'>;
+    rechteUeberlassungen?: Pick<RechteUeberlassungenStore, 'empfaengerMitRecht'>;
     userAdmin?: Pick<UserAdmin, 'rollen'>;
   },
   jetzt: Date,
@@ -94,7 +96,7 @@ async function festschreibungErinnern(
   deps: Parameters<typeof finanzExport>[0],
   heute: string,
 ): Promise<void> {
-  const { benachrichtigungen, posten, userAdmin } = deps;
+  const { benachrichtigungen, posten, rechteUeberlassungen, userAdmin } = deps;
   if (!benachrichtigungen || !posten || !userAdmin) return;
   if (Number(heute.slice(8, 10)) < ERINNERUNG_AB_TAG) return;
   await bestEffort(async () => {
@@ -113,7 +115,11 @@ async function festschreibungErinnern(
     });
     if (!monat) return;
     await benachrichtigungen.senden({
-      subs: await mitgliederMitRecht({ posten, userAdmin }, 'finanzen:verwalten', heute),
+      subs: await mitgliederMitRecht(
+        { posten, ...(rechteUeberlassungen && { rechteUeberlassungen }), userAdmin },
+        'finanzen:verwalten',
+        heute,
+      ),
       art: 'finanzen.festschreibung_faellig',
       titel: 'Festschreibung fällig',
       text: `Der Monat ${monatAnzeigen(monat)} ist noch nicht festgeschrieben.`,

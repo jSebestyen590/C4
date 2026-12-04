@@ -3,11 +3,10 @@
 ## Überblick
 
 Das Paket `packages/e2e` (`@c4/e2e`) prüft die App automatisiert im Browser (Playwright, nur Chromium) gegen
-`https://dev.c4-leipzig.de/app/`. Der Lauf ist deutlich billiger als ein `browser-check` im eingebauten Browser und
-wird vom `tester`-Agenten ausgeführt. Bisher gibt es einen **Layout-Smoke-Test über alle Routen**; fachliche Flows
-folgen später. Die Tests laufen **nicht in CI**.
+`https://dev.c4-leipzig.de/app/` oder gegen den lokalen Stack mit dev-Ressourcen (siehe Einrichtung). Der Lauf ist deutlich billiger als ein `browser-check` im eingebauten Browser und
+wird vom `tester`-Agenten ausgeführt. Es gibt einen **Layout-Smoke-Test über alle Routen** und **Flow-Specs** (`schulungen.spec.ts`, `rechte-ueberlassen.spec.ts`). Die Tests laufen **nicht in CI**.
 
-Abschnitte: Einrichtung, Aufruf, Projekte und Prüfungen, Routen pflegen, Ausnahmen, Testdaten, Grenzen.
+Abschnitte: Einrichtung, Aufruf, Projekte und Prüfungen, Routen pflegen, Ausnahmen, Flow-Specs, Testdaten, Grenzen.
 
 ## Einrichtung
 
@@ -16,6 +15,11 @@ Einmalig lokal: `pnpm install`, `pnpm --filter @c4/e2e e2e:install` (lädt Chrom
 daher in jedem neuen Worktree; Claude legt sie bei Bedarf selbst an (Passwort aus dem Memory des Users). Das
 Passwort steht nie im Repo, im Chat oder in Testausgaben. Optional
 `E2E_BASE_URL` für ein anderes Ziel.
+
+**Lokal gegen dev** (ohne Deploy): `pnpm dev:env` (einmal je Worktree) und `pnpm dev` starten, dann
+`E2E_BASE_URL=http://localhost:5173/app/ pnpm e2e` (bei parallelen Sessions den Port des eigenen Slots, siehe README). Web und API laufen lokal mit dem Code des Branches, nutzen aber
+dev-Datenbank, -Buckets, -Secrets und -Cognito. Ein Deploy ist nur nötig, wenn der Branch Migrationen oder Secrets
+ändert.
 
 Das Setup-Projekt meldet sich bei jedem Lauf neu über die Cognito-Hosted-UI an (`setup/login.setup.ts`) und schreibt
 `.auth/state.json`. Außerdem löst es per API-Aufruf IDs für Routen mit Parametern auf (`setup/idQuellen.ts`) und legt
@@ -32,8 +36,8 @@ sie in `.auth/ids.json` ab, Schlüssel ist der Router-Pfad. Ist eine Liste leer,
 
 ## Projekte und Prüfungen
 
-Projekte: `setup`, `phone` (375x812, Touch) und `desktop` (1440x900); beide hängen von `setup` ab.
-Je Route und Projekt (`smoke.spec.ts`, `pruefungen.ts`):
+Projekte: `setup`, `phone` (375x812, Touch), `desktop` (1440x900) und `flows` (Telefon-Viewport, nur die Flow-Specs, ohne Retry, 90 s je Test, Tests nacheinander); alle hängen von `setup` ab.
+`phone` und `desktop` führen den Smoke-Test aus (`smoke.spec.ts`, `pruefungen.ts`; `desktop` zusätzlich `routen-vollstaendig.spec.ts`), `flows` die Flow-Specs. `flows` nimmt jede neue `*.spec.ts` automatisch auf (außer den beiden Smoke-Dateien). Aufruf: `pnpm e2e --project=flows`. Je Route und Projekt prüft der Smoke-Test:
 
 - keine horizontale Seitenscroll
 - keine Console-Fehler, Page-Errors oder 5xx-Antworten
@@ -42,7 +46,7 @@ Je Route und Projekt (`smoke.spec.ts`, `pruefungen.ts`):
   Feldes bzw. der Beschriftung (Schalter, Zeit-Segmente, Suchinput in Mehrfachauswahlen); Links im Fließtext (inline,
   Textblock enthält weiteren Text) sind ausgenommen, eigenständige Links (Logo, Zurück-Link) nicht
 
-Der Test liest nur und legt nichts an.
+Der Smoke-Test liest nur und legt nichts an.
 
 ## Routen pflegen
 
@@ -59,12 +63,39 @@ Eintrag braucht eine Begründung; bei offenen Mängeln verweist sie auf `docs/re
 meldet einen 409-Console-Fehler, weil Phone- und Desktop-Projekt denselben Entwurf öffnen und der zweite Tab die
 Bearbeitungssperre nicht bekommt (erwartet).
 
+## Flow-Specs
+
+Fachliche Abläufe werden erst zur Spec, wenn das Feature stabil ist (letzte Feedback-Runde). Bis dahin stehen sie als
+`Prüfablauf` (Text vom `browser-check`) unter `## Prüfabläufe` im Plan des Features; Ablauf siehe `CLAUDE.md`
+("E2E tests"). Regeln für die Specs:
+
+- Eine Datei je Feature (`<feature>.spec.ts`), ein `test` je Prüfablauf, Testname = Name des Ablaufs.
+- Elemente nur über `getByRole`/`getByLabel`/`getByText` mit dem sichtbaren deutschen Namen, keine CSS-Selektoren.
+- Keine festen Wartezeiten (`waitForTimeout`), sondern `expect(...).toBeVisible()` u. ä.
+- Wiederkehrende Bedienung (z. B. `ZahlFeld`, Mitglied wählen, Bestätigungsdialog) als Helfer in `packages/e2e/helfer/`;
+  vor einer neuen Spec dort nachsehen, neue Helfer dort ablegen. Bisher: `bedienung.ts` (`zahlFeld`, `waehle` für
+  Mantine-Selects, `waehleMitglied`/`leereMehrfachauswahl` für Mitglieder-Mehrfachauswahlen, `dialog`, `berlinZeit`, `mitgliedWaehlen` für `MitgliedSelect`, `bestaetigen`, `meldungenSchliessen`, `keinHorizontalScroll`) und
+  `api.ts` (`api(request)` mit dem Login-Token aus `.auth/state.json`, Schulungs-Fabriken, `suffix()`, `datumIso()`).
+  Optionen und Pillen einer Mehrfachauswahl unterscheidet nur die Sichtbarkeit (`getByText(...).filter({ visible: true })`).
+- Vorbedingungen möglichst per API anlegen statt über die Oberfläche (schneller, weniger anfällig).
+- Fehler aus der Playwright-Ausgabe und `test-results/**/error-context.md` (Seitenbaum zum Fehlerzeitpunkt) beheben,
+  nicht im Browser-Pane.
+
 ## Testdaten
 
-Der Smoke-Test legt nichts an. Spätere Flow-Specs legen Daten mit Präfix `E2E` an. Bis zum ersten Prod-Release darf der
-dev-Bestand gelöscht werden.
+Der Smoke-Test legt nichts an. Flow-Specs legen Daten mit Präfix `E2E` und eindeutigem Suffix an (Läufe sind wiederholbar) und räumen sie am Ende auf
+(löschen oder archivieren). Die Tests laufen gegen echte dev-Daten: Beim Abschließen oder Einladen gehen Pushs raus, deshalb
+werden nur die Testkonten `Testuser2` und `Testuser` eingeladen bzw. eingetragen, nie echte Mitglieder. Bis zum ersten
+Prod-Release darf der dev-Bestand gelöscht werden.
 
 ## Grenzen
 
 Nur dev, nur Chromium (kein WebKit/iOS-Safari), nicht in CI. Visuelle Urteile (Überlappung, Farben) und neue, noch nicht
 als Spec geschriebene Flows prüft weiter der `browser-check`-Agent.
+
+Flows ohne Spec: Abläufe, die Daten ändern, aber technisch nicht als Spec machbar sind (`Spec: nein` mit Grund im Plan).
+Sie bleiben Handarbeit für den `browser-check`-Agent.
+
+| Ablauf                | Plan                    | Grund                                                           |
+| --------------------- | ----------------------- | --------------------------------------------------------------- |
+| Zurückgeben im Profil | `rechte-ueberlassen.md` | Braucht eine Überlassung an Testuser2 von einem zweiten Account |

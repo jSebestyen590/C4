@@ -1,8 +1,12 @@
 import { z } from 'zod';
 import type { Anrede } from './anrede';
+import { GENESIS_HASH, kanonischJson, sha256Hex, type Kanonisch } from './kette';
 import { name } from './bausteine';
+import { euerZeileSchema, kontoHatEuerZeile, type EuerZeile } from './finanzenEuer';
 import type { MitgliedStatus } from './status';
 import { steuersatzArtSchema, type SteuersatzArt } from './steuersaetze';
+
+export { GENESIS_HASH, kanonischJson };
 
 // Finanzen: chart of accounts and the append-only journal with double-entry bookkeeping, a gapless
 // `seq` and a SHA-256 hash chain (see docs/finanzen.md). Money is always whole cents; a line's
@@ -45,9 +49,6 @@ export const NENNWERTE_CENT = [
   1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000,
 ] as const;
 export type NennwertCent = (typeof NENNWERTE_CENT)[number];
-
-/** `prev_hash` of the first entry (and `fin_zaehler.letzter_hash` before the first booking). */
-export const GENESIS_HASH = '0'.repeat(64);
 
 /** Largest amount of one line: 10 million EUR. */
 export const BETRAG_MAX_CENT = 1_000_000_000;
@@ -112,14 +113,24 @@ const nullish = <T extends z.ZodType>(schema: T) =>
 const kontoArtFeld = z.enum(KONTO_ARTEN, 'Bitte wähle eine Kontoart.');
 const parentFeld = z.string().min(1);
 
-export const kontoEingabeSchema = z.object({
-  name: name('einen Namen'),
-  art: kontoArtFeld,
-  parentId: nullish(parentFeld),
-  stueckelung: z.boolean('Bitte gib an, ob das Konto eine Stückelung hat.').default(false),
-  /** Default tax rate as Art; the value follows from the date of the Beleg. */
-  steuersatzArt: nullish(steuersatzArtSchema),
-});
+const EUER_NUR_ERLOES_AUFWAND =
+  'Eine EÜR-Zeile gibt es nur bei Erlös-, Aufwands- und Neutralkonten.';
+
+export const kontoEingabeSchema = z
+  .object({
+    name: name('einen Namen'),
+    art: kontoArtFeld,
+    parentId: nullish(parentFeld),
+    stueckelung: z.boolean('Bitte gib an, ob das Konto eine Stückelung hat.').default(false),
+    /** Default tax rate as Art; the value follows from the date of the Beleg. */
+    steuersatzArt: nullish(steuersatzArtSchema),
+    /** EÜR line (only Erlös, Aufwand, Neutral); see `EUER_ZEILEN`. */
+    euerZeile: nullish(euerZeileSchema),
+  })
+  .refine((v) => v.euerZeile === null || kontoHatEuerZeile(v.art), {
+    message: EUER_NUR_ERLOES_AUFWAND,
+    path: ['euerZeile'],
+  });
 export type KontoEingabe = z.input<typeof kontoEingabeSchema>;
 export type KontoDaten = z.output<typeof kontoEingabeSchema>;
 
@@ -131,6 +142,11 @@ export const kontoAendernSchema = z
     parentId: parentFeld.nullable().optional(),
     stueckelung: z.boolean('Bitte gib an, ob das Konto eine Stückelung hat.').optional(),
     steuersatzArt: steuersatzArtSchema.nullable().optional(),
+    euerZeile: euerZeileSchema.nullable().optional(),
+  })
+  .refine((v) => v.euerZeile == null || v.art === undefined || kontoHatEuerZeile(v.art), {
+    message: EUER_NUR_ERLOES_AUFWAND,
+    path: ['euerZeile'],
   })
   .refine(
     (v) => Object.values(v).some((x) => x !== undefined),
@@ -418,36 +434,6 @@ export interface KettenBuchung extends HashBuchung {
   hash: string;
 }
 
-type Kanonisch = string | number | boolean | null | Kanonisch[] | { [k: string]: Kanonisch };
-
-/**
- * JCS-like serialisation (RFC 8785 in spirit): object keys sorted by UTF-16 code units, no
- * whitespace, strings NFC-normalised and escaped like `JSON.stringify`. Only strings, safe
- * integers, booleans, null, arrays and objects are allowed; anything else throws.
- */
-export function kanonischJson(wert: unknown): string {
-  if (wert === null) return 'null';
-  switch (typeof wert) {
-    case 'string':
-      return JSON.stringify(wert.normalize('NFC'));
-    case 'boolean':
-      return wert ? 'true' : 'false';
-    case 'number':
-      if (!Number.isSafeInteger(wert)) throw new Error(`Nicht kanonisierbare Zahl: ${wert}`);
-      return String(wert === 0 ? 0 : wert);
-    case 'object': {
-      if (Array.isArray(wert)) return `[${wert.map(kanonischJson).join(',')}]`;
-      const objekt = wert as Record<string, unknown>;
-      const schluessel = Object.keys(objekt).sort();
-      return `{${schluessel
-        .map((k) => `${JSON.stringify(k.normalize('NFC'))}:${kanonischJson(objekt[k])}`)
-        .join(',')}}`;
-    }
-    default:
-      throw new Error(`Nicht kanonisierbarer Wert vom Typ ${typeof wert}`);
-  }
-}
-
 const zeitpunkt = (t: string | Date): string => new Date(t).toISOString();
 
 /**
@@ -487,11 +473,6 @@ export function kanonisch(buchung: HashBuchung): string {
       .sort()
       .map((sha256) => ({ sha256 })),
   });
-}
-
-async function sha256Hex(text: string): Promise<string> {
-  const digest = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 /** `SHA-256-hex(prevHash + "\n" + kanonisch(buchung))`. */
@@ -770,6 +751,8 @@ export interface KontoDto {
   stueckelung: boolean;
   /** Default tax rate as Art (`null` = none); the value follows from the date of the Beleg. */
   steuersatzArt: SteuersatzArt | null;
+  /** EÜR line (`null` = none; only Erlös, Aufwand, Neutral). */
+  euerZeile: EuerZeile | null;
   archiviert: boolean;
   /** Sum of all lines on this account (without sub accounts). */
   saldoCent: number;

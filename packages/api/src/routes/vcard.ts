@@ -7,7 +7,7 @@ import { type AuthEnv } from '../auth';
 import type { RoutenKontext } from './kontext';
 
 export const vcardRoutes = (ctx: RoutenKontext) => {
-  const { deps, auth, mitgliederLesen, alleMitglieder } = ctx;
+  const { deps, auth, mitgliederLesen, alleMitglieder, effektiveRechte } = ctx;
 
   return (
     new Hono<AuthEnv>()
@@ -29,7 +29,7 @@ export const vcardRoutes = (ctx: RoutenKontext) => {
         const [inhaber, rollen, rechte] = await Promise.all([
           deps.mitglieder.holen(eintrag.sub),
           deps.userAdmin.rollen(),
-          deps.posten.rechteVon(eintrag.sub),
+          effektiveRechte(eintrag.sub),
         ]);
         if (!inhaber || istDeaktiviert(inhaber)) throw nichtGefunden;
         const erlaubt = permissionsFor(rollen.get(eintrag.sub) ?? [], inhaber.status, rechte);

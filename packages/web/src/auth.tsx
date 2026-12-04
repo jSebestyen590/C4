@@ -17,6 +17,8 @@ export interface AuthState {
   refreshAccessToken: () => Promise<string | null>;
   /** Replaces the app with the lock page; called when any API request reports a deactivated account. */
   kontoDeaktiviert: () => void;
+  /** Reloads the effective permissions (`/api/me`), e.g. after the own rights were given back. */
+  rechteNeuLaden: () => void;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -79,6 +81,8 @@ export function AuthProvider({
   const [permissions, setPermissions] = useState<Permission[] | null>(null);
   // Set when the API answers 403 `deaktiviert`; the app is then replaced by a lock page.
   const [deaktiviert, setDeaktiviert] = useState(false);
+  // Bumped by `rechteNeuLaden` to reload the permissions without a new token.
+  const [rechteVersion, setRechteVersion] = useState(0);
 
   useEffect(() => {
     void (async () => {
@@ -117,7 +121,7 @@ export function AuthProvider({
       // A transient failure must not wipe permissions that were already loaded.
       .catch(() => null)
       .then((neu) => setPermissions((prev) => neu ?? prev ?? []));
-  }, [accessToken]);
+  }, [accessToken, rechteVersion]);
 
   const value = useMemo<AuthState>(() => {
     const groups = user ? decodeGroups(user.access_token) : [];
@@ -157,6 +161,7 @@ export function AuthProvider({
         return laufendeErneuerung;
       },
       kontoDeaktiviert: () => setDeaktiviert(true),
+      rechteNeuLaden: () => setRechteVersion((v) => v + 1),
     };
   }, [user, manager, config, permissions]);
 

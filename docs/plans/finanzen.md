@@ -256,12 +256,14 @@ mehrere Unterseiten stehen; 12 braucht 4a (und 9 für den gemeinsamen CSV-Export
 - Status Entwurf → gestellt → bezahlt (Zuordnung zum Bankumsatz oder bar) → Stornorechnung.
 - Offener Punkt: E-Rechnung (ZUGFeRD) als Folgescheibe, wird für B2B absehbar Pflicht.
 
-### Scheibe 9: Auswertungen
+### Scheibe 9: Auswertungen (umgesetzt)
+
+Plan: [finanzen-auswertungen.md](./finanzen-auswertungen.md).
 
 - Einnahmen pro Event und Verlauf je Event-Kategorie (`event_kategorien`), mit `@mantine/charts`.
 - USt: Umsatzsteuer, Vorsteuer und Zahllast je Steuersatz, Intervall Monat/Quartal/Jahr.
-- EÜR-Vorbereitung: Kategorien auf EÜR-Zeilen und Vereinssphären (ideell, Vermögensverwaltung,
-  Zweckbetrieb, wirtschaftlicher Geschäftsbetrieb) abbilden; G+V je Monat/Jahr.
+- EÜR-Vorbereitung: Kategorien auf EÜR-Zeilen abbilden (keine Sphären, der Verein ist nicht
+  gemeinnützig); G+V je Monat/Jahr.
 - Einkauf: Menge, Liter (aus Gebinde) und Durchschnittspreis je Ware und Jahr; Pfandsaldo.
 - CSV-Export jeder Auswertung.
 
@@ -311,7 +313,9 @@ Journal). Das denken wir zu Beginn der Scheibe genauer durch. Überlegungen:
   angelegt, rechts aktualisiert sich die Liste der Buchungen von selbst).
 - Nur Desktop: am Handy bleibt es bei einer Seite.
 
-### Scheibe 12: Auswertung der Auslagen
+### Scheibe 12: Auswertung der Auslagen (umgesetzt)
+
+Plan: [finanzen-auslagen.md](./finanzen-auslagen.md).
 
 Wer hat wann wie viel ausgelegt, und wie schnell erstatten wir? Grundlage sind `fin_belege` (Zahlweg
 `auslage`, Mitglied, Belegdatum, Summe), `fin_erstattungen` / `fin_erstattung_belege` (Datum,
@@ -324,7 +328,7 @@ Zahlweg) und Stornos aus `fin_buchungen.storno_von`; ab 4b zusätzlich das Einre
 - Übersicht über alle Mitglieder (Rangfolge nach Summe oder Verzögerung) und Verlauf als Diagramm
   (`@mantine/charts`), Drill-down auf die Belege.
 - CSV-Export wie die übrigen Auswertungen (Scheibe 9). Rechte `finanzen:lesen`; Mitglieder sehen
-  später ihre eigenen Auslagen auf der eigenen Buch-Seite (mobile first).
+  ihre eigenen Auslagen als Karte „Meine Auslagen“ auf „Meine Belege“ (mobile first, umgesetzt).
 
 ### Später
 
@@ -340,7 +344,7 @@ FinTS-Überweisungen, E-Rechnung.
 - **Texterkennung** für fotografierte Belege (Access hatte „Beleg scannen").
 - **Gutscheine** als eigene Verbindlichkeit (verkauft ≠ eingelöst) statt nur als Erlös.
 - **Wochenübersicht** für den Finanzer (Kassen, Buch, offene Belege, nicht zugeordnete Umsätze).
-- **Spenden, Mitgliedsbeiträge, Bandgagen, GEMA** als eigene Kategorien mit passender Sphäre.
+- **Spenden, Mitgliedsbeiträge, Bandgagen, GEMA** als eigene Kategorien.
 
 ## Risiken
 
@@ -348,7 +352,7 @@ FinTS-Überweisungen, E-Rechnung.
   Rechnungen und Auswertungen können im ersten Quartal folgen und rückwirkend ab 01.01. buchen;
   die Festschreibung für Januar braucht Scheibe 5 erst im Februar.
 - **FinTS** ist der unsicherste Teil (Registrierung, TAN-Verfahren, Lambda-Laufzeit).
-- **Steuerfragen** (Aufteilung der Bareinnahmen 19 %/7 %, Sphären, E-Rechnung) solltest du
+- **Steuerfragen** (Aufteilung der Bareinnahmen 19 %/7 %, E-Rechnung) solltest du
   mit Steuerberatung oder Kassenprüfung abstimmen; der Plan lässt sie je Scheibe offen.
 - **Object Lock im Compliance-Modus** ist nicht rückholbar: erst auf dev mit Governance erproben.
 - Das Bootstrap-Terraform braucht für neue Dienste (CloudTrail, ggf. zweites Lambda) einen
@@ -367,11 +371,11 @@ FinTS-Überweisungen, E-Rechnung.
 | 6 Konto                   | offen (FinTS-Produktregistrierung beantragen)                                                                                                                                                                       |
 | 7 SumUp                   | umgesetzt, Plan [finanzen-sumup.md](./finanzen-sumup.md); Auszahlungs-Abgleich folgt mit Scheibe 6                                                                                                                  |
 | 8 Rechnungen              | umgesetzt, Plan [finanzen-rechnungen.md](./finanzen-rechnungen.md); Aufschlag gestrichen                                                                                                                            |
-| 9 Auswertungen            | offen                                                                                                                                                                                                               |
+| 9 Auswertungen            | umgesetzt (PR #117), Plan [finanzen-auswertungen.md](./finanzen-auswertungen.md)                                                                                                                                    |
 | Ü Übernahme               | offen                                                                                                                                                                                                               |
 | 10 Unentgeltliche Abgaben | offen                                                                                                                                                                                                               |
 | 11 Navigation             | offen (Untermenü; Idee „zwei Seiten nebeneinander" noch zu durchdenken)                                                                                                                                             |
-| 12 Auslagen-Auswertung    | offen                                                                                                                                                                                                               |
+| 12 Auslagen-Auswertung    | umgesetzt, Plan [finanzen-auslagen.md](./finanzen-auslagen.md)                                                                                                                                                      |
 
 ## Verifikation (je Scheibe)
 

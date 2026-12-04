@@ -92,6 +92,8 @@ export interface BenachrichtigungenStore {
   /** Removes a subscription the push service reported as gone. */
   aboEntfernen(endpoint: string): Promise<void>;
   abosVon(subs: readonly string[]): Promise<PushAbo[]>;
+  /** Number of push devices per member (members without a device are missing). */
+  geraeteAnzahl(): Promise<Map<string, number>>;
   /** Whether the member has a subscription with this endpoint. */
   aboVorhanden(sub: string, endpoint: string): Promise<boolean>;
   /** Members (all when `subs` is undefined) with their status and stored setting of `art`. */
@@ -155,6 +157,8 @@ export interface Benachrichtigungen {
   aboSpeichern(sub: string, abo: PushAboEingabe): Promise<void>;
   aboLoeschen(sub: string, endpoint: string): Promise<void>;
   aboRegistriert(sub: string, endpoint: string): Promise<boolean>;
+  /** Number of push devices per member (members without a device are missing). */
+  geraeteAnzahl(): Promise<Map<string, number>>;
   /** All types with the member's effective values; undefined without profile. */
   einstellungen(sub: string): Promise<EinstellungDto[] | undefined>;
   einstellungSetzen(sub: string, art: string, aktiv: boolean, minuten?: number): Promise<boolean>;
@@ -275,6 +279,7 @@ export function createBenachrichtigungen(deps: {
     aboSpeichern: (sub, abo) => store.aboSpeichern(sub, abo),
     aboLoeschen: (sub, endpoint) => store.aboLoeschen(sub, endpoint),
     aboRegistriert: (sub, endpoint) => store.aboVorhanden(sub, endpoint),
+    geraeteAnzahl: () => store.geraeteAnzahl(),
 
     async einstellungen(sub) {
       const m = await store.mitgliedEinstellungen(sub);
@@ -509,6 +514,14 @@ export function createBenachrichtigungenStore(
         .select()
         .from(pushAbos)
         .where(inArray(pushAbos.mitgliedSub, [...subs]));
+    },
+
+    async geraeteAnzahl() {
+      const zeilen = await db
+        .select({ sub: pushAbos.mitgliedSub, n: sql<number>`count(*)::int` })
+        .from(pushAbos)
+        .groupBy(pushAbos.mitgliedSub);
+      return new Map(zeilen.map((z) => [z.sub, z.n]));
     },
 
     async empfaenger(art, subs) {

@@ -5,6 +5,7 @@ import { inventarKeys } from './inventarDaten';
 import { kalenderKeys } from './kalenderDaten';
 import { protokollKeys } from './protokollDaten';
 import { historieKeys, inventurKeys, mitgliederKeys, postenKeys } from './queryKeys';
+import { schulungKeys } from './schulungDaten';
 import { todoKeys } from './todoDaten';
 import { gebindeKeys, lagerortKeys, warenKeys } from './warenDaten';
 
@@ -27,6 +28,7 @@ describe('query keys', () => {
     expect(gebindeKeys.alle).toEqual(['gebinde']);
     expect(inventurKeys.alle).toEqual(['inventuren']);
     expect(historieKeys.alle).toEqual(['historie']);
+    expect(schulungKeys.alle).toEqual(['schulungen']);
   });
 
   it('keeps the keys below the prefixes', () => {

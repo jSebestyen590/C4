@@ -1,0 +1,1 @@
+DROP INDEX IF EXISTS schulung_termine_schulung_idx

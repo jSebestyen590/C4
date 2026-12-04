@@ -1,7 +1,8 @@
-import { Checkbox, MultiSelect, Select, Stack, Text, Title } from '@mantine/core';
+import { Checkbox, Select, Stack, Text, Title } from '@mantine/core';
 import { MITGLIED_STATI, type MitgliedStatus, type TeilnahmeKreis } from '@c4/shared';
 import { labelFuer, MITGLIED_STATUS_LABELS } from './i18n';
-import { mitgliedOptionen, useMitgliederListe } from './organisator';
+import { MitgliederMultiSelect } from './MitgliedSelect';
+import { useMitgliederListe } from './organisator';
 
 // Participation section shared by the event form and the Vorlage editor.
 
@@ -114,14 +115,12 @@ export function TeilnahmeFelder({
         </Checkbox.Group>
       )}
       {mitEinladung && (modus === 'status' || modus === 'eingeladen') && (
-        <MultiSelect
+        <MitgliederMultiSelect
           label="Einzelne Personen einladen"
           placeholder={werte.eingeladen.length === 0 ? 'Personen wählen' : undefined}
-          searchable
           clearable
           hidePickedOptions
-          nothingFoundMessage="Niemand gefunden"
-          data={mitgliedOptionen(mitglieder.data ?? [])}
+          mitglieder={mitglieder.data ?? []}
           value={werte.eingeladen}
           onChange={(eingeladen) => onChange({ ...werte, eingeladen })}
         />

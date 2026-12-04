@@ -8,7 +8,6 @@ import {
   Loader,
   Modal,
   Paper,
-  Select,
   Stack,
   Text,
   Title,
@@ -17,11 +16,12 @@ import { useDisclosure } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import { IconPlus } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type SubmitEvent } from 'react';
+import { Fragment, useState, type SubmitEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   besetzungEingabeSchema,
   datumAnzeigen,
+  heuteBerlin,
   rechteZeitraum,
   tagVorher,
   POSTEN_RECHTE,
@@ -34,12 +34,16 @@ import { unwrap, useApi } from '../api';
 import { useAuth } from '../auth';
 import { PERMISSION_LABELS } from '../i18n';
 import { DatumFeld } from '../DatumFeld';
+import { BestaetigenDialog } from '../BestaetigenDialog';
 import { PostenFelder, postenWerte, type PostenWerte } from '../PostenFelder';
-import { mitgliedLink } from '../mitglied';
-import { mitgliedOptionen } from '../organisator';
+import { mitgliedLink, mitgliedName } from '../mitglied';
+import { MitgliedSelect } from '../MitgliedSelect';
+import { useEigeneSub } from '../organisator';
 import { StatusName } from '../StatusAnzeige';
 import { besetzungName } from './PostenPage';
-import { mitgliederKeys, postenKeys } from '../queryKeys';
+import { mitgliederKeys, postenKeys, ueberlassungKeys } from '../queryKeys';
+import { RechteUeberlassungDialog } from '../RechteUeberlassungDialog';
+import { RechteUeberlassungListe } from '../RechteUeberlassungListe';
 import { ZurueckLink } from '../ZurueckLink';
 
 const zeitraum = (b: Besetzung) =>
@@ -121,8 +125,29 @@ function BesetzungDialog({
     enabled: opened,
   });
 
+  const [bestaetigung, setBestaetigung] = useState<'loeschen' | 'wechsel' | null>(null);
+  // Überlassungen hanging on this Besetzung end when it is deleted or the holder changes.
+  const ueberlassungen = useQuery({
+    queryKey: ueberlassungKeys.posten(posten.id),
+    queryFn: async () =>
+      unwrap(await api['rechte-ueberlassungen'].$get({ query: { posten: posten.id } })),
+    enabled: opened && !!besetzung,
+  });
+  // Recipients whose Überlassung ends with this Besetzung (each named once).
+  const betroffene = [
+    ...new Map(
+      (ueberlassungen.data ?? [])
+        .filter((u) => u.besetzungId === besetzung?.id)
+        .map((u) => [u.empfaenger.sub, u.empfaenger]),
+    ).values(),
+  ];
+  const anzahl = betroffene.length;
+
   const fertig = async () => {
-    await qc.invalidateQueries({ queryKey: postenKeys.alle });
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: postenKeys.alle }),
+      qc.invalidateQueries({ queryKey: ueberlassungKeys.alle }),
+    ]);
     onClose();
   };
   const speichern = useMutation({
@@ -172,7 +197,17 @@ function BesetzungDialog({
     if (zuBeenden.some((b) => b.start >= start))
       return setFehler('Der Start muss nach dem Start der bisherigen Besetzung liegen.');
     setFehler(null);
+    if (besetzung && anzahl > 0 && sub !== besetzung.mitgliedSub) return setBestaetigung('wechsel');
     speichern.mutate({ ...eingabe, ablosung: zuBeenden.map((b) => b.id) });
+  };
+  const speichernBestaetigt = async () => {
+    const zuBeenden = offene.filter((b) => ablosung.includes(b.id));
+    await speichern.mutateAsync({
+      mitgliedSub: sub ?? '',
+      start,
+      ende: ende || null,
+      ablosung: zuBeenden.map((b) => b.id),
+    });
   };
 
   return (
@@ -183,14 +218,11 @@ function BesetzungDialog({
     >
       <form onSubmit={onSubmit}>
         <Stack>
-          <Select
+          <MitgliedSelect
             label="Mitglied"
-            searchable
-            placeholder="Mitglied wählen"
-            data={mitgliedOptionen(mitglieder.data ?? [])}
+            mitglieder={mitglieder.data ?? []}
             value={sub}
             onChange={setSub}
-            nothingFoundMessage="Kein Mitglied gefunden"
           />
           <DatumFeld
             label="Start"
@@ -236,7 +268,9 @@ function BesetzungDialog({
                 ? 'Dieses Mitglied hat noch kein Profil und kann keinem Posten zugewiesen werden.'
                 : speichern.error?.message === 'ueberschneidung'
                   ? 'Diese Person hat den Posten in diesem Zeitraum bereits. Die Zeiträume dürfen sich nicht überschneiden.'
-                  : 'Das Speichern ist fehlgeschlagen.'}
+                  : loeschen.isError
+                    ? 'Das Löschen ist fehlgeschlagen.'
+                    : 'Das Speichern ist fehlgeschlagen.'}
             </Alert>
           )}
           <Button type="submit" loading={speichern.isPending}>
@@ -247,13 +281,34 @@ function BesetzungDialog({
               color="red"
               variant="light"
               loading={loeschen.isPending}
-              onClick={() => loeschen.mutate()}
+              onClick={() => (anzahl > 0 ? setBestaetigung('loeschen') : loeschen.mutate())}
             >
               Besetzung löschen
             </Button>
           )}
         </Stack>
       </form>
+      {bestaetigung && (
+        <BestaetigenDialog
+          titel={bestaetigung === 'loeschen' ? 'Besetzung löschen?' : 'Mitglied wechseln?'}
+          bestaetigenText={bestaetigung === 'loeschen' ? 'Löschen' : 'Wechseln'}
+          onClose={() => setBestaetigung(null)}
+          onBestaetigt={
+            bestaetigung === 'loeschen' ? () => loeschen.mutateAsync() : speichernBestaetigt
+          }
+        >
+          <Text>
+            Damit wird auch die Rechteüberlassung für{' '}
+            {betroffene.map((m, i) => (
+              <Fragment key={m.sub}>
+                {i > 0 && ', '}
+                <StatusName status={m.status}>{mitgliedName(m)}</StatusName>
+              </Fragment>
+            ))}{' '}
+            gelöscht.
+          </Text>
+        </BestaetigenDialog>
+      )}
     </Modal>
   );
 }
@@ -292,6 +347,47 @@ function BesetzungZeile({
       </Group>
       {offen && <BesetzungDialog posten={posten} besetzung={b} opened onClose={close} />}
     </Paper>
+  );
+}
+
+/** Rights the holders of this Posten handed over to others; holders with active rights can hand over more. */
+function UeberlassungAbschnitt({ posten }: Readonly<{ posten: Posten }>) {
+  const api = useApi();
+  const eigeneSub = useEigeneSub();
+  const [offen, { open, close }] = useDisclosure(false);
+  const liste = useQuery({
+    queryKey: ueberlassungKeys.posten(posten.id),
+    queryFn: async () =>
+      unwrap(await api['rechte-ueberlassungen'].$get({ query: { posten: posten.id } })),
+  });
+  // Rights are active from the start of the Besetzung until the end of the month after it ends.
+  const heute = heuteBerlin();
+  const eigeneBesetzung = posten.besetzungen.some((b) => {
+    if (b.mitgliedSub !== eigeneSub) return false;
+    const { von, bis } = rechteZeitraum(b.start, b.ende);
+    return von <= heute && (bis === null || bis >= heute);
+  });
+  const darfUeberlassen = eigeneBesetzung && !posten.archiviert && posten.rechte.length > 0;
+  const eintraege = liste.data ?? [];
+
+  return (
+    <>
+      <Group justify="space-between">
+        <Title order={4}>Überlassene Rechte</Title>
+        {darfUeberlassen && (
+          <Button leftSection={<IconPlus size={18} />} onClick={open}>
+            Rechte überlassen
+          </Button>
+        )}
+      </Group>
+      {liste.isPending && <Loader size="sm" aria-label="Überlassungen werden geladen" />}
+      {liste.isError && <Alert color="red">Die Überlassungen konnten nicht geladen werden.</Alert>}
+      {liste.isSuccess && eintraege.length === 0 && (
+        <Text c="dimmed">Es sind keine Rechte überlassen.</Text>
+      )}
+      <RechteUeberlassungListe eintraege={eintraege} />
+      {offen && <RechteUeberlassungDialog postenId={posten.id} opened onClose={close} />}
+    </>
   );
 }
 
@@ -432,6 +528,7 @@ export function PostenDetailPage() {
             <BesetzungZeile key={b.id} posten={p} besetzung={b} darfBearbeiten={darfBearbeiten} />
           ))}
           {zuweisen && <BesetzungDialog posten={p} opened onClose={close} />}
+          <UeberlassungAbschnitt posten={p} />
         </>
       )}
     </Stack>
