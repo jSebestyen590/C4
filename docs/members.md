@@ -121,6 +121,10 @@ Nachricht nennt also den aktuellen Namen), bekommen alle anderen aktiven Mitglie
 einmalig die nicht abschaltbare Push-Benachrichtigung `mitglieder.aktiviert` („Neues Mitglied“, siehe
 [benachrichtigungen.md](./benachrichtigungen.md)).
 
+Das temporäre Passwort der Einladungsmail erzeugt die API selbst (`temporaeresPasswort` in `packages/api/src/admin.ts`):
+14 Zeichen aus Groß-, Kleinbuchstaben und Ziffern ohne Verwechsler und ohne Sonderzeichen. Cognitos eigene Passwörter
+enthalten z. B. `:`; beim Einfügen wurde der Teil davor teils kleingeschrieben und der Login schlug fehl.
+
 ## Rechte
 
 Die effektiven Rechte berechnet das API bei jedem Request (`packages/shared/src/roles.ts`,
