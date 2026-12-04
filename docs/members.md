@@ -117,6 +117,10 @@ Ein Admin lädt ein Mitglied per E-Mail ein (`POST /api/admin/users`). Dabei ent
 **und** die Profilzeile mit dem gewählten Anfangsstatus. Beim ersten Login wird das Mitglied auf
 `/profil` geleitet, bis Username und Name gesetzt sind. Eine Selbstregistrierung gibt es nicht.
 
+Das temporäre Passwort der Einladungsmail erzeugt die API selbst (`temporaeresPasswort` in `packages/api/src/admin.ts`):
+14 Zeichen aus Groß-, Kleinbuchstaben und Ziffern ohne Verwechsler und ohne Sonderzeichen. Cognitos eigene Passwörter
+enthalten z. B. `:`; beim Einfügen wurde der Teil davor teils kleingeschrieben und der Login schlug fehl.
+
 ## Rechte
 
 Die effektiven Rechte berechnet das API bei jedem Request (`packages/shared/src/roles.ts`,
