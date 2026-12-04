@@ -27,12 +27,12 @@ Abschnitte: Invarianten, Dateien, Datenmodell, Seiten, Rechte, API, Verlauf, Zus
 
 ## Dateien
 
-| Bereich | Dateien                                                                                                                                                                                                  |
-| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| API     | `packages/api/src/themen.ts` (Store), `themen.fake.ts`, Routen in `routes/themen.ts`; Schließen aus Protokollen in `protokollAktionen.ts`; Vorbelegung in `routes/protokolle.ts` (`protokollVorschlagFuer`) |
-| Shared  | `packages/shared/src/themen.ts` (Schemas, DTOs, `themaVerlauf`), Baustein, Vorbelegung und Einfügen in `protokolle.ts`, Aktion in `protokollAktionen.ts`, Recht in `roles.ts`                            |
+| Bereich | Dateien                                                                                                                                                                                                                                                                                                         |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| API     | `packages/api/src/themen.ts` (Store), `themen.fake.ts`, Routen in `routes/themen.ts`; Schließen aus Protokollen in `protokollAktionen.ts`; Vorbelegung in `routes/protokolle.ts` (`protokollVorschlagFuer`)                                                                                                     |
+| Shared  | `packages/shared/src/themen.ts` (Schemas, DTOs, `themaVerlauf`), Baustein, Vorbelegung und Einfügen in `protokolle.ts`, Aktion in `protokollAktionen.ts`, Recht in `roles.ts`                                                                                                                                   |
 | Web     | Seiten `pages/ThemenPage.tsx`, `ThemaDetailPage.tsx`, `ThemaFormularPages.tsx`, Routen `routes/themenRouten.tsx`; `themen/` (`ThemaFormular`, `ThemaAnzeige`, `KommentarListe`, `ThemaVerlauf`, `themenDaten.ts`); Protokoll: `protokoll/SitzungsthemaBaustein.tsx`, `ThemenDrawer.tsx`, `ThemenNachziehen.tsx` |
-| Tests   | `packages/shared/src/themen.test.ts`, `packages/api/src/routes/themen.test.ts`, `protokolle.test.ts` (Aktion, Vorschlag), `web/src/protokoll/bausteinLogik.test.ts`, `dokumentAnsicht.test.tsx`          |
+| Tests   | `packages/shared/src/themen.test.ts`, `packages/api/src/routes/themen.test.ts`, `protokolle.test.ts` (Aktion, Vorschlag), `web/src/protokoll/bausteinLogik.test.ts`, `dokumentAnsicht.test.tsx`                                                                                                                 |
 
 ## Datenmodell
 
@@ -63,14 +63,14 @@ Navigation „Themen“ neben Protokolle und Todos (`AppLayout`, für alle angem
 
 ## Rechte
 
-| Aktion                                   | Wer                                                                          |
-| ---------------------------------------- | ---------------------------------------------------------------------------- |
-| Themen ansehen, einreichen, kommentieren | alle angemeldeten Mitglieder mit Profil                                      |
-| Thema bearbeiten (nur offen)             | Einreicher:in, `themen:verwalten`                                            |
-| Thema schließen / wieder öffnen          | Einreicher:in, `themen:verwalten`                                            |
-| Thema löschen                            | Einreicher:in, `themen:verwalten`; nur ohne abgeschlossenes Protokoll        |
-| Eigenen Kommentar bearbeiten / löschen   | Verfasser:in                                                                 |
-| Fremden Kommentar löschen                | `themen:verwalten`                                                           |
+| Aktion                                   | Wer                                                                            |
+| ---------------------------------------- | ------------------------------------------------------------------------------ |
+| Themen ansehen, einreichen, kommentieren | alle angemeldeten Mitglieder mit Profil                                        |
+| Thema bearbeiten (nur offen)             | Einreicher:in, `themen:verwalten`                                              |
+| Thema schließen / wieder öffnen          | Einreicher:in, `themen:verwalten`                                              |
+| Thema löschen                            | Einreicher:in, `themen:verwalten`; nur ohne abgeschlossenes Protokoll          |
+| Eigenen Kommentar bearbeiten / löschen   | Verfasser:in                                                                   |
+| Fremden Kommentar löschen                | `themen:verwalten`                                                             |
 | Thema im Protokoll abhaken / übernehmen  | `protokolle:schreiben` (wie jeder Baustein; Schließen ohne `themen:verwalten`) |
 
 `themen:verwalten` („Themen verwalten“) ist ein Posten-Recht ([posten.md](./posten.md)), Admins haben es immer.
