@@ -2,6 +2,7 @@ import {
   BAUSTEIN_TODO_MAX_ZUSTAENDIG,
   ERWAEHNUNG_GRUPPEN,
   bausteinErzeugen,
+  bausteinSitzungsthemaDatenSchema,
   beschlussErgebnisVorschlag,
   AUSWAHL_MAX_OPTIONEN,
   auswahlErgebnis,
@@ -16,6 +17,7 @@ import {
   type BausteinAuswahlDaten,
   type BausteinBeschlussDaten,
   type BausteinMeinungsbildDaten,
+  type BausteinSitzungsthemaDaten,
   type BausteinWahlDaten,
   type BausteinEventDaten,
   type BausteinTodoDaten,
@@ -29,6 +31,8 @@ import {
   type ProtokollKalenderEvent,
   type ProtokollDokument,
   type ProtokollKnoten,
+  type ThemaKurz,
+  type ThemaListeDto,
   type TodoZustaendig,
   type VorlageDto,
   type BausteinSchicht,
@@ -904,4 +908,38 @@ export const kalenderEventFuerBaustein = (
   sitzung: false,
   verantwortlichSub: e.verantwortlich?.sub ?? null,
   schichten: e.schichten,
+});
+
+/**
+ * The data of an "Eingereichtes Thema" block with the snapshot (title, description, submitter) taken
+ * from the current Thema; null when nothing changes (also for a deleted Thema or invalid data: the old
+ * snapshot stays). `erledigt` is never touched.
+ */
+export function sitzungsthemaDatenAktualisiert(
+  daten: unknown,
+  thema: Pick<ThemaListeDto, 'titel' | 'beschreibung' | 'erstelltVon'> | null | undefined,
+): BausteinSitzungsthemaDaten | null {
+  const alt = bausteinSitzungsthemaDatenSchema.safeParse(daten);
+  if (!alt.success || !thema) return null;
+  const neu = {
+    ...alt.data,
+    titel: thema.titel,
+    beschreibung: thema.beschreibung,
+    eingereichtVon: thema.erstelltVon.sub,
+  };
+  const gleich =
+    neu.titel === alt.data.titel &&
+    neu.beschreibung === alt.data.beschreibung &&
+    neu.eingereichtVon === alt.data.eingereichtVon;
+  return gleich ? null : neu;
+}
+
+/** A Thema of the list as "Themen übernehmen" and the pre-filling need it. */
+export const themaKurz = (t: ThemaListeDto): ThemaKurz => ({
+  id: t.id,
+  titel: t.titel,
+  beschreibung: t.beschreibung,
+  erstelltVon: t.erstelltVon.sub,
+  abschnitt: t.abschnitt,
+  erstelltAm: t.erstelltAm,
 });

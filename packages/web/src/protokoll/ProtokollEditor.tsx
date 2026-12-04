@@ -15,6 +15,9 @@ import {
   type ProtokollArt,
   type ProtokollDokument,
   type ProtokollMitgliedDto,
+  type ThemaKurz,
+  type ThemaListeDto,
+  themenEinfuegen,
 } from '@c4/shared';
 import './protokoll.css';
 import { BAUSTEIN_KNOTEN } from './BausteinKnoten';
@@ -29,7 +32,7 @@ import {
 import { BausteinMenue } from './BausteinMenue';
 import { Gliederung } from './GliederungBaum';
 import { aktiveStelleId } from './gliederung';
-import { dokumentNormalisieren } from './bausteinLogik';
+import { dokumentNormalisieren, sitzungsthemaDatenAktualisiert } from './bausteinLogik';
 import { useSlashDaten } from './daten';
 import { mitgliedName } from '../mitglied';
 import { ProtokollKontext } from './kontext';
@@ -101,6 +104,9 @@ export function ProtokollEditor({
   onEnde,
   bilder,
   aktiveStelleRef,
+  protokollId,
+  themen,
+  themenEinfuegenRef,
 }: Readonly<{
   inhalt: ProtokollDokument;
   editierbar: boolean;
@@ -127,6 +133,12 @@ export function ProtokollEditor({
   bilder?: BilderZugriff;
   /** Filled with a function that returns the document place of the cursor (see `aktiveStelleId`). */
   aktiveStelleRef?: MutableRefObject<(() => string | null) | null>;
+  /** Id of the protocol (for the Themen drawer of the "Eingereichtes Thema" blocks). */
+  protokollId?: string;
+  /** All current Themen (open and closed); once loaded, the snapshots of the "Eingereichtes Thema" blocks are refreshed. */
+  themen?: readonly ThemaListeDto[];
+  /** Filled with a function that adds "Eingereichtes Thema" blocks for the given Themen (see `themenEinfuegen`). */
+  themenEinfuegenRef?: MutableRefObject<((themen: readonly ThemaKurz[]) => void) | null>;
 }>) {
   const bilderRef = useRef(bilder);
   useEffect(() => {
@@ -283,6 +295,38 @@ export function ProtokollEditor({
 
   useEditableSync(editor, editierbar);
 
+  // Opening a draft: title, description and submitter of the "Eingereichtes Thema" blocks follow the Thema
+  // (a normal transaction, so autosave stores it; not an undo step). Once, when the Themen have loaded.
+  const themenAktualisiert = useRef(false);
+  useEffect(() => {
+    if (!editor || !editierbar || !themen || themenAktualisiert.current) return;
+    themenAktualisiert.current = true;
+    const tr = editor.state.tr;
+    editor.state.doc.descendants((knoten, pos) => {
+      if (knoten.type.name !== 'bausteinSitzungsthema') return;
+      const themaId = (knoten.attrs.daten as { themaId?: string } | null)?.themaId;
+      const neu = sitzungsthemaDatenAktualisiert(
+        knoten.attrs.daten,
+        themen.find((t) => t.id === themaId),
+      );
+      if (neu) tr.setNodeMarkup(pos, undefined, { ...knoten.attrs, daten: neu });
+    });
+    if (tr.docChanged) editor.view.dispatch(tr.setMeta('addToHistory', false));
+  }, [editor, editierbar, themen]);
+
+  useEffect(() => {
+    if (!themenEinfuegenRef || !editor) return;
+    themenEinfuegenRef.current = (gewaehlt) => {
+      const aktuell = editor.getJSON() as ProtokollDokument;
+      const neu = themenEinfuegen(aktuell, gewaehlt);
+      if (neu === aktuell) return;
+      editor.commands.setContent(dokumentNormalisieren(neu, true), { emitUpdate: true });
+    };
+    return () => {
+      themenEinfuegenRef.current = null;
+    };
+  }, [themenEinfuegenRef, editor]);
+
   // The outline sits beside the editor from `lg` (the app's own sidebar takes the left from `md`),
   // below that it slides in from the right.
   const theme = useMantineTheme();
@@ -299,6 +343,7 @@ export function ProtokollEditor({
 
   const kontext = useMemo(
     () => ({
+      protokollId,
       sitzungBeginn,
       art,
       teilnahme,
@@ -323,6 +368,7 @@ export function ProtokollEditor({
       }).pruefungen,
     }),
     [
+      protokollId,
       sitzungBeginn,
       art,
       teilnahme,

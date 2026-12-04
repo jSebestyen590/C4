@@ -5,6 +5,7 @@ import {
   eventUeberschrift,
   bausteinAnwaerterDatenSchema,
   bausteinEventDatenSchema,
+  bausteinSitzungsthemaDatenSchema,
   bausteinThemaDatenSchema,
   bausteinVergangenesEventDatenSchema,
   BAUSTEIN_TYPEN,
@@ -56,6 +57,7 @@ import { bausteinKategorie } from './kategorieNamen';
 import { bildNummern, bildUnterschrift } from './bildNummern';
 import { hatBilder, notizAbschnitte } from './notizAbschnitte';
 import { DokumentRahmen } from './DokumentGliederung';
+import { ThemaKnoepfe } from './SitzungsthemaBaustein';
 import {
   dokumentUeberschriften,
   eigeneUeberschriftSchritte,
@@ -642,6 +644,35 @@ function BausteinInhalt({
         <Ueberschrift ebene={h} id={ctx.ids.get(k)}>
           {titel || 'Thema'}
         </Ueberschrift>
+        <Notizen knoten={k.content} ctx={ctxIn} />
+      </>
+    );
+  }
+  if (k.type === 'bausteinSitzungsthema') {
+    const d = bausteinSitzungsthemaDatenSchema.safeParse(daten);
+    const titel = d.success ? d.data.titel.trim() : '';
+    const einreicher = d.success ? ctx.person(d.data.eingereichtVon) : null;
+    return (
+      <>
+        <Ueberschrift ebene={h} id={ctx.ids.get(k)}>
+          {titel || 'Thema'}
+          {d.success && d.data.erledigt && ' (abgeschlossen)'}
+        </Ueberschrift>
+        {d.success && d.data.beschreibung && (
+          <p style={{ whiteSpace: 'pre-wrap' }}>{d.data.beschreibung}</p>
+        )}
+        {einreicher && (
+          <p className="pk-dok-klein">
+            Eingereicht von <PersonName p={einreicher} />
+          </p>
+        )}
+        {d.success && !ctx.eingabe.offiziell && (
+          <ThemaKnoepfe
+            themaId={d.data.themaId}
+            titel={d.data.titel}
+            protokollId={ctx.eingabe.protokollId}
+          />
+        )}
         <Notizen knoten={k.content} ctx={ctxIn} />
       </>
     );

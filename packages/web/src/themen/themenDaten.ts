@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useMemo } from 'react';
 import type {
   ThemaDetailDto,
   ThemaEingabe,
@@ -26,6 +27,19 @@ export function useThemenListe(status: ThemaStatus) {
     queryFn: async () =>
       (await unwrap(await api.themen.$get({ query: { status } }))) as ThemaListeDto[],
   });
+}
+
+/**
+ * All Themen, open and closed (undefined until both lists are loaded). The protocol needs both: an
+ * "Eingereichtes Thema" block may refer to a Thema that was closed (or deleted) in the meantime.
+ */
+export function useThemenAlle(): readonly ThemaListeDto[] | undefined {
+  const offen = useThemenListe('offen').data;
+  const geschlossen = useThemenListe('geschlossen').data;
+  return useMemo(
+    () => (offen && geschlossen ? [...offen, ...geschlossen] : undefined),
+    [offen, geschlossen],
+  );
 }
 
 export function useThema(id: string | undefined) {

@@ -210,6 +210,10 @@ describe('gliederungTitel', () => {
     ).toBe('10.10. Caro');
     expect(gliederungTitel('bausteinThema', { titel: ' Hausordnung ' })).toBe('Hausordnung');
     expect(gliederungTitel('bausteinThema', { titel: '' })).toBe('Thema');
+    expect(gliederungTitel('bausteinSitzungsthema', { titel: ' Hausordnung ' })).toBe(
+      'Hausordnung',
+    );
+    expect(gliederungTitel('bausteinSitzungsthema', { titel: '' })).toBe('Eingereichtes Thema');
     expect(gliederungTitel('bausteinTodo', { titel: ' Putzen ' })).toBe('Todo: Putzen');
     expect(gliederungTitel('bausteinTodo', { titel: '' })).toBe('Todo');
     const lang = gliederungTitel('bausteinBeschluss', { antrag: 'a'.repeat(200) });

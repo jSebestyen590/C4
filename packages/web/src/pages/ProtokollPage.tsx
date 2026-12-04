@@ -27,7 +27,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   anwesenheitsZeiten,
+  fehlendeThemen,
   stimmenPruefen,
+  type ProtokollKnoten,
+  type ThemaKurz,
   type ProtokollAktionDto,
   type ProtokollDokument,
   type ProtokollDto,
@@ -58,6 +61,9 @@ import { KonfliktHinweis } from '../protokoll/KonfliktHinweis';
 import { SperreFreiHinweis, SperreHinweis } from '../protokoll/SperreHinweis';
 import { useKategorieNamen } from '../protokoll/useKategorieNamen';
 import { ProtokollEditor } from '../protokoll/ProtokollEditor';
+import { ThemenNachziehen } from '../protokoll/ThemenNachziehen';
+import { themaKurz } from '../protokoll/bausteinLogik';
+import { useThemenAlle, useThemenListe } from '../themen/themenDaten';
 import { useProtokollBilder } from '../protokoll/bilderDaten';
 import { useProtokollPdfSpeichern } from '../protokoll/usePdfSpeichern';
 import {
@@ -238,6 +244,7 @@ function ProtokollAnsicht({
   // The document view and the preview drawer of the editor show the same live data.
   const dokumentEingabe = useMemo(
     () => ({
+      protokollId: dto.id,
       inhalt,
       kopf,
       ...mitLiveKopf(dto, kopf),
@@ -253,6 +260,17 @@ function ProtokollAnsicht({
     [inhalt, kopf, dto, mitgliederListe, ich, bilder.urls, bilder.erneuern, kategorien, offiziell],
   );
   const [vorschauOffen, vorschau] = useDisclosure(false);
+  // Themen: the editor refreshes the snapshots of its blocks from all Themen; open ones missing in the draft can be added.
+  const themenAlle = useThemenAlle();
+  const offeneThemen = useThemenListe('offen').data;
+  const themenEinfuegenRef = useRef<((themen: readonly ThemaKurz[]) => void) | null>(null);
+  const fehlendeThemenListe = useMemo(
+    () =>
+      editierbar && offeneThemen
+        ? fehlendeThemen(inhalt as unknown as ProtokollKnoten, offeneThemen.map(themaKurz))
+        : [],
+    [editierbar, offeneThemen, inhalt],
+  );
   const merker = useMemo(() => merkerListe(inhalt), [inhalt]);
   const [ansicht, setAnsicht] = useState<Ansicht>('bearbeiten');
   // The preview jumps once to the place of the cursor (no coupled scrolling).
@@ -619,7 +637,16 @@ function ProtokollAnsicht({
             editierbar={editierbar}
             onChange={kopfAendern}
           />
+          {ansicht === 'bearbeiten' && (
+            <ThemenNachziehen
+              fehlend={fehlendeThemenListe}
+              onUebernehmen={(gewaehlt) => themenEinfuegenRef.current?.(gewaehlt)}
+            />
+          )}
           <ProtokollEditor
+            protokollId={dto.id}
+            themen={themenAlle}
+            themenEinfuegenRef={themenEinfuegenRef}
             inhalt={dto.inhalt}
             editierbar={editierbar}
             onChange={inhaltAendern}

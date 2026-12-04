@@ -26,6 +26,7 @@ import {
   type BausteinMeinungsbildDaten,
   type BausteinWahlDaten,
   type BausteinTyp,
+  type BausteinSitzungsthemaDaten,
   type BausteinThemaDaten,
   type BausteinTodoDaten,
   type BausteinVergangenesEventDaten,
@@ -48,6 +49,7 @@ import {
   VergangenesEventFormular,
   type FormularProps,
 } from './BausteinFormulare';
+import { SitzungsthemaFormular, SitzungsthemaKopfFeld } from './SitzungsthemaBaustein';
 import { BAUSTEIN_SYMBOL, BAUSTEIN_TITEL, bausteinFarbeCss, SlashIcon } from './symbole';
 import { BildKnoten } from './BildKnoten';
 import { fokusSetzen } from './einfuegen';
@@ -347,6 +349,14 @@ export const BausteinTodoKnoten = bausteinKnoten(
   'bausteinTodo',
   karte('bausteinTodo', TodoFormular as ComponentType<FormularProps<BausteinTodoDaten>>),
 );
+export const BausteinSitzungsthemaKnoten = bausteinKnoten(
+  'bausteinSitzungsthema',
+  karte(
+    'bausteinSitzungsthema',
+    SitzungsthemaFormular as ComponentType<FormularProps<BausteinSitzungsthemaDaten>>,
+    SitzungsthemaKopfFeld as ComponentType<FormularProps<BausteinSitzungsthemaDaten>>,
+  ),
+);
 export const BausteinVergangenesEventKnoten = bausteinKnoten(
   'bausteinVergangenesEvent',
   karte(
@@ -406,6 +416,7 @@ export const BAUSTEIN_KNOTEN = [
   BausteinMerkerKnoten,
   BausteinEventKnoten,
   BausteinThemaKnoten,
+  BausteinSitzungsthemaKnoten,
   BausteinVergangenesEventKnoten,
   BausteinAnwaerterKnoten,
   BausteinBeschlussKnoten,
