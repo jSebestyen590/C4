@@ -995,6 +995,37 @@ export const todos = pgTable('todos', {
 });
 export type TodoRow = typeof todos.$inferSelect;
 
+/** A Thema members collect for the Sitzungen (see docs/themen.md). Subs and the protocol id deliberately have no foreign key. */
+export const themen = pgTable('themen', {
+  id: text('id').primaryKey(),
+  titel: text('titel').notNull(),
+  beschreibung: text('beschreibung').notNull().default(''),
+  /** `gegenwaertiges` or `sonstiges` (CHECK). */
+  abschnitt: text('abschnitt').$type<'gegenwaertiges' | 'sonstiges'>().notNull(),
+  /** `offen` or `geschlossen` (CHECK). */
+  status: text('status').$type<'offen' | 'geschlossen'>().notNull().default('offen'),
+  geschlossenVon: text('geschlossen_von'),
+  geschlossenAm: timestamp('geschlossen_am', { withTimezone: true }),
+  /** Protocol that closed it; null = closed outside a protocol (or still open). */
+  geschlossenDurch: text('geschlossen_durch'),
+  erstelltVon: text('erstellt_von').notNull(),
+  erstelltAm: timestamp('erstellt_am', { withTimezone: true }).notNull().defaultNow(),
+  geaendertVon: text('geaendert_von'),
+  geaendertAm: timestamp('geaendert_am', { withTimezone: true }).notNull().defaultNow(),
+});
+export type ThemaRow = typeof themen.$inferSelect;
+
+/** A comment on a Thema; `geaendertAm` null = never edited. */
+export const themaKommentare = pgTable('thema_kommentare', {
+  id: text('id').primaryKey(),
+  themaId: text('thema_id').notNull(),
+  verfasstVon: text('verfasst_von').notNull(),
+  text: text('text').notNull(),
+  erstelltAm: timestamp('erstellt_am', { withTimezone: true }).notNull().defaultNow(),
+  geaendertAm: timestamp('geaendert_am', { withTimezone: true }),
+});
+export type ThemaKommentarRow = typeof themaKommentare.$inferSelect;
+
 /** A person a Todo is for; in mode `einzeln` their own tick. */
 export const todoZustaendige = pgTable(
   'todo_zustaendige',

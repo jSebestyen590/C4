@@ -70,6 +70,7 @@ import { createFakeSchulungenStore } from '../schulungen.fake';
 import type { EventDaten } from '../schulungen';
 import { createFakeProtokolleStore } from '../protokolle.fake';
 import { createFakeSchluesselAnfragenStore } from '../schluesselAnfragen.fake';
+import { createFakeThemenStore } from '../themen.fake';
 import { createFakeTodosStore } from '../todos.fake';
 import { createFakeTrichterStore } from '../trichter.fake';
 import { createFakeLagerAbgleichStore } from '../lagerAbgleich.fake';
@@ -902,6 +903,7 @@ export function makeApp(pingDb = async () => {}, appUrl?: string) {
   const buch = buchFake.store;
   const { store: protokolle, liste: protokollListe } = createFakeProtokolleStore();
   const { store: todos, liste: todosListe } = createFakeTodosStore();
+  const { store: themen, liste: themenListe } = createFakeThemenStore();
   const {
     store: privatpartys,
     personen: privatpartyPersonen,
@@ -1049,6 +1051,7 @@ export function makeApp(pingDb = async () => {}, appUrl?: string) {
     kalender,
     schluessel,
     schluesselAnfragen,
+    themen,
     todos,
     umfragen,
     trichter,
@@ -1103,12 +1106,15 @@ export function makeApp(pingDb = async () => {}, appUrl?: string) {
     anfragenFake,
     todos,
     todosListe,
+    themen,
+    themenListe,
     umfragen,
     umfragenListe,
     trichter,
     lagerAbgleichFake,
     finanzenFake,
     buchFake,
+    protokolle,
     protokollListe,
     privatpartys,
     privatpartyPersonen,

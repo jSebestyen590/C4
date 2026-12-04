@@ -61,6 +61,7 @@ import {
   rueckschreiben,
   type Rueckschreibung,
 } from '../protokollAktionen';
+import { alsThemaKurz } from '../themen';
 import {
   kopfAbschliessen,
   kopfOhneSchnappschuss,
@@ -205,6 +206,7 @@ export const protokolleRoutes = (ctx: RoutenKontext) => {
         letzteSitzungBeginn: letzteBeginn ?? null,
         letztes: dokument,
         kalender,
+        themen: (await deps.themen.liste('offen')).map(alsThemaKurz),
         vorlageKategorien: Object.fromEntries(vorlagen.map((v) => [v.id, v.kategorieId])),
         wiederholen:
           letztes && dokument && letzteBeginn
@@ -350,6 +352,7 @@ export const protokolleRoutes = (ctx: RoutenKontext) => {
     userAdmin: deps.userAdmin,
     posten: deps.posten,
     todos: deps.todos,
+    themen: deps.themen,
     eventGeaendert: async (id, aenderung, akteur) => {
       const event = await deps.kalender.event(id);
       if (event) await meldeEventAenderung(deps.benachrichtigungen, event, aenderung, akteur);

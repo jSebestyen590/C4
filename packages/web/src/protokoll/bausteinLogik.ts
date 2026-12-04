@@ -749,6 +749,7 @@ export function ersterLeererFeld(typ: BausteinTyp, daten: unknown): FokusZiel {
             ? 'datum'
             : 'text';
     case 'bausteinMerker':
+    case 'bausteinSitzungsthema':
       return 'text';
     case 'bausteinThema':
     case 'bausteinTodo':

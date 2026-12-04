@@ -13,6 +13,12 @@ import {
 } from './kalender';
 import { datumSchema } from './schemas';
 import { MITGLIED_STATI, type MitgliedStatus } from './status';
+import {
+  THEMA_BESCHREIBUNG_MAX,
+  THEMA_TITEL_MAX,
+  type ThemaAbschnitt,
+  type ThemaKurz,
+} from './themen';
 
 // Meeting minutes (see docs/protokolle.md). The document is TipTap JSON; shared does not depend on
 // TipTap, it only knows the node shapes it has to validate.
@@ -58,6 +64,7 @@ export type ProtokollStatus = (typeof PROTOKOLL_STATI)[number];
 export const BAUSTEIN_TYPEN = [
   'bausteinEvent',
   'bausteinThema',
+  'bausteinSitzungsthema',
   'bausteinVergangenesEvent',
   'bausteinAnwaerter',
   'bausteinBeschluss',
@@ -95,6 +102,12 @@ export const istNurInNotizen = (typ: string): boolean => typ === 'bausteinTodo';
 
 /** The Baustein "Thema": top level, or in the notes of any Baustein that can hold others (any depth). */
 export const istThema = (typ: string): boolean => typ === 'bausteinThema';
+
+/**
+ * The Baustein "Eingereichtes Thema" (a Thema members submitted, see `themen.ts`): only directly in a
+ * section, never nested; its notes take the same Bausteine as those of a Thema (`kannBausteineEnthalten`).
+ */
+export const istSitzungsthema = (typ: string): boolean => typ === 'bausteinSitzungsthema';
 
 /**
  * Whether a Baustein of this type may stand in the notes of another Baustein: Abstimmung, Meinungsbild,
@@ -298,6 +311,20 @@ export const bausteinThemaDatenSchema = z.strictObject({
   titel: z.string().max(200).default(''),
 });
 export type BausteinThemaDaten = z.infer<typeof bausteinThemaDatenSchema>;
+
+/**
+ * The Baustein "Eingereichtes Thema": a snapshot of the Thema (title, description, submitter) that is
+ * not edited in the protocol, plus the tick "Im Protokoll abschließen". The notes are the free text.
+ */
+export const bausteinSitzungsthemaDatenSchema = z.strictObject({
+  themaId: z.guid(),
+  titel: z.string().max(THEMA_TITEL_MAX),
+  beschreibung: z.string().max(THEMA_BESCHREIBUNG_MAX).default(''),
+  /** Sub of the submitter (for the display). */
+  eingereichtVon: z.string().min(1).max(128),
+  erledigt: z.boolean().default(false),
+});
+export type BausteinSitzungsthemaDaten = z.infer<typeof bausteinSitzungsthemaDatenSchema>;
 
 /** Who is zuständig for a Todo: a person, or a group (resolved by `todoZustaendigeAufloesen` when the protocol is closed). Same shape as the attrs of an `erwaehnung` node. */
 export const todoZustaendigSchema = z.discriminatedUnion('art', [
@@ -631,6 +658,7 @@ export function wahlRunden(daten: BausteinWahlDaten): WahlRunde[] {
 export interface BausteinDatenVon {
   bausteinEvent: BausteinEventDaten;
   bausteinThema: BausteinThemaDaten;
+  bausteinSitzungsthema: BausteinSitzungsthemaDaten;
   bausteinVergangenesEvent: BausteinVergangenesEventDaten;
   bausteinAnwaerter: BausteinAnwaerterDaten;
   bausteinBeschluss: BausteinBeschlussDaten;
@@ -647,6 +675,7 @@ export interface BausteinDatenVon {
 export const BAUSTEIN_DATEN_SCHEMAS = {
   bausteinEvent: bausteinEventDatenSchema,
   bausteinThema: bausteinThemaDatenSchema,
+  bausteinSitzungsthema: bausteinSitzungsthemaDatenSchema,
   bausteinVergangenesEvent: bausteinVergangenesEventDatenSchema,
   bausteinAnwaerter: bausteinAnwaerterDatenSchema,
   bausteinBeschluss: bausteinBeschlussDatenSchema,
@@ -681,6 +710,8 @@ export function bausteinLeer(typ: BausteinTyp): BausteinDatenVon[BausteinTyp] {
       };
     case 'bausteinThema':
       return { titel: '' };
+    case 'bausteinSitzungsthema':
+      return { themaId: '', titel: '', beschreibung: '', eingereichtVon: '', erledigt: false };
     case 'bausteinMerker':
       return {};
     case 'bausteinTodo':
@@ -1021,6 +1052,9 @@ function knotenFehler(knoten: unknown, tiefe: number, imBaustein = false): strin
   if (!imBaustein && istNurInNotizen(type)) {
     return 'Ein Todo gehört in die Notizen eines anderen Bausteins, nicht auf die oberste Ebene.';
   }
+  if (istSitzungsthema(type) && tiefe !== 2) {
+    return 'Ein eingereichtes Thema steht nur direkt in einem Abschnitt, nicht verschachtelt.';
+  }
   if (istBausteinTyp(type)) {
     const fehler = bausteinFehler(knoten, type);
     if (fehler) return fehler;
@@ -1078,10 +1112,28 @@ export function protokollDokumentPruefen(dokument: unknown): string | null {
     const fehler = knotenFehler(abschnitt, 1);
     if (fehler) return fehler;
   }
+  const themaIds = protokollThemaIds(dokument as unknown as ProtokollKnoten);
+  if (new Set(themaIds).size !== themaIds.length) {
+    return 'Ein Thema steht mehrfach im Protokoll.';
+  }
   if (new TextEncoder().encode(JSON.stringify(dokument)).length > PROTOKOLL_MAX_BYTES) {
     return 'Das Protokoll ist zu groß.';
   }
   return null;
+}
+
+/** `themaId`s of all "Eingereichtes Thema" blocks of a document, in order (duplicates kept). */
+export function protokollThemaIds(knoten: ProtokollKnoten): string[] {
+  const ids: string[] = [];
+  const gehe = (k: ProtokollKnoten) => {
+    if (k.type === 'bausteinSitzungsthema') {
+      const id = (k.attrs?.daten as { themaId?: unknown } | undefined)?.themaId;
+      if (typeof id === 'string') ids.push(id);
+    }
+    for (const kind of k.content ?? []) gehe(kind);
+  };
+  gehe(knoten);
+  return ids;
 }
 
 export const protokollDokumentSchema = z
@@ -1305,6 +1357,63 @@ export interface ProtokollVorschlagEingabe {
    * from `nichtBeschlussfaehigeAbstimmungen`), with date and title of that Sitzung. Needs `letztes`.
    */
   wiederholen?: { bausteinIds: readonly string[]; datum: string; sitzung: string } | null;
+  /** Open Themen: each becomes a "Eingereichtes Thema" block in the section of its `abschnitt`. */
+  themen?: readonly ThemaKurz[];
+}
+
+const nachErstelltAm = (a: ThemaKurz, b: ThemaKurz): number =>
+  a.erstelltAm < b.erstelltAm ? -1 : a.erstelltAm > b.erstelltAm ? 1 : a.id.localeCompare(b.id);
+
+/** A "Eingereichtes Thema" block with a snapshot of the Thema and empty notes. */
+export function sitzungsthemaBaustein(t: ThemaKurz): BausteinKnoten<'bausteinSitzungsthema'> {
+  return bausteinErzeugen('bausteinSitzungsthema', {
+    themaId: t.id,
+    titel: t.titel,
+    beschreibung: t.beschreibung,
+    eingereichtVon: t.erstelltVon,
+    erledigt: false,
+  });
+}
+
+/** The Themen that have no "Eingereichtes Thema" block in the document yet. */
+export function fehlendeThemen(
+  dokument: ProtokollKnoten,
+  themen: readonly ThemaKurz[],
+): ThemaKurz[] {
+  const vorhanden = new Set(protokollThemaIds(dokument));
+  return themen.filter((t) => !vorhanden.has(t.id));
+}
+
+/**
+ * Adds a "Eingereichtes Thema" block for each of the Themen that the document lacks (see
+ * `fehlendeThemen`) at the end of its section (Gegenwärtiges or Sonstiges), before the closing empty
+ * paragraph if the section has one; oldest Thema first. The input is not changed.
+ */
+export function themenEinfuegen(
+  dokument: ProtokollDokument,
+  themen: readonly ThemaKurz[],
+): ProtokollDokument {
+  const neue = fehlendeThemen(dokument, themen).sort(nachErstelltAm);
+  if (neue.length === 0) return dokument;
+  const kopiert = kopie(dokument);
+  for (const abschnitt of kopiert.content) {
+    const art = abschnitt.attrs?.art as ThemaAbschnitt | undefined;
+    const fuer = neue.filter((t) => t.abschnitt === art);
+    if (fuer.length === 0) continue;
+    const inhalt = abschnitt.content ?? [];
+    const letzter = inhalt[inhalt.length - 1];
+    const schlussAbsatz =
+      letzter !== undefined &&
+      letzter.type === 'paragraph' &&
+      (letzter.content === undefined || letzter.content.length === 0);
+    const davor = schlussAbsatz ? inhalt.slice(0, -1) : inhalt;
+    abschnitt.content = [
+      ...davor,
+      ...fuer.map(sitzungsthemaBaustein),
+      ...(schlussAbsatz ? [letzter] : []),
+    ];
+  }
+  return kopiert;
 }
 
 /**
@@ -1470,7 +1579,9 @@ function knotenMitIds(
  * - "Gegenwärtiges" holds the votes of the previous protocol listed in `wiederholen` (not beschlussfähig
  *   there; also those from notes of other blocks) as top-level blocks in document order: same subject
  *   and persons, counts and result reset, `wiederholung` pointing to that Sitzung.
- * "Sonstiges" stays empty; all blocks get new ids.
+ * - The open Themen (`themen`) follow as "Eingereichtes Thema" blocks, oldest first: those for
+ *   Gegenwärtiges after the repeated votes, those for Sonstiges in Sonstiges (which is empty otherwise).
+ * All blocks get new ids.
  */
 export function protokollVorschlag(eingabe: ProtokollVorschlagEingabe): ProtokollDokument {
   const kalender = new Map((eingabe.kalender ?? []).map((e) => [e.id, e]));
@@ -1556,6 +1667,11 @@ export function protokollVorschlag(eingabe: ProtokollVorschlagEingabe): Protokol
     return a.datum < b.datum ? -1 : 1;
   });
   mitId.sort((a, b) => eventSortierung(a.daten, b.daten));
+  const neueThemen = (art: ThemaAbschnitt): ProtokollKnoten[] =>
+    [...(eingabe.themen ?? [])]
+      .filter((t) => t.abschnitt === art)
+      .sort(nachErstelltAm)
+      .map(sitzungsthemaBaustein);
   const abschnitt = (art: ProtokollAbschnitt, inhalt: ProtokollKnoten[]): ProtokollKnoten => ({
     type: 'abschnitt',
     attrs: { art },
@@ -1568,12 +1684,12 @@ export function protokollVorschlag(eingabe: ProtokollVorschlagEingabe): Protokol
         'vergangenes',
         vergangen.map((v) => bausteinErzeugen('bausteinVergangenesEvent', v)),
       ),
-      abschnitt('gegenwaertiges', wiederholungen),
+      abschnitt('gegenwaertiges', [...wiederholungen, ...neueThemen('gegenwaertiges')]),
       abschnitt('zukuenftiges', [
         ...mitId.map((m) => bausteinErzeugen('bausteinEvent', m.daten, m.content)),
         ...ohneId,
       ]),
-      abschnitt('sonstiges', []),
+      abschnitt('sonstiges', neueThemen('sonstiges')),
     ],
   };
 }

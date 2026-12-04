@@ -50,6 +50,7 @@ describe('rules for Bausteine in notes', () => {
       [
         'bausteinEvent',
         'bausteinThema',
+        'bausteinSitzungsthema',
         'bausteinVergangenesEvent',
         'bausteinAnwaerter',
         'bausteinEm',
@@ -61,6 +62,9 @@ describe('rules for Bausteine in notes', () => {
 
   it('combines both', () => {
     expect(darfInNotizen('bausteinThema', 'bausteinThema')).toBe(true);
+    expect(darfInNotizen('bausteinThema', 'bausteinSitzungsthema')).toBe(false);
+    expect(darfInNotizen('bausteinSitzungsthema', 'bausteinWahl')).toBe(true);
+    expect(darfInNotizen('bausteinSitzungsthema', 'bausteinThema')).toBe(true);
     expect(darfInNotizen('bausteinEvent', 'bausteinThema')).toBe(true);
     expect(darfInNotizen('bausteinThema', 'bausteinWahl')).toBe(true);
     expect(darfInNotizen('bausteinBeschluss', 'bausteinThema')).toBe(false);
