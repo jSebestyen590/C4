@@ -39,8 +39,9 @@ export const meRoutes = (ctx: RoutenKontext) => {
     (await deps.posten.aktuelleNachMitglied()).get(sub) ?? [];
 
   /**
-   * Whether the member already activated their account. Only the member sets the username (the admin may
-   * set the name when inviting), so a missing username means "not yet"; the dedupe key keeps it to one message.
+   * Whether the member already activated their account. The new member is announced when they set
+   * their first username: only the member sets it, and the profile page saves the name before it, so
+   * the message carries the current name. The dedupe key keeps it to one message.
    */
   const istAktiviert = async (kennung: string) =>
     Boolean(await deps.userAdmin.getPreferredUsername(kennung));
@@ -128,8 +129,6 @@ export const meRoutes = (ctx: RoutenKontext) => {
           throw new HTTPException(400, { message: 'Ungültiges Profilbild' });
         }
         const vorher = await deps.mitglieder.holen(sub);
-        const kennung = c.get('user').username ?? sub;
-        const warAktiviert = await istAktiviert(kennung);
         await deps.mitglieder.speichern(sub, {
           ...daten,
           kontaktkanaele: kanaeleSchreiben(kontaktkanaele),
@@ -142,18 +141,6 @@ export const meRoutes = (ctx: RoutenKontext) => {
         }
         const row = await deps.mitglieder.holen(sub);
         if (!row) throw new Error('Mitglied nach dem Speichern nicht gefunden');
-        if (!warAktiviert && (row.vorname || row.nachname)) {
-          await bestEffort(async () => {
-            await meldeMitgliedAktiviert(deps.benachrichtigungen, {
-              sub,
-              username: null,
-              vorname: row.vorname,
-              nachname: row.nachname,
-              status: row.status,
-              anrede: row.anrede ?? 'neutral',
-            });
-          });
-        }
         return c.json(
           await alsMitglied(
             sub,

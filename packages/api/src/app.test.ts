@@ -189,7 +189,7 @@ describe('api', () => {
       expect(res.status).toBe(404);
     });
 
-    it('announces a new member once, on the first save of username or name', async () => {
+    it('announces a new member once, when they set their first username', async () => {
       const t = makeApp();
       for (const sub of ['a', 'r'])
         await t.push.store.aboSpeichern(sub, {
@@ -200,11 +200,13 @@ describe('api', () => {
         t.app.request('/api/me/username', json('reader-token', 'PUT', { username: 'reader_one' }));
       const putProfil = () =>
         t.app.request('/api/me/mitglied', json('reader-token', 'PUT', gueltig));
+      expect((await putProfil()).status).toBe(200);
+      expect(t.gesendet).toHaveLength(0);
       expect((await putUsername()).status).toBe(200);
       expect(t.gesendet.map((g) => g.endpoint)).toEqual(['https://push.example/a']);
       expect(t.gesendet[0]).toMatchObject({
         titel: 'Neues Mitglied',
-        text: 'Anwärter:in reader_one ist jetzt dabei.',
+        text: 'Anwärter:in reader_one (Erika Muster) ist jetzt dabei.',
         url: '/app/mitglieder/reader_one',
       });
       t.userAdmin.getPreferredUsername.mockResolvedValue('reader_one');
