@@ -12,9 +12,10 @@ export interface AktiviertMeldung {
   anrede: Anrede;
 }
 
-/** Name as shown to members: the username, else "Vorname Nachname". */
+/** Name as shown to members: "username (Vorname Nachname)", or whichever of the two is set. */
 export function aktiviertName(m: AktiviertMeldung): string {
-  return m.username || `${m.vorname} ${m.nachname}`.trim();
+  const name = `${m.vorname} ${m.nachname}`.trim();
+  return m.username && name ? `${m.username} (${name})` : m.username || name;
 }
 
 /** Text of the push message: status in the member's form of address and who joined („Anwärter:in X ist jetzt dabei.“). */

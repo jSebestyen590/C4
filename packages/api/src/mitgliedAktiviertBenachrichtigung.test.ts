@@ -11,10 +11,13 @@ const basis = {
 };
 
 describe('aktiviertText', () => {
-  it('names status in the form of address, prefers the username, falls back to the real name', () => {
-    expect(aktiviertText(basis)).toBe('Anwärter:in nina ist jetzt dabei.');
+  it('names status in the form of address, shows username and real name, or whichever is set', () => {
+    expect(aktiviertText(basis)).toBe('Anwärter:in nina (Nina Neu) ist jetzt dabei.');
     expect(aktiviertText({ ...basis, anrede: 'weiblich' })).toBe(
-      'Anwärterin nina ist jetzt dabei.',
+      'Anwärterin nina (Nina Neu) ist jetzt dabei.',
+    );
+    expect(aktiviertText({ ...basis, vorname: '', nachname: '' })).toBe(
+      'Anwärter:in nina ist jetzt dabei.',
     );
     expect(aktiviertText({ ...basis, username: null, status: 'extern', anrede: 'maennlich' })).toBe(
       'Externer Nina Neu ist jetzt dabei.',
@@ -31,7 +34,7 @@ describe('meldeMitgliedAktiviert', () => {
       ausser: ['neu'],
       art: 'mitglieder.aktiviert',
       titel: 'Neues Mitglied',
-      text: 'Anwärter:in nina ist jetzt dabei.',
+      text: 'Anwärter:in nina (Nina Neu) ist jetzt dabei.',
       url: '/app/mitglieder/nina',
       dedupeSchluessel: 'mitglied-aktiviert:neu',
     });
