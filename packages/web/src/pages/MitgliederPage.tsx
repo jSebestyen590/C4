@@ -19,7 +19,13 @@ import {
   Tooltip,
   UnstyledButton,
 } from '@mantine/core';
-import { IconCheck, IconChevronDown, IconCopy, IconChevronUp, IconSelector } from '@tabler/icons-react';
+import {
+  IconCheck,
+  IconChevronDown,
+  IconCopy,
+  IconChevronUp,
+  IconSelector,
+} from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
