@@ -39,6 +39,29 @@ Je Baustein: Knotenname, Felder, Besonderheiten. Die Feld-Schemata stehen in `BA
 - Feld: Titel (`titel`, höchstens 200 Zeichen, Standard leer; steht kompakt in der Kopfzeile des Bausteins neben dem Symbol). Allgemeiner Punkt ohne weitere Felder; auf oberster Ebene oder verschachtelt (siehe unten), in den Notizen sind Abstimmung, Meinungsbild und Wahl möglich.
 - Kommt nicht in den Vorschlag fürs nächste Protokoll, keine Aktionen.
 
+### Eingereichtes Thema (`bausteinSitzungsthema`)
+
+Ein von Mitgliedern eingereichtes Thema ([themen.md](../themen.md)) als Baustein. Der Name unterscheidet es vom Baustein Thema
+(`bausteinThema`, Tagesordnungspunkt); in der UI „Eingereichtes Thema“ (Gliederung „Thema: <Titel>“, Symbol wie Thema, blau).
+
+- Felder (`bausteinSitzungsthemaDatenSchema`): `themaId`, `titel`, `beschreibung`, `eingereichtVon` (Sub der Einreicher:in) als
+  **Schnappschuss**, dazu `erledigt` (Standard `false`, Checkbox „Im Protokoll abschließen“). Titel, Beschreibung und Einreicher:in
+  stehen oben in der Karte und sind im Protokoll nicht editierbar; geändert wird am Thema.
+- Notizen: normaler Freitext wie beim Thema; er nimmt dieselben Bausteine auf (Abstimmung, Meinungsbild, Wahl, Auswahl, Todo, Erscheint/Geht,
+  verschachteltes Thema; `kannBausteineEnthalten`).
+- Nur auf oberster Ebene eines Abschnitts (nicht verschachtelt), je `themaId` höchstens einmal pro Dokument
+  (`protokollDokumentPruefen`: „Ein Thema steht mehrfach im Protokoll.“).
+- **Kein Slash-Befehl und kein Eintrag im Button „Baustein“**: eingefügt wird nur über die Vorbelegung und „Themen übernehmen“
+  ([protokolle.md](../protokolle.md#vorbelegung-eines-neuen-protokolls)). Löschen aus dem Entwurf ist erlaubt (das Thema bleibt offen und
+  taucht im Nachzieh-Hinweis wieder auf). Der Vorschlag fürs nächste Protokoll übernimmt den Baustein nicht (die Vorbelegung holt offene Themen frisch).
+- **Schnappschuss aktualisieren:** Beim Öffnen eines Entwurfs setzt der Editor einmal Titel, Beschreibung und Einreicher:in aus den aktuellen
+  Themen (`sitzungsthemaDatenAktualisiert`, normale Transaktion, Autosave speichert sie, kein Undo-Schritt). Im abgeschlossenen
+  Protokoll bleibt der Schnappschuss.
+- **Karte** (`protokoll/SitzungsthemaBaustein.tsx`): Badge „Bereits geschlossen“, wenn das Thema außerhalb des Protokolls geschlossen ist, Badge „Thema gelöscht“, wenn es
+  das Thema nicht mehr gibt. Die Knöpfe „Kommentare (n)“ und „Frühere Notizen“ öffnen den Themen-Drawer
+  (`ThemenDrawer.tsx`, siehe [ansicht-pdf.md](./ansicht-pdf.md#themen-drawer)); sie stehen auch in der Dokumentansicht.
+- Aktion `thema.schliessen` bei gesetztem `erledigt` ([aktionen.md](./aktionen.md)).
+
 ### Todo (`bausteinTodo`)
 
 - Felder: Titel (`titel`, höchstens 200 Zeichen), Zuständig (`zustaendig`, höchstens 50 Einträge: `{ art: 'person', sub }` oder `{ art: 'gruppe', gruppe }`, dieselben Attribute wie eine Erwähnung), Deadline (`faelligAm`, nur im Entwurf leer), Abhaken (`modus`: `einzeln` (Standard) oder `gemeinsam`), `todoId` (wird beim Abschließen zurückgeschrieben).

@@ -109,6 +109,10 @@ Dialoge und Hinweise, Sortieren, Entwürfe und Netz, Was es (noch) nicht gibt
   im Bestätigen-Dialog). `ThemaKommentare` (`themaId`, `kommentare`) hängt sie an die Themen-API. Dazu `ThemaVerlauf`
   (`themen/ThemaVerlauf.tsx`, Props `verlauf`, `ohneProtokollId`): Notizen der Protokolle zu einem Thema, gerendert mit
   `ProtokollNotizenAnsicht` (`protokoll/ProtokollDokumentAnsicht.tsx`, Props `knoten`: Freitext eines Bausteins außerhalb eines Protokolls).
+- `ThemenDrawer` (`protokoll/ThemenDrawer.tsx`, Props `themaId`, `titel`, `tab`, `protokollId`, `onClose`): `Drawer` von rechts
+  (`min(52rem, 100%)`) mit den Tabs „Kommentare“ (`ThemaKommentare`) und „Frühere Notizen“ (`ThemaVerlauf`); geöffnet über `ThemaKnoepfe`
+  (`protokoll/SitzungsthemaBaustein.tsx`) in Editor und Dokumentansicht. `ThemenNachziehen` (`protokoll/ThemenNachziehen.tsx`): blauer
+  `Alert` über dem Editor mit Button und Modal mit vorgewählten Checkboxen, wenn dem Entwurf offene Themen fehlen. Siehe [themen.md](./themen.md).
 - `PullToRefresh` (nur in `AppLayout`), `WischZumGelesen` (Wischgeste „gelesen“).
 
 ## Dialoge und Hinweise
