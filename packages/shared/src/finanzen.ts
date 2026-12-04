@@ -386,6 +386,23 @@ export type StornoQuelleZeile = HashZeile;
 const negiert = (n: number): number => (n === 0 ? 0 : -n);
 const negiertOderNull = (n: number | null): number | null => (n === null ? null : negiert(n));
 
+/**
+ * Amount shown for an entry ("Volumen"): the larger side of its lines on non-transit accounts.
+ * Transit accounts (`durchlauf`) are skipped, since money passing through them would otherwise be
+ * counted once per hop (an invoice payment books Bank, Forderungen, Erlöse offen and Erlöse). An
+ * entry on transit accounts only (e.g. issuing an invoice) shows the sum of its debit lines.
+ */
+export function buchungsBetragCent(
+  zeilen: readonly { betragCent: number; art: KontoArt }[],
+): number {
+  const soll = (nur: (art: KontoArt) => boolean, vorzeichen: 1 | -1) =>
+    zeilen
+      .filter((z) => nur(z.art) && Math.sign(z.betragCent) === vorzeichen)
+      .reduce((s, z) => s + Math.abs(z.betragCent), 0);
+  const ohneDurchlauf = (art: KontoArt) => art !== 'durchlauf';
+  return Math.max(soll(ohneDurchlauf, 1), soll(ohneDurchlauf, -1)) || soll(() => true, 1);
+}
+
 /** The lines of a reversal: every amount and denomination count negated, same `pos`. */
 export function stornoZeilen<Z extends StornoQuelleZeile>(original: readonly Z[]): Z[] {
   return original.map((z) => ({
@@ -814,8 +831,10 @@ export interface BuchungListeEintrag {
   stornoVon: BuchungVerweisDto | null;
   /** The reversal of this entry. */
   storniertDurch: BuchungVerweisDto | null;
-  /** Sum of the positive lines, i.e. the volume of the entry. */
+  /** Amount of the entry, transit accounts counted once (`buchungsBetragCent`). */
   betragCent: number;
+  /** Sum of all positive lines, transit accounts included. */
+  gesamtCent: number;
   erstelltVon: string;
   erstelltAm: string;
 }

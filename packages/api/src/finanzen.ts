@@ -18,6 +18,7 @@ import {
 import {
   anzahlenAus,
   berechneZaehlung,
+  buchungsBetragCent,
   buchungsdatumFuer,
   buchungsHash,
   festgeschriebenBis,
@@ -526,8 +527,10 @@ export function createFinanzenStore(db: Db): FinanzenStore {
         .select({
           buchungId: finBuchungszeilen.buchungId,
           betragCent: finBuchungszeilen.betragCent,
+          art: finKonten.art,
         })
         .from(finBuchungszeilen)
+        .innerJoin(finKonten, eq(finKonten.id, finBuchungszeilen.kontoId))
         .where(inArray(finBuchungszeilen.buchungId, ids)),
       q
         .select({ id: finBuchungen.id, seq: finBuchungen.seq, stornoVon: finBuchungen.stornoVon })
@@ -540,11 +543,8 @@ export function createFinanzenStore(db: Db): FinanzenStore {
             .from(finBuchungen)
             .where(inArray(finBuchungen.id, originalIds)),
     ]);
-    const volumen = new Map<string, number>();
-    for (const z of zeilen) {
-      if (z.betragCent > 0)
-        volumen.set(z.buchungId, (volumen.get(z.buchungId) ?? 0) + z.betragCent);
-    }
+    const zeilenJe = new Map<string, typeof zeilen>();
+    for (const z of zeilen) zeilenJe.set(z.buchungId, [...(zeilenJe.get(z.buchungId) ?? []), z]);
     const durch = new Map(stornos.map((s) => [s.stornoVon, { id: s.id, seq: s.seq }]));
     const original = verweise(originale);
     return rows.map((r) => ({
@@ -556,7 +556,8 @@ export function createFinanzenStore(db: Db): FinanzenStore {
       eventId: r.eventId,
       stornoVon: (r.stornoVon && original.get(r.stornoVon)) || null,
       storniertDurch: durch.get(r.id) ?? null,
-      betragCent: volumen.get(r.id) ?? 0,
+      betragCent: buchungsBetragCent(zeilenJe.get(r.id) ?? []),
+      gesamtCent: (zeilenJe.get(r.id) ?? []).reduce((s, z) => s + Math.max(z.betragCent, 0), 0),
       erstelltVon: r.erstelltVon,
       erstelltAm: r.erstelltAm.toISOString(),
     }));

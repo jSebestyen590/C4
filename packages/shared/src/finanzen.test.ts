@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buchungEingabeSchema,
+  buchungsBetragCent,
   buchungsHash,
   centZuEuroText,
   euroZuCent,
@@ -681,5 +682,43 @@ describe('pruefeArchiv', () => {
       belegDateien: [{ sha256: sha, pruefsumme: null }],
     });
     expect(fehlt.fehler).toEqual([{ seq: 1, art: 'beleg_datei' }]);
+  });
+});
+
+describe('buchungsBetragCent', () => {
+  it('counts an invoice payment through transit accounts once', () => {
+    expect(
+      buchungsBetragCent([
+        { betragCent: 30050, art: 'bank' },
+        { betragCent: -30050, art: 'durchlauf' },
+        { betragCent: 30050, art: 'durchlauf' },
+        { betragCent: -30050, art: 'erloes' },
+      ]),
+    ).toBe(30050);
+  });
+
+  it('takes the larger side when a transit account sits on one side only', () => {
+    expect(
+      buchungsBetragCent([
+        { betragCent: 1000, art: 'aufwand' },
+        { betragCent: 200, art: 'durchlauf' },
+        { betragCent: -1200, art: 'bank' },
+      ]),
+    ).toBe(1200);
+    expect(
+      buchungsBetragCent([
+        { betragCent: -5000, art: 'bank' },
+        { betragCent: 5000, art: 'durchlauf' },
+      ]),
+    ).toBe(5000);
+  });
+
+  it('falls back to all debit lines for transit-only entries', () => {
+    expect(
+      buchungsBetragCent([
+        { betragCent: 30050, art: 'durchlauf' },
+        { betragCent: -30050, art: 'durchlauf' },
+      ]),
+    ).toBe(30050);
   });
 });
