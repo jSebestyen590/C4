@@ -295,38 +295,49 @@ Route: / · Breite: Telefon und Desktop · Spec: nein (nur Navigation, keine Dat
 
 ## Stand der Umsetzung
 
-Branch `themen-sammeln`, PR https://github.com/jSebestyen590/C4/pull/134, auf dev deployt (Migrationen 0302–0306 laufen
-dort). Unit-Tests, Typen, Lint, Build und `pnpm e2e` gegen dev grün (einzig `schulungen.spec.ts` einmal flaky, Rerun grün).
-Browser-Checks auf dev: alle Prüfabläufe oben durchgelaufen.
+Branch `themen-sammeln`, PR https://github.com/jSebestyen590/C4/pull/134, auf dev deployt (Themen-Tabelle per 0307–0309
+neu angelegt; 0302/0303 sind leere Platzhalter). Unit-Tests, Typen, Lint, Build und `pnpm e2e` gegen dev grün.
 
 Wichtige Dateien:
 
 - Shared: `packages/shared/src/themen.ts` (Schemas, DTOs, `themaVerlauf`), `protokolle.ts` (`bausteinSitzungsthema`,
-  `sitzungsthemaBaustein`, `fehlendeThemen`, `themenEinfuegen`, Prüfung, Vorschlag), `protokollAktionen.ts`
-  (`thema.schliessen`), `roles.ts` (`themen:verwalten`).
-- API: `packages/api/src/routes/themen.ts`, Store `themen.ts` + `themen.fake.ts`, `protokollAktionen.ts`,
-  `routes/protokolle.ts` (Vorschlag lädt offene Themen), Migrationen `0302`–`0306`.
-- Web Themen: `packages/web/src/themen/` (`themenDaten.ts`, `KommentarListe.tsx`, `ThemaVerlauf.tsx`, `ThemaAnzeige.tsx`,
-  `ThemaFormular.tsx`), Seiten `pages/ThemenPage.tsx`, `ThemaFormularPages.tsx`, `ThemaDetailPage.tsx`, Routen
-  `routes/themenRouten.tsx`.
-- Web Protokoll: `protokoll/SitzungsthemaBaustein.tsx`, `ThemenDrawer.tsx`, `ThemenNachziehen.tsx`, Knoten in
-  `BausteinKnoten.tsx`, Schnappschuss-Aktualisierung in `ProtokollEditor.tsx`, Laden in `pages/ProtokollPage.tsx`.
+  `sitzungsthemaBaustein`, Prüfung), `protokollAktionen.ts` (`thema.schliessen`), `roles.ts` (`themen:verwalten`).
+- API: `packages/api/src/routes/themen.ts` (alle Endpunkte `protokolle:lesen`), Store `themen.ts` + `themen.fake.ts`,
+  `protokollAktionen.ts`, Migrationen `0304`–`0309`.
+- Web Themen: `packages/web/src/themen/` (`themenDaten.ts`, `KommentarListe.tsx`, `ThemaVerlauf.tsx`, `ThemaAnzeige.tsx`
+  mit `MitgliedName`, `ThemaFormular.tsx`), Seiten `pages/ThemenPage.tsx`, `ThemaFormularPages.tsx`, `ThemaDetailPage.tsx`,
+  Routen `routes/themenRouten.tsx`.
+- Web Protokoll: `protokoll/SitzungsthemaBaustein.tsx`, `ThemenDrawer.tsx` (Tabs Beschreibung/Kommentare/Frühere Notizen,
+  optional Einfügen), `OffeneThemen.tsx` (unter der Gliederung in `ProtokollEditor.tsx`), Einfügen und Scrollen in
+  `einfuegen.ts` (`themaEinfuegePosition`, `sitzungsthemaEinfuegen`, `zuBausteinMitteScrollen`), Knoten in
+  `BausteinKnoten.tsx`, Dark-Mode-Akzent `--pk-akzent` in `dokumentAnsicht.css`.
+- Navigation: `packages/web/src/navigation.ts` (+ Test), Gruppe „Sitzungen“ (`NavGruppe`) in `AppLayout.tsx`.
+
+Feedback-Runde 1 (umgesetzt):
+
+- Kein Abschnitt Gegenwärtiges/Sonstiges mehr am Thema; keine Vorbelegung, kein Nachziehen. Offene Themen stehen unter der
+  Gliederung und werden an der Cursor-Position eingefügt (ohne vorherigen Fokus: Ende von Gegenwärtiges); eingereichte
+  Themen dürfen überall stehen, wo ein Thema darf, nur nicht direkt in einem anderen eingereichten Thema.
+- Themen hängen an `protokolle:lesen`; Navigation „Sitzungen“ (Protokolle, Themen) nur mit diesem Recht.
+- Mitgliedsnamen in der Themen-UI (Einreicher:in, geschlossen von, Kommentare) ohne Link.
+- Überschriften im Protokoll im Dark Mode heller (indigo-3); Karten-Buttons einzeilig in einer Zeile.
 
 Abweichungen vom Plan:
 
-- Fünf statt drei Migrationen (DSQL: ein Statement je Datei, Indizes eigene Dateien): 0302 `themen`, 0303 Index, 0304
-  `thema_kommentare`, 0305 Index, 0306 Rechte.
 - „Frühere Notizen“ in der Karte ohne Zahl (die Themenliste liefert keinen Verlauf); Zahl erst im Drawer-Tab.
 - Gliederung zeigt den Thementitel mit Themen-Symbol, ohne Präfix „Thema:“.
-- „Themen übernehmen“ setzt den Inhalt per `setContent` neu; der Cursor springt dabei an den Anfang.
 - @Erwähnungen in Verlauf-Notizen erscheinen ohne Link (kein Mitglieder-Kontext auf der Themenseite).
-- Routen wie Todos mit `profil:bearbeiten` + Benutzername geschützt.
 
-Offene Punkte / Fragen fürs Feedback:
+Offene Punkte:
 
 - Ein Thema, das nur als leere Karte (ohne Notiz) in einem abgeschlossenen Protokoll stand, zählt als Verlauf und lässt sich
-  nicht mehr löschen (planmäßig). Gewünscht, oder nur Einträge mit Notizen/Haken zählen?
+  nicht mehr löschen. Seltener geworden, da Themen nur noch bewusst eingefügt werden.
 - Klick auf das Label „Notizen“ in der Karte setzt keinen Cursor (erst die Zeile darunter).
-- Behoben nach dem ersten Check: 404 auf `GET /api/themen/:id` direkt nach dem Löschen eines Themas.
-- Auf dev bleiben Testdaten: abgeschlossenes Protokoll „E2E Hygieneschulung“ (04.12.) und Themen „E2E Thema Gegenwärtig“
-  (geschlossen), „E2E Thema Sonstig“, „E2E Thema Nachzügler“ (offen).
+- Nach dem Einfügen eines normalen Bausteins kann der Cursor im zuvor eingefügten eingereichten Thema stehen; ein weiteres
+  Einfügen landet dann dort (Stolperfalle, beobachtet im Browser-Check).
+- Browser-Check Handy: Einfügen nach Tipp in die Notizen von „E2E Thema Zwei“ landete einmal VOR Zwei statt dahinter
+  (Selektion stand vermutlich am Kartenanfang, nicht in den Notizen; Klicks teils per JS). Auf dem Desktop und in den
+  Unit-Tests landet es dahinter. Beim Re-Test auf dem Handy prüfen.
+- Kein API-Test für 403 ohne `protokolle:lesen` (alle Status haben das Recht, Testtokens ebenso).
+- Auf dev: Sitzung „E2E Sitzung Themen“ (04.12.) mit Protokoll-Entwurf (Themen „E2E Thema Eins“/„Zwei“ eingefügt),
+  offenes Thema „E2E Thema Drei“.
