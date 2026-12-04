@@ -16,7 +16,6 @@ import {
   Text,
   TextInput,
   Title,
-  Tooltip,
   UnstyledButton,
 } from '@mantine/core';
 import {
@@ -105,18 +104,16 @@ function StatusUebersicht({
               {kopieren && (
                 <CopyButton value={emails} timeout={1500}>
                   {({ copied, copy }) => (
-                    <Tooltip label={copied ? 'Kopiert' : 'E-Mails kopieren'} withArrow>
-                      <ActionIcon
-                        variant="subtle"
-                        color={copied ? 'teal' : 'gray'}
-                        size={42}
-                        onClick={copy}
-                        disabled={emails === ''}
-                        aria-label={`E-Mail-Adressen der ${MITGLIED_STATUS_MEHRZAHL[status]} kopieren`}
-                      >
-                        {copied ? <IconCheck size={20} /> : <IconCopy size={20} />}
-                      </ActionIcon>
-                    </Tooltip>
+                    <ActionIcon
+                      variant="subtle"
+                      color={copied ? 'teal' : 'gray'}
+                      size={42}
+                      onClick={copy}
+                      disabled={emails === ''}
+                      aria-label={`E-Mail-Adressen der ${MITGLIED_STATUS_MEHRZAHL[status]} kopieren`}
+                    >
+                      {copied ? <IconCheck size={20} /> : <IconCopy size={20} />}
+                    </ActionIcon>
                   )}
                 </CopyButton>
               )}
