@@ -10,7 +10,8 @@
     "migrate": "tsx --env-file-if-exists=.env.local src/db/migrate-cli.ts",
     "reset": "tsx --env-file-if-exists=.env.local src/db/reset-cli.ts",
     "rollback": "tsx --env-file-if-exists=.env.local src/db/rollback-cli.ts",
-    "seed": "tsx --env-file-if-exists=.env.local src/db/seed.ts"
+    "seed": "tsx --env-file-if-exists=.env.local src/db/seed.ts",
+    "uebernahme": "tsx scripts/uebernahme/main.ts"
   },
   "dependencies": {
     "@aws-sdk/client-cognito-identity-provider": "^3.1176.0",

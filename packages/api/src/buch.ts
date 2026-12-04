@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import {
   eintragWirkungCent,
   stornoWerte,
@@ -120,7 +120,15 @@ export interface BuchStore {
     eingabe: BuchStornoEingabe,
     sub: string,
   ): Promise<BuchStornoErgebnis | undefined>;
-  /** Every entry with the owner of its page, for the ranking. */
+  /**
+   * Carries over a balance (Übernahme) as an entry of kind `uebertrag`. Idempotent via the key:
+   * a known key returns the existing id with `neu: false`. Throws BuchKonflikt for an unknown page.
+   */
+  uebertragAnlegen(
+    daten: { seiteId: string; betragCent: number; text: string; idempotenzSchluessel: string },
+    sub: string,
+  ): Promise<{ id: string; neu: boolean }>;
+  /** Every entry (without Überträge) with the owner of its page, for the ranking. */
   fuerRangliste(): Promise<BuchRanglisteRow[]>;
 }
 
@@ -176,7 +184,14 @@ export const verlaufZeile = (
 export const stornoEintrag = (
   e: Pick<
     BuchEintragRow,
-    'id' | 'seiteId' | 'striche' | 'strichwertCent' | 'barCent' | 'abzahlungCent'
+    | 'id'
+    | 'seiteId'
+    | 'striche'
+    | 'strichwertCent'
+    | 'barCent'
+    | 'abzahlungCent'
+    | 'betragCent'
+    | 'art'
   >,
   eingabe: BuchStornoEingabe,
   sub: string,
@@ -192,13 +207,36 @@ export const stornoEintrag = (
     strichwertCent: w.strichwertCent,
     barCent: w.barCent,
     abzahlungCent: w.abzahlungCent,
-    betragCent: eintragWirkungCent(w),
+    betragCent: -e.betragCent,
     text: eingabe.text,
+    art: e.art ?? 'eintrag',
     idempotenzSchluessel: eingabe.idempotenzSchluessel,
     erstelltVon: sub,
     erstelltAm: jetzt,
   };
 };
+
+/** The carried-over balance as an insertable entry (shared with the fake). Strichwert stays 0: no Striche. */
+export const uebertragEintrag = (
+  daten: { seiteId: string; betragCent: number; text: string; idempotenzSchluessel: string },
+  sub: string,
+  jetzt: Date,
+): BuchEintragRow => ({
+  id: randomUUID(),
+  seiteId: daten.seiteId,
+  abrechnungId: null,
+  stornoVon: null,
+  striche: 0,
+  strichwertCent: 0,
+  barCent: 0,
+  abzahlungCent: 0,
+  betragCent: daten.betragCent,
+  text: daten.text,
+  art: 'uebertrag',
+  idempotenzSchluessel: daten.idempotenzSchluessel,
+  erstelltVon: sub,
+  erstelltAm: jetzt,
+});
 
 /** The entry of one Abrechnung row (shared with the fake). */
 export const abrechnungsEintrag = (
@@ -217,6 +255,7 @@ export const abrechnungsEintrag = (
   abzahlungCent: z.abzahlungCent,
   betragCent: eintragWirkungCent(z),
   text: null,
+  art: 'eintrag',
   idempotenzSchluessel: null,
   erstelltVon: sub,
   erstelltAm: jetzt,
@@ -518,6 +557,30 @@ export function createBuchStore(db: Db): BuchStore {
         WARTEN_MS,
       ),
 
+    uebertragAnlegen: (daten, sub) =>
+      mitWiederholung(
+        () =>
+          db.transaction(async (tx) => {
+            await sperreBeruehren(tx, `buchuebertrag:${daten.idempotenzSchluessel}`);
+            const [schon] = await tx
+              .select({ id: buchEintraege.id })
+              .from(buchEintraege)
+              .where(eq(buchEintraege.idempotenzSchluessel, daten.idempotenzSchluessel));
+            if (schon) return { id: schon.id, neu: false };
+            const [seite] = await tx
+              .select()
+              .from(buchSeiten)
+              .where(eq(buchSeiten.id, daten.seiteId));
+            if (!seite) throw new BuchKonflikt(SEITE_NICHT_AKTIV);
+            const neu = uebertragEintrag(daten, sub, new Date());
+            await tx.insert(buchEintraege).values(neu);
+            return { id: neu.id, neu: true };
+          }),
+        VERSUCHE,
+        undefined,
+        WARTEN_MS,
+      ),
+
     async fuerRangliste() {
       const rows = await db
         .select({
@@ -530,7 +593,8 @@ export function createBuchStore(db: Db): BuchStore {
           barCent: buchEintraege.barCent,
         })
         .from(buchEintraege)
-        .innerJoin(buchSeiten, eq(buchSeiten.id, buchEintraege.seiteId));
+        .innerJoin(buchSeiten, eq(buchSeiten.id, buchEintraege.seiteId))
+        .where(or(isNull(buchEintraege.art), eq(buchEintraege.art, 'eintrag')));
       return rows;
     },
   };

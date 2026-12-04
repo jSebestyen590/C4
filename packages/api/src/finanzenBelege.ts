@@ -58,6 +58,7 @@ import {
   einzelpreisAusGesamt,
   heuteBerlin,
   steuersatzArtVon,
+  steuersatzFuerArt,
   steuersatzZeitraumAm,
   zeitraumEnde,
   type SteuersatzArt,
@@ -463,6 +464,11 @@ export interface BelegeStore {
   artikel(): Promise<ArtikelDto[]>;
   /** Sets the default tax rate (Art) of an Artikel; false when it does not exist. */
   artikelSteuersatzArtSetzen(id: string, steuersatzArt: SteuersatzArt): Promise<boolean>;
+  /** Creates an Artikel (Übernahme). A known name (`name_norm`) returns the existing id with `neu: false`, unchanged. */
+  artikelAnlegen(
+    daten: { name: string; steuersatzArt: SteuersatzArt },
+    sub: string,
+  ): Promise<{ id: string; neu: boolean }>;
   /** The tax rate periods, oldest first, with whether each may be deleted. */
   steuersatzZeitraeume(): Promise<SteuersatzZeitraumDto[]>;
   /** Adds a period; throws BuchungUngueltig when one with the same `ab` exists. Returns the id. */
@@ -1681,6 +1687,32 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
         })),
       );
     },
+
+    artikelAnlegen: (daten, sub) =>
+      kern.wiederholen(() =>
+        db.transaction(async (tx) => {
+          const nameNorm = artikelNameNorm(daten.name);
+          const [schon] = await tx
+            .select({ id: finArtikel.id })
+            .from(finArtikel)
+            .where(eq(finArtikel.nameNorm, nameNorm));
+          if (schon) return { id: schon.id, neu: false };
+          const jetzt = new Date();
+          const zeitraum = steuersatzZeitraumAm(await zeitraeumeLaden(tx), heuteBerlin(jetzt));
+          const id = randomUUID();
+          await tx.insert(finArtikel).values({
+            id,
+            name: daten.name.trim(),
+            nameNorm,
+            // Legacy NOT NULL column, never read; derived from the Art.
+            steuersatz: zeitraum ? (steuersatzFuerArt(daten.steuersatzArt, zeitraum) ?? 0) : 0,
+            steuersatzArt: daten.steuersatzArt,
+            erstelltAm: jetzt,
+            erstelltVon: sub,
+          });
+          return { id, neu: true };
+        }),
+      ),
 
     async artikelSteuersatzArtSetzen(id, steuersatzArt) {
       const rows = await db

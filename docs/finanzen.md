@@ -10,7 +10,7 @@ wird mit jeder Scheibe um das tatsächlich Gebaute ergänzt und wird zugleich di
 
 Die Finanzen des Vereins laufen ab dem 01.01.2027 über die App und lösen die Access-Datenbank ab. Gebaut sind Fundament (Kontenplan, Journal mit Hash-Kette, Storno, freie Buchung, „Kette prüfen“), Bargeld (Safe mit Fächern), das Buch ([buch.md](./buch.md)) die Barkassen (Dienst-Zählung am Event, Abrechnung mit einer Buchung) die Belege (Datei-Archiv, Zahlwege, Auslagen mit Sammelerstattung, täglicher Export, Lager-Posten, Pfand, Einreichen durch Mitglieder, Lager-Beleg-Abgleich), die Rechnungen (Ausgangsrechnungen mit Ist-Versteuerung, PDF, Stornorechnung), SumUp (Kartenumsätze per API abrufen, in einer Prüfliste je Event oder Geschäftstag buchen) und der GoBD-Abschluss (Festschreibung je Monat, Kette prüfen gegen das Archiv, CloudTrail, Datenexport, Verfahrensdokumentation); alles Weitere steht als Zielbild und im Umsetzungsplan [plans/finanzen.md](./plans/finanzen.md). Die Seite wird mit jeder Scheibe ergänzt und ist zugleich die Verfahrensdokumentation (GoBD: jede Änderung erkennbar, Rechte, Prüfung).
 
-Abschnitte: Zielbild, GoBD, Rechte, Kontenplan, Journal, Hash-Kette, Kette prüfen, Warnungen je Kontoart, Bargeld (Safe), Barkassen, Belege, Lager-Beleg-Abgleich, Rechnungen, SumUp, Auswertungen, Festschreibung, Datenexport, CloudTrail, Seiten, API, Datenbankrolle, Verfahrensdokumentation
+Abschnitte: Zielbild, GoBD, Rechte, Kontenplan, Journal, Hash-Kette, Kette prüfen, Warnungen je Kontoart, Bargeld (Safe), Barkassen, Belege, Lager-Beleg-Abgleich, Rechnungen, SumUp, Übernahme aus Access, Auswertungen, Festschreibung, Datenexport, CloudTrail, Seiten, API, Datenbankrolle, Verfahrensdokumentation
 
 ## Zielbild
 
@@ -225,6 +225,93 @@ schreiben; das Archiv kann er nicht ändern. Deshalb prüft `pruefeArchiv` zusä
 Das Ergebnis zeigt Anzahl, Kopf-Hash, Fehler je `seq` und `archiv` (Zähler für Exporte, Anker, Festschreibungen,
 Belegdateien, `nichtExportiert`, `eingerichtet`). Ohne Archiv-Bucket (`eingerichtet: false`, lokal) wird nur gegen die
 Datenbank geprüft; die Seite sagt das. Das Archiv wird parallel (höchstens 16 Zugriffe) gelesen.
+
+## Übernahme aus Access
+
+Einmalig zum 01.01.2027: Ein Skript (`packages/api/scripts/uebernahme/`, `pnpm uebernahme` im Paket `api`) liest die
+Access-Datenbank und legt Stammdaten und Buch-Salden über die bestehenden Service-Funktionen an (kein rohes SQL; für
+Waren ohne Beleg gibt es dafür `artikelAnlegen` in `finanzenBelege.ts`, es legt `fin_artikel` mit Steuersatz-Art an).
+Plan: [plans/finanzen-uebernahme.md](./plans/finanzen-uebernahme.md).
+
+**Personendaten:** Die `.accdb` und alle erzeugten CSVs enthalten personenbezogene Daten. Sie liegen nie im Repo, sondern
+im Arbeitsordner `~/C4-Uebernahme/<env>/`. Nötig ist `mdbtools` (`brew install mdbtools`, liefert `mdb-export`) und der
+AWS-Zugang (`AWS_PROFILE=C4`); die Konfiguration der Umgebung liest das Skript aus der Lambda `c4-<env>-api`.
+
+**Manuell in der App angelegt, nicht übernommen:** Kategorien (Aufwand-Konten), Safe-Fächer, Kassen samt Grundbestand.
+Das Access-Konto „Lieferung“ entfällt. Offene Posten (unbezahlte Rechnungen, offene Auslagen) werden in Access zum
+31.12.2026 abgeschlossen.
+
+**Eröffnung Safe und Bank:** kein Import. Zum 01.01.2027 je eine freie Buchung `umbuchung` vom Konto `eroeffnung`
+(„Eröffnung / Saldovortrag“) auf die Safe-Fächer (mit Stückelung, Zählung vom 31.12.) und auf `bank` (Kontoauszug vom
+31.12.), vor der ersten Festschreibung.
+
+### Ablauf
+
+```
+pnpm uebernahme vorschlagen --accdb <pfad> --env dev|prod [--out <ordner>] [--ueberschreiben]
+pnpm uebernahme pruefen     --env dev|prod --lauf 1|2
+pnpm uebernahme importieren --env dev|prod --lauf 1|2 --von <sub>
+pnpm uebernahme salden      --accdb <pfad> --env dev|prod
+```
+
+1. `vorschlagen` liest Access und die Ziel-DB und schreibt je Bereich eine CSV (`rechnungssteller`,
+   `rechnungsempfaenger`, `warengruppen`, `gebinde`, `artikel`, `buch`). Vorhandene Dateien werden nicht überschrieben,
+   außer mit `--ueberschreiben`.
+2. Du bearbeitest die CSVs (Excel/Numbers).
+3. `pruefen` validiert und zeigt je Bereich „neu / zusammen / nicht“; es schreibt nichts. Bei Fehlern Exit-Code 1.
+4. `importieren` prüft erneut und legt nur freigegebene Zeilen an. `--von` ist die Cognito-`sub` der ausführenden Person
+   (`angelegt_von`). Auf `prod` verlangt es vorher die Eingabe von „prod“.
+5. **Idempotent:** Die Zuordnung Access-ID → App-ID steht in `zuordnung.json` im Arbeitsordner; ein zweiter Lauf legt
+   nichts doppelt an (zusätzlich Abgleich per Name).
+
+**Lauf 1 (Dezember 2026):** Stammdaten: Rechnungssteller (nur Name, Access-`Rabatt` entfällt), Rechnungsempfänger
+(Anschrift aus Name, Abteilung, c/o, Straße, PLZ, Ort), Warengruppen (mit Kategorie), Gebinde (Menge/Einheit aus
+Volumen/Einheit, Pfand, Kolli als Obergebinde), Artikel (`waren`, Standard-Gebinde, Steuersatz-Art: 0,19 `regel`, 0,07
+`ermaessigt`, 0 `keine`; Verkaufspreise entfallen) und die Buchseiten (Nummer, Mitglied oder `extern_name`).
+Zuerst auf dev, Abgleich, dann prod.
+
+**Lauf 2 (Anfang Januar 2027, nach Abschluss 2026 in Access):** Buch-Überträge. `salden` schreibt `saldenliste.csv`
+(je Access-Buchseite Anfangsbestand, Summe, Saldo zum 31.12.2026, Zahl der Abrechnungen, letzte Abrechnung). Saldo wie
+in Access: `Anfangsbestand + Σ (Abzahlung − Striche × 1,10 € − Cash)`. Du prüfst die Liste gegen Access;
+`importieren --lauf 2` legt je Zeile mit `uebernehmen` einen Eintrag der Art „Übertrag“ an ([buch.md](./buch.md)). Saldo 0
+oder fehlende Seite schlägt `salden` als `nicht` vor.
+
+### CSV-Format
+
+Trenner `;`, UTF-8 mit BOM. Jede Datei hat die Spalten `access_id`, die Daten des Bereichs, `nutzung_anzahl`,
+`letzte_verwendung`, `entscheidung`, `hinweis`. Die Spalte `entscheidung` füllst du aus:
+
+- `uebernehmen`: neu anlegen.
+- `nicht`: auslassen.
+- `zusammen:<id>`: mit dem vorhandenen Datensatz der App (ID) zusammenführen, nichts Neues anlegen.
+
+In `buch.csv` gehören dazu `nummer`, `mitglied_sub` oder `extern_name` und `saldo_cent`; in `gebinde.csv` und
+`artikel.csv` die Zuordnungen auf Access-IDs (`unter_access_id`, `gebinde_access_id`, `warengruppe_access_id`).
+
+### Vorschlagsregeln
+
+- Treffer gegen bestehende App-Daten per normalisiertem Namen (Rechnungssteller, Empfänger, Warengruppe, Ware; Gebinde
+  per gleichen Daten): `zusammen:<id>`.
+- Ohne Treffer und ohne Verwendung seit 01.01.2024 (Belege, Posten, Rechnungen): `nicht`, sonst `uebernehmen`. Ein
+  genutztes Obergebinde zieht sein Untergebinde, ein genutzter Artikel Warengruppe und Gebinde mit.
+- Buchseiten: Mitglied per E-Mail aus Cognito, sonst per Vor- und Nachname (nur bei eindeutigem Treffer). Der `hinweis`
+  nennt den Weg oder „mehrdeutig“.
+- Fehlende Kategorie, unbekannter Steuersatz u. Ä. stehen im `hinweis`.
+
+### Prüfregeln
+
+- Namen nicht leer, Länge innerhalb der Grenzen, keine doppelten Namen je Bereich; Empfänger brauchen Anschrift (max.
+  300 Zeichen), E-Mail und USt-ID sind längenbegrenzt.
+- `kategorie` einer Warengruppe muss ein aktives Aufwand-Konto sein (ohne Kategorie nur Warnung).
+- Gebinde: `menge` > 0, `einheit` l/kg/stk oder leer, bekannte `verpackungseinheit`, `pfand_cent` ganze Zahl ≥ 0;
+  Untergebinde muss existieren und übernommen bzw. zusammengeführt sein.
+- Artikel: bekannte `steuersatz_art` und `mhd_art`; Warengruppe und Gebinde müssen übernommen bzw. zusammengeführt sein.
+- Buch: positive, eindeutige `nummer` (auch gegen aktive Seiten der App), genau eines von `mitglied_sub` (bekannte
+  Cognito-`sub`, nur eine Seite je Mitglied) und `extern_name`; hat das Mitglied in der App schon eine aktive Seite, wird
+  `zusammen:<seiten-id>` verlangt.
+- `zusammen:<id>` muss auf einen vorhandenen Datensatz zeigen.
+- Lauf 2 (`saldenliste.csv`): `entscheidung` `uebernehmen`/`nicht`, `saldo_cent` ganze Zahl, `seite_id` gesetzt und eine
+  aktive Seite der App.
 
 ## Auswertungen
 

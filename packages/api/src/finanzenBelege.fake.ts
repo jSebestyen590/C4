@@ -796,6 +796,18 @@ export function createFakeBelegeStore(
       }
       return artikelListeBilden([...artikelListe.values()], [...zeilen.values()]);
     },
+    async artikelAnlegen(daten) {
+      const schluessel = artikelNameNorm(daten.name);
+      const schon = artikelListe.get(schluessel);
+      if (schon) return { id: schon.id, neu: false };
+      const id = randomUUID();
+      artikelListe.set(schluessel, {
+        id,
+        name: daten.name.trim(),
+        steuersatzArt: daten.steuersatzArt,
+      });
+      return { id, neu: true };
+    },
     async artikelSteuersatzArtSetzen(id, steuersatzArt) {
       const a = [...artikelListe.values()].find((x) => x.id === id);
       if (!a) return false;
