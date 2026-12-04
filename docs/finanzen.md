@@ -137,6 +137,7 @@ Auf dem Handy wählt ein Feld „Sortieren nach“ über den Karten dieselbe Sor
 (`storno=1`): zeigt Stornobuchungen **und** die Originale, die sie rückgängig machen; kombinierbar mit Konto
 und Zeitraum (UND). Der Ersteller steht als einfacher fetter Statusname, **ohne Link** zum Mitglied (auch auf
 der Detailseite).
+**Betrag (Volumen)** (`buchungsBetragCent` in `@c4/shared`): die größere Seite der Zeilen ohne Durchlaufkonten, damit Geld, das über Durchlaufkonten läuft (Rechnungszahlung: Bank, Forderungen, Erlöse offen, Erlös), nur einmal zählt; bucht eine Buchung nur auf Durchlaufkonten (Rechnung stellen), die Summe ihrer Soll-Zeilen. Gilt auch für „Volumen“ auf der Detailseite.
 Mehr als zwei Konten einer Seite werden als „Bank + 3 weitere“ gekürzt (Tooltip mit allen Konten und
 Beträgen), lange Namen mit Auslassungspunkten (Logik in `packages/web/src/finanzenJournal.ts`).
 **Kontoauszug-Ansicht:** mit Kontofilter bekommt jeder Eintrag zusätzlich `konto` (`betragCent` mit
