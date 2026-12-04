@@ -1,5 +1,6 @@
 import type {
   Anrede,
+  Gegendert,
   BuchungsArt,
   Kontaktkanal,
   MhdArt,
@@ -31,8 +32,8 @@ export { IFCO_GRUNDFLAECHE_LABELS, IFCO_MASSE } from '@c4/shared';
 // Kinds of Lagerort (Lagerort / Regal / Regalboden); the labels live in shared next to the rules.
 export { LAGERORT_ART_LABELS } from '@c4/shared';
 
-/** Labels that name a person: one form per way of addressing them (male, female, neutral). */
-export type Gegendert = Record<Anrede, string>;
+// Gendered labels and the status labels live in `@c4/shared` (the API needs them for push texts).
+export type { Gegendert } from '@c4/shared';
 
 export const ROLE_LABELS: Record<Role, Gegendert> = {
   admin: { maennlich: 'Administrator', weiblich: 'Administratorin', neutral: 'Administrator:in' },
@@ -55,12 +56,7 @@ export const ANREDE_LABELS: Gegendert = {
 /** German permission labels live in `@c4/shared` (the API needs them for push texts). */
 export { PERMISSION_LABELS } from '@c4/shared';
 
-export const MITGLIED_STATUS_LABELS: Record<MitgliedStatus, Gegendert> = {
-  anwaerter: { maennlich: 'Anwärter', weiblich: 'Anwärterin', neutral: 'Anwärter:in' },
-  mitglied: { maennlich: 'Mitglied', weiblich: 'Mitglied', neutral: 'Mitglied' },
-  em: { maennlich: 'EM', weiblich: 'EM', neutral: 'EM' },
-  extern: { maennlich: 'Externer', weiblich: 'Externe', neutral: 'Externe:r' },
-};
+export { MITGLIED_STATUS_LABELS } from '@c4/shared';
 
 /** Plural of each status, used for counts („3 Anwärter:innen“). */
 export const MITGLIED_STATUS_MEHRZAHL: Record<MitgliedStatus, string> = {
@@ -111,11 +107,16 @@ export const BENACHRICHTIGUNG_BEREICH_LABELS: Record<string, string> = {
   finanzen: 'Finanzen',
   rechte: 'Rechte',
   schulungen: 'Schulungen',
+  mitglieder: 'Mitglieder',
 };
 
 /** Notification types (key = `art` in BENACHRICHTIGUNGS_ARTEN): title and one-line explanation. */
 export const BENACHRICHTIGUNG_ART_LABELS: Record<string, { titel: string; beschreibung: string }> =
   {
+    'mitglieder.aktiviert': {
+      titel: 'Neues Mitglied',
+      beschreibung: 'Wenn ein neues Mitglied seinen Account aktiviert hat.',
+    },
     'schulungen.bestaetigen': {
       titel: 'Schulung bestätigen',
       beschreibung:

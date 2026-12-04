@@ -1,6 +1,15 @@
+import type { Gegendert } from './anrede';
+
 /** Membership category: candidate, member, honorary member, external. Only admins change it. */
 export const MITGLIED_STATI = ['anwaerter', 'mitglied', 'em', 'extern'] as const;
 export type MitgliedStatus = (typeof MITGLIED_STATI)[number];
+
+export const MITGLIED_STATUS_LABELS: Record<MitgliedStatus, Gegendert> = {
+  anwaerter: { maennlich: 'Anwärter', weiblich: 'Anwärterin', neutral: 'Anwärter:in' },
+  mitglied: { maennlich: 'Mitglied', weiblich: 'Mitglied', neutral: 'Mitglied' },
+  em: { maennlich: 'EM', weiblich: 'EM', neutral: 'EM' },
+  extern: { maennlich: 'Externer', weiblich: 'Externe', neutral: 'Externe:r' },
+};
 
 /** Statuses of active members (together with not being deactivated): Anwärter:in and Mitglied. */
 export const AKTIVE_STATI = ['anwaerter', 'mitglied'] as const satisfies readonly MitgliedStatus[];

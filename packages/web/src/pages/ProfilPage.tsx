@@ -170,13 +170,14 @@ export function ProfilFormular({
       username: string;
       daten: ReturnType<typeof mitgliedAktualisierenSchema.parse>;
     }) => {
+      // Profile first: setting the first username announces the new member with the saved name.
+      const res = await api.me.mitglied.$put({ json: eingabe.daten });
+      if (!res.ok) throw new Error('Speichern fehlgeschlagen');
       if (eingabe.username !== aktuellerUsername) {
         const res = await api.me.username.$put({ json: { username: eingabe.username } });
         if (res.status === 409) throw new UsernameVergeben();
         if (!res.ok) throw new Error('Benutzername konnte nicht gespeichert werden');
       }
-      const res = await api.me.mitglied.$put({ json: eingabe.daten });
-      if (!res.ok) throw new Error('Speichern fehlgeschlagen');
     },
     onSuccess: async (_, eingabe) => {
       notifications.show({ color: 'green', message: 'Dein Profil wurde gespeichert.' });
@@ -307,6 +308,7 @@ export function ProfilFormular({
             required
             label="Vorname"
             autoComplete="given-name"
+            description="Verwende bitte deinen echten Namen, da dieser z. B. auch für offizielle Protokolle genutzt wird."
             value={vorname}
             onChange={(e) => setVorname(e.currentTarget.value)}
             error={fehler.vorname}
