@@ -16,6 +16,8 @@ import { type FreigabenStore, type OneDrive, type OrdnerCacheStore } from './one
 import { type WarenStore } from './waren';
 import { type InventarStore } from './inventar';
 import { type TodosStore } from './todos';
+import { type FeedbackStore } from './feedback';
+import { type Feedbackbilder } from './feedbackBilder';
 import { type SchluesselStore } from './schluessel';
 import { type SchluesselAnfragenStore } from './schluesselAnfragen';
 import { type TrichterStore } from './trichter';
@@ -39,6 +41,7 @@ import { schluesselRoutes } from './routes/schluessel';
 import { privatpartysRoutes } from './routes/privatpartys';
 import { schulungenRoutes } from './routes/schulungen';
 import { todosRoutes } from './routes/todos';
+import { feedbackRoutes } from './routes/feedback';
 import { protokolleRoutes } from './routes/protokolle';
 import { trichterRoutes } from './routes/trichter';
 import { finanzenRoutes } from './routes/finanzen';
@@ -70,6 +73,8 @@ export interface AppDeps {
   schluessel: SchluesselStore;
   schluesselAnfragen: SchluesselAnfragenStore;
   todos: TodosStore;
+  feedback: FeedbackStore;
+  feedbackbilder: Feedbackbilder;
   umfragen: UmfragenStore;
   trichter: TrichterStore;
   lagerAbgleich: LagerAbgleichStore;
@@ -135,6 +140,7 @@ export function createApp(deps: AppDeps) {
       .route('/', privatpartysRoutes(ctx))
       .route('/', schulungenRoutes(ctx))
       .route('/', todosRoutes(ctx))
+      .route('/', feedbackRoutes(ctx))
       .route('/', protokolleRoutes(ctx))
       .route('/', trichterRoutes(ctx))
       .route('/', finanzenRoutes(ctx))

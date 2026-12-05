@@ -2089,3 +2089,37 @@ export const schulungExporte = pgTable('schulung_exporte', {
   schluessel: text('schluessel').notNull(),
   erstelltAm: timestamp('erstellt_am', { withTimezone: true }).notNull(),
 });
+
+// ---------------------------------------------------------------------------
+// Feedback
+
+/** Feedback of a member; `erstelltVon` and `abgeschlossenVon` are Cognito subs, deliberately without a foreign key. */
+export const feedback = pgTable('feedback', {
+  id: text('id').primaryKey(),
+  art: text('art').$type<'problem' | 'idee' | 'sonstiges'>().notNull(),
+  titel: text('titel').notNull(),
+  text: text('text').notNull(),
+  seite: text('seite'),
+  geraet: text('geraet'),
+  bildKey: text('bild_key'),
+  erstelltVon: text('erstellt_von').notNull(),
+  erstelltAm: timestamp('erstellt_am', { withTimezone: true }).notNull().defaultNow(),
+  bearbeitetAm: timestamp('bearbeitet_am', { withTimezone: true }),
+  status: text('status').$type<'offen' | 'abgeschlossen'>().notNull().default('offen'),
+  abgeschlossenVon: text('abgeschlossen_von'),
+  abgeschlossenAm: timestamp('abgeschlossen_am', { withTimezone: true }),
+  letzteAktivitaet: timestamp('letzte_aktivitaet', { withTimezone: true }).notNull().defaultNow(),
+});
+export type FeedbackRow = typeof feedback.$inferSelect;
+
+/** Thread entry of a Feedback: a comment or the event closed / reopened. */
+export const feedbackEintraege = pgTable('feedback_eintraege', {
+  id: text('id').primaryKey(),
+  feedbackId: text('feedback_id').notNull(),
+  typ: text('typ').$type<'kommentar' | 'abgeschlossen' | 'wiedergeoeffnet'>().notNull(),
+  autor: text('autor').notNull(),
+  text: text('text'),
+  erstelltAm: timestamp('erstellt_am', { withTimezone: true }).notNull().defaultNow(),
+  bearbeitetAm: timestamp('bearbeitet_am', { withTimezone: true }),
+});
+export type FeedbackEintragRow = typeof feedbackEintraege.$inferSelect;
