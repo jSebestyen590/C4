@@ -295,8 +295,9 @@ Route: / · Breite: Telefon und Desktop · Spec: nein (nur Navigation, keine Dat
 
 ## Stand der Umsetzung
 
-Branch `themen-sammeln`, PR https://github.com/jSebestyen590/C4/pull/134, auf dev deployt (Themen-Tabelle per 0307–0309
-neu angelegt; 0302/0303 sind leere Platzhalter). Unit-Tests, Typen, Lint, Build und `pnpm e2e` gegen dev grün.
+Branch `themen-sammeln`, PR https://github.com/jSebestyen590/C4/pull/134 (Themen-Tabelle per 0307–0309 neu angelegt;
+0302/0303 sind leere Platzhalter). Dev ist seit 05.12. für den Branch `feedback` freigegeben (Migrationen ab 0310): vor dem
+nächsten Re-Test fragen und `themen-sammeln` neu deployen; weitere Themen-Migrationen ab 0320. Unit-Tests, Typen, Lint, Build und `pnpm e2e` gegen dev grün.
 
 Wichtige Dateien:
 
