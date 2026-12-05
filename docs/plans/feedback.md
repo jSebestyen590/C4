@@ -131,3 +131,110 @@ abfragen: [{ api: '/api/feedback' }, { api: '/api/feedback?status=abgeschlossen'
 Branch: `feedback`. Danach PR, Dev-Deploy (Migration + Infra), `## Stand der Umsetzung` ergänzen.
 
 ## Prüfabläufe
+
+### Feedback mit Bild am Handy anlegen und bearbeiten
+
+Route: /feedback/neu · Breite: Telefon · Spec: ja (ändert Daten)
+Vorbedingung: Eingeloggt als Testuser3, ein Hinweis-Dialog "Zum Home-Bildschirm hinzufügen" ist ggf. mit Button "Verstanden" geschlossen; Start auf Seite /todos; kleines PNG (z. B. 64x64) zum Hochladen vorhanden
+
+1. Klick Button "Menü" (Burger)
+2. Klick Eintrag "Feedback geben"
+3. Erwartet: URL /feedback/neu, Überschrift "Feedback geben", Link "Alle Feedbacks" sichtbar, Menü geschlossen, Art "Problem" vorausgewählt
+4. Klick "Problem" (Umschalter Art)
+5. Feld "Titel" = "E2E Feedback Testbild"
+6. Feld "Beschreibung" = "Automatischer Test mit Bild."
+7. Datei-Input (hinter Button "Bild wählen") = PNG-Datei setzen
+8. Erwartet: Bildvorschau sichtbar, Buttons "Anderes Bild wählen" und "Bild entfernen"
+9. Klick Button "Absenden"
+   Erwartet: URL /feedback/<id>; Überschrift "E2E Feedback Testbild"; Badges "Problem" und "Offen"; Text "Testuser3"; Link "/todos" (Seite); Text "Automatischer Test mit Bild."; Zeile "Gerät: ..."; Bild sichtbar; Abschnitt "Verlauf" mit "Noch keine Kommentare."
+10. Klick Button "Bild groß anzeigen"
+    Erwartet: Dialog mit großem Bild; Escape schließt ihn
+11. Klick Link "Zurück" bzw. über das Formular "Alle Feedbacks"
+    Erwartet: URL /feedback; Umschalter "Offen" / "Abgeschlossen"; Karte "E2E Feedback Testbild" mit "PROBLEM", "Testuser3", "0 Kommentare"
+12. Klick "Abgeschlossen"
+    Erwartet: "Noch kein abgeschlossenes Feedback." (sofern keins existiert)
+13. Klick "Offen", dann Klick auf die Karte "E2E Feedback Testbild" (ganze Karte)
+    Erwartet: URL /feedback/<id>
+14. Klick Button "Feedback-Aktionen", dann Menüeintrag "Bearbeiten"
+    Erwartet: URL /feedback/<id>/bearbeiten, Überschrift "Feedback bearbeiten", Felder vorbelegt, "Anderes Bild wählen" und "Bild entfernen" sichtbar
+15. Feld "Titel" = "E2E Feedback Testbild bearbeitet"
+16. Klick Button "Speichern"
+    Erwartet: URL /feedback/<id>; Überschrift "E2E Feedback Testbild bearbeitet"; Text "bearbeitet" neben Ersteller/Datum; Bild weiterhin sichtbar
+
+Hinweis für die Spec: Login, dann nur über die UI navigieren (harter Seitenaufruf verliert die Sitzung). Am Ende über "Feedback-Aktionen" > "Löschen" aufräumen.
+
+### Feedback kommentieren, bearbeiten, löschen
+
+Route: /feedback/<id> (Zugang über Menü „Feedback geben“, Link „Alle Feedbacks“, Klick auf Eintrag) · Breite: Telefon · Spec: ja (ändert Daten)
+Vorbedingung: Offenes E2E-Feedback von Testuser3 ohne Kommentare. Testuser2 ist Admin mit `feedback:verwalten`, Testuser3 normales Mitglied.
+
+1. Als Testuser2 anmelden; Menü „Feedback geben“, Link „Alle Feedbacks“, Eintrag öffnen (Liste zeigt „0 Kommentare“)
+2. Feld „Kommentar schreiben“ = „E2E Kommentar Testuser2“
+3. Klick Button „Kommentieren“
+4. Erwartet: Im Verlauf steht „Testuser2 · <Datum, Uhrzeit>“ mit Text „E2E Kommentar Testuser2“; das Feld „Kommentar schreiben“ ist leer
+5. Klick Menü „…“ am Kommentar, Menüeintrag „Bearbeiten“
+6. Textfeld im Kommentar = „E2E Kommentar Testuser2 geändert“, Klick Button „Speichern“
+7. Erwartet: Kommentar zeigt „· bearbeitet“ und den neuen Text
+8. Feld „Kommentar schreiben“ = „E2E Kommentar zum Löschen“, Klick Button „Kommentieren“
+9. Klick Menü „…“ am zweiten Kommentar, Menüeintrag „Löschen“
+10. Erwartet: Dialog „Kommentar löschen?“ („Der Kommentar wird endgültig gelöscht.“); Klick Button „Löschen“ im Dialog
+11. Erwartet: „E2E Kommentar zum Löschen“ verschwindet; der erste Kommentar bleibt
+12. Link „Alle Feedbacks“: Eintrag zeigt „1 Kommentar“
+13. Abmelden, als Testuser3 anmelden, Menü „Feedback geben“, Link „Alle Feedbacks“, Eintrag öffnen
+14. Erwartet: Beim Kommentar von Testuser2 gibt es kein „…“-Menü
+15. Feld „Kommentar schreiben“ = „E2E Antwort Testuser3“, Klick Button „Kommentieren“
+16. Erwartet: Verlauf enthält „Testuser3 · <Datum, Uhrzeit>“ mit „E2E Antwort Testuser3“ und dort ein „…“-Menü; Liste zeigt „2 Kommentare“
+
+### Feedback abschließen und wieder öffnen
+
+Route: /feedback/:id · Breite: Telefon · Spec: ja (ändert Daten)
+Vorbedingung: Ein offenes E2E-Feedback von Testuser3. Testuser2 hat `feedback:verwalten`. Menüeinträge per Rolle (`menuitem`) abwarten, nicht per Koordinaten klicken (Fade-Animation).
+
+1. Als Testuser3 Feedback über Menü "Feedback geben", Link "Alle Feedbacks" und Karte öffnen
+2. Klick Button "Feedback-Aktionen"
+   Erwartet: Menüeinträge "Bearbeiten" und "Löschen" vorhanden, "Abschließen" nicht
+3. Als Testuser2 anmelden, Feedback über Menü "Feedback geben", Link "Alle Feedbacks" und Karte öffnen
+4. Klick Button "Feedback-Aktionen"
+   Erwartet: Menüeintrag "Abschließen" vorhanden, "Bearbeiten" und "Löschen" nicht
+5. Klick Menüeintrag "Abschließen"
+   Erwartet: Dialog "Feedback abschließen?" mit Feld "Kommentar (optional)"
+6. Feld "Kommentar (optional)" = "E2E erledigt"
+7. Klick Button "Abschließen" (im Dialog)
+   Erwartet: Badge "Abgeschlossen"; Text "Abgeschlossen von Testuser2"; Verlauf enthält "Testuser2 hat das Feedback abgeschlossen" und "E2E erledigt"; Text "Das Feedback ist abgeschlossen. Zum Kommentieren muss es wieder geöffnet werden." statt Button "Kommentieren"; keine Kommentar-Menüs
+8. Link "Alle Feedbacks", Tab "Abgeschlossen"
+   Erwartet: Karte des Feedbacks vorhanden. Tab "Offen": Karte nicht vorhanden.
+9. Karte öffnen, Klick Button "Feedback-Aktionen", Menüeintrag "Wieder öffnen", Button "Wieder öffnen" (im Dialog, Kommentar leer)
+   Erwartet: Badge "Offen"; Verlauf enthält "Testuser2 hat das Feedback wieder geöffnet"; Feld "Kommentar schreiben" und Button "Kommentieren" sichtbar
+10. Klick Button "Feedback-Aktionen", Menüeintrag "Abschließen", Button "Abschließen" (Kommentar leer)
+    Erwartet: Badge "Abgeschlossen"; Verlauf enthält ein weiteres "Testuser2 hat das Feedback abgeschlossen" ohne Kommentar
+11. Als Testuser3 anmelden, Feedback über Menü "Feedback geben", Link "Alle Feedbacks", Tab "Abgeschlossen" öffnen
+    Erwartet: Badge "Abgeschlossen"; kein Button "Feedback-Aktionen"; kein Feld "Kommentar schreiben"
+
+## Stand der Umsetzung
+
+Stand 2026-12-05, Branch `feedback`, PR https://github.com/jSebestyen590/C4/pull/135, auf dev deployt (Run 47496387271, grün).
+
+Wichtige Dateien:
+
+- Shared: `packages/shared/src/feedback.ts` (Konstanten, Schemas, DTOs), `roles.ts` (`feedback:verwalten`), `benachrichtigungen.ts` (drei Arten, Bereich `feedback`).
+- DB: Migrationen `0302_feedback.sql`, `0303_feedback_eintraege.sql`, `0304_feedback_eintraege_feedback_idx.sql` (+ `down/`), Schema in `packages/api/src/db/schema.ts`.
+- API: `packages/api/src/feedback.ts` (+ `.fake.ts`), `feedbackBilder.ts`, `feedbackBenachrichtigungen.ts`, `routes/feedback.ts` (+ `.test.ts`); Infra `infra/modules/app/main.tf` (Prefix `feedbackbilder/*`).
+- Web: `packages/web/src/feedbackDaten.ts`, `FeedbackAnzeige.tsx`, `FeedbackVerlauf.tsx`, `pages/FeedbackFormularPage.tsx`, `FeedbackListePage.tsx`, `FeedbackPage.tsx`, `routes/feedbackRouten.tsx`, NavLink in `AppLayout.tsx`, Labels in `i18n.ts`.
+- E2E: `packages/e2e/routen.ts`, `setup/idQuellen.ts`. Doku: `docs/feedback.md`, `benachrichtigungen.md`, `members.md`, `posten.md`.
+
+Abweichungen vom Plan:
+
+- Drei Migrationen statt einer (eine Anweisung pro Datei), IDs `text` statt `uuid` (ungültige ID → 404 statt 500).
+- Migrationsnummern 0302–0304 kollidieren mit PR #134 (Themen, 0302–0309, ebenfalls auf der Dev-DB angewendet). Absprache: Wer als Zweites nach `main` mergt, nummeriert beim Rebase um; alle Migrationen sind idempotent (`IF NOT EXISTS`), der Runner merkt sich Namen.
+- Bild-Key `feedbackbilder/<sub>/<uuid>.<ext>`, beim Anlegen/Bearbeiten auf eigenen Prefix geprüft. Bild wird erst beim Absenden hochgeladen (vorher mit `bildSkalieren` verkleinert); `BelegDateiFeld` nicht genutzt (an Belege gebunden).
+- Bearbeiten-Route zeigt bei fremdem/abgeschlossenem Feedback nur einen Hinweis.
+- Kein Entwurfsspeicher (kurze Formulare).
+
+Geprüft: Typecheck, Lint, Unit-Tests (shared/api/web), `pnpm e2e` gegen dev (Feedback-Routen grün; `:id`-Routen waren mangels Daten übersprungen, jetzt existiert ein abgeschlossenes E2E-Feedback), Browser-Checks der drei Prüfabläufe am Handy ohne Fehler.
+
+Offen / bekannt:
+
+- Umschalter (`SegmentedControl size="md"`) ca. 40px hoch, wie im übrigen Repo.
+- Listenkarte zeigt keinen Status-Badge (Status ergibt sich aus dem Tab).
+- Push-Zustellung nicht im Browser geprüft (nur Unit-Tests der Empfänger).
+- Flow-Specs (`Spec: ja`) erst in der letzten Feedback-Runde.
