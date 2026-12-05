@@ -167,6 +167,7 @@ resource "aws_iam_role_policy" "lambda" {
         Resource = [
           "${aws_s3_bucket.profilbilder.arn}/profilbilder/*",
           "${aws_s3_bucket.profilbilder.arn}/protokollbilder/*",
+          "${aws_s3_bucket.profilbilder.arn}/feedbackbilder/*",
         ]
       },
       {
@@ -187,7 +188,7 @@ resource "aws_iam_role_policy" "lambda" {
         Effect    = "Allow"
         Action    = ["s3:ListBucket"]
         Resource  = aws_s3_bucket.profilbilder.arn
-        Condition = { StringLike = { "s3:prefix" = ["protokollbilder/*"] } }
+        Condition = { StringLike = { "s3:prefix" = ["protokollbilder/*", "feedbackbilder/*"] } }
       },
       {
         # Credentials of the Party-Mail mailbox (filled in by hand, see docs/privatpartys.md).

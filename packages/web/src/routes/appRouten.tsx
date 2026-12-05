@@ -3,6 +3,7 @@ import type { AppConfig } from '@c4/shared';
 import { CallbackPage } from '../pages/CallbackPage';
 import { bilderRouten } from './bilderRouten';
 import { buchRouten } from './buchRouten';
+import { feedbackRouten } from './feedbackRouten';
 import { finanzenRouten } from './finanzenRouten';
 import { inventarRouten } from './inventarRouten';
 import { kalenderRouten } from './kalenderRouten';
@@ -35,6 +36,7 @@ export function appRouten(config: AppConfig) {
       {trichterRouten()}
       {bilderRouten()}
       {privatpartysRouten()}
+      {feedbackRouten()}
       {protokolleRouten()}
       {umfragenRouten()}
       {lagerRouten()}

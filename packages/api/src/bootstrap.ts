@@ -33,6 +33,8 @@ import { createSchluesselStore } from './schluessel';
 import { createSchluesselAnfragenStore } from './schluesselAnfragen';
 import { registriereSchluesselAufgaben } from './schluesselBenachrichtigungen';
 import { createTodosStore } from './todos';
+import { createFeedbackStore } from './feedback';
+import { createFeedbackbilder } from './feedbackBilder';
 import { registriereTodoAufgaben } from './todoBenachrichtigungen';
 import { ladeKontext } from './umfrageAnsicht';
 import { registriereUmfrageAufgaben } from './umfrageBenachrichtigungen';
@@ -176,6 +178,8 @@ export function createProduction() {
     schluessel,
     schluesselAnfragen,
     todos,
+    feedback: createFeedbackStore(db),
+    feedbackbilder: createFeedbackbilder(config.profilbildBucket, config.region),
     umfragen,
     trichter: createTrichterStore(db),
     lagerAbgleich: createLagerAbgleichStore(db),
