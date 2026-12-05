@@ -297,7 +297,13 @@ Route: / · Breite: Telefon und Desktop · Spec: nein (nur Navigation, keine Dat
 
 Branch `themen-sammeln`, PR https://github.com/jSebestyen590/C4/pull/134 (Themen-Tabelle per 0307–0309 neu angelegt;
 0302/0303 sind leere Platzhalter). Dev ist seit 05.12. für den Branch `feedback` freigegeben (Migrationen ab 0310): vor dem
-nächsten Re-Test fragen und `themen-sammeln` neu deployen; weitere Themen-Migrationen ab 0320. Unit-Tests, Typen, Lint, Build und `pnpm e2e` gegen dev grün.
+nächsten Re-Test fragen und `themen-sammeln` neu deployen.
+
+Migrationen beim Rebase: `feedback` belegt 0302–0304 und mergt voraussichtlich zuerst. Dann die Themen-Migrationen
+lückenlos dahinter neu nummerieren und dabei zusammenfassen: die Platzhalter (alt 0302/0303) und `themen_alt_entfernen`
+(alt 0307, `DROP TABLE`) ersatzlos löschen, übrig bleiben `themen` (ohne `abschnitt`), Status-Index, `thema_kommentare`,
+Index, Rechte (je mit down-Datei). Auf dev laufen sie unter neuen Namen erneut, sind aber alle `IF NOT EXISTS` bzw.
+`ON CONFLICT DO NOTHING` und lassen die bestehenden Tabellen samt Daten stehen; ohne `DROP TABLE` gehen keine Themen verloren. Unit-Tests, Typen, Lint, Build und `pnpm e2e` gegen dev grün.
 
 Wichtige Dateien:
 
