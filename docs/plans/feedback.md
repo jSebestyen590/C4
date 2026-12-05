@@ -108,7 +108,7 @@ Vor dem Bauen `docs/ui-bausteine.md` lesen: `KartenOderTabelle`/`KlickKarte` (Li
 
 - `packages/e2e/routen.ts`: `/feedback`, `/feedback/neu`, `/feedback/:id`, `/feedback/:id/bearbeiten` (`art: 'mobil'`).
 - `packages/e2e/setup/idQuellen.ts`: `{ routen: ['/feedback/:id', '/feedback/:id/bearbeiten'], param: 'id',
-  abfragen: [{ api: '/api/feedback' }, { api: '/api/feedback?status=abgeschlossen' }], feld: 'id' }` (bearbeiten braucht
+abfragen: [{ api: '/api/feedback' }, { api: '/api/feedback?status=abgeschlossen' }], feld: 'id' }` (bearbeiten braucht
   ein offenes eigenes; ggf. `filter` oder `ueberspringen` mit Begründung).
 - Flow-Specs erst in der letzten Feedback-Runde (CLAUDE.md); Prüfabläufe hier unter `## Prüfabläufe` sammeln.
 
