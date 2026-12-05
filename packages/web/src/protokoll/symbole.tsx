@@ -75,6 +75,7 @@ export function SlashIcon({ symbol, size = 20 }: Readonly<{ symbol: SlashSymbol;
 export const BAUSTEIN_SYMBOL: Record<BausteinTyp, SlashSymbol> = {
   bausteinEvent: 'event',
   bausteinThema: 'thema',
+  bausteinSitzungsthema: 'thema',
   bausteinVergangenesEvent: 'vergangenes',
   bausteinAnwaerter: 'anwaerter',
   bausteinBeschluss: 'beschluss',
@@ -96,6 +97,7 @@ export const BAUSTEIN_FARBE: Record<BausteinTyp, MantineColor> = {
   bausteinEvent: 'green',
   bausteinVergangenesEvent: 'lime',
   bausteinThema: 'violet',
+  bausteinSitzungsthema: 'blue',
   bausteinAnwaerter: 'cyan',
   bausteinBeschluss: 'red',
   bausteinEm: 'orange',
@@ -124,6 +126,7 @@ export function bausteinSymbol(typ: BausteinTyp, daten: unknown): SlashSymbol {
 export const BAUSTEIN_TITEL: Record<BausteinTyp, string> = {
   bausteinEvent: 'Event',
   bausteinThema: 'Thema',
+  bausteinSitzungsthema: 'Eingereichtes Thema',
   bausteinVergangenesEvent: 'Vergangenes Event',
   bausteinAnwaerter: 'Neue:r Anwärter:in',
   bausteinBeschluss: 'Abstimmung',

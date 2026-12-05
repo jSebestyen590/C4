@@ -15,6 +15,7 @@ Jede Seite beginnt direkt unter dem Titel mit einem `## Überblick` (kurze Zusam
 | [kalender.md](./kalender.md)                     | Kalender: Events, Schichten, Dienste, Dienstschwein, Teilnahme, ICS-Abo                                   |
 | [protokolle.md](./protokolle.md)                 | Protokolle: Sitzungen, Kopf mit Teilnahme, Dokument mit Bausteinen, Autosave                              |
 | [todos.md](./todos.md)                           | Todos: Aufgaben aus Protokollen und eigene, Modi Gemeinsam/Einzeln, Seite, Erinnerung                     |
+| [themen.md](./themen.md)                         | Themen: Themen für Sitzungen sammeln, kommentieren, Baustein im Protokoll, Verlauf, Rechte                |
 | [bilder.md](./bilder.md)                         | Bilder: OneDrive-Ordner der Events, Suche, Ordner anlegen, Verbindung                                     |
 | [schluessel.md](./schluessel.md)                 | Schlüssel: wer welchen Schlüssel hat, Übergaben, Verlauf, Verwaltung                                      |
 | [umfragen.md](./umfragen.md)                     | Umfragen: Fragen, Pflicht- und optionale Kreise, Anonymität, Erinnerungen                                 |

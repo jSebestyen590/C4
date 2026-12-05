@@ -5,6 +5,7 @@ import {
   eventUeberschrift,
   bausteinAnwaerterDatenSchema,
   bausteinEventDatenSchema,
+  bausteinSitzungsthemaDatenSchema,
   bausteinThemaDatenSchema,
   bausteinVergangenesEventDatenSchema,
   BAUSTEIN_TYPEN,
@@ -56,6 +57,7 @@ import { bausteinKategorie } from './kategorieNamen';
 import { bildNummern, bildUnterschrift } from './bildNummern';
 import { hatBilder, notizAbschnitte } from './notizAbschnitte';
 import { DokumentRahmen } from './DokumentGliederung';
+import { ThemaKnoepfe } from './SitzungsthemaBaustein';
 import {
   dokumentUeberschriften,
   eigeneUeberschriftSchritte,
@@ -646,6 +648,35 @@ function BausteinInhalt({
       </>
     );
   }
+  if (k.type === 'bausteinSitzungsthema') {
+    const d = bausteinSitzungsthemaDatenSchema.safeParse(daten);
+    const titel = d.success ? d.data.titel.trim() : '';
+    const einreicher = d.success ? ctx.person(d.data.eingereichtVon) : null;
+    return (
+      <>
+        <Ueberschrift ebene={h} id={ctx.ids.get(k)}>
+          {titel || 'Thema'}
+          {d.success && d.data.erledigt && ' (abgeschlossen)'}
+        </Ueberschrift>
+        {d.success && d.data.beschreibung && (
+          <p style={{ whiteSpace: 'pre-wrap' }}>{d.data.beschreibung}</p>
+        )}
+        {einreicher && (
+          <p className="pk-dok-klein">
+            Eingereicht von <PersonName p={einreicher} />
+          </p>
+        )}
+        {d.success && !ctx.eingabe.offiziell && (
+          <ThemaKnoepfe
+            themaId={d.data.themaId}
+            titel={d.data.titel}
+            protokollId={ctx.eingabe.protokollId}
+          />
+        )}
+        <Notizen knoten={k.content} ctx={ctxIn} />
+      </>
+    );
+  }
   if (k.type === 'bausteinVergangenesEvent') {
     const d = bausteinVergangenesEventDatenSchema.safeParse(daten);
     const titel = d.success
@@ -1086,5 +1117,40 @@ export function ProtokollDokumentAnsicht({
         )}
       </article>
     </DokumentRahmen>
+  );
+}
+
+/**
+ * Free text of a Baustein (TipTap nodes) outside of a protocol, e.g. the notes of a Thema in an earlier
+ * protocol. Same renderer as the document view; there are no attendance data, so @mentions of people
+ * show as plain text and nested Bausteine render without document context.
+ */
+export function ProtokollNotizenAnsicht({ knoten }: Readonly<{ knoten: ProtokollKnoten[] }>) {
+  const inhalt: ProtokollKnoten = { type: 'doc', content: knoten };
+  const eingabe = {
+    inhalt,
+    kopf: {},
+    teilnahme: [],
+    ems: [],
+    sitzung: { titel: '', beginn: new Date().toISOString(), art: 'sitzung' },
+    mitglieder: [],
+    ich: null,
+  } as unknown as DokumentEingabe;
+  const ctx: Kontext = {
+    eingabe,
+    verlauf: anwesenheitsVerlauf(
+      { type: 'doc', content: [] } as unknown as DokumentEingabe['inhalt'],
+      { art: 'sitzung', teilnahme: [], ems: [], emsFreitext: [] },
+    ),
+    ids: new Map(),
+    erwIds: new Map(),
+    bildNr: new Map(),
+    ebene: 2,
+    person: () => null,
+  };
+  return (
+    <div className="pk-dok" data-testid="protokoll-notizen">
+      <Notizen knoten={knoten} ctx={ctx} />
+    </div>
   );
 }

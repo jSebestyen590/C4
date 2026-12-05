@@ -1,13 +1,23 @@
 import { MantineProvider } from '@mantine/core';
 import { renderToStaticMarkup as rendern } from 'react-dom/server';
 import type { ReactElement } from 'react';
-import { describe, expect, it } from 'vitest';
-import { bausteinLeer, protokollKopfLeer, type ProtokollKnoten } from '@c4/shared';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  bausteinErzeugen,
+  bausteinLeer,
+  protokollKopfLeer,
+  type ProtokollKnoten,
+} from '@c4/shared';
 import { WiederholungHinweis } from './WiederholungHinweis';
 import { ProtokollDokumentAnsicht } from './ProtokollDokumentAnsicht';
 import type { DokumentEingabe } from './dokumentDaten';
 
 /** The scroll anchors (`data-id`) for the preview jump are not part of what is compared. */
+// The drawer buttons need the query client and the router; the document text is what counts here.
+vi.mock('./SitzungsthemaBaustein', () => ({
+  ThemaKnoepfe: () => <span data-testid="thema-knoepfe" />,
+}));
+
 const renderToStaticMarkup = (el: ReactElement): string =>
   rendern(el)
     .replace(/<span data-id="[^"]*"[^>]*><\/span>/g, '')
@@ -773,5 +783,46 @@ describe('Wiederholung einer Abstimmung', () => {
       'Wiederholung der Wahl vom 05.11.2026 (Test Sitzung), damals nicht beschlussfähig.',
     );
     expect(html.split('data-testid="wiederholung-hinweis"')).toHaveLength(2);
+  });
+
+  it('shows an Eingereichtes Thema with description, "(abgeschlossen)", notes and the drawer buttons', () => {
+    const [vergangenes, gegenwaertiges, zukuenftiges] = eingabe.inhalt.content;
+    const thema = (erledigt: boolean): ProtokollKnoten =>
+      bausteinErzeugen(
+        'bausteinSitzungsthema',
+        {
+          themaId: '11111111-1111-4111-8111-111111111111',
+          titel: 'Putzplan',
+          beschreibung: 'Wer putzt wann?',
+          eingereichtVon: 'unbekannt',
+          erledigt,
+        },
+        [text('Wir einigen uns auf Dienstag.')],
+      );
+    const render = (k: ProtokollKnoten) =>
+      renderToStaticMarkup(
+        <MantineProvider>
+          <ProtokollDokumentAnsicht
+            eingabe={{
+              ...eingabe,
+              inhalt: {
+                type: 'doc',
+                content: [
+                  vergangenes!,
+                  { ...gegenwaertiges!, content: [k, { type: 'paragraph' }] },
+                  zukuenftiges!,
+                ],
+              },
+            }}
+          />
+        </MantineProvider>,
+      );
+    const offen = render(thema(false));
+    expect(offen).toContain('Putzplan</h');
+    expect(offen).toContain('Wer putzt wann?');
+    expect(offen).toContain('Wir einigen uns auf Dienstag.');
+    expect(offen).toContain('data-testid="thema-knoepfe"');
+    expect(offen).not.toContain('(abgeschlossen)');
+    expect(render(thema(true))).toContain('Putzplan (abgeschlossen)</h');
   });
 });

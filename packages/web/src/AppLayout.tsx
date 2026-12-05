@@ -2,6 +2,7 @@ import {
   Alert,
   AppShell,
   Avatar,
+  Box,
   Badge,
   ActionIcon,
   Burger,
@@ -23,8 +24,11 @@ import {
   IconBook,
   IconReceipt,
   IconBell,
+  IconChevronDown,
+  IconGavel,
   IconBriefcase,
   IconChecklist,
+  IconMessages,
   IconConfetti,
   IconCalendar,
   IconNotes,
@@ -50,13 +54,14 @@ import {
   IconWifiOff,
 } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, type ReactNode } from 'react';
-import { Link, useLocation, useNavigationType } from 'react-router-dom';
+import { useEffect, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import { Link, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { unwrap, useApi } from './api';
 import logo from './assets/favicon.png';
 import logoDunkel from './assets/logo-dunkel.png';
 import { usePushGelesenParam, useUngelesen } from './benachrichtigungVerlauf';
 import { useAuth } from './auth';
+import { kindAktiv, navSichtbar, pfadAktiv, type NavEintrag } from './navigation';
 import { PullToRefresh } from './PullToRefresh';
 import { useOnline } from './useOnline';
 import { ortMerken } from './zurueckVerlauf';
@@ -199,6 +204,94 @@ function ProfilMenue() {
 }
 
 /**
+ * Collapsible navigation entry with children (e.g. "Sitzungen" > Protokolle, Themen). A click on the label goes
+ * to the first child and opens the group; only the chevron toggles it. Open while a child is the current page
+ * (until the user toggles it by hand; the next navigation resets that).
+ */
+function NavGruppe({
+  eintrag,
+  pathname,
+  onNavigiert,
+}: Readonly<{ eintrag: NavEintrag<ReactNode>; pathname: string; onNavigiert: () => void }>) {
+  const navigate = useNavigate();
+  const aktiv = kindAktiv(eintrag, pathname);
+  // The hand-set state counts for the page it was set on only.
+  const [manuell, setManuellRoh] = useState<{ pfad: string; offen: boolean } | null>(null);
+  const setManuell = (offen: boolean) => setManuellRoh({ pfad: pathname, offen });
+  const offen = manuell?.pfad === pathname ? manuell.offen : aktiv;
+  return (
+    <NavLink
+      component={Link}
+      to={eintrag.to}
+      label={eintrag.label}
+      leftSection={eintrag.icon}
+      active={aktiv}
+      variant="subtle"
+      opened={offen}
+      py="sm"
+      childrenOffset={28}
+      onClick={() => {
+        // Not the default toggle: the label navigates and opens, the chevron only toggles.
+        navigate(eintrag.to);
+        setManuell(true);
+        onNavigiert();
+      }}
+      rightSection={
+        <Box
+          component="span"
+          role="button"
+          tabIndex={0}
+          aria-label={`${eintrag.label} ${offen ? 'zuklappen' : 'aufklappen'}`}
+          aria-expanded={offen}
+          onClick={(e: MouseEvent) => {
+            e.preventDefault();
+            e.stopPropagation();
+            setManuell(!offen);
+          }}
+          onKeyDown={(e: KeyboardEvent) => {
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            e.preventDefault();
+            e.stopPropagation();
+            setManuell(!offen);
+          }}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            width: 42,
+            height: 42,
+            margin: '-12px -12px -12px 0',
+          }}
+        >
+          <IconChevronDown
+            size={18}
+            style={{
+              transform: offen ? 'rotate(180deg)' : undefined,
+              transition: 'transform 150ms ease',
+            }}
+          />
+        </Box>
+      }
+      // The built-in chevron would rotate on top of ours.
+      disableRightSectionRotation
+    >
+      {eintrag.kinder?.map((k) => (
+        <NavLink
+          key={k.to}
+          component={Link}
+          to={k.to}
+          label={k.label}
+          leftSection={k.icon}
+          active={pfadAktiv(pathname, k.to)}
+          onClick={onNavigiert}
+          py="sm"
+        />
+      ))}
+    </NavLink>
+  );
+}
+
+/**
  * Mobile-first shell: header + burger-toggled navbar below `md`, persistent sidebar from `md` up.
  * Logout lives at the bottom of the sidebar; tablets (xs to md) also get it in the header.
  */
@@ -227,7 +320,7 @@ export function AppLayout({ children }: Readonly<{ children: ReactNode }>) {
   const farbschema = useComputedColorScheme('light');
   const online = useOnline();
 
-  const links = [
+  const links = navSichtbar<ReactNode>([
     { to: '/', label: 'Startseite', icon: <IconHome size={20} />, show: true },
     {
       to: '/mitglieder',
@@ -254,10 +347,13 @@ export function AppLayout({ children }: Readonly<{ children: ReactNode }>) {
       show: can('bilder:lesen'),
     },
     {
-      to: '/protokolle',
-      label: 'Protokolle',
-      icon: <IconNotes size={20} />,
+      label: 'Sitzungen',
+      icon: <IconGavel size={20} />,
       show: can('protokolle:lesen'),
+      kinder: [
+        { to: '/protokolle', label: 'Protokolle', icon: <IconNotes size={18} />, show: true },
+        { to: '/themen', label: 'Themen', icon: <IconMessages size={18} />, show: true },
+      ],
     },
     {
       to: '/privatpartys',
@@ -337,7 +433,7 @@ export function AppLayout({ children }: Readonly<{ children: ReactNode }>) {
       icon: <IconCoin size={20} />,
       show: can('finanzen:lesen'),
     },
-  ].filter((l) => l.show);
+  ]);
 
   return (
     <AppShell
@@ -408,18 +504,22 @@ export function AppLayout({ children }: Readonly<{ children: ReactNode }>) {
             WebkitOverflowScrolling: 'touch',
           }}
         >
-          {links.map((l) => (
-            <NavLink
-              key={l.to}
-              component={Link}
-              to={l.to}
-              label={l.label}
-              leftSection={l.icon}
-              active={pathname === l.to || (l.to !== '/' && pathname.startsWith(`${l.to}/`))}
-              onClick={close}
-              py="sm"
-            />
-          ))}
+          {links.map((l) =>
+            l.kinder ? (
+              <NavGruppe key={l.label} eintrag={l} pathname={pathname} onNavigiert={close} />
+            ) : (
+              <NavLink
+                key={l.to}
+                component={Link}
+                to={l.to}
+                label={l.label}
+                leftSection={l.icon}
+                active={pfadAktiv(pathname, l.to)}
+                onClick={close}
+                py="sm"
+              />
+            ),
+          )}
         </AppShell.Section>
         <AppShell.Section>
           <NavLink

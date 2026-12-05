@@ -63,6 +63,13 @@ export function idQuellen(): IdQuelle[] {
       feld: 'id',
     },
     {
+      // Zuerst ein offenes Thema (nur offene lassen sich bearbeiten), sonst irgendeines.
+      routen: ['/themen/:id', '/themen/:id/bearbeiten'],
+      param: 'id',
+      abfragen: [{ api: '/api/themen', query: { status: 'offen' } }, { api: '/api/themen' }],
+      feld: 'id',
+    },
+    {
       routen: ['/umfragen/:id', '/umfragen/:id/bearbeiten'],
       param: 'id',
       abfragen: [{ api: '/api/umfragen' }, { api: '/api/umfragen/beendet', liste: 'umfragen' }],
