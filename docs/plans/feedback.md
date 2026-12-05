@@ -134,7 +134,7 @@ Branch: `feedback`. Danach PR, Dev-Deploy (Migration + Infra), `## Stand der Ums
 
 ### Feedback mit Bild am Handy anlegen und bearbeiten
 
-Route: /feedback/neu · Breite: Telefon · Spec: ja (ändert Daten)
+Route: /feedback/neu · Breite: Telefon · Spec: packages/e2e/feedback.spec.ts
 Vorbedingung: Eingeloggt als Testuser3, ein Hinweis-Dialog "Zum Home-Bildschirm hinzufügen" ist ggf. mit Button "Verstanden" geschlossen; Start auf Seite /todos; kleines PNG (z. B. 64x64) zum Hochladen vorhanden
 
 1. Klick Button "Menü" (Burger)
@@ -165,7 +165,7 @@ Hinweis für die Spec: Login, dann nur über die UI navigieren (harter Seitenauf
 
 ### Feedback kommentieren, bearbeiten, löschen
 
-Route: /feedback/<id> (Zugang über Menü „Feedback geben“, Link „Alle Feedbacks“, Klick auf Eintrag) · Breite: Telefon · Spec: ja (ändert Daten)
+Route: /feedback/<id> (Zugang über Menü „Feedback geben“, Link „Alle Feedbacks“, Klick auf Eintrag) · Breite: Telefon · Spec: packages/e2e/feedback.spec.ts
 Vorbedingung: Offenes E2E-Feedback von Testuser3 ohne Kommentare. Testuser2 ist Admin mit `feedback:verwalten`, Testuser3 normales Mitglied.
 
 1. Als Testuser2 anmelden; Menü „Feedback geben“, Link „Alle Feedbacks“, Eintrag öffnen (Liste zeigt „0 Kommentare“)
@@ -187,7 +187,7 @@ Vorbedingung: Offenes E2E-Feedback von Testuser3 ohne Kommentare. Testuser2 ist 
 
 ### Feedback abschließen und wieder öffnen
 
-Route: /feedback/:id · Breite: Telefon · Spec: ja (ändert Daten)
+Route: /feedback/:id · Breite: Telefon · Spec: packages/e2e/feedback.spec.ts
 Vorbedingung: Ein offenes E2E-Feedback von Testuser3. Testuser2 hat `feedback:verwalten`. Menüeinträge per Rolle (`menuitem`) abwarten, nicht per Koordinaten klicken (Fade-Animation).
 
 1. Als Testuser3 Feedback über Menü "Feedback geben", Link "Alle Feedbacks" und Karte öffnen
@@ -237,4 +237,4 @@ Offen / bekannt:
 - Umschalter (`SegmentedControl size="md"`) ca. 40px hoch, wie im übrigen Repo.
 - Listenkarte zeigt keinen Status-Badge (Status ergibt sich aus dem Tab).
 - Push-Zustellung nicht im Browser geprüft (nur Unit-Tests der Empfänger).
-- Flow-Specs (`Spec: ja`) erst in der letzten Feedback-Runde.
+- Flow-Specs: `packages/e2e/feedback.spec.ts` (geschrieben).

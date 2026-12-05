@@ -249,8 +249,9 @@ export function FeedbackPage() {
           onClose={() => setDialog(null)}
           onBestaetigt={async () => {
             await pruefen(await api.feedback[':id'].$delete({ param: { id: f.id } }));
-            await feedbackInvalidieren(qc);
             void navigate('/feedback', { replace: true });
+            qc.removeQueries({ queryKey: feedbackKeys.detail(f.id) });
+            await feedbackInvalidieren(qc);
           }}
         >
           <Text>Das Feedback wird samt Kommentaren und Bild endgültig gelöscht.</Text>
