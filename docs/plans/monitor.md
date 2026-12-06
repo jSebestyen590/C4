@@ -78,7 +78,7 @@ alles in der App: Ressourcen (Bild, QR-Code), Ressourcentypen, Pläne (Ablauf au
 - **Vorschau**: Ressource und Plan lassen sich in der Verwaltung (authentifiziert) als Vorschau abspielen, in einem
   Rahmen mit wählbarem Monitor-Seitenverhältnis; dieselbe Abspiel-Komponente wie der Kiosk.
 
-## Datenmodell (Migrationen ab `0305`, je mit Down-Datei)
+## Datenmodell (Migrationen ab `0310`, je mit Down-Datei)
 
 - `monitor_typen`: `id` text PK, `name` text unique (case-insensitiv), `archiviert_am` timestamptz null, `erstellt_am`.
 - `monitor_ressourcen`: `id`, `titel` text, `typ_id` → `monitor_typen`, `art` text CHECK (`art in ('bild','qr')`),

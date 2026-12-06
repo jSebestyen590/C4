@@ -1,0 +1,1 @@
+DELETE FROM monitor_typen WHERE id IN ('eventwerbung', 'externe-werbung', 'vereinsinfo')

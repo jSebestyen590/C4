@@ -133,6 +133,13 @@ describe('permissions', () => {
       expect(hasPermission(['admin'], status, 'feedback:verwalten')).toBe(true);
     }
   });
+  it('only extra permissions and admins manage the Monitor', () => {
+    for (const status of MITGLIED_STATI) {
+      expect(hasPermission([], status, 'monitor:verwalten')).toBe(false);
+      expect(hasPermission([], status, 'monitor:verwalten', ['monitor:verwalten'])).toBe(true);
+      expect(hasPermission(['admin'], status, 'monitor:verwalten')).toBe(true);
+    }
+  });
   it('every status may read the own Buch, count the Kasse and submit Belege', () => {
     for (const status of MITGLIED_STATI) {
       for (const recht of ['buch:lesen', 'kasse:zaehlen', 'belege:einreichen'] as const) {
