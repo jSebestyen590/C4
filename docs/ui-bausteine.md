@@ -154,6 +154,11 @@ Dialoge und Hinweise, Sortieren, Entwürfe und Netz, Was es (noch) nicht gibt
 - `entwurfSpeicher.ts`: lokaler Entwurf (`lokalSpeichern`, `lokalLesen`, `lokalLoeschen`, `lokalIstNeuer`).
 - `fetchWiederholen.ts`: `fetchMitWiederholung` (Wiederholung nach 400/1200 ms). Query-Keys siehe `querschnitt.md`.
 
+## Monitor-Vorschau
+
+- `monitor/MonitorVorschau.tsx`: `MonitorVorschau` (Rahmen im Monitor-Seitenverhältnis, füllt die Breite, misst sich selbst; `playlist` spielt einen Plan, `eintrag` zeigt eine Ressource; `maxHoehe` als CSS-Länge) und `MonitorVorschauModal` (Vollbild, Plan).
+- `monitor/MonitorFolie.tsx` (ein Eintrag in Pixelgröße), `MonitorAbspieler.tsx` (Playlist abspielen), `abspielLogik.ts` (Mischen/Weiterschalten). `aufloesen` bildet URLs auf Object-URLs ab (Kiosk).
+
 ## Was es (noch) nicht gibt
 
 Kein eigener Baustein für Leerzustand, Seitenkopf, Lade- oder Fehleranzeige (Mantine `Loader` direkt), Datei-Upload
