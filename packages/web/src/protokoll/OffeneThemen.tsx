@@ -2,7 +2,6 @@ import { Alert, Badge, Button, Group, Loader, Stack, Text, UnstyledButton } from
 import { IconPlus } from '@tabler/icons-react';
 import { useState } from 'react';
 import type { ThemaListeDto } from '@c4/shared';
-import { NeuerTabLink } from '../NeuerTabLink';
 import { useThemenListe } from '../themen/themenDaten';
 import { ThemenDrawer } from './ThemenDrawer';
 
@@ -78,9 +77,6 @@ export function OffeneThemen({
           </Group>
         );
       })}
-      <NeuerTabLink to="/themen/neu" size="sm">
-        Thema einreichen
-      </NeuerTabLink>
       {gewaehlt && (
         <ThemenDrawer
           themaId={gewaehlt.id}

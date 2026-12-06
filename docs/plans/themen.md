@@ -325,6 +325,10 @@ Feedback-Runde 1 (umgesetzt):
 - Mitgliedsnamen in der Themen-UI (Einreicher:in, geschlossen von, Kommentare) ohne Link.
 - Überschriften im Protokoll im Dark Mode heller (indigo-3); Karten-Buttons einzeilig in einer Zeile.
 
+Feedback-Runde 2 (umgesetzt):
+
+- „Offene Themen“ ohne Link „Thema einreichen“: Neue Themen beim Schreiben direkt als normaler Baustein „Thema“.
+
 Abweichungen vom Plan:
 
 - „Frühere Notizen“ in der Karte ohne Zahl (die Themenliste liefert keinen Verlauf); Zahl erst im Drawer-Tab.

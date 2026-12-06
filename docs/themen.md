@@ -110,7 +110,8 @@ durch Protokoll vom …“ bzw. „außerhalb geschlossen von … am …“.
   `protokolle:schreiben`) steht **unter der Gliederung** (ab `lg` die sticky Seitenleiste, darunter der Gliederungs-Drawer) der Bereich
   „Offene Themen“ (`protokoll/OffeneThemen.tsx`, Daten `GET /api/themen?status=offen`): je Thema der Titel (öffnet den `ThemenDrawer` mit
   Tab „Beschreibung“ und dem Button „An aktueller Position einfügen“) und der Button „Einfügen“. Steht das Thema schon im Dokument,
-  zeigt die Zeile statt dessen das Badge „Im Protokoll“ (Tipp springt zum Baustein); je `themaId` höchstens ein Baustein. Link „Thema einreichen“.
+  zeigt die Zeile statt dessen das Badge „Im Protokoll“ (Tipp springt zum Baustein); je `themaId` höchstens ein Baustein. Kein Link zum Einreichen:
+  Kommt beim Schreiben ein neues Thema auf, wird es direkt als normales Thema (Baustein „Thema“) protokolliert.
 - **Einfügeposition:** am Cursor (letzte Editor-Selektion, bleibt beim Klick in die Seitenleiste erhalten) nach den Regeln eines Thema-Bausteins
   (`einfuegeStelle`, `sitzungsthemaEinfuegen` in `protokoll/einfuegen.ts`): auch verschachtelt (in den Notizen jedes Bausteins mit Freitext,
   auch in einem Thema), nur nicht direkt in den Notizen eines anderen „Eingereichten Themas“; dann hinter den umschließenden Block. Danach
