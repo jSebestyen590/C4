@@ -99,6 +99,8 @@ Prod-Release darf der dev-Bestand gelöscht werden.
 
 `themen.spec.ts`: Themen und Sitzungen (Event nur für Testuser2 eingeladen, ohne Teilnehmerkreis) tragen Präfix `E2E` und Suffix. Aufgeräumt wird per API: abgeschlossene Protokolle werden wieder geöffnet und gelöscht, danach Events und Themen (ein Thema mit Verlauf lässt sich erst ohne abgeschlossenes Protokoll löschen). Bricht ein Lauf ab, während ein Tab den Entwurf sperrt, bleiben Protokoll und Sitzung stehen (Sperre läuft nach 2 Minuten ab) und müssen von Hand gelöscht werden. Die Protokoll-Abläufe laufen im Desktop-Kontext (`alsDesktop`) und geben die Bearbeitungssperre vor dem nächsten Test frei; beim Abschließen laufen nur Aktionen mit Haken, die Spec hakt nur das Thema.
 
+`monitor.spec.ts`: Monitore, Pläne, Ressourcen und Typen tragen Präfix `E2E` und Suffix. Vorbedingungen (Plan, Bild- und QR-Ressourcen, Monitore) legen die Specs per API an (`helfer/monitor.ts`, Testbilder als PNG aus `helfer/testbild.ts`, Upload über die Upload-URL der API). Aufgeräumt wird per API in `finally` über das Suffix (Monitore, Pläne, Ressourcen löschen, Typen archivieren; Typen lassen sich nicht löschen). Das Kopieren in die Zwischenablage wird mit `context.grantPermissions(['clipboard-read','clipboard-write'])` samt Inhalt geprüft. Der Kiosk läuft in einer zweiten Seite des Kontexts mit eigenem Viewport (1280x720, 720x1280); gewartet wird auf den Folienwechsel (Plan mit 5 s je Folie), Layout-Details der Folien prüft weiter der `browser-check`.
+
 ## Grenzen
 
 Nur dev, nur Chromium (kein WebKit/iOS-Safari), nicht in CI. Visuelle Urteile (Überlappung, Farben) und neue, noch nicht

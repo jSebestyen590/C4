@@ -24,6 +24,7 @@ export interface Api {
   get<T>(pfad: string, query?: Record<string, string>): Promise<T>;
   post<T = unknown>(pfad: string, json?: unknown): Promise<T>;
   put<T = unknown>(pfad: string, json?: unknown): Promise<T>;
+  patch<T = unknown>(pfad: string, json?: unknown): Promise<T>;
   /** Löschen; schlägt nicht fehl, wenn der Server ablehnt (Aufräumen ist best effort). */
   loesche(pfad: string): Promise<APIResponse>;
 }
@@ -42,6 +43,8 @@ export function api(request: APIRequestContext, zustandsDatei?: string): Api {
       lesen(await request.post(pfad, { headers: headers(), data: json }), `POST ${pfad}`),
     put: async (pfad, json) =>
       lesen(await request.put(pfad, { headers: headers(), data: json }), `PUT ${pfad}`),
+    patch: async (pfad, json) =>
+      lesen(await request.patch(pfad, { headers: headers(), data: json }), `PATCH ${pfad}`),
     loesche: (pfad) => request.delete(pfad, { headers: headers() }),
   };
 }

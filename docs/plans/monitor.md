@@ -225,14 +225,14 @@ Offen / bekannt:
   `<img>`-Antwort ohne CORS-Header); auf dev bestätigt, ebenso Hinweis weg nach „Übernehmen“ und Handy-Filter.
 - Feedback-Runde 1: Token im Klartext (Migrationen 0320–0323 legen `monitore` neu an), Link dauerhaft sichtbar mit Kopier-Knopf; auf dev deployt und geprüft (Handy + Desktop); „E2E Monitor 16:9“ (Plan „E2E Plan“) und „E2E Monitor hoch“ (9:16) neu angelegt. Kopieren in die Zwischenablage nur mit Stub geprüft (Browser-Pane ohne Clipboard-Berechtigung). Prüfablauf „Monitor anlegen und Link verwalten“.
 - Raspberry-Pi-Setup nur dokumentiert, nicht auf echtem Pi getestet.
-- Flow-Specs (`Spec: ja`) werden in der letzten Feedback-Runde geschrieben.
+- Flow-Specs geschrieben (`packages/e2e/monitor.spec.ts`, 10 Tests, laufen gegen den lokalen Stack grün).
 - Testdaten auf dev (nach der Migration 0320 gelöscht, E2E-Monitore müssen neu angelegt werden): Monitore „E2E Monitor 16:9“/„E2E Monitor hoch“, Plan „E2E Plan“, Ressourcen „E2E …“, Typ „E2E Testtyp 2“.
 
 ## Prüfabläufe
 
 ### Monitor anlegen + Typen verwalten
 
-Route: /monitor · Breite: Telefon · Spec: ja
+Route: /monitor · Breite: Telefon · Spec: packages/e2e/monitor.spec.ts
 Vorbedingung: Login als Testuser2 (Admin); Seed-Typen Eventwerbung, Externe Werbung, Vereinsinfo vorhanden
 
 1. Menü öffnen, Klick Link "Monitor"
@@ -260,7 +260,7 @@ Vorbedingung: Login als Testuser2 (Admin); Seed-Typen Eventwerbung, Externe Werb
 
 ### Monitor anlegen und Link verwalten
 
-Route: /monitor?tab=monitore · Breite: Telefon · Spec: ja (ändert Daten; die Clipboard-Berechtigung muss in Playwright per `context.grantPermissions(['clipboard-read','clipboard-write'])` gesetzt werden)
+Route: /monitor?tab=monitore · Breite: Telefon · Spec: packages/e2e/monitor.spec.ts
 Vorbedingung: Es gibt einen Plan "E2E Plan".
 
 1. Klick Tab "Monitore" (falls nicht aktiv)
@@ -286,7 +286,7 @@ Desktop-Ergänzung (Breite: Desktop): Die Tabelle hat die Spalte "Link". Klick B
 
 ### Bild-Ressource anlegen (zugeschnitten, mit Ablauf)
 
-Route: /monitor/ressourcen/neu · Breite: Telefon · Spec: ja
+Route: /monitor/ressourcen/neu · Breite: Telefon · Spec: packages/e2e/monitor.spec.ts
 Vorbedingung: Typ "Eventwerbung" existiert; Monitore 16:9 und 9:16 angelegt; Testbild 2000x1500 JPEG
 
 1. Klick Button "Ressource anlegen" im Tab "Ressourcen" unter /monitor
@@ -308,7 +308,7 @@ Vorbedingung: Typ "Eventwerbung" existiert; Monitore 16:9 und 9:16 angelegt; Tes
 
 ### Bild-Ressource geplant, ohne Zuschnitt
 
-Route: /monitor/ressourcen/neu · Breite: Telefon · Spec: ja
+Route: /monitor/ressourcen/neu · Breite: Telefon · Spec: packages/e2e/monitor.spec.ts
 Vorbedingung: Typ "Eventwerbung" existiert
 
 1. Feld "Titel" = "E2E Bild geplant"
@@ -325,7 +325,7 @@ Vorbedingung: Typ "Eventwerbung" existiert
 
 ### QR-Ressource mit Link anlegen
 
-Route: /monitor/ressourcen/neu · Breite: Telefon · Spec: ja
+Route: /monitor/ressourcen/neu · Breite: Telefon · Spec: packages/e2e/monitor.spec.ts
 Vorbedingung: Login als Testuser2; Typ "Vereinsinfo" existiert
 
 1. Klick Radio "QR-Code" (Art)
@@ -348,7 +348,7 @@ Vorbedingung: Login als Testuser2; Typ "Vereinsinfo" existiert
 
 ### QR-Ressource mit Seitenbild Hälfte
 
-Route: /monitor/ressourcen/neu · Breite: Telefon · Spec: ja
+Route: /monitor/ressourcen/neu · Breite: Telefon · Spec: packages/e2e/monitor.spec.ts
 Vorbedingung: Typ "Vereinsinfo", Monitore 16:9 und 9:16 vorhanden
 
 1. Klick Radio "QR-Code"; Feld "Titel" = "E2E QR Hälfte"; Auswahl "Typ" = "Vereinsinfo"; Feld "Inhalt des QR-Codes" = "https://c4-leipzig.de/mitmachen"
@@ -365,7 +365,7 @@ Vorbedingung: Typ "Vereinsinfo", Monitore 16:9 und 9:16 vorhanden
 
 ### QR-Ressource 4:3 und Neuzuschnitt bei Formatwechsel
 
-Route: /monitor/ressourcen/neu, dann /monitor/ressourcen/<id> · Breite: Telefon · Spec: ja
+Route: /monitor/ressourcen/neu, dann /monitor/ressourcen/<id> · Breite: Telefon · Spec: packages/e2e/monitor.spec.ts
 Vorbedingung: wie oben
 
 1. Klick Radio "QR-Code"; Titel "E2E QR 4:3"; Typ "Vereinsinfo"; Inhalt "https://c4-leipzig.de/mitmachen"; Switch "Seitenbild" an
@@ -392,7 +392,7 @@ Erwartet:
 
 ### Plan anlegen + Vorschau
 
-Route: /monitor/plaene/neu · Breite: Telefon · Spec: ja (Reihenfolge per Tastatur am Griff "Eintrag N verschieben": Leertaste, Pfeil hoch, Leertaste)
+Route: /monitor/plaene/neu · Breite: Telefon · Spec: packages/e2e/monitor.spec.ts
 Vorbedingung: Typen "Eventwerbung" und "Vereinsinfo"; Ressourcen "E2E Bild" (Eventwerbung, aktiv), "E2E Bild geplant" (geplant), "E2E QR Link", "E2E QR Hälfte", "E2E QR 4:3" (Vereinsinfo, aktiv)
 
 1. Gehe zu /monitor?tab=plaene, Klick "Plan anlegen"
@@ -415,7 +415,7 @@ Vorbedingung: Typen "Eventwerbung" und "Vereinsinfo"; Ressourcen "E2E Bild" (Eve
 
 ### Monitor + Kiosk
 
-Route: /monitor?tab=monitore und /monitor/anzeige/<token> · Breite: Telefon (Verwaltung), Kiosk 1280x720 und 720x1280 · Spec: ja (Token-Link aus dem Feld "Link für den Monitor" lesen; Kiosk-Größe per Playwright-Viewport)
+Route: /monitor?tab=monitore und /monitor/anzeige/<token> · Breite: Telefon (Verwaltung), Kiosk 1280x720 und 720x1280 · Spec: packages/e2e/monitor.spec.ts
 Vorbedingung: Plan "E2E Plan"; Monitore "E2E Monitor 16:9" (16:9) und "E2E Monitor hoch" (9:16)
 
 1. Klick "E2E Monitor 16:9"; Combobox "Plan" → "E2E Plan"; Klick "Speichern"
