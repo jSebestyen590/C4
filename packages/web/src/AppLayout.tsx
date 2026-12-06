@@ -38,7 +38,6 @@ import {
   IconHistory,
   IconDeviceDesktop,
   IconBuildingWarehouse,
-  IconHome,
   IconKey,
   IconListCheck,
   IconBox,
@@ -322,7 +321,6 @@ export function AppLayout({ children }: Readonly<{ children: ReactNode }>) {
   const online = useOnline();
 
   const links = navSichtbar<ReactNode>([
-    { to: '/', label: 'Startseite', icon: <IconHome size={20} />, show: true },
     {
       to: '/mitglieder',
       label: 'Mitglieder',
@@ -459,8 +457,8 @@ export function AppLayout({ children }: Readonly<{ children: ReactNode }>) {
             )}
             <UnstyledButton
               component={Link}
-              to="/"
-              aria-label="C4 – zur Startseite"
+              to="/kalender"
+              aria-label="C4 – zu den Events"
               lh={0}
               mih={42}
               miw={42}
