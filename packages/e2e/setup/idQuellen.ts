@@ -136,6 +136,12 @@ export function idQuellen(): IdQuelle[] {
       feld: 'id',
     },
     {
+      routen: ['/monitor/plaene/:id'],
+      param: 'id',
+      abfragen: [{ api: '/api/monitor/plaene' }],
+      feld: 'id',
+    },
+    {
       routen: ['/kalender/events/:id', '/kalender/events/:id/bearbeiten'],
       param: 'id',
       abfragen: [{ api: '/api/kalender/events', query: kalenderZeitraum() }],
