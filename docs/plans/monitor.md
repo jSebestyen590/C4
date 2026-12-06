@@ -67,7 +67,7 @@ Alle Verwaltungsrouten `requirePermission('monitor:verwalten')`:
   (neuer Token; Klartext nur in dieser Antwort und bei `POST` anlegen, danach nicht mehr abrufbar → UI zeigt den Link
   direkt nach Anlegen/Erneuern zum Kopieren an).
 - **Öffentlich** (ohne `auth`): `GET /monitor/anzeige/:token` → `{ name, plan: { modus } | null, eintraege: [{ id,
-  art, url, dauerS }], abgerufenAm }`. Token-Hash-Lookup wie `vcard`/ICS. `Cache-Control: no-store`.
+art, url, dauerS }], abgerufenAm }`. Token-Hash-Lookup wie `vcard`/ICS. `Cache-Control: no-store`.
 - Playlist-Berechnung als reine Funktion in Shared oder API (`monitorPlaylist.ts`) mit Unit-Tests (Gültigkeit,
   Dedupe, Typ-Expansion, archivierte Typen/Ressourcen, Dauer-Fallback).
 - Registrierung in `app.ts` (`AppDeps`: `monitor: MonitorStore; monitorbilder: Monitorbilder`), `bootstrap.ts`.
