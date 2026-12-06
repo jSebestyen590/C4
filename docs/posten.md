@@ -45,7 +45,7 @@ sich allein nach Start und Ende; die Detailseite nennt den Rechtezeitraum je Bes
   archivieren und besetzen, auch ohne selbst einen Posten zu halten.
 - Welche Rechte ein Posten gewährt, ändern nur Admins (`users:manage`) auf der Detailseite. Zur Wahl
   stehen die Rechte aus `POSTEN_RECHTE` (`packages/shared/src/roles.ts`: `users:manage`, `posten:bearbeiten`,
-  `waren:verwalten`, `inventar:verwalten`, `events:verwalten`, `kalender:einrichten`, `schluessel:verwalten`, `umfragen:verwalten`, `trichter:verwalten`, `protokolle:schreiben`, `privatpartys:verwalten`, `finanzen:lesen`, `finanzen:buchen`, `finanzen:verwalten`, `finanzen:pruefen`, `schulungen:verwalten`); weitere Rechte
+  `waren:verwalten`, `inventar:verwalten`, `events:verwalten`, `kalender:einrichten`, `schluessel:verwalten`, `umfragen:verwalten`, `trichter:verwalten`, `protokolle:schreiben`, `privatpartys:verwalten`, `finanzen:lesen`, `finanzen:buchen`, `finanzen:verwalten`, `finanzen:pruefen`, `schulungen:verwalten`, `feedback:verwalten`); weitere Rechte
   trägt man dort ein.
 - **Nur Posten mit eigenen Rechten:** Wer einen Posten besetzen will (`POST` und `PUT` einer Besetzung) oder einen archivierten
   Posten wieder aktiviert (`archiviert: false`), muss selbst alle Rechte halten, die der Posten gewährt, sonst 403

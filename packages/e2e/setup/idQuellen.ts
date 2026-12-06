@@ -69,6 +69,17 @@ export function idQuellen(): IdQuelle[] {
       feld: 'id',
     },
     {
+      // Offene zuerst, dann abgeschlossene. Die Bearbeiten-Seite zeigt bei fremdem oder abgeschlossenem Feedback
+      // nur einen Hinweis, bleibt also mit jeder ID ladbar.
+      routen: ['/feedback/:id', '/feedback/:id/bearbeiten'],
+      param: 'id',
+      abfragen: [
+        { api: '/api/feedback' },
+        { api: '/api/feedback', query: { status: 'abgeschlossen' } },
+      ],
+      feld: 'id',
+    },
+    {
       routen: ['/privatpartys/:id', '/privatpartys/:id/bearbeiten'],
       param: 'id',
       abfragen: [{ api: '/api/privatpartys', query: { status: 'alle' } }],

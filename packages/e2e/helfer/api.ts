@@ -6,8 +6,8 @@ import { expect, type APIRequestContext, type APIResponse } from '@playwright/te
  * API-Aufrufe mit dem Login-Token aus `.auth/state.json` (vom Setup-Projekt geschrieben), um Vorbedingungen
  * von Flow-Specs anzulegen und aufzuräumen. Pfade mit führendem Slash (`/api/...`), wie in `setup/idQuellen.ts`.
  */
-export function zugangstoken(): string {
-  const state = JSON.parse(readFileSync('.auth/state.json', 'utf8')) as {
+export function zugangstoken(zustandsDatei = '.auth/state.json'): string {
+  const state = JSON.parse(readFileSync(zustandsDatei, 'utf8')) as {
     origins: { localStorage: { name: string; value: string }[] }[];
   };
   for (const origin of state.origins) {
@@ -28,8 +28,9 @@ export interface Api {
   loesche(pfad: string): Promise<APIResponse>;
 }
 
-export function api(request: APIRequestContext): Api {
-  const headers = () => ({ authorization: `Bearer ${zugangstoken()}` });
+/** `zustandsDatei`: Anmeldestatus eines weiteren Testusers (`zustandsDatei()` aus `benutzer.ts`), Standard Testuser2. */
+export function api(request: APIRequestContext, zustandsDatei?: string): Api {
+  const headers = () => ({ authorization: `Bearer ${zugangstoken(zustandsDatei)}` });
   const lesen = async <T>(antwort: APIResponse, was: string): Promise<T> => {
     expect(antwort.ok(), `${was}: ${antwort.status()} ${await antwort.text()}`).toBe(true);
     return (antwort.status() === 204 ? undefined : await antwort.json()) as T;

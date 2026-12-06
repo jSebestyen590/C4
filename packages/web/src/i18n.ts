@@ -102,6 +102,7 @@ export const BENACHRICHTIGUNG_BEREICH_LABELS: Record<string, string> = {
   umfrage: 'Umfragen',
   todo: 'Todos',
   privatpartys: 'Privatpartys',
+  feedback: 'Feedback',
   buch: 'Buch',
   belege: 'Belege',
   finanzen: 'Finanzen',
@@ -211,6 +212,19 @@ export const BENACHRICHTIGUNG_ART_LABELS: Record<string, { titel: string; beschr
       titel: 'Neue Nachricht zu einer Privatparty',
       beschreibung:
         'Wenn zu einer bestehenden Privatparty eine weitere Nachricht eingeht. Nur mit dem Recht „Privatpartys verwalten“.',
+    },
+    'feedback.neu': {
+      titel: 'Neues Feedback',
+      beschreibung: 'Wenn jemand Feedback gibt. Nur mit dem Recht „Feedback verwalten“.',
+    },
+    'feedback.kommentar': {
+      titel: 'Kommentar zu Feedback',
+      beschreibung:
+        'Wenn jemand ein Feedback kommentiert. Du bekommst es für dein eigenes Feedback und mit dem Recht „Feedback verwalten“ für jedes.',
+    },
+    'feedback.status': {
+      titel: 'Feedback abgeschlossen oder wieder geöffnet',
+      beschreibung: 'Wenn jemand anderes dein Feedback abschließt oder wieder öffnet.',
     },
     'belege.eingereicht': {
       titel: 'Neuer eingereichter Beleg',

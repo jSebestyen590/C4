@@ -111,6 +111,13 @@ describe('permissions', () => {
       expect(hasPermission(['admin'], status, 'privatpartys:verwalten')).toBe(true);
     }
   });
+  it('only extra permissions and admins manage Feedback', () => {
+    for (const status of MITGLIED_STATI) {
+      expect(hasPermission([], status, 'feedback:verwalten')).toBe(false);
+      expect(hasPermission([], status, 'feedback:verwalten', ['feedback:verwalten'])).toBe(true);
+      expect(hasPermission(['admin'], status, 'feedback:verwalten')).toBe(true);
+    }
+  });
   it('every status may read the own Buch, count the Kasse and submit Belege', () => {
     for (const status of MITGLIED_STATI) {
       for (const recht of ['buch:lesen', 'kasse:zaehlen', 'belege:einreichen'] as const) {
