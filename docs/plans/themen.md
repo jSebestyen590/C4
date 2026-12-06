@@ -177,7 +177,7 @@ size="min(52rem, 100%)"`), Titel = Thementitel, Tabs „Kommentare“ (`Kommenta
 
 ### Thema einreichen, bearbeiten, kommentieren, schließen, öffnen, löschen
 
-Route: /themen · Breite: Telefon · Spec: ja (ändert Daten)
+Route: /themen · Breite: Telefon · Spec: themen.spec.ts
 Vorbedingung: eingeloggt als Testuser2 (Admin); keine weitere Datenvorbereitung nötig
 
 1. Navigiere zu `/themen` (alternativ Burger-Menü, "Sitzungen" → "Themen"); Tab "Offen" ist aktiv
@@ -215,14 +215,13 @@ Vorbedingung: eingeloggt als Testuser2 (Admin); keine weitere Datenvorbereitung 
 
 ### a: Offene Themen einfügen und Drawer-Kommentar
 
-Route: /themen/neu, /protokolle/neu · Breite: Desktop ≥ 1440 (Gliederungs-Drawer zusätzlich Telefon) · Spec: ja (ändert
-Daten)
-Vorbedingung: Keine anderen offenen Themen. Eine bereits begonnene Sitzung (Event-Typ Sitzung, heute, Beginn in der
-Vergangenheit) ohne Protokoll.
+Route: /themen/neu, /protokolle/neu · Breite: Desktop ≥ 1440 (Gliederungs-Drawer zusätzlich Telefon) · Spec: themen.spec.ts
+Vorbedingung: Eine bereits begonnene Sitzung (Event-Typ Sitzung, heute, Beginn in der Vergangenheit) ohne Protokoll, per API
+angelegt. Andere offene Themen dürfen existieren; die Spec prüft nur die eigenen (Titel mit Suffix).
 
 1. Auf /themen/neu: Feld „Titel“ = „E2E Thema Eins“, Feld „Beschreibung“ = „E2E Beschreibung eins“, Klick Button „Thema
    einreichen“
-2. Auf /themen/neu: Feld „Titel“ = „E2E Thema Zwei“, Klick Button „Thema einreichen“
+2. „E2E Thema Zwei“ wird per API eingereicht (Spec; in der Oberfläche wie Schritt 1)
 3. Auf /protokolle: Klick „Neues Protokoll“, Sitzung wählen (Radio), Klick Button „Protokoll anlegen“
 4. Im Tab „Bearbeiten“: keine Karte „Eingereichtes Thema“ im Dokument. Neben der Gliederung (unter 1440px im Drawer
    „Gliederung“ der Toolbar) Bereich „Offene Themen“ mit „E2E Thema Eins“ und „E2E Thema Zwei“, je mit Button „Einfügen“
@@ -233,7 +232,7 @@ Vergangenheit) ohne Protokoll.
 7. Seite neu laden
 8. In der Karte „E2E Thema Eins“: Klick Button „Kommentare (0)“, im Drawer (Tab „Kommentare“ aktiv) Feld „Kommentar
    schreiben“ = „E2E Drawer-Kommentar“, Klick Button „Kommentieren“; Drawer schließen (Escape)
-9. Cursor in die Notizen von „E2E Thema Eins“, dann auf /themen/neu „E2E Thema Drei“ einreichen, zurück, Seite neu
+9. Cursor in die Notizen von „E2E Thema Eins“, dann „E2E Thema Drei“ einreichen (Spec: per API), Seite neu
    laden, Cursor wieder in die Notizen von „E2E Thema Eins“, Klick „E2E Thema Drei einfügen“; danach Karte „E2E Thema
    Drei“ über „Eingereichtes Thema entfernen“ → Dialog-Button „Entfernen“ wieder löschen
    Erwartet: Nach Schritt 5 steht die Karte „E2E Thema Eins“ am Anfang von „Gegenwärtiges“; nach Schritt 6 die Karte „E2E
@@ -243,11 +242,12 @@ Vergangenheit) ohne Protokoll.
    aktueller Position einfügen“; danach zeigt die Karte „Kommentare (1)“. In Schritt 9 steht „E2E Thema Drei“ hinter
    „E2E Thema Eins“, nicht darin. Handy (375x812): Buttons „Kommentare (n)“ und „Frühere Notizen“ einzeilig in einer
    Zeile; Gliederung über Toolbar-Button „Gliederung“ öffnen, „Offene Themen“ sichtbar, Einfügen schließt den Drawer und
-   scrollt zur neuen Karte; kein horizontaler Scroll.
+   scrollt zur neuen Karte; kein horizontaler Scroll. (Die Spec prüft am Handy nur: kein horizontaler Scroll, Gliederung
+   mit „Offene Themen“; Einzeiligkeit der Buttons und Einfügen/Scrollen am Handy bleiben Sichtprüfung.)
 
 ### b: Abhaken, Abschließen und Verlauf
 
-Route: /protokolle/<id>, /themen/<id> · Breite: Desktop · Spec: ja (ändert Daten)
+Route: /protokolle/<id>, /themen/<id> · Breite: Desktop · Spec: themen.spec.ts
 Vorbedingung: Protokoll-Entwurf aus Ablauf a, Sitzung bereits begonnen (Button „Abschließen“ ist aktiv).
 
 1. Notiz in die Karte „E2E Thema Eins“ = „E2E Notiz“ (in die Zeile unter dem Label „Notizen“ klicken, nicht auf das
@@ -268,7 +268,7 @@ Vorbedingung: Protokoll-Entwurf aus Ablauf a, Sitzung bereits begonnen (Button �
 
 ### c: Ohne Haken: Frühere Notizen im nächsten Protokoll
 
-Route: /protokolle/neu, /protokolle/<id> · Breite: Desktop · Spec: ja (ändert Daten)
+Route: /protokolle/neu, /protokolle/<id> · Breite: Desktop · Spec: themen.spec.ts
 Vorbedingung: Ablauf b gelaufen, eine weitere begonnene Sitzung ohne Protokoll.
 
 1. Neues Protokoll anlegen (Sitzung wählen, Klick Button „Protokoll anlegen“)
