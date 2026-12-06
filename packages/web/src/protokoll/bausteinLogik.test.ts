@@ -8,6 +8,7 @@ import {
 } from '@c4/shared';
 import {
   anzahlSetzen,
+  sitzungsthemaDatenAktualisiert,
   bedarfEntfernen,
   schichtenMitPersonen,
   schichtPersonen,
@@ -21,6 +22,7 @@ import {
   bedarfSetzen,
   dokumentNormalisieren,
   ersterLeererFeld,
+  sitzungsthemaIds,
   todoNurEinePerson,
   todoZustaendigAusWert,
   todoZustaendigSetzen,
@@ -711,5 +713,54 @@ describe('Personen und Datum der Schichten', () => {
     expect(vergangenesDatumSetzen(d, '2026-02-14').bisDatum).toBe('2026-02-14');
     expect(vergangenesBisSetzen(d, '2026-02-10').bisDatum).toBeNull();
     expect(vergangenesBisSetzen(d, '2026-02-12').bisDatum).toBe('2026-02-12');
+  });
+});
+
+describe('sitzungsthemaDatenAktualisiert', () => {
+  const alt = {
+    themaId: '11111111-1111-4111-8111-111111111111',
+    titel: 'Alt',
+    beschreibung: 'Text',
+    eingereichtVon: 'sub-1',
+    erledigt: true,
+  };
+  const thema = (titel: string, beschreibung = 'Text', sub = 'sub-1') => ({
+    titel,
+    beschreibung,
+    erstelltVon: { sub } as never,
+  });
+
+  it('takes title, description and submitter from the Thema and keeps erledigt', () => {
+    expect(sitzungsthemaDatenAktualisiert(alt, thema('Neu', 'Neuer Text', 'sub-2'))).toEqual({
+      ...alt,
+      titel: 'Neu',
+      beschreibung: 'Neuer Text',
+      eingereichtVon: 'sub-2',
+    });
+  });
+
+  it('returns null when nothing changes, the Thema is gone or the data are invalid', () => {
+    expect(sitzungsthemaDatenAktualisiert(alt, thema('Alt'))).toBeNull();
+    expect(sitzungsthemaDatenAktualisiert(alt, null)).toBeNull();
+    expect(sitzungsthemaDatenAktualisiert(alt, undefined)).toBeNull();
+    expect(sitzungsthemaDatenAktualisiert({ titel: 'x' }, thema('Neu'))).toBeNull();
+  });
+});
+
+describe('sitzungsthemaIds', () => {
+  it('finds Eingereichtes Thema blocks at any depth', () => {
+    const st = (id: string, content: unknown[] = []) => ({
+      type: 'bausteinSitzungsthema',
+      attrs: { daten: { themaId: id } },
+      content,
+    });
+    const doc = {
+      type: 'doc',
+      content: [
+        { type: 'abschnitt', content: [st('a'), { type: 'bausteinThema', content: [st('b')] }] },
+      ],
+    };
+    expect([...sitzungsthemaIds(doc)].sort()).toEqual(['a', 'b']);
+    expect(sitzungsthemaIds(null).size).toBe(0);
   });
 });

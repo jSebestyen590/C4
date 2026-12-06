@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { hasPermission, permissionsFor, POSTEN_RECHTE, STATUS_PERMISSIONS } from './roles';
+import {
+  hasPermission,
+  permissionsFor,
+  PERMISSION_LABELS,
+  POSTEN_RECHTE,
+  STATUS_PERMISSIONS,
+} from './roles';
 import { MITGLIED_STATI } from './status';
 
 describe('permissions', () => {
@@ -86,6 +92,15 @@ describe('permissions', () => {
       expect(hasPermission([], status, 'umfragen:verwalten', ['umfragen:verwalten'])).toBe(true);
       expect(hasPermission(['admin'], status, 'umfragen:verwalten')).toBe(true);
     }
+  });
+  it('only extra permissions manage Themen, and a Posten may carry the right', () => {
+    for (const status of MITGLIED_STATI) {
+      expect(hasPermission([], status, 'themen:verwalten')).toBe(false);
+      expect(hasPermission([], status, 'themen:verwalten', ['themen:verwalten'])).toBe(true);
+      expect(hasPermission(['admin'], status, 'themen:verwalten')).toBe(true);
+    }
+    expect(POSTEN_RECHTE).toContain('themen:verwalten');
+    expect(PERMISSION_LABELS['themen:verwalten']).toBe('Themen verwalten');
   });
   it('every status may see Bilder and create folders', () => {
     for (const status of MITGLIED_STATI) {

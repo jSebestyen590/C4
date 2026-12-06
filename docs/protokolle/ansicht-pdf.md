@@ -84,6 +84,11 @@ Lesende und abgeschlossene Protokolle), ohne Überschriften entfällt sie, gedru
   (als Person oder über eine Gruppe deines aktuellen Status), hat der Name bzw. die Gruppe den Textmarker (`pk-dok-erw-ich`), sonst nichts
   Hervorgehobenes. Das PDF zeigt dieselbe Aufzählung (ohne Textmarker). Ableitung `todoZeile` in `dokumentDaten.ts`, Darstellung `TodoPunkt`
   in `ProtokollDokumentAnsicht.tsx` und `todoPunkt` in `pdf/pdfBloecke.tsx`.
+- **Eingereichtes Thema:** Überschrift mit dem Titel (leer: „Thema“, bei gesetztem `erledigt` mit Zusatz „ (abgeschlossen)“) auf Ebene der Events,
+  auch in der Gliederung und den PDF-Lesezeichen, darunter die Beschreibung als Absatz (Zeilenumbrüche bleiben), die Zeile „Eingereicht von
+  <Name>“ (klein, `StatusName`), dann die Notizen. In der Dokumentansicht stehen darunter die Knöpfe „Kommentare (n)“ und „Frühere Notizen“
+  (siehe [Themen-Drawer](#themen-drawer)); **nicht im PDF** und nicht in der offiziellen Kopie (`DokumentEingabe.offiziell`). Der Baustein:
+  [bausteine.md](./bausteine.md#eingereichtes-thema-bausteinsitzungsthema).
 - **Verschachtelt:** Eine Abstimmung, ein Meinungsbild oder eine Wahl in den Notizen eines anderen Bausteins steht dort, eingerückt wie die
   übrigen Notizen, an der Stelle im Text (bei einer Wahl: erst deren Notizen, dann der Block mit der Zeile „Wahl: Posten“).
 - **Auswahl:** auf oberster Ebene mit Überschrift „Abstimmung: Frage“ (nicht in der Gliederung, wie die Abstimmung), in Notizen steht „Abstimmung: Frage“ im Block. Reihenfolge wie bei der Wahl: zuerst die Notizen, zuletzt der blaue Block mit (bei mehreren Plätzen) „Anzahl zu wählen: 2“, „Möglichkeiten: A 5 · B 3 · C 3 · Enthaltung 1“ (Möglichkeit ohne Text: „–“), je Stichwahl „Stichwahl: B 4 · C 2 · Enthaltung 0“, „Ergebnis: A, B“ oder rot „Noch offen: Stichwahl nötig“ und „(x von y Mitgliedern anwesend)“ (rot „nicht beschlussfähig“); davor bei einer Wiederholung die kleine Zeile „Wiederholung der Abstimmung vom …“. Das PDF zeigt dieselben Zeilen.
@@ -105,6 +110,14 @@ Schließen per Klick auf den Hintergrund oder das Kreuz.
   Benutzername) und auf einfachen Text ohne Fettdruck und Statusfarbe (`Person.farblos`, `dokumentPerson`): Kopf, Bausteine,
   @Erwähnungen, Abstimmungslisten, Überschriften, Vorschau, Druck und PDF. Der PDF-Dateiname bekommt `_offiziell`
   (`druckTitel(sitzung, true)`).
+
+### Themen-Drawer
+
+Aus der Karte eines Bausteins „Eingereichtes Thema“ im Editor und aus der Dokumentansicht (`ThemaKnoepfe` in `protokoll/SitzungsthemaBaustein.tsx`)
+öffnet sich `ThemenDrawer` (`protokoll/ThemenDrawer.tsx`): ein `Drawer` von rechts (`min(52rem, 100%)`) mit dem Thementitel und zwei Tabs, geladen über
+`GET /api/themen/:id`. **„Kommentare (n)“** zeigt die `KommentarListe` (auch schreibbar, [ui-bausteine.md](../ui-bausteine.md)), **„Frühere Notizen (n)“**
+den Verlauf ohne das aktuelle Protokoll (`ThemaVerlauf`, `ohneProtokollId`). Der Knopf in der Karte bestimmt den Start-Tab. Drawer und Knöpfe sind nur
+Oberfläche: nicht im PDF, nicht im Druck (`data-druck="aus"`) und nicht in der offiziellen Kopie.
 
 ## Autosave (Oberfläche)
 

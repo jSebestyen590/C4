@@ -118,6 +118,7 @@ export function gliederungTitel(
         ) || BAUSTEIN_TITEL[typ]
       );
     case 'bausteinThema':
+    case 'bausteinSitzungsthema':
       return kurz(String(d.titel ?? '')) || BAUSTEIN_TITEL[typ];
     case 'bausteinVergangenesEvent':
       return (

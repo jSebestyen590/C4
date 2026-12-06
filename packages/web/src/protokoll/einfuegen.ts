@@ -7,15 +7,18 @@ import {
   type BausteinEventDaten,
   darfInNotizen,
   istBausteinInNotizen,
+  istSitzungsthema,
   istThema,
   istVerschachtelbar,
   type BausteinTyp,
   type ProtokollKnoten,
+  type ThemaKurz,
 } from '@c4/shared';
 import {
   bausteinNeu,
   dienstEintragen,
   ersterLeererFeld,
+  sitzungsthemaIds,
   type DienstEingabe,
 } from './bausteinLogik';
 import type { BausteinWahl } from './slashLogik';
@@ -112,7 +115,7 @@ export function einfuegeStelle(
   const ersetzt =
     bild ||
     istBausteinInNotizen(typ) ||
-    (istThema(typ) && $pos.node(container).type.name !== 'abschnitt');
+    ((istThema(typ) || istSitzungsthema(typ)) && $pos.node(container).type.name !== 'abschnitt');
   if (leer.ganz && leer.liste === blockDepth && ersetzt) {
     return { von, bis }; // the list was only this item: the Baustein takes its place
   }
@@ -363,12 +366,14 @@ export function bausteinEinfuegen(
   editor: Editor,
   wahl: BausteinWahl,
   loeschen?: TextBereich,
-): void {
+  /** Insert here instead of at the selection (the remembered cursor position). */
+  position?: number,
+): string {
   const { state, view } = editor;
   const tr = state.tr;
   if (loeschen) tr.delete(loeschen.from, loeschen.to);
 
-  const stelle = einfuegeStelle(tr.doc, tr.selection.from, wahl.typ);
+  const stelle = einfuegeStelle(tr.doc, position ?? tr.selection.from, wahl.typ);
   const json: ProtokollKnoten = bausteinNeu(wahl.typ, wahl.daten);
   const knoten = state.schema.nodeFromJSON(json);
   const eingefuegt = stelleAnwenden(tr, stelle, knoten, state.schema.nodes.paragraph!.create());
@@ -389,6 +394,73 @@ export function bausteinEinfuegen(
     return true;
   });
   fokusSetzen(editor, pos, ersterLeererFeld(wahl.typ, wahl.daten));
+  return id;
+}
+
+/**
+ * Scrolls the Baustein `id` to the middle of the window once its node view exists (retries for a short
+ * while), and once more shortly after: the focus handling of the new block may scroll as well.
+ */
+export function zuBausteinMitteScrollen(id: string, versuch = 0): void {
+  const el = document.querySelector<HTMLElement>(`[data-baustein][data-id="${CSS.escape(id)}"]`);
+  if (!el) {
+    if (versuch < 20) setTimeout(() => zuBausteinMitteScrollen(id, versuch + 1), 30);
+    return;
+  }
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  setTimeout(() => el.isConnected && el.scrollIntoView({ block: 'center' }), 400);
+}
+
+/**
+ * The position to insert a Thema block at: the remembered cursor position (`gemerkt`), or without one (the
+ * editor was never focused) the end of the first section "Gegenwärtiges" (else the first section).
+ * `einfuegeStelle` turns it into the real place (behind the enclosing block, outside another "Eingereichtes
+ * Thema", ...).
+ */
+export function themaEinfuegePosition(doc: PmNode, gemerkt: number | null): number {
+  if (gemerkt !== null && gemerkt >= 0 && gemerkt <= doc.content.size) return gemerkt;
+  let ende = -1;
+  let offset = 0;
+  for (let i = 0; i < doc.childCount; i++) {
+    const kind = doc.child(i);
+    const naechster = offset + kind.nodeSize;
+    if (kind.type.name === 'abschnitt' && (ende === -1 || kind.attrs.art === 'gegenwaertiges')) {
+      ende = naechster - 1; // inside the section, behind its last child
+      if (kind.attrs.art === 'gegenwaertiges') break;
+    }
+    offset = naechster;
+  }
+  return ende === -1 ? Math.max(0, doc.content.size - 1) : ende;
+}
+
+/**
+ * Inserts an "Eingereichtes Thema" block for `thema` like a Thema block at the remembered cursor position
+ * and puts the cursor into its notes. Returns false if the Thema is already in the document.
+ */
+export function sitzungsthemaEinfuegen(
+  editor: Editor,
+  thema: ThemaKurz,
+  gemerkt: number | null,
+): boolean {
+  if (sitzungsthemaIds(editor.getJSON()).has(thema.id)) return false;
+  const position = themaEinfuegePosition(editor.state.doc, gemerkt);
+  const id = bausteinEinfuegen(
+    editor,
+    {
+      typ: 'bausteinSitzungsthema',
+      daten: {
+        themaId: thema.id,
+        titel: thema.titel,
+        beschreibung: thema.beschreibung,
+        eingereichtVon: thema.erstelltVon,
+        erledigt: false,
+      },
+    },
+    undefined,
+    position,
+  );
+  zuBausteinMitteScrollen(id);
+  return true;
 }
 
 /**

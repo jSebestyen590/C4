@@ -15,6 +15,7 @@ import {
   istBausteinInNotizen,
   istMerker,
   istNurInNotizen,
+  istSitzungsthema,
   istThema,
   type BausteinAnwaerterDaten,
   type BausteinAufnahmeDaten,
@@ -26,6 +27,7 @@ import {
   type BausteinMeinungsbildDaten,
   type BausteinWahlDaten,
   type BausteinTyp,
+  type BausteinSitzungsthemaDaten,
   type BausteinThemaDaten,
   type BausteinTodoDaten,
   type BausteinVergangenesEventDaten,
@@ -48,6 +50,7 @@ import {
   VergangenesEventFormular,
   type FormularProps,
 } from './BausteinFormulare';
+import { SitzungsthemaFormular, SitzungsthemaKopfFeld } from './SitzungsthemaBaustein';
 import { BAUSTEIN_SYMBOL, BAUSTEIN_TITEL, bausteinFarbeCss, SlashIcon } from './symbole';
 import { BildKnoten } from './BildKnoten';
 import { fokusSetzen } from './einfuegen';
@@ -62,6 +65,8 @@ const TEXT = 'paragraph | heading | bulletList | orderedList | blockquote | bild
  * never at the top level of a section.
  */
 const FREITEXT = `(${TEXT} | innerbaustein | notizbaustein | thema)+`;
+/** The notes of an "Eingereichtes Thema" take a Thema but no other "Eingereichtes Thema" directly. */
+const FREITEXT_SITZUNGSTHEMA = `(${TEXT} | innerbaustein | notizbaustein | bausteinThema)+`;
 const FREITEXT_NUR_TEXT = `(${TEXT})+`;
 
 /**
@@ -273,7 +278,7 @@ function bausteinKnoten(typ: BausteinTyp, ansicht: (props: ReactNodeViewProps) =
         ? 'block innerbaustein'
         : typ === 'bausteinAnwesenheit' || istMerker(typ)
           ? 'block innerbaustein'
-          : istThema(typ)
+          : istThema(typ) || istSitzungsthema(typ)
             ? 'thema'
             : 'block',
     ...(ohneText
@@ -284,7 +289,9 @@ function bausteinKnoten(typ: BausteinTyp, ansicht: (props: ReactNodeViewProps) =
             ? 'paragraph+'
             : istBausteinInNotizen(typ)
               ? FREITEXT_NUR_TEXT
-              : FREITEXT,
+              : istSitzungsthema(typ)
+                ? FREITEXT_SITZUNGSTHEMA
+                : FREITEXT,
         }),
     isolating: true,
     defining: true,
@@ -347,6 +354,14 @@ export const BausteinTodoKnoten = bausteinKnoten(
   'bausteinTodo',
   karte('bausteinTodo', TodoFormular as ComponentType<FormularProps<BausteinTodoDaten>>),
 );
+export const BausteinSitzungsthemaKnoten = bausteinKnoten(
+  'bausteinSitzungsthema',
+  karte(
+    'bausteinSitzungsthema',
+    SitzungsthemaFormular as ComponentType<FormularProps<BausteinSitzungsthemaDaten>>,
+    SitzungsthemaKopfFeld as ComponentType<FormularProps<BausteinSitzungsthemaDaten>>,
+  ),
+);
 export const BausteinVergangenesEventKnoten = bausteinKnoten(
   'bausteinVergangenesEvent',
   karte(
@@ -406,6 +421,7 @@ export const BAUSTEIN_KNOTEN = [
   BausteinMerkerKnoten,
   BausteinEventKnoten,
   BausteinThemaKnoten,
+  BausteinSitzungsthemaKnoten,
   BausteinVergangenesEventKnoten,
   BausteinAnwaerterKnoten,
   BausteinBeschlussKnoten,

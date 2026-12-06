@@ -15,6 +15,7 @@ import { privatpartysRouten } from './privatpartysRouten';
 import { protokolleRouten } from './protokolleRouten';
 import { schluesselRouten } from './schluesselRouten';
 import { schulungenRouten } from './schulungenRouten';
+import { themenRouten } from './themenRouten';
 import { trichterRouten } from './trichterRouten';
 import { umfragenRouten } from './umfragenRouten';
 
@@ -42,6 +43,7 @@ export function appRouten(config: AppConfig) {
       {lagerRouten()}
       {inventarRouten()}
       {kalenderRouten()}
+      {themenRouten()}
       <Route path="*" element={<Navigate to="/" replace />} />
     </>
   );

@@ -2,6 +2,7 @@ import {
   BAUSTEIN_TODO_MAX_ZUSTAENDIG,
   ERWAEHNUNG_GRUPPEN,
   bausteinErzeugen,
+  bausteinSitzungsthemaDatenSchema,
   beschlussErgebnisVorschlag,
   AUSWAHL_MAX_OPTIONEN,
   auswahlErgebnis,
@@ -16,6 +17,7 @@ import {
   type BausteinAuswahlDaten,
   type BausteinBeschlussDaten,
   type BausteinMeinungsbildDaten,
+  type BausteinSitzungsthemaDaten,
   type BausteinWahlDaten,
   type BausteinEventDaten,
   type BausteinTodoDaten,
@@ -29,6 +31,7 @@ import {
   type ProtokollKalenderEvent,
   type ProtokollDokument,
   type ProtokollKnoten,
+  type ThemaListeDto,
   type TodoZustaendig,
   type VorlageDto,
   type BausteinSchicht,
@@ -749,6 +752,7 @@ export function ersterLeererFeld(typ: BausteinTyp, daten: unknown): FokusZiel {
             ? 'datum'
             : 'text';
     case 'bausteinMerker':
+    case 'bausteinSitzungsthema':
       return 'text';
     case 'bausteinThema':
     case 'bausteinTodo':
@@ -904,3 +908,47 @@ export const kalenderEventFuerBaustein = (
   verantwortlichSub: e.verantwortlich?.sub ?? null,
   schichten: e.schichten,
 });
+
+/**
+ * The data of an "Eingereichtes Thema" block with the snapshot (title, description, submitter) taken
+ * from the current Thema; null when nothing changes (also for a deleted Thema or invalid data: the old
+ * snapshot stays). `erledigt` is never touched.
+ */
+export function sitzungsthemaDatenAktualisiert(
+  daten: unknown,
+  thema: Pick<ThemaListeDto, 'titel' | 'beschreibung' | 'erstelltVon'> | null | undefined,
+): BausteinSitzungsthemaDaten | null {
+  const alt = bausteinSitzungsthemaDatenSchema.safeParse(daten);
+  if (!alt.success || !thema) return null;
+  const neu = {
+    ...alt.data,
+    titel: thema.titel,
+    beschreibung: thema.beschreibung,
+    eingereichtVon: thema.erstelltVon.sub,
+  };
+  const gleich =
+    neu.titel === alt.data.titel &&
+    neu.beschreibung === alt.data.beschreibung &&
+    neu.eingereichtVon === alt.data.eingereichtVon;
+  return gleich ? null : neu;
+}
+
+/** The ids of all Themen that have an "Eingereichtes Thema" block in the document (at any depth). */
+export function sitzungsthemaIds(dokument: unknown): Set<string> {
+  const ids = new Set<string>();
+  const besuchen = (k: unknown) => {
+    if (!k || typeof k !== 'object') return;
+    const knoten = k as {
+      type?: string;
+      attrs?: { daten?: { themaId?: unknown } };
+      content?: unknown;
+    };
+    if (knoten.type === 'bausteinSitzungsthema') {
+      const id = knoten.attrs?.daten?.themaId;
+      if (typeof id === 'string') ids.add(id);
+    }
+    if (Array.isArray(knoten.content)) knoten.content.forEach(besuchen);
+  };
+  besuchen(dokument);
+  return ids;
+}

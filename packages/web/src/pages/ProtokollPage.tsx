@@ -58,6 +58,7 @@ import { KonfliktHinweis } from '../protokoll/KonfliktHinweis';
 import { SperreFreiHinweis, SperreHinweis } from '../protokoll/SperreHinweis';
 import { useKategorieNamen } from '../protokoll/useKategorieNamen';
 import { ProtokollEditor } from '../protokoll/ProtokollEditor';
+import { useThemenAlle } from '../themen/themenDaten';
 import { useProtokollBilder } from '../protokoll/bilderDaten';
 import { useProtokollPdfSpeichern } from '../protokoll/usePdfSpeichern';
 import {
@@ -238,6 +239,7 @@ function ProtokollAnsicht({
   // The document view and the preview drawer of the editor show the same live data.
   const dokumentEingabe = useMemo(
     () => ({
+      protokollId: dto.id,
       inhalt,
       kopf,
       ...mitLiveKopf(dto, kopf),
@@ -253,6 +255,8 @@ function ProtokollAnsicht({
     [inhalt, kopf, dto, mitgliederListe, ich, bilder.urls, bilder.erneuern, kategorien, offiziell],
   );
   const [vorschauOffen, vorschau] = useDisclosure(false);
+  // Themen: the editor refreshes the snapshots of its blocks from all Themen.
+  const themenAlle = useThemenAlle();
   const merker = useMemo(() => merkerListe(inhalt), [inhalt]);
   const [ansicht, setAnsicht] = useState<Ansicht>('bearbeiten');
   // The preview jumps once to the place of the cursor (no coupled scrolling).
@@ -620,6 +624,8 @@ function ProtokollAnsicht({
             onChange={kopfAendern}
           />
           <ProtokollEditor
+            protokollId={dto.id}
+            themen={themenAlle}
             inhalt={dto.inhalt}
             editierbar={editierbar}
             onChange={inhaltAendern}
