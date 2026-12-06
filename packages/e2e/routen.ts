@@ -15,6 +15,11 @@ export interface Route {
 
 const pfade: string[] = [
   '/',
+  '/anleitungen',
+  '/anleitungen/:id',
+  '/anleitungen/:id/bearbeiten',
+  '/anleitungen/:id/lesen',
+  '/anleitungen/neu',
   '/belege',
   '/belege/:id',
   '/belege/einreichen',

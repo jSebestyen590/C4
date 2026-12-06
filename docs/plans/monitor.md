@@ -63,7 +63,7 @@ alles in der App: Ressourcen (Bild, QR-Code), Ressourcentypen, Pläne (Ablauf au
 - **Recht** `monitor:verwalten` („Monitor verwalten“), Admin automatisch, an Posten vergebbar (`POSTEN_RECHTE`).
 - **Bilder**: S3-Bucket `profilbilder`, neuer Prefix `monitorbilder/`, presigned PUT/GET wie Feedback-Bilder. Zuschnitt
   im Browser (Muster `ProfilbildZuschnitt.tsx`, mit festem Seitenverhältnis), dann Verkleinerung auf max. 3840 px Kante
-  (Muster `protokoll/bildLogik.ts`), JPEG; Limit 10 MB.
+  (Muster `bildLogik.ts`), JPEG; Limit 10 MB.
 - **Ausspielen**: Server berechnet die Playlist (Einträge expandiert, nur gültige, nicht archivierte Ressourcen,
   Duplikate entfernt, erste Position gewinnt), liefert je Eintrag `art`, ggf. presigned GET-URL (1 h) und `qrInhalt`.
   Modus `reihenfolge` oder `zufall` (Client mischt jede Runde neu). Dauer je Eintrag optional, sonst Standarddauer des

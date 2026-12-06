@@ -146,7 +146,7 @@ Berechnet wird das in `effektiveRechte(sub)` (`packages/api/src/routes/kontext.t
   `STATUS_PERMISSIONS`, `ROLE_PERMISSIONS`, `POSTEN_RECHTE`). Aktuell bekommen alle Status dieselben Lese- und Buchungsrechte; sobald Features
   unterschiedliche Rechte brauchen, trägt man sie in `STATUS_PERMISSIONS` ein. Die Verwaltungsrechte haben nur Admins und Posten; sie sind bei den
   Features beschrieben: [waren.md](./waren.md), [inventar.md](./inventar.md), [kalender.md](./kalender.md), [schluessel.md](./schluessel.md),
-  [umfragen.md](./umfragen.md), [trichter.md](./trichter.md), [protokolle.md](./protokolle.md), [privatpartys.md](./privatpartys.md), [feedback.md](./feedback.md).
+  [umfragen.md](./umfragen.md), [trichter.md](./trichter.md), [protokolle.md](./protokolle.md), [privatpartys.md](./privatpartys.md), [feedback.md](./feedback.md), [anleitungen.md](./anleitungen.md#rechte) (`anleitungen:lesen` für alle Status, `anleitungen:schreiben` für Anwärter:innen, Mitglieder und EMs, nicht für Externe; auch über Posten vergebbar).
 - Zusätzliche Rechte kommen über Posten: Wer einen Posten aktuell innehat, erhält dessen Rechte
   (siehe [posten.md](./posten.md)).
 - **Überlassungen** sind die vierte Quelle: Einzelne Rechte, die ein Mitglied von einem Posten oder direkt von `rechte:vergeben`
