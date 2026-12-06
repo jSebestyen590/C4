@@ -79,7 +79,9 @@ export function MonitorBildFeld({
     if (!wert) return;
     setFehler(null);
     try {
-      const blob = wert.blob ?? (await (await fetch(wert.url)).blob());
+      // `no-store`: the <img> already loaded this URL without CORS, and S3 only sends the CORS headers when the
+      // request has an Origin; reusing that cached response would fail the CORS check.
+      const blob = wert.blob ?? (await (await fetch(wert.url, { cache: 'no-store' })).blob());
       setZuschneiden(new File([blob], 'bild.jpg', { type: blob.type || 'image/jpeg' }));
     } catch {
       setFehler('Das aktuelle Bild konnte nicht geladen werden. Wähle das Bild neu aus.');

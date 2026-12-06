@@ -187,6 +187,46 @@ Seitenverhältnis oder `MonitorAbspieler` allgemein nutzbar werden; `docs/e2e.md
 Hinweis: Migrationen und die neue API-Gateway-Route wirken erst nach Deploy auf dev (lokal gegen dev-DB nie
 `pnpm db:migrate`); der öffentliche Endpunkt lässt sich lokal direkt testen.
 
+## Stand der Umsetzung
+
+Branch `claude/monitor`, PR https://github.com/jSebestyen590/C4/pull/136 (Auto-fix an), auf dev deployt. Doku: `docs/monitor.md`.
+
+Wichtige Dateien:
+
+- Shared: `packages/shared/src/monitor.ts` (Schemas, `qrLayout`, Seitenverhältnis, Linktext, QR-Stile), Recht in `roles.ts`.
+- API: `packages/api/src/monitor.ts` (Store), `monitor.fake.ts`, `monitorBilder.ts`, `monitorPlaylist.ts`, `routes/monitor.ts`;
+  Migrationen `0310`–`0319`; Infra-Route `GET /api/monitor/anzeige/{token}` und IAM-Prefix in `infra/modules/app/main.tf`.
+- Web `packages/web/src/monitor/`: Kiosk `MonitorAnzeigeSeite.tsx` (Route in `main.tsx`, außerhalb von `App`),
+  `MonitorAbspieler`/`MonitorFolie`/`MonitorQrCode`/`MonitorVorschau`, `abspielLogik.ts`, `bildSpeicher.ts`;
+  Verwaltung `MonitorPage.tsx` (Tabs), `RessourcenTab`, `MonitorRessourcePage` (+ `RessourceQrFelder`, `QrStilAuswahl`,
+  `QrSeitenbildFormat`, `MonitorBildFeld`, `ressourcenLogik.ts`), `PlaeneTab`/`MonitorPlanPage`, `MonitoreTab`/
+  `MonitorFormular`/`MonitorLinkDialog`, `TypenTab`; `routes/monitorRouten.tsx`. Allgemeiner Zuschnitt
+  `packages/web/src/BildZuschnitt.tsx` (`ProfilbildZuschnitt` ist ein Wrapper).
+
+Abweichungen vom Plan:
+
+- Aurora DSQL: keine Fremdschlüssel/CASCADE und kein jsonb. Der Store entfernt Plan-Einträge einer gelöschten Ressource
+  und setzt `plan_id` der Monitore beim Löschen eines Plans auf null; `qr_stil` ist JSON-Text, `qr_bild_format`
+  `double precision`; Namen eindeutig per Index + case-insensitiver Prüfung im Store.
+- Keine Rechte-Migration (Admin über `ROLE_PERMISSIONS`). Datumsfelder als `YYYY-MM-DD`, Berlin-Tagesgrenzen.
+- Archivierter Typ blendet auch einzeln eingetragene Ressourcen dieses Typs aus.
+- Eckquadrate bieten `square`, `dot`, `extra-rounded` (Label „Quadrat“, „Kreis“, „Abgerundet“); C4-Logo im Code ist
+  `logo-rechnung.png`.
+- Monitor-Bearbeiten-Modal über `?monitor=<id>` (KlickKarte). Zuschnitt-Ziel ist ein Feld im Formular, kein Teil des
+  Dialogs. „Neu zuschneiden“ setzt auf dem bereits zugeschnittenen Bild auf (Original wird nicht aufbewahrt).
+- Kiosk lädt die Playlist alle 5 min und beim letzten Element einer Runde (min. 15 s Abstand), bei Fehler/leer alle 60 s.
+
+Geprüft: Unit-Tests, Typecheck, Lint, Build, `terraform validate`; `pnpm e2e` gegen dev grün; Browser-Checks aller
+Prüfabläufe auf dev (Phone + Desktop, Kiosk 16:9 und 9:16).
+
+Offen / bekannt:
+
+- Fix „Hinweis Neuzuschnitt bleibt nach Übernehmen stehen“ (8d99978) und Handy-Layout des Statusfilters sind deployt, aber
+  noch einmal im Browser zu bestätigen.
+- Raspberry-Pi-Setup nur dokumentiert, nicht auf echtem Pi getestet.
+- Flow-Specs (`Spec: ja`) werden in der letzten Feedback-Runde geschrieben.
+- Testdaten auf dev: Monitore „E2E Monitor 16:9“/„E2E Monitor hoch“, Plan „E2E Plan“, Ressourcen „E2E …“, Typ „E2E Testtyp 2“.
+
 ## Prüfabläufe
 
 ### Monitor anlegen + Typen verwalten
