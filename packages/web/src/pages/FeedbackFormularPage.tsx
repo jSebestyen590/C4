@@ -32,7 +32,7 @@ import {
   feedbackLink,
   useFeedback,
 } from '../feedbackDaten';
-import { BILD_FEHLER, istBilddatei } from '../protokoll/bildLogik';
+import { BILD_FEHLER, istBilddatei } from '../bildLogik';
 import { fehlerText, pruefen } from '../warenApi';
 import { ZurueckLink } from '../ZurueckLink';
 

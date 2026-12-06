@@ -3,7 +3,7 @@ import { IconPhoto } from '@tabler/icons-react';
 import { useEffect, useRef, useState } from 'react';
 import { BildZuschnitt } from '../BildZuschnitt';
 import type { Ausschnitt } from '../profilbild';
-import { BILD_FEHLER, istBilddatei } from '../protokoll/bildLogik';
+import { BILD_FEHLER, istBilddatei } from '../bildLogik';
 import { bildZuschneiden } from './bildVerarbeitung';
 
 /**

@@ -1,6 +1,6 @@
 import { MONITOR_BILD_MAX_BYTES } from '@c4/shared';
 import { unwrap, type useApi } from '../api';
-import { bildPut, zielGroesse } from '../protokoll/bildLogik';
+import { bildPut, zielGroesse } from '../bildLogik';
 import type { Ausschnitt } from '../profilbild';
 
 // Browser helpers of the Monitor images: cut, scale down to a JPEG, upload.

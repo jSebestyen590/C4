@@ -22,6 +22,7 @@ import { notifications } from '@mantine/notifications';
 import {
   IconBeer,
   IconBook,
+  IconListDetails,
   IconReceipt,
   IconBell,
   IconChevronDown,
@@ -347,6 +348,12 @@ export function AppLayout({ children }: Readonly<{ children: ReactNode }>) {
       label: 'Bilder',
       icon: <IconPhoto size={20} />,
       show: can('bilder:lesen'),
+    },
+    {
+      to: '/anleitungen',
+      label: 'Anleitungen',
+      icon: <IconListDetails size={20} />,
+      show: can('anleitungen:lesen'),
     },
     {
       label: 'Sitzungen',
