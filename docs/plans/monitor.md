@@ -223,7 +223,7 @@ Offen / bekannt:
 
 - „Neu zuschneiden“ lädt das gespeicherte Bild mit `cache: 'no-store'` (sonst CORS-Fehler durch die gecachte
   `<img>`-Antwort ohne CORS-Header); auf dev bestätigt, ebenso Hinweis weg nach „Übernehmen“ und Handy-Filter.
-- Feedback-Runde 1: Token im Klartext (Migrationen 0320–0323 legen `monitore` neu an), Link dauerhaft sichtbar mit Kopier-Knopf; dev-Monitore danach neu anlegen.
+- Feedback-Runde 1: Token im Klartext (Migrationen 0320–0323 legen `monitore` neu an), Link dauerhaft sichtbar mit Kopier-Knopf; auf dev deployt und geprüft (Handy + Desktop); „E2E Monitor 16:9“ (Plan „E2E Plan“) und „E2E Monitor hoch“ (9:16) neu angelegt. Kopieren in die Zwischenablage nur mit Stub geprüft (Browser-Pane ohne Clipboard-Berechtigung). Prüfablauf „Monitor anlegen und Link verwalten“.
 - Raspberry-Pi-Setup nur dokumentiert, nicht auf echtem Pi getestet.
 - Flow-Specs (`Spec: ja`) werden in der letzten Feedback-Runde geschrieben.
 - Testdaten auf dev (nach der Migration 0320 gelöscht, E2E-Monitore müssen neu angelegt werden): Monitore „E2E Monitor 16:9“/„E2E Monitor hoch“, Plan „E2E Plan“, Ressourcen „E2E …“, Typ „E2E Testtyp 2“.
@@ -257,6 +257,32 @@ Vorbedingung: Login als Testuser2 (Admin); Seed-Typen Eventwerbung, Externe Werb
 - Monitore-Liste zeigt "E2E Monitor 16:9" mit "16:9", "Plan: kein Plan", "Zuletzt online: noch nie"; "E2E Monitor hoch" mit "9:16".
 - Beim Öffnen der Karte (Schritt 12) ist die URL `?tab=monitore&monitor=<id>`, Titel "Monitor bearbeiten", Felder vorbelegt (Name, "9:16", "Kein Plan").
 - Nach Schritt 13 zeigt das Feld einen neuen Link (anders als zuvor), das Modal bleibt offen. Die Liste hat je Monitor einen Knopf "Link kopieren", der die Karte nicht öffnet.
+
+### Monitor anlegen und Link verwalten
+
+Route: /monitor?tab=monitore · Breite: Telefon · Spec: ja (ändert Daten; die Clipboard-Berechtigung muss in Playwright per `context.grantPermissions(['clipboard-read','clipboard-write'])` gesetzt werden)
+Vorbedingung: Es gibt einen Plan "E2E Plan".
+
+1. Klick Tab "Monitore" (falls nicht aktiv)
+2. Klick Button "Monitor anlegen"
+3. Feld "Name" = "E2E Monitor 16:9"
+4. Auswahl "Seitenverhältnis" = "16:9" (Standardwert)
+5. Auswahl "Plan" = "E2E Plan"
+6. Klick Button "Speichern"
+   Erwartet: Dialog "Monitor bearbeiten" bleibt offen, URL enthält `monitor=<id>`. Feld "Link für den Monitor" enthält `…/app/monitor/anzeige/<token>`. Button "Link kopieren" ist im Feld sichtbar. Der Text "Nur jetzt sichtbar" fehlt.
+7. Klick Button "Link kopieren"
+   Erwartet: Icon wird zum Haken (Clipboard-Berechtigung nötig); Zwischenablage enthält den Link.
+8. Merke den Link aus dem Feld "Link für den Monitor". Klick Button "Abbrechen"
+9. Klick auf Karte "E2E Monitor 16:9"
+   Erwartet: Feld "Link für den Monitor" zeigt denselben Link.
+10. Klick Button "Link erneuern", dann im Dialog "Link erneuern?" Klick Button "Link erneuern"
+    Erwartet: Meldung "Neuer Link erstellt. Der alte Link ist ungültig."; Feld zeigt einen anderen Link. Alter Link (`/monitor/anzeige/<token>` im neuen Tab) zeigt "Link ungültig". Neuer Link zeigt nicht "Link ungültig".
+11. Klick Button "Abbrechen". In der Liste Klick Button "Link kopieren" auf der Karte "E2E Monitor 16:9"
+    Erwartet: Icon wird zum Haken, es öffnet sich kein Dialog und die URL bleibt `?tab=monitore`.
+12. Klick Button "Monitor anlegen", Feld "Name" = "E2E Monitor hoch", Auswahl "Seitenverhältnis" = "9:16", Klick Button "Speichern"
+    Erwartet: Dialog zeigt "Link für den Monitor"; Liste enthält nach "Abbrechen" beide Monitore.
+
+Desktop-Ergänzung (Breite: Desktop): Die Tabelle hat die Spalte "Link". Klick Button "Link kopieren" in der Zeile öffnet keinen Dialog. Klick auf die Zeile öffnet den Dialog mit Link.
 
 ### Bild-Ressource anlegen (zugeschnitten, mit Ablauf)
 
