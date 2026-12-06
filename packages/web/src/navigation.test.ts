@@ -35,6 +35,33 @@ describe('navSichtbar', () => {
   });
 });
 
+describe('navSichtbar with a page of its own', () => {
+  const lager = (seite: boolean, kind: boolean): NavDefinition<string> => ({
+    to: '/lager',
+    label: 'Lager',
+    icon: 'l',
+    show: seite,
+    kinder: [{ to: '/inventar', label: 'Inventar', icon: 'i', show: kind }],
+  });
+
+  it('links to its own page and keeps the children', () => {
+    const [g] = navSichtbar([lager(true, true)]);
+    expect(g?.to).toBe('/lager');
+    expect(g?.kinder?.map((k) => k.label)).toEqual(['Inventar']);
+  });
+
+  it('is a plain link without visible children', () => {
+    expect(navSichtbar([lager(true, false)])).toEqual([
+      { to: '/lager', label: 'Lager', icon: 'l' },
+    ]);
+  });
+
+  it('links to the first child when its own page is hidden, and disappears with nothing visible', () => {
+    expect(navSichtbar([lager(false, true)])[0]?.to).toBe('/inventar');
+    expect(navSichtbar([lager(false, false)])).toEqual([]);
+  });
+});
+
 describe('kindAktiv', () => {
   const [g] = navSichtbar([gruppe(true, true)]);
   it('is true below either child', () => {

@@ -5,7 +5,7 @@ Events mit Schichten und Diensten **oder** mit Teilnahme (je nach Kategorie, sie
 
 ## Überblick
 
-Events mit Schichten und Diensten oder mit Teilnahme, je nach Event-Art der Kategorie. Rechte: `kalender:lesen` (ansehen, eintragen), `events:verwalten` (Events anlegen, ändern, absagen), `kalender:einrichten` (Dienstformen, Kategorien, Vorlagen, Externe). Code in `packages/api/src/kalender.ts` und `packages/shared/src/kalender.ts`; dazu Terminserien, Geburtstage, ICS-Abo, Erinnerungen und Push.
+Events mit Schichten und Diensten oder mit Teilnahme, je nach Event-Art der Kategorie. Rechte: `kalender:lesen` (ansehen, eintragen), `events:verwalten` (Events anlegen, ändern, absagen), `kalender:einrichten` (Dienstformen, Kategorien, Vorlagen, Externe). Code in `packages/api/src/kalender.ts` und `packages/shared/src/kalender.ts`; dazu Terminserien, Geburtstage, ICS-Abo, Erinnerungen und Push. Die App hat keine eigene Startseite: `/` (und jede unbekannte Route) leitet auf `/kalender` weiter, das C4-Logo im Header verlinkt ebenfalls dorthin.
 
 Abschnitte: Datenmodell, Regeln, Terminserien, Event-Art (Dienste oder Teilnahme), Teilnahme, Absage (nicht verfügbar), Bilder-Ordner, Verantwortliche:r, Kasse am Event, Schulungs-Termine, Seiten, API: Events und Dienste, Geburtstage, Mein Kalender (ICS-Abo), Globale Erinnerungen (Dienste fehlen), Push-Benachrichtigungen
 
