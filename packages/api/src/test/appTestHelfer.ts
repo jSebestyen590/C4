@@ -70,6 +70,7 @@ import { createFakeSchulungenStore } from '../schulungen.fake';
 import type { EventDaten } from '../schulungen';
 import { createFakeProtokolleStore } from '../protokolle.fake';
 import { createFakeSchluesselAnfragenStore } from '../schluesselAnfragen.fake';
+import { createFakeThemenStore } from '../themen.fake';
 import { createFakeTodosStore } from '../todos.fake';
 import { createFakeFeedbackStore } from '../feedback.fake';
 import { createFakeTrichterStore } from '../trichter.fake';
@@ -903,6 +904,7 @@ export function makeApp(pingDb = async () => {}, appUrl?: string) {
   const buch = buchFake.store;
   const { store: protokolle, liste: protokollListe } = createFakeProtokolleStore();
   const { store: todos, liste: todosListe } = createFakeTodosStore();
+  const { store: themen, liste: themenListe } = createFakeThemenStore();
   const {
     store: feedback,
     liste: feedbackListe,
@@ -1063,6 +1065,7 @@ export function makeApp(pingDb = async () => {}, appUrl?: string) {
     kalender,
     schluessel,
     schluesselAnfragen,
+    themen,
     todos,
     feedback,
     feedbackbilder,
@@ -1119,6 +1122,8 @@ export function makeApp(pingDb = async () => {}, appUrl?: string) {
     anfragenFake,
     todos,
     todosListe,
+    themen,
+    themenListe,
     feedback,
     feedbackListe,
     feedbackEintraege,
@@ -1129,6 +1134,7 @@ export function makeApp(pingDb = async () => {}, appUrl?: string) {
     lagerAbgleichFake,
     finanzenFake,
     buchFake,
+    protokolle,
     protokollListe,
     privatpartys,
     privatpartyPersonen,

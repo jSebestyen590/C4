@@ -125,7 +125,7 @@ Der Kopf ist ein Formular über dem Dokument, nicht Teil des Editors (`kopf` als
 ## Vorbelegung eines neuen Protokolls
 
 `protokollVorschlag` (Shared, getestet) baut das Dokument aus dem **Kalender** und dem Protokoll der letzten **früheren** Sitzung;
-Kopf und Gegenwärtiges starten leer, Sonstiges wird nie übernommen. Die API (`protokollVorschlagFuer`) lädt dafür die Events ab
+Der Kopf startet leer, Sonstiges bleibt leer. Die API (`protokollVorschlagFuer`) lädt dafür die Events ab
 dem Tag der letzten Sitzung (ohne Vorgänger ab 92 Tage vor der neuen Sitzung) bis drei Jahre nach der neuen Sitzung, dazu die
 Events, auf die das alte Protokoll zeigt.
 
@@ -146,6 +146,7 @@ Events, auf die das alte Protokoll zeigt.
   Stichwahlen und Notizen leer, neue Id, `wiederholung` zeigt auf Datum und Titel der alten Sitzung. Nur das neue Ergebnis zählt. Ist die
   Wiederholung wieder nicht beschlussfähig, kommt sie in der nächsten Sitzung erneut. Die API ermittelt die Ids aus Teilnahme, EMs und
   Art des alten Protokolls (live im Entwurf, Schnappschuss wenn abgeschlossen) und gibt sie als `wiederholen` mit.
+- **Themen:** Neue Protokolle bekommen keine Themen-Bausteine; offene [Themen](./themen.md#zusammenspiel-mit-protokollen) fügt man im Editor über „Offene Themen“ unter der Gliederung ein.
 - **Der Kalender gewinnt:** Name, Datum, Uhrzeiten, Kategorie, Verantwortliche:r und Dienste (`schichtenAusEvent`, Umkehrung der
   Vorlage-Umrechnung `ausVorlage`) kommen aus dem Kalender, die Notizen aus dem alten Protokoll. Alle Bausteine bekommen neue Ids.
 

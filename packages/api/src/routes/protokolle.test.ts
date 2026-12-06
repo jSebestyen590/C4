@@ -1472,6 +1472,76 @@ describe('protokolle', () => {
       return { ...t, id, bausteinId, schliessen };
     }
 
+    it('closes the Thema of a ticked block and is idempotent', async () => {
+      const t = await setup();
+      const themaId = await t.themen.anlegen({
+        titel: 'Kasse',
+        beschreibung: '',
+        erstelltVon: 'm2',
+      });
+      const gone = '99999999-9999-4999-8999-999999999999';
+      const baustein = (id: string, erledigt: boolean) =>
+        bausteinErzeugen('bausteinSitzungsthema', {
+          themaId: id,
+          titel: 'Kasse',
+          beschreibung: '',
+          eingereichtVon: 'm2',
+          erledigt,
+        });
+      const ticked = baustein(themaId, true);
+      const weg = baustein(gone, true);
+      const doc = protokollLeer();
+      doc.content[1]!.content = [
+        ticked,
+        weg,
+        baustein('88888888-8888-4888-8888-888888888888', false),
+      ];
+      const id = (await (await t.anlegen('admin-token', { eventId: 's1', inhalt: doc })).json())
+        .id as string;
+      const tickedId = (ticked.attrs as { id: string }).id;
+      const wegId = (weg.attrs as { id: string }).id;
+      const { aktionen } = (await (
+        await t.app.request(`/api/protokolle/${id}/aktionen`, json('vorstand-token', 'GET'))
+      ).json()) as ProtokollAktionenAntwort;
+      expect(aktionen).toMatchObject([
+        {
+          id: `${tickedId}:thema.schliessen`,
+          text: 'Thema schließen: „Kasse“',
+          ausfuehrbar: true,
+        },
+        {
+          id: `${wegId}:thema.schliessen`,
+          ausfuehrbar: false,
+          grund: 'Das Thema gibt es nicht mehr.',
+        },
+      ]);
+      const res = await t.app.request(
+        `/api/protokolle/${id}/status`,
+        json('vorstand-token', 'PUT', {
+          status: 'abgeschlossen',
+          aktionen: [`${tickedId}:thema.schliessen`],
+        }),
+      );
+      expect(res.status).toBe(200);
+      expect(((await res.json()) as ProtokollStatusAntwort).aktionen).toMatchObject([
+        { art: 'thema.schliessen', status: 'erledigt' },
+      ]);
+      expect(t.themenListe.get(themaId)).toMatchObject({
+        status: 'geschlossen',
+        geschlossenVon: 'v',
+        geschlossenDurch: id,
+      });
+      // Running again: the Thema is closed already.
+      const nochmal = await t.app.request(
+        `/api/protokolle/${id}/aktionen`,
+        json('vorstand-token', 'GET'),
+      );
+      expect(((await nochmal.json()) as ProtokollAktionenAntwort).aktionen[0]).toMatchObject({
+        erledigt: true,
+        ausfuehrbar: false,
+      });
+    });
+
     it('creates the Todo for the resolved people and writes the id back', async () => {
       const t = await todoSetup({
         modus: 'gemeinsam',

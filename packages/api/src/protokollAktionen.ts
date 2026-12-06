@@ -1,12 +1,15 @@
 import {
+  AKTION_BEREITS_ERLEDIGT,
   dienstVorhanden,
   protokollAktionen,
   protokollEventIds,
+  protokollThemaIds,
   protokollNeueEventDaten,
   serieEventErsetzen,
   datumBerlin,
   type AktionEventKontext,
   type AktionSerienEventKontext,
+  type AktionThemaKontext,
   type AktionTodoKontext,
   type DienstPlan,
   type ProtokollAktion,
@@ -26,6 +29,7 @@ import {
 } from './kalender';
 import { istDeaktiviert, type MitgliederStore } from './mitglieder';
 import { AblosungUngueltig, BesetzungUeberschneidung, type PostenStore } from './posten';
+import type { ThemenStore } from './themen';
 import type { TodosStore } from './todos';
 
 // Runs the Aktionen of a protocol (see docs/protokolle.md, `protokollAktionen` in shared). The
@@ -48,6 +52,7 @@ export interface AktionenDeps {
   userAdmin: Pick<UserAdmin, 'createUser'>;
   posten: Pick<PostenStore, 'holen' | 'besetzungAnlegen'>;
   todos: Pick<TodosStore, 'byIds' | 'anlegen' | 'aendern' | 'zustaendigeSetzen'>;
+  themen: Pick<ThemenStore, 'byIds' | 'schliessen'>;
   /** Called after an event was changed (notifications); failures must not matter. */
   eventGeaendert?: (eventId: string, aenderung: EventAenderung, akteur: string) => Promise<void>;
 }
@@ -91,6 +96,11 @@ function postenIdsVon(dokument: ProtokollDokument): string[] {
   };
   gehe(dokument);
   return [...ids];
+}
+
+/** Ids of the Themen the "Eingereichtes Thema" blocks of the document point to. */
+function themaIdsVon(dokument: ProtokollDokument): string[] {
+  return [...new Set(protokollThemaIds(dokument))];
 }
 
 /** Ids of the Todos the Todo blocks of the document point to. */
@@ -165,17 +175,17 @@ export function createProtokollAktionen(deps: AktionenDeps) {
     protokollId?: string,
   ): Promise<ProtokollAktionenKontext> {
     const postenIds = postenIdsVon(dokument);
-    const [events, kategorien, vorlagen, personen, posten, todos, serienEvents] = await Promise.all(
-      [
+    const [events, kategorien, vorlagen, personen, posten, todos, themen, serienEvents] =
+      await Promise.all([
         Promise.all(protokollEventIds(dokument).map((id) => deps.kalender.event(id))),
         deps.kalender.kategorien(true),
         deps.kalender.vorlagen(true),
         deps.mitglieder.alle(),
         Promise.all(postenIds.map((id) => deps.posten.holen(id))),
         deps.todos.byIds(todoIdsVon(dokument)),
+        deps.themen.byIds(themaIdsVon(dokument)),
         serienEventsLesen(protokollNeueEventDaten(dokument)),
-      ],
-    );
+      ]);
     return {
       ...(protokollId !== undefined && { protokollId }),
       sitzungDatum,
@@ -192,6 +202,9 @@ export function createProtokollAktionen(deps: AktionenDeps) {
             subs: t.zustaendige.map((z) => z.sub),
           } satisfies AktionTodoKontext,
         ]),
+      ),
+      themen: Object.fromEntries(
+        themen.map((t) => [t.id, { status: t.status } satisfies AktionThemaKontext]),
       ),
       events: Object.fromEntries(
         events.flatMap((e) =>
@@ -433,6 +446,12 @@ export function createProtokollAktionen(deps: AktionenDeps) {
         if (!gefunden) throw new AktionFehler('Das Todo gibt es nicht mehr.');
         await deps.todos.zustaendigeSetzen(plan.todoId, t.subs);
         return 'Todo geändert.';
+      }
+      case 'thema.schliessen': {
+        const ergebnis = await deps.themen.schliessen(plan.themaId, akteur, plan.protokollId);
+        if (ergebnis === 'nicht_gefunden') return 'Das Thema gibt es nicht mehr.';
+        if (ergebnis === 'bereits_geschlossen') return AKTION_BEREITS_ERLEDIGT;
+        return 'Thema geschlossen.';
       }
       case 'wahl.posten': {
         let ablosung = plan.ablosung;

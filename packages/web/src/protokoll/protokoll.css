@@ -26,6 +26,10 @@
   -webkit-user-select: none;
 }
 
+:root[data-mantine-color-scheme='dark'] .protokoll-abschnitt-titel {
+  border-bottom-color: var(--mantine-color-indigo-3);
+}
+
 .protokoll-baustein {
   margin: var(--mantine-spacing-xs) 0 var(--mantine-spacing-sm);
   break-inside: avoid;

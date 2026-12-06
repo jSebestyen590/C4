@@ -32,6 +32,7 @@ import { createSchulungenStore } from './schulungen';
 import { createSchluesselStore } from './schluessel';
 import { createSchluesselAnfragenStore } from './schluesselAnfragen';
 import { registriereSchluesselAufgaben } from './schluesselBenachrichtigungen';
+import { createThemenStore } from './themen';
 import { createTodosStore } from './todos';
 import { createFeedbackStore } from './feedback';
 import { createFeedbackbilder } from './feedbackBilder';
@@ -86,6 +87,7 @@ export function createProduction() {
   });
   const posten = createPostenStore(db);
   const rechteUeberlassungen = createRechteUeberlassungenStore(db);
+  const themen = createThemenStore(db);
   const todos = createTodosStore(db);
   registriereTodoAufgaben(benachrichtigungen, todos);
   const umfragen = createUmfragenStore(db);
@@ -177,6 +179,7 @@ export function createProduction() {
     kalender,
     schluessel,
     schluesselAnfragen,
+    themen,
     todos,
     feedback: createFeedbackStore(db),
     feedbackbilder: createFeedbackbilder(config.profilbildBucket, config.region),

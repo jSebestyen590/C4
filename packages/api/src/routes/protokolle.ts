@@ -350,6 +350,7 @@ export const protokolleRoutes = (ctx: RoutenKontext) => {
     userAdmin: deps.userAdmin,
     posten: deps.posten,
     todos: deps.todos,
+    themen: deps.themen,
     eventGeaendert: async (id, aenderung, akteur) => {
       const event = await deps.kalender.event(id);
       if (event) await meldeEventAenderung(deps.benachrichtigungen, event, aenderung, akteur);

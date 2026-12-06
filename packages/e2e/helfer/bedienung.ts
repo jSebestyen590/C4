@@ -1,4 +1,10 @@
-import { expect, type Locator, type Page } from '@playwright/test';
+import {
+  expect,
+  type Browser,
+  type BrowserContext,
+  type Locator,
+  type Page,
+} from '@playwright/test';
 
 /** `ZahlFeld`: Eingabe plus die Knöpfe „Verringern“/„Erhöhen“ im selben Feld. */
 export function zahlFeld(page: Page, label: string) {
@@ -119,4 +125,30 @@ export async function meldungenSchliessen(page: Page): Promise<void> {
       .dispatchEvent('click', undefined, { timeout: 1_000 })
       .catch(() => undefined);
   }
+}
+
+/** Eigener Desktop-Kontext (1440x900, Maus) mit dem Login von Testuser2; für Abläufe, die auf dem Desktop laufen. */
+export async function alsDesktop(
+  browser: Browser,
+  baseURL: string,
+): Promise<{ context: BrowserContext; page: Page }> {
+  const context = await browser.newContext({
+    baseURL,
+    storageState: '.auth/state.json',
+    viewport: { width: 1440, height: 900 },
+  });
+  return { context, page: await context.newPage() };
+}
+
+/**
+ * Tippt in die Notizen eines Protokoll-Bausteins: Die Zeile unter dem Label „Notizen“ anklicken (nicht das Label), dann
+ * schreiben. `baustein` ist die Karte des Bausteins.
+ */
+export async function schreibeNotiz(page: Page, baustein: Locator, text: string): Promise<void> {
+  const label = baustein.getByText('Notizen', { exact: true });
+  await label.scrollIntoViewIfNeeded();
+  const box = await label.boundingBox();
+  if (!box) throw new Error('Label „Notizen“ nicht sichtbar');
+  await page.mouse.click(box.x + 20, box.y + box.height + 16);
+  await page.keyboard.type(text);
 }

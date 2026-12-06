@@ -170,3 +170,56 @@ export async function beantworteOffene(a: Api): Promise<void> {
 export async function schliesseAb(a: Api, termin: string, teilnehmende: string[]): Promise<void> {
   await a.post(`/api/schulungen/termine/${termin}/abschluss`, { teilnehmende });
 }
+
+/** Legt ein Thema an und gibt seine ID zurück (Titel mit Präfix E2E und Suffix). */
+export async function legeThemaAn(a: Api, titel: string, beschreibung = ''): Promise<string> {
+  const { id } = await a.post<{ id: string }>('/api/themen', { titel, beschreibung });
+  return id;
+}
+
+/** Löscht Themen (best effort; Themen mit Verlauf in einem abgeschlossenen Protokoll lassen sich nicht löschen). */
+export async function raeumeThemenAuf(a: Api, ids: (string | undefined)[]): Promise<void> {
+  for (const id of ids) {
+    if (id) await a.loesche(`/api/themen/${id}`);
+  }
+}
+
+/**
+ * Legt eine Sitzung an, die vor einer Stunde begonnen hat (Protokoll abschließbar), in der ersten Teilnahme-Kategorie
+ * mit „Sitzung mit Protokoll“. Eingeladen ist nur das Testkonto (nie echte Mitglieder), der Teilnehmerkreis leer.
+ */
+export async function legeSitzungAn(a: Api, titel: string): Promise<string> {
+  const kategorien = await a.get<
+    { id: string; art: string; protokoll: boolean; archiviert: boolean }[]
+  >('/api/kalender/kategorien');
+  const kategorie = kategorien.find((k) => k.art === 'teilnahme' && k.protokoll && !k.archiviert);
+  if (!kategorie) throw new Error('Keine Kategorie mit „Sitzung mit Protokoll“');
+  const { id } = await a.post<{ id: string }>('/api/kalender/events', {
+    titel,
+    beschreibung: '',
+    kategorieId: kategorie.id,
+    beginn: new Date(Date.now() - 3_600_000).toISOString(),
+    ende: new Date(Date.now() + 3_600_000).toISOString(),
+    schichten: [],
+    teilnahmeStatus: [],
+    eingeladen: [(await ich(a)).sub],
+    bilderOrdner: false,
+  });
+  return id;
+}
+
+/**
+ * Räumt eine Sitzung samt Protokoll auf (best effort): ein abgeschlossenes Protokoll wieder öffnen, den Entwurf und
+ * dann das Event löschen. Ein Entwurf, den ein anderer Tab noch gesperrt hält, bleibt samt Event stehen.
+ */
+export async function raeumeSitzungAuf(a: Api, eventId: string | undefined): Promise<void> {
+  if (!eventId) return;
+  const liste = await a.get<{ id: string; eventId: string; status: string }[]>('/api/protokolle');
+  for (const p of liste.filter((x) => x.eventId === eventId)) {
+    if (p.status === 'abgeschlossen') {
+      await a.put(`/api/protokolle/${p.id}/status`, { status: 'entwurf' }).catch(() => undefined);
+    }
+    await a.loesche(`/api/protokolle/${p.id}`);
+  }
+  await a.loesche(`/api/kalender/events/${eventId}`);
+}

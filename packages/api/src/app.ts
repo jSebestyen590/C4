@@ -15,6 +15,7 @@ import { type AbschlussErgebnis, type SchulungenStore } from './schulungen';
 import { type FreigabenStore, type OneDrive, type OrdnerCacheStore } from './onedrive';
 import { type WarenStore } from './waren';
 import { type InventarStore } from './inventar';
+import { type ThemenStore } from './themen';
 import { type TodosStore } from './todos';
 import { type FeedbackStore } from './feedback';
 import { type Feedbackbilder } from './feedbackBilder';
@@ -40,6 +41,7 @@ import { postenRoutes } from './routes/posten';
 import { schluesselRoutes } from './routes/schluessel';
 import { privatpartysRoutes } from './routes/privatpartys';
 import { schulungenRoutes } from './routes/schulungen';
+import { themenRoutes } from './routes/themen';
 import { todosRoutes } from './routes/todos';
 import { feedbackRoutes } from './routes/feedback';
 import { protokolleRoutes } from './routes/protokolle';
@@ -72,6 +74,7 @@ export interface AppDeps {
   kalender: KalenderStore;
   schluessel: SchluesselStore;
   schluesselAnfragen: SchluesselAnfragenStore;
+  themen: ThemenStore;
   todos: TodosStore;
   feedback: FeedbackStore;
   feedbackbilder: Feedbackbilder;
@@ -140,6 +143,7 @@ export function createApp(deps: AppDeps) {
       .route('/', privatpartysRoutes(ctx))
       .route('/', schulungenRoutes(ctx))
       .route('/', todosRoutes(ctx))
+      .route('/', themenRoutes(ctx))
       .route('/', feedbackRoutes(ctx))
       .route('/', protokolleRoutes(ctx))
       .route('/', trichterRoutes(ctx))
