@@ -38,7 +38,6 @@ import {
   IconHistory,
   IconDeviceDesktop,
   IconBuildingWarehouse,
-  IconHome,
   IconKey,
   IconListCheck,
   IconBox,
@@ -207,7 +206,7 @@ function ProfilMenue() {
 
 /**
  * Collapsible navigation entry with children (e.g. "Sitzungen" > Protokolle, Themen). A click on the label goes
- * to the first child and opens the group; only the chevron toggles it. Open while a child is the current page
+ * to the group's own page or else its first child and opens the group; only the chevron toggles it. Open while a child is the current page
  * (until the user toggles it by hand; the next navigation resets that).
  */
 function NavGruppe({
@@ -216,7 +215,8 @@ function NavGruppe({
   onNavigiert,
 }: Readonly<{ eintrag: NavEintrag<ReactNode>; pathname: string; onNavigiert: () => void }>) {
   const navigate = useNavigate();
-  const aktiv = kindAktiv(eintrag, pathname);
+  // A group with a page of its own (Kalender, Lager, Finanzen) is also active on that page.
+  const aktiv = pfadAktiv(pathname, eintrag.to) || kindAktiv(eintrag, pathname);
   // The hand-set state counts for the page it was set on only.
   const [manuell, setManuellRoh] = useState<{ pfad: string; offen: boolean } | null>(null);
   const setManuell = (offen: boolean) => setManuellRoh({ pfad: pathname, offen });
@@ -323,7 +323,82 @@ export function AppLayout({ children }: Readonly<{ children: ReactNode }>) {
   const online = useOnline();
 
   const links = navSichtbar<ReactNode>([
-    { to: '/', label: 'Startseite', icon: <IconHome size={20} />, show: true },
+    {
+      to: '/kalender',
+      label: 'Kalender',
+      icon: <IconCalendar size={20} />,
+      show: can('kalender:lesen'),
+      kinder: [
+        {
+          to: '/privatpartys',
+          label: 'Privatpartys',
+          icon: <IconConfetti size={18} />,
+          show: can('privatpartys:verwalten'),
+        },
+      ],
+    },
+    {
+      label: 'Sitzungen',
+      icon: <IconGavel size={20} />,
+      show: true,
+      kinder: [
+        {
+          to: '/protokolle',
+          label: 'Protokolle',
+          icon: <IconNotes size={18} />,
+          show: can('protokolle:lesen'),
+        },
+        {
+          to: '/themen',
+          label: 'Themen',
+          icon: <IconMessages size={18} />,
+          show: can('protokolle:lesen'),
+        },
+        { to: '/todos', label: 'Todos', icon: <IconChecklist size={18} />, show: !!user },
+        {
+          to: '/umfragen',
+          label: 'Umfragen',
+          icon: <IconListCheck size={18} />,
+          show: can('umfragen:lesen'),
+        },
+      ],
+    },
+    {
+      to: '/schluessel',
+      label: 'Schlüssel',
+      icon: <IconKey size={20} />,
+      show: can('schluessel:lesen'),
+    },
+    {
+      to: '/lager',
+      label: 'Lager',
+      icon: <IconBuildingWarehouse size={20} />,
+      show: can('waren:lesen'),
+      kinder: [
+        {
+          to: '/inventar',
+          label: 'Inventar',
+          icon: <IconBox size={18} />,
+          show: can('inventar:lesen'),
+        },
+        { to: '/waren', label: 'Waren', icon: <IconPackage size={18} />, show: can('waren:lesen') },
+      ],
+    },
+    {
+      to: '/finanzen',
+      label: 'Finanzen',
+      icon: <IconCoin size={20} />,
+      show: can('finanzen:lesen'),
+      kinder: [
+        { to: '/buch', label: 'Buch', icon: <IconBook size={18} />, show: can('buch:lesen') },
+        {
+          to: '/belege',
+          label: 'Meine Belege',
+          icon: <IconReceipt size={18} />,
+          show: can('belege:einreichen'),
+        },
+      ],
+    },
     {
       to: '/mitglieder',
       label: 'Mitglieder',
@@ -337,37 +412,10 @@ export function AppLayout({ children }: Readonly<{ children: ReactNode }>) {
       show: can('mitglieder:lesen'),
     },
     {
-      to: '/kalender',
-      label: 'Kalender',
-      icon: <IconCalendar size={20} />,
-      show: can('kalender:lesen'),
-    },
-    {
       to: '/bilder',
       label: 'Bilder',
       icon: <IconPhoto size={20} />,
       show: can('bilder:lesen'),
-    },
-    {
-      label: 'Sitzungen',
-      icon: <IconGavel size={20} />,
-      show: can('protokolle:lesen'),
-      kinder: [
-        { to: '/protokolle', label: 'Protokolle', icon: <IconNotes size={18} />, show: true },
-        { to: '/themen', label: 'Themen', icon: <IconMessages size={18} />, show: true },
-      ],
-    },
-    {
-      to: '/privatpartys',
-      label: 'Privatpartys',
-      icon: <IconConfetti size={20} />,
-      show: can('privatpartys:verwalten'),
-    },
-    {
-      to: '/todos',
-      label: 'Todos',
-      icon: <IconChecklist size={20} />,
-      show: !!user,
     },
     {
       to: '/schulungen',
@@ -382,64 +430,16 @@ export function AppLayout({ children }: Readonly<{ children: ReactNode }>) {
       show: can('posten:lesen'),
     },
     {
-      to: '/schluessel',
-      label: 'Schlüssel',
-      icon: <IconKey size={20} />,
-      show: can('schluessel:lesen'),
-    },
-    {
-      to: '/umfragen',
-      label: 'Umfragen',
-      icon: <IconListCheck size={20} />,
-      show: can('umfragen:lesen'),
-    },
-    {
-      to: '/trichter',
-      label: 'Trichter',
-      icon: <IconBeer size={20} />,
-      show: can('trichter:lesen'),
-    },
-    {
-      to: '/waren',
-      label: 'Waren',
-      icon: <IconPackage size={20} />,
-      show: can('waren:lesen'),
-    },
-    {
-      to: '/lager',
-      label: 'Lager',
-      icon: <IconBuildingWarehouse size={20} />,
-      show: can('waren:lesen'),
-    },
-    {
-      to: '/inventar',
-      label: 'Inventar',
-      icon: <IconBox size={20} />,
-      show: can('inventar:lesen'),
-    },
-    {
       to: '/monitor',
       label: 'Monitor',
       icon: <IconDeviceTv size={20} />,
       show: can('monitor:verwalten'),
     },
     {
-      to: '/buch',
-      label: 'Buch',
-      icon: <IconBook size={20} />,
-      show: can('buch:lesen'),
-    },
-    {
-      to: '/belege',
-      label: 'Meine Belege',
-      icon: <IconReceipt size={20} />,
-      show: can('belege:einreichen'),
-    },
-    {
-      to: '/finanzen',
-      label: 'Finanzen',
-      icon: <IconCoin size={20} />,
-      show: can('finanzen:lesen'),
+      to: '/trichter',
+      label: 'Trichter',
+      icon: <IconBeer size={20} />,
+      show: can('trichter:lesen'),
     },
   ]);
 
@@ -466,8 +466,8 @@ export function AppLayout({ children }: Readonly<{ children: ReactNode }>) {
             )}
             <UnstyledButton
               component={Link}
-              to="/"
-              aria-label="C4 – zur Startseite"
+              to="/kalender"
+              aria-label="C4 – zu den Events"
               lh={0}
               mih={42}
               miw={42}

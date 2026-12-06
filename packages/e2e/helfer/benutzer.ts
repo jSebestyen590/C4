@@ -26,7 +26,7 @@ export async function anmelden(page: Page, benutzer: string, baseURL: string): P
   await page.locator('input[name="password"]:visible').fill(passwort());
   await page.locator('input[name="signInSubmitButton"]:visible').click();
 
-  // Zurück in der App und Startseite gerendert (Rückweg über `/auth/callback`).
+  // Zurück in der App und erste Seite gerendert (Rückweg über `/auth/callback`).
   await page.waitForURL(
     (url) => url.href.startsWith(baseURL) && !url.pathname.endsWith('/auth/callback'),
   );
