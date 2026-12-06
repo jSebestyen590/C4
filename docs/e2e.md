@@ -60,6 +60,10 @@ und schlägt fehl, wenn eine Route fehlt oder überzählig ist. Eine neue Route 
 `routen.ts`; hat sie einen Parameter (z. B. `:id`), zusätzlich einen Eintrag in `setup/idQuellen.ts`, der die ID per
 API ermittelt.
 
+Nicht erfasst ist die öffentliche Kiosk-Seite `/monitor/anzeige/:token`: Sie steht in `main.tsx` (nicht in `App.tsx` oder
+`routes/*Routen.tsx`), braucht keinen Login, der Token ist nur beim Anlegen oder Erneuern eines Monitors sichtbar, und sie hat keine
+Touch-Ziele. Sie steht deshalb bewusst nicht in `routen.ts`; geprüft wird sie über den `browser-check` (siehe `docs/monitor.md`).
+
 ## Ausnahmen
 
 Erlaubte Verstöße stehen zentral in `ausnahmen.ts` (Route, Prüfung, Treffer, Begründung), nicht im App-Code. Jeder
