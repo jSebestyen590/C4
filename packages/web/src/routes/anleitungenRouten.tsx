@@ -1,11 +1,11 @@
 import { Route } from 'react-router-dom';
 import { AnleitungBearbeitenPage } from '../pages/AnleitungBearbeitenPage';
 import { AnleitungenPage } from '../pages/AnleitungenPage';
+import { AnleitungLesenPage } from '../pages/AnleitungLesenPage';
 import { AnleitungNeuPage } from '../pages/AnleitungNeuPage';
 import { AnleitungPage } from '../pages/AnleitungPage';
 import { Protected, RequireUsername } from './Geschuetzt';
 
-// The reading mode (`/anleitungen/:id/lesen`) is added in a later step.
 export function anleitungenRouten() {
   return (
     <>
@@ -35,6 +35,16 @@ export function anleitungenRouten() {
           <Protected permission="anleitungen:lesen">
             <RequireUsername>
               <AnleitungPage />
+            </RequireUsername>
+          </Protected>
+        }
+      />
+      <Route
+        path="/anleitungen/:id/lesen"
+        element={
+          <Protected permission="anleitungen:lesen">
+            <RequireUsername>
+              <AnleitungLesenPage />
             </RequireUsername>
           </Protected>
         }
