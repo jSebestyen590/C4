@@ -54,7 +54,23 @@ Flache, verwaltbare Liste (Tab „Typen“): anlegen, umbenennen, archivieren/re
 
 ## Raspberry Pi
 
-Keine Software im Repo, nur Einrichtung. Link aus der App (Monitor bearbeiten oder Kopier-Knopf in der Liste) kopieren, dann:
+Keine Software im Repo, nur Einrichtung.
+
+**Mindestanforderung:** Raspberry Pi Zero 2 W oder Pi 3B+ und neuer (Pi 4, Pi 5). Ältere Modelle mit ARMv6 (Pi Zero W,
+Pi 1) reichen nicht: Für sie gibt es unter aktuellem Raspberry Pi OS kein Chromium mehr, und CPU/RAM sind für die
+Kiosk-Seite zu schwach. Der Zero 2 W hat 512 MB RAM; das reicht für Bilder in Full HD, wird aber knapp.
+
+**WLAN** (am Einsatzort gibt es kein Netzwerkkabel):
+
+- Alle genannten Modelle haben WLAN eingebaut; der Zero 2 W nur 2,4 GHz, das Netz muss also 2,4 GHz anbieten.
+- Normales WPA2/WPA3-Netz mit Passwort. Gäste-WLAN mit Anmeldeseite (Captive Portal) oder WPA-Enterprise mit Benutzername
+  funktioniert im Kioskmodus nicht.
+- WLAN-Energiesparmodus ausschalten, sonst bricht die Verbindung im Dauerbetrieb gern ab: `iw wlan0 set power_save off`
+  beim Start ausführen (z. B. als `@reboot`-Eintrag in `sudo crontab -e`).
+- Empfang vor Ort prüfen (Metallhalterung hinter dem Monitor dämpft). Kurze Aussetzer überbrückt die Kiosk-Seite selbst:
+  Sie spielt den letzten Plan mit den geladenen Bildern weiter.
+
+**Einrichtung:** Link aus der App (Monitor bearbeiten oder Kopier-Knopf in der Liste) kopieren, dann:
 
 - Chromium im Kioskmodus starten: `chromium-browser --kiosk --noerrdialogs --disable-infobars --incognito <Link>`.
 - Autostart: den Befehl in die Autostart-Datei der Desktop-Sitzung (z. B. `~/.config/lxsession/LXDE-pi/autostart` mit `@`-Zeile oder `~/.config/autostart/*.desktop`) eintragen.
