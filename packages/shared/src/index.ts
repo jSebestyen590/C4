@@ -43,3 +43,4 @@ export * from './waren';
 export * from './finanzenDatenexport';
 export * from './gdpduDtd';
 export * from './feedback';
+export * from './monitor';

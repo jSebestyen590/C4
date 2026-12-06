@@ -60,6 +60,10 @@ und schlägt fehl, wenn eine Route fehlt oder überzählig ist. Eine neue Route 
 `routen.ts`; hat sie einen Parameter (z. B. `:id`), zusätzlich einen Eintrag in `setup/idQuellen.ts`, der die ID per
 API ermittelt.
 
+Nicht erfasst ist die öffentliche Kiosk-Seite `/monitor/anzeige/:token`: Sie steht in `main.tsx` (nicht in `App.tsx` oder
+`routes/*Routen.tsx`), braucht keinen Login, das Token steht im Bearbeiten-Modal eines Monitors, und sie hat keine
+Touch-Ziele. Sie steht deshalb bewusst nicht in `routen.ts`; geprüft wird sie über den `browser-check` (siehe `docs/monitor.md`).
+
 ## Ausnahmen
 
 Erlaubte Verstöße stehen zentral in `ausnahmen.ts` (Route, Prüfung, Treffer, Begründung), nicht im App-Code. Jeder
@@ -94,6 +98,8 @@ werden nur die Testkonten `Testuser2` und `Testuser` eingeladen bzw. eingetragen
 Prod-Release darf der dev-Bestand gelöscht werden.
 
 `themen.spec.ts`: Themen und Sitzungen (Event nur für Testuser2 eingeladen, ohne Teilnehmerkreis) tragen Präfix `E2E` und Suffix. Aufgeräumt wird per API: abgeschlossene Protokolle werden wieder geöffnet und gelöscht, danach Events und Themen (ein Thema mit Verlauf lässt sich erst ohne abgeschlossenes Protokoll löschen). Bricht ein Lauf ab, während ein Tab den Entwurf sperrt, bleiben Protokoll und Sitzung stehen (Sperre läuft nach 2 Minuten ab) und müssen von Hand gelöscht werden. Die Protokoll-Abläufe laufen im Desktop-Kontext (`alsDesktop`) und geben die Bearbeitungssperre vor dem nächsten Test frei; beim Abschließen laufen nur Aktionen mit Haken, die Spec hakt nur das Thema.
+
+`monitor.spec.ts`: Monitore, Pläne, Ressourcen und Typen tragen Präfix `E2E` und Suffix. Vorbedingungen (Plan, Bild- und QR-Ressourcen, Monitore) legen die Specs per API an (`helfer/monitor.ts`, Testbilder als PNG aus `helfer/testbild.ts`, Upload über die Upload-URL der API). Aufgeräumt wird per API in `finally` über das Suffix (Monitore, Pläne, Ressourcen löschen, Typen archivieren; Typen lassen sich nicht löschen). Das Kopieren in die Zwischenablage wird mit `context.grantPermissions(['clipboard-read','clipboard-write'])` samt Inhalt geprüft. Der Kiosk läuft in einer zweiten Seite des Kontexts mit eigenem Viewport (1280x720, 720x1280); gewartet wird auf den Folienwechsel (Plan mit 5 s je Folie), Layout-Details der Folien prüft weiter der `browser-check`.
 
 ## Grenzen
 

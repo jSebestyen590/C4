@@ -73,6 +73,7 @@ import { createFakeSchluesselAnfragenStore } from '../schluesselAnfragen.fake';
 import { createFakeThemenStore } from '../themen.fake';
 import { createFakeTodosStore } from '../todos.fake';
 import { createFakeFeedbackStore } from '../feedback.fake';
+import { createFakeMonitorStore } from '../monitor.fake';
 import { createFakeTrichterStore } from '../trichter.fake';
 import { createFakeLagerAbgleichStore } from '../lagerAbgleich.fake';
 import { createFakeFinanzenStore } from '../finanzen.fake';
@@ -919,6 +920,21 @@ export function makeApp(pingDb = async () => {}, appUrl?: string) {
     loeschen: vi.fn<(key: string) => Promise<void>>(async () => {}),
   };
   const {
+    store: monitor,
+    typen: monitorTypen,
+    ressourcen: monitorRessourcen,
+    monitore: monitorMonitore,
+    zaehler: monitorZaehler,
+  } = createFakeMonitorStore();
+  const monitorbilder = {
+    uploadVorbereiten: vi.fn(async (_typ: string, groesse: number) => ({
+      uploadUrl: `https://s3.example/upload?size=${groesse}`,
+      key: 'monitorbilder/00000000-0000-4000-8000-000000000001.jpg',
+    })),
+    anzeigeUrl: vi.fn(async (key: string) => `https://s3.example/${key}`),
+    loeschen: vi.fn<(key: string) => Promise<void>>(async () => {}),
+  };
+  const {
     store: privatpartys,
     personen: privatpartyPersonen,
     liste: privatpartyListe,
@@ -1069,6 +1085,8 @@ export function makeApp(pingDb = async () => {}, appUrl?: string) {
     todos,
     feedback,
     feedbackbilder,
+    monitor,
+    monitorbilder,
     umfragen,
     trichter,
     lagerAbgleich,
@@ -1128,6 +1146,12 @@ export function makeApp(pingDb = async () => {}, appUrl?: string) {
     feedbackListe,
     feedbackEintraege,
     feedbackbilder,
+    monitor,
+    monitorTypen,
+    monitorRessourcen,
+    monitorMonitore,
+    monitorZaehler,
+    monitorbilder,
     umfragen,
     umfragenListe,
     trichter,

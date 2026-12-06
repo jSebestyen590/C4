@@ -135,7 +135,7 @@ Dialoge und Hinweise, Sortieren, Entwürfe und Netz, Was es (noch) nicht gibt
 - `SchulungEinladungFelder` (`SchulungEinladungFelder.tsx`): Abschnitt „Schulung“ mit `ZahlFeld` „Einladen, wenn die Gültigkeit innerhalb
   von … Monaten abläuft“ und Checkbox „Auch EMs mit ablaufender Schulung einladen“; zusammen mit `useEinladungsvorschlag`
   (`schulungDaten.ts`) im Event- und im Umfrage-Formular.
-- Kopieren-Knopf: Mantine `CopyButton` mit `ActionIcon size={42}`, `IconCopy`/`IconCheck` (`timeout={1500}`; der Icon-Wechsel zum Haken ist die Rückmeldung, ein Tooltip erscheint auf dem iPhone nicht). Vorbild `HashAnzeige.tsx` (dort mit Tooltip), genutzt auch in den Status-Kacheln auf `/mitglieder` (E-Mail-Adressen für Admins).
+- Kopieren-Knopf: Mantine `CopyButton` mit `ActionIcon size={42}`, `IconCopy`/`IconCheck` (`timeout={1500}`; der Icon-Wechsel zum Haken ist die Rückmeldung, ein Tooltip erscheint auf dem iPhone nicht). Vorbild `HashAnzeige.tsx` (dort mit Tooltip), genutzt auch in den Status-Kacheln auf `/mitglieder` (E-Mail-Adressen für Admins) und als Monitor-Link (`MonitorLink`: readOnly-`TextInput` mit dem Knopf als `rightSection`; in der Monitor-Liste als eigener Knopf, der die Klick-Karte nicht öffnet).
 - `LoeschenDialog` (`LoeschenDialog.tsx`): Löschen mit Angebot „stattdessen archivieren“ bei 409.
 - `InfoHinweis` / `FeldLabel` (`InfoHinweis.tsx`): Hilfetext per Info-Icon an einem Feld bzw. Label mit Hilfe. Breite nach Inhalt, höchstens `min(36rem, 100vw - 2rem)`; `\n` im Text wird als Zeilenumbruch gezeigt.
 - Fehlertexte: `fehlerText(e, standard)` und `fehlerAnzeigen(e)` aus `warenApi.ts`; Feldfehler aus zod über
@@ -155,6 +155,13 @@ Dialoge und Hinweise, Sortieren, Entwürfe und Netz, Was es (noch) nicht gibt
 
 - `entwurfSpeicher.ts`: lokaler Entwurf (`lokalSpeichern`, `lokalLesen`, `lokalLoeschen`, `lokalIstNeuer`).
 - `fetchWiederholen.ts`: `fetchMitWiederholung` (Wiederholung nach 400/1200 ms). Query-Keys siehe `querschnitt.md`.
+
+## Monitor-Vorschau
+
+- `monitor/MonitorVorschau.tsx`: `MonitorVorschau` (Rahmen im Monitor-Seitenverhältnis, füllt die Breite, misst sich selbst; `playlist` spielt einen Plan, `eintrag` zeigt eine Ressource; `maxHoehe` als CSS-Länge) und `MonitorVorschauModal` (Vollbild, Plan).
+- `monitor/MonitorFolie.tsx` (ein Eintrag in Pixelgröße), `MonitorAbspieler.tsx` (Playlist abspielen), `abspielLogik.ts` (Mischen/Weiterschalten). `aufloesen` bildet URLs auf Object-URLs ab (Kiosk).
+- `BildZuschnitt.tsx`: Modal zum Zuschneiden mit festem Seitenverhältnis (`datei`, `aspect` = Breite/Höhe, `rund?`, `titel?`, `onUebernehmen(datei, ausschnitt)`); `ProfilbildZuschnitt` ist die runde 1:1-Variante. `monitor/MonitorBildFeld.tsx`: Bildauswahl mit Zuschnitt (`aspect` oder `null` = nicht zuschneiden), Verkleinerung (`bildVerarbeitung.ts`: JPEG, max. Kante, 10 MB), Vorschau, "Neu zuschneiden" aus dem aktuellen Bild; Upload erst beim Speichern (`monitorBildHochladen`).
+- `monitor/QrStilAuswahl.tsx` (Radio-Karten mit Mini-QR je Option), `monitor/QrSeitenbildFormat.tsx` (Slider Anteil 20-80 % gekoppelt mit Breite:Höhe-`ZahlFeld`ern, Logik in `ressourcenLogik.ts`).
 
 ## Was es (noch) nicht gibt
 

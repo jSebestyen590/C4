@@ -3,6 +3,7 @@ import {
   boolean,
   customType,
   date,
+  doublePrecision,
   integer,
   pgTable,
   primaryKey,
@@ -2152,3 +2153,73 @@ export const feedbackEintraege = pgTable('feedback_eintraege', {
   bearbeitetAm: timestamp('bearbeitet_am', { withTimezone: true }),
 });
 export type FeedbackEintragRow = typeof feedbackEintraege.$inferSelect;
+
+// ---------------------------------------------------------------------------
+// Monitor
+
+/** Type of the Monitor resources; archived types are no longer played. */
+export const monitorTypen = pgTable('monitor_typen', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  archiviertAm: timestamp('archiviert_am', { withTimezone: true }),
+  erstelltAm: timestamp('erstellt_am', { withTimezone: true }).notNull().defaultNow(),
+});
+export type MonitorTypRow = typeof monitorTypen.$inferSelect;
+
+/** Resource shown on the monitors; `typId` is a soft reference, `qrStil` is JSON text. */
+export const monitorRessourcen = pgTable('monitor_ressourcen', {
+  id: text('id').primaryKey(),
+  titel: text('titel').notNull(),
+  typId: text('typ_id').notNull(),
+  art: text('art').$type<'bild' | 'qr'>().notNull(),
+  bildKey: text('bild_key'),
+  qrInhalt: text('qr_inhalt'),
+  qrBildFormat: doublePrecision('qr_bild_format'),
+  qrLogo: text('qr_logo').$type<'keins' | 'c4' | 'eigenes'>(),
+  qrLogoKey: text('qr_logo_key'),
+  qrStil: text('qr_stil'),
+  startAm: timestamp('start_am', { withTimezone: true }),
+  ablaufAm: timestamp('ablauf_am', { withTimezone: true }),
+  /** Cognito sub */
+  erstelltVon: text('erstellt_von').notNull(),
+  erstelltAm: timestamp('erstellt_am', { withTimezone: true }).notNull().defaultNow(),
+  geaendertAm: timestamp('geaendert_am', { withTimezone: true }).notNull().defaultNow(),
+});
+export type MonitorRessourceRow = typeof monitorRessourcen.$inferSelect;
+
+export const monitorPlaene = pgTable('monitor_plaene', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  modus: text('modus').$type<'reihenfolge' | 'zufall'>().notNull(),
+  standardDauerS: integer('standard_dauer_s').notNull(),
+  erstelltAm: timestamp('erstellt_am', { withTimezone: true }).notNull().defaultNow(),
+  geaendertAm: timestamp('geaendert_am', { withTimezone: true }).notNull().defaultNow(),
+});
+export type MonitorPlanRow = typeof monitorPlaene.$inferSelect;
+
+/** Entry of a plan: exactly one of `ressourceId` / `typId` is set. */
+export const monitorPlanEintraege = pgTable(
+  'monitor_plan_eintraege',
+  {
+    planId: text('plan_id').notNull(),
+    position: integer('position').notNull(),
+    ressourceId: text('ressource_id'),
+    typId: text('typ_id'),
+    dauerS: integer('dauer_s'),
+  },
+  (t) => [primaryKey({ columns: [t.planId, t.position] })],
+);
+export type MonitorPlanEintragRow = typeof monitorPlanEintraege.$inferSelect;
+
+/** A screen; the secret link token is stored in plain text (only shown to monitor:verwalten). */
+export const monitore = pgTable('monitore', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  seitenverhaeltnisBreite: integer('seitenverhaeltnis_breite').notNull(),
+  seitenverhaeltnisHoehe: integer('seitenverhaeltnis_hoehe').notNull(),
+  planId: text('plan_id'),
+  token: text('token').notNull(),
+  zuletztGesehenAm: timestamp('zuletzt_gesehen_am', { withTimezone: true }),
+  erstelltAm: timestamp('erstellt_am', { withTimezone: true }).notNull().defaultNow(),
+});
+export type MonitorRow = typeof monitore.$inferSelect;

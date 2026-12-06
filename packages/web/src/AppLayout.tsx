@@ -41,6 +41,7 @@ import {
   IconKey,
   IconListCheck,
   IconBox,
+  IconDeviceTv,
   IconPackage,
   IconLogout,
   IconMessageReport,
@@ -427,6 +428,12 @@ export function AppLayout({ children }: Readonly<{ children: ReactNode }>) {
       label: 'Posten',
       icon: <IconBriefcase size={20} />,
       show: can('posten:lesen'),
+    },
+    {
+      to: '/monitor',
+      label: 'Monitor',
+      icon: <IconDeviceTv size={20} />,
+      show: can('monitor:verwalten'),
     },
     {
       to: '/trichter',

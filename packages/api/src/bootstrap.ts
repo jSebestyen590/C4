@@ -36,6 +36,8 @@ import { createThemenStore } from './themen';
 import { createTodosStore } from './todos';
 import { createFeedbackStore } from './feedback';
 import { createFeedbackbilder } from './feedbackBilder';
+import { createMonitorStore } from './monitor';
+import { createMonitorbilder } from './monitorBilder';
 import { registriereTodoAufgaben } from './todoBenachrichtigungen';
 import { ladeKontext } from './umfrageAnsicht';
 import { registriereUmfrageAufgaben } from './umfrageBenachrichtigungen';
@@ -183,6 +185,8 @@ export function createProduction() {
     todos,
     feedback: createFeedbackStore(db),
     feedbackbilder: createFeedbackbilder(config.profilbildBucket, config.region),
+    monitor: createMonitorStore(db),
+    monitorbilder: createMonitorbilder(config.profilbildBucket, config.region),
     umfragen,
     trichter: createTrichterStore(db),
     lagerAbgleich: createLagerAbgleichStore(db),
