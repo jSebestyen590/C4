@@ -81,3 +81,7 @@ export function useMonitore() {
     queryFn: async () => (await unwrap(await api.monitor.monitore.$get())) as MonitorDto[],
   });
 }
+
+/** Kiosk link of a monitor (the page lives under the app's `/app` base path). */
+export const monitorAnzeigeLink = (token: string) =>
+  `${window.location.origin}/app/monitor/anzeige/${token}`;

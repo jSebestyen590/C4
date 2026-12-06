@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type {
   MonitorAnzeigeDto,
-  MonitorMitTokenDto,
+  MonitorDto,
   MonitorPlanDto,
   MonitorRessourceDto,
   MonitorTypDto,
@@ -285,15 +285,15 @@ describe('monitor', () => {
     expect((await t.anfrage('GET', `/plaene/${dto.id}`)).res.status).toBe(404);
   });
 
-  it('creates monitors with a reduced ratio and a one-time token', async () => {
+  it('creates monitors with a reduced ratio and a link token', async () => {
     const t = await setup();
-    const { res, dto } = await t.anfrage<MonitorMitTokenDto>('POST', '/monitore', {
+    const { res, dto } = await t.anfrage<MonitorDto>('POST', '/monitore', {
       name: 'Eingang',
       seitenverhaeltnisBreite: 16,
       seitenverhaeltnisHoehe: 10,
     });
     expect(res.status).toBe(201);
-    expect(dto.monitor).toMatchObject({
+    expect(dto).toMatchObject({
       name: 'Eingang',
       seitenverhaeltnisBreite: 8,
       seitenverhaeltnisHoehe: 5,
@@ -301,9 +301,9 @@ describe('monitor', () => {
       zuletztGesehenAm: null,
     });
     expect(dto.token.length).toBeGreaterThan(30);
-    // The list never contains the token.
-    const liste = await t.anfrage<object[]>('GET', '/monitore');
-    expect(JSON.stringify(liste.dto)).not.toContain(dto.token);
+    // The list carries the token for the link field.
+    const liste = await t.anfrage<MonitorDto[]>('GET', '/monitore');
+    expect(liste.dto[0]?.token).toBe(dto.token);
     expect(
       (
         await t.anfrage('POST', '/monitore', {
@@ -353,7 +353,7 @@ describe('monitor', () => {
         eintraege: [{ ressourceId: qrRes.id, dauerS: 30 }, { typId: t.typ.id }],
       })
     ).dto;
-    const { dto: angelegt } = await t.anfrage<MonitorMitTokenDto>('POST', '/monitore', {
+    const { dto: angelegt } = await t.anfrage<MonitorDto>('POST', '/monitore', {
       name: 'Eingang',
       seitenverhaeltnisBreite: 16,
       seitenverhaeltnisHoehe: 9,
@@ -402,10 +402,9 @@ describe('monitor', () => {
     expect(liste[0]?.zuletztGesehenAm).not.toBeNull();
 
     // Renewing makes the old link invalid.
-    const neu = (
-      await t.anfrage<MonitorMitTokenDto>('POST', `/monitore/${angelegt.monitor.id}/token`)
-    ).dto;
+    const neu = (await t.anfrage<MonitorDto>('POST', `/monitore/${angelegt.id}/token`)).dto;
     expect(neu.token).not.toBe(angelegt.token);
+    expect((await t.anfrage<MonitorDto[]>('GET', '/monitore')).dto[0]?.token).toBe(neu.token);
     expect((await t.app.request(`/api/monitor/anzeige/${angelegt.token}`)).status).toBe(404);
     expect((await t.app.request(`/api/monitor/anzeige/${neu.token}`)).status).toBe(200);
     expect((await t.app.request('/api/monitor/anzeige/falsch')).status).toBe(404);
@@ -413,7 +412,7 @@ describe('monitor', () => {
 
   it('answers with an empty playlist without a plan, and skips archived types', async () => {
     const t = await setup();
-    const { dto } = await t.anfrage<MonitorMitTokenDto>('POST', '/monitore', {
+    const { dto } = await t.anfrage<MonitorDto>('POST', '/monitore', {
       name: 'Leer',
       seitenverhaeltnisBreite: 9,
       seitenverhaeltnisHoehe: 16,
@@ -431,7 +430,7 @@ describe('monitor', () => {
         eintraege: [{ typId: t.typ.id }],
       })
     ).dto;
-    await t.anfrage('PATCH', `/monitore/${dto.monitor.id}`, {
+    await t.anfrage('PATCH', `/monitore/${dto.id}`, {
       name: 'Leer',
       seitenverhaeltnisBreite: 9,
       seitenverhaeltnisHoehe: 16,
@@ -446,7 +445,7 @@ describe('monitor', () => {
     await t.anfrage('DELETE', `/plaene/${plan.id}`);
     const m = (await t.anfrage<{ planId: string | null }[]>('GET', '/monitore')).dto[0];
     expect(m?.planId).toBeNull();
-    expect((await t.anfrage('DELETE', `/monitore/${dto.monitor.id}`)).res.status).toBe(200);
+    expect((await t.anfrage('DELETE', `/monitore/${dto.id}`)).res.status).toBe(200);
     expect((await t.app.request(`/api/monitor/anzeige/${dto.token}`)).status).toBe(404);
   });
 });

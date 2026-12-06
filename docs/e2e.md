@@ -61,7 +61,7 @@ und schlägt fehl, wenn eine Route fehlt oder überzählig ist. Eine neue Route 
 API ermittelt.
 
 Nicht erfasst ist die öffentliche Kiosk-Seite `/monitor/anzeige/:token`: Sie steht in `main.tsx` (nicht in `App.tsx` oder
-`routes/*Routen.tsx`), braucht keinen Login, der Token ist nur beim Anlegen oder Erneuern eines Monitors sichtbar, und sie hat keine
+`routes/*Routen.tsx`), braucht keinen Login, das Token steht im Bearbeiten-Modal eines Monitors, und sie hat keine
 Touch-Ziele. Sie steht deshalb bewusst nicht in `routen.ts`; geprüft wird sie über den `browser-check` (siehe `docs/monitor.md`).
 
 ## Ausnahmen

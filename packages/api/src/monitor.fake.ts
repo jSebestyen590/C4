@@ -16,7 +16,7 @@ export function createFakeMonitorStore() {
   const ressourcen = new Map<string, MonitorRessourceDaten>();
   const plaene = new Map<string, Omit<MonitorPlanDaten, 'anzahlEintraege'>>();
   const planEintraege = new Map<string, MonitorPlanEintragDaten[]>();
-  const monitore = new Map<string, MonitorDaten & { tokenHash: string }>();
+  const monitore = new Map<string, MonitorDaten>();
   /** Number of writes of `zuletztGesehenAm`, to check the once-per-minute rule. */
   const zaehler = { gesehenGeschrieben: 0 };
   const namenspruefung = (
@@ -33,15 +33,6 @@ export function createFakeMonitorStore() {
     const p = plaene.get(id);
     return p && { ...p, anzahlEintraege: planEintraege.get(id)?.length ?? 0 };
   };
-  const ohneToken = (m: MonitorDaten & { tokenHash: string }): MonitorDaten => ({
-    id: m.id,
-    name: m.name,
-    seitenverhaeltnisBreite: m.seitenverhaeltnisBreite,
-    seitenverhaeltnisHoehe: m.seitenverhaeltnisHoehe,
-    planId: m.planId,
-    zuletztGesehenAm: m.zuletztGesehenAm,
-    erstelltAm: m.erstelltAm,
-  });
   let letzte = 0;
   const jetzt = (): Date => {
     letzte = Math.max(Date.now(), letzte + 1);
@@ -147,16 +138,18 @@ export function createFakeMonitorStore() {
     },
 
     async monitore() {
-      return [...monitore.values()].map(ohneToken).sort((a, b) => a.name.localeCompare(b.name));
+      return [...monitore.values()]
+        .map((m) => ({ ...m }))
+        .sort((a, b) => a.name.localeCompare(b.name));
     },
     async monitor(id) {
       const m = monitore.get(id);
-      return m && ohneToken(m);
+      return m && { ...m };
     },
-    async monitorAnlegen(daten, tokenHash) {
+    async monitorAnlegen(daten, token) {
       namenspruefung(monitore.values(), null, daten.name);
       const id = randomUUID();
-      monitore.set(id, { id, ...daten, tokenHash, zuletztGesehenAm: null, erstelltAm: new Date() });
+      monitore.set(id, { id, ...daten, token, zuletztGesehenAm: null, erstelltAm: new Date() });
       return id;
     },
     async monitorAendern(id, daten) {
@@ -169,15 +162,15 @@ export function createFakeMonitorStore() {
     async monitorLoeschen(id) {
       return monitore.delete(id);
     },
-    async tokenErneuern(id, tokenHash) {
+    async tokenErneuern(id, token) {
       const m = monitore.get(id);
       if (!m) return false;
-      m.tokenHash = tokenHash;
+      m.token = token;
       return true;
     },
-    async monitorPerTokenHash(tokenHash) {
-      const m = [...monitore.values()].find((x) => x.tokenHash === tokenHash);
-      return m && ohneToken(m);
+    async monitorPerToken(token) {
+      const m = [...monitore.values()].find((x) => x.token === token);
+      return m && { ...m };
     },
     async gesehen(id, zeit) {
       const m = monitore.get(id);

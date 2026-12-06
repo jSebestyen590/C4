@@ -1,4 +1,5 @@
 import { Alert, Button, Group, Modal, Select, Stack, Text, TextInput } from '@mantine/core';
+import { notifications } from '@mantine/notifications';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
 import {
@@ -8,12 +9,12 @@ import {
   monitorSchema,
   verhaeltnisText,
   type MonitorDto,
-  type MonitorMitTokenDto,
 } from '@c4/shared';
 import { unwrap, useApi } from '../api';
 import { BestaetigenDialog } from '../BestaetigenDialog';
 import { fehlerText, pruefen } from '../warenApi';
 import { ZahlFeld } from '../ZahlFeld';
+import { MonitorLink } from './MonitorLink';
 import { monitorInvalidieren, useMonitorPlaene } from './monitorDaten';
 
 const EIGENES = 'eigenes';
@@ -28,15 +29,15 @@ const vorgabeFuer = (breite: number, hoehe: number): string => {
   return treffer ? verhaeltnisText(treffer) : EIGENES;
 };
 
-/** Create or edit a monitor; `onLink` receives the one-time token after creating or renewing the link. */
+/** Create or edit a monitor; editing shows the kiosk link, `onAngelegt` switches to the new monitor. */
 export function MonitorFormular({
   monitor,
   onClose,
-  onLink,
+  onAngelegt,
 }: Readonly<{
   monitor?: MonitorDto;
   onClose: () => void;
-  onLink: (name: string, token: string) => void;
+  onAngelegt: (id: string) => void;
 }>) {
   const api = useApi();
   const qc = useQueryClient();
@@ -61,11 +62,11 @@ export function MonitorFormular({
         );
         return null;
       }
-      return (await unwrap(await api.monitor.monitore.$post({ json }))) as MonitorMitTokenDto;
+      return (await unwrap(await api.monitor.monitore.$post({ json }))) as MonitorDto;
     },
     onSuccess: async (neu) => {
       await monitorInvalidieren(qc);
-      if (neu) onLink(neu.monitor.name, neu.token);
+      if (neu) onAngelegt(neu.id);
       else onClose();
     },
   });
@@ -101,11 +102,15 @@ export function MonitorFormular({
         color="orange"
         onClose={() => setErneuern(false)}
         onBestaetigt={async () => {
-          const res = (await unwrap(
+          await pruefen(
             await api.monitor.monitore[':id'].token.$post({ param: { id: monitor.id } }),
-          )) as MonitorMitTokenDto;
+          );
           await monitorInvalidieren(qc);
-          onLink(res.monitor.name, res.token);
+          setErneuern(false);
+          notifications.show({
+            color: 'green',
+            message: 'Neuer Link erstellt. Der alte Link ist ungültig.',
+          });
         }}
       >
         <Text>
@@ -143,6 +148,7 @@ export function MonitorFormular({
             onChange={(e) => setName(e.currentTarget.value)}
             data-autofocus
           />
+          {monitor && <MonitorLink token={monitor.token} />}
           <Select
             label="Seitenverhältnis"
             description="Breite zu Höhe des Bildschirms"

@@ -18,7 +18,6 @@ import {
   type MonitorAnzeigeEintragDto,
   type MonitorBildUploadDto,
   type MonitorDto,
-  type MonitorMitTokenDto,
   type MonitorPlanDto,
   type MonitorPlanListenDto,
   type MonitorPlaylistDto,
@@ -30,7 +29,6 @@ import { bestEffort } from '../benachrichtigungen';
 import {
   MonitorNameDoppelt,
   monitorTokenErzeugen,
-  monitorTokenHash,
   type MonitorDaten,
   type MonitorPlanDaten,
   type MonitorPlanEintragDaten,
@@ -249,6 +247,7 @@ export const monitorRoutes = (ctx: RoutenKontext) => {
       seitenverhaeltnisHoehe: m.seitenverhaeltnisHoehe,
       planId: m.planId,
       planName: liste.find((p) => p.id === m.planId)?.name ?? null,
+      token: m.token,
       zuletztGesehenAm: m.zuletztGesehenAm && iso(m.zuletztGesehenAm),
       erstelltAm: iso(m.erstelltAm),
     };
@@ -453,16 +452,10 @@ export const monitorRoutes = (ctx: RoutenKontext) => {
       .post('/monitor/monitore', auth, verwalten, zValidator('json', monitorSchema), async (c) => {
         const daten = await monitorSchreiben(c.req.valid('json'));
         const token = monitorTokenErzeugen();
-        const id = await mitNamen(
-          () => deps.monitor.monitorAnlegen(daten, monitorTokenHash(token)),
-          'einen Monitor',
+        const id = await mitNamen(() => deps.monitor.monitorAnlegen(daten, token), 'einen Monitor');
+        const dto = await monitorDto(
+          gefunden(await deps.monitor.monitor(id), 'Monitor nicht gefunden'),
         );
-        const dto: MonitorMitTokenDto = {
-          monitor: await monitorDto(
-            gefunden(await deps.monitor.monitor(id), 'Monitor nicht gefunden'),
-          ),
-          token,
-        };
         return c.json(dto, 201);
       })
       .patch(
@@ -489,23 +482,17 @@ export const monitorRoutes = (ctx: RoutenKontext) => {
       .post('/monitor/monitore/:id/token', auth, verwalten, async (c) => {
         const id = c.req.param('id');
         const token = monitorTokenErzeugen();
-        gefunden(
-          await deps.monitor.tokenErneuern(id, monitorTokenHash(token)),
-          'Monitor nicht gefunden',
+        gefunden(await deps.monitor.tokenErneuern(id, token), 'Monitor nicht gefunden');
+        const dto = await monitorDto(
+          gefunden(await deps.monitor.monitor(id), 'Monitor nicht gefunden'),
         );
-        const dto: MonitorMitTokenDto = {
-          monitor: await monitorDto(
-            gefunden(await deps.monitor.monitor(id), 'Monitor nicht gefunden'),
-          ),
-          token,
-        };
         return c.json(dto);
       })
 
       // Public on purpose (no `auth`): the Raspberry Pi shows the page without a login, the secret token
       // in the URL is the credential. API Gateway needs a matching route without authorizer.
       .get('/monitor/anzeige/:token', async (c) => {
-        const m = await deps.monitor.monitorPerTokenHash(monitorTokenHash(c.req.param('token')));
+        const m = await deps.monitor.monitorPerToken(c.req.param('token'));
         if (!m) throw new HTTPException(404, { message: 'Link ungültig' });
         const jetzt = new Date();
         await bestEffort(() => deps.monitor.gesehen(m.id, jetzt));

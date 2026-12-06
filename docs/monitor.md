@@ -41,7 +41,7 @@ Flache, verwaltbare Liste (Tab „Typen“): anlegen, umbenennen, archivieren/re
 ## Monitore
 
 - Name, Seitenverhältnis (Pflicht; Vorgaben 16:9, 16:10, 4:3, 21:9, 9:16, 3:4 oder „Eigenes“, gekürzt gespeichert) und aktiver Plan. Mehrere Monitore sind möglich.
-- Der Kiosk-Link `…/app/monitor/anzeige/<token>` wird beim Anlegen und bei „Link erneuern“ einmal angezeigt (`MonitorLinkDialog`, zum Kopieren); in der DB liegt nur der SHA-256-Hash. Erneuern macht den alten Link ungültig.
+- Der Kiosk-Link `…/app/monitor/anzeige/<token>` steht dauerhaft im Bearbeiten-Modal (Feld „Link für den Monitor“ mit Kopier-Knopf, `MonitorLink`) und als Kopier-Knopf in der Liste. Das Token liegt im Klartext in der DB und wird nur mit `monitor:verwalten` ausgeliefert. „Link erneuern“ macht den alten Link ungültig; das Feld zeigt danach den neuen. Nach dem Anlegen öffnet das Modal direkt den neuen Monitor.
 - Bearbeiten öffnet ein Modal über `?monitor=<id>` (überlebt Neuladen, Karten sind normale Links).
 - „Zuletzt online“: Jeder Abruf der Kiosk-Seite setzt `zuletzt_gesehen_am` (höchstens einmal pro Minute geschrieben); als „Online“ gilt ein Abruf in den letzten 15 Minuten (`MONITOR_ONLINE_S`), sonst Datum oder „noch nie“.
 
@@ -54,7 +54,7 @@ Flache, verwaltbare Liste (Tab „Typen“): anlegen, umbenennen, archivieren/re
 
 ## Raspberry Pi
 
-Keine Software im Repo, nur Einrichtung. Link aus der App (Monitor anlegen) kopieren, dann:
+Keine Software im Repo, nur Einrichtung. Link aus der App (Monitor bearbeiten oder Kopier-Knopf in der Liste) kopieren, dann:
 
 - Chromium im Kioskmodus starten: `chromium-browser --kiosk --noerrdialogs --disable-infobars --incognito <Link>`.
 - Autostart: den Befehl in die Autostart-Datei der Desktop-Sitzung (z. B. `~/.config/lxsession/LXDE-pi/autostart` mit `@`-Zeile oder `~/.config/autostart/*.desktop`) eintragen.
@@ -68,11 +68,11 @@ Keine Software im Repo, nur Einrichtung. Link aus der App (Monitor anlegen) kopi
 
 ## Dateien
 
-| Bereich     | Dateien                                                                                                                                                                                                                                                                                                           |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Shared      | `packages/shared/src/monitor.ts` (Schemas, DTOs, Gültigkeit, Seitenverhältnis, `qrLayout`, QR-Stil, Bild-Key), Recht in `roles.ts`                                                                                                                                                                                |
-| API         | `packages/api/src/monitor.ts` (Store, räumt Plan-Einträge und Monitor-Plan selbst auf), `monitor.fake.ts`, `monitorPlaylist.ts`, `monitorBilder.ts` (S3), Routen in `routes/monitor.ts`                                                                                                                           |
-| Migrationen | `0310`–`0319` (Typen, Ressourcen, Pläne, Plan-Einträge, Monitore, Indizes, Seed). DSQL ohne Fremdschlüssel und ohne `jsonb`: Verweise sind weiche Referenzen, `qr_stil` ist JSON-Text                                                                                                                             |
-| Web         | `packages/web/src/monitor/` (`MonitorPage` mit Tabs, `RessourcenTab`/`MonitorRessourcePage`, `PlaeneTab`/`MonitorPlanPage`, `MonitoreTab`/`MonitorFormular`/`MonitorLinkDialog`, `TypenTab`, `MonitorAnzeigeSeite`, Abspieler/Folie/Vorschau, `bildSpeicher.ts`), `routes/monitorRouten.tsx`, Route in `main.tsx` |
-| Infra       | `infra/modules/app/main.tf`: Prefix `monitorbilder/*` im Profilbilder-Bucket, API-Gateway-Route `GET /api/monitor/anzeige/{token}`                                                                                                                                                                                |
-| Tests       | `packages/api/src/routes/monitor.test.ts`, `monitorPlaylist.test.ts`, `packages/web/src/monitor/*.test.ts`, `packages/shared/src/roles.test.ts`                                                                                                                                                                   |
+| Bereich     | Dateien                                                                                                                                                                                                                                                                                                     |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Shared      | `packages/shared/src/monitor.ts` (Schemas, DTOs, Gültigkeit, Seitenverhältnis, `qrLayout`, QR-Stil, Bild-Key), Recht in `roles.ts`                                                                                                                                                                          |
+| API         | `packages/api/src/monitor.ts` (Store, räumt Plan-Einträge und Monitor-Plan selbst auf), `monitor.fake.ts`, `monitorPlaylist.ts`, `monitorBilder.ts` (S3), Routen in `routes/monitor.ts`                                                                                                                     |
+| Migrationen | `0310`–`0323` (Typen, Ressourcen, Pläne, Plan-Einträge, Monitore, Indizes, Seed; `0320`–`0323` legen `monitore` mit `token` im Klartext statt `token_hash` neu an). DSQL ohne Fremdschlüssel und ohne `jsonb`: Verweise sind weiche Referenzen, `qr_stil` ist JSON-Text                                     |
+| Web         | `packages/web/src/monitor/` (`MonitorPage` mit Tabs, `RessourcenTab`/`MonitorRessourcePage`, `PlaeneTab`/`MonitorPlanPage`, `MonitoreTab`/`MonitorFormular`/`MonitorLink`, `TypenTab`, `MonitorAnzeigeSeite`, Abspieler/Folie/Vorschau, `bildSpeicher.ts`), `routes/monitorRouten.tsx`, Route in `main.tsx` |
+| Infra       | `infra/modules/app/main.tf`: Prefix `monitorbilder/*` im Profilbilder-Bucket, API-Gateway-Route `GET /api/monitor/anzeige/{token}`                                                                                                                                                                          |
+| Tests       | `packages/api/src/routes/monitor.test.ts`, `monitorPlaylist.test.ts`, `packages/web/src/monitor/*.test.ts`, `packages/shared/src/roles.test.ts`                                                                                                                                                             |

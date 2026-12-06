@@ -1,13 +1,23 @@
-import { Alert, Badge, Button, Group, Loader, Stack, Table, Text } from '@mantine/core';
-import { IconPlus } from '@tabler/icons-react';
+import {
+  ActionIcon,
+  Alert,
+  Badge,
+  Button,
+  CopyButton,
+  Group,
+  Loader,
+  Stack,
+  Table,
+  Text,
+} from '@mantine/core';
+import { IconCheck, IconCopy, IconPlus } from '@tabler/icons-react';
 import { useState, type KeyboardEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { kuerzeVerhaeltnis, MONITOR_ONLINE_S, verhaeltnisText, type MonitorDto } from '@c4/shared';
 import { formatDatumZeit } from '../datum';
 import { KartenOderTabelle, KlickKarte } from '../KartenOderTabelle';
 import { MonitorFormular } from './MonitorFormular';
-import { MonitorLinkDialog } from './MonitorLinkDialog';
-import { useMonitore } from './monitorDaten';
+import { monitorAnzeigeLink, useMonitore } from './monitorDaten';
 
 /** Last sign of life: online badge, a date or "noch nie". */
 function ZuletztOnline({ monitor, jetzt }: Readonly<{ monitor: MonitorDto; jetzt: number }>) {
@@ -17,12 +27,36 @@ function ZuletztOnline({ monitor, jetzt }: Readonly<{ monitor: MonitorDto; jetzt
   return <Text size="sm">{formatDatumZeit(monitor.zuletztGesehenAm)}</Text>;
 }
 
+/** Copy button for the kiosk link; must not open the clickable card or row around it. */
+function LinkKopieren({ token }: Readonly<{ token: string }>) {
+  return (
+    <CopyButton value={monitorAnzeigeLink(token)} timeout={1500}>
+      {({ copied, copy }) => (
+        <ActionIcon
+          variant="subtle"
+          color={copied ? 'teal' : 'gray'}
+          size={42}
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            copy();
+          }}
+          onKeyDown={(e) => e.stopPropagation()}
+          aria-label={copied ? 'Kopiert' : 'Link kopieren'}
+        >
+          {copied ? <IconCheck size={20} /> : <IconCopy size={20} />}
+        </ActionIcon>
+      )}
+    </CopyButton>
+  );
+}
+
 const monitorLink = (id: string) => `/monitor?tab=monitore&monitor=${encodeURIComponent(id)}`;
 
 const verhaeltnisVon = (m: MonitorDto) =>
   verhaeltnisText(kuerzeVerhaeltnis(m.seitenverhaeltnisBreite, m.seitenverhaeltnisHoehe));
 
-/** Monitors: list, create/edit in a modal; a new link is shown once after creating or renewing it. */
+/** Monitors: list with a copy button for the link, create/edit in a modal (which shows the link). */
 export function MonitoreTab() {
   const { data: monitore = [], isLoading, error } = useMonitore();
   const [params, setParams] = useSearchParams();
@@ -37,7 +71,6 @@ export function MonitoreTab() {
     });
   };
   const [jetzt] = useState(() => Date.now());
-  const [link, setLink] = useState<{ name: string; token: string } | null>(null);
 
   const oeffnen = (m: MonitorDto) => setFormular({ monitor: m });
   const taste = (m: MonitorDto) => (e: KeyboardEvent) => {
@@ -68,7 +101,10 @@ export function MonitoreTab() {
               <Text fw={600} style={{ minWidth: 0 }}>
                 {m.name}
               </Text>
-              <Badge variant="light">{verhaeltnisVon(m)}</Badge>
+              <Group gap="xs" wrap="nowrap">
+                <Badge variant="light">{verhaeltnisVon(m)}</Badge>
+                <LinkKopieren token={m.token} />
+              </Group>
             </Group>
             <Text size="sm" c="dimmed" mt={4}>
               Plan: {m.planName ?? 'kein Plan'}
@@ -87,6 +123,7 @@ export function MonitoreTab() {
             <Table.Th>Seitenverhältnis</Table.Th>
             <Table.Th>Plan</Table.Th>
             <Table.Th>Zuletzt online</Table.Th>
+            <Table.Th w={60}>Link</Table.Th>
           </Table.Tr>
         }
         zeile={(m) => (
@@ -102,6 +139,9 @@ export function MonitoreTab() {
             <Table.Td>
               <ZuletztOnline monitor={m} jetzt={jetzt} />
             </Table.Td>
+            <Table.Td>
+              <LinkKopieren token={m.token} />
+            </Table.Td>
           </Table.Tr>
         )}
       />
@@ -109,14 +149,11 @@ export function MonitoreTab() {
         <MonitorFormular
           monitor={formular.monitor}
           onClose={() => setFormular(null)}
-          onLink={(name, token) => {
-            setFormular(null);
-            setLink({ name, token });
+          onAngelegt={(id) => {
+            setNeu(false);
+            setParams({ tab: 'monitore', monitor: id }, { replace: true });
           }}
         />
-      )}
-      {link && (
-        <MonitorLinkDialog name={link.name} token={link.token} onClose={() => setLink(null)} />
       )}
     </Stack>
   );

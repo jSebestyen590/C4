@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { and, asc, eq, isNull, lt, or, sql } from 'drizzle-orm';
 import {
   monitorQrStilSchema,
@@ -18,10 +18,6 @@ import type { PlaylistEintrag } from './monitorPlaylist';
 
 // Monitor (see docs/monitor.md): resources, types, plans and monitors. Aurora DSQL has no foreign
 // keys, so the store deletes dependent rows itself and keeps names unique (case-insensitive).
-
-/** sha256 hex of a monitor token; only this hash is stored. */
-export const monitorTokenHash = (token: string): string =>
-  createHash('sha256').update(token).digest('hex');
 
 export const monitorTokenErzeugen = (): string => randomBytes(32).toString('base64url');
 
@@ -84,6 +80,7 @@ export interface MonitorDaten {
   seitenverhaeltnisBreite: number;
   seitenverhaeltnisHoehe: number;
   planId: string | null;
+  token: string;
   zuletztGesehenAm: Date | null;
   erstelltAm: Date;
 }
@@ -127,14 +124,14 @@ export interface MonitorStore {
   monitore(): Promise<MonitorDaten[]>;
   monitor(id: string): Promise<MonitorDaten | undefined>;
   /** Throws `MonitorNameDoppelt`. */
-  monitorAnlegen(daten: MonitorSchreiben, tokenHash: string): Promise<string>;
+  monitorAnlegen(daten: MonitorSchreiben, token: string): Promise<string>;
   /** Throws `MonitorNameDoppelt`; false when the monitor does not exist. */
   monitorAendern(id: string, daten: MonitorSchreiben): Promise<boolean>;
   monitorLoeschen(id: string): Promise<boolean>;
   /** Replaces the token; false when the monitor does not exist. */
-  tokenErneuern(id: string, tokenHash: string): Promise<boolean>;
+  tokenErneuern(id: string, token: string): Promise<boolean>;
   /** The monitor of a token hash. */
-  monitorPerTokenHash(tokenHash: string): Promise<MonitorDaten | undefined>;
+  monitorPerToken(token: string): Promise<MonitorDaten | undefined>;
   /** Marks the monitor as seen now, written at most once per `GESEHEN_ABSTAND_S`. */
   gesehen(id: string, jetzt: Date): Promise<void>;
 }
@@ -157,6 +154,7 @@ export function createMonitorStore(db: Db): MonitorStore {
     seitenverhaeltnisBreite: r.seitenverhaeltnisBreite,
     seitenverhaeltnisHoehe: r.seitenverhaeltnisHoehe,
     planId: r.planId,
+    token: r.token,
     zuletztGesehenAm: r.zuletztGesehenAm,
     erstelltAm: r.erstelltAm,
   });
@@ -360,12 +358,12 @@ export function createMonitorStore(db: Db): MonitorStore {
       return row && monitorDaten(row);
     },
 
-    async monitorAnlegen(daten, tokenHash) {
+    async monitorAnlegen(daten, token) {
       return db.transaction(async (tx) => {
         const namen = await tx.select({ name: monitore.name }).from(monitore);
         if (namen.some((m) => gleicherName(m.name, daten.name))) throw new MonitorNameDoppelt();
         const id = randomUUID();
-        await tx.insert(monitore).values({ id, ...daten, tokenHash });
+        await tx.insert(monitore).values({ id, ...daten, token });
         return id;
       });
     },
@@ -390,17 +388,17 @@ export function createMonitorStore(db: Db): MonitorStore {
       return rows.length > 0;
     },
 
-    async tokenErneuern(id, tokenHash) {
+    async tokenErneuern(id, token) {
       const rows = await db
         .update(monitore)
-        .set({ tokenHash })
+        .set({ token })
         .where(eq(monitore.id, id))
         .returning({ id: monitore.id });
       return rows.length > 0;
     },
 
-    async monitorPerTokenHash(tokenHash) {
-      const [row] = await db.select().from(monitore).where(eq(monitore.tokenHash, tokenHash));
+    async monitorPerToken(token) {
+      const [row] = await db.select().from(monitore).where(eq(monitore.token, token));
       return row && monitorDaten(row);
     },
 

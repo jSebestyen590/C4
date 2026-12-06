@@ -542,14 +542,10 @@ export interface MonitorDto {
   seitenverhaeltnisHoehe: number;
   planId: string | null;
   planName: string | null;
+  /** Secret link token; only delivered to users with `monitor:verwalten`. */
+  token: string;
   zuletztGesehenAm: string | null;
   erstelltAm: string;
-}
-
-/** Answer of creating a monitor or renewing its link: the plain token is shown only here. */
-export interface MonitorMitTokenDto {
-  monitor: MonitorDto;
-  token: string;
 }
 
 /** A monitor counts as online when it fetched its playlist within this time. */

@@ -94,7 +94,7 @@ alles in der App: Ressourcen (Bild, QR-Code), Ressourcentypen, Pläne (Ablauf au
   `dauer_s` int null; CHECK genau eins von `ressource_id`/`typ_id`; PK (`plan_id`,`position`). Speichern ersetzt alle
   Einträge eines Plans.
 - `monitore`: `id`, `name` unique, `seitenverhaeltnis_breite`/`_hoehe` int CHECK 1–100 (gekürzt gespeichert), `plan_id`
-  null (ON DELETE SET NULL), `token_hash` text unique, `zuletzt_gesehen_am` timestamptz null, `erstellt_am`.
+  null (ON DELETE SET NULL), `token` text unique (Klartext, nur mit `monitor:verwalten` sichtbar), `zuletzt_gesehen_am` timestamptz null, `erstellt_am`.
 - Seed-Migration der drei Typen.
 - Vorbild: `0302_feedback.sql`; Typen-Vorbild `0026_ifco_typen.sql`, Token-Vorbild `0061_kalender_tokens.sql`.
 
@@ -151,8 +151,8 @@ Admin-Mapping; `roles.test.ts` anpassen.
     Entfernen; Anzahl der aktuell daraus resultierenden Ressourcen; Button „Vorschau“ (Vollbild-Modal). Liste der
     Monitore, die den Plan nutzen.
   - Monitore: Liste (Name, Seitenverhältnis, Plan, zuletzt online). Anlegen/Bearbeiten im Modal (Name,
-    Seitenverhältnis als Select der Vorgaben + „Eigenes“, Plan); nach Anlegen/„Link erneuern“ Link mit Kopier-Button
-    anzeigen (einmalig), Hinweis, dass der alte Link ungültig wird. Löschen mit `BestaetigenDialog`.
+    Seitenverhältnis als Select der Vorgaben + „Eigenes“, Plan); der Link steht dauerhaft im Bearbeiten-Modal (Feld mit Kopier-Knopf) und als Kopier-Knopf in der Liste;
+    „Link erneuern“ mit Hinweis, dass der alte Link ungültig wird. Löschen mit `BestaetigenDialog`.
   - Typen: flache Liste mit Archivierung nach Vorbild `IfcoTypenTab.tsx` / `KalenderStammdatenTab.tsx`.
 - **Kiosk-Seite** `/monitor/anzeige/:token`: außerhalb von `AppLayout`, ohne `Protected`; in `App.tsx` vor dem Layout
   abzweigen (es gibt bisher keine Seite ohne Layout). Vollbild schwarz, sanfte Überblendung, nächstes Element
@@ -200,7 +200,7 @@ Wichtige Dateien:
   `MonitorAbspieler`/`MonitorFolie`/`MonitorQrCode`/`MonitorVorschau`, `abspielLogik.ts`, `bildSpeicher.ts`;
   Verwaltung `MonitorPage.tsx` (Tabs), `RessourcenTab`, `MonitorRessourcePage` (+ `RessourceQrFelder`, `QrStilAuswahl`,
   `QrSeitenbildFormat`, `MonitorBildFeld`, `ressourcenLogik.ts`), `PlaeneTab`/`MonitorPlanPage`, `MonitoreTab`/
-  `MonitorFormular`/`MonitorLinkDialog`, `TypenTab`; `routes/monitorRouten.tsx`. Allgemeiner Zuschnitt
+  `MonitorFormular`/`MonitorLink`, `TypenTab`; `routes/monitorRouten.tsx`. Allgemeiner Zuschnitt
   `packages/web/src/BildZuschnitt.tsx` (`ProfilbildZuschnitt` ist ein Wrapper).
 
 Abweichungen vom Plan:
@@ -223,9 +223,10 @@ Offen / bekannt:
 
 - „Neu zuschneiden“ lädt das gespeicherte Bild mit `cache: 'no-store'` (sonst CORS-Fehler durch die gecachte
   `<img>`-Antwort ohne CORS-Header); auf dev bestätigt, ebenso Hinweis weg nach „Übernehmen“ und Handy-Filter.
+- Feedback-Runde 1: Token im Klartext (Migrationen 0320–0323 legen `monitore` neu an), Link dauerhaft sichtbar mit Kopier-Knopf; dev-Monitore danach neu anlegen.
 - Raspberry-Pi-Setup nur dokumentiert, nicht auf echtem Pi getestet.
 - Flow-Specs (`Spec: ja`) werden in der letzten Feedback-Runde geschrieben.
-- Testdaten auf dev: Monitore „E2E Monitor 16:9“/„E2E Monitor hoch“, Plan „E2E Plan“, Ressourcen „E2E …“, Typ „E2E Testtyp 2“.
+- Testdaten auf dev (nach der Migration 0320 gelöscht, E2E-Monitore müssen neu angelegt werden): Monitore „E2E Monitor 16:9“/„E2E Monitor hoch“, Plan „E2E Plan“, Ressourcen „E2E …“, Typ „E2E Testtyp 2“.
 
 ## Prüfabläufe
 
@@ -243,10 +244,10 @@ Vorbedingung: Login als Testuser2 (Admin); Seed-Typen Eventwerbung, Externe Werb
 7. Klick Button "E2E Testtyp 2 reaktivieren"
 8. Klick Tab "Monitore"
 9. Klick Button "Monitor anlegen", Feld "Name" = "E2E Monitor 16:9", Seitenverhältnis bleibt "16:9", Plan bleibt "Kein Plan", Klick Button "Speichern"
-10. Im Dialog "Link für E2E Monitor 16:9": Text "Nur jetzt sichtbar", Button "Link kopieren", Klick Button "Schließen"
-11. Klick Button "Monitor anlegen", Feld "Name" = "E2E Monitor hoch", Auswahl "Seitenverhältnis" = "Eigenes", Feld "Breite" = "18", Feld "Höhe" = "32", Klick Button "Speichern", Klick Button "Schließen"
+10. Das Bearbeiten-Modal des neuen Monitors öffnet sich (`?monitor=<id>`): Feld "Link für den Monitor" mit Link, Button "Link kopieren"; Klick Button "Abbrechen"
+11. Klick Button "Monitor anlegen", Feld "Name" = "E2E Monitor hoch", Auswahl "Seitenverhältnis" = "Eigenes", Feld "Breite" = "18", Feld "Höhe" = "32", Klick Button "Speichern", Klick Button "Abbrechen"
 12. Klick auf die Karte "E2E Monitor hoch"
-13. Klick Button "Link erneuern", im Bestätigungsdialog "Link erneuern?" Klick Button "Link erneuern", im neuen Link-Dialog Klick Button "Schließen"
+13. Klick Button "Link erneuern", im Bestätigungsdialog "Link erneuern?" Klick Button "Link erneuern"; Meldung "Neuer Link erstellt. Der alte Link ist ungültig." und das Feld "Link für den Monitor" zeigt den neuen Link
     Erwartet:
 
 - URL enthält nach Schritt 2 `?tab=typen`, nach Schritt 8 `?tab=monitore`.
@@ -255,7 +256,7 @@ Vorbedingung: Login als Testuser2 (Admin); Seed-Typen Eventwerbung, Externe Werb
 - Nach Schritt 7 ohne Badge.
 - Monitore-Liste zeigt "E2E Monitor 16:9" mit "16:9", "Plan: kein Plan", "Zuletzt online: noch nie"; "E2E Monitor hoch" mit "9:16".
 - Beim Öffnen der Karte (Schritt 12) ist die URL `?tab=monitore&monitor=<id>`, Titel "Monitor bearbeiten", Felder vorbelegt (Name, "9:16", "Kein Plan").
-- Nach Schritt 13 neuer Link im Dialog (anders als zuvor), `monitor`-Parameter aus der URL entfernt.
+- Nach Schritt 13 zeigt das Feld einen neuen Link (anders als zuvor), das Modal bleibt offen. Die Liste hat je Monitor einen Knopf "Link kopieren", der die Karte nicht öffnet.
 
 ### Bild-Ressource anlegen (zugeschnitten, mit Ablauf)
 
@@ -388,13 +389,13 @@ Vorbedingung: Typen "Eventwerbung" und "Vereinsinfo"; Ressourcen "E2E Bild" (Eve
 
 ### Monitor + Kiosk
 
-Route: /monitor?tab=monitore und /monitor/anzeige/<token> · Breite: Telefon (Verwaltung), Kiosk 1280x720 und 720x1280 · Spec: ja (Token-Link aus dem Dialog lesen; Kiosk-Größe per Playwright-Viewport)
+Route: /monitor?tab=monitore und /monitor/anzeige/<token> · Breite: Telefon (Verwaltung), Kiosk 1280x720 und 720x1280 · Spec: ja (Token-Link aus dem Feld "Link für den Monitor" lesen; Kiosk-Größe per Playwright-Viewport)
 Vorbedingung: Plan "E2E Plan"; Monitore "E2E Monitor 16:9" (16:9) und "E2E Monitor hoch" (9:16)
 
 1. Klick "E2E Monitor 16:9"; Combobox "Plan" → "E2E Plan"; Klick "Speichern"
 2. Gleiches für "E2E Monitor hoch"
 3. Klick "E2E Monitor 16:9" → Button "Link erneuern" → im Dialog "Link erneuern?" Button "Link erneuern" bestätigen
-4. Linkfeld im Dialog "Link für E2E Monitor 16:9" lesen (Hinweis "Nur jetzt sichtbar"), Button "Schließen"
+4. Feld "Link für den Monitor" im Modal "Monitor bearbeiten" lesen (zeigt den neuen Link), Button "Abbrechen"
 5. Gleiches für "E2E Monitor hoch"
 6. Link 16:9 bei Viewport 1280x720 öffnen, ca. 25 s beobachten
 7. Link hoch bei Viewport 720x1280 öffnen

@@ -2211,14 +2211,14 @@ export const monitorPlanEintraege = pgTable(
 );
 export type MonitorPlanEintragRow = typeof monitorPlanEintraege.$inferSelect;
 
-/** A screen; only the hash of its link token is stored. */
+/** A screen; the secret link token is stored in plain text (only shown to monitor:verwalten). */
 export const monitore = pgTable('monitore', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
   seitenverhaeltnisBreite: integer('seitenverhaeltnis_breite').notNull(),
   seitenverhaeltnisHoehe: integer('seitenverhaeltnis_hoehe').notNull(),
   planId: text('plan_id'),
-  tokenHash: text('token_hash').notNull(),
+  token: text('token').notNull(),
   zuletztGesehenAm: timestamp('zuletzt_gesehen_am', { withTimezone: true }),
   erstelltAm: timestamp('erstellt_am', { withTimezone: true }).notNull().defaultNow(),
 });
