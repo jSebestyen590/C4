@@ -6,6 +6,7 @@ import {
   Group,
   Loader,
   Select,
+  SimpleGrid,
   Stack,
   Table,
   Text,
@@ -108,7 +109,11 @@ export function RessourcenTab() {
   return (
     <Stack>
       <Group justify="space-between" align="flex-end" gap="xs">
-        <Group align="flex-end" gap="xs" style={{ flex: 1 }}>
+        <SimpleGrid
+          cols={{ base: 1, xs: 2 }}
+          spacing="xs"
+          style={{ flex: '1 1 20rem', alignItems: 'end' }}
+        >
           <Select
             label="Typ"
             placeholder="Alle Typen"
@@ -119,7 +124,6 @@ export function RessourcenTab() {
             }))}
             value={typId}
             onChange={setTypId}
-            style={{ flex: '1 1 10rem' }}
           />
           <Select
             label="Status"
@@ -127,9 +131,8 @@ export function RessourcenTab() {
             data={STATUS_OPTIONEN}
             value={status}
             onChange={(v) => setStatus((v as StatusFilter | null) ?? 'offen')}
-            style={{ flex: '1 1 10rem' }}
           />
-        </Group>
+        </SimpleGrid>
         <Button
           leftSection={<IconPlus size={18} />}
           onClick={() => void navigate('/monitor/ressourcen/neu')}

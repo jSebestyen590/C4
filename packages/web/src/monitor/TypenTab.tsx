@@ -1,4 +1,15 @@
-import { Alert, Badge, Button, Group, Loader, Paper, Stack, Switch, Text } from '@mantine/core';
+import {
+  ActionIcon,
+  Alert,
+  Badge,
+  Button,
+  Group,
+  Loader,
+  Paper,
+  Stack,
+  Switch,
+  Text,
+} from '@mantine/core';
 import { IconArchive, IconArchiveOff, IconEdit, IconPlus } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
@@ -62,23 +73,23 @@ export function TypenTab() {
               {t.archiviert && <Badge color="gray">Archiviert</Badge>}
             </Group>
             <Group gap="xs" wrap="nowrap">
-              <Button
+              <ActionIcon
                 variant="default"
+                size="input-md"
                 aria-label={`${t.name} umbenennen`}
-                px="xs"
                 onClick={() => setFormular({ typ: t })}
               >
                 <IconEdit size={18} />
-              </Button>
-              <Button
+              </ActionIcon>
+              <ActionIcon
                 variant="default"
+                size="input-md"
                 aria-label={t.archiviert ? `${t.name} reaktivieren` : `${t.name} archivieren`}
-                px="xs"
                 loading={archivieren.isPending && archivieren.variables?.id === t.id}
                 onClick={() => archivieren.mutate(t)}
               >
                 {t.archiviert ? <IconArchiveOff size={18} /> : <IconArchive size={18} />}
-              </Button>
+              </ActionIcon>
             </Group>
           </Group>
         </Paper>

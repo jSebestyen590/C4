@@ -48,6 +48,7 @@ import { monitorVerhaeltnisse, waehleVerhaeltnis } from './ressourcenLogik';
 type Art = 'bild' | 'qr';
 const ARTEN: Record<Art, string> = { bild: 'Bild', qr: 'QR-Code' };
 const KEIN_ZUSCHNITT = 'frei';
+const NEU_ZUSCHNEIDEN_TEXT = 'Das Bildformat hat sich geändert. Schneide das Seitenbild neu zu.';
 const LISTE = '/monitor';
 
 /** Create or edit a resource (image or QR code); the kind of an existing resource is fixed. */
@@ -161,8 +162,7 @@ function RessourcenFormular({ ressource }: Readonly<{ ressource?: MonitorRessour
     if (art === 'bild') return bild ? null : 'Bitte wähle ein Bild.';
     if (qr.logo === 'eigenes' && !qr.logoBild) return 'Bitte lade ein eigenes Logo hoch.';
     if (qr.seitenbild && !qr.bild) return 'Bitte wähle ein Seitenbild oder schalte es aus.';
-    if (seitenbildNeuZuschneiden(qr))
-      return 'Das Bildformat hat sich geändert. Schneide das Seitenbild neu zu.';
+    if (art === 'qr' && seitenbildNeuZuschneiden(qr)) return NEU_ZUSCHNEIDEN_TEXT;
     return null;
   };
 
@@ -183,6 +183,12 @@ function RessourcenFormular({ ressource }: Readonly<{ ressource?: MonitorRessour
     if (problem || Object.keys(felder).length > 0) return;
     speichern.mutate();
   };
+
+  // The re-crop hint is derived from the current state, not kept as a stored error.
+  const angezeigterFehler =
+    fehler === NEU_ZUSCHNEIDEN_TEXT && !(art === 'qr' && seitenbildNeuZuschneiden(qr))
+      ? null
+      : fehler;
 
   const vorschauEintrag: MonitorAnzeigeEintragDto =
     art === 'bild'
@@ -319,7 +325,7 @@ function RessourcenFormular({ ressource }: Readonly<{ ressource?: MonitorRessour
             />
           </Stack>
 
-          {fehler && <Alert color="red">{fehler}</Alert>}
+          {angezeigterFehler && <Alert color="red">{angezeigterFehler}</Alert>}
           <Button type="submit" loading={speichern.isPending}>
             Speichern
           </Button>
