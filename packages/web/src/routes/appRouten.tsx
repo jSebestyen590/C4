@@ -9,6 +9,7 @@ import { inventarRouten } from './inventarRouten';
 import { kalenderRouten } from './kalenderRouten';
 import { lagerRouten } from './lagerRouten';
 import { mitgliederRouten } from './mitgliederRouten';
+import { monitorRouten } from './monitorRouten';
 import { persoenlichRouten } from './persoenlichRouten';
 import { postenRouten } from './postenRouten';
 import { privatpartysRouten } from './privatpartysRouten';
@@ -42,6 +43,7 @@ export function appRouten(config: AppConfig) {
       {umfragenRouten()}
       {lagerRouten()}
       {inventarRouten()}
+      {monitorRouten()}
       {kalenderRouten()}
       {themenRouten()}
       <Route path="*" element={<Navigate to="/" replace />} />

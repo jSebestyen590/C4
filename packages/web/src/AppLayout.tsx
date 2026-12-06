@@ -42,6 +42,7 @@ import {
   IconKey,
   IconListCheck,
   IconBox,
+  IconDeviceTv,
   IconPackage,
   IconLogout,
   IconMessageReport,
@@ -415,6 +416,12 @@ export function AppLayout({ children }: Readonly<{ children: ReactNode }>) {
       label: 'Inventar',
       icon: <IconBox size={20} />,
       show: can('inventar:lesen'),
+    },
+    {
+      to: '/monitor',
+      label: 'Monitor',
+      icon: <IconDeviceTv size={20} />,
+      show: can('monitor:verwalten'),
     },
     {
       to: '/buch',

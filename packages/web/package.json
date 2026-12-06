@@ -32,6 +32,7 @@
     "dayjs": "^1.11.23",
     "hono": "^4.13.23",
     "oidc-client-ts": "^3.5.0",
+    "qr-code-styling": "^1.9.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-easy-crop": "^6.2.5",

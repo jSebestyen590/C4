@@ -168,6 +168,7 @@ resource "aws_iam_role_policy" "lambda" {
           "${aws_s3_bucket.profilbilder.arn}/profilbilder/*",
           "${aws_s3_bucket.profilbilder.arn}/protokollbilder/*",
           "${aws_s3_bucket.profilbilder.arn}/feedbackbilder/*",
+          "${aws_s3_bucket.profilbilder.arn}/monitorbilder/*",
         ]
       },
       {
@@ -319,6 +320,14 @@ resource "aws_apigatewayv2_route" "kalender_feed" {
 resource "aws_apigatewayv2_route" "vcard" {
   api_id    = aws_apigatewayv2_api.this.id
   route_key = "GET /api/vcard/{token}/{datei}"
+  target    = "integrations/${aws_apigatewayv2_integration.lambda.id}"
+}
+
+# The monitor in the club (Raspberry Pi in kiosk mode) has no login: the secret token in the URL is the
+# credential (only its hash is stored). More specific than the proxy route below, so it wins.
+resource "aws_apigatewayv2_route" "monitor_anzeige" {
+  api_id    = aws_apigatewayv2_api.this.id
+  route_key = "GET /api/monitor/anzeige/{token}"
   target    = "integrations/${aws_apigatewayv2_integration.lambda.id}"
 }
 

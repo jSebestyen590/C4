@@ -51,7 +51,10 @@ they only carry the tools they need, so each call starts with a much smaller con
   implementation step. Small features stay in the planning session. This applies even when the
   prompt says "plan and implement": write the plan file, then propose a new session for the
   implementation instead of starting it here (Scheibe 5 in one session: ~180k average main context,
-  separately planned Scheibe 8: ~145k at twice the size).
+  separately planned Scheibe 8: ~145k at twice the size). Once the user approves the plan, start the
+  implementation session directly (`start_session` with `initiation: "user_asked"`, context `fresh`,
+  brief pointing to the plan file and branch), not as a proposal card: cards don't reach the user over
+  Remote Control.
 - Dev feedback rounds run in a fresh session each: when a round is done (fixed, pushed, deployed),
   end with the `- [ ]` checklist of open and re-test points and propose a new session that starts
   from that checklist and the PR/branch. Long multi-day feedback sessions grew to 200k+ average main

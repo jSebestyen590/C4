@@ -15,6 +15,7 @@ import type { AppConfig } from '@c4/shared';
 import { App } from './App';
 import { AuthProvider } from './auth';
 import { loadAppConfig } from './config';
+import { MonitorAnzeigeSeite } from './monitor/MonitorAnzeigeSeite';
 import { createQueryClient } from './queryClient';
 import { theme } from './theme';
 
@@ -30,9 +31,16 @@ function Root() {
   const router = useMemo(
     () =>
       config
-        ? createBrowserRouter([{ path: '*', element: <App config={config} /> }], {
-            basename: '/app',
-          })
+        ? createBrowserRouter(
+            [
+              // Public kiosk page: outside the layout, no login.
+              { path: '/monitor/anzeige/:token', element: <MonitorAnzeigeSeite /> },
+              { path: '*', element: <App config={config} /> },
+            ],
+            {
+              basename: '/app',
+            },
+          )
         : null,
     [config],
   );
