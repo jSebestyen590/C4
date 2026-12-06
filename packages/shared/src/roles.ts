@@ -42,6 +42,7 @@ export const PERMISSIONS = [
   'finanzen:verwalten',
   'finanzen:pruefen',
   'rechte:vergeben',
+  'feedback:verwalten',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -65,6 +66,7 @@ export const POSTEN_RECHTE = [
   'finanzen:verwalten',
   'finanzen:pruefen',
   'rechte:vergeben',
+  'feedback:verwalten',
 ] as const satisfies readonly Permission[];
 export type PostenRecht = (typeof POSTEN_RECHTE)[number];
 
@@ -97,6 +99,7 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   'themen:verwalten': 'Themen verwalten',
   'privatpartys:verwalten': 'Privatpartys verwalten',
   'schulungen:verwalten': 'Schulungen verwalten',
+  'feedback:verwalten': 'Feedback verwalten',
   'buch:lesen': 'Eigenes Buch lesen',
   'kasse:zaehlen': 'Kasse zählen',
   'belege:einreichen': 'Belege einreichen',
@@ -128,6 +131,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'finanzen:verwalten',
     'finanzen:pruefen',
     'rechte:vergeben',
+    'feedback:verwalten',
   ],
 };
 

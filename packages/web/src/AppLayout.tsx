@@ -44,6 +44,7 @@ import {
   IconBox,
   IconPackage,
   IconLogout,
+  IconMessageReport,
   IconTimeline,
   IconMoon,
   IconSchool,
@@ -522,6 +523,15 @@ export function AppLayout({ children }: Readonly<{ children: ReactNode }>) {
           )}
         </AppShell.Section>
         <AppShell.Section>
+          <NavLink
+            component={Link}
+            to="/feedback/neu"
+            state={{ seite: pathname + location.search }}
+            label="Feedback geben"
+            leftSection={<IconMessageReport size={20} />}
+            onClick={close}
+            py="sm"
+          />
           <NavLink
             label="Abmelden"
             leftSection={<IconLogout size={20} />}

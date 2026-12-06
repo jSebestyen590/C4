@@ -17,6 +17,8 @@ import { type WarenStore } from './waren';
 import { type InventarStore } from './inventar';
 import { type ThemenStore } from './themen';
 import { type TodosStore } from './todos';
+import { type FeedbackStore } from './feedback';
+import { type Feedbackbilder } from './feedbackBilder';
 import { type SchluesselStore } from './schluessel';
 import { type SchluesselAnfragenStore } from './schluesselAnfragen';
 import { type TrichterStore } from './trichter';
@@ -41,6 +43,7 @@ import { privatpartysRoutes } from './routes/privatpartys';
 import { schulungenRoutes } from './routes/schulungen';
 import { themenRoutes } from './routes/themen';
 import { todosRoutes } from './routes/todos';
+import { feedbackRoutes } from './routes/feedback';
 import { protokolleRoutes } from './routes/protokolle';
 import { trichterRoutes } from './routes/trichter';
 import { finanzenRoutes } from './routes/finanzen';
@@ -73,6 +76,8 @@ export interface AppDeps {
   schluesselAnfragen: SchluesselAnfragenStore;
   themen: ThemenStore;
   todos: TodosStore;
+  feedback: FeedbackStore;
+  feedbackbilder: Feedbackbilder;
   umfragen: UmfragenStore;
   trichter: TrichterStore;
   lagerAbgleich: LagerAbgleichStore;
@@ -139,6 +144,7 @@ export function createApp(deps: AppDeps) {
       .route('/', schulungenRoutes(ctx))
       .route('/', todosRoutes(ctx))
       .route('/', themenRoutes(ctx))
+      .route('/', feedbackRoutes(ctx))
       .route('/', protokolleRoutes(ctx))
       .route('/', trichterRoutes(ctx))
       .route('/', finanzenRoutes(ctx))

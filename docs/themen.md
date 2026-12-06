@@ -35,14 +35,14 @@ Abschnitte: Invarianten, Dateien, Datenmodell, Seiten, Rechte, API, Verlauf, Zus
 
 ## Datenmodell
 
-Migrationen `0302`–`0309` (je mit Down-Datei, Schema in `packages/api/src/db/schema.ts`):
+Migrationen `0305`–`0309` (je mit Down-Datei, Schema in `packages/api/src/db/schema.ts`):
 
-- `0302`/`0303` sind Platzhalter (`SELECT 1`, ersetzt durch 0307–0309). `0307_themen_alt_entfernen` löscht die Tabelle der ersten Fassung (mit `abschnitt`), `0308_themen`: Tabelle `themen`: `id`, `titel`, `beschreibung` (Klartext mit Zeilenumbrüchen, darf leer sein), `status`,
+- `0305_themen`: Tabelle `themen`: `id`, `titel`, `beschreibung` (Klartext mit Zeilenumbrüchen, darf leer sein), `status`,
   `geschlossen_von`, `geschlossen_am`, `geschlossen_durch` (Protokoll-Id, `NULL` = außerhalb eines Protokolls), `erstellt_von`,
-  `erstellt_am`, `geaendert_von`, `geaendert_am`. `0309`: Index auf `status`.
-- `0304_thema_kommentare`: `id`, `thema_id`, `verfasst_von`, `text`, `erstellt_am`, `geaendert_am` (`NULL` = nie bearbeitet, die
-  UI zeigt sonst „bearbeitet“). `0305`: Index auf `thema_id`.
-- `0306_themen_verwalten_rechte`: Recht `themen:verwalten` für `vorstandsvorsitz`, `stellvertretender-vorstandsvorsitz`, `buchhaltung`
+  `erstellt_am`, `geaendert_von`, `geaendert_am`. `0306`: Index auf `status`.
+- `0307_thema_kommentare`: `id`, `thema_id`, `verfasst_von`, `text`, `erstellt_am`, `geaendert_am` (`NULL` = nie bearbeitet, die
+  UI zeigt sonst „bearbeitet“). `0308`: Index auf `thema_id`.
+- `0309_themen_verwalten_rechte`: Recht `themen:verwalten` für `vorstandsvorsitz`, `stellvertretender-vorstandsvorsitz`, `buchhaltung`
   und jeden Posten mit `protokolle:schreiben` (es gibt keinen festen Posten „Protokoll“); idempotent (`ON CONFLICT DO NOTHING`).
 
 Grenzen: Titel höchstens 200, Beschreibung 5000, Kommentar 2000 Zeichen (`THEMA_TITEL_MAX` usw.).

@@ -295,22 +295,18 @@ Route: / · Breite: Telefon und Desktop · Spec: nein (nur Navigation, keine Dat
 
 ## Stand der Umsetzung
 
-Branch `themen-sammeln`, PR https://github.com/jSebestyen590/C4/pull/134 (Themen-Tabelle per 0307–0309 neu angelegt;
-0302/0303 sind leere Platzhalter). Dev ist seit 05.12. für den Branch `feedback` freigegeben (Migrationen ab 0310): vor dem
-nächsten Re-Test fragen und `themen-sammeln` neu deployen.
+Branch `themen-sammeln`, PR https://github.com/jSebestyen590/C4/pull/134, `main` (inkl. Feedback, PR 135) eingemergt, auf dev deployt.
 
-Migrationen beim Rebase: `feedback` belegt 0302–0304 und mergt voraussichtlich zuerst. Dann die Themen-Migrationen
-lückenlos dahinter neu nummerieren und dabei zusammenfassen: die Platzhalter (alt 0302/0303) und `themen_alt_entfernen`
-(alt 0307, `DROP TABLE`) ersatzlos löschen, übrig bleiben `themen` (ohne `abschnitt`), Status-Index, `thema_kommentare`,
-Index, Rechte (je mit down-Datei). Auf dev laufen sie unter neuen Namen erneut, sind aber alle `IF NOT EXISTS` bzw.
-`ON CONFLICT DO NOTHING` und lassen die bestehenden Tabellen samt Daten stehen; ohne `DROP TABLE` gehen keine Themen verloren. Unit-Tests, Typen, Lint, Build und `pnpm e2e` gegen dev grün.
+Migrationen: nach dem Merge von `main` (Feedback belegt 0302–0304) zusammengefasst auf 0305 `themen`, 0306 Status-Index,
+0307 `thema_kommentare`, 0308 Index, 0309 Rechte; die Platzhalter und `themen_alt_entfernen` (`DROP TABLE`) sind entfallen.
+Auf dev laufen sie unter neuem Namen erneut, sind aber idempotent und lassen die Daten stehen.
 
 Wichtige Dateien:
 
 - Shared: `packages/shared/src/themen.ts` (Schemas, DTOs, `themaVerlauf`), `protokolle.ts` (`bausteinSitzungsthema`,
   `sitzungsthemaBaustein`, Prüfung), `protokollAktionen.ts` (`thema.schliessen`), `roles.ts` (`themen:verwalten`).
 - API: `packages/api/src/routes/themen.ts` (alle Endpunkte `protokolle:lesen`), Store `themen.ts` + `themen.fake.ts`,
-  `protokollAktionen.ts`, Migrationen `0304`–`0309`.
+  `protokollAktionen.ts`, Migrationen `0305`–`0309`.
 - Web Themen: `packages/web/src/themen/` (`themenDaten.ts`, `KommentarListe.tsx`, `ThemaVerlauf.tsx`, `ThemaAnzeige.tsx`
   mit `MitgliedName`, `ThemaFormular.tsx`), Seiten `pages/ThemenPage.tsx`, `ThemaFormularPages.tsx`, `ThemaDetailPage.tsx`,
   Routen `routes/themenRouten.tsx`.
