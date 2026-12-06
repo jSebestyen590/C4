@@ -57,7 +57,7 @@ Abweichungen vom Plan:
 - Drei Migrationen statt einer (ein Statement je Datei).
 - Löschen über `BestaetigenDialog` statt `LoeschenDialog` (kein Archivieren).
 - Button „Neue Anleitung“ statt „Anleitung anlegen“ (wurde am Handy abgeschnitten).
-- `routen.ts`: `/` wieder eingetragen (Redirect existiert noch, #137 hatte den Eintrag entfernt).
+- `routen.ts`: `/` wieder eingetragen und im Smoke übersprungen (reiner Redirect auf `/kalender`; #137 hatte den Eintrag entfernt, `routen-vollstaendig` schlug auf `main` fehl).
 
 Offen / bekannt:
 
