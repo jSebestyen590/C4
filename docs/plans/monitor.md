@@ -189,4 +189,180 @@ Hinweis: Migrationen und die neue API-Gateway-Route wirken erst nach Deploy auf 
 
 ## Prüfabläufe
 
-(wird bei der Umsetzung gefüllt)
+### Monitor anlegen + Typen verwalten
+
+Route: /monitor · Breite: Telefon · Spec: ja
+Vorbedingung: Login als Testuser2 (Admin); Seed-Typen Eventwerbung, Externe Werbung, Vereinsinfo vorhanden
+
+1. Menü öffnen, Klick Link "Monitor"
+2. Klick Tab "Typen"
+3. Klick Button "Typ anlegen", Feld "Name" = "E2E Testtyp", Klick Button "Speichern"
+4. Klick Button "E2E Testtyp umbenennen", Feld "Name" auf "E2E Testtyp 2" ändern, Klick Button "Speichern"
+5. Klick Button "E2E Testtyp 2 archivieren"
+6. Schalter "Archivierte anzeigen" einschalten
+7. Klick Button "E2E Testtyp 2 reaktivieren"
+8. Klick Tab "Monitore"
+9. Klick Button "Monitor anlegen", Feld "Name" = "E2E Monitor 16:9", Seitenverhältnis bleibt "16:9", Plan bleibt "Kein Plan", Klick Button "Speichern"
+10. Im Dialog "Link für E2E Monitor 16:9": Text "Nur jetzt sichtbar", Button "Link kopieren", Klick Button "Schließen"
+11. Klick Button "Monitor anlegen", Feld "Name" = "E2E Monitor hoch", Auswahl "Seitenverhältnis" = "Eigenes", Feld "Breite" = "18", Feld "Höhe" = "32", Klick Button "Speichern", Klick Button "Schließen"
+12. Klick auf die Karte "E2E Monitor hoch"
+13. Klick Button "Link erneuern", im Bestätigungsdialog "Link erneuern?" Klick Button "Link erneuern", im neuen Link-Dialog Klick Button "Schließen"
+    Erwartet:
+
+- URL enthält nach Schritt 2 `?tab=typen`, nach Schritt 8 `?tab=monitore`.
+- Typen-Liste: nach Schritt 3 "E2E Testtyp", nach 4 "E2E Testtyp 2".
+- Nach Schritt 5 ist "E2E Testtyp 2" aus der Liste verschwunden; nach Schritt 6 sichtbar mit Badge "ARCHIVIERT".
+- Nach Schritt 7 ohne Badge.
+- Monitore-Liste zeigt "E2E Monitor 16:9" mit "16:9", "Plan: kein Plan", "Zuletzt online: noch nie"; "E2E Monitor hoch" mit "9:16".
+- Beim Öffnen der Karte (Schritt 12) ist die URL `?tab=monitore&monitor=<id>`, Titel "Monitor bearbeiten", Felder vorbelegt (Name, "9:16", "Kein Plan").
+- Nach Schritt 13 neuer Link im Dialog (anders als zuvor), `monitor`-Parameter aus der URL entfernt.
+
+### Bild-Ressource anlegen (zugeschnitten, mit Ablauf)
+
+Route: /monitor/ressourcen/neu · Breite: Telefon · Spec: ja
+Vorbedingung: Typ "Eventwerbung" existiert; Monitore 16:9 und 9:16 angelegt; Testbild 2000x1500 JPEG
+
+1. Klick Button "Ressource anlegen" im Tab "Ressourcen" unter /monitor
+2. Art "Bild" ist gewählt
+3. Feld "Titel" = "E2E Bild"
+4. Feld "Typ" = "Eventwerbung"
+5. Datei im Bild-Upload (Button "Bild wählen") setzen; Dialog "Ausschnitt wählen" erscheint, Zuschnitt vorbelegt 16:9
+6. Klick Button "Übernehmen"
+7. Feld "Monitor-Seitenverhältnis" = "9:16", danach wieder "16:9"
+8. Feld "Start (optional)" = in 10 Tagen und Feld "Ablauf (optional)" = vorher; Klick Button "Speichern"
+9. Feld "Start (optional)" leeren, Feld "Ablauf (optional)" = in 30 Tagen
+10. Klick Button "Speichern"
+    Erwartet:
+
+- Schritt 7: Vorschau bei 9:16 schwarz gerahmt, nicht verzerrt.
+- Schritt 8 zeigt "Verwende <Datum> oder einen späteren Wert." und speichert nicht.
+- Nach Schritt 10 URL `/monitor/ressourcen/<id>`; Zurück führt zu /monitor; Reload zeigt Bild, Titel "E2E Bild", Ablauf.
+- Liste zeigt Karte "E2E Bild", "Bild · Eventwerbung", "bis <Datum>", Marke "AKTIV".
+
+### Bild-Ressource geplant, ohne Zuschnitt
+
+Route: /monitor/ressourcen/neu · Breite: Telefon · Spec: ja
+Vorbedingung: Typ "Eventwerbung" existiert
+
+1. Feld "Titel" = "E2E Bild geplant"
+2. Feld "Typ" = "Eventwerbung"
+3. Feld "Start (optional)" = in 10 Tagen
+4. Feld "Zuschnitt" = "Nicht zuschneiden"
+5. Datei im Bild-Upload (Button "Bild wählen") setzen (kein Dialog erscheint)
+6. Klick Button "Speichern"
+   Erwartet:
+
+- URL `/monitor/ressourcen/<id>`.
+- Liste zeigt "E2E Bild geplant" mit "ab <Datum>" und Marke "GEPLANT".
+- Filter Status "Geplant" zeigt nur diese Karte; Filter Typ "Vereinsinfo" zeigt "Keine Ressource passt zum Filter."
+
+### QR-Ressource mit Link anlegen
+
+Route: /monitor/ressourcen/neu · Breite: Telefon · Spec: ja
+Vorbedingung: Login als Testuser2; Typ "Vereinsinfo" existiert
+
+1. Klick Radio "QR-Code" (Art)
+2. Feld "Titel" = "E2E QR Link"
+3. Auswahl "Typ" = "Vereinsinfo"
+4. Feld "Inhalt des QR-Codes" = "www.c4-leipzig.de"
+5. Feld "Inhalt des QR-Codes" = "https://www.c4-leipzig.de/"
+6. Klick Radio "Abgerundet" (unter "Punkte"), Klick Radio "Abgerundet" (unter "Eckquadrate"), Klick Radio "Punkt" (unter "Eckpunkte")
+7. Klick "C4-Logo" (unter "Logo im Code")
+8. Klick Button "Speichern"
+9. Logo "Eigenes Logo" wählen, Testbild 400x400 hochladen, Dialog "Ausschnitt wählen" → Button "Übernehmen"
+10. Wieder "C4-Logo" wählen, Klick Button "Speichern"
+11. Inhalt mit mehr als 300 Zeichen eingeben (nicht speichern)
+    Erwartet:
+
+- Nach Schritt 4 Hinweis "Das sieht wie ein Link aus, beginnt aber nicht mit https://. …"; nach Schritt 5 weg, Vorschau zeigt unter dem Code "www.c4-leipzig.de".
+- Nach Schritt 8 Meldung "Gespeichert.", URL /monitor/ressourcen/<id>; nach Reload Titel, Inhalt und Stil (Abgerundet/Abgerundet/Punkt/C4-Logo) erhalten.
+- Nach Schritt 9 eigenes Logo im Code sichtbar.
+- Nach Schritt 11 Hinweis "Der Inhalt ist lang. Mit Logo lässt sich der Code dann schlechter scannen. …".
+
+### QR-Ressource mit Seitenbild Hälfte
+
+Route: /monitor/ressourcen/neu · Breite: Telefon · Spec: ja
+Vorbedingung: Typ "Vereinsinfo", Monitore 16:9 und 9:16 vorhanden
+
+1. Klick Radio "QR-Code"; Feld "Titel" = "E2E QR Hälfte"; Auswahl "Typ" = "Vereinsinfo"; Feld "Inhalt des QR-Codes" = "https://c4-leipzig.de/mitmachen"
+2. Klick Switch "Seitenbild"
+3. Klick Button "Hälfte"
+4. Datei "Seitenbild" hochladen (Testbild 1600x1200 JPEG), Dialog "Ausschnitt wählen" → Klick "Übernehmen"
+5. Auswahl "Monitor-Seitenverhältnis" = "9:16", danach "16:9"
+6. Klick Button "Speichern"
+   Erwartet:
+
+- Nach Schritt 2 "Anteil Bild 50 % der langen Seite", "Bildformat: 8:9".
+- Zuschnitt 8:9; Vorschau 16:9: Bild links halbe Breite, QR rechts mit Linktext "c4-leipzig.de/mitmachen"; 9:16: Bild oben, QR unten.
+- Nach Schritt 6 Meldung "Gespeichert.", Detailseite.
+
+### QR-Ressource 4:3 und Neuzuschnitt bei Formatwechsel
+
+Route: /monitor/ressourcen/neu, dann /monitor/ressourcen/<id> · Breite: Telefon · Spec: ja
+Vorbedingung: wie oben
+
+1. Klick Radio "QR-Code"; Titel "E2E QR 4:3"; Typ "Vereinsinfo"; Inhalt "https://c4-leipzig.de/mitmachen"; Switch "Seitenbild" an
+2. Feld "Bildbreite" = "4"; Feld "Bildhöhe" = "3"
+3. Datei hochladen (1600x1200), "Übernehmen", Klick "Speichern"
+4. Klick Button "Hälfte", Klick "Speichern"
+5. Klick "Neu zuschneiden" → Dialog "Ausschnitt wählen" → Klick "Übernehmen" → Klick "Speichern"
+6. Felder "Bildbreite" = "4", "Bildhöhe" = "3"; "Neu zuschneiden" → "Übernehmen" → "Speichern"
+   Erwartet:
+
+- Nach Schritt 2 "Bildformat: 4:3", "Anteil Bild 75 % der langen Seite".
+- Nach Schritt 3 Vorschau 16:9: Bild 12:9 links, schmaler QR-Bereich rechts; "Gespeichert.".
+- Nach Schritt 4 nicht gespeichert; Hinweis "Das Bildformat hat sich geändert. Schneide das Seitenbild neu zu."
+- Schritt 5 lädt das gespeicherte Bild (kein CORS-Fehler); nach "Übernehmen" ist der Hinweis weg, der erste Klick auf "Speichern" speichert.
+- Nach Schritt 6 "Gespeichert.", Bildformat 4:3.
+
+### Ressourcenliste mit QR-Karten
+
+Route: /monitor · Breite: Telefon · Spec: nein (reine Anzeige, vom Layout-Smoke-Test abgedeckt)
+Vorbedingung: Ressourcen "E2E QR Link", "E2E QR Hälfte", "E2E QR 4:3" vorhanden
+Erwartet:
+
+- Karten zeigen Mini-QR (bei Seitenbild zusammen mit Bild), "QR-Code · Vereinsinfo", Status "AKTIV"; kein horizontaler Scroll.
+
+### Plan anlegen + Vorschau
+
+Route: /monitor/plaene/neu · Breite: Telefon · Spec: ja (Reihenfolge per Tastatur am Griff "Eintrag N verschieben": Leertaste, Pfeil hoch, Leertaste)
+Vorbedingung: Typen "Eventwerbung" und "Vereinsinfo"; Ressourcen "E2E Bild" (Eventwerbung, aktiv), "E2E Bild geplant" (geplant), "E2E QR Link", "E2E QR Hälfte", "E2E QR 4:3" (Vereinsinfo, aktiv)
+
+1. Gehe zu /monitor?tab=plaene, Klick "Plan anlegen"
+2. Feld "Name" = "E2E Plan"; Modus "Reihenfolge"; Feld "Standarddauer (Sekunden)" = 5
+3. Combobox "Typ wählen" → Option "Eventwerbung"
+4. Combobox "Ressource wählen" → Option "E2E QR Link (QR-Code)" (Gruppe Vereinsinfo)
+5. Combobox "Typ wählen" → Option "Vereinsinfo"
+6. Feld "Dauer für E2E QR Link (QR-Code) in Sekunden" = 8
+7. Griff "Eintrag 3 verschieben" fokussieren, Leertaste, Pfeil hoch zweimal, Leertaste
+8. Klick Button "Speichern"
+9. Klick Radio "Zufall"
+10. Klick Radio "Reihenfolge", Klick "Speichern"
+11. Klick Button "Vorschau", ca. 6 s warten, Schließen mit Escape
+    Erwartet:
+
+- Zähler zeigt 4 (Bild plus 3 QR; "E2E Bild geplant" nicht enthalten).
+- Nach Schritt 8: Meldung "Gespeichert." und URL `/monitor/plaene/<id>`, Einträge in der Reihenfolge Vereinsinfo, Eventwerbung, E2E QR Link.
+- Bei "Zufall" erscheint "Im Zufallsmodus werden die Einträge gemischt, die Reihenfolge unten gilt nicht." und verschwindet bei "Reihenfolge".
+- Die Vorschau zeigt ein Modal "Vorschau", die Folien wechseln nach ca. 5 s.
+
+### Monitor + Kiosk
+
+Route: /monitor?tab=monitore und /monitor/anzeige/<token> · Breite: Telefon (Verwaltung), Kiosk 1280x720 und 720x1280 · Spec: ja (Token-Link aus dem Dialog lesen; Kiosk-Größe per Playwright-Viewport)
+Vorbedingung: Plan "E2E Plan"; Monitore "E2E Monitor 16:9" (16:9) und "E2E Monitor hoch" (9:16)
+
+1. Klick "E2E Monitor 16:9"; Combobox "Plan" → "E2E Plan"; Klick "Speichern"
+2. Gleiches für "E2E Monitor hoch"
+3. Klick "E2E Monitor 16:9" → Button "Link erneuern" → im Dialog "Link erneuern?" Button "Link erneuern" bestätigen
+4. Linkfeld im Dialog "Link für E2E Monitor 16:9" lesen (Hinweis "Nur jetzt sichtbar"), Button "Schließen"
+5. Gleiches für "E2E Monitor hoch"
+6. Link 16:9 bei Viewport 1280x720 öffnen, ca. 25 s beobachten
+7. Link hoch bei Viewport 720x1280 öffnen
+8. Link mit verändertem letzten Zeichen öffnen
+9. Gehe zu /monitor?tab=monitore, dann zu /monitor/plaene/<id des Plans>
+   Erwartet:
+
+- Schritt 6: schwarzer Vollbild-Kiosk ohne Navi (`cursor: none`, kein Scroll); Folien wechseln etwa alle 5 s: Bild links mit QR rechts, zentrierter QR, Vollbild-Bild. `GET /api/monitor/anzeige/<token>` liefert 200 mit `Cache-Control: no-store`, Bilder als Blob.
+- Schritt 7: Bild oben, QR unten.
+- Schritt 8: Text "Link ungültig".
+- Schritt 9: Beide Monitore zeigen "Plan: E2E Plan" und "Online"; die Plan-Seite listet unter "Verwendet von" beide Monitore.
