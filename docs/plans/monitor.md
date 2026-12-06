@@ -221,8 +221,8 @@ Prüfabläufe auf dev (Phone + Desktop, Kiosk 16:9 und 9:16).
 
 Offen / bekannt:
 
-- Fix „Hinweis Neuzuschnitt bleibt nach Übernehmen stehen“ (8d99978) und Handy-Layout des Statusfilters sind deployt, aber
-  noch einmal im Browser zu bestätigen.
+- „Neu zuschneiden“ lädt das gespeicherte Bild mit `cache: 'no-store'` (sonst CORS-Fehler durch die gecachte
+  `<img>`-Antwort ohne CORS-Header); auf dev bestätigt, ebenso Hinweis weg nach „Übernehmen“ und Handy-Filter.
 - Raspberry-Pi-Setup nur dokumentiert, nicht auf echtem Pi getestet.
 - Flow-Specs (`Spec: ja`) werden in der letzten Feedback-Runde geschrieben.
 - Testdaten auf dev: Monitore „E2E Monitor 16:9“/„E2E Monitor hoch“, Plan „E2E Plan“, Ressourcen „E2E …“, Typ „E2E Testtyp 2“.
