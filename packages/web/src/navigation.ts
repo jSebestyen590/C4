@@ -1,6 +1,9 @@
 /** Entry of the app navigation as `AppLayout` defines it: a link, or a group with `kinder` (collapsible). */
 export interface NavDefinition<I> {
-  /** Target of a plain link; a group links to its first visible child. */
+  /**
+   * Target of a plain link. A group with `to` has a page of its own (e.g. Kalender > Privatpartys) and `show`
+   * then only governs that page; a group without `to` links to its first visible child.
+   */
   to?: string;
   label: string;
   icon: I;
@@ -24,22 +27,26 @@ export interface NavEintrag<I> {
 }
 
 /**
- * The visible entries: hidden ones are dropped, a group keeps its visible children only and disappears when
- * none is left; it links to its first visible child (so "Sitzungen" leads to Themen without the right for Protokolle).
+ * The visible entries: hidden ones are dropped, a group keeps its visible children only. A group without a page
+ * of its own links to its first visible child (so "Sitzungen" leads to Themen without the right for Protokolle)
+ * and disappears when none is left; one with a page stays a plain link when no child is visible, so it can't
+ * be expanded, and links to its first child when only its own page is hidden.
  */
 export function navSichtbar<I>(defs: readonly NavDefinition<I>[]): NavEintrag<I>[] {
   const ergebnis: NavEintrag<I>[] = [];
   for (const d of defs) {
-    if (!d.show) continue;
-    if (d.kinder) {
-      const kinder = d.kinder
-        .filter((k) => k.show)
-        .map(({ to, label, icon }) => ({ to, label, icon }));
-      const erstes = kinder[0];
-      if (erstes) ergebnis.push({ to: erstes.to, label: d.label, icon: d.icon, kinder });
-    } else if (d.to) {
-      ergebnis.push({ to: d.to, label: d.label, icon: d.icon });
-    }
+    const kinder = (d.kinder ?? [])
+      .filter((k) => k.show)
+      .map(({ to, label, icon }) => ({ to, label, icon }));
+    const eigeneSeite = d.show && d.to;
+    if (!d.show && !(d.to && kinder.length)) continue;
+    const to = eigeneSeite || kinder[0]?.to;
+    if (!to) continue;
+    ergebnis.push(
+      kinder.length
+        ? { to, label: d.label, icon: d.icon, kinder }
+        : { to, label: d.label, icon: d.icon },
+    );
   }
   return ergebnis;
 }

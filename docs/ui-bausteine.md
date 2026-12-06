@@ -116,9 +116,11 @@ Dialoge und Hinweise, Sortieren, Entwürfe und Netz, Was es (noch) nicht gibt
   (`protokoll/OffeneThemen.tsx`: Liste offener Themen unter der Gliederung mit „Einfügen“ bzw. Badge „Im Protokoll“). `MitgliedName`
   (`themen/ThemaAnzeige.tsx`): Name als `StatusName` ohne Link (Einreicher:in, Schließer:in). Siehe [themen.md](./themen.md).
 - Ausklappbarer Navigationseintrag (`NavGruppe` in `AppLayout.tsx`, Logik `navigation.ts`: `navSichtbar`, `pfadAktiv`, `kindAktiv`): Eintrag mit
-  `kinder` (z. B. „Sitzungen“ > Protokolle, Themen). Klick auf den Namen navigiert zum ersten sichtbaren Kind und klappt auf, der Pfeil klappt
-  nur auf/zu (42px Touch-Ziel); offen, solange ein Kind die aktuelle Seite ist; Gruppe aktiv, wenn ein Kind aktiv ist; ohne sichtbare Kinder
-  verschwindet sie.
+  `kinder` (z. B. „Sitzungen“ > Protokolle, Themen, Todos, Umfragen). Gruppe mit eigener Seite (`to`, z. B. „Kalender“ > Privatpartys,
+  „Lager“ > Inventar, Waren, „Finanzen“ > Buch, Meine Belege): `show` gilt nur für diese Seite, Klick auf den Namen führt dorthin; ohne
+  sichtbare Kinder ist sie ein normaler Link ohne Pfeil. Gruppe ohne eigene Seite: Klick navigiert zum ersten sichtbaren Kind, ohne sichtbare
+  Kinder verschwindet sie. Klick auf den Namen klappt auf, der Pfeil klappt nur auf/zu (42px Touch-Ziel); offen und aktiv, solange die eigene
+  Seite oder ein Kind die aktuelle Seite ist.
 - `PullToRefresh` (nur in `AppLayout`), `WischZumGelesen` (Wischgeste „gelesen“).
 
 ## Dialoge und Hinweise
