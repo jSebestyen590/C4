@@ -17,6 +17,8 @@ import { type WarenStore } from './waren';
 import { type InventarStore } from './inventar';
 import { type ThemenStore } from './themen';
 import { type TodosStore } from './todos';
+import { type AnleitungenStore } from './anleitungen';
+import { type Anleitungsbilder } from './anleitungsbilder';
 import { type FeedbackStore } from './feedback';
 import { type MonitorStore } from './monitor';
 import { type Monitorbilder } from './monitorBilder';
@@ -45,6 +47,7 @@ import { privatpartysRoutes } from './routes/privatpartys';
 import { schulungenRoutes } from './routes/schulungen';
 import { themenRoutes } from './routes/themen';
 import { todosRoutes } from './routes/todos';
+import { anleitungenRoutes } from './routes/anleitungen';
 import { feedbackRoutes } from './routes/feedback';
 import { monitorRoutes } from './routes/monitor';
 import { protokolleRoutes } from './routes/protokolle';
@@ -79,6 +82,8 @@ export interface AppDeps {
   schluesselAnfragen: SchluesselAnfragenStore;
   themen: ThemenStore;
   todos: TodosStore;
+  anleitungen: AnleitungenStore;
+  anleitungsbilder: Anleitungsbilder;
   feedback: FeedbackStore;
   feedbackbilder: Feedbackbilder;
   monitor: MonitorStore;
@@ -153,6 +158,7 @@ export function createApp(deps: AppDeps) {
       .route('/', privatpartysRoutes(ctx))
       .route('/', schulungenRoutes(ctx))
       .route('/', todosRoutes(ctx))
+      .route('/', anleitungenRoutes(ctx))
       .route('/', themenRoutes(ctx))
       .route('/', feedbackRoutes(ctx))
       .route('/', monitorRoutes(ctx))

@@ -94,6 +94,8 @@ describe('api', () => {
         'buch:lesen',
         'kasse:zaehlen',
         'belege:einreichen',
+        'anleitungen:lesen',
+        'anleitungen:schreiben',
       ],
     });
   });

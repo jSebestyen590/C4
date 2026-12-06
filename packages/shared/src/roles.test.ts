@@ -71,8 +71,10 @@ describe('permissions', () => {
       expect(hasPermission(['admin'], status, 'schluessel:verwalten')).toBe(true);
     }
   });
-  it('extern has the same permissions as anwaerter, from its own list', () => {
-    expect(STATUS_PERMISSIONS.extern).toEqual(STATUS_PERMISSIONS.anwaerter);
+  it('extern has the same permissions as anwaerter (except writing Anleitungen), from its own list', () => {
+    expect(STATUS_PERMISSIONS.extern).toEqual(
+      STATUS_PERMISSIONS.anwaerter.filter((p) => p !== 'anleitungen:schreiben'),
+    );
     expect(STATUS_PERMISSIONS.extern).not.toBe(STATUS_PERMISSIONS.anwaerter);
     expect(hasPermission([], 'extern', 'kalender:lesen')).toBe(true);
     expect(hasPermission([], 'extern', 'events:verwalten')).toBe(false);
@@ -115,6 +117,12 @@ describe('permissions', () => {
         true,
       );
       expect(hasPermission(['admin'], status, 'protokolle:schreiben')).toBe(true);
+    }
+  });
+  it('every status reads Anleitungen, all but extern write them', () => {
+    for (const status of MITGLIED_STATI) {
+      expect(hasPermission([], status, 'anleitungen:lesen')).toBe(true);
+      expect(hasPermission([], status, 'anleitungen:schreiben')).toBe(status !== 'extern');
     }
   });
   it('only extra permissions manage Privatpartys', () => {
