@@ -100,6 +100,8 @@ const pfade: string[] = [
   '/monitor',
   '/monitor/plaene/:id',
   '/monitor/plaene/neu',
+  '/monitor/ressourcen/:id',
+  '/monitor/ressourcen/neu',
   '/posten',
   '/posten/:id',
   '/privatpartys',

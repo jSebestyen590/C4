@@ -158,6 +158,8 @@ Dialoge und Hinweise, Sortieren, Entwürfe und Netz, Was es (noch) nicht gibt
 
 - `monitor/MonitorVorschau.tsx`: `MonitorVorschau` (Rahmen im Monitor-Seitenverhältnis, füllt die Breite, misst sich selbst; `playlist` spielt einen Plan, `eintrag` zeigt eine Ressource; `maxHoehe` als CSS-Länge) und `MonitorVorschauModal` (Vollbild, Plan).
 - `monitor/MonitorFolie.tsx` (ein Eintrag in Pixelgröße), `MonitorAbspieler.tsx` (Playlist abspielen), `abspielLogik.ts` (Mischen/Weiterschalten). `aufloesen` bildet URLs auf Object-URLs ab (Kiosk).
+- `BildZuschnitt.tsx`: Modal zum Zuschneiden mit festem Seitenverhältnis (`datei`, `aspect` = Breite/Höhe, `rund?`, `titel?`, `onUebernehmen(datei, ausschnitt)`); `ProfilbildZuschnitt` ist die runde 1:1-Variante. `monitor/MonitorBildFeld.tsx`: Bildauswahl mit Zuschnitt (`aspect` oder `null` = nicht zuschneiden), Verkleinerung (`bildVerarbeitung.ts`: JPEG, max. Kante, 10 MB), Vorschau, "Neu zuschneiden" aus dem aktuellen Bild; Upload erst beim Speichern (`monitorBildHochladen`).
+- `monitor/QrStilAuswahl.tsx` (Radio-Karten mit Mini-QR je Option), `monitor/QrSeitenbildFormat.tsx` (Slider Anteil 20-80 % gekoppelt mit Breite:Höhe-`ZahlFeld`ern, Logik in `ressourcenLogik.ts`).
 
 ## Was es (noch) nicht gibt
 
