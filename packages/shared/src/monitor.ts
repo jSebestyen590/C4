@@ -119,11 +119,12 @@ const LINK_FORM = /^(https?:\/\/|www\.)/i;
 export const istLink = (inhalt: string): boolean => LINK_FORM.test(inhalt.trim());
 
 /** Text shown under the code: the link without `https://` / `http://` and a trailing `/`. */
-export const linkText = (inhalt: string): string =>
-  inhalt
-    .trim()
-    .replace(/^https?:\/\//i, '')
-    .replace(/\/+$/, '');
+export const linkText = (inhalt: string): string => {
+  let text = inhalt.trim().replace(/^https?:\/\//i, '');
+  // Loop instead of /\/+$/: that regex backtracks polynomially on many inner slashes (CodeQL).
+  while (text.endsWith('/')) text = text.slice(0, -1);
+  return text;
+};
 
 /** Looks like a URL but lacks the scheme (`www.`), so phones may not open it: the form warns. */
 export const istLinkOhneSchema = (inhalt: string): boolean => /^www\./i.test(inhalt.trim());
