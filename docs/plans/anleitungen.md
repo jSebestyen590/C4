@@ -41,7 +41,33 @@ Entscheidungen (mit User geklärt): kein Bereich/keine Kategorie; Schritttext Ri
 
 - Neue Seite `docs/anleitungen.md` (Überblick, Rechte, Datenmodell, Bilder, Lesemodus) + Zeile in `docs/README.md`; `docs/ui-bausteine.md`: `RichTextEditor`, Lesemodus-Overlay, verschobene `bildLogik`; Rechte in `docs/members.md` ("Rechte").
 - `packages/e2e/routen.ts`: alle fünf Pfade (`art: 'mobil'`); `setup/idQuellen.ts`: `/anleitungen/:id*` mit `api: '/api/anleitungen'`. Ggf. `ausnahmen.ts` für Overlay.
-- Prüfabläufe in `docs/plans/anleitungen.md` (`## Prüfabläufe`): Anlegen mit Bildern (Spec: ja), Bearbeiten/Reihenfolge (ja), Löschen (ja), Lesemodus blättern am Handy (nein – nur lesend, Layout-Smoke deckt ab), Extern sieht keinen Anlegen-Button (ja, Testuser mit Status extern falls vorhanden).
+- Prüfabläufe in `docs/plans/anleitungen.md` (`## Stand der Umsetzung
+
+Branch `feature/anleitungen`, PR https://github.com/jSebestyen590/C4/pull/139 (Auto-fix an), auf dev deployt.
+
+Wichtige Dateien:
+
+- API: `packages/api/src/anleitungen.ts` (+ `.fake.ts`), `anleitungsbilder.ts` (über `createPrefixBilder` in `protokollbilder.ts`), `routes/anleitungen.ts` (+ Test); Migrationen `0324_anleitungen`, `0325_anleitung_schritte`, `0326_anleitung_schritte_idx`.
+- Shared: `packages/shared/src/anleitungen.ts`, Rechte in `roles.ts` (auch `POSTEN_RECHTE`).
+- Web: `pages/AnleitungenPage.tsx`, `AnleitungNeuPage.tsx`, `AnleitungPage.tsx`, `AnleitungBearbeitenPage.tsx`, `AnleitungLesenPage.tsx`; `RichTextEditor.tsx` (`RichTextEditor`, `RichTextAnzeige`); `anleitungDaten.ts`, `anleitungLogik.ts`, `lesemodusLogik.ts`; `bildLogik.ts` (aus `protokoll/` verschoben); Route in `routes/anleitungenRouten.tsx`, Menü nach „Schulungen“.
+- Docs: `docs/anleitungen.md`; E2E: `routen.ts`, `setup/idQuellen.ts`.
+
+Abweichungen vom Plan:
+
+- Drei Migrationen statt einer (ein Statement je Datei).
+- Löschen über `BestaetigenDialog` statt `LoeschenDialog` (kein Archivieren).
+- Button „Neue Anleitung“ statt „Anleitung anlegen“ (wurde am Handy abgeschnitten).
+- `routen.ts`: `/` wieder eingetragen (Redirect existiert noch, #137 hatte den Eintrag entfernt).
+
+Offen / bekannt:
+
+- Prüfablauf „Extern sieht keinen Anlegen-Button“ nicht im Browser geprüft (kein Testuser mit Status `extern`); API-Test deckt Rechte ab.
+- Leerer Absatz am Ende des Editors nach einer Aufzählung (kosmetisch).
+- Hochgeladene, nie gespeicherte Bilder bleiben bis zum Löschen der Anleitung im Bucket (wie bei Protokollen).
+- Testdatensatz auf dev: „E2E Bar aufbauen“ (`a844c0ca-d154-4a50-99aa-07e2332879e1`).
+- Flow-Specs (`Spec: ja`) erst in der letzten Feedback-Runde.
+
+## Prüfabläufe`): Anlegen mit Bildern (Spec: ja), Bearbeiten/Reihenfolge (ja), Löschen (ja), Lesemodus blättern am Handy (nein – nur lesend, Layout-Smoke deckt ab), Extern sieht keinen Anlegen-Button (ja, Testuser mit Status extern falls vorhanden).
 
 ## Phasen der Umsetzung (je ein frischer `implementer`)
 
