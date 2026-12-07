@@ -35,7 +35,8 @@ Migrationen `0324`–`0326` (drei Dateien, weil je Datei ein Statement; Schema i
 
 - Ein Schritt je Bildschirm; Weiter/Zurück per Buttons, Wischen oder Pfeiltasten, Escape schließt. Der Schritt steht in der URL (`?schritt=`, ab 1), damit Neuladen und Zurück passen.
 - Body-Scroll gesperrt, `role="dialog"` (so ignoriert `PullToRefresh` das Overlay), Bildschirm bleibt per Wake Lock an (wenn der Browser es kann).
-- Tipp auf ein Bild öffnet es als Vollbild (`Modal fullScreen`).
+- Tipp auf ein Bild öffnet es als Vollbild (`Modal fullScreen`). Bilder sind zoombar (`ZoomBild`): im Lesemodus per Pinch innerhalb ihres Rahmens (der Text zoomt nicht mit), im Vollbild zusätzlich per Mausrad/Doppeltipp und Verschieben, nur innerhalb des Modal-Bodys. Bei Zoom 1 scrollt ein Finger die Seite und wischt zwischen Schritten; ist ein Foto gezoomt, verschiebt der Finger das Foto und das Schritt-Wischen ist aus. Beim Schrittwechsel sind alle Fotos wieder auf Zoom 1.
+- History: Schrittwechsel ersetzen den URL-Eintrag (`replace`), erzeugen also keine History-Einträge. Die Übersicht öffnet den Lesemodus mit `state.vonUebersicht`; Schließen (X, Escape, „Fertig“) macht dann `navigate(-1)`, sonst (Deep-Link) `navigate(anleitungLink, { replace: true })`. Browser-Zurück führt so nie wieder in den Lesemodus.
 - Logik ohne UI in `lesemodusLogik.ts`.
 
 ## Dateien

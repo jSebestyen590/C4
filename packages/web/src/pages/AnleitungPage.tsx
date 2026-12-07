@@ -98,6 +98,7 @@ export function AnleitungPage() {
               <Button
                 component={Link}
                 to={anleitungLesenLink(a.id)}
+                state={{ vonUebersicht: true }}
                 size="lg"
                 leftSection={<IconPlayerPlay size={22} />}
                 fullWidth
@@ -126,6 +127,7 @@ export function AnleitungPage() {
                         <Button
                           component={Link}
                           to={anleitungLesenLink(a.id, i + 1)}
+                          state={{ vonUebersicht: true }}
                           variant="light"
                           leftSection={<IconPlayerPlay size={18} />}
                           style={{ alignSelf: 'flex-start' }}

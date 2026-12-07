@@ -41,7 +41,31 @@ Entscheidungen (mit User geklärt): kein Bereich/keine Kategorie; Schritttext Ri
 
 - Neue Seite `docs/anleitungen.md` (Überblick, Rechte, Datenmodell, Bilder, Lesemodus) + Zeile in `docs/README.md`; `docs/ui-bausteine.md`: `RichTextEditor`, Lesemodus-Overlay, verschobene `bildLogik`; Rechte in `docs/members.md` ("Rechte").
 - `packages/e2e/routen.ts`: alle fünf Pfade (`art: 'mobil'`); `setup/idQuellen.ts`: `/anleitungen/:id*` mit `api: '/api/anleitungen'`. Ggf. `ausnahmen.ts` für Overlay.
-- Prüfabläufe in `docs/plans/anleitungen.md` (`## Stand der Umsetzung
+- Prüfabläufe in `docs/plans/anleitungen.md` (`## Prüfabläufe`): Anlegen mit Bildern (Spec: ja), Bearbeiten/Reihenfolge (ja), Löschen (ja), Lesemodus blättern am Handy (nein – nur lesend, Layout-Smoke deckt ab), Extern sieht keinen Anlegen-Button (ja, Testuser mit Status extern falls vorhanden).
+
+## Phasen der Umsetzung (je ein frischer `implementer`)
+
+1. Shared + Rechte + Migration + Store + Routen + Tests + Infra.
+2. Web: Liste, Neu, Übersicht, Bearbeiten (inkl. RichTextEditor, Bild-Upload).
+3. Web: Lesemodus.
+4. Docs + E2E-Routen.
+
+## Verifikation
+
+- `tester`: `pnpm -r typecheck`, `pnpm test` (API-Tests), lint, build.
+- Lokal gegen dev-Ressourcen (`pnpm dev:env`, `preview_start` api+web) – Achtung: neue Migration braucht Infra/DB auf dev → Deploy des Branches nach dev (`gh workflow run deploy.yml --ref feature/anleitungen -f env=dev`, vorher prüfen, dass dev auf `main` steht), dann `tester` mit `pnpm e2e` (Layout-Smoke aller neuen Routen).
+- `browser-check` nacheinander: (1) Anleitung mit 3 Schritten + Bildern anlegen (375px), (2) Lesemodus am Handy blättern (Buttons, Wischen, Header weg, Safe-Area), (3) Liste/Suche Handy + Desktop.
+- PR öffnen, Auto-fix an, dev-Deploy, danach `## Stand der Umsetzung` + Feedback-Session.
+
+## Hinweise für die Umsetzung
+
+- Eigener Worktree `/Users/jan.sebestyen/Repositories/C4-anleitungen`, Branch `feature/anleitungen`.
+- Letzte Migration auf `main` beim Planen: `0323_monitore_token_idx.sql` → neue Nummer `0324` (vor dem Anlegen erneut prüfen).
+- Lesemodus braucht Login, daher nicht wie `/monitor/anzeige/:token` außerhalb von `App` in `main.tsx` registrieren, sondern als Overlay innerhalb von `AppLayout`.
+- Vor UI-Arbeit `docs/ui-bausteine.md` lesen; vor Bild-Arbeit `docs/protokolle/ansicht-pdf.md` Abschnitt `## Bilder`.
+- Kommunikation mit Agents auf Deutsch; Phasen je frischer `implementer` (siehe oben).
+
+## Stand der Umsetzung
 
 Branch `feature/anleitungen`, PR https://github.com/jSebestyen590/C4/pull/139 (Auto-fix an), auf dev deployt.
 
@@ -66,30 +90,14 @@ Offen / bekannt:
 - Hochgeladene, nie gespeicherte Bilder bleiben bis zum Löschen der Anleitung im Bucket (wie bei Protokollen).
 - Testdatensatz auf dev: „E2E Bar aufbauen“ (`a844c0ca-d154-4a50-99aa-07e2332879e1`).
 - Flow-Specs (`Spec: ja`) erst in der letzten Feedback-Runde.
+- Pinch-Zoom im Lesemodus (`touch-action: pan-y` bei Zoom 1) nur auf echten Handys prüfbar (iOS Safari, Android).
 
-## Prüfabläufe`): Anlegen mit Bildern (Spec: ja), Bearbeiten/Reihenfolge (ja), Löschen (ja), Lesemodus blättern am Handy (nein – nur lesend, Layout-Smoke deckt ab), Extern sieht keinen Anlegen-Button (ja, Testuser mit Status extern falls vorhanden).
+Feedback-Runde 1:
 
-## Phasen der Umsetzung (je ein frischer `implementer`)
-
-1. Shared + Rechte + Migration + Store + Routen + Tests + Infra.
-2. Web: Liste, Neu, Übersicht, Bearbeiten (inkl. RichTextEditor, Bild-Upload).
-3. Web: Lesemodus.
-4. Docs + E2E-Routen.
-
-## Verifikation
-
-- `tester`: `pnpm -r typecheck`, `pnpm test` (API-Tests), lint, build.
-- Lokal gegen dev-Ressourcen (`pnpm dev:env`, `preview_start` api+web) – Achtung: neue Migration braucht Infra/DB auf dev → Deploy des Branches nach dev (`gh workflow run deploy.yml --ref feature/anleitungen -f env=dev`, vorher prüfen, dass dev auf `main` steht), dann `tester` mit `pnpm e2e` (Layout-Smoke aller neuen Routen).
-- `browser-check` nacheinander: (1) Anleitung mit 3 Schritten + Bildern anlegen (375px), (2) Lesemodus am Handy blättern (Buttons, Wischen, Header weg, Safe-Area), (3) Liste/Suche Handy + Desktop.
-- PR öffnen, Auto-fix an, dev-Deploy, danach `## Stand der Umsetzung` + Feedback-Session.
-
-## Hinweise für die Umsetzung
-
-- Eigener Worktree `/Users/jan.sebestyen/Repositories/C4-anleitungen`, Branch `feature/anleitungen`.
-- Letzte Migration auf `main` beim Planen: `0323_monitore_token_idx.sql` → neue Nummer `0324` (vor dem Anlegen erneut prüfen).
-- Lesemodus braucht Login, daher nicht wie `/monitor/anzeige/:token` außerhalb von `App` in `main.tsx` registrieren, sondern als Overlay innerhalb von `AppLayout`.
-- Vor UI-Arbeit `docs/ui-bausteine.md` lesen; vor Bild-Arbeit `docs/protokolle/ansicht-pdf.md` Abschnitt `## Bilder`.
-- Kommunikation mit Agents auf Deutsch; Phasen je frischer `implementer` (siehe oben).
+- Lesemodus nicht mehr in der Browser-History: Schrittwechsel per `replace`; Einstieg von der Übersicht mit `state.vonUebersicht`, Schließen dann per `navigate(-1)`, sonst `replace` auf die Übersicht. Browser-Zurück im Lesemodus führt zur Übersicht.
+- Bilder zoombar über neuen Baustein `ZoomBild.tsx` (`react-zoom-pan-pinch`): Vollbildansicht mit Pinch/Mausrad/Doppeltipp, X bleibt frei; im Lesemodus Pinch nur auf dem Foto im eigenen Rahmen, gezoomt verschiebt ein Finger das Foto statt zu blättern.
+- Abschnitt `## Stand der Umsetzung` aus dem Absatz „Docs & E2E“ gelöst (war hineingerutscht).
+- Außerhalb dieses PRs gemeldet: Badge „Benachrichtigungsverlauf“ im Nutzermenü bei mehr als 9 ungelesenen abgeschnitten (eigener Fix nötig).
 
 ## Prüfabläufe
 
@@ -126,12 +134,12 @@ Vorbedingung: Anleitung "E2E Bar aufbauen" mit 3 Schritten. Schritt 1 "Kühlschr
 2. Erwartet: URL endet auf /lesen. Sichtbar sind Button "Lesemodus schließen", Titel "E2E Bar aufbauen", Text "1 / 3", Überschrift "Kühlschrank". Button "Zurück" ist deaktiviert, Button "Weiter" ist aktiv. Der Burger "Menü" ist verdeckt.
 3. Klick Button "Weiter"
 4. Erwartet: Text "2 / 3", URL enthält ?schritt=2
-5. Browser-Zurück. Erwartet: Text "1 / 3"
+5. Browser-Zurück. Erwartet: Übersicht der Anleitung (Schritte erzeugen keine History-Einträge). Erneut Klick Button "Lesemodus starten"; erwartet "1 / 3"
 6. Taste ArrowRight. Erwartet: "2 / 3". Taste ArrowRight erneut. Erwartet: "3 / 3", Button "Fertig" statt "Weiter".
 7. Taste ArrowLeft. Erwartet: "2 / 3"
 8. Klick auf das Bild. Erwartet: Vollbild-Dialog mit Button "Bild schließen". Taste ArrowRight bleibt bei "2 / 3". Klick Button "Bild schließen", danach wechselt ArrowRight wieder zu "3 / 3".
-9. Klick Button "Fertig". Erwartet: URL /anleitungen/a844c0ca-d154-4a50-99aa-07e2332879e1 (Übersicht).
-10. Aufruf /anleitungen/a844c0ca-d154-4a50-99aa-07e2332879e1/lesen?schritt=99. Erwartet: "3 / 3". Taste Escape führt zur Übersicht.
+9. Klick Button "Fertig". Erwartet: URL /anleitungen/a844c0ca-d154-4a50-99aa-07e2332879e1 (Übersicht). Browser-Zurück führt nicht in den Lesemodus, sondern zur Seite vor der Übersicht.
+10. Aufruf /anleitungen/a844c0ca-d154-4a50-99aa-07e2332879e1/lesen?schritt=99. Erwartet: "3 / 3". Taste Escape führt zur Übersicht; Browser-Zurück danach führt nicht in den Lesemodus.
     Erwartet insgesamt: kein horizontaler Scroll, keine Konsolenfehler. Wischen (touchstart x=300 und touchend x=50) wechselt zum nächsten Schritt, umgekehrt zum vorherigen.
 
 ### Anleitungen suchen

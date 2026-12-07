@@ -4,7 +4,6 @@ import {
   Box,
   Button,
   Group,
-  Image,
   Loader,
   Modal,
   Progress,
@@ -14,10 +13,11 @@ import {
 } from '@mantine/core';
 import { IconX } from '@tabler/icons-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { anleitungLink, useAnleitung } from '../anleitungDaten';
 import { schrittKlemmen, wischRichtung } from '../lesemodusLogik';
 import { RichTextAnzeige } from '../RichTextEditor';
+import { ZoomBild } from '../ZoomBild';
 
 /** The page below must not scroll while the overlay is open. */
 function useBodyScrollSperre() {
@@ -65,27 +65,32 @@ function useWachhalten() {
 export function AnleitungLesenPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
   const [params, setParams] = useSearchParams();
   const abfrage = useAnleitung(id);
   const [bild, setBild] = useState<string | null>(null);
   const mitte = useRef<HTMLDivElement>(null);
   const start = useRef<{ x: number; y: number } | null>(null);
+  /** Images currently zoomed in; while any is, one-finger drags pan the image and never swipe steps. */
+  const gezoomt = useRef(new Set<string>());
   useBodyScrollSperre();
   useWachhalten();
 
   const anleitung = abfrage.data;
   const anzahl = anleitung?.schritte.length ?? 0;
   const schritt = schrittKlemmen(params.get('schritt'), anzahl);
-  const schliessen = useCallback(
-    () => navigate(id ? anleitungLink(id) : '/anleitungen'),
-    [navigate, id],
-  );
+  // Entered from the overview: closing removes the reading entry (back goes on to the overview's origin).
+  const vonUebersicht = (location.state as { vonUebersicht?: boolean } | null)?.vonUebersicht;
+  const schliessen = useCallback(() => {
+    if (vonUebersicht) navigate(-1);
+    else navigate(id ? anleitungLink(id) : '/anleitungen', { replace: true });
+  }, [navigate, id, vonUebersicht]);
   const gehe = useCallback(
     (ziel: number) => {
       if (ziel < 1 || ziel > anzahl) return;
-      setParams({ schritt: String(ziel) });
+      setParams({ schritt: String(ziel) }, { replace: true, state: location.state });
     },
-    [anzahl, setParams],
+    [anzahl, setParams, location.state],
   );
 
   useEffect(() => {
@@ -123,7 +128,7 @@ export function AnleitungLesenPage() {
       }}
       onTouchStart={(e) => {
         start.current =
-          e.touches.length === 1 && !bild
+          e.touches.length === 1 && !bild && gezoomt.current.size === 0
             ? { x: e.touches[0]!.clientX, y: e.touches[0]!.clientY }
             : null;
       }}
@@ -168,13 +173,15 @@ export function AnleitungLesenPage() {
             {aktuell.titel && <Title order={2}>{aktuell.titel}</Title>}
             <RichTextAnzeige inhalt={aktuell.inhalt} schriftgroesse={20} />
             {aktuell.bilder.map((b) => (
-              <Image
-                key={b.schluessel}
+              <ZoomBild
+                key={`${aktuell.id}-${b.schluessel}`}
                 src={b.url}
-                alt=""
-                radius="sm"
-                style={{ cursor: 'zoom-in' }}
-                onClick={() => setBild(b.url)}
+                modus="rahmen"
+                onTap={() => setBild(b.url)}
+                onGezoomt={(z) => {
+                  if (z) gezoomt.current.add(b.schluessel);
+                  else gezoomt.current.delete(b.schluessel);
+                }}
               />
             ))}
           </Stack>
@@ -214,8 +221,18 @@ export function AnleitungLesenPage() {
         fullScreen
         title="Bild"
         closeButtonProps={{ 'aria-label': 'Bild schließen', size: 'lg' }}
+        styles={{
+          content: {
+            display: 'flex',
+            flexDirection: 'column',
+            height: '100dvh',
+            paddingTop: 'env(safe-area-inset-top)',
+            paddingBottom: 'env(safe-area-inset-bottom)',
+          },
+          body: { flex: 1, minHeight: 0, overflow: 'hidden', padding: 0 },
+        }}
       >
-        {bild && <Image src={bild} alt="" fit="contain" mah="calc(100dvh - 100px)" />}
+        {bild && <ZoomBild src={bild} modus="vollbild" />}
       </Modal>
     </Box>
   );
