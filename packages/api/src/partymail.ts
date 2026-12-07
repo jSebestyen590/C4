@@ -32,9 +32,9 @@ const ABRUF_MAX_MS = 9_000;
 /** Messages above this size are skipped without downloading them. */
 const MAIL_MAX_BYTES = 10 * 1024 * 1024;
 
-/** Reads (and caches for 5 minutes) the secret; undefined when unset, empty or unusable. */
+/** Reads (and caches for 5 minutes) the `partymail` section of the secret; undefined when unset, empty or unusable. */
 export const createKonfigLeser = (secretArn: string | undefined, region: string) =>
-  createSecretLeser<PartyMailKonfig>(secretArn, region, konfigSchema, 'Party-Mail');
+  createSecretLeser<PartyMailKonfig>(secretArn, region, konfigSchema, 'Party-Mail', 'partymail');
 
 function imapClient(k: PartyMailKonfig): ImapFlow {
   return new ImapFlow({
