@@ -113,15 +113,23 @@ export interface BenachrichtigungenStore {
   /** Claims a dedupe key; false when it was already claimed. */
   versandBelegen(schluessel: string): Promise<boolean>;
   versandFreigeben(schluessel: string): Promise<void>;
+  /** Claims several dedupe keys at once (already claimed ones stay as they are). */
+  versandBelegenAlle(schluessel: readonly string[]): Promise<void>;
   /** True when the dedupe key is claimed (read only). */
   versandVorhanden(schluessel: string): Promise<boolean>;
+  /** The claimed ones among the dedupe keys (read only, one query). */
+  versandVorhandenAlle(schluessel: readonly string[]): Promise<Set<string>>;
   /** Deletes dedupe keys claimed before `vor`; returns how many. */
   versandAufraeumen(vor: Date): Promise<number>;
   /**
    * Writes history entries; an entry whose (member, schluessel) exists is kept. Returns the id of
-   * each member's entry (also of already existing ones).
+   * each entry in input order (also of already existing ones). With `ohneIds` the ids of existing
+   * entries are not read back (the returned ids may then be wrong for those).
    */
-  verlaufEintragen(eintraege: readonly VerlaufNeu[]): Promise<Map<string, string>>;
+  verlaufEintragen(
+    eintraege: readonly VerlaufNeu[],
+    optionen?: { ohneIds?: boolean },
+  ): Promise<string[]>;
   verlaufSeite(sub: string, abfrage: VerlaufAbfrage): Promise<VerlaufZeile[]>;
   verlaufUngelesen(sub: string): Promise<number>;
   /** Marks one of the member's entries as read; false when it does not exist (or is not theirs). */
@@ -169,6 +177,8 @@ export interface Benachrichtigungen {
   ): Promise<{ sub: string; aktiv: boolean; minuten: number | null }[]>;
   /** Sends to the devices of every recipient whose setting is active; returns the number of recipients. */
   senden(sendung: Sendung): Promise<number>;
+  /** Like `senden` for many messages with a constant number of statements; one count each. */
+  sendenAlle(sendungen: readonly Sendung[]): Promise<number[]>;
   /** Sends a test message to all of the member's own devices (no dedupe, no setting filter). */
   testSenden(sub: string): Promise<{ geraete: number; ok: number; fehler: number }>;
   /** Claims a once-only marker (e.g. a job that runs once per day); false when already claimed. */
@@ -250,6 +260,7 @@ export function createBenachrichtigungen(deps: {
 }): Benachrichtigungen {
   const { store, sender } = deps;
   const aufgaben = new Map<string, (jetzt: Date) => Promise<void>>();
+  const einmalMerker = new Set<string>();
 
   const artOderFehler = (key: string) => {
     const art = benachrichtigungsArt(key);
@@ -272,7 +283,7 @@ export function createBenachrichtigungen(deps: {
       }),
     );
 
-  return {
+  const api: Benachrichtigungen = {
     async publicKey() {
       return (await store.vapid()).publicKey;
     },
@@ -320,73 +331,139 @@ export function createBenachrichtigungen(deps: {
     },
 
     async senden(sendung) {
-      const art = artOderFehler(sendung.art);
-      const subs = sendung.subs === 'alle' ? undefined : [...new Set(sendung.subs)];
-      if (subs && subs.length === 0) return 0;
-      const ausgenommen = new Set(sendung.ausser ?? []);
-      const empfaenger = (await store.empfaenger(sendung.art, subs)).filter(
-        (e) =>
-          !ausgenommen.has(e.sub) &&
-          (sendung.ohneEinstellung === true ||
-            effektiveEinstellung(art, e.status, e.gespeichert).aktiv),
-      );
-      if (empfaenger.length === 0) return 0;
-      const schluessel = sendung.dedupeSchluessel;
-      const abos = await store.abosVon(empfaenger.map((e) => e.sub));
+      return (await api.sendenAlle([sendung]))[0] ?? 0;
+    },
 
-      const verlaufSchreiben = async (): Promise<Map<string, string>> => {
-        try {
-          return await store.verlaufEintragen(
-            empfaenger.map((e) => ({
+    async sendenAlle(sendungen) {
+      const ergebnis = sendungen.map(() => 0);
+      const arten = sendungen.map((s) => artOderFehler(s.art));
+      const subsVon = (s: Sendung) => (s.subs === 'alle' ? undefined : [...new Set(s.subs)]);
+      let offen = sendungen.map((_, i) => i).filter((i) => subsVon(sendungen[i]!)?.length !== 0);
+
+      // Dedupe first: one query for all keys. Of equal keys within the batch only the first counts.
+      const schluesselAlle = [
+        ...new Set(offen.map((i) => sendungen[i]!.dedupeSchluessel).filter((k) => !!k)),
+      ] as string[];
+      if (schluesselAlle.length > 0) {
+        const belegt = await store.versandVorhandenAlle(schluesselAlle);
+        const gesehen = new Set<string>();
+        offen = offen.filter((i) => {
+          const k = sendungen[i]!.dedupeSchluessel;
+          if (!k) return true;
+          if (belegt.has(k) || gesehen.has(k)) return false;
+          gesehen.add(k);
+          return true;
+        });
+      }
+      if (offen.length === 0) return ergebnis;
+
+      // One recipient query per type for the union of its recipients.
+      const proArt = new Map<string, Map<string, Empfaenger>>();
+      for (const key of new Set(offen.map((i) => sendungen[i]!.art))) {
+        const meine = offen
+          .filter((i) => sendungen[i]!.art === key)
+          .map((i) => subsVon(sendungen[i]!));
+        const subs = meine.some((m) => m === undefined) ? undefined : [...new Set(meine.flat())];
+        const liste = await store.empfaenger(key, subs as string[] | undefined);
+        proArt.set(key, new Map(liste.map((e) => [e.sub, e])));
+      }
+      const mitEmpfaengern: { i: number; empfaenger: Empfaenger[] }[] = [];
+      for (const i of offen) {
+        const sendung = sendungen[i]!;
+        const subs = subsVon(sendung);
+        const ausgenommen = new Set(sendung.ausser ?? []);
+        const alle = proArt.get(sendung.art)!;
+        const kandidaten = subs ? subs.map((s) => alle.get(s)) : [...alle.values()];
+        const empfaenger = kandidaten.filter(
+          (e): e is Empfaenger =>
+            !!e &&
+            !ausgenommen.has(e.sub) &&
+            (sendung.ohneEinstellung === true ||
+              effektiveEinstellung(arten[i]!, e.status, e.gespeichert).aktiv),
+        );
+        if (empfaenger.length > 0) mitEmpfaengern.push({ i, empfaenger });
+      }
+      if (mitEmpfaengern.length === 0) return ergebnis;
+
+      const abos = await store.abosVon([
+        ...new Set(mitEmpfaengern.flatMap((m) => m.empfaenger.map((e) => e.sub))),
+      ]);
+      const abosProMitglied = new Map<string, PushAbo[]>();
+      for (const abo of abos) {
+        const liste = abosProMitglied.get(abo.mitgliedSub) ?? [];
+        liste.push(abo);
+        abosProMitglied.set(abo.mitgliedSub, liste);
+      }
+      const planung = mitEmpfaengern.map((m) => ({
+        ...m,
+        sendung: sendungen[m.i]!,
+        abos: m.empfaenger.flatMap((e) => abosProMitglied.get(e.sub) ?? []),
+      }));
+
+      // History for everybody (also members without a device), one call for the whole batch.
+      let ids: string[] = [];
+      try {
+        ids = await store.verlaufEintragen(
+          planung.flatMap((p) =>
+            p.empfaenger.map((e) => ({
               sub: e.sub,
-              art: sendung.art,
-              titel: sendung.titel,
-              text: sendung.text,
-              url: sendung.url,
-              schluessel: schluessel ?? null,
+              art: p.sendung.art,
+              titel: p.sendung.titel,
+              text: p.sendung.text,
+              url: p.sendung.url,
+              schluessel: p.sendung.dedupeSchluessel ?? null,
             })),
-          );
-        } catch (err) {
-          console.error('Notification history could not be written', err);
-          return new Map();
+          ),
+          { ohneIds: planung.every((p) => p.abos.length === 0) },
+        );
+      } catch (err) {
+        console.error('Notification history could not be written', err);
+      }
+      let position = 0;
+      const idsJe = planung.map((p) => {
+        const meine = new Map<string, string>();
+        for (const e of p.empfaenger) {
+          const id = ids[position++];
+          if (id) meine.set(e.sub, id);
         }
-      };
+        return meine;
+      });
 
       // Without a device nothing can be delivered: only the history is written and the key stays
       // unclaimed, so a later run still sends once the member has activated push.
-      if (abos.length === 0) {
-        await verlaufSchreiben();
-        return 0;
-      }
-      // The key is only claimed after delivery: an abort (e.g. Lambda timeout) in between leads to
-      // at most a duplicate push in the next run, never to a lost one.
-      if (schluessel && (await store.versandVorhanden(schluessel))) return 0;
-      const ids = await verlaufSchreiben();
-
-      const proMitglied = new Map<string, PushAbo[]>();
-      for (const abo of abos) {
-        const liste = proMitglied.get(abo.mitgliedSub) ?? [];
-        liste.push(abo);
-        proMitglied.set(abo.mitgliedSub, liste);
-      }
-      const ergebnisse = (
-        await Promise.all(
-          [...proMitglied].map(([sub, meine]) =>
-            liefern(meine, {
-              titel: sendung.titel,
-              text: sendung.text,
-              url: sendung.url,
-              ...(ids.has(sub) ? { id: ids.get(sub) } : {}),
-            }),
-          ),
-        )
-      ).flat();
-      // Nobody could be reached because of a transient error: leave the key free for a retry in
-      // the next run.
-      if (schluessel && !(ergebnisse.includes('fehler') && !ergebnisse.includes('ok'))) {
-        await store.versandBelegen(schluessel);
-      }
-      return empfaenger.length;
+      const zuBelegen: string[] = [];
+      await Promise.all(
+        planung.map(async (p, n) => {
+          if (p.abos.length === 0) return;
+          const proMitglied = new Map<string, PushAbo[]>();
+          for (const abo of p.abos) {
+            const liste = proMitglied.get(abo.mitgliedSub) ?? [];
+            liste.push(abo);
+            proMitglied.set(abo.mitgliedSub, liste);
+          }
+          const ergebnisse = (
+            await Promise.all(
+              [...proMitglied].map(([sub, meine]) =>
+                liefern(meine, {
+                  titel: p.sendung.titel,
+                  text: p.sendung.text,
+                  url: p.sendung.url,
+                  ...(idsJe[n]!.has(sub) ? { id: idsJe[n]!.get(sub) } : {}),
+                }),
+              ),
+            )
+          ).flat();
+          ergebnis[p.i] = p.empfaenger.length;
+          // The key is only claimed after delivery: an abort (e.g. Lambda timeout) in between leads
+          // to at most a duplicate push in the next run, never to a lost one. Nobody reached because
+          // of a transient error: leave the key free for a retry in the next run.
+          const k = p.sendung.dedupeSchluessel;
+          if (k && !(ergebnisse.includes('fehler') && !ergebnisse.includes('ok')))
+            zuBelegen.push(k);
+        }),
+      );
+      if (zuBelegen.length > 0) await store.versandBelegenAlle(zuBelegen);
+      return ergebnis;
     },
 
     async testSenden(sub) {
@@ -403,9 +480,25 @@ export function createBenachrichtigungen(deps: {
       };
     },
 
-    einmalBelegen: (schluessel) => store.versandBelegen(schluessel),
-    einmalFreigeben: (schluessel) => store.versandFreigeben(schluessel),
-    einmalGesetzt: (schluessel) => store.versandVorhanden(schluessel),
+    // Claimed keys are remembered in the process to save the round trip on the next job run. A
+    // release in another process (after a failed daily task) is then retried by that process only.
+    async einmalBelegen(schluessel) {
+      if (einmalMerker.has(schluessel)) return false;
+      const belegt = await store.versandBelegen(schluessel);
+      // Claimed now, by this process or another one.
+      einmalMerker.add(schluessel);
+      return belegt;
+    },
+    async einmalFreigeben(schluessel) {
+      einmalMerker.delete(schluessel);
+      await store.versandFreigeben(schluessel);
+    },
+    async einmalGesetzt(schluessel) {
+      if (einmalMerker.has(schluessel)) return true;
+      const gesetzt = await store.versandVorhanden(schluessel);
+      if (gesetzt) einmalMerker.add(schluessel);
+      return gesetzt;
+    },
 
     async verlaufSeite(sub, { art, bereich, nurUngelesen, vor, limit }) {
       const arten = verlaufArten(art, bereich);
@@ -443,6 +536,7 @@ export function createBenachrichtigungen(deps: {
       }
     },
   };
+  return api;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -583,6 +677,29 @@ export function createBenachrichtigungenStore(db: Db): BenachrichtigungenStore {
       return rows.length > 0;
     },
 
+    async versandBelegenAlle(schluessel) {
+      const eindeutig = [...new Set(schluessel)];
+      for (let i = 0; i < eindeutig.length; i += VERLAUF_STAPEL) {
+        await db
+          .insert(pushVersand)
+          .values(eindeutig.slice(i, i + VERLAUF_STAPEL).map((k) => ({ schluessel: k })))
+          .onConflictDoNothing();
+      }
+    },
+
+    async versandVorhandenAlle(schluessel) {
+      const gefunden = new Set<string>();
+      const eindeutig = [...new Set(schluessel)];
+      for (let i = 0; i < eindeutig.length; i += VERLAUF_STAPEL) {
+        const rows = await db
+          .select({ schluessel: pushVersand.schluessel })
+          .from(pushVersand)
+          .where(inArray(pushVersand.schluessel, eindeutig.slice(i, i + VERLAUF_STAPEL)));
+        for (const r of rows) gefunden.add(r.schluessel);
+      }
+      return gefunden;
+    },
+
     async versandFreigeben(schluessel) {
       await db.delete(pushVersand).where(eq(pushVersand.schluessel, schluessel));
     },
@@ -614,8 +731,8 @@ export function createBenachrichtigungenStore(db: Db): BenachrichtigungenStore {
       }
     },
 
-    async verlaufEintragen(eintraege) {
-      const ids = new Map<string, string>();
+    async verlaufEintragen(eintraege, optionen) {
+      const ids: string[] = [];
       for (let i = 0; i < eintraege.length; i += VERLAUF_STAPEL) {
         const stapel = eintraege.slice(i, i + VERLAUF_STAPEL);
         const neu = stapel.map((e) => ({ e, id: randomUUID() }));
@@ -633,10 +750,10 @@ export function createBenachrichtigungenStore(db: Db): BenachrichtigungenStore {
             })),
           )
           .onConflictDoNothing();
-        for (const { e, id } of neu) ids.set(e.sub, id);
         // Entries with a key may already exist: they keep their id, so read those back.
+        const vorhandene = new Map<string, string>();
         const mitSchluessel = stapel.filter((e) => e.schluessel !== null);
-        if (mitSchluessel.length > 0) {
+        if (mitSchluessel.length > 0 && !optionen?.ohneIds) {
           const zeilen = await db
             .select({
               id: benachrichtigungVerlauf.id,
@@ -646,19 +763,18 @@ export function createBenachrichtigungenStore(db: Db): BenachrichtigungenStore {
             .from(benachrichtigungVerlauf)
             .where(
               and(
-                inArray(
-                  benachrichtigungVerlauf.mitgliedSub,
-                  mitSchluessel.map((e) => e.sub),
-                ),
+                inArray(benachrichtigungVerlauf.mitgliedSub, [
+                  ...new Set(mitSchluessel.map((e) => e.sub)),
+                ]),
                 inArray(benachrichtigungVerlauf.schluessel, [
                   ...new Set(mitSchluessel.map((e) => e.schluessel!)),
                 ]),
               ),
             );
-          const gewollt = new Set(mitSchluessel.map((e) => `${e.sub}|${e.schluessel}`));
-          for (const z of zeilen) {
-            if (gewollt.has(`${z.sub}|${z.schluessel}`)) ids.set(z.sub, z.id);
-          }
+          for (const z of zeilen) vorhandene.set(`${z.sub}|${z.schluessel}`, z.id);
+        }
+        for (const { e, id } of neu) {
+          ids.push((e.schluessel && vorhandene.get(`${e.sub}|${e.schluessel}`)) || id);
         }
       }
       return ids;

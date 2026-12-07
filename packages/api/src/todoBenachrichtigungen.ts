@@ -1,5 +1,5 @@
 import { heuteBerlin, stundeBerlin, tagNachher, todoFaelligKurz } from '@c4/shared';
-import type { Benachrichtigungen } from './benachrichtigungen';
+import type { Benachrichtigungen, Sendung } from './benachrichtigungen';
 import type { TodosStore } from './todos';
 
 // Todo reminders: "„Titel“ ist am Fr, 14.11. fällig." two days before the deadline. The type cannot
@@ -37,45 +37,43 @@ export function registriereTodoAufgaben(
  * deadline and person (`dedupeSchluessel`), so a moved deadline reminds again.
  */
 export async function todoErinnerungen(
-  benachrichtigungen: Pick<Benachrichtigungen, 'senden'>,
+  benachrichtigungen: Pick<Benachrichtigungen, 'sendenAlle'>,
   todos: Pick<TodosStore, 'offeneFaelligZwischen'>,
   jetzt: Date,
 ): Promise<void> {
   if (stundeBerlin(jetzt) < AB_UHR) return;
   const heute = heuteBerlin(jetzt);
+  const sendungen: Sendung[] = [];
   const offene = await todos.offeneFaelligZwischen(heute, tagNachher(heute, TODO_ERINNERUNG_TAGE));
   for (const { todo, offeneSubs } of offene) {
     for (const sub of offeneSubs) {
-      try {
-        await benachrichtigungen.senden({
-          subs: [sub],
-          art: ART,
-          titel: 'Todo bald fällig',
-          text: todoFristText(todo.titel, todo.faelligAm),
-          url: '/app/todos',
-          dedupeSchluessel: `${ART}:${todo.id}:${todo.faelligAm}:${sub}`,
-        });
-      } catch (err) {
-        console.error('Todo reminder failed', err);
-      }
+      sendungen.push({
+        subs: [sub],
+        art: ART,
+        titel: 'Todo bald fällig',
+        text: todoFristText(todo.titel, todo.faelligAm),
+        url: '/app/todos',
+        dedupeSchluessel: `${ART}:${todo.id}:${todo.faelligAm}:${sub}`,
+      });
     }
   }
   // Overdue and still open: every day again, without end, until the Todo is done.
   const ueberfaellig = await todos.offeneFaelligZwischen('0000-01-01', tagNachher(heute, -1));
   for (const { todo, offeneSubs } of ueberfaellig) {
     for (const sub of offeneSubs) {
-      try {
-        await benachrichtigungen.senden({
-          subs: [sub],
-          art: ART,
-          titel: 'Todo überfällig',
-          text: todoUeberfaelligText(todo.titel, tageZwischen(todo.faelligAm, heute)),
-          url: '/app/todos',
-          dedupeSchluessel: `${ART}.ueberfaellig:${todo.id}:${heute}:${sub}`,
-        });
-      } catch (err) {
-        console.error('Todo overdue reminder failed', err);
-      }
+      sendungen.push({
+        subs: [sub],
+        art: ART,
+        titel: 'Todo überfällig',
+        text: todoUeberfaelligText(todo.titel, tageZwischen(todo.faelligAm, heute)),
+        url: '/app/todos',
+        dedupeSchluessel: `${ART}.ueberfaellig:${todo.id}:${heute}:${sub}`,
+      });
     }
+  }
+  try {
+    await benachrichtigungen.sendenAlle(sendungen);
+  } catch (err) {
+    console.error('Todo reminders failed', err);
   }
 }

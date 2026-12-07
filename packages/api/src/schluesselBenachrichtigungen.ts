@@ -352,7 +352,7 @@ export function anfrageVorbei(a: Pick<Zeitfenster, 'datum' | 'bis'>, jetzt: Date
 export interface ErinnerungsDeps {
   sender: Sender;
   schluessel: Pick<SchluesselStore, 'alle'>;
-  anfragen: Pick<SchluesselAnfragenStore, 'anfragen' | 'planungen' | 'erinnertSetzen'>;
+  anfragen: Pick<SchluesselAnfragenStore, 'offeneFuerErinnerung' | 'planungen' | 'erinnertSetzen'>;
   mitglieder: Pick<MitgliederStore, 'alle'>;
   userAdmin: Pick<UserAdmin, 'konten'>;
 }
@@ -365,7 +365,12 @@ export interface ErinnerungsDeps {
 export async function schluesselErinnerungen(deps: ErinnerungsDeps, jetzt: Date): Promise<void> {
   const stunde = stundeBerlin(jetzt);
   if (stunde >= RUHE_AB_UHR || stunde < RUHE_BIS_UHR) return;
-  const faellig = (await deps.anfragen.anfragen()).filter(
+  const faellig = (
+    await deps.anfragen.offeneFuerErinnerung(
+      heuteBerlin(jetzt),
+      new Date(jetzt.getTime() - ERINNERUNG_INTERVALL_MS),
+    )
+  ).filter(
     (a: AnfrageMitAntworten) =>
       a.status === 'offen' &&
       !anfrageVorbei(a, jetzt) &&

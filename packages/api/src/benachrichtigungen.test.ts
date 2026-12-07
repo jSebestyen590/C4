@@ -920,3 +920,58 @@ describe('Änderungen', () => {
     expect(t.versendet[0]).toMatchObject({ titel: 'Event findet statt' });
   });
 });
+
+describe('sendenAlle', () => {
+  const eingabe = { art: 'kalender.aenderung', titel: 'T', text: 'X', url: '/app/x' };
+
+  it('sends several messages with the right history ids, dedupe first, keys claimed', async () => {
+    const t = setup([
+      { sub: 'a', status: 'mitglied' },
+      { sub: 'b', status: 'mitglied' },
+      { sub: 'c', status: 'mitglied' },
+    ]);
+    await t.abo('a');
+    await t.abo('b');
+    t.versand.add('belegt');
+    const n = await t.b.sendenAlle([
+      { ...eingabe, subs: ['a'], dedupeSchluessel: 'k1', titel: 'eins' },
+      { ...eingabe, subs: ['a', 'b'], dedupeSchluessel: 'k2', titel: 'zwei' },
+      { ...eingabe, subs: ['b'], dedupeSchluessel: 'belegt' },
+      { ...eingabe, subs: ['b'], dedupeSchluessel: 'k1', titel: 'doppelt' },
+      { ...eingabe, subs: ['c'], dedupeSchluessel: 'k3', titel: 'ohne Gerät' },
+      { ...eingabe, subs: [] },
+    ]);
+    expect(n).toEqual([1, 2, 0, 0, 0, 0]);
+    expect(t.versendet.map((v) => v.titel).sort()).toEqual(['eins', 'zwei', 'zwei']);
+    // the id sent to each device is the one of that very history entry
+    for (const v of t.versendet) {
+      const sub = v.endpoint.includes('/a-') ? 'a' : 'b';
+      const seite = await t.store.verlaufSeite(sub, { limit: 10 });
+      expect(seite.find((z) => z.id === v.id)?.titel).toBe(v.titel);
+    }
+    // member without a device: history only, key stays free
+    expect(await t.store.verlaufSeite('c', { limit: 10 })).toHaveLength(1);
+    expect([...t.versand].sort()).toEqual(['belegt', 'k1', 'k2']);
+  });
+});
+
+describe('einmalBelegen', () => {
+  it('remembers claimed keys in the process and forgets them on release', async () => {
+    const t = setup([]);
+    expect(await t.b.einmalBelegen('x')).toBe(true);
+    t.versand.delete('x'); // released elsewhere: the memory still answers
+    expect(await t.b.einmalBelegen('x')).toBe(false);
+    expect(await t.b.einmalGesetzt('x')).toBe(true);
+    await t.b.einmalFreigeben('x');
+    expect(await t.b.einmalGesetzt('x')).toBe(false);
+    expect(await t.b.einmalBelegen('x')).toBe(true);
+  });
+
+  it('also remembers keys another process claimed', async () => {
+    const t = setup([]);
+    t.versand.add('y');
+    expect(await t.b.einmalBelegen('y')).toBe(false);
+    t.versand.delete('y');
+    expect(await t.b.einmalGesetzt('y')).toBe(true);
+  });
+});

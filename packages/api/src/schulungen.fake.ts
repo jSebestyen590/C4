@@ -18,6 +18,7 @@ import {
   type SchulungKern,
   type SchulungenStore,
   type TerminDaten,
+  type TerminDetail,
 } from './schulungen';
 import { eintragErzeugen } from './schulungKette';
 
@@ -282,6 +283,15 @@ export function createFakeSchulungenStore(quellen: SchulungenQuellen) {
     async terminHolen(terminId) {
       const t = termine.get(terminId);
       return t && detail(t);
+    },
+    async termineHolen(terminIds) {
+      const karte = new Map<string, TerminDetail>();
+      for (const id of terminIds) {
+        const t = termine.get(id);
+        const d = t && detail(t);
+        if (d) karte.set(id, d);
+      }
+      return karte;
     },
     async stand(schulungId) {
       return (

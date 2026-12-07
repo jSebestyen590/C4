@@ -8,11 +8,11 @@ import {
   type SchulungAbschlussInhalt,
 } from '@c4/shared';
 import type { UserAdmin } from './admin';
-import type { Benachrichtigungen } from './benachrichtigungen';
+import type { Benachrichtigungen, Sendung } from './benachrichtigungen';
 import type { PostenStore } from './posten';
 import { mitgliederMitRecht } from './privatpartyBenachrichtigungen';
 import type { RechteUeberlassungenStore } from './rechteUeberlassungen';
-import type { AbschlussErgebnis, SchulungenStore } from './schulungen';
+import type { AbschlussErgebnis, SchulungenStore, TerminDetail } from './schulungen';
 
 // Pushes of the Schulungen (docs/schulungen.md, docs/benachrichtigungen.md): the request to confirm
 // right after an Abschluss/Nachtrag, daily reminders on the 4 following days, and on the 5th day
@@ -58,8 +58,8 @@ export async function schulungSofortPush(
 }
 
 export interface SchulungErinnerungDeps {
-  benachrichtigungen: Pick<Benachrichtigungen, 'senden'>;
-  store: Pick<SchulungenStore, 'abschluesseSeit' | 'terminHolen' | 'zustaendigeInhaber'>;
+  benachrichtigungen: Pick<Benachrichtigungen, 'senden' | 'sendenAlle'>;
+  store: Pick<SchulungenStore, 'abschluesseSeit' | 'termineHolen' | 'zustaendigeInhaber'>;
   /** Display names (username, fallback "Vorname Nachname") of the given subs. */
   namen: (subs: readonly string[]) => Promise<Map<string, string>>;
   /** Fallback recipients: holders of `schulungen:verwalten`. */
@@ -81,20 +81,25 @@ export async function schulungErinnerungen(
   const heute = heuteBerlin(jetzt);
   const seit = new Date(jetzt.getTime() - FENSTER_TAGE * 86_400_000);
   const eintraege = await deps.store.abschluesseSeit(seit);
-  for (const e of eintraege) {
+  const faellige = eintraege.flatMap((e) => {
     const tag = datumBerlin(
       typeof e.erstelltAm === 'string' ? e.erstelltAm : e.erstelltAm.toISOString(),
     );
     const heuteTage = [...ERINNERUNG_TAGE, ZUSTAENDIGE_TAG].find(
       (n) => tagNachher(tag, n) === heute,
     );
-    if (heuteTage === undefined) continue;
-    const offen = await offeneSubs(deps, e);
+    return heuteTage === undefined ? [] : [{ e, heuteTage }];
+  });
+  if (faellige.length === 0) return;
+  const termine = await deps.store.termineHolen(faellige.map(({ e }) => e.terminId));
+  const sendungen: Sendung[] = [];
+  for (const { e, heuteTage } of faellige) {
+    const offen = offeneSubs(termine.get(e.terminId), e);
     if (offen.length === 0) continue;
     const inhalt = e.inhalt as SchulungAbschlussInhalt;
     if (heuteTage < ZUSTAENDIGE_TAG) {
       for (const sub of offen) {
-        await deps.benachrichtigungen.senden({
+        sendungen.push({
           subs: [sub],
           art: ART_BESTAETIGEN,
           titel: 'Schulung bestätigen',
@@ -107,14 +112,11 @@ export async function schulungErinnerungen(
       await zustaendigeInformieren(deps, e, inhalt, offen, heute);
     }
   }
+  await deps.benachrichtigungen.sendenAlle(sendungen);
 }
 
 /** Members listed in the entry who are not deactivated and have not answered yet. */
-async function offeneSubs(
-  deps: SchulungErinnerungDeps,
-  e: KettenSchulungsEintrag,
-): Promise<string[]> {
-  const termin = await deps.store.terminHolen(e.terminId);
+function offeneSubs(termin: TerminDetail | undefined, e: KettenSchulungsEintrag): string[] {
   if (!termin) return [];
   const gelistet = new Set((e.inhalt as SchulungAbschlussInhalt).teilnehmende);
   return termin.teilnehmende

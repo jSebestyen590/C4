@@ -72,7 +72,16 @@ export function createFakeBenachrichtigungenStore(
     versandFreigeben: async (schluessel) => {
       versand.delete(schluessel);
     },
+    versandBelegenAlle: async (schluessel) => {
+      for (const k of schluessel) {
+        if (!versand.has(k)) {
+          versand.add(k);
+          versandZeit.set(k, new Date());
+        }
+      }
+    },
     versandVorhanden: async (schluessel) => versand.has(schluessel),
+    versandVorhandenAlle: async (schluessel) => new Set(schluessel.filter((k) => versand.has(k))),
     versandAufraeumen: async (vor) => {
       const alt = [...versand].filter((k) => (versandZeit.get(k) ?? new Date()) < vor);
       for (const k of alt) versand.delete(k);
@@ -80,7 +89,7 @@ export function createFakeBenachrichtigungenStore(
     },
     verlaufEintragen: async (eintraege) => {
       if (fehler.verlaufEintragen) throw new Error('verlauf failed');
-      const ids = new Map<string, string>();
+      const ids: string[] = [];
       for (const e of eintraege) {
         let zeile =
           e.schluessel === null
@@ -101,7 +110,7 @@ export function createFakeBenachrichtigungenStore(
           };
           verlauf.push(zeile);
         }
-        ids.set(e.sub, zeile.id);
+        ids.push(zeile.id);
       }
       return ids;
     },

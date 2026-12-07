@@ -6,7 +6,7 @@ import {
   tagNachher,
 } from '@c4/shared';
 import type { Konto } from './admin';
-import type { Benachrichtigungen } from './benachrichtigungen';
+import type { Benachrichtigungen, Sendung } from './benachrichtigungen';
 import { geburtstagSichtbar, istDeaktiviert, type MitgliederStore } from './mitglieder';
 
 // Birthday reminders: "<name> wird morgen 30 Jahre alt." See docs/benachrichtigungen.md.
@@ -44,7 +44,7 @@ export function registriereGeburtstagAufgaben(
 export async function geburtstagErinnerungen(
   benachrichtigungen: Pick<
     Benachrichtigungen,
-    'senden' | 'empfaengerEinstellungen' | 'einmalGesetzt' | 'einmalBelegen'
+    'sendenAlle' | 'empfaengerEinstellungen' | 'einmalGesetzt' | 'einmalBelegen'
   >,
   mitglieder: Pick<MitgliederStore, 'alle'>,
   userAdmin: { konten(): Promise<Map<string, Pick<Konto, 'username'>>> },
@@ -74,6 +74,7 @@ export async function geburtstagErinnerungen(
   const einstellungen = await benachrichtigungen.empfaengerEinstellungen(ART);
   const konten = await userAdmin.konten();
 
+  const sendungen: Sendung[] = [];
   for (const e of einstellungen) {
     if (!e.aktiv || e.minuten === null) continue;
     const tage = Math.floor(e.minuten / TAG_MINUTEN);
@@ -84,20 +85,21 @@ export async function geburtstagErinnerungen(
         konten.get(k.person.sub)?.username ||
         `${k.person.vorname} ${k.person.nachname}`.trim() ||
         'Jemand';
-      try {
-        await benachrichtigungen.senden({
-          subs: [e.sub],
-          art: ART,
-          titel: 'Geburtstag',
-          text: geburtstagText(name, tage, k.alter),
-          url: `/app/kalender?monat=${datum.slice(0, 7)}`,
-          dedupeSchluessel: `${ART}:${k.person.sub}:${datum}:${e.sub}`,
-        });
-      } catch (err) {
-        console.error('Birthday reminder failed', err);
-        fehler = true;
-      }
+      sendungen.push({
+        subs: [e.sub],
+        art: ART,
+        titel: 'Geburtstag',
+        text: geburtstagText(name, tage, k.alter),
+        url: `/app/kalender?monat=${datum.slice(0, 7)}`,
+        dedupeSchluessel: `${ART}:${k.person.sub}:${datum}:${e.sub}`,
+      });
     }
+  }
+  try {
+    await benachrichtigungen.sendenAlle(sendungen);
+  } catch (err) {
+    console.error('Birthday reminders failed', err);
+    fehler = true;
   }
   if (!fehler) await benachrichtigungen.einmalBelegen(tagesMarke);
 }
