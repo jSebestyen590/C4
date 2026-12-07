@@ -8,7 +8,7 @@ pro Transaktion, deshalb enthält jede Datei genau ein Statement.
 
 Migrationen sind SQL-Dateien in `packages/api/src/db/migrations/`, die `pnpm db:migrate` in Namensreihenfolge anwendet und in `schema_migrations` merkt. Aurora DSQL erlaubt nur ein DDL-Statement pro Transaktion, deshalb enthält jede Datei genau ein Statement. Rollback läuft über Down-Dateien in `migrations/down/`; Reset und Deploy-Workflow gelten nur für dev.
 
-Abschnitte: Rollback mit Down-Dateien, Deploy-Workflow (nur dev), Deploy-Reihenfolge und additive Migrationen, Umgebungsmarke (`app_info.env`), Reset (nur dev), Gleichzeitige Zugriffe, Fremdschlüssel und Löschen, Backups
+Abschnitte: Rollback mit Down-Dateien, Deploy-Workflow (nur dev), Deploy-Reihenfolge und additive Migrationen, Umgebungsmarke (`app_info.env`), Reset (nur dev), Gleichzeitige Zugriffe, Statements messen, Fremdschlüssel und Löschen, Backups
 
 ## Rollback mit Down-Dateien
 
@@ -202,6 +202,21 @@ Zeilen, schlägt eine mit SQLSTATE `40001` (Codes `OC000`/`OC001`) fehl.
 - **Regel für neuen Code:** In einem Transaktions-Callback nur Datenbankarbeit. Er kann mehrfach laufen;
   S3, Cognito, OneDrive, Mail, Push, `fetch` und das Ändern von Variablen außerhalb des Callbacks gehören
   davor oder danach.
+
+## Statements messen
+
+DSQL rechnet nach DPU, und die wachsen mit der Zahl der Statements. `pnpm db:statements` (`packages/api/src/db/statements-cli.ts`)
+zählt sie lokal gegen die DB aus `packages/api/.env.local` (dev, `pnpm dev:env`; AWS-Login nötig, z. B. `AWS_PROFILE=C4`):
+
+- `pnpm db:statements push`: zwei Push-Job-Läufe hintereinander mit der Zahl je Aufgabe; der zweite zeigt den Leerlauf. Der Lauf
+  ist echt: Fällige Erinnerungen gehen raus (wie beim nächsten geplanten Lauf auf dev).
+- `pnpm db:statements requests /api/me,/api/mitglieder [--benutzer Testuser2]`: Requests als dieses Mitglied mit seinen echten
+  Gruppen, ohne Token (die Token-Prüfung wird ersetzt). Nur der erste Request lädt Profil und Rechte, die folgenden nutzen den
+  Auth-Cache. Schreibende Requests nur bewusst messen, sie ändern dev.
+- `--details` listet die Statements gruppiert nach Text, häufigste zuerst.
+
+Gezählt wird jedes Statement über einen Pool-Client, auch `BEGIN`/`COMMIT`. Werte vom 7.12.2026 stehen in
+[refactoring.md](./refactoring.md) („DSQL-Grundlast“). Jobs mit Schleifen über Einträge: vorher und nachher messen.
 
 ## Fremdschlüssel und Löschen
 

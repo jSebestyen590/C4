@@ -219,7 +219,7 @@ Alles in PR #33. Details stehen auf der jeweiligen Feature-Seite; hier nur, was 
 
 Gemessen auf dev mit einem Zähler am pg-Client (Statements inkl. BEGIN/COMMIT):
 
-- Push-Job-Lauf im Leerlauf: 670 → 36–39. Erinnerungs-Schleifen senden gesammelt über `sendenAlle` (Dedupe zuerst, feste
+- Push-Job-Lauf im Leerlauf: 670 → 39, im Folgelauf 32 (`pnpm db:statements`, `datenbank.md`). Erinnerungs-Schleifen senden gesammelt über `sendenAlle` (Dedupe zuerst, feste
   Statement-Zahl), Schulungen laden Termine gesammelt (`termineHolen`), Schlüssel-Anfragen filtern in SQL,
   `einmalBelegen`, `onedrive.token` und `bilder.freigaben` merken sich ihren Stand im Prozess (`benachrichtigungen.md`).
 - Auth pro Request: 3 Statements → 0 bei Treffer im 30-s-Cache je Lambda-Instanz (`querschnitt.md`, Rechteberechnung);

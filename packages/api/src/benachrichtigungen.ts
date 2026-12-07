@@ -200,8 +200,9 @@ export interface Benachrichtigungen {
   versandAufraeumen(jetzt: Date): Promise<number>;
   /** Registers a task that runs on every `pushJob`. */
   registriereAufgabe(name: string, aufgabe: (jetzt: Date) => Promise<void>): void;
-  /** Runs all registered tasks; one failing task does not stop the others. */
-  pushJob(jetzt: Date): Promise<void>;
+  /** Runs all registered tasks; one failing task does not stop the others. `nachAufgabe` is called
+   * after each task (e.g. to count statements per task, `db/statements-cli.ts`). */
+  pushJob(jetzt: Date, nachAufgabe?: (name: string) => void): Promise<void>;
 }
 
 /** Type keys matching a history filter; undefined = all types. */
@@ -526,13 +527,14 @@ export function createBenachrichtigungen(deps: {
       aufgaben.set(name, aufgabe);
     },
 
-    async pushJob(jetzt) {
+    async pushJob(jetzt, nachAufgabe) {
       for (const [name, aufgabe] of aufgaben) {
         try {
           await aufgabe(jetzt);
         } catch (err) {
           console.error(`Push job task ${name} failed`, err);
         }
+        nachAufgabe?.(name);
       }
     },
   };

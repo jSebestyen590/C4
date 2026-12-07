@@ -251,7 +251,7 @@ Browser-/Geräteeinstellungen wieder erlaubt werden.
 
 Kostentreiber ist Aurora DSQL (DPU je Statement): Der Job läuft auch im Leerlauf 288-mal am Tag. Gemessen auf dev
 (7.12.2026, 21 Uhr, viele offene Schulungs-Bestätigungen und Todos): vorher 670 Statements je Lauf (Schulungen 513, Todos 131),
-nach dem Umbau auf `sendenAlle` und Sammelabfragen 36–39. Neue Aufgaben deshalb: keine Abfrage pro Eintrag in einer
+nach dem Umbau auf `sendenAlle` und Sammelabfragen 39, im Folgelauf 32 (messen: `pnpm db:statements push`, `datenbank.md`). Neue Aufgaben deshalb: keine Abfrage pro Eintrag in einer
 Schleife, sondern gesammelt laden (z. B. `termineHolen(ids)`) und über `sendenAlle` senden. Aufgaben mit langem Intervall
 merken sich ihren letzten Lauf im Prozess (`onedrive.token` höchstens stündlich; `bilder.freigaben` überspringt den Abgleich,
 solange sich der Ordner-Snapshot seit dem letzten vollständigen Lauf nicht geändert hat).
