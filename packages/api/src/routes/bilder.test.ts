@@ -355,30 +355,21 @@ describe('bilder', () => {
       const t = makeApp();
       for (const [url, method] of [
         ['/api/bilder/verbindung', 'GET'],
-        ['/api/bilder/verbindung', 'PUT'],
         ['/api/bilder/verbindung/login', 'POST'],
         ['/api/bilder/verbindung/code', 'POST'],
         ['/api/bilder/verbindung', 'DELETE'],
       ] as const) {
-        const body = method === 'PUT' || method === 'POST' ? {} : undefined;
+        const body = method === 'POST' ? {} : undefined;
         expect((await t.app.request(url, json('reader-token', method, body))).status, url).toBe(
           403,
         );
       }
     });
 
-    it('shows the status, saves the settings, logs in and disconnects', async () => {
+    it('shows the status, logs in and disconnects', async () => {
       const t = makeApp();
       const status = await t.app.request('/api/bilder/verbindung', json('admin-token', 'GET'));
-      expect(await status.json()).toMatchObject({ verbunden: true, basisPfad: 'Cloud4/Bilder' });
-
-      const put = await t.app.request(
-        '/api/bilder/verbindung',
-        json('admin-token', 'PUT', { clientId: 'abc', clientSecret: 'geheim', basisPfad: 'X/Y' }),
-      );
-      expect(put.status).toBe(200);
-      expect(await put.json()).toMatchObject({ basisPfad: 'X/Y', clientIdGesetzt: true });
-      expect(JSON.stringify(await t.onedrive.status())).not.toContain('geheim');
+      expect(await status.json()).toMatchObject({ verbunden: true, bilderOrdner: 'Cloud4/Bilder' });
 
       const login = await t.app.request(
         '/api/bilder/verbindung/login',

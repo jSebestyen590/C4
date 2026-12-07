@@ -45,7 +45,7 @@ Browser E2E tests (Playwright, against dev or the local stack, not part of CI): 
       netcup webspace (CloudFront cannot be an apex CNAME target at netcup).
 6. **Publish the web build and migrate** (CI does this on a push to `main` for dev and on a `v*` tag for prod):
    see `.github/workflows/deploy-env.yml`.
-7. **Fill the secret** (Party-Mail for Privatpartys, SumUp for Finanzen): Terraform creates `c4-<env>-secrets` empty. In the AWS
+7. **Fill the secret** (Party-Mail for Privatpartys, SumUp for Finanzen, OneDrive for Bilder, VAPID keys for push): Terraform creates `c4-<env>-secrets` empty. In the AWS
    console open Secrets Manager, the secret, "Retrieve secret value" / "Edit", tab "Plaintext", and enter JSON with one
    section per feature. Each section is optional: a missing section means that feature is off.
 
@@ -69,9 +69,24 @@ Browser E2E tests (Playwright, against dev or the local stack, not part of CI): 
        "apiKey": "sup_sk_...",
        "merchantCode": "MXXXXXXX",
        "abDatum": "2027-01-01"
+     },
+     "onedrive": {
+       "clientId": "00000000-0000-0000-0000-000000000000",
+       "clientSecret": "...",
+       "bilderOrdner": "Cloud4/Bilder"
+     },
+     "vapid": {
+       "publicKey": "...",
+       "privateKey": "..."
      }
    }
    ```
+
+   `onedrive`: client ID and client secret of the Azure app registration (see `docs/bilder.md`, "Einrichtung") and the
+   Bilder base folder in the OneDrive; the OneDrive tokens are not part of it, they are stored in the database after an
+   admin signs in on Bilder -> Einrichtung. `vapid`: generate the pair once per environment with
+   `npx web-push generate-vapid-keys` (never reuse it across environments); the Lambda only reads the secret and never
+   writes it. Without the `vapid` section push is off, without `onedrive` the Bilder setup page says OneDrive is not set up.
 
    `partymail`: `ordnerEingang` / `ordnerGesendet` must match the mailbox's real folder names (some hosts use `INBOX` and
    `INBOX.Sent`); if a folder is wrong, the Privatpartys page shows the available folders in the error. The first
@@ -113,6 +128,12 @@ in the workflow). Re-apply `infra/bootstrap` after changing it.
 need the new `scheduler:*` permission for the EventBridge schedule `c4-<env>-push-job` (every 5 minutes,
 see `docs/benachrichtigungen.md`). Without it the Terraform apply of the environment fails.
 
+**Upgrade note (OneDrive client credentials and VAPID keys now in the secret):** after deploying, add the `onedrive` section
+(client ID and client secret from the Azure app registration, plus `bilderOrdner`) and a fresh `vapid` pair to
+`c4-<env>-secrets` (step 7). OneDrive stays connected (the tokens stay in the database), but stays "not set up" until the
+section exists. The VAPID pair is new, so every member has to enable push notifications on their devices again. No bootstrap
+re-apply is needed. See `docs/datenbank.md`, "Geheimnisse".
+
 **Re-apply `infra/bootstrap` once before deploying the Party-Mail** (Privatpartys): the deploy roles need
 `secretsmanager:*` on `c4-<env>-*` for the secret `c4-<env>-secrets`. Terraform creates that secret empty and
 the schedule `c4-<env>-mail-job` (every 2 minutes). Fill the secret (section `partymail`) as described in step 7 of the first-time setup;
@@ -123,13 +144,6 @@ until then the Party-Mail is off and the app says so.
 `s3:ListBucketVersions` on `c4-<env>-*` (the API reads all versions of the Finanzarchiv for "Kette prüfen").
 Without it the Terraform apply of the environment fails (see `docs/finanzen.md`, "CloudTrail").
 
-**Re-apply `infra/bootstrap` once before deploying the secrets move** (OneDrive tokens and VAPID keys now live in Secrets
-Manager, see `docs/datenbank.md`, "Geheimnisse"). The apply (SSO profile `C4`, `terraform apply` in `infra/bootstrap`) widens the
-workload boundary with `secretsmanager:PutSecretValue` and replaces `secretsmanager:*` of the deploy roles with an explicit list.
-Then deploy; Terraform creates the empty secrets `c4-<env>-onedrive` and `c4-<env>-vapid`. After the deploy: **reconnect OneDrive**
-in the admin UI (Bilder -> Einrichtung: enter client secret again and sign in), and expect push subscriptions to stop working:
-the VAPID pair is new, so every member has to enable notifications on their devices again.
-
 See `docs/privatpartys.md`.
 
 ### Bootstrap: Rechte der Deploy-Rolle und Backups
@@ -139,7 +153,7 @@ See `docs/privatpartys.md`.
 - **Permissions Boundary** `c4-<env>-workload-boundary` je Umgebung. Die Deploy-Rolle darf Rollen `c4-<env>-*` nur mit dieser
   Boundary anlegen oder ändern (`iam:CreateRole`, `PutRolePolicy`, `AttachRolePolicy`, `PutRolePermissionsBoundary`);
   `DeleteRolePermissionsBoundary` ist verboten. Die Boundary erlaubt nur, was Lambda- und Scheduler-Rolle brauchen
-  (Logs, DSQL-Connect, S3 der Umgebung, Lambda-Invoke, Secrets lesen und schreiben, Cognito-Admin) und verbietet `iam:*`. Ändert sich eine
+  (Logs, DSQL-Connect, S3 der Umgebung, Lambda-Invoke, Secret lesen, Cognito-Admin) und verbietet `iam:*`. Ändert sich eine
   Rollen-Policy in `infra/modules/app`, muss die Boundary mitgezogen werden.
 - **Explizite Verbote** für die Deploy-Rolle: `iam:*` auf sich selbst, Cognito/DSQL/CloudFront/API Gateway/ACM an Ressourcen mit
   dem Tag `Environment` der anderen Umgebung (Leitplanke: ohne Tag greift das Verbot nicht), `backup:*` und `backup-storage:*`.

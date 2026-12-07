@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { EventDto, MitgliedStatus } from '@c4/shared';
 import {
+  createWebPushSender,
   bestEffort,
   createBenachrichtigungen,
   registriereVerlaufAufraeumen,
@@ -918,5 +919,13 @@ describe('Änderungen', () => {
     await meldeAbsage(t.b, event(), false, ['a', 'b'], [], 'actor');
     expect(t.versendet).toHaveLength(1);
     expect(t.versendet[0]).toMatchObject({ titel: 'Event findet statt' });
+  });
+});
+
+describe('web push sender without VAPID keys', () => {
+  it('skips the delivery without failing', async () => {
+    const sender = createWebPushSender({ vapid: async () => undefined } as never, 'https://x.de');
+    const abo = { endpoint: 'https://push.example/1', p256dh: 'p', auth: 'a' } as never;
+    expect(await sender(abo, { titel: 't', text: 'x' } as never)).toBe('fehler');
   });
 });

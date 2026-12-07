@@ -166,32 +166,6 @@ export const bilderRoutes = (ctx: RoutenKontext) => {
       })
       // ----- Bilder: OneDrive connection (admins)
       .get('/bilder/verbindung', auth, adminOnly, async (c) => c.json(await deps.onedrive.status()))
-      .put(
-        '/bilder/verbindung',
-        auth,
-        adminOnly,
-        zValidator(
-          'json',
-          z.object({
-            clientId: z.string().trim().min(1, 'Bitte gib die Client-ID an.').max(200),
-            clientSecret: z
-              .string()
-              .trim()
-              .max(500)
-              .optional()
-              .transform((v) => v || undefined),
-            basisPfad: z.string().trim().max(300).default(''),
-          }),
-        ),
-        async (c) => {
-          const { clientSecret, ...rest } = c.req.valid('json');
-          const akteur = await akteurMitName(c.get('user').sub);
-          await deps.onedrive
-            .konfigurieren({ ...rest, ...(clientSecret && { clientSecret }) }, akteur.name)
-            .catch(onedriveFehler);
-          return c.json(await deps.onedrive.status());
-        },
-      )
       .post(
         '/bilder/verbindung/login',
         auth,

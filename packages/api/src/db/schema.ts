@@ -803,7 +803,7 @@ export const pushVersand = pgTable('push_versand', {
   gesendet: timestamp('gesendet', { withTimezone: true }).notNull().defaultNow(),
 });
 
-/** @deprecated The VAPID pair lives in Secrets Manager (c4-<env>-vapid); the table is unused and emptied by migration 0328. */
+/** @deprecated The VAPID pair lives in the shared secret (section `vapid`); the table is unused and emptied by migration 0328. */
 export const pushSchluessel = pgTable('push_schluessel', {
   id: text('id').primaryKey(),
   publicKey: text('public_key').notNull(),
@@ -814,9 +814,9 @@ export const pushSchluessel = pgTable('push_schluessel', {
 /** OneDrive connection of the club (single row, id `onedrive`); see onedrive.ts. */
 export const onedriveVerbindung = pgTable('onedrive_verbindung', {
   id: text('id').primaryKey(),
+  // Deprecated: client_id, client_secret and basis_pfad live in the shared secret (section `onedrive`);
+  // the columns stay unused, emptied by migration 0327 (DSQL cannot drop columns). Tokens stay here.
   clientId: text('client_id'),
-  // Deprecated: client_secret, refresh_token, access_token, access_ablauf live in Secrets Manager
-  // (c4-<env>-onedrive); the columns stay unused and are NULL (migration 0327, DSQL cannot drop columns).
   clientSecret: text('client_secret'),
   basisPfad: text('basis_pfad').notNull().default('Cloud4/Bilder'),
   refreshToken: text('refresh_token'),

@@ -160,13 +160,21 @@ Beim allerersten Deploy gibt es noch keine Datenbank; dann läuft die Migration 
 
 ## Geheimnisse (Secrets Manager)
 
-Zugangsdaten stehen nicht in der DB, sondern in Secrets Manager (Terraform legt je Umgebung nur die leeren Secrets an, nie eine
-Version, nichts davon im State): `c4-<env>-secrets` (Abschnitte `partymail` und `sumup`, von Hand, `privatpartys.md`, `finanzen.md`), `c4-<env>-onedrive` (Client-Secret und Tokens,
-von der API geschrieben, `bilder.md`) und `c4-<env>-vapid` (Web-Push-Schlüssel, von der API erzeugt, `benachrichtigungen.md`).
-Die Lambda bekommt die ARNs über `SECRETS_ARN` (nur lesen), `ONEDRIVE_SECRET_ARN`, `VAPID_SECRET_ARN` und darf `onedrive` und `vapid`
-lesen und schreiben (`src/secrets.ts`: kleiner Store mit 30-s-Cache, im Test `createMemorySecretStore`). Die alten DB-Spalten
-(`onedrive_verbindung.client_secret/refresh_token/access_token/access_ablauf`, Tabelle `push_schluessel`) bleiben im Schema
-(DSQL kennt kein `DROP COLUMN`), sind veraltet und werden per Migration geleert; Altdaten werden nicht übernommen.
+Zugangsdaten stehen nicht in der DB, sondern in **einem** Secret je Umgebung, `c4-<env>-secrets`. Terraform legt nur das leere
+Secret an (nie eine Version, nichts davon im State); der Inhalt wird von Hand in der Konsole eingetragen: JSON mit vier
+optionalen Abschnitten. Fehlt ein Abschnitt oder ist er unvollständig, ist das Feature aus.
+
+| Abschnitt   | Felder                                     | Feature                              |
+| ----------- | ------------------------------------------ | ------------------------------------ |
+| `partymail` | Postfach, IMAP/SMTP (siehe README)         | Privatpartys (`privatpartys.md`)     |
+| `sumup`     | `apiKey`, `merchantCode`, `abDatum`        | SumUp-Import (`finanzen.md`)         |
+| `onedrive`  | `clientId`, `clientSecret`, `bilderOrdner` | Bilder, Protokoll-PDFs (`bilder.md`) |
+| `vapid`     | `publicKey`, `privateKey`                  | Web Push (`benachrichtigungen.md`)   |
+
+Die Lambda bekommt die ARN über `SECRETS_ARN` und darf das Secret nur **lesen** (`createSecretLeser` in `src/secrets.ts`, 5 Minuten
+Cache, je Abschnitt ein Schema). Die OneDrive-**Tokens** (Refresh, Access, Ablauf) bleiben in der DB (`onedrive_verbindung`),
+weil die API sie laufend erneuert. Veraltete Spalten (DSQL kennt kein `DROP COLUMN`, Migration 0327/0328 leert sie):
+`onedrive_verbindung.client_id`, `client_secret`, `basis_pfad` und die ganze Tabelle `push_schluessel`.
 
 ## Umgebungsmarke (`app_info.env`)
 

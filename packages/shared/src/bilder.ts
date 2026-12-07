@@ -45,12 +45,11 @@ export interface OneDriveStatusDto {
   verbunden: boolean;
   /** Display name or e-mail of the connected account. */
   konto: string | null;
-  basisPfad: string;
+  bilderOrdner: string;
   /** Why the connection broke (e.g. token revoked); null otherwise. */
   fehler: string | null;
-  clientIdGesetzt: boolean;
-  /** Application (client) id of the Azure app; not a secret, shown to prefill the form. */
-  clientId: string | null;
+  /** False while client id and secret are missing in the shared secret (section `onedrive`). */
+  eingerichtet: boolean;
   /** ISO instant of the connection. */
   verbundenAm: string | null;
   /** Username (else name) of the admin who connected OneDrive. */

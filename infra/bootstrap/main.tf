@@ -226,10 +226,9 @@ resource "aws_iam_policy" "workload_boundary" {
         Resource = ["arn:aws:lambda:${local.region}:${local.account}:function:c4-${each.value}-*"]
       },
       {
-        # The Lambda stores the OneDrive tokens and the VAPID keys in its own secrets.
-        Sid      = "EnvSecrets"
+        Sid      = "ReadEnvSecrets"
         Effect   = "Allow"
-        Action   = ["secretsmanager:GetSecretValue", "secretsmanager:PutSecretValue"]
+        Action   = ["secretsmanager:GetSecretValue"]
         Resource = ["arn:aws:secretsmanager:${local.region}:${local.account}:secret:c4-${each.value}-*"]
       },
       {
@@ -320,25 +319,10 @@ resource "aws_iam_role_policy" "deploy" {
         ]
       },
       {
-        # The empty secrets c4-<env>-secrets/-onedrive/-vapid (infra/modules/app); no secret versions
-        # are managed by Terraform. Actions the AWS provider calls for aws_secretsmanager_secret.
-        Sid    = "SecretsManager"
-        Effect = "Allow"
-        Action = [
-          "secretsmanager:CreateSecret",
-          "secretsmanager:DeleteSecret",
-          "secretsmanager:DescribeSecret",
-          "secretsmanager:GetSecretValue",
-          "secretsmanager:PutSecretValue",
-          "secretsmanager:UpdateSecret",
-          "secretsmanager:TagResource",
-          "secretsmanager:UntagResource",
-          "secretsmanager:GetResourcePolicy",
-          "secretsmanager:PutResourcePolicy",
-          "secretsmanager:DeleteResourcePolicy",
-          "secretsmanager:ListSecretVersionIds",
-          "secretsmanager:RestoreSecret",
-        ]
+        # The empty secret c4-<env>-secrets (Party-Mail and SumUp) (infra/modules/app); its values are entered by hand.
+        Sid      = "SecretsManager"
+        Effect   = "Allow"
+        Action   = ["secretsmanager:*"]
         Resource = ["arn:aws:secretsmanager:${local.region}:${local.account}:secret:c4-${each.key}-*"]
       },
       {

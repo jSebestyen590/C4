@@ -1,168 +1,84 @@
-import { ResourceNotFoundException } from '@aws-sdk/client-secrets-manager';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
+
+const send = vi.hoisted(() => vi.fn());
+vi.mock('@aws-sdk/client-secrets-manager', () => ({
+  SecretsManagerClient: class {
+    send = send;
+  },
+  GetSecretValueCommand: class {
+    constructor(public input: unknown) {}
+  },
+}));
+
 import { createVapidLeser } from './benachrichtigungen';
-import { createOneDriveStore } from './onedrive';
-import { createMemorySecretStore, createSecretStore } from './secrets';
-import type { Db } from './db/client';
+import { OneDriveZugangSchema } from './onedrive';
+import { createSecretLeser } from './secrets';
 
-/** Secrets Manager client stand-in: one secret, records the calls. */
-function fakeClient(start?: string) {
-  let wert = start;
-  const aufrufe: string[] = [];
-  return {
-    aufrufe,
-    client: {
-      send: async (cmd: { constructor: { name: string }; input: { SecretString?: string } }) => {
-        aufrufe.push(cmd.constructor.name);
-        if (cmd.constructor.name === 'PutSecretValueCommand') {
-          wert = cmd.input.SecretString;
-          return {};
-        }
-        if (wert === undefined)
-          throw new ResourceNotFoundException({ message: 'no version', $metadata: {} });
-        return { SecretString: wert };
-      },
-    } as never,
-  };
-}
+const secret = (obj: unknown) => send.mockResolvedValue({ SecretString: JSON.stringify(obj) });
 
-describe('secret store', () => {
-  it('treats a secret without a version as empty', async () => {
-    const f = fakeClient();
-    const s = createSecretStore({ region: 'x', arns: { vapid: 'arn' }, client: f.client });
-    expect(await s.get('vapid')).toBeNull();
+beforeEach(() => {
+  send.mockReset();
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+});
+
+describe('createSecretLeser', () => {
+  const schema = z.object({ a: z.string() });
+
+  it('reads one section and ignores the others', async () => {
+    secret({ a: { a: 'x' }, b: { b: 1 } });
+    const leser = createSecretLeser('arn', 'eu', schema, 'Test', 'a');
+    expect(await leser()).toEqual({ a: 'x' });
+    expect(await leser()).toEqual({ a: 'x' });
+    expect(send).toHaveBeenCalledTimes(1);
   });
 
-  it('caches reads until the TTL and bypasses with frisch', async () => {
-    const f = fakeClient('{"a":1}');
-    let t = 0;
-    const s = createSecretStore({
-      region: 'x',
-      arns: { onedrive: 'arn' },
-      client: f.client,
-      ttlMs: 1000,
-      now: () => t,
-    });
-    await s.get('onedrive');
-    await s.get('onedrive');
-    expect(f.aufrufe).toHaveLength(1);
-    await s.get('onedrive', true);
-    expect(f.aufrufe).toHaveLength(2);
-    t = 1500;
-    await s.get('onedrive');
-    expect(f.aufrufe).toHaveLength(3);
-  });
-
-  it('put writes through and updates the cache', async () => {
-    const f = fakeClient();
-    const s = createSecretStore({ region: 'x', arns: { vapid: 'arn' }, client: f.client });
-    await s.put('vapid', { k: 'v' });
-    expect(await s.get('vapid')).toEqual({ k: 'v' });
-    expect(f.aufrufe).toEqual(['PutSecretValueCommand']);
-  });
-
-  it('keeps values in memory without an ARN', async () => {
-    const s = createSecretStore({ region: 'x', arns: {}, client: fakeClient().client });
-    await s.put('vapid', { k: 1 });
-    expect(await s.get('vapid')).toEqual({ k: 1 });
+  it('is undefined without ARN, without section or with an invalid section', async () => {
+    expect(await createSecretLeser(undefined, 'eu', schema, 'Test', 'a')()).toBeUndefined();
+    secret({ b: {} });
+    expect(await createSecretLeser('arn', 'eu', schema, 'Test', 'a')()).toBeUndefined();
+    secret({ a: { a: 1 } });
+    expect(await createSecretLeser('arn', 'eu', schema, 'Test', 'a')()).toBeUndefined();
   });
 });
 
-describe('VAPID keys', () => {
-  it('generates and stores the pair when the secret is empty', async () => {
-    const secrets = createMemorySecretStore();
-    let n = 0;
-    const lesen = createVapidLeser(secrets, () => ({ publicKey: `pub${++n}`, privateKey: 'priv' }));
-    expect(await lesen()).toEqual({ publicKey: 'pub1', privateKey: 'priv' });
-    expect(secrets.werte.get('vapid')).toEqual({ publicKey: 'pub1', privateKey: 'priv' });
-    expect(await lesen()).toEqual({ publicKey: 'pub1', privateKey: 'priv' });
-    expect(n).toBe(1);
+describe('onedrive section', () => {
+  it('is missing or incomplete: not set up', async () => {
+    secret({ partymail: {} });
+    expect(
+      await createSecretLeser('arn', 'eu', OneDriveZugangSchema, 'OneDrive', 'onedrive')(),
+    ).toBeUndefined();
+    secret({ onedrive: { clientId: 'c', clientSecret: 's' } });
+    expect(
+      await createSecretLeser('arn', 'eu', OneDriveZugangSchema, 'OneDrive', 'onedrive')(),
+    ).toBeUndefined();
   });
 
-  it('uses the stored pair without generating', async () => {
-    const secrets = createMemorySecretStore({ vapid: { publicKey: 'p', privateKey: 's' } });
-    const lesen = createVapidLeser(secrets, () => {
-      throw new Error('must not generate');
-    });
-    expect(await lesen()).toEqual({ publicKey: 'p', privateKey: 's' });
-  });
-
-  it('uses what is stored after the write when another start won the race', async () => {
-    const memory = createMemorySecretStore();
-    const secrets = {
-      ...memory,
-      put: async (name: 'vapid' | 'onedrive', wert: unknown) => {
-        // The other cold start writes after us and wins.
-        await memory.put(name, wert);
-        await memory.put(name, { publicKey: 'winner', privateKey: 'w' });
-      },
-    };
-    const lesen = createVapidLeser(secrets, () => ({ publicKey: 'mine', privateKey: 'm' }));
-    expect(await lesen()).toEqual({ publicKey: 'winner', privateKey: 'w' });
+  it('reads client id, secret and Bilder folder', async () => {
+    secret({ onedrive: { clientId: 'c', clientSecret: 's', bilderOrdner: 'Cloud4/Bilder' } });
+    expect(
+      await createSecretLeser('arn', 'eu', OneDriveZugangSchema, 'OneDrive', 'onedrive')(),
+    ).toEqual({ clientId: 'c', clientSecret: 's', bilderOrdner: 'Cloud4/Bilder' });
   });
 });
 
-describe('OneDrive store with secrets', () => {
-  /** Minimal Drizzle stand-in for the single connection row. */
-  function fakeDb() {
-    const state: { row: Record<string, unknown> | null } = { row: null };
-    const db = {
-      select: () => ({ from: () => ({ where: async () => (state.row ? [state.row] : []) }) }),
-      insert: () => ({
-        values: (v: Record<string, unknown>) => ({
-          onConflictDoUpdate: async ({ set }: { set: Record<string, unknown> }) => {
-            state.row = state.row ? { ...state.row, ...set } : { basisPfad: 'x', ...v };
-          },
-        }),
-      }),
-    };
-    return { state, db: db as unknown as Db };
-  }
-
-  it('keeps tokens and client secret out of the database', async () => {
-    const { state, db } = fakeDb();
-    const secrets = createMemorySecretStore();
-    const store = createOneDriveStore(db, secrets);
-    const ablauf = new Date('2025-06-01T12:30:00Z');
-    await store.speichern({
-      clientId: 'cid',
-      clientSecret: 'sec',
-      refreshToken: 'r1',
-      accessToken: 'a1',
-      accessAblauf: ablauf,
-      konto: 'Konto',
-    });
-    expect(state.row).toMatchObject({ clientId: 'cid', konto: 'Konto' });
-    expect(state.row).not.toHaveProperty('clientSecret');
-    expect(state.row).not.toHaveProperty('refreshToken');
-    expect(state.row).not.toHaveProperty('accessToken');
-    expect(secrets.werte.get('onedrive')).toEqual({
-      clientSecret: 'sec',
-      refreshToken: 'r1',
-      accessToken: 'a1',
-      accessAblauf: ablauf.toISOString(),
-    });
-    const row = await store.lesen();
-    expect(row).toMatchObject({ clientId: 'cid', clientSecret: 'sec', refreshToken: 'r1' });
-    expect(row?.accessAblauf).toEqual(ablauf);
+describe('createVapidLeser', () => {
+  it('reads the vapid section', async () => {
+    secret({ vapid: { publicKey: 'pub', privateKey: 'priv' } });
+    expect(await createVapidLeser('arn', 'eu')()).toEqual({ publicKey: 'pub', privateKey: 'priv' });
   });
 
-  it('a partial write keeps the other secret fields and null clears one', async () => {
-    const { db } = fakeDb();
-    const store = createOneDriveStore(db, createMemorySecretStore());
-    await store.speichern({ clientId: 'c', clientSecret: 'sec', refreshToken: 'r1' });
-    await store.speichern({ refreshToken: 'r2' });
-    expect((await store.lesen())?.clientSecret).toBe('sec');
-    expect((await store.lesen())?.refreshToken).toBe('r2');
-    await store.speichern({ refreshToken: null, accessToken: null });
-    const row = await store.lesen();
-    expect(row?.refreshToken).toBeNull();
-    expect(row?.clientSecret).toBe('sec');
+  it('is off (undefined, no crash) when the section is missing', async () => {
+    secret({ sumup: {} });
+    expect(await createVapidLeser('arn', 'eu')()).toBeUndefined();
+    send.mockRejectedValue(new Error('no version'));
+    expect(await createVapidLeser('arn2', 'eu')()).toBeUndefined();
   });
 
-  it('reads no secret data while the connection row does not exist', async () => {
-    const { db } = fakeDb();
-    const secrets = createMemorySecretStore({ onedrive: { refreshToken: 'x' } });
-    expect(await createOneDriveStore(db, secrets).lesen()).toBeNull();
+  it('generates a stable in-memory pair without ARN (local development)', async () => {
+    const leser = createVapidLeser(undefined, 'eu');
+    const a = await leser();
+    expect(a?.publicKey).toBeTruthy();
+    expect(await leser()).toBe(a);
   });
 });
