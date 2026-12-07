@@ -673,7 +673,7 @@ export function makeApp(pingDb = async () => {}, appUrl?: string) {
     createUser: vi.fn(async (email: string, groups: string[]): Promise<AdminUser> => ({
       username: 'generated-uuid',
       email,
-      status: 'FORCE_CHANGE_PASSWORD',
+      status: 'CONFIRMED',
       enabled: true,
       groups,
     })),
@@ -683,6 +683,11 @@ export function makeApp(pingDb = async () => {}, appUrl?: string) {
   const emailAenderung = {
     anfordern: vi.fn<(token: string, email: string) => Promise<void>>(async () => {}),
     bestaetigen: vi.fn<(token: string, code: string) => Promise<void>>(async () => {}),
+  };
+  const passwortaenderung = {
+    aendern: vi.fn<(token: string, aktuell: string | undefined, neu: string) => Promise<void>>(
+      async () => {},
+    ),
   };
   const zeilen = new Map<string, MitgliedRow>();
   const verlauf = new Map<string, StatusEintrag[]>();
@@ -1084,6 +1089,7 @@ export function makeApp(pingDb = async () => {}, appUrl?: string) {
     },
     userAdmin,
     emailAenderung,
+    passwortaenderung,
     mitglieder,
     posten,
     rechteUeberlassungen,
@@ -1125,6 +1131,7 @@ export function makeApp(pingDb = async () => {}, appUrl?: string) {
     app,
     userAdmin,
     emailAenderung,
+    passwortaenderung,
     mitglieder,
     posten,
     postenListe,

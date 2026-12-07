@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { UsernameTakenError, type Konto } from './admin';
 import { CodeUngueltig, EmailVergeben, NeuAnmeldungNoetig } from './emailaenderung';
+import { AktuellesPasswortFalsch, PasswortZuSchwach, ZuvieleVersuche } from './passwortaenderung';
 import { OEFFENTLICH } from './app';
 import { makeApp, bearer } from './test/appTestHelfer';
 
@@ -457,6 +458,40 @@ describe('api', () => {
       expect((await app.request('/api/me/email', json('', 'PUT', {}))).status).toBe(401);
     });
 
+    it('sets or changes the own password and maps errors', async () => {
+      const { app, passwortaenderung } = makeApp();
+      const put = (body: unknown) =>
+        app.request('/api/me/passwort', json('reader-token', 'PUT', body));
+      expect((await put({})).status).toBe(400);
+      expect((await put({ neuesPasswort: 'Geheimes-Passwort1' })).status).toBe(200);
+      expect(passwortaenderung.aendern).toHaveBeenLastCalledWith(
+        'reader-token',
+        undefined,
+        'Geheimes-Passwort1',
+      );
+      expect(
+        (await put({ aktuellesPasswort: 'Alt-Passwort1', neuesPasswort: 'Neu-Passwort12' })).status,
+      ).toBe(200);
+      expect(passwortaenderung.aendern).toHaveBeenLastCalledWith(
+        'reader-token',
+        'Alt-Passwort1',
+        'Neu-Passwort12',
+      );
+      passwortaenderung.aendern.mockRejectedValueOnce(new AktuellesPasswortFalsch());
+      const falsch = await put({ aktuellesPasswort: 'x', neuesPasswort: 'Neu-Passwort12' });
+      expect(falsch.status).toBe(400);
+      expect(await falsch.text()).toContain('Aktuelles Passwort falsch');
+      passwortaenderung.aendern.mockRejectedValueOnce(new PasswortZuSchwach());
+      const schwach = await put({ neuesPasswort: 'kurz' });
+      expect(schwach.status).toBe(400);
+      expect(await schwach.text()).toContain('mindestens 12 Zeichen');
+      passwortaenderung.aendern.mockRejectedValueOnce(new ZuvieleVersuche());
+      expect((await put({ neuesPasswort: 'Neu-Passwort12' })).status).toBe(429);
+      passwortaenderung.aendern.mockRejectedValueOnce(new NeuAnmeldungNoetig());
+      expect((await put({ neuesPasswort: 'Neu-Passwort12' })).status).toBe(403);
+      expect((await app.request('/api/me/passwort', json('', 'PUT', {}))).status).toBe(401);
+    });
+
     it('confirms an email change with the code', async () => {
       const { app, emailAenderung } = makeApp();
       const post = (body: unknown) =>
@@ -495,7 +530,7 @@ describe('api', () => {
           username: 'u',
           email: 'x@example.de',
           sub,
-          status: 'FORCE_CHANGE_PASSWORD',
+          status: 'CONFIRMED',
           enabled: true,
           groups: [],
         });

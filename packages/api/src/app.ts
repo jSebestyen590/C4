@@ -4,6 +4,7 @@ import { istDatenAbweichung, istKonflikt } from './db/wiederholung';
 import { HTTPException } from 'hono/http-exception';
 import { type UserAdmin } from './admin';
 import { type EmailAenderung } from './emailaenderung';
+import { type Passwortaenderung } from './passwortaenderung';
 import { type PostenStore } from './posten';
 import { type RechteUeberlassungenStore } from './rechteUeberlassungen';
 import { rechteUeberlassungenRoutes } from './routes/rechteUeberlassungen';
@@ -71,6 +72,7 @@ export interface AppDeps {
   verifyToken: TokenVerifier;
   userAdmin: UserAdmin;
   emailAenderung: EmailAenderung;
+  passwortaenderung: Passwortaenderung;
   mitglieder: MitgliederStore;
   posten: PostenStore;
   /** Rights passed on between members; part of the effective permissions. */
