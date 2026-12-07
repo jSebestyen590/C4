@@ -224,7 +224,7 @@ resource "aws_iam_role_policy" "lambda" {
 # console, so they never end up in the Terraform state. JSON with optional sections:
 # { "partymail": { adresse, absenderName, benutzer, passwort, imapHost, imapPort, imapTls, smtpHost,
 #   smtpPort, smtpSecure, ordnerEingang, ordnerGesendet }, "sumup": { apiKey, merchantCode (optional),
-#   abDatum (first day to import, YYYY-MM-DD) }, "onedrive": { clientId, clientSecret, basisPfad },
+#   abDatum (first day to import, YYYY-MM-DD) }, "onedrive": { clientId, clientSecret, bilderOrdner },
 # "vapid": { publicKey, privateKey } }. See docs/privatpartys.md, docs/finanzen.md, docs/bilder.md and
 # docs/benachrichtigungen.md.
 resource "aws_secretsmanager_secret" "secrets" {

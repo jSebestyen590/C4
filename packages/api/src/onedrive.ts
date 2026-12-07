@@ -288,7 +288,7 @@ export interface OneDriveDeps {
 }
 
 /** Base folder as clean path (no leading/trailing slashes, no empty segments). */
-export const basisPfadBereinigen = (pfad: string): string =>
+export const pfadBereinigen = (pfad: string): string =>
   pfad
     .split(/[\\/]+/)
     .map((s) => s.trim())
@@ -323,7 +323,7 @@ export function createOneDrive(deps: OneDriveDeps): OneDrive {
   ): OneDriveStatusDto => ({
     verbunden: !!row?.refreshToken,
     konto: row?.refreshToken ? (row.konto ?? null) : null,
-    bilderOrdner: zugang ? basisPfadBereinigen(zugang.bilderOrdner) : '',
+    bilderOrdner: zugang ? pfadBereinigen(zugang.bilderOrdner) : '',
     fehler: row?.refreshToken ? null : (row?.fehler ?? null),
     eingerichtet: !!zugang,
     verbundenAm: row?.refreshToken && row.verbundenAm ? row.verbundenAm.toISOString() : null,
@@ -474,10 +474,10 @@ export function createOneDrive(deps: OneDriveDeps): OneDrive {
     }
   };
 
-  const basisPfadLesen = async () => {
+  const bilderOrdnerLesen = async () => {
     const zugangDaten = await deps.zugang();
     if (!zugangDaten) throw new NichtKonfiguriert();
-    return basisPfadBereinigen(zugangDaten.bilderOrdner);
+    return pfadBereinigen(zugangDaten.bilderOrdner);
   };
 
   return {
@@ -564,7 +564,7 @@ export function createOneDrive(deps: OneDriveDeps): OneDrive {
     async ordnerListen() {
       const ordner: OneDriveOrdner[] = [];
       let url: string | undefined =
-        `${kinderUrl(await basisPfadLesen())}?$select=id,name,webUrl,folder&$top=200`;
+        `${kinderUrl(await bilderOrdnerLesen())}?$select=id,name,webUrl,folder&$top=200`;
       while (url) {
         const res: Response = await graph('GET', url);
         // The base folder does not exist yet: nothing to list.
@@ -578,7 +578,7 @@ export function createOneDrive(deps: OneDriveDeps): OneDrive {
     },
 
     async ordnerAnlegen(name) {
-      const bilderOrdner = await basisPfadLesen();
+      const bilderOrdner = await bilderOrdnerLesen();
       const anlegen = () =>
         graph('POST', kinderUrl(bilderOrdner), {
           name,
@@ -636,7 +636,7 @@ export function createOneDrive(deps: OneDriveDeps): OneDrive {
       // Graph creates missing parent folders on a path-based upload.
       const res = await graph(
         'PUT',
-        `/me/drive/root:/${kodiereSegmente(basisPfadBereinigen(pfad))}:/content?@microsoft.graph.conflictBehavior=replace`,
+        `/me/drive/root:/${kodiereSegmente(pfadBereinigen(pfad))}:/content?@microsoft.graph.conflictBehavior=replace`,
         undefined,
         { inhalt, contentType },
       );
