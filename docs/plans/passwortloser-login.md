@@ -141,3 +141,45 @@ ProposedPassword })`; `PreviousPassword` darf fehlen, wenn das Konto noch kein P
 ## Prüfabläufe
 
 (werden bei der Umsetzung von `browser-check` ergänzt)
+
+## Stand der Umsetzung
+
+Branch `passwortloser-login`. Dev-Deploy steht aus, bis die manuellen SES-Schritte erledigt sind.
+
+**Prüfpunkte aus dem Plan (AWS-Doku):**
+
+- `{####}` im Einladungstext: Laut `AdminCreateUser`-Doku nur Pflicht, wenn Nutzer Passwörter haben. Ohne
+  `TemporaryPassword` schickt Cognito die Einladung trotzdem (MessageAction-Default). Deshalb gibt es keinen
+  Platzhalter und keine eigene SES-Mail, sondern den Text mit „Zur App“ und `{username}` als Fußnote. Ob Cognito das
+  beim Apply oder Versand wirklich akzeptiert, zeigt sich erst auf Dev.
+- SES-Sending-Policy: Bei API/Terraform muss man sie selbst anlegen (die Konsole macht das automatisch). Principal
+  `email.cognito-idp.amazonaws.com`, `SES:SendEmail`/`SES:SendRawEmail`, Bedingungen `aws:SourceAccount` und
+  `aws:SourceArn` (`userpool/*`, da dev und prod im selben Konto). In `infra/bootstrap`.
+- Passkey-Seite: `https://<auth-domain>/passkeys/add?client_id=…&redirect_uri=…` existiert und ist nur für
+  angemeldete Nutzer erreichbar. Die Doku sagt nicht, ob `redirect_uri` in den Callback-URLs stehen muss. Sie steht
+  vorsorglich drin (`/app/profil`, auch localhost).
+- Deutsch im Managed Login: `lang=de` (Query-Parameter, bleibt per Cookie). Braucht Essentials und Managed-Login-Branding.
+- Zusätzlich gefunden: Die Code-Mail (`EMAIL_OTP`) nutzt das Template „MFA message“. Das ist nur anpassbar, wenn MFA
+  `OPTIONAL` oder `ON` ist. Deshalb ist `mfa_configuration = "OPTIONAL"` mit deutschem `email_mfa_configuration`
+  gesetzt. Die App bietet kein MFA an.
+
+**Abweichungen:**
+
+- Branding: `use_cognito_provided_values = true` mit C4-Logo (`FORM_LOGO`), aber ohne App-Farben, weil die
+  Settings-JSON groß und fragil ist. Die Farben lassen sich später über `settings` nachziehen. `FORM_LOGO` ist
+  erst beim Apply bestätigt.
+- WebAuthn ohne `relying_party_id`, damit gilt der Default, also der Cognito-Domain-Host.
+- Die Deploy-Rolle hatte schon `cognito-idp:*`. Ergänzt ist nur `ses:GetEmailIdentity`/`GetIdentityVerificationAttributes`.
+- `NotAuthorizedException` beim Passwortwechsel wird über die Meldung unterschieden (falsches Passwort oder
+  ungültiges Token). Das ist nicht gegen echtes Cognito geprüft.
+
+**Wichtige Dateien:** `infra/bootstrap/main.tf` (SES), `infra/modules/app/main.tf` (Pool, Domain, Client, Branding),
+`packages/api/src/admin.ts`, `packages/api/src/passwortaenderung.ts`, `packages/api/src/routes/me.ts`,
+`packages/web/src/PasswortAendern.tsx`, `packages/web/src/pages/ProfilPage.tsx`.
+
+**Offen:**
+
+- Manuelle Schritte des Nutzers (Bootstrap-Apply, DKIM bei netcup, SES Production access).
+- Dev-Deploy und Prüfung auf Dev.
+- `packages/e2e/helfer/benutzer.ts` `anmelden()`: die Selektoren auf Managed Login umstellen. Das geht nur an der echten Dev-Seite.
+- `browser-check` auf Dev und die Prüfabläufe.
