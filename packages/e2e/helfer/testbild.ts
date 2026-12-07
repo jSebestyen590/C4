@@ -1,4 +1,5 @@
 import { deflateSync } from 'node:zlib';
+import type { Page } from '@playwright/test';
 
 const CRC_TABELLE = Array.from({ length: 256 }, (_, n) => {
   let c = n;
@@ -54,3 +55,22 @@ export const testbildDatei = (breite: number, hoehe: number, name = 'e2e-testbil
   mimeType: 'image/png',
   buffer: testbild(breite, hoehe),
 });
+
+/** JPEG-Datei für `setInputFiles`; wird im Browser über ein Canvas erzeugt (kein Encoder im Node-Prozess nötig). */
+export async function jpegDatei(page: Page, breite = 800, hoehe = 600, name = 'e2e-testbild.jpg') {
+  const base64 = await page.evaluate(
+    ([b, h]) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = b!;
+      canvas.height = h!;
+      const kontext = canvas.getContext('2d')!;
+      ['#c82828', '#28a03c', '#3250c8', '#e6c828'].forEach((farbe, i) => {
+        kontext.fillStyle = farbe;
+        kontext.fillRect((i * b!) / 4, 0, b! / 4, h!);
+      });
+      return canvas.toDataURL('image/jpeg', 0.9).split(',')[1]!;
+    },
+    [breite, hoehe],
+  );
+  return { name, mimeType: 'image/jpeg', buffer: Buffer.from(base64, 'base64') };
+}

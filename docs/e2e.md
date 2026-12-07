@@ -101,6 +101,8 @@ Prod-Release darf der dev-Bestand gelöscht werden.
 
 `monitor.spec.ts`: Monitore, Pläne, Ressourcen und Typen tragen Präfix `E2E` und Suffix. Vorbedingungen (Plan, Bild- und QR-Ressourcen, Monitore) legen die Specs per API an (`helfer/monitor.ts`, Testbilder als PNG aus `helfer/testbild.ts`, Upload über die Upload-URL der API). Aufgeräumt wird per API in `finally` über das Suffix (Monitore, Pläne, Ressourcen löschen, Typen archivieren; Typen lassen sich nicht löschen). Das Kopieren in die Zwischenablage wird mit `context.grantPermissions(['clipboard-read','clipboard-write'])` samt Inhalt geprüft. Der Kiosk läuft in einer zweiten Seite des Kontexts mit eigenem Viewport (1280x720, 720x1280); gewartet wird auf den Folienwechsel (Plan mit 5 s je Folie), Layout-Details der Folien prüft weiter der `browser-check`.
 
+`anleitungen.spec.ts`: Anleitungen tragen Präfix `E2E` und Suffix; Bilder sind im Browser erzeugte JPEGs (`jpegDatei` in `helfer/testbild.ts`). Aufgeräumt wird per API in `finally` (`DELETE /api/anleitungen/:id`).
+
 ## Grenzen
 
 Nur dev, nur Chromium (kein WebKit/iOS-Safari), nicht in CI. Visuelle Urteile (Überlappung, Farben) und neue, noch nicht

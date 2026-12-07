@@ -41,7 +41,7 @@ Entscheidungen (mit User geklärt): kein Bereich/keine Kategorie; Schritttext Ri
 
 - Neue Seite `docs/anleitungen.md` (Überblick, Rechte, Datenmodell, Bilder, Lesemodus) + Zeile in `docs/README.md`; `docs/ui-bausteine.md`: `RichTextEditor`, Lesemodus-Overlay, verschobene `bildLogik`; Rechte in `docs/members.md` ("Rechte").
 - `packages/e2e/routen.ts`: alle fünf Pfade (`art: 'mobil'`); `setup/idQuellen.ts`: `/anleitungen/:id*` mit `api: '/api/anleitungen'`. Ggf. `ausnahmen.ts` für Overlay.
-- Prüfabläufe in `docs/plans/anleitungen.md` (`## Prüfabläufe`): Anlegen mit Bildern (Spec: ja), Bearbeiten/Reihenfolge (ja), Löschen (ja), Lesemodus blättern am Handy (nein – nur lesend, Layout-Smoke deckt ab), Extern sieht keinen Anlegen-Button (ja, Testuser mit Status extern falls vorhanden).
+- Prüfabläufe in `docs/plans/anleitungen.md` (`## Prüfabläufe`): siehe `## Prüfabläufe` (Anlegen/Bearbeiten, Löschen als Spec; Lesemodus und Suche nur lesend).
 
 ## Phasen der Umsetzung (je ein frischer `implementer`)
 
@@ -89,7 +89,7 @@ Offen / bekannt:
 - Leerer Absatz am Ende des Editors nach einer Aufzählung (kosmetisch).
 - Hochgeladene, nie gespeicherte Bilder bleiben bis zum Löschen der Anleitung im Bucket (wie bei Protokollen).
 - Testdatensatz auf dev: „E2E Bar aufbauen“ (`a844c0ca-d154-4a50-99aa-07e2332879e1`).
-- Flow-Specs (`Spec: ja`) erst in der letzten Feedback-Runde.
+- Flow-Specs geschrieben: `packages/e2e/anleitungen.spec.ts` (Anlegen/Bearbeiten mit Bildern, Löschen; JPEG-Helfer `jpegDatei` in `helfer/testbild.ts`). Abweichung: Suchfeld wird über den Platzhalter gefunden; der erwartete 404 nach dem Löschen wird aus der Konsolenprüfung ausgenommen.
 - Pinch-Zoom im Lesemodus (`touch-action: pan-y` bei Zoom 1) nur auf echten Handys prüfbar (iOS Safari, Android).
 
 Feedback-Runde 1:
@@ -103,7 +103,7 @@ Feedback-Runde 1:
 
 ### Anleitung mit Bildern anlegen und bearbeiten
 
-Route: /anleitungen/neu · Breite: Telefon · Spec: ja (Flow ändert Daten)
+Route: /anleitungen/neu · Breite: Telefon · Spec: packages/e2e/anleitungen.spec.ts
 Vorbedingung: eingeloggt als Admin (Testuser2); Testbild-JPEG (800x600) wird in der Spec per Datei-Upload erzeugt. Die Anleitung wird nicht gelöscht, die Spec räumt selbst auf oder nutzt den Präfix "E2E".
 
 1. Öffne /anleitungen; erwartet: Feld "Suchen in Titel, Beschreibung und Schritten" und Button "Neue Anleitung" sichtbar
@@ -156,7 +156,7 @@ Vorbedingung: Anleitung „E2E Bar aufbauen“ mit einem Schritt, der „zapf“
 
 ### Anleitung löschen
 
-Route: /anleitungen · Breite: Telefon · Spec: ja
+Route: /anleitungen · Breite: Telefon · Spec: packages/e2e/anleitungen.spec.ts
 Vorbedingung: eingeloggt als Admin (Testuser2)
 
 1. Klick Link „Neue Anleitung“
