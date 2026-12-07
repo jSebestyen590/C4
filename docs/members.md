@@ -26,12 +26,12 @@ Abschnitte: Invarianten, Dateien, Datenmodell, Was andere Mitglieder sehen, Stat
 
 ## Dateien
 
-| Bereich | Dateien                                                                                                                                                                                                                                                                         |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bereich | Dateien                                                                                                                                                                                                                                                                                                 |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | API     | `packages/api/src/mitglieder.ts` (Store, Status-Verlauf), `admin.ts` (Cognito-Verwaltung), `auth.ts` (Rechte, Deaktivierung), `profilbilder.ts`, `emailaenderung.ts`, `passwortaenderung.ts`; Routen in `routes/me.ts`, `routes/mitglieder.ts`, `routes/admin.ts`, `alsMitglied` in `routes/kontext.ts` |
-| Shared  | `packages/shared/src/roles.ts` (Rechte), `status.ts`, `statusVerlauf.ts`, `kontakt.ts` (Kanäle, Telefon, vCard)                                                                                                                                                                 |
-| Web     | Seiten `pages/MitgliederPage.tsx`, `MitgliedPage.tsx`, `ProfilPage.tsx`, `PasswortAendern.tsx`; `auth.tsx`, `StatusAnzeige.tsx` (`StatusName`), `KontaktkanalIcons.tsx`, `vcard.ts`, `i18n.ts`                                                                                                         |
-| Tests   | `packages/shared/src/status.test.ts`, `statusVerlauf.test.ts`, `kontakt.test.ts`, `roles.test.ts`; `packages/api/src/mitglieder.test.ts`, `profilbilder.test.ts`                                                                                                                |
+| Shared  | `packages/shared/src/roles.ts` (Rechte), `status.ts`, `statusVerlauf.ts`, `kontakt.ts` (Kanäle, Telefon, vCard)                                                                                                                                                                                         |
+| Web     | Seiten `pages/MitgliederPage.tsx`, `MitgliedPage.tsx`, `ProfilPage.tsx`, `PasswortAendern.tsx`; `auth.tsx`, `StatusAnzeige.tsx` (`StatusName`), `KontaktkanalIcons.tsx`, `vcard.ts`, `i18n.ts`                                                                                                          |
+| Tests   | `packages/shared/src/status.test.ts`, `statusVerlauf.test.ts`, `kontakt.test.ts`, `roles.test.ts`; `packages/api/src/mitglieder.test.ts`, `profilbilder.test.ts`                                                                                                                                        |
 
 ## Datenmodell
 
