@@ -283,6 +283,13 @@ resource "aws_iam_role_policy" "deploy" {
         Resource = ["*"]
       },
       {
+        # Cognito checks the SES identity of the pool (email_configuration) with the caller's credentials.
+        Sid      = "SesIdentityRead"
+        Effect   = "Allow"
+        Action   = ["ses:GetEmailIdentity", "ses:GetIdentityVerificationAttributes"]
+        Resource = ["*"]
+      },
+      {
         Sid      = "Dsql"
         Effect   = "Allow"
         Action   = ["dsql:*"]
@@ -605,4 +612,53 @@ output "state_bucket" {
 
 output "deploy_role_arns" {
   value = { for k, r in aws_iam_role.deploy : k => r.arn }
+}
+
+# ---------------------------------------------------------------- SES (Cognito mail)
+# Account-wide sender identity for the Cognito pools of all envs (invitations, email codes).
+# After the first apply: put the DKIM CNAMEs (output ses_dkim_records) into the DNS zone and request
+# SES production access in the console (see docs/plans/passwortloser-login.md).
+locals {
+  ses_domain = "c4-leipzig.de"
+}
+
+resource "aws_sesv2_email_identity" "domain" {
+  email_identity = local.ses_domain
+  dkim_signing_attributes {
+    next_signing_key_length = "RSA_2048_BIT"
+  }
+}
+
+# Lets the Cognito service send with this identity. The pool ids are not known here and dev and prod
+# share the account, hence the wildcard on the pool ARN.
+resource "aws_sesv2_email_identity_policy" "cognito" {
+  email_identity = aws_sesv2_email_identity.domain.email_identity
+  policy_name    = "cognito-user-pools"
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Sid       = "CognitoSend"
+      Effect    = "Allow"
+      Principal = { Service = "email.cognito-idp.amazonaws.com" }
+      Action    = ["SES:SendEmail", "SES:SendRawEmail"]
+      Resource  = aws_sesv2_email_identity.domain.arn
+      Condition = {
+        StringEquals = { "aws:SourceAccount" = local.account }
+        ArnLike      = { "aws:SourceArn" = "arn:aws:cognito-idp:${local.region}:${local.account}:userpool/*" }
+      }
+    }]
+  })
+}
+
+output "ses_identity_arn" {
+  value = aws_sesv2_email_identity.domain.arn
+}
+
+output "ses_dkim_records" {
+  description = "CNAME records to create for the DKIM verification of the SES identity."
+  value = [for t in aws_sesv2_email_identity.domain.dkim_signing_attributes[0].tokens : {
+    name  = "${t}._domainkey.${local.ses_domain}"
+    type  = "CNAME"
+    value = "${t}.dkim.amazonses.com"
+  }]
 }

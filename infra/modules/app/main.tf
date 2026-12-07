@@ -10,8 +10,10 @@ locals {
   callback   = ["${local.app_origin}/app/auth/callback"]
   logout     = ["${local.app_origin}/app/"]
   # Vite ports 5173-5182, so several local sessions can run side by side (see README "Local development").
-  local_orig  = var.allow_localhost_callback ? [for p in range(5173, 5183) : "http://localhost:${p}"] : []
-  local_cb    = [for o in local.local_orig : "${o}/app/auth/callback"]
+  local_orig = var.allow_localhost_callback ? [for p in range(5173, 5183) : "http://localhost:${p}"] : []
+  local_cb   = [for o in local.local_orig : "${o}/app/auth/callback"]
+  # The passkey page (/passkeys/add) redirects back to the profile.
+  passkey_cb  = concat(["${local.app_origin}/app/profil"], [for o in local.local_orig : "${o}/app/profil"])
   local_out   = [for o in local.local_orig : "${o}/app/"]
   cognito_dom = "${aws_cognito_user_pool_domain.this.domain}.auth.${local.region}.amazoncognito.com"
 }
@@ -37,23 +39,49 @@ resource "aws_cognito_user_pool" "this" {
     attributes_require_verification_before_update = ["email"]
   }
 
+  # Passwordless sign-in: email code (EMAIL_OTP) and passkeys next to the password. Needs Essentials and SES.
+  user_pool_tier = "ESSENTIALS"
+
+  sign_in_policy {
+    allowed_first_auth_factors = ["PASSWORD", "EMAIL_OTP", "WEB_AUTHN"]
+  }
+
+  # Passkeys: the relying party id defaults to the Cognito domain (prefix domain host).
+  web_authn_configuration {
+    user_verification = "preferred"
+  }
+
+  email_configuration {
+    email_sending_account = "DEVELOPER"
+    source_arn            = var.ses_identity_arn
+    from_email_address    = "C4 <no-reply@c4-leipzig.de>"
+  }
+
+  # The email code mail uses the "MFA message" template, which is only customisable while MFA is
+  # OPTIONAL or ON. The app does not offer MFA, so nobody enrols it.
+  mfa_configuration = "OPTIONAL"
+  email_mfa_configuration {
+    subject = "Dein C4-Anmeldecode"
+    message = "Dein Anmeldecode für C4 lautet {####}. Er ist nur kurz gültig. Gib ihn niemandem weiter."
+  }
+
   admin_create_user_config {
     allow_admin_create_user_only = true
 
-    # Cognito requires both {username} and {####} (temporary password) in the message.
-    # {username} is an internal id; people sign in with their email address.
+    # No temporary password: the account is created CONFIRMED and signs in with an email code, so
+    # {####} is not required. {username} is an internal id; people sign in with their email address.
     invite_message_template {
-      email_subject = "Du wurdest zu C4 eingeladen"
+      email_subject = "Willkommen bei C4"
       email_message = <<-HTML
         <p>Hallo,</p>
         <p>du wurdest zu C4 eingeladen.</p>
-        <p><a href="${local.app_origin}/app/">App öffnen und anmelden</a><br>
+        <p><a href="${local.app_origin}/app/">Zur App</a><br>
         ${local.app_origin}/app/</p>
-        <p>Melde dich mit dieser E-Mail-Adresse und dem temporären Passwort <b>{####}</b> an.
-        Danach wirst du gebeten, ein neues Passwort und einen Benutzernamen zu wählen und dein Profil auszufüllen.</p>
+        <p>Gib dort deine E-Mail-Adresse ein, du bekommst einen Anmeldecode per Mail.
+        Ein Passwort oder einen Passkey kannst du danach im Profil festlegen.</p>
         <p style="color:#666">Interne ID: {username}</p>
       HTML
-      sms_message   = "C4: Melde dich unter ${local.app_origin}/app/ mit dem temporären Passwort {####} an (ID {username})"
+      sms_message   = "C4: Melde dich unter ${local.app_origin}/app/ an (ID {username})"
     }
   }
 
@@ -76,6 +104,9 @@ resource "aws_cognito_user_pool" "this" {
 resource "aws_cognito_user_pool_domain" "this" {
   domain       = "${local.name}-${data.aws_caller_identity.current.account_id}"
   user_pool_id = aws_cognito_user_pool.this.id
+
+  # Managed Login (new hosted UI): needed for passwordless sign-in, passkeys and branding.
+  managed_login_version = 2
 }
 
 # The scope aws.cognito.signin.user.admin lets the API change the caller's email with their token.
@@ -87,7 +118,8 @@ resource "aws_cognito_user_pool_client" "web" {
   allowed_oauth_flows                  = ["code"]
   allowed_oauth_scopes                 = ["openid", "email", "aws.cognito.signin.user.admin"]
   supported_identity_providers         = ["COGNITO"]
-  callback_urls                        = concat(local.callback, local.local_cb)
+  explicit_auth_flows                  = ["ALLOW_USER_AUTH", "ALLOW_USER_SRP_AUTH", "ALLOW_REFRESH_TOKEN_AUTH"]
+  callback_urls                        = concat(local.callback, local.local_cb, local.passkey_cb)
   logout_urls                          = concat(local.logout, local.local_out)
   prevent_user_existence_errors        = "ENABLED"
   access_token_validity                = 60
@@ -103,6 +135,23 @@ resource "aws_cognito_user_pool_client" "web" {
     id_token      = "minutes"
     refresh_token = "days"
   }
+}
+
+# Managed Login look. Cognito defaults for the style, our logo as form logo (colours stay default:
+# the settings JSON is large and fragile). Can be refined later via `settings`.
+resource "aws_cognito_managed_login_branding" "web" {
+  client_id                   = aws_cognito_user_pool_client.web.id
+  user_pool_id                = aws_cognito_user_pool.this.id
+  use_cognito_provided_values = true
+
+  asset {
+    category   = "FORM_LOGO"
+    color_mode = "DYNAMIC"
+    extension  = "PNG"
+    bytes      = filebase64("${path.module}/../../../packages/web/public/icon-512.png")
+  }
+
+  depends_on = [aws_cognito_user_pool_domain.this]
 }
 
 resource "aws_cognito_user_group" "this" {

@@ -51,6 +51,7 @@ module "app" {
   allow_localhost_callback         = false
   deletion_protection              = true
   username_case_sensitive          = false
+  ses_identity_arn                 = "arn:aws:ses:eu-central-1:189575358537:identity/c4-leipzig.de"
   budget_email                     = "aws@c4-leipzig.de"
 }
 
