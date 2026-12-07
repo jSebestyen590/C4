@@ -22,7 +22,7 @@ export interface SumupKonfig {
   merchantCode?: string | undefined;
 }
 
-/** Secret `c4-<env>-sumup`: API key, merchant code (optional) and the first day to import. */
+/** Section `sumup` of the secret `c4-<env>-secrets`: API key, merchant code (optional) and the first day to import. */
 export const sumupSecretSchema = z.object({
   apiKey: z.string().min(1),
   merchantCode: z.string().optional(),
@@ -32,7 +32,7 @@ export type SumupSecret = z.output<typeof sumupSecretSchema>;
 
 /** Reads (cached 5 minutes) the SumUp secret; undefined when unset, empty or incomplete. */
 export const createSumupSecretLeser = (secretArn: string | undefined, region: string) =>
-  createSecretLeser<SumupSecret>(secretArn, region, sumupSecretSchema, 'SumUp');
+  createSecretLeser<SumupSecret>(secretArn, region, sumupSecretSchema, 'SumUp', 'sumup');
 
 export interface SumupApi {
   /** Final transactions (SUCCESSFUL, REFUNDED) since `seit`, oldest first. */

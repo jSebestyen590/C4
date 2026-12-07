@@ -319,7 +319,7 @@ resource "aws_iam_role_policy" "deploy" {
         ]
       },
       {
-        # The empty Party-Mail secret c4-<env>-partymail (infra/modules/app); its values are entered by hand.
+        # The empty secret c4-<env>-secrets (Party-Mail and SumUp) (infra/modules/app); its values are entered by hand.
         Sid      = "SecretsManager"
         Effect   = "Allow"
         Action   = ["secretsmanager:*"]

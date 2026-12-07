@@ -104,7 +104,7 @@ export function createProduction() {
   registriereOneDriveAufgaben(benachrichtigungen, onedrive, { onedrive, ordnerCache, freigaben });
   const partymail = createPartyMail({
     region: config.region,
-    ...(config.partymailSecretArn && { secretArn: config.partymailSecretArn }),
+    ...(config.secretsArn && { secretArn: config.secretsArn }),
   });
   const privatpartys = createPrivatpartysStore(db);
   const schulungen = createSchulungenStore(db);
@@ -131,7 +131,7 @@ export function createProduction() {
     await pool.query('select 1');
   };
   const finanzen = createFinanzenStore(db);
-  const sumupSecret = createSumupSecretLeser(config.sumupSecretArn, config.region);
+  const sumupSecret = createSumupSecretLeser(config.secretsArn, config.region);
   const sumupJob = sumupAbrufen({
     secret: sumupSecret,
     api: (secret) => createSumup(secret),
