@@ -31,6 +31,8 @@ export const PERMISSIONS = [
   'bilder:lesen',
   'protokolle:lesen',
   'protokolle:schreiben',
+  'anleitungen:lesen',
+  'anleitungen:schreiben',
   'themen:verwalten',
   'privatpartys:verwalten',
   'schulungen:verwalten',
@@ -98,6 +100,8 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   'bilder:lesen': 'Bilder ansehen und Ordner anlegen',
   'protokolle:lesen': 'Protokolle lesen',
   'protokolle:schreiben': 'Protokolle schreiben',
+  'anleitungen:lesen': 'Anleitungen lesen',
+  'anleitungen:schreiben': 'Anleitungen anlegen, bearbeiten und löschen',
   'themen:verwalten': 'Themen verwalten',
   'privatpartys:verwalten': 'Privatpartys verwalten',
   'schulungen:verwalten': 'Schulungen verwalten',
@@ -159,6 +163,8 @@ export const STATUS_PERMISSIONS: Record<MitgliedStatus, readonly Permission[]> =
     'buch:lesen',
     'kasse:zaehlen',
     'belege:einreichen',
+    'anleitungen:lesen',
+    'anleitungen:schreiben',
   ],
   extern: [
     'content:read',
@@ -178,6 +184,7 @@ export const STATUS_PERMISSIONS: Record<MitgliedStatus, readonly Permission[]> =
     'buch:lesen',
     'kasse:zaehlen',
     'belege:einreichen',
+    'anleitungen:lesen',
   ],
   mitglied: [
     'content:read',
@@ -197,6 +204,8 @@ export const STATUS_PERMISSIONS: Record<MitgliedStatus, readonly Permission[]> =
     'buch:lesen',
     'kasse:zaehlen',
     'belege:einreichen',
+    'anleitungen:lesen',
+    'anleitungen:schreiben',
   ],
   em: [
     'content:read',
@@ -216,6 +225,8 @@ export const STATUS_PERMISSIONS: Record<MitgliedStatus, readonly Permission[]> =
     'buch:lesen',
     'kasse:zaehlen',
     'belege:einreichen',
+    'anleitungen:lesen',
+    'anleitungen:schreiben',
   ],
 };
 

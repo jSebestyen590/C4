@@ -47,6 +47,7 @@ import {
   IconMessageReport,
   IconTimeline,
   IconMoon,
+  IconListDetails,
   IconSchool,
   IconSun,
   IconUser,
@@ -422,6 +423,12 @@ export function AppLayout({ children }: Readonly<{ children: ReactNode }>) {
       label: 'Schulungen',
       icon: <IconSchool size={20} />,
       show: can('profil:bearbeiten'),
+    },
+    {
+      to: '/anleitungen',
+      label: 'Anleitungen',
+      icon: <IconListDetails size={20} />,
+      show: can('anleitungen:lesen'),
     },
     {
       to: '/posten',

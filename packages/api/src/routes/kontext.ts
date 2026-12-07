@@ -91,6 +91,8 @@ export function baueKontext(deps: AppDeps) {
   const bilderLesen = requirePermission('bilder:lesen');
   const protokolleLesen = requirePermission('protokolle:lesen');
   const protokolleSchreiben = requirePermission('protokolle:schreiben');
+  const anleitungenLesen = requirePermission('anleitungen:lesen');
+  const anleitungenSchreiben = requirePermission('anleitungen:schreiben');
   const privatpartysVerwalten = requirePermission('privatpartys:verwalten');
 
   /** Merges the profile row with the Cognito account; either side may be missing. */
@@ -381,6 +383,8 @@ export function baueKontext(deps: AppDeps) {
     bilderLesen,
     protokolleLesen,
     protokolleSchreiben,
+    anleitungenLesen,
+    anleitungenSchreiben,
     privatpartysVerwalten,
     alsMitglied,
     mitErstellerUsernames,

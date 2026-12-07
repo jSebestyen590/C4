@@ -11,7 +11,7 @@ Verhalten, das an mehreren Stellen gleich sein soll, gehört in den Baustein ode
 einzelne Aufrufe.
 
 Abschnitte: Theme-Defaults, Auswahlfelder, Zahlen und Beträge, Datum und Zeit, Mitglieder und Status, Listen und Layout,
-Dialoge und Hinweise, Sortieren, Entwürfe und Netz, Was es (noch) nicht gibt
+Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und Netz, Was es (noch) nicht gibt
 
 ## Theme-Defaults
 
@@ -140,10 +140,16 @@ Dialoge und Hinweise, Sortieren, Entwürfe und Netz, Was es (noch) nicht gibt
 - `InfoHinweis` / `FeldLabel` (`InfoHinweis.tsx`): Hilfetext per Info-Icon an einem Feld bzw. Label mit Hilfe. Breite nach Inhalt, höchstens `min(36rem, 100vw - 2rem)`; `\n` im Text wird als Zeilenumbruch gezeigt.
 - Fehlertexte: `fehlerText(e, standard)` und `fehlerAnzeigen(e)` aus `warenApi.ts`; Feldfehler aus zod über
   `zodFeldFehler(...ergebnisse)` (`zodFehler.ts`, erste Meldung je Feld für `error={fehler.feld}`).
-- Bild-Upload: `bildSkalieren` (verkleinert auf 2000 px, immer JPEG) und `bildPut` (PUT auf die presigned URL mit Fortschritt) aus `protokoll/bildLogik.ts`; im Protokoll-Editor und im Feedback-Formular (`feedbackBildHochladen` in `feedbackDaten.ts`).
+- Bild-Upload: `bildSkalieren` (verkleinert auf 2000 px, immer JPEG) und `bildPut` (PUT auf die presigned URL mit Fortschritt) aus `bildLogik.ts` (`packages/web/src/bildLogik.ts`, allgemein nutzbar); im Protokoll-Editor, im Feedback-Formular (`feedbackBildHochladen` in `feedbackDaten.ts`) und im Anleitungen-Formular.
 - Fokus im Modal: `data-autofocus` am ersten Feld.
 - `NeuerTabLink` (`NeuerTabLink.tsx`) / `BereichLink` (mit Icon): interner Link, der die Zielseite im `TabDrawer` (`TabDrawer.tsx`, Drawer von rechts) öffnet, damit die aktuelle Seite bleibt. Normaler Linksklick = Drawer; Mittelklick, Cmd/Ctrl/Shift-Klick = Browser-Standard (neuer Tab, `href` bleibt). „Hier öffnen“ navigiert das Hauptfenster; Ein `NeuerTabLink`/`BereichLink` im Drawer öffnet einen zweiten Drawer über dem ersten (Stapel); X, Escape und Overlay schließen nur die oberste Ebene. Jede Navigation des Hauptfensters (auch „Hier öffnen“ jeder Ebene, normale Links im Drawer, Browser-Zurück) schließt den ganzen Stapel. `ZurueckLink` ist im Drawer ausgeblendet (`useImTabDrawer()`). Interne Links „daneben öffnen“ immer darüber, nie rohes `target="_blank"` mit `Link`.
 - Teilen: `TeilenKnopf` (`AppLayout.tsx`) in der Kopfleiste neben dem Profilbild teilt die aktuelle Seite über den Teilen-Dialog des Systems (`navigator.share`, wichtig in der Homescreen-App ohne Browserleiste); ohne Web Share API wird der Link in die Zwischenablage kopiert. Das Icon oben im iOS-Teilen-Dialog ist nicht steuerbar (Kompass); die Link-Vorschau beim Empfänger kommt aus den `og:`-Tags in `index.html` (Logo `icon-512.png`; der Deploy macht den Bildpfad absolut, sonst zeigt Telegram kein Bild).
+
+## Rich-Text und Vollbild-Overlays
+
+- `RichTextEditor` / `RichTextAnzeige` (`RichTextEditor.tsx`): schlanker TipTap-Editor (StarterKit + Link; Toolbar Fett, Kursiv, Listen, Link, Knöpfe 42px) und schreibgeschützte Anzeige desselben JSON. Unabhängig vom Protokoll-Editor; genutzt für Anleitungen ([anleitungen.md](./anleitungen.md)).
+- Lesemodus-Overlay (`pages/AnleitungLesenPage.tsx`, Logik `lesemodusLogik.ts`): Muster für ein Vollbild-Overlay innerhalb von `AppLayout` (Login bleibt nötig): `position: fixed`, `zIndex` 150 über Kopfleiste und Navigation, Body-Scroll gesperrt, `role="dialog"` (damit `PullToRefresh` es ignoriert), Safe-Area-Abstände, Schritt per `replace` in der URL (`?schritt=`, kein History-Eintrag; Schließen per `navigate(-1)`, wenn die Übersicht mit `state.vonUebersicht` eingestiegen ist), Wischen/Pfeiltasten/Escape, Wake Lock, Bild-Vollansicht per `Modal fullScreen`.
+- `ZoomBild` (`ZoomBild.tsx`, `react-zoom-pan-pinch`): Bild mit Zoom und Verschieben, begrenzt auf seinen Rahmen (`overflow: hidden`). `modus="rahmen"`: nur Pinch, bei Zoom 1 bleibt Seiten-Scrollen/Wischen (`touch-action: pan-y`), `onGezoomt` meldet Zoom > 1 (dann Schritt-Wischen aus), `onTap` nicht direkt nach einer Geste. `modus="vollbild"`: füllt den Platz, Mausrad, Doppeltipp, Pan, `touch-action: none`.
 
 ## Sortieren
 
@@ -166,6 +172,6 @@ Dialoge und Hinweise, Sortieren, Entwürfe und Netz, Was es (noch) nicht gibt
 ## Was es (noch) nicht gibt
 
 Kein eigener Baustein für Leerzustand, Seitenkopf, Lade- oder Fehleranzeige (Mantine `Loader` direkt), Datei-Upload
-(Mantine `FileInput`) oder einen Editor außerhalb des Protokolls (`ProtokollEditor.tsx`). Die Handy-Abfrage
+(Mantine `FileInput`). Die Handy-Abfrage
 `useMediaQuery('(max-width: 48em)')` steht einzeln in den Dateien. Wer so etwas ein zweites Mal braucht, macht daraus
 einen Baustein und trägt ihn hier ein.

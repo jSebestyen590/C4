@@ -1041,6 +1041,32 @@ export const todoZustaendige = pgTable(
 export type TodoZustaendigerRow = typeof todoZustaendige.$inferSelect;
 
 // ---------------------------------------------------------------------------
+// Anleitungen
+
+/** An Anleitung (see docs/anleitungen.md); its steps are in `anleitungSchritte`. Subs deliberately have no foreign key. */
+export const anleitungen = pgTable('anleitungen', {
+  id: text('id').primaryKey(),
+  titel: text('titel').notNull(),
+  beschreibung: text('beschreibung'),
+  erstelltVon: text('erstellt_von').notNull(),
+  erstelltAm: timestamp('erstellt_am', { withTimezone: true }).notNull().defaultNow(),
+  geaendertVon: text('geaendert_von').notNull(),
+  geaendertAm: timestamp('geaendert_am', { withTimezone: true }).notNull().defaultNow(),
+});
+export type AnleitungRow = typeof anleitungen.$inferSelect;
+
+/** A step; `inhalt` is the TipTap document and `bilder` the S3 keys in display order, both JSON text. */
+export const anleitungSchritte = pgTable('anleitung_schritte', {
+  id: text('id').primaryKey(),
+  anleitungId: text('anleitung_id').notNull(),
+  position: integer('position').notNull(),
+  titel: text('titel'),
+  inhalt: text('inhalt').notNull(),
+  bilder: text('bilder').notNull().default('[]'),
+});
+export type AnleitungSchrittRow = typeof anleitungSchritte.$inferSelect;
+
+// ---------------------------------------------------------------------------
 // Umfragen
 
 /** A poll; runs until the end of `endetAm` (Berlin) unless `beendetAm` is set. */

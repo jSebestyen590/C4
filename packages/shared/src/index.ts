@@ -1,3 +1,4 @@
+export * from './anleitungen';
 export * from './anrede';
 export * from './benachrichtigungen';
 export * from './bilder';

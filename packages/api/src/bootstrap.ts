@@ -34,6 +34,8 @@ import { createSchluesselAnfragenStore } from './schluesselAnfragen';
 import { registriereSchluesselAufgaben } from './schluesselBenachrichtigungen';
 import { createThemenStore } from './themen';
 import { createTodosStore } from './todos';
+import { createAnleitungenStore } from './anleitungen';
+import { createAnleitungsbilder } from './anleitungsbilder';
 import { createFeedbackStore } from './feedback';
 import { createFeedbackbilder } from './feedbackBilder';
 import { createMonitorStore } from './monitor';
@@ -183,6 +185,8 @@ export function createProduction() {
     schluesselAnfragen,
     themen,
     todos,
+    anleitungen: createAnleitungenStore(db),
+    anleitungsbilder: createAnleitungsbilder(config.profilbildBucket, config.region),
     feedback: createFeedbackStore(db),
     feedbackbilder: createFeedbackbilder(config.profilbildBucket, config.region),
     monitor: createMonitorStore(db),

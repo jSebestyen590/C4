@@ -1,7 +1,7 @@
 import { useQuery, type QueryClient } from '@tanstack/react-query';
 import type { FeedbackDto, FeedbackListenEintragDto, FeedbackStatus } from '@c4/shared';
 import { unwrap, useApi } from './api';
-import { bildPut, bildSkalieren } from './protokoll/bildLogik';
+import { bildPut, bildSkalieren } from './bildLogik';
 import { pruefen } from './warenApi';
 
 /** Every Feedback query lives under this key, so one invalidation refreshes the whole area. */

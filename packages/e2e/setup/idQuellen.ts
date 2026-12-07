@@ -136,6 +136,12 @@ export function idQuellen(): IdQuelle[] {
       feld: 'id',
     },
     {
+      routen: ['/anleitungen/:id', '/anleitungen/:id/bearbeiten', '/anleitungen/:id/lesen'],
+      param: 'id',
+      abfragen: [{ api: '/api/anleitungen' }],
+      feld: 'id',
+    },
+    {
       routen: ['/monitor/plaene/:id'],
       param: 'id',
       abfragen: [{ api: '/api/monitor/plaene' }],
