@@ -125,7 +125,7 @@ function ProfilMenue() {
   });
   const ungelesen = useUngelesen(darfProfil).data ?? 0;
   return (
-    <Menu position="bottom-end" width={260}>
+    <Menu position="bottom-end" width={280}>
       <Menu.Target>
         <UnstyledButton
           aria-label={ungelesen > 0 ? `Profilmenü, ${ungelesen} ungelesen` : 'Profilmenü'}
@@ -174,7 +174,7 @@ function ProfilMenue() {
             leftSection={<IconHistory size={18} />}
             rightSection={
               ungelesen > 0 ? (
-                <Badge color="red" size="sm" circle={ungelesen < 10}>
+                <Badge color="red" size="sm" circle={ungelesen < 10} style={{ flexShrink: 0 }}>
                   {ungelesen > 99 ? '99+' : ungelesen}
                 </Badge>
               ) : undefined
