@@ -4,7 +4,7 @@
 
 Das Paket `packages/e2e` (`@c4/e2e`) prüft die App automatisiert im Browser (Playwright, nur Chromium) gegen
 `https://dev.c4-leipzig.de/app/` oder gegen den lokalen Stack mit dev-Ressourcen (siehe Einrichtung). Der Lauf ist deutlich billiger als ein `browser-check` im eingebauten Browser und
-wird vom `tester`-Agenten ausgeführt. Es gibt einen **Layout-Smoke-Test über alle Routen** und **Flow-Specs** (`schulungen.spec.ts`, `rechte-ueberlassen.spec.ts`). Die Tests laufen **nicht in CI**.
+wird vom `tester`-Agenten ausgeführt. Es gibt einen **Layout-Smoke-Test über alle Routen** und **Flow-Specs** (`schulungen.spec.ts`, `rechte-ueberlassen.spec.ts`, `feedback.spec.ts`, `themen.spec.ts`). Die Tests laufen **nicht in CI**.
 
 Abschnitte: Einrichtung, Aufruf, Projekte und Prüfungen, Routen pflegen, Ausnahmen, Flow-Specs, Testdaten, Grenzen.
 
@@ -25,6 +25,11 @@ Das Setup-Projekt meldet sich bei jedem Lauf neu über die Cognito-Hosted-UI an 
 `.auth/state.json`. Außerdem löst es per API-Aufruf IDs für Routen mit Parametern auf (`setup/idQuellen.ts`) und legt
 sie in `.auth/ids.json` ab, Schlüssel ist der Router-Pfad. Ist eine Liste leer, wird die Route mit Begründung
 übersprungen.
+
+Weitere Testkonten `Testuser3` bis `Testuser5` (gleiches Passwort wie `E2E_USER`) meldet das Setup parallel mit an und
+legt ihren Zustand in `.auth/benutzer/<name>.json` ab. Specs mit mehreren Beteiligten öffnen dafür einen eigenen
+Kontext: `const { context, page } = await alsBenutzer(browser, 'Testuser3', baseURL!)` aus `helfer/benutzer.ts`, am
+Ende `context.close()`. Selbst anmelden (`fill` mit Passwort) nur im Setup-Projekt, dort ist der Trace aus.
 
 ## Aufruf
 
@@ -55,6 +60,10 @@ und schlägt fehl, wenn eine Route fehlt oder überzählig ist. Eine neue Route 
 `routen.ts`; hat sie einen Parameter (z. B. `:id`), zusätzlich einen Eintrag in `setup/idQuellen.ts`, der die ID per
 API ermittelt.
 
+Nicht erfasst ist die öffentliche Kiosk-Seite `/monitor/anzeige/:token`: Sie steht in `main.tsx` (nicht in `App.tsx` oder
+`routes/*Routen.tsx`), braucht keinen Login, das Token steht im Bearbeiten-Modal eines Monitors, und sie hat keine
+Touch-Ziele. Sie steht deshalb bewusst nicht in `routen.ts`; geprüft wird sie über den `browser-check` (siehe `docs/monitor.md`).
+
 ## Ausnahmen
 
 Erlaubte Verstöße stehen zentral in `ausnahmen.ts` (Route, Prüfung, Treffer, Begründung), nicht im App-Code. Jeder
@@ -74,8 +83,8 @@ Fachliche Abläufe werden erst zur Spec, wenn das Feature stabil ist (letzte Fee
 - Keine festen Wartezeiten (`waitForTimeout`), sondern `expect(...).toBeVisible()` u. ä.
 - Wiederkehrende Bedienung (z. B. `ZahlFeld`, Mitglied wählen, Bestätigungsdialog) als Helfer in `packages/e2e/helfer/`;
   vor einer neuen Spec dort nachsehen, neue Helfer dort ablegen. Bisher: `bedienung.ts` (`zahlFeld`, `waehle` für
-  Mantine-Selects, `waehleMitglied`/`leereMehrfachauswahl` für Mitglieder-Mehrfachauswahlen, `dialog`, `berlinZeit`, `mitgliedWaehlen` für `MitgliedSelect`, `bestaetigen`, `meldungenSchliessen`, `keinHorizontalScroll`) und
-  `api.ts` (`api(request)` mit dem Login-Token aus `.auth/state.json`, Schulungs-Fabriken, `suffix()`, `datumIso()`).
+  Mantine-Selects, `waehleMitglied`/`leereMehrfachauswahl` für Mitglieder-Mehrfachauswahlen, `dialog`, `berlinZeit`, `mitgliedWaehlen` für `MitgliedSelect`, `bestaetigen`, `meldungenSchliessen`, `keinHorizontalScroll`, `alsDesktop` für einen 1440x900-Kontext als Testuser2, `schreibeNotiz` für die Notizen eines Protokoll-Bausteins) und
+  `api.ts` (`api(request, zustandsDatei?)` mit dem Login-Token aus `.auth/state.json` bzw. dem eines weiteren Testusers, Schulungs-Fabriken, Themen-Fabriken `legeThemaAn`/`raeumeThemenAuf`, `legeSitzungAn`/`raeumeSitzungAuf` (Sitzung samt Protokoll), `suffix()`, `datumIso()`).
   Optionen und Pillen einer Mehrfachauswahl unterscheidet nur die Sichtbarkeit (`getByText(...).filter({ visible: true })`).
 - Vorbedingungen möglichst per API anlegen statt über die Oberfläche (schneller, weniger anfällig).
 - Fehler aus der Playwright-Ausgabe und `test-results/**/error-context.md` (Seitenbaum zum Fehlerzeitpunkt) beheben,
@@ -87,6 +96,12 @@ Der Smoke-Test legt nichts an. Flow-Specs legen Daten mit Präfix `E2E` und eind
 (löschen oder archivieren). Die Tests laufen gegen echte dev-Daten: Beim Abschließen oder Einladen gehen Pushs raus, deshalb
 werden nur die Testkonten `Testuser2` und `Testuser` eingeladen bzw. eingetragen, nie echte Mitglieder. Bis zum ersten
 Prod-Release darf der dev-Bestand gelöscht werden.
+
+`themen.spec.ts`: Themen und Sitzungen (Event nur für Testuser2 eingeladen, ohne Teilnehmerkreis) tragen Präfix `E2E` und Suffix. Aufgeräumt wird per API: abgeschlossene Protokolle werden wieder geöffnet und gelöscht, danach Events und Themen (ein Thema mit Verlauf lässt sich erst ohne abgeschlossenes Protokoll löschen). Bricht ein Lauf ab, während ein Tab den Entwurf sperrt, bleiben Protokoll und Sitzung stehen (Sperre läuft nach 2 Minuten ab) und müssen von Hand gelöscht werden. Die Protokoll-Abläufe laufen im Desktop-Kontext (`alsDesktop`) und geben die Bearbeitungssperre vor dem nächsten Test frei; beim Abschließen laufen nur Aktionen mit Haken, die Spec hakt nur das Thema.
+
+`monitor.spec.ts`: Monitore, Pläne, Ressourcen und Typen tragen Präfix `E2E` und Suffix. Vorbedingungen (Plan, Bild- und QR-Ressourcen, Monitore) legen die Specs per API an (`helfer/monitor.ts`, Testbilder als PNG aus `helfer/testbild.ts`, Upload über die Upload-URL der API). Aufgeräumt wird per API in `finally` über das Suffix (Monitore, Pläne, Ressourcen löschen, Typen archivieren; Typen lassen sich nicht löschen). Das Kopieren in die Zwischenablage wird mit `context.grantPermissions(['clipboard-read','clipboard-write'])` samt Inhalt geprüft. Der Kiosk läuft in einer zweiten Seite des Kontexts mit eigenem Viewport (1280x720, 720x1280); gewartet wird auf den Folienwechsel (Plan mit 5 s je Folie), Layout-Details der Folien prüft weiter der `browser-check`.
+
+`anleitungen.spec.ts`: Anleitungen tragen Präfix `E2E` und Suffix; Bilder sind im Browser erzeugte JPEGs (`jpegDatei` in `helfer/testbild.ts`). Aufgeräumt wird per API in `finally` (`DELETE /api/anleitungen/:id`).
 
 ## Grenzen
 

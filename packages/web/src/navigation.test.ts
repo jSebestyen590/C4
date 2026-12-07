@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'vitest';
+import { kindAktiv, navSichtbar, pfadAktiv, type NavDefinition } from './navigation';
+
+const gruppe = (protokolle: boolean, themen: boolean): NavDefinition<string> => ({
+  label: 'Sitzungen',
+  icon: 'i',
+  show: true,
+  kinder: [
+    { to: '/protokolle', label: 'Protokolle', icon: 'p', show: protokolle },
+    { to: '/themen', label: 'Themen', icon: 't', show: themen },
+  ],
+});
+
+describe('pfadAktiv', () => {
+  it('matches the page and pages below it, not a longer name', () => {
+    expect(pfadAktiv('/themen', '/themen')).toBe(true);
+    expect(pfadAktiv('/themen/abc', '/themen')).toBe(true);
+    expect(pfadAktiv('/themenx', '/themen')).toBe(false);
+    expect(pfadAktiv('/themen', '/')).toBe(false);
+    expect(pfadAktiv('/', '/')).toBe(true);
+  });
+});
+
+describe('navSichtbar', () => {
+  it('keeps both children and links the group to the first one', () => {
+    const [g] = navSichtbar([gruppe(true, true)]);
+    expect(g?.to).toBe('/protokolle');
+    expect(g?.kinder?.map((k) => k.label)).toEqual(['Protokolle', 'Themen']);
+  });
+
+  it('drops a group without visible children and hidden plain links', () => {
+    expect(navSichtbar([gruppe(false, false)])).toEqual([]);
+    expect(navSichtbar([{ to: '/x', label: 'X', icon: 'x', show: false }])).toEqual([]);
+    expect(navSichtbar([{ to: '/x', label: 'X', icon: 'x', show: true }])).toHaveLength(1);
+  });
+});
+
+describe('navSichtbar with a page of its own', () => {
+  const lager = (seite: boolean, kind: boolean): NavDefinition<string> => ({
+    to: '/lager',
+    label: 'Lager',
+    icon: 'l',
+    show: seite,
+    kinder: [{ to: '/inventar', label: 'Inventar', icon: 'i', show: kind }],
+  });
+
+  it('links to its own page and keeps the children', () => {
+    const [g] = navSichtbar([lager(true, true)]);
+    expect(g?.to).toBe('/lager');
+    expect(g?.kinder?.map((k) => k.label)).toEqual(['Inventar']);
+  });
+
+  it('is a plain link without visible children', () => {
+    expect(navSichtbar([lager(true, false)])).toEqual([
+      { to: '/lager', label: 'Lager', icon: 'l' },
+    ]);
+  });
+
+  it('links to the first child when its own page is hidden, and disappears with nothing visible', () => {
+    expect(navSichtbar([lager(false, true)])[0]?.to).toBe('/inventar');
+    expect(navSichtbar([lager(false, false)])).toEqual([]);
+  });
+});
+
+describe('kindAktiv', () => {
+  const [g] = navSichtbar([gruppe(true, true)]);
+  it('is true below either child', () => {
+    expect(kindAktiv(g!, '/protokolle/1')).toBe(true);
+    expect(kindAktiv(g!, '/themen')).toBe(true);
+  });
+  it('is false elsewhere and for plain links', () => {
+    expect(kindAktiv(g!, '/todos')).toBe(false);
+    expect(kindAktiv({}, '/themen')).toBe(false);
+  });
+});

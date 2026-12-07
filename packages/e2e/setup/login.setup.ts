@@ -1,5 +1,11 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { expect, test as setup } from '@playwright/test';
+import {
+  anmelden,
+  BENUTZER_VERZEICHNIS,
+  WEITERE_BENUTZER,
+  zustandsDatei,
+} from '../helfer/benutzer';
 import { idQuellen, type IdQuelle } from './idQuellen';
 
 const STATE = '.auth/state.json';
@@ -9,31 +15,9 @@ type Eintrag = Record<string, unknown>;
 
 setup('Anmeldung und IDs auflösen', async ({ page, request, baseURL }) => {
   const benutzer = process.env.E2E_USER || 'Testuser2';
-  const passwort = process.env.E2E_PASSWORD;
-  if (!passwort) {
-    throw new Error(
-      'packages/e2e/.env.e2e fehlt oder E2E_PASSWORD ist leer, siehe .env.e2e.example.',
-    );
-  }
   mkdirSync('.auth', { recursive: true });
 
-  // `Protected` leitet ohne Anmeldung selbst zur Cognito-Hosted-UI weiter (kein Login-Button in der App).
-  await page.goto('');
-  await page.waitForURL(/amazoncognito\.com/);
-  // Die klassische Hosted UI enthält das Formular doppelt (Desktop und Mobil), nur eines ist sichtbar.
-  await page.locator('input[name="username"]:visible').fill(benutzer);
-  await page.locator('input[name="password"]:visible').fill(passwort);
-  await page.locator('input[name="signInSubmitButton"]:visible').click();
-
-  // Zurück in der App und Startseite gerendert (Rückweg über `/auth/callback`).
-  await page.waitForURL(
-    (url) => url.href.startsWith(baseURL!) && !url.pathname.endsWith('/auth/callback'),
-  );
-  await expect(page.getByText('Weiterleitung zur Anmeldung')).toHaveCount(0);
-  await expect(page.locator('main, [role="main"], nav').first()).toBeVisible();
-
-  // Push-Dialog würde die Seiten verdecken (Schlüssel wie in `PushAbfrage.tsx`).
-  await page.evaluate(() => localStorage.setItem('c4.push.nein', '1'));
+  await anmelden(page, benutzer, baseURL!);
   const token = await page.evaluate(() => {
     for (let i = 0; i < localStorage.length; i++) {
       const schluessel = localStorage.key(i);
@@ -80,3 +64,12 @@ setup('Anmeldung und IDs auflösen', async ({ page, request, baseURL }) => {
   }
   writeFileSync(IDS, `${JSON.stringify(ids, null, 2)}\n`);
 });
+
+// Weitere Testuser für Specs mit mehreren Beteiligten (`alsBenutzer`), parallel zur Hauptanmeldung.
+for (const benutzer of WEITERE_BENUTZER) {
+  setup(`Anmeldung ${benutzer}`, async ({ page, baseURL }) => {
+    mkdirSync(BENUTZER_VERZEICHNIS, { recursive: true });
+    await anmelden(page, benutzer, baseURL!);
+    await page.context().storageState({ path: zustandsDatei(benutzer) });
+  });
+}

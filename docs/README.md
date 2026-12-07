@@ -15,6 +15,10 @@ Jede Seite beginnt direkt unter dem Titel mit einem `## Überblick` (kurze Zusam
 | [kalender.md](./kalender.md)                     | Kalender: Events, Schichten, Dienste, Dienstschwein, Teilnahme, ICS-Abo                                   |
 | [protokolle.md](./protokolle.md)                 | Protokolle: Sitzungen, Kopf mit Teilnahme, Dokument mit Bausteinen, Autosave                              |
 | [todos.md](./todos.md)                           | Todos: Aufgaben aus Protokollen und eigene, Modi Gemeinsam/Einzeln, Seite, Erinnerung                     |
+| [feedback.md](./feedback.md)                     | Feedback: Probleme und Ideen melden, Verlauf, Abschließen, Rechte, Push                                   |
+| [monitor.md](./monitor.md)                       | Monitor: Werbung auf dem Vereinsmonitor, Ressourcen, Pläne, Kiosk-Link, Raspberry Pi                      |
+| [themen.md](./themen.md)                         | Themen: Themen für Sitzungen sammeln, kommentieren, Baustein im Protokoll, Verlauf, Rechte                |
+| [anleitungen.md](./anleitungen.md)               | Anleitungen: Schritte mit Rich-Text und Bildern, Lesemodus am Handy, Rechte                               |
 | [bilder.md](./bilder.md)                         | Bilder: OneDrive-Ordner der Events, Suche, Ordner anlegen, Verbindung                                     |
 | [schluessel.md](./schluessel.md)                 | Schlüssel: wer welchen Schlüssel hat, Übergaben, Verlauf, Verwaltung                                      |
 | [umfragen.md](./umfragen.md)                     | Umfragen: Fragen, Pflicht- und optionale Kreise, Anonymität, Erinnerungen                                 |

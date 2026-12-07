@@ -284,7 +284,15 @@ describe('protokollDokumentPruefen', () => {
   it('knows empty defaults for every Baustein type', () => {
     for (const typ of BAUSTEIN_TYPEN) {
       // A Todo only stands in the notes of another Baustein.
-      const baustein = bausteinErzeugen(typ);
+      // A Sitzungsthema always points to a Thema, so its empty default needs a themaId and a submitter.
+      const baustein =
+        typ === 'bausteinSitzungsthema'
+          ? bausteinErzeugen(typ, {
+              ...bausteinLeer(typ),
+              themaId: '11111111-1111-4111-8111-111111111111',
+              eingereichtVon: 'sub-a',
+            })
+          : bausteinErzeugen(typ);
       const doc = dokument({
         gegenwaertiges: [
           istNurInNotizen(typ)

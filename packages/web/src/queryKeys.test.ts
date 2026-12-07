@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { benachrichtigungKeys } from './benachrichtigungVerlauf';
+import { feedbackKeys } from './feedbackDaten';
 import { finanzenKeys } from './finanzenDaten';
 import { inventarKeys } from './inventarDaten';
 import { kalenderKeys } from './kalenderDaten';
@@ -29,6 +30,7 @@ describe('query keys', () => {
     expect(inventurKeys.alle).toEqual(['inventuren']);
     expect(historieKeys.alle).toEqual(['historie']);
     expect(schulungKeys.alle).toEqual(['schulungen']);
+    expect(feedbackKeys.alle).toEqual(['feedback']);
   });
 
   it('keeps the keys below the prefixes', () => {

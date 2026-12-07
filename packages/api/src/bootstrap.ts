@@ -33,7 +33,14 @@ import { createSchulungenStore } from './schulungen';
 import { createSchluesselStore } from './schluessel';
 import { createSchluesselAnfragenStore } from './schluesselAnfragen';
 import { registriereSchluesselAufgaben } from './schluesselBenachrichtigungen';
+import { createThemenStore } from './themen';
 import { createTodosStore } from './todos';
+import { createAnleitungenStore } from './anleitungen';
+import { createAnleitungsbilder } from './anleitungsbilder';
+import { createFeedbackStore } from './feedback';
+import { createFeedbackbilder } from './feedbackBilder';
+import { createMonitorStore } from './monitor';
+import { createMonitorbilder } from './monitorBilder';
 import { registriereTodoAufgaben } from './todoBenachrichtigungen';
 import { ladeKontext } from './umfrageAnsicht';
 import { registriereUmfrageAufgaben } from './umfrageBenachrichtigungen';
@@ -92,6 +99,7 @@ export function createProduction() {
   });
   const posten = createPostenStore(db);
   const rechteUeberlassungen = createRechteUeberlassungenStore(db);
+  const themen = createThemenStore(db);
   const todos = createTodosStore(db);
   registriereTodoAufgaben(benachrichtigungen, todos);
   const umfragen = createUmfragenStore(db);
@@ -104,7 +112,7 @@ export function createProduction() {
   registriereOneDriveAufgaben(benachrichtigungen, onedrive, { onedrive, ordnerCache, freigaben });
   const partymail = createPartyMail({
     region: config.region,
-    ...(config.partymailSecretArn && { secretArn: config.partymailSecretArn }),
+    ...(config.secretsArn && { secretArn: config.secretsArn }),
   });
   const privatpartys = createPrivatpartysStore(db);
   const schulungen = createSchulungenStore(db);
@@ -131,7 +139,7 @@ export function createProduction() {
     await pool.query('select 1');
   };
   const finanzen = createFinanzenStore(db);
-  const sumupSecret = createSumupSecretLeser(config.sumupSecretArn, config.region);
+  const sumupSecret = createSumupSecretLeser(config.secretsArn, config.region);
   const sumupJob = sumupAbrufen({
     secret: sumupSecret,
     api: (secret) => createSumup(secret),
@@ -183,7 +191,14 @@ export function createProduction() {
     kalender,
     schluessel,
     schluesselAnfragen,
+    themen,
     todos,
+    anleitungen: createAnleitungenStore(db),
+    anleitungsbilder: createAnleitungsbilder(config.profilbildBucket, config.region),
+    feedback: createFeedbackStore(db),
+    feedbackbilder: createFeedbackbilder(config.profilbildBucket, config.region),
+    monitor: createMonitorStore(db),
+    monitorbilder: createMonitorbilder(config.profilbildBucket, config.region),
     umfragen,
     trichter: createTrichterStore(db),
     lagerAbgleich: createLagerAbgleichStore(db),

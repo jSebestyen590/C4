@@ -1,19 +1,23 @@
 import { Navigate, Route } from 'react-router-dom';
 import type { AppConfig } from '@c4/shared';
 import { CallbackPage } from '../pages/CallbackPage';
+import { anleitungenRouten } from './anleitungenRouten';
 import { bilderRouten } from './bilderRouten';
 import { buchRouten } from './buchRouten';
+import { feedbackRouten } from './feedbackRouten';
 import { finanzenRouten } from './finanzenRouten';
 import { inventarRouten } from './inventarRouten';
 import { kalenderRouten } from './kalenderRouten';
 import { lagerRouten } from './lagerRouten';
 import { mitgliederRouten } from './mitgliederRouten';
+import { monitorRouten } from './monitorRouten';
 import { persoenlichRouten } from './persoenlichRouten';
 import { postenRouten } from './postenRouten';
 import { privatpartysRouten } from './privatpartysRouten';
 import { protokolleRouten } from './protokolleRouten';
 import { schluesselRouten } from './schluesselRouten';
 import { schulungenRouten } from './schulungenRouten';
+import { themenRouten } from './themenRouten';
 import { trichterRouten } from './trichterRouten';
 import { umfragenRouten } from './umfragenRouten';
 
@@ -35,11 +39,15 @@ export function appRouten(config: AppConfig) {
       {trichterRouten()}
       {bilderRouten()}
       {privatpartysRouten()}
+      {feedbackRouten()}
       {protokolleRouten()}
+      {anleitungenRouten()}
       {umfragenRouten()}
       {lagerRouten()}
       {inventarRouten()}
+      {monitorRouten()}
       {kalenderRouten()}
+      {themenRouten()}
       <Route path="*" element={<Navigate to="/" replace />} />
     </>
   );

@@ -19,7 +19,7 @@ describe('api', () => {
     const { app } = makeApp();
     const routen = app.routes.filter((r) => r.method !== 'ALL');
     const gesperrt = routen.filter((r) => !OEFFENTLICH.some((p) => r.path.startsWith(p)));
-    expect(routen.length - gesperrt.length).toBe(3);
+    expect(routen.length - gesperrt.length).toBe(4);
     expect(gesperrt.length).toBeGreaterThan(100);
     for (const r of gesperrt) {
       const pfad = r.path.replace(/:[A-Za-z]+/g, 'x');
@@ -94,6 +94,8 @@ describe('api', () => {
         'buch:lesen',
         'kasse:zaehlen',
         'belege:einreichen',
+        'anleitungen:lesen',
+        'anleitungen:schreiben',
       ],
     });
   });

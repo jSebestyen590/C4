@@ -3,6 +3,7 @@ import {
   boolean,
   customType,
   date,
+  doublePrecision,
   integer,
   pgTable,
   primaryKey,
@@ -802,7 +803,7 @@ export const pushVersand = pgTable('push_versand', {
   gesendet: timestamp('gesendet', { withTimezone: true }).notNull().defaultNow(),
 });
 
-/** @deprecated The VAPID pair lives in Secrets Manager (c4-<env>-vapid); the table is unused and emptied by migration 0303. */
+/** @deprecated The VAPID pair lives in Secrets Manager (c4-<env>-vapid); the table is unused and emptied by migration 0328. */
 export const pushSchluessel = pgTable('push_schluessel', {
   id: text('id').primaryKey(),
   publicKey: text('public_key').notNull(),
@@ -815,7 +816,7 @@ export const onedriveVerbindung = pgTable('onedrive_verbindung', {
   id: text('id').primaryKey(),
   clientId: text('client_id'),
   // Deprecated: client_secret, refresh_token, access_token, access_ablauf live in Secrets Manager
-  // (c4-<env>-onedrive); the columns stay unused and are NULL (migration 0302, DSQL cannot drop columns).
+  // (c4-<env>-onedrive); the columns stay unused and are NULL (migration 0327, DSQL cannot drop columns).
   clientSecret: text('client_secret'),
   basisPfad: text('basis_pfad').notNull().default('Cloud4/Bilder'),
   refreshToken: text('refresh_token'),
@@ -997,6 +998,35 @@ export const todos = pgTable('todos', {
 });
 export type TodoRow = typeof todos.$inferSelect;
 
+/** A Thema members collect for the Sitzungen (see docs/themen.md). Subs and the protocol id deliberately have no foreign key. */
+export const themen = pgTable('themen', {
+  id: text('id').primaryKey(),
+  titel: text('titel').notNull(),
+  beschreibung: text('beschreibung').notNull().default(''),
+  /** `offen` or `geschlossen` (CHECK). */
+  status: text('status').$type<'offen' | 'geschlossen'>().notNull().default('offen'),
+  geschlossenVon: text('geschlossen_von'),
+  geschlossenAm: timestamp('geschlossen_am', { withTimezone: true }),
+  /** Protocol that closed it; null = closed outside a protocol (or still open). */
+  geschlossenDurch: text('geschlossen_durch'),
+  erstelltVon: text('erstellt_von').notNull(),
+  erstelltAm: timestamp('erstellt_am', { withTimezone: true }).notNull().defaultNow(),
+  geaendertVon: text('geaendert_von'),
+  geaendertAm: timestamp('geaendert_am', { withTimezone: true }).notNull().defaultNow(),
+});
+export type ThemaRow = typeof themen.$inferSelect;
+
+/** A comment on a Thema; `geaendertAm` null = never edited. */
+export const themaKommentare = pgTable('thema_kommentare', {
+  id: text('id').primaryKey(),
+  themaId: text('thema_id').notNull(),
+  verfasstVon: text('verfasst_von').notNull(),
+  text: text('text').notNull(),
+  erstelltAm: timestamp('erstellt_am', { withTimezone: true }).notNull().defaultNow(),
+  geaendertAm: timestamp('geaendert_am', { withTimezone: true }),
+});
+export type ThemaKommentarRow = typeof themaKommentare.$inferSelect;
+
 /** A person a Todo is for; in mode `einzeln` their own tick. */
 export const todoZustaendige = pgTable(
   'todo_zustaendige',
@@ -1011,6 +1041,32 @@ export const todoZustaendige = pgTable(
   (t) => [primaryKey({ columns: [t.todoId, t.sub] })],
 );
 export type TodoZustaendigerRow = typeof todoZustaendige.$inferSelect;
+
+// ---------------------------------------------------------------------------
+// Anleitungen
+
+/** An Anleitung (see docs/anleitungen.md); its steps are in `anleitungSchritte`. Subs deliberately have no foreign key. */
+export const anleitungen = pgTable('anleitungen', {
+  id: text('id').primaryKey(),
+  titel: text('titel').notNull(),
+  beschreibung: text('beschreibung'),
+  erstelltVon: text('erstellt_von').notNull(),
+  erstelltAm: timestamp('erstellt_am', { withTimezone: true }).notNull().defaultNow(),
+  geaendertVon: text('geaendert_von').notNull(),
+  geaendertAm: timestamp('geaendert_am', { withTimezone: true }).notNull().defaultNow(),
+});
+export type AnleitungRow = typeof anleitungen.$inferSelect;
+
+/** A step; `inhalt` is the TipTap document and `bilder` the S3 keys in display order, both JSON text. */
+export const anleitungSchritte = pgTable('anleitung_schritte', {
+  id: text('id').primaryKey(),
+  anleitungId: text('anleitung_id').notNull(),
+  position: integer('position').notNull(),
+  titel: text('titel'),
+  inhalt: text('inhalt').notNull(),
+  bilder: text('bilder').notNull().default('[]'),
+});
+export type AnleitungSchrittRow = typeof anleitungSchritte.$inferSelect;
 
 // ---------------------------------------------------------------------------
 // Umfragen
@@ -2091,3 +2147,107 @@ export const schulungExporte = pgTable('schulung_exporte', {
   schluessel: text('schluessel').notNull(),
   erstelltAm: timestamp('erstellt_am', { withTimezone: true }).notNull(),
 });
+
+// ---------------------------------------------------------------------------
+// Feedback
+
+/** Feedback of a member; `erstelltVon` and `abgeschlossenVon` are Cognito subs, deliberately without a foreign key. */
+export const feedback = pgTable('feedback', {
+  id: text('id').primaryKey(),
+  art: text('art').$type<'problem' | 'idee' | 'sonstiges'>().notNull(),
+  titel: text('titel').notNull(),
+  text: text('text').notNull(),
+  seite: text('seite'),
+  geraet: text('geraet'),
+  bildKey: text('bild_key'),
+  erstelltVon: text('erstellt_von').notNull(),
+  erstelltAm: timestamp('erstellt_am', { withTimezone: true }).notNull().defaultNow(),
+  bearbeitetAm: timestamp('bearbeitet_am', { withTimezone: true }),
+  status: text('status').$type<'offen' | 'abgeschlossen'>().notNull().default('offen'),
+  abgeschlossenVon: text('abgeschlossen_von'),
+  abgeschlossenAm: timestamp('abgeschlossen_am', { withTimezone: true }),
+  letzteAktivitaet: timestamp('letzte_aktivitaet', { withTimezone: true }).notNull().defaultNow(),
+});
+export type FeedbackRow = typeof feedback.$inferSelect;
+
+/** Thread entry of a Feedback: a comment or the event closed / reopened. */
+export const feedbackEintraege = pgTable('feedback_eintraege', {
+  id: text('id').primaryKey(),
+  feedbackId: text('feedback_id').notNull(),
+  typ: text('typ').$type<'kommentar' | 'abgeschlossen' | 'wiedergeoeffnet'>().notNull(),
+  autor: text('autor').notNull(),
+  text: text('text'),
+  erstelltAm: timestamp('erstellt_am', { withTimezone: true }).notNull().defaultNow(),
+  bearbeitetAm: timestamp('bearbeitet_am', { withTimezone: true }),
+});
+export type FeedbackEintragRow = typeof feedbackEintraege.$inferSelect;
+
+// ---------------------------------------------------------------------------
+// Monitor
+
+/** Type of the Monitor resources; archived types are no longer played. */
+export const monitorTypen = pgTable('monitor_typen', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  archiviertAm: timestamp('archiviert_am', { withTimezone: true }),
+  erstelltAm: timestamp('erstellt_am', { withTimezone: true }).notNull().defaultNow(),
+});
+export type MonitorTypRow = typeof monitorTypen.$inferSelect;
+
+/** Resource shown on the monitors; `typId` is a soft reference, `qrStil` is JSON text. */
+export const monitorRessourcen = pgTable('monitor_ressourcen', {
+  id: text('id').primaryKey(),
+  titel: text('titel').notNull(),
+  typId: text('typ_id').notNull(),
+  art: text('art').$type<'bild' | 'qr'>().notNull(),
+  bildKey: text('bild_key'),
+  qrInhalt: text('qr_inhalt'),
+  qrBildFormat: doublePrecision('qr_bild_format'),
+  qrLogo: text('qr_logo').$type<'keins' | 'c4' | 'eigenes'>(),
+  qrLogoKey: text('qr_logo_key'),
+  qrStil: text('qr_stil'),
+  startAm: timestamp('start_am', { withTimezone: true }),
+  ablaufAm: timestamp('ablauf_am', { withTimezone: true }),
+  /** Cognito sub */
+  erstelltVon: text('erstellt_von').notNull(),
+  erstelltAm: timestamp('erstellt_am', { withTimezone: true }).notNull().defaultNow(),
+  geaendertAm: timestamp('geaendert_am', { withTimezone: true }).notNull().defaultNow(),
+});
+export type MonitorRessourceRow = typeof monitorRessourcen.$inferSelect;
+
+export const monitorPlaene = pgTable('monitor_plaene', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  modus: text('modus').$type<'reihenfolge' | 'zufall'>().notNull(),
+  standardDauerS: integer('standard_dauer_s').notNull(),
+  erstelltAm: timestamp('erstellt_am', { withTimezone: true }).notNull().defaultNow(),
+  geaendertAm: timestamp('geaendert_am', { withTimezone: true }).notNull().defaultNow(),
+});
+export type MonitorPlanRow = typeof monitorPlaene.$inferSelect;
+
+/** Entry of a plan: exactly one of `ressourceId` / `typId` is set. */
+export const monitorPlanEintraege = pgTable(
+  'monitor_plan_eintraege',
+  {
+    planId: text('plan_id').notNull(),
+    position: integer('position').notNull(),
+    ressourceId: text('ressource_id'),
+    typId: text('typ_id'),
+    dauerS: integer('dauer_s'),
+  },
+  (t) => [primaryKey({ columns: [t.planId, t.position] })],
+);
+export type MonitorPlanEintragRow = typeof monitorPlanEintraege.$inferSelect;
+
+/** A screen; the secret link token is stored in plain text (only shown to monitor:verwalten). */
+export const monitore = pgTable('monitore', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  seitenverhaeltnisBreite: integer('seitenverhaeltnis_breite').notNull(),
+  seitenverhaeltnisHoehe: integer('seitenverhaeltnis_hoehe').notNull(),
+  planId: text('plan_id'),
+  token: text('token').notNull(),
+  zuletztGesehenAm: timestamp('zuletzt_gesehen_am', { withTimezone: true }),
+  erstelltAm: timestamp('erstellt_am', { withTimezone: true }).notNull().defaultNow(),
+});
+export type MonitorRow = typeof monitore.$inferSelect;

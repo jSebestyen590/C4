@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX ASYNC IF NOT EXISTS monitor_plaene_name_idx ON monitor_plaene (name)

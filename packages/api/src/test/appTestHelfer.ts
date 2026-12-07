@@ -70,7 +70,11 @@ import { createFakeSchulungenStore } from '../schulungen.fake';
 import type { EventDaten } from '../schulungen';
 import { createFakeProtokolleStore } from '../protokolle.fake';
 import { createFakeSchluesselAnfragenStore } from '../schluesselAnfragen.fake';
+import { createFakeThemenStore } from '../themen.fake';
 import { createFakeTodosStore } from '../todos.fake';
+import { createFakeAnleitungenStore } from '../anleitungen.fake';
+import { createFakeFeedbackStore } from '../feedback.fake';
+import { createFakeMonitorStore } from '../monitor.fake';
 import { createFakeTrichterStore } from '../trichter.fake';
 import { createFakeLagerAbgleichStore } from '../lagerAbgleich.fake';
 import { createFakeFinanzenStore } from '../finanzen.fake';
@@ -902,6 +906,45 @@ export function makeApp(pingDb = async () => {}, appUrl?: string) {
   const buch = buchFake.store;
   const { store: protokolle, liste: protokollListe } = createFakeProtokolleStore();
   const { store: todos, liste: todosListe } = createFakeTodosStore();
+  const { store: anleitungen, liste: anleitungenListe } = createFakeAnleitungenStore();
+  const anleitungsbilder = {
+    uploadVorbereiten: vi.fn(async (anleitungId: string, groesse: number) => ({
+      uploadUrl: `https://s3.example/upload?size=${groesse}`,
+      schluessel: `anleitungsbilder/${anleitungId}/00000000-0000-4000-8000-000000000001.jpg`,
+    })),
+    anzeigeUrl: vi.fn(async (key: string) => `https://s3.example/${key}`),
+    schluesselLoeschen: vi.fn<(schluessel: readonly string[]) => Promise<void>>(async () => {}),
+    loeschen: vi.fn<(anleitungId: string) => Promise<void>>(async () => {}),
+  };
+  const { store: themen, liste: themenListe } = createFakeThemenStore();
+  const {
+    store: feedback,
+    liste: feedbackListe,
+    eintraege: feedbackEintraege,
+  } = createFakeFeedbackStore();
+  const feedbackbilder = {
+    uploadVorbereiten: vi.fn(async (sub: string, _typ: string, groesse: number) => ({
+      uploadUrl: `https://s3.example/upload?size=${groesse}`,
+      key: `feedbackbilder/${sub}/00000000-0000-4000-8000-000000000001.jpg`,
+    })),
+    anzeigeUrl: vi.fn(async (key: string) => `https://s3.example/${key}`),
+    loeschen: vi.fn<(key: string) => Promise<void>>(async () => {}),
+  };
+  const {
+    store: monitor,
+    typen: monitorTypen,
+    ressourcen: monitorRessourcen,
+    monitore: monitorMonitore,
+    zaehler: monitorZaehler,
+  } = createFakeMonitorStore();
+  const monitorbilder = {
+    uploadVorbereiten: vi.fn(async (_typ: string, groesse: number) => ({
+      uploadUrl: `https://s3.example/upload?size=${groesse}`,
+      key: 'monitorbilder/00000000-0000-4000-8000-000000000001.jpg',
+    })),
+    anzeigeUrl: vi.fn(async (key: string) => `https://s3.example/${key}`),
+    loeschen: vi.fn<(key: string) => Promise<void>>(async () => {}),
+  };
   const {
     store: privatpartys,
     personen: privatpartyPersonen,
@@ -1049,7 +1092,14 @@ export function makeApp(pingDb = async () => {}, appUrl?: string) {
     kalender,
     schluessel,
     schluesselAnfragen,
+    themen,
     todos,
+    anleitungen,
+    anleitungsbilder,
+    feedback,
+    feedbackbilder,
+    monitor,
+    monitorbilder,
     umfragen,
     trichter,
     lagerAbgleich,
@@ -1102,13 +1152,29 @@ export function makeApp(pingDb = async () => {}, appUrl?: string) {
     schluesselAnfragen,
     anfragenFake,
     todos,
+    anleitungen,
+    anleitungsbilder,
     todosListe,
+    anleitungenListe,
+    themen,
+    themenListe,
+    feedback,
+    feedbackListe,
+    feedbackEintraege,
+    feedbackbilder,
+    monitor,
+    monitorTypen,
+    monitorRessourcen,
+    monitorMonitore,
+    monitorZaehler,
+    monitorbilder,
     umfragen,
     umfragenListe,
     trichter,
     lagerAbgleichFake,
     finanzenFake,
     buchFake,
+    protokolle,
     protokollListe,
     privatpartys,
     privatpartyPersonen,

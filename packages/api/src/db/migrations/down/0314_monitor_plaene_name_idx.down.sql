@@ -1,0 +1,1 @@
+DROP INDEX IF EXISTS monitor_plaene_name_idx

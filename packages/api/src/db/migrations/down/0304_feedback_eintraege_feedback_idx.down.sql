@@ -1,0 +1,1 @@
+DROP INDEX IF EXISTS feedback_eintraege_feedback_idx

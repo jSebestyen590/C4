@@ -1,3 +1,4 @@
+export * from './anleitungen';
 export * from './anrede';
 export * from './benachrichtigungen';
 export * from './bilder';
@@ -35,9 +36,12 @@ export * from './schluessel';
 export * from './status';
 export * from './steuersaetze';
 export * from './statusVerlauf';
+export * from './themen';
 export * from './todos';
 export * from './trichter';
 export * from './umfragen';
 export * from './waren';
 export * from './finanzenDatenexport';
 export * from './gdpduDtd';
+export * from './feedback';
+export * from './monitor';

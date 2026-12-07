@@ -141,6 +141,27 @@ export const BENACHRICHTIGUNGS_ARTEN = [
     minuten: null,
   },
   {
+    // New Feedback; goes to holders of `feedback:verwalten`.
+    key: 'feedback.neu',
+    bereich: 'feedback',
+    standardAktiv: true,
+    minuten: null,
+  },
+  {
+    // New comment on a Feedback; goes to holders of `feedback:verwalten` and the author.
+    key: 'feedback.kommentar',
+    bereich: 'feedback',
+    standardAktiv: true,
+    minuten: null,
+  },
+  {
+    // A Feedback was closed or reopened by somebody else; goes to the author.
+    key: 'feedback.status',
+    bereich: 'feedback',
+    standardAktiv: true,
+    minuten: null,
+  },
+  {
     // A member submitted a Beleg; only holders of `finanzen:buchen` receive it.
     key: 'belege.eingereicht',
     bereich: 'belege',

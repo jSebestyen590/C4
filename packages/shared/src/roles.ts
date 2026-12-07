@@ -31,6 +31,9 @@ export const PERMISSIONS = [
   'bilder:lesen',
   'protokolle:lesen',
   'protokolle:schreiben',
+  'anleitungen:lesen',
+  'anleitungen:schreiben',
+  'themen:verwalten',
   'privatpartys:verwalten',
   'schulungen:verwalten',
   'buch:lesen',
@@ -41,6 +44,8 @@ export const PERMISSIONS = [
   'finanzen:verwalten',
   'finanzen:pruefen',
   'rechte:vergeben',
+  'feedback:verwalten',
+  'monitor:verwalten',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -56,6 +61,7 @@ export const POSTEN_RECHTE = [
   'umfragen:verwalten',
   'trichter:verwalten',
   'protokolle:schreiben',
+  'themen:verwalten',
   'privatpartys:verwalten',
   'schulungen:verwalten',
   'finanzen:lesen',
@@ -63,6 +69,8 @@ export const POSTEN_RECHTE = [
   'finanzen:verwalten',
   'finanzen:pruefen',
   'rechte:vergeben',
+  'feedback:verwalten',
+  'monitor:verwalten',
 ] as const satisfies readonly Permission[];
 export type PostenRecht = (typeof POSTEN_RECHTE)[number];
 
@@ -92,8 +100,13 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   'bilder:lesen': 'Bilder ansehen und Ordner anlegen',
   'protokolle:lesen': 'Protokolle lesen',
   'protokolle:schreiben': 'Protokolle schreiben',
+  'anleitungen:lesen': 'Anleitungen lesen',
+  'anleitungen:schreiben': 'Anleitungen anlegen, bearbeiten und löschen',
+  'themen:verwalten': 'Themen verwalten',
   'privatpartys:verwalten': 'Privatpartys verwalten',
   'schulungen:verwalten': 'Schulungen verwalten',
+  'feedback:verwalten': 'Feedback verwalten',
+  'monitor:verwalten': 'Monitor verwalten',
   'buch:lesen': 'Eigenes Buch lesen',
   'kasse:zaehlen': 'Kasse zählen',
   'belege:einreichen': 'Belege einreichen',
@@ -117,6 +130,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'umfragen:verwalten',
     'trichter:verwalten',
     'protokolle:schreiben',
+    'themen:verwalten',
     'privatpartys:verwalten',
     'schulungen:verwalten',
     'finanzen:lesen',
@@ -124,6 +138,8 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'finanzen:verwalten',
     'finanzen:pruefen',
     'rechte:vergeben',
+    'feedback:verwalten',
+    'monitor:verwalten',
   ],
 };
 
@@ -147,6 +163,8 @@ export const STATUS_PERMISSIONS: Record<MitgliedStatus, readonly Permission[]> =
     'buch:lesen',
     'kasse:zaehlen',
     'belege:einreichen',
+    'anleitungen:lesen',
+    'anleitungen:schreiben',
   ],
   extern: [
     'content:read',
@@ -166,6 +184,7 @@ export const STATUS_PERMISSIONS: Record<MitgliedStatus, readonly Permission[]> =
     'buch:lesen',
     'kasse:zaehlen',
     'belege:einreichen',
+    'anleitungen:lesen',
   ],
   mitglied: [
     'content:read',
@@ -185,6 +204,8 @@ export const STATUS_PERMISSIONS: Record<MitgliedStatus, readonly Permission[]> =
     'buch:lesen',
     'kasse:zaehlen',
     'belege:einreichen',
+    'anleitungen:lesen',
+    'anleitungen:schreiben',
   ],
   em: [
     'content:read',
@@ -204,6 +225,8 @@ export const STATUS_PERMISSIONS: Record<MitgliedStatus, readonly Permission[]> =
     'buch:lesen',
     'kasse:zaehlen',
     'belege:einreichen',
+    'anleitungen:lesen',
+    'anleitungen:schreiben',
   ],
 };
 

@@ -15,7 +15,14 @@ import { type AbschlussErgebnis, type SchulungenStore } from './schulungen';
 import { type FreigabenStore, type OneDrive, type OrdnerCacheStore } from './onedrive';
 import { type WarenStore } from './waren';
 import { type InventarStore } from './inventar';
+import { type ThemenStore } from './themen';
 import { type TodosStore } from './todos';
+import { type AnleitungenStore } from './anleitungen';
+import { type Anleitungsbilder } from './anleitungsbilder';
+import { type FeedbackStore } from './feedback';
+import { type MonitorStore } from './monitor';
+import { type Monitorbilder } from './monitorBilder';
+import { type Feedbackbilder } from './feedbackBilder';
 import { type SchluesselStore } from './schluessel';
 import { type SchluesselAnfragenStore } from './schluesselAnfragen';
 import { type TrichterStore } from './trichter';
@@ -38,7 +45,11 @@ import { postenRoutes } from './routes/posten';
 import { schluesselRoutes } from './routes/schluessel';
 import { privatpartysRoutes } from './routes/privatpartys';
 import { schulungenRoutes } from './routes/schulungen';
+import { themenRoutes } from './routes/themen';
 import { todosRoutes } from './routes/todos';
+import { anleitungenRoutes } from './routes/anleitungen';
+import { feedbackRoutes } from './routes/feedback';
+import { monitorRoutes } from './routes/monitor';
 import { protokolleRoutes } from './routes/protokolle';
 import { trichterRoutes } from './routes/trichter';
 import { finanzenRoutes } from './routes/finanzen';
@@ -69,7 +80,14 @@ export interface AppDeps {
   kalender: KalenderStore;
   schluessel: SchluesselStore;
   schluesselAnfragen: SchluesselAnfragenStore;
+  themen: ThemenStore;
   todos: TodosStore;
+  anleitungen: AnleitungenStore;
+  anleitungsbilder: Anleitungsbilder;
+  feedback: FeedbackStore;
+  feedbackbilder: Feedbackbilder;
+  monitor: MonitorStore;
+  monitorbilder: Monitorbilder;
   umfragen: UmfragenStore;
   trichter: TrichterStore;
   lagerAbgleich: LagerAbgleichStore;
@@ -108,8 +126,13 @@ export interface AppDeps {
   pingDb: () => Promise<void>;
 }
 
-/** Routes without a token: health, calendar feed and vCard (the token is part of the path). */
-export const OEFFENTLICH = ['/api/health', '/api/kalender/feed/', '/api/vcard/'];
+/** Routes without a login: health, calendar feed, vCard and the monitor display (the token is part of the path). */
+export const OEFFENTLICH = [
+  '/api/health',
+  '/api/kalender/feed/',
+  '/api/vcard/',
+  '/api/monitor/anzeige/',
+];
 
 export function createApp(deps: AppDeps) {
   const ctx = baueKontext(deps);
@@ -135,6 +158,10 @@ export function createApp(deps: AppDeps) {
       .route('/', privatpartysRoutes(ctx))
       .route('/', schulungenRoutes(ctx))
       .route('/', todosRoutes(ctx))
+      .route('/', anleitungenRoutes(ctx))
+      .route('/', themenRoutes(ctx))
+      .route('/', feedbackRoutes(ctx))
+      .route('/', monitorRoutes(ctx))
       .route('/', protokolleRoutes(ctx))
       .route('/', trichterRoutes(ctx))
       .route('/', finanzenRoutes(ctx))

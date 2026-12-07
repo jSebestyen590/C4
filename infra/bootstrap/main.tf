@@ -320,7 +320,7 @@ resource "aws_iam_role_policy" "deploy" {
         ]
       },
       {
-        # The empty secrets c4-<env>-partymail/-onedrive/-vapid (infra/modules/app); no secret versions
+        # The empty secrets c4-<env>-secrets/-onedrive/-vapid (infra/modules/app); no secret versions
         # are managed by Terraform. Actions the AWS provider calls for aws_secretsmanager_secret.
         Sid    = "SecretsManager"
         Effect = "Allow"

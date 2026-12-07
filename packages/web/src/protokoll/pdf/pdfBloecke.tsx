@@ -6,6 +6,7 @@ import {
   anwesenheitsVerlauf,
   bausteinAnwaerterDatenSchema,
   bausteinEventDatenSchema,
+  bausteinSitzungsthemaDatenSchema,
   bausteinThemaDatenSchema,
   bausteinVergangenesEventDatenSchema,
   BAUSTEIN_TYPEN,
@@ -739,6 +740,30 @@ function bausteinBloecke(k: ProtokollKnoten, ctx: Kontext, innen = false): Block
       const d = bausteinThemaDatenSchema.safeParse(daten);
       const titel = d.success ? d.data.titel.trim() : '';
       return [ueberschrift(k, ctx, titel || 'Thema'), ...notizen(k.content, ctxIn)];
+    }
+    case 'bausteinSitzungsthema': {
+      const d = bausteinSitzungsthemaDatenSchema.safeParse(daten);
+      const titel = d.success ? d.data.titel.trim() : '';
+      const einreicher = d.success ? ctx.person(d.data.eingereichtVon) : null;
+      return [
+        ueberschrift(
+          k,
+          ctx,
+          `${titel || 'Thema'}${d.success && d.data.erledigt ? ' (abgeschlossen)' : ''}`,
+        ),
+        ...(d.success && d.data.beschreibung ? [block(<Text>{d.data.beschreibung}</Text>)] : []),
+        ...(einreicher
+          ? [
+              block(
+                <Klein>
+                  {'Eingereicht von '}
+                  <Name p={einreicher} />
+                </Klein>,
+              ),
+            ]
+          : []),
+        ...notizen(k.content, ctxIn),
+      ];
     }
     case 'bausteinVergangenesEvent': {
       const d = bausteinVergangenesEventDatenSchema.safeParse(daten);

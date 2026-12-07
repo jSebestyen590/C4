@@ -5,7 +5,7 @@ import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { BILD_TYP } from '@c4/shared';
 import { ApiFehler } from '../warenApi';
 import type { BilderZugriff } from './bilderDaten';
-import { BILD_FEHLER, bildPut, bildSkalieren, istBilddatei } from './bildLogik';
+import { BILD_FEHLER, bildPut, bildSkalieren, istBilddatei } from '../bildLogik';
 import { einfuegeStelle, fokusSetzen, type TextBereich } from './einfuegen';
 
 // Inserting an image: pick a file, scale it to a JPEG, upload it to S3 and then put the image node into

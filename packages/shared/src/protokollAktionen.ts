@@ -22,6 +22,7 @@ import {
   bausteinAufnahmeDatenSchema,
   bausteinEmDatenSchema,
   bausteinEventDatenSchema,
+  bausteinSitzungsthemaDatenSchema,
   bausteinTodoDatenSchema,
   bausteinWahlDatenSchema,
   protokollNotizenText,
@@ -30,6 +31,7 @@ import {
   wahlErgebnis,
   type BausteinEventDaten,
   type BausteinSchicht,
+  type BausteinSitzungsthemaDaten,
   type BausteinTodoDaten,
   type ProtokollAktionErgebnis,
   type ProtokollDokument,
@@ -37,6 +39,7 @@ import {
   type ProtokollMitgliedDto,
 } from './protokolle';
 import type { MitgliedStatus } from './status';
+import type { ThemaStatus } from './themen';
 import type { TodoModus } from './todos';
 
 // Actions that closing a protocol can run in the app (see docs/protokolle.md): create or change
@@ -52,6 +55,7 @@ export const AKTION_ARTEN = [
   'wahl.posten',
   'todo.anlegen',
   'todo.aendern',
+  'thema.schliessen',
 ] as const;
 export type AktionArt = (typeof AKTION_ARTEN)[number];
 
@@ -112,6 +116,11 @@ export interface AktionTodoKontext {
   subs: string[];
 }
 
+/** A Thema as the Aktionen need it (to tell whether `thema.schliessen` changes anything). */
+export interface AktionThemaKontext {
+  status: ThemaStatus;
+}
+
 /** A planned series event (not cancelled, with Dienste) that a new event of a block could replace. */
 export interface AktionSerienEventKontext {
   id: string;
@@ -143,6 +152,8 @@ export interface ProtokollAktionenKontext {
   posten: Readonly<Record<string, AktionPostenKontext>>;
   /** The Todos the Todo blocks point to, by id (missing = deleted). Without it every Todo block with an id changes its Todo. */
   todos?: Readonly<Record<string, AktionTodoKontext>>;
+  /** The Themen the "Eingereichtes Thema" blocks point to, by id (missing = deleted). Without it every ticked block closes its Thema. */
+  themen?: Readonly<Record<string, AktionThemaKontext>>;
   /**
    * Ids of the votes at which the Sitzung was not beschlussfähig (`nichtBeschlussfaehigeAbstimmungen`):
    * their Aktionen still run, but provisionally (`vorlaeufig`), the next Sitzung repeats the vote.
@@ -233,7 +244,8 @@ export type AktionPlan =
   | { art: 'aufnahme.status' | 'em.status'; sub: string; status: MitgliedStatus; ab: string }
   | { art: 'wahl.posten'; postenId: string; start: string; subs: string[]; ablosung: string[] }
   | { art: 'todo.anlegen'; todo: TodoPlan }
-  | { art: 'todo.aendern'; todoId: string; todo: TodoPlan };
+  | { art: 'todo.aendern'; todoId: string; todo: TodoPlan }
+  | { art: 'thema.schliessen'; themaId: string; protokollId: string | null };
 
 export interface ProtokollAktion {
   /** `bausteinId:art` */
@@ -667,6 +679,28 @@ function todoAktion(
   };
 }
 
+/** `thema.schliessen`: a ticked "Eingereichtes Thema" closes its Thema (nothing to do when it is closed or gone). */
+function themaSchliessen(
+  daten: BausteinSitzungsthemaDaten,
+  k: ProtokollAktionenKontext,
+): Eintrag | null {
+  if (!daten.erledigt) return null;
+  const titel = daten.titel.trim();
+  const text = `Thema schließen${titel ? `: „${titel}“` : ''}`;
+  if (k.themen) {
+    const thema = k.themen[daten.themaId];
+    if (!thema) return nichtAusfuehrbar(text, 'Das Thema gibt es nicht mehr.');
+    if (thema.status === 'geschlossen') return bereitsErledigt(text);
+  }
+  return {
+    text,
+    ausfuehrbar: true,
+    eventId: null,
+    subs: [],
+    plan: { art: 'thema.schliessen', themaId: daten.themaId, protokollId: k.protokollId ?? null },
+  };
+}
+
 const VOTE_AKTIONEN: readonly AktionArt[] = ['aufnahme.status', 'em.status', 'wahl.posten'];
 
 /**
@@ -778,6 +812,11 @@ export function protokollAktionen(
         case 'bausteinWahl': {
           const d = bausteinWahlDatenSchema.safeParse(daten);
           if (d.success) hinzu(knoten, 'wahl.posten', wahlPosten(d.data, kontext));
+          break;
+        }
+        case 'bausteinSitzungsthema': {
+          const d = bausteinSitzungsthemaDatenSchema.safeParse(daten);
+          if (d.success) hinzu(knoten, 'thema.schliessen', themaSchliessen(d.data, kontext));
           break;
         }
         case 'bausteinTodo': {

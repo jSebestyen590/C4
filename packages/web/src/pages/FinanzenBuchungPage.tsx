@@ -258,6 +258,12 @@ export function FinanzenBuchungPage() {
               )}
               <Text>
                 Volumen: <span style={BETRAG_STIL}>{centAnzeigen(b.betragCent)}</span>
+                {b.gesamtCent !== b.betragCent && (
+                  <Text span size="xs" c="dimmed" style={BETRAG_STIL}>
+                    {' '}
+                    (gesamt {centAnzeigen(b.gesamtCent)} inkl. Durchlaufkonten)
+                  </Text>
+                )}
               </Text>
               <Text>
                 Erstellt von:{' '}

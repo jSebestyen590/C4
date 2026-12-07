@@ -1,7 +1,9 @@
 import {
+  ActionIcon,
   Alert,
   Avatar,
   Badge,
+  CopyButton,
   Flex,
   Group,
   Loader,
@@ -16,7 +18,13 @@ import {
   Title,
   UnstyledButton,
 } from '@mantine/core';
-import { IconChevronDown, IconChevronUp, IconSelector } from '@tabler/icons-react';
+import {
+  IconCheck,
+  IconChevronDown,
+  IconCopy,
+  IconChevronUp,
+  IconSelector,
+} from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -73,20 +81,49 @@ function SortKopf({
 }
 
 /** How many active accounts each status has; deactivated accounts are not counted. */
-function StatusUebersicht({ mitglieder }: Readonly<{ mitglieder: readonly Mitglied[] }>) {
+function StatusUebersicht({
+  mitglieder,
+  kopieren,
+}: Readonly<{ mitglieder: readonly Mitglied[]; kopieren: boolean }>) {
   const aktive = mitglieder.filter((m) => !m.deaktiviert);
   return (
     <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="xs" aria-label="Anzahl je Status">
-      {MITGLIED_STATI.map((status) => (
-        <Paper key={status} withBorder radius="md" p="sm">
-          <Text fz="xl" fw={700} c={BADGE_FARBE[status]} lh={1.2}>
-            {aktive.filter((m) => m.status === status).length}
-          </Text>
-          <Text size="sm" c="dimmed">
-            {MITGLIED_STATUS_MEHRZAHL[status]}
-          </Text>
-        </Paper>
-      ))}
+      {MITGLIED_STATI.map((status) => {
+        const inStatus = aktive.filter((m) => m.status === status);
+        const emails = inStatus
+          .map((m) => m.email)
+          .filter((e): e is string => !!e)
+          .sort((a, b) => a.localeCompare(b, 'de', { sensitivity: 'base' }))
+          .join('\n');
+        return (
+          <Paper key={status} withBorder radius="md" p="sm">
+            <Group justify="space-between" wrap="nowrap" align="flex-start">
+              <Text fz="xl" fw={700} c={BADGE_FARBE[status]} lh={1.2}>
+                {inStatus.length}
+              </Text>
+              {kopieren && (
+                <CopyButton value={emails} timeout={1500}>
+                  {({ copied, copy }) => (
+                    <ActionIcon
+                      variant="subtle"
+                      color={copied ? 'teal' : 'gray'}
+                      size={42}
+                      onClick={copy}
+                      disabled={emails === ''}
+                      aria-label={`E-Mail-Adressen der ${MITGLIED_STATUS_MEHRZAHL[status]} kopieren`}
+                    >
+                      {copied ? <IconCheck size={20} /> : <IconCopy size={20} />}
+                    </ActionIcon>
+                  )}
+                </CopyButton>
+              )}
+            </Group>
+            <Text size="sm" c="dimmed">
+              {MITGLIED_STATUS_MEHRZAHL[status]}
+            </Text>
+          </Paper>
+        );
+      })}
     </SimpleGrid>
   );
 }
@@ -153,7 +190,7 @@ export function MitgliederPage() {
           w={{ base: '100%', sm: 280 }}
         />
       </Flex>
-      {mitglieder.data && <StatusUebersicht mitglieder={mitglieder.data} />}
+      {mitglieder.data && <StatusUebersicht mitglieder={mitglieder.data} kopieren={istAdmin} />}
       {istAdmin && (
         <Group align="flex-end" gap="md">
           <Select

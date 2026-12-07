@@ -63,9 +63,27 @@ export function idQuellen(): IdQuelle[] {
       feld: 'id',
     },
     {
+      // Zuerst ein offenes Thema (nur offene lassen sich bearbeiten), sonst irgendeines.
+      routen: ['/themen/:id', '/themen/:id/bearbeiten'],
+      param: 'id',
+      abfragen: [{ api: '/api/themen', query: { status: 'offen' } }, { api: '/api/themen' }],
+      feld: 'id',
+    },
+    {
       routen: ['/umfragen/:id', '/umfragen/:id/bearbeiten'],
       param: 'id',
       abfragen: [{ api: '/api/umfragen' }, { api: '/api/umfragen/beendet', liste: 'umfragen' }],
+      feld: 'id',
+    },
+    {
+      // Offene zuerst, dann abgeschlossene. Die Bearbeiten-Seite zeigt bei fremdem oder abgeschlossenem Feedback
+      // nur einen Hinweis, bleibt also mit jeder ID ladbar.
+      routen: ['/feedback/:id', '/feedback/:id/bearbeiten'],
+      param: 'id',
+      abfragen: [
+        { api: '/api/feedback' },
+        { api: '/api/feedback', query: { status: 'abgeschlossen' } },
+      ],
       feld: 'id',
     },
     {
@@ -115,6 +133,24 @@ export function idQuellen(): IdQuelle[] {
       routen: ['/inventar/ifcos/:id'],
       param: 'id',
       abfragen: [{ api: '/api/inventar/ifcos' }],
+      feld: 'id',
+    },
+    {
+      routen: ['/anleitungen/:id', '/anleitungen/:id/bearbeiten', '/anleitungen/:id/lesen'],
+      param: 'id',
+      abfragen: [{ api: '/api/anleitungen' }],
+      feld: 'id',
+    },
+    {
+      routen: ['/monitor/plaene/:id'],
+      param: 'id',
+      abfragen: [{ api: '/api/monitor/plaene' }],
+      feld: 'id',
+    },
+    {
+      routen: ['/monitor/ressourcen/:id'],
+      param: 'id',
+      abfragen: [{ api: '/api/monitor/ressourcen' }],
       feld: 'id',
     },
     {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BILD_MAX_KANTE, istBilddatei, zielGroesse } from './bildLogik';
-import { bilderFuerPdf, istJpeg } from './pdfBilder';
+import { bilderFuerPdf, istJpeg } from './protokoll/pdfBilder';
 
 describe('zielGroesse', () => {
   it('scales the long side down to 2000 px and keeps the ratio', () => {

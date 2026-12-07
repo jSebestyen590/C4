@@ -109,6 +109,8 @@ Down-Dateien liegen getrennt in `packages/api/src/db/migrations/down/`:
 - 0272–0279 (Finanzen, SumUp): 0272 fügt die Konten `kartenerloese` und `sumup-gebuehren` idempotent ein (das Guthaben ist das Konto `sumup` aus 0256), 0273–0279 legen `fin_sumup_transaktionen`, `fin_sumup_auszahlungen`, `fin_sumup_zuordnungen` (alle nur INSERT, `roh` als Text-JSON) und ihre Indizes an (Down löscht sie). Rollback-Ziel nur dafür: `0271_posten_vorstand_setzen`.
 - 0288–0299 (Schulungen): 0288–0294 legen die Tabellen `schulungen`, `schulung_zustaendigkeiten`, `schulung_termine` (Verknüpfung zum Event ohne FK, nur `abgeschlossen_seq` ändert sich), `schulung_eintraege` (Hash-Kette, nur INSERT, `inhalt` als Text-JSON), `schulung_zaehler`, die Genesis-Zeile `kette` und `schulung_exporte` (nur INSERT) an, 0295–0299 ihre Indizes (Down löscht sie). Rollback-Ziel nur dafür: `0287_vorstand_rechte_vergeben`.
 - 0300–0301 (Schulungen, Terminfindung): 0300 legt `schulung_umfragen` an (`umfrage_id` ist ein weicher Verweis ohne FK auf `umfragen`, wie `privatpartys.umfrage_id`), 0301 den Index auf `schulung_id` (Down löscht ihn). Rollback-Ziel nur dafür: `0299_schulung_eintraege_termin_idx`.
+- 0302–0306 (Themen): 0302 löscht die Tabelle `themen`, 0304 `thema_kommentare`, 0303 und 0305 ihre Indizes; 0306 entfernt `themen:verwalten` aus `posten_rechte`. Rollback-Ziel nur für die Themen: `0301_schulung_umfragen_schulung_idx`.
+- 0316–0318 (Monitore) legen `monitore` mit `token_hash` samt Indizes an; 0320–0323 ersetzen sie durch eine Tabelle mit `token` im Klartext (DSQL kann weder `DROP COLUMN` noch `DROP NOT NULL`): 0320 löscht die Tabelle (Down legt die alte an), 0321 legt die neue an, 0322/0323 die Indizes. Die Monitore gehen dabei verloren (dev: neu anlegen).
 - 0110–0113 (Protokolle): 0110 löscht die Tabelle `protokolle`, 0111 den Index `protokolle_event_idx`; 0112 und 0113 fügen
   `event_kategorien.protokoll` und `protokoll_art` per `ALTER` hinzu, die Down-Dateien leeren nur die Werte. Rollback-Ziel nur für die Protokolle:
   `0109_bilder_ordner_cache`.
@@ -159,9 +161,9 @@ Beim allerersten Deploy gibt es noch keine Datenbank; dann läuft die Migration 
 ## Geheimnisse (Secrets Manager)
 
 Zugangsdaten stehen nicht in der DB, sondern in Secrets Manager (Terraform legt je Umgebung nur die leeren Secrets an, nie eine
-Version, nichts davon im State): `c4-<env>-partymail` (von Hand, `privatpartys.md`), `c4-<env>-onedrive` (Client-Secret und Tokens,
+Version, nichts davon im State): `c4-<env>-secrets` (Abschnitte `partymail` und `sumup`, von Hand, `privatpartys.md`, `finanzen.md`), `c4-<env>-onedrive` (Client-Secret und Tokens,
 von der API geschrieben, `bilder.md`) und `c4-<env>-vapid` (Web-Push-Schlüssel, von der API erzeugt, `benachrichtigungen.md`).
-Die Lambda bekommt die ARNs über `PARTYMAIL_SECRET_ARN`, `ONEDRIVE_SECRET_ARN`, `VAPID_SECRET_ARN` und darf `onedrive` und `vapid`
+Die Lambda bekommt die ARNs über `SECRETS_ARN` (nur lesen), `ONEDRIVE_SECRET_ARN`, `VAPID_SECRET_ARN` und darf `onedrive` und `vapid`
 lesen und schreiben (`src/secrets.ts`: kleiner Store mit 30-s-Cache, im Test `createMemorySecretStore`). Die alten DB-Spalten
 (`onedrive_verbindung.client_secret/refresh_token/access_token/access_ablauf`, Tabelle `push_schluessel`) bleiben im Schema
 (DSQL kennt kein `DROP COLUMN`), sind veraltet und werden per Migration geleert; Altdaten werden nicht übernommen.
