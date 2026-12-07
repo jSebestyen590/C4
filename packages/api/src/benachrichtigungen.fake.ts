@@ -37,9 +37,10 @@ export function createFakeBenachrichtigungenStore(
     aboVorhanden: async (sub, endpoint) =>
       abos.some((a) => a.mitgliedSub === sub && a.endpoint === endpoint),
     abosVon: async (subs) => abos.filter((a) => subs.includes(a.mitgliedSub)),
-    geraeteAnzahl: async () => {
+    geraeteAnzahl: async (sub) => {
       const anzahl = new Map<string, number>();
-      for (const a of abos) anzahl.set(a.mitgliedSub, (anzahl.get(a.mitgliedSub) ?? 0) + 1);
+      for (const a of abos.filter((x) => sub === undefined || x.mitgliedSub === sub))
+        anzahl.set(a.mitgliedSub, (anzahl.get(a.mitgliedSub) ?? 0) + 1);
       return anzahl;
     },
     empfaenger: async (art, subs) =>

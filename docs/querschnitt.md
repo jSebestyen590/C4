@@ -47,6 +47,11 @@ aus:
 2. den Rechten der **Gruppen** aus dem Token (`ROLE_PERMISSIONS`, derzeit nur `admin`),
 3. den Rechten der **Posten**, die die Person gerade innehat (`extra`, aus `posten.rechteVon`; nur Rechte aus `POSTEN_RECHTE`).
 
+Profil (Status, Deaktivierung, Anrede) und Posten-/Überlassungsrechte hält `baueKontext` (`routes/kontext.ts`) je Person **30 s im
+Prozess** (gleichzeitige Requests teilen sich eine Ladung; spart drei Statements pro Request). Jeder schreibende Request
+(nicht GET/HEAD/OPTIONS) leert den Cache der eigenen Lambda-Instanz. Andere Instanzen sehen eine Änderung an Rechten,
+Posten, Status oder eine Deaktivierung **bis zu 30 s später**; `GET /me` liest die Anrede aus demselben Profil.
+
 `requirePermission(recht)` prüft das Ergebnis je Route und antwortet sonst mit 403. Das Web fragt die Liste einmal je neuem Token
 über `GET /api/me` ab (`auth.tsx`); `can()` liest daraus. Eine Rechteänderung wirkt dort also erst nach dem nächsten Token oder
 Neuladen, in der API sofort. Details zu Status und Posten: [members.md](./members.md), [posten.md](./posten.md).

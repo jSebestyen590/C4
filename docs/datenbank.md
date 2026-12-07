@@ -111,6 +111,7 @@ Down-Dateien liegen getrennt in `packages/api/src/db/migrations/down/`:
 - 0300–0301 (Schulungen, Terminfindung): 0300 legt `schulung_umfragen` an (`umfrage_id` ist ein weicher Verweis ohne FK auf `umfragen`, wie `privatpartys.umfrage_id`), 0301 den Index auf `schulung_id` (Down löscht ihn). Rollback-Ziel nur dafür: `0299_schulung_eintraege_termin_idx`.
 - 0302–0306 (Themen): 0302 löscht die Tabelle `themen`, 0304 `thema_kommentare`, 0303 und 0305 ihre Indizes; 0306 entfernt `themen:verwalten` aus `posten_rechte`. Rollback-Ziel nur für die Themen: `0301_schulung_umfragen_schulung_idx`.
 - 0316–0318 (Monitore) legen `monitore` mit `token_hash` samt Indizes an; 0320–0323 ersetzen sie durch eine Tabelle mit `token` im Klartext (DSQL kann weder `DROP COLUMN` noch `DROP NOT NULL`): 0320 löscht die Tabelle (Down legt die alte an), 0321 legt die neue an, 0322/0323 die Indizes. Die Monitore gehen dabei verloren (dev: neu anlegen).
+- 0327–0330 (Indizes für Auth und Push): `posten_besetzungen(mitglied_sub)`, `posten_rechte(posten_id)`, `rechte_ueberlassung_rechte(ueberlassung_id)`, `push_abos(mitglied_sub)` (`CREATE INDEX ASYNC`, Down löscht sie). Rein additiv, Rollback-Ziel nur dafür: `0326_anleitung_schritte_idx`.
 - 0110–0113 (Protokolle): 0110 löscht die Tabelle `protokolle`, 0111 den Index `protokolle_event_idx`; 0112 und 0113 fügen
   `event_kategorien.protokoll` und `protokoll_art` per `ALTER` hinzu, die Down-Dateien leeren nur die Werte. Rollback-Ziel nur für die Protokolle:
   `0109_bilder_ordner_cache`.

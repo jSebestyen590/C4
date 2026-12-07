@@ -662,7 +662,7 @@ export function makeRechteUeberlassungenFake(postenListe: Map<string, PostenDeta
   return { fake, zeilen };
 }
 
-export function makeApp(pingDb = async () => {}, appUrl?: string) {
+export function makeApp(pingDb = async () => {}, appUrl?: string, authCacheTtlMs = 0) {
   const userAdmin = {
     rollen: vi.fn(async () => new Map<string, string[]>()),
     konten: vi.fn(async () => new Map<string, Konto>()),
@@ -1077,6 +1077,8 @@ export function makeApp(pingDb = async () => {}, appUrl?: string) {
     },
   });
   const app = createApp({
+    // Tests change the fake stores directly between requests, so they run without the auth cache by default.
+    authCacheTtlMs,
     verifyToken: async (token) => {
       const user = users[token];
       if (!user) throw new Error('bad token');

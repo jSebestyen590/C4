@@ -215,6 +215,18 @@ Alles in PR #33. Details stehen auf der jeweiligen Feature-Seite; hier nur, was 
 - `/health` ist öffentlich ohne DB (`{ ok: true }`); die DB-Prüfung ist das Lambda-Event `{ "c4": "health" }`, das der Deploy aufruft.
 - CloudFront-Logs (enthalten Feed- und vCard-Token im Pfad) werden nach 14 Tagen gelöscht, die übrigen Logs nach 90.
 
+**DSQL-Grundlast** (Dez. 2026, PR „DSQL-Statements senken“)
+
+Gemessen auf dev mit einem Zähler am pg-Client (Statements inkl. BEGIN/COMMIT):
+
+- Push-Job-Lauf im Leerlauf: 670 → 36–39. Erinnerungs-Schleifen senden gesammelt über `sendenAlle` (Dedupe zuerst, feste
+  Statement-Zahl), Schulungen laden Termine gesammelt (`termineHolen`), Schlüssel-Anfragen filtern in SQL,
+  `einmalBelegen`, `onedrive.token` und `bilder.freigaben` merken sich ihren Stand im Prozess (`benachrichtigungen.md`).
+- Auth pro Request: 3 Statements → 0 bei Treffer im 30-s-Cache je Lambda-Instanz (`querschnitt.md`, Rechteberechnung);
+  `GET /me` lädt das Mitglied nicht mehr doppelt; Indizes 0327–0330 für die Auth- und Push-Abfragen.
+- `GET /mitglieder/:kennung` (auch `/historie`, vCard) lädt nur noch dieses Mitglied statt der ganzen Liste; `eigenePosten`
+  filtert per WHERE; Einreichungen und Rechnungen nutzen `kontenOhneSalden` statt der Konten mit Summen-Scan.
+
 ## Offen
 
 Als „bewusst nicht umgesetzt“ markierte Punkte sind entschieden und werden nicht angegangen. Alle anderen stehen je
@@ -273,6 +285,10 @@ Arbeits-Issue: [Issue 48](https://github.com/jSebestyen590/C4/issues/48).
 - **Leistung (Rest):** `userAdmin.konten()`/`rollen()` sind jetzt gecacht, die Routen laden aber noch die ganze Liste für ein
   Mitglied. In den Routen (`routes/`) auf `konto(sub)` / `rollenVon(kontoName)` umstellen (Profil-Routen, Feed, vCard) und
   prüfen, dass `umfrageKontext()` je Request nur einmal läuft. `/umfragen/beendet` ist bereits paginiert.
+- **DSQL-Grundlast (Rest):** Finanz-Export lädt mit `kettenDaten()` die ganze Kette, obwohl nur Buchungen nach `vonSeq`
+  gebraucht werden (`finanzExport.ts`; braucht `kettenDaten(nachSeq)` und den Kopf-Hash der Vorgängerkette, Vorbild
+  `schulungExport.ts`). `kalender.fehlende_dienste` lädt bei jedem Lauf mit gesetzten Hinweiszeiten alle Events der nächsten
+  Tage samt Schichten und Personen (~10 Statements), auch wenn keiner rot ist. Schlüssel-Erinnerungen senden noch einzeln.
 
 ### 5. Frontend
 

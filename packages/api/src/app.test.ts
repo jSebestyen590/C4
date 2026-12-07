@@ -33,8 +33,30 @@ describe('api', () => {
     const { app, mitglieder } = makeApp();
     const holen = vi.spyOn(mitglieder, 'holen');
     expect((await app.request('/api/me', { headers: bearer('reader-token') })).status).toBe(200);
-    // Once in `authenticate`, once in the /me handler itself; a second auth run would make three.
-    expect(holen).toHaveBeenCalledTimes(2);
+    // Once in `authenticate`; /me reuses that profile, a second auth run would make two.
+    expect(holen).toHaveBeenCalledTimes(1);
+  });
+
+  it('caches profile and rights per sub until a writing request', async () => {
+    const { app, mitglieder, posten } = makeApp(async () => {}, undefined, 60_000);
+    const holen = vi.spyOn(mitglieder, 'holen');
+    const rechte = vi.spyOn(posten, 'rechteVon');
+    const kopf = { headers: bearer('reader-token') };
+    // Parallel requests share one load.
+    await Promise.all([app.request('/api/me', kopf), app.request('/api/me', kopf)]);
+    expect(holen).toHaveBeenCalledTimes(1);
+    expect(rechte).toHaveBeenCalledTimes(1);
+    await app.request('/api/me', kopf);
+    expect(holen).toHaveBeenCalledTimes(1);
+    // Any non-GET request (even a rejected one) drops the cache.
+    await app.request('/api/me/username', {
+      method: 'PUT',
+      headers: { ...kopf.headers, 'content-type': 'application/json' },
+      body: '{}',
+    });
+    const davor = holen.mock.calls.length;
+    await app.request('/api/me', kopf);
+    expect(holen.mock.calls.length).toBe(davor + 1);
   });
 
   it('maps database conflicts to 409 and unknown errors to 500', async () => {
