@@ -1,0 +1,31 @@
+# Bon-Scan: Prüfabläufe
+
+Feature „Langen Bon scannen“ (`packages/web/src/belegScan/`), Doku in [finanzen.md](../finanzen.md) („Belege“,
+„Verfahrensdokumentation“).
+
+## Prüfabläufe
+
+### Langen Bon scannen und hochladen (Fallback ohne Kamera)
+
+Route: /belege/einreichen · Breite: Telefon · Spec: ja (ändert Daten; Upload; Testbilder per `setInputFiles` in den versteckten Datei-Input, Kamera in Playwright per Fallback ohne Kamerazugriff)
+Vorbedingung: Benutzer mit Beleg-Einreichen-Recht (Testuser2); Chromium ohne Kamera-Berechtigung; drei hochformatige JPEG-Testbilder
+
+1. Klick Button „Langen Bon scannen“
+2. Dialog zeigt Text „Kein Kamerazugriff – du nimmst jeden Abschnitt mit der Kamera-App auf.“ und „Fertig (0)“
+3. Datei-Input im Dialog: drei Dateien nacheinander setzen
+4. Klick Button „Miniatur 2“ (Button „2“) → Klick Button „Löschen“
+5. Datei erneut setzen, bis „Fertig (3)“ erscheint
+6. Klick Button „Fertig (3)“
+7. Button „Übernehmen“ ist deaktiviert
+8. Checkbox „Der Bon ist vollständig und lesbar (jede Zeile mindestens einmal zu sehen).“ anhaken
+9. Klick Button „Übernehmen“
+   Erwartet: Dialog schließt; Seite zeigt „Bon-Scan_<Datum>.pdf“ mit Buttons „Andere Datei“ und „Entfernen“; PDF hat 3 Seiten; Formular wird nicht eingereicht (Testende: Klick „Entfernen“).
+
+### Bon-Scanner abbrechen (Finanzen)
+
+Route: /finanzen/belege/neu · Breite: Telefon · Spec: nein (reine Anzeige, keine Datenänderung)
+Vorbedingung: Finanzer:in-Recht
+
+1. Klick Button „Langen Bon scannen“
+2. Klick Button „Abbrechen“
+   Erwartet: Dialog schließt, kein Beleg-Entwurf entsteht.

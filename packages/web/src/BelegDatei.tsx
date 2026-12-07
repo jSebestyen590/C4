@@ -2,6 +2,7 @@ import { Alert, Anchor, Box, Button, Group, Paper, Progress, Stack, Text } from 
 import {
   IconCamera,
   IconFileUpload,
+  IconReceipt,
   IconZoomIn,
   IconZoomOut,
   IconZoomReset,
@@ -21,6 +22,7 @@ import { belegPfad, jsonOderFehler } from './finanzenDaten';
 import { HILFE } from './finanzenHilfe';
 import { InfoHinweis } from './InfoHinweis';
 import { fehlerText } from './warenApi';
+import { BonScanner } from './belegScan/BonScanner';
 
 /** PUT of the file to the presigned URL; both headers are signed, the body is the original file. */
 function hochladenAnS3(
@@ -174,6 +176,7 @@ export function BelegDateiFeld({
   const [meldung, setMeldung] = useState<string | null>(null);
   const [doppelt, setDoppelt] = useState<{ id: string; nummer: string } | null>(null);
   const [ziehen, setZiehen] = useState(false);
+  const [scannerOffen, setScannerOffen] = useState(false);
 
   const verarbeiten = async (gewaehlt: File | undefined) => {
     if (!gewaehlt) return;
@@ -279,10 +282,25 @@ export function BelegDateiFeld({
               >
                 Foto aufnehmen
               </Button>
+              <Button
+                size="md"
+                variant="light"
+                leftSection={<IconReceipt size={20} />}
+                onClick={() => setScannerOffen(true)}
+                disabled={gesperrt}
+                hiddenFrom="lg"
+              >
+                Langen Bon scannen
+              </Button>
             </Group>
           </Stack>
         </Paper>
       )}
+      <BonScanner
+        opened={scannerOffen}
+        onClose={() => setScannerOffen(false)}
+        onFertig={(f) => void verarbeiten(f)}
+      />
       {laeuft !== null && (
         <Stack gap={4} role="status">
           <Text size="sm">
