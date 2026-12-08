@@ -11,6 +11,7 @@ import { createInventarStore } from './inventar';
 import {
   createBenachrichtigungen,
   createBenachrichtigungenStore,
+  createVapidLeser,
   createWebPushSender,
   registriereVerlaufAufraeumen,
 } from './benachrichtigungen';
@@ -19,12 +20,15 @@ import {
   createFreigabenStore,
   createOneDrive,
   createOneDriveStore,
+  OneDriveZugangSchema,
+  type OneDriveZugang,
   createOrdnerCacheStore,
   registriereOneDriveAufgaben,
 } from './onedrive';
 import { registriereKalenderAufgaben } from './kalenderBenachrichtigungen';
 import { registriereGeburtstagAufgaben } from './geburtstagBenachrichtigungen';
 import { registriereKalenderSerien } from './kalenderSerien';
+import { createSecretLeser } from './secrets';
 import { createPartyMail } from './partymail';
 import { mailJob as mailJobAusfuehren } from './privatpartyMail';
 import { createPrivatpartysStore } from './privatpartys';
@@ -71,7 +75,10 @@ export function createProduction(optionen: { verifyToken?: TokenVerifier } = {})
   const pool = createPool(config);
   const db = createDb(pool);
   const kalender = createKalenderStore(db);
-  const pushStore = createBenachrichtigungenStore(db);
+  const pushStore = createBenachrichtigungenStore(
+    db,
+    createVapidLeser(config.secretsArn, config.region),
+  );
   const benachrichtigungen = createBenachrichtigungen({
     store: pushStore,
     // VAPID subject: the app's address (a mailto: or https: URL is required by the push services).
@@ -101,7 +108,16 @@ export function createProduction(optionen: { verifyToken?: TokenVerifier } = {})
   registriereUmfrageAufgaben(benachrichtigungen, umfragen, (jetzt) =>
     ladeKontext({ mitglieder, userAdmin, posten }, jetzt),
   );
-  const onedrive = createOneDrive({ store: createOneDriveStore(db) });
+  const onedrive = createOneDrive({
+    store: createOneDriveStore(db),
+    zugang: createSecretLeser<OneDriveZugang>(
+      config.secretsArn,
+      config.region,
+      OneDriveZugangSchema,
+      'OneDrive',
+      'onedrive',
+    ),
+  });
   const freigaben = createFreigabenStore(db);
   const ordnerCache = createOrdnerCacheStore(db);
   registriereOneDriveAufgaben(benachrichtigungen, onedrive, { onedrive, ordnerCache, freigaben });

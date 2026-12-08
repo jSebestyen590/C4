@@ -40,9 +40,12 @@ function mock(handler: (a: Aufruf) => Response | Promise<Response>) {
 }
 
 const JETZT = new Date('2025-06-01T12:00:00Z');
-const verbunden = (extra = {}) => ({
+const zugang = async () => ({
   clientId: 'cid',
   clientSecret: 'sec',
+  bilderOrdner: 'Cloud4/Bilder Fotos',
+});
+const verbunden = (extra = {}) => ({
   refreshToken: 'r1',
   accessToken: 'a1',
   accessAblauf: new Date(JETZT.getTime() + 30 * 60_000),
@@ -53,7 +56,7 @@ describe('token handling', () => {
   it('uses the cached access token while it is valid', async () => {
     const store = createMemoryOneDriveStore(verbunden());
     const m = mock(() => json(200, { value: [] }));
-    const od = createOneDrive({ store, fetch: m.fetchFn, jetzt: () => JETZT });
+    const od = createOneDrive({ zugang, store, fetch: m.fetchFn, jetzt: () => JETZT });
     await od.ordnerListen();
     expect(m.aufrufe).toHaveLength(1);
     expect(m.aufrufe[0]?.auth).toBe('Bearer a1');
@@ -68,7 +71,7 @@ describe('token handling', () => {
         ? json(200, { access_token: 'a2', refresh_token: 'r2', expires_in: 3600 })
         : json(200, { value: [] }),
     );
-    const od = createOneDrive({ store, fetch: m.fetchFn, jetzt: () => JETZT });
+    const od = createOneDrive({ zugang, store, fetch: m.fetchFn, jetzt: () => JETZT });
     await od.ordnerListen();
     const token = m.aufrufe[0]!;
     expect(token.url).toBe('https://login.microsoftonline.com/consumers/oauth2/v2.0/token');
@@ -88,7 +91,7 @@ describe('token handling', () => {
         ? json(200, { access_token: 'a2', refresh_token: 'r2', expires_in: 3600 })
         : json(200, { value: [] }),
     );
-    const od = createOneDrive({ store, fetch: m.fetchFn, jetzt: () => JETZT });
+    const od = createOneDrive({ zugang, store, fetch: m.fetchFn, jetzt: () => JETZT });
     await Promise.all(Array.from({ length: 6 }, () => od.ordnerListen()));
     expect(m.aufrufe.filter((a) => a.url.includes('/token'))).toHaveLength(1);
     expect(m.aufrufe.filter((a) => !a.url.includes('/token'))).toHaveLength(6);
@@ -97,12 +100,12 @@ describe('token handling', () => {
   it('drops the connection and sets an error on invalid_grant', async () => {
     const store = createMemoryOneDriveStore(verbunden({ accessAblauf: new Date(0) }));
     const m = mock(() => json(400, { error: 'invalid_grant' }));
-    const od = createOneDrive({ store, fetch: m.fetchFn, jetzt: () => JETZT });
+    const od = createOneDrive({ zugang, store, fetch: m.fetchFn, jetzt: () => JETZT });
     await expect(od.ordnerListen()).rejects.toBeInstanceOf(NichtVerbunden);
     expect(store.row).toMatchObject({ refreshToken: null, accessToken: null });
     expect(store.row?.fehler).toContain('OneDrive');
     const status = await od.status();
-    expect(status).toMatchObject({ verbunden: false, clientIdGesetzt: true });
+    expect(status).toMatchObject({ verbunden: false, eingerichtet: true });
     expect(status.fehler).toBeTruthy();
   });
 
@@ -116,13 +119,14 @@ describe('token handling', () => {
       versuch += 1;
       return versuch === 1 ? json(401) : json(200, { value: [] });
     });
-    const od = createOneDrive({ store, fetch: m.fetchFn, jetzt: () => JETZT });
+    const od = createOneDrive({ zugang, store, fetch: m.fetchFn, jetzt: () => JETZT });
     await expect(od.ordnerListen()).resolves.toEqual([]);
     expect(m.aufrufe.map((a) => a.auth)).toEqual(['Bearer a1', undefined, 'Bearer a2']);
   });
 
   it('is not connected without a refresh token', async () => {
     const od = createOneDrive({
+      zugang,
       store: createMemoryOneDriveStore(),
       fetch: mock(() => json(200)).fetchFn,
     });
@@ -133,7 +137,7 @@ describe('token handling', () => {
   it('tokenPflegen renews at most once a day and is a no-op when not connected', async () => {
     const store = createMemoryOneDriveStore(verbunden());
     const m = mock(() => json(200, { access_token: 'a2', refresh_token: 'r2', expires_in: 3600 }));
-    const od = createOneDrive({ store, fetch: m.fetchFn, jetzt: () => JETZT });
+    const od = createOneDrive({ zugang, store, fetch: m.fetchFn, jetzt: () => JETZT });
     await od.tokenPflegen(JETZT);
     expect(m.aufrufe).toHaveLength(1);
     await od.tokenPflegen(new Date(JETZT.getTime() + 3600_000));
@@ -143,6 +147,7 @@ describe('token handling', () => {
 
     const leer = mock(() => json(200));
     await createOneDrive({
+      zugang,
       store: createMemoryOneDriveStore(),
       fetch: leer.fetchFn,
     }).tokenPflegen(JETZT);
@@ -152,6 +157,7 @@ describe('token handling', () => {
   it('tokenPflegen swallows a revoked token', async () => {
     const store = createMemoryOneDriveStore(verbunden());
     const od = createOneDrive({
+      zugang,
       store,
       fetch: mock(() => json(400, { error: 'invalid_grant' })).fetchFn,
     });
@@ -177,13 +183,13 @@ describe('token handling', () => {
 
 describe('login', () => {
   it('builds the authorize URL and exchanges the code with the same redirect URI', async () => {
-    const store = createMemoryOneDriveStore({ clientId: 'cid', clientSecret: 'sec' });
+    const store = createMemoryOneDriveStore();
     const m = mock((a) =>
       a.url.includes('/token')
         ? json(200, { access_token: 'a1', refresh_token: 'r1', expires_in: 3600 })
         : json(200, { displayName: 'Cloud 4', mail: 'c4@example.com' }),
     );
-    const od = createOneDrive({ store, fetch: m.fetchFn, jetzt: () => JETZT });
+    const od = createOneDrive({ zugang, store, fetch: m.fetchFn, jetzt: () => JETZT });
     const url = new URL(await od.loginUrl('https://x.de/app/bilder/einrichtung', 'st'));
     expect(url.origin + url.pathname).toBe(
       'https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize',
@@ -201,52 +207,54 @@ describe('login', () => {
       verbunden: true,
       konto: 'Cloud 4 (c4@example.com)',
       verbundenVon: 'jan',
-      clientIdGesetzt: true,
+      eingerichtet: true,
     });
     expect(JSON.stringify(status)).not.toContain('sec');
     expect(store.row?.refreshToken).toBe('r1');
   });
 
   it('needs client id and secret', async () => {
-    const od = createOneDrive({ store: createMemoryOneDriveStore() });
+    const od = createOneDrive({
+      zugang: async () => undefined,
+      store: createMemoryOneDriveStore(verbunden()),
+    });
     await expect(od.loginUrl('u', 's')).rejects.toBeInstanceOf(NichtKonfiguriert);
+    await expect(od.codeEinloesen('c', 'u', 'jan')).rejects.toBeInstanceOf(NichtKonfiguriert);
+    await expect(od.ordnerListen()).rejects.toBeInstanceOf(NichtKonfiguriert);
   });
 
-  it('konfigurieren keeps the stored secret and disconnects when the client id changes', async () => {
-    const store = createMemoryOneDriveStore(verbunden());
-    const od = createOneDrive({ store });
-    await od.konfigurieren({ clientId: 'cid', basisPfad: '/Foto/Bilder/' }, 'jan');
-    expect(store.row).toMatchObject({
-      clientSecret: 'sec',
-      basisPfad: 'Foto/Bilder',
-      refreshToken: 'r1',
+  it('is not set up (eingerichtet false) without the onedrive section', async () => {
+    const od = createOneDrive({
+      zugang: async () => undefined,
+      store: createMemoryOneDriveStore(),
     });
-    await od.konfigurieren({ clientId: 'neu', clientSecret: 'neues', basisPfad: '' }, 'jan');
-    expect(store.row).toMatchObject({
-      clientId: 'neu',
-      clientSecret: 'neues',
-      basisPfad: 'Cloud4/Bilder',
-      refreshToken: null,
+    expect(await od.status()).toMatchObject({ eingerichtet: false, verbunden: false });
+  });
+
+  it('shows the base folder from the secret', async () => {
+    const od = createOneDrive({ zugang, store: createMemoryOneDriveStore() });
+    expect(await od.status()).toMatchObject({
+      eingerichtet: true,
+      bilderOrdner: 'Cloud4/Bilder Fotos',
     });
   });
 
   it('trennen clears the tokens', async () => {
     const store = createMemoryOneDriveStore(verbunden({ konto: 'x' }));
-    await createOneDrive({ store }).trennen();
+    await createOneDrive({ zugang, store }).trennen();
     expect(store.row).toMatchObject({
       refreshToken: null,
       accessToken: null,
       konto: null,
-      clientId: 'cid',
     });
   });
 });
 
 describe('folders', () => {
   const setup = (handler: (a: Aufruf) => Response | Promise<Response>) => {
-    const store = createMemoryOneDriveStore(verbunden({ basisPfad: 'Cloud4/Bilder Fotos' }));
+    const store = createMemoryOneDriveStore(verbunden());
     const m = mock(handler);
-    return { od: createOneDrive({ store, fetch: m.fetchFn, jetzt: () => JETZT }), m };
+    return { od: createOneDrive({ zugang, store, fetch: m.fetchFn, jetzt: () => JETZT }), m };
   };
 
   it('lists folders only, follows paging and encodes each path segment', async () => {
@@ -361,7 +369,7 @@ describe('dateiHochladen', () => {
       };
       return json(201, { id: 'x' });
     }) as typeof fetch;
-    const od = createOneDrive({ store, fetch: fetchFn, jetzt: () => JETZT });
+    const od = createOneDrive({ zugang, store, fetch: fetchFn, jetzt: () => JETZT });
     await od.dateiHochladen(
       'Cloud4/Sitzungen/C4/Protokolle/2026-11-04_Sitzung & Co.pdf',
       bytes,
@@ -379,7 +387,7 @@ describe('dateiHochladen', () => {
   it('refuses files over 4 MB, fails on Graph errors and without connection', async () => {
     const store = createMemoryOneDriveStore(verbunden());
     const m = mock(() => json(507, { error: 'quota' }));
-    const od = createOneDrive({ store, fetch: m.fetchFn, jetzt: () => JETZT });
+    const od = createOneDrive({ zugang, store, fetch: m.fetchFn, jetzt: () => JETZT });
     await expect(
       od.dateiHochladen('a/b.pdf', new Uint8Array(4 * 1024 * 1024 + 1), 'application/pdf'),
     ).rejects.toThrow('zu groß');
@@ -388,6 +396,7 @@ describe('dateiHochladen', () => {
       od.dateiHochladen('a/b.pdf', new Uint8Array(3), 'application/pdf'),
     ).rejects.toThrow(/507/);
     const ohne = createOneDrive({
+      zugang,
       store: createMemoryOneDriveStore(),
       fetch: m.fetchFn,
       jetzt: () => JETZT,

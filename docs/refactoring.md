@@ -223,7 +223,7 @@ Gemessen auf dev mit einem Zähler am pg-Client (Statements inkl. BEGIN/COMMIT):
   Statement-Zahl), Schulungen laden Termine gesammelt (`termineHolen`), Schlüssel-Anfragen filtern in SQL,
   `einmalBelegen`, `onedrive.token` und `bilder.freigaben` merken sich ihren Stand im Prozess (`benachrichtigungen.md`).
 - Auth pro Request: 3 Statements → 0 bei Treffer im 30-s-Cache je Lambda-Instanz (`querschnitt.md`, Rechteberechnung);
-  `GET /me` lädt das Mitglied nicht mehr doppelt; Indizes 0327–0330 für die Auth- und Push-Abfragen.
+  `GET /me` lädt das Mitglied nicht mehr doppelt; Indizes 0329–0332 für die Auth- und Push-Abfragen.
 - `GET /mitglieder/:kennung` (auch `/historie`, vCard) lädt nur noch dieses Mitglied statt der ganzen Liste; `eigenePosten`
   filtert per WHERE; Einreichungen und Rechnungen nutzen `kontenOhneSalden` statt der Konten mit Summen-Scan.
 

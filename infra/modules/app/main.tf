@@ -219,15 +219,17 @@ resource "aws_iam_role_policy" "lambda" {
   })
 }
 
-# ---------------------------------------------------------------- Secrets (Party-Mail, SumUp)
+# ---------------------------------------------------------------- Secrets (Party-Mail, SumUp, OneDrive, VAPID)
 # Only the empty secret is managed here, never a version: the values are entered by hand in the
 # console, so they never end up in the Terraform state. JSON with optional sections:
 # { "partymail": { adresse, absenderName, benutzer, passwort, imapHost, imapPort, imapTls, smtpHost,
 #   smtpPort, smtpSecure, ordnerEingang, ordnerGesendet }, "sumup": { apiKey, merchantCode (optional),
-#   abDatum (first day to import, YYYY-MM-DD) } }. See docs/privatpartys.md and docs/finanzen.md.
+#   abDatum (first day to import, YYYY-MM-DD) }, "onedrive": { clientId, clientSecret, bilderOrdner },
+# "vapid": { publicKey, privateKey } }. See docs/privatpartys.md, docs/finanzen.md, docs/bilder.md and
+# docs/benachrichtigungen.md.
 resource "aws_secretsmanager_secret" "secrets" {
   name                    = "${local.name}-secrets"
-  description             = "Party-Mail mailbox and SumUp API key (sections partymail, sumup)"
+  description             = "Party-Mail, SumUp, OneDrive and VAPID secrets (sections partymail, sumup, onedrive, vapid)"
   recovery_window_in_days = var.env == "prod" ? 30 : 0
 }
 
