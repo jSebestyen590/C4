@@ -19,3 +19,9 @@
 .ReactCrop__drag-bar {
   z-index: 1;
 }
+/* The library hides everything with ord-n/e/s/w on touch screens, the edge bars included. */
+@media (pointer: coarse) {
+  .ReactCrop .ReactCrop__drag-bar {
+    display: block;
+  }
+}
