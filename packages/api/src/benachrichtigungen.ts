@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, desc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import * as webpush from 'web-push';
+import { z } from 'zod';
 import {
   benachrichtigungsArt,
   BENACHRICHTIGUNGS_ARTEN,
@@ -15,12 +16,12 @@ import {
   type PushNachricht,
 } from '@c4/shared';
 import type { Db } from './db/client';
+import { createSecretLeser } from './secrets';
 import {
   benachrichtigungEinstellungen,
   benachrichtigungVerlauf,
   mitglieder,
   pushAbos,
-  pushSchluessel,
   pushVersand,
 } from './db/schema';
 
@@ -83,8 +84,8 @@ export interface VerlaufAbfrage {
 }
 
 export interface BenachrichtigungenStore {
-  /** The VAPID key pair; generated and stored on first use. */
-  vapid(): Promise<Vapid>;
+  /** The VAPID key pair; undefined while push is not set up (see `createVapidLeser`). */
+  vapid(): Promise<Vapid | undefined>;
   /** Stores the device's subscription for the member (an existing endpoint is taken over). */
   aboSpeichern(sub: string, abo: PushAboEingabe): Promise<void>;
   /** Removes one of the member's own subscriptions. */
@@ -153,7 +154,8 @@ export interface Sendung {
 }
 
 export interface Benachrichtigungen {
-  publicKey(): Promise<string>;
+  /** The VAPID public key; undefined while push is not set up. */
+  publicKey(): Promise<string | undefined>;
   aboSpeichern(sub: string, abo: PushAboEingabe): Promise<void>;
   aboLoeschen(sub: string, endpoint: string): Promise<void>;
   aboRegistriert(sub: string, endpoint: string): Promise<boolean>;
@@ -274,7 +276,7 @@ export function createBenachrichtigungen(deps: {
 
   return {
     async publicKey() {
-      return (await store.vapid()).publicKey;
+      return (await store.vapid())?.publicKey;
     },
     aboSpeichern: (sub, abo) => store.aboSpeichern(sub, abo),
     aboLoeschen: (sub, endpoint) => store.aboLoeschen(sub, endpoint),
@@ -449,33 +451,36 @@ export function createBenachrichtigungen(deps: {
 // Drizzle store
 // ---------------------------------------------------------------------------------------------
 
-const VAPID_ID = 'vapid';
 /** Rows per statement for history writes (Aurora DSQL limits rows per transaction). */
 const VERLAUF_STAPEL = 500;
 
-export function createBenachrichtigungenStore(db: Db): BenachrichtigungenStore {
-  let vapidCache: Vapid | undefined;
+export const vapidSchema = z.object({
+  publicKey: z.string().min(1),
+  privateKey: z.string().min(1),
+});
+
+/**
+ * The VAPID pair is entered by hand in the shared secret (section `vapid`, see docs/datenbank.md).
+ * Without a `secretsArn` (local development) an in-memory pair is generated; with an ARN but without
+ * a (valid) section push is off: the reader returns undefined.
+ */
+export function createVapidLeser(
+  secretsArn: string | undefined,
+  region: string,
+): () => Promise<Vapid | undefined> {
+  if (!secretsArn) {
+    let lokal: Vapid | undefined;
+    return async () => (lokal ??= webpush.generateVAPIDKeys());
+  }
+  return createSecretLeser<Vapid>(secretsArn, region, vapidSchema, 'VAPID', 'vapid');
+}
+
+export function createBenachrichtigungenStore(
+  db: Db,
+  vapid: () => Promise<Vapid | undefined>,
+): BenachrichtigungenStore {
   return {
-    async vapid() {
-      if (vapidCache) return vapidCache;
-      const lesen = async () => {
-        const [row] = await db.select().from(pushSchluessel).where(eq(pushSchluessel.id, VAPID_ID));
-        return row && { publicKey: row.publicKey, privateKey: row.privateKey };
-      };
-      let vapid = await lesen();
-      if (!vapid) {
-        const neu = webpush.generateVAPIDKeys();
-        await db
-          .insert(pushSchluessel)
-          .values({ id: VAPID_ID, publicKey: neu.publicKey, privateKey: neu.privateKey })
-          .onConflictDoNothing();
-        // Re-read so concurrent cold starts agree on the winner.
-        vapid = await lesen();
-      }
-      if (!vapid) throw new Error('VAPID keys could not be stored');
-      vapidCache = vapid;
-      return vapid;
-    },
+    vapid,
 
     async aboSpeichern(sub, abo) {
       const werte = { mitgliedSub: sub, p256dh: abo.keys.p256dh, auth: abo.keys.auth };
@@ -779,6 +784,8 @@ export function createBenachrichtigungenStore(db: Db): BenachrichtigungenStore {
 export function createWebPushSender(store: BenachrichtigungenStore, subject: string): PushSender {
   return async (abo, nachricht) => {
     const vapid = await store.vapid();
+    // Push is not set up: skip the delivery (neither a failure nor a dead subscription).
+    if (!vapid) return 'fehler';
     try {
       await webpush.sendNotification(
         { endpoint: abo.endpoint, keys: { p256dh: abo.p256dh, auth: abo.auth } },

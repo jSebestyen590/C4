@@ -45,7 +45,7 @@ Browser E2E tests (Playwright, against dev or the local stack, not part of CI): 
       netcup webspace (CloudFront cannot be an apex CNAME target at netcup).
 6. **Publish the web build and migrate** (CI does this on a push to `main` for dev and on a `v*` tag for prod):
    see `.github/workflows/deploy-env.yml`.
-7. **Fill the secret** (Party-Mail for Privatpartys, SumUp for Finanzen): Terraform creates `c4-<env>-secrets` empty. In the AWS
+7. **Fill the secret** (Party-Mail for Privatpartys, SumUp for Finanzen, OneDrive for Bilder, VAPID keys for push): Terraform creates `c4-<env>-secrets` empty. In the AWS
    console open Secrets Manager, the secret, "Retrieve secret value" / "Edit", tab "Plaintext", and enter JSON with one
    section per feature. Each section is optional: a missing section means that feature is off.
 
@@ -69,9 +69,24 @@ Browser E2E tests (Playwright, against dev or the local stack, not part of CI): 
        "apiKey": "sup_sk_...",
        "merchantCode": "MXXXXXXX",
        "abDatum": "2027-01-01"
+     },
+     "onedrive": {
+       "clientId": "00000000-0000-0000-0000-000000000000",
+       "clientSecret": "...",
+       "bilderOrdner": "Cloud4/Bilder"
+     },
+     "vapid": {
+       "publicKey": "...",
+       "privateKey": "..."
      }
    }
    ```
+
+   `onedrive`: client ID and client secret of the Azure app registration (see `docs/bilder.md`, "Einrichtung") and the
+   Bilder base folder in the OneDrive; the OneDrive tokens are not part of it, they are stored in the database after an
+   admin signs in on Bilder -> Einrichtung. `vapid`: generate the pair once per environment with
+   `npx web-push generate-vapid-keys` (never reuse it across environments); the Lambda only reads the secret and never
+   writes it. Without the `vapid` section push is off, without `onedrive` the Bilder setup page says OneDrive is not set up.
 
    `partymail`: `ordnerEingang` / `ordnerGesendet` must match the mailbox's real folder names (some hosts use `INBOX` and
    `INBOX.Sent`); if a folder is wrong, the Privatpartys page shows the available folders in the error. The first
@@ -112,6 +127,12 @@ in the workflow). Re-apply `infra/bootstrap` after changing it.
 **Re-apply `infra/bootstrap` once before deploying the notification feature** (Web Push): the deploy roles
 need the new `scheduler:*` permission for the EventBridge schedule `c4-<env>-push-job` (every 5 minutes,
 see `docs/benachrichtigungen.md`). Without it the Terraform apply of the environment fails.
+
+**Upgrade note (OneDrive client credentials and VAPID keys now in the secret):** after deploying, add the `onedrive` section
+(client ID and client secret from the Azure app registration, plus `bilderOrdner`) and a fresh `vapid` pair to
+`c4-<env>-secrets` (step 7). OneDrive stays connected (the tokens stay in the database), but stays "not set up" until the
+section exists. The VAPID pair is new, so every member has to enable push notifications on their devices again. No bootstrap
+re-apply is needed. See `docs/datenbank.md`, "Geheimnisse".
 
 **Re-apply `infra/bootstrap` once before deploying the Party-Mail** (Privatpartys): the deploy roles need
 `secretsmanager:*` on `c4-<env>-*` for the secret `c4-<env>-secrets`. Terraform creates that secret empty and

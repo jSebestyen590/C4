@@ -1,17 +1,7 @@
-import {
-  Alert,
-  Button,
-  Loader,
-  Paper,
-  PasswordInput,
-  Stack,
-  Text,
-  TextInput,
-  Title,
-} from '@mantine/core';
+import { Alert, Button, Loader, Paper, Stack, Text, Title } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type SubmitEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { datumAnzeigen, datumBerlin, type OneDriveStatusDto } from '@c4/shared';
 import { useApi } from '../api';
@@ -64,32 +54,28 @@ function StatusKarte({ status }: Readonly<{ status: OneDriveStatusDto }>) {
             {status.verbundenVon ? ` von ${status.verbundenVon}` : ''}
           </Text>
         )}
-        <Text size="sm" c="dimmed" style={{ overflowWrap: 'anywhere' }}>
-          Basisordner: {status.basisPfad}
-        </Text>
+        {status.eingerichtet && (
+          <Text size="sm" c="dimmed" style={{ overflowWrap: 'anywhere' }}>
+            Basisordner: {status.bilderOrdner}
+          </Text>
+        )}
         {status.fehler && <Alert color="red">{status.fehler}</Alert>}
       </Stack>
     </Paper>
   );
 }
 
-/** Admin page: Azure app data, the Microsoft login and its redirect back to this page. */
+/** Admin page: status, the Microsoft login and its redirect back to this page. */
 export function BilderEinrichtungPage() {
   const api = useApi();
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const status = useOneDriveStatus();
-  const [clientIdEingabe, setClientId] = useState<string | null>(null);
-  const clientId = clientIdEingabe ?? status.data?.clientId ?? '';
-  const [clientSecret, setClientSecret] = useState('');
-  const [basisEingabe, setBasisEingabe] = useState<string | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
   const [laeuft, setLaeuft] = useState(false);
   const [trennen, setTrennen] = useState(false);
   const rueckkehr = useRef(false);
-
-  const basisPfad = basisEingabe ?? (status.data?.basisPfad || 'Cloud4/Bilder');
 
   // Return from Microsoft: `?code=&state=` or `?error=&error_description=`. Runs once (StrictMode).
   useEffect(() => {
@@ -134,33 +120,6 @@ export function BilderEinrichtungPage() {
     })();
   }, [params, api, qc, navigate]);
 
-  const speichern = async (e: SubmitEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    if (!clientId.trim()) {
-      return setFehler('Bitte gib die Client-ID an.');
-    }
-    setFehler(null);
-    setLaeuft(true);
-    try {
-      await pruefen(
-        await api.bilder.verbindung.$put({
-          json: {
-            clientId: clientId.trim(),
-            clientSecret: clientSecret || undefined,
-            basisPfad,
-          },
-        }),
-      );
-      await bilderInvalidieren(qc);
-      setClientSecret('');
-      notifications.show({ color: 'green', message: 'Gespeichert.' });
-    } catch (err) {
-      setFehler(fehlerText(err));
-    } finally {
-      setLaeuft(false);
-    }
-  };
-
   const verbinden = async () => {
     setFehler(null);
     setLaeuft(true);
@@ -189,44 +148,18 @@ export function BilderEinrichtungPage() {
       {daten && (
         <>
           <StatusKarte status={daten} />
-          <Text size="sm" c="dimmed">
-            Client-ID und Client-Secret stammen aus der Azure-App-Registrierung des Vereins. Wie du
-            sie anlegst, steht in der Dokumentation (docs/bilder.md).
-          </Text>
-          <form onSubmit={(e) => void speichern(e)}>
-            <Stack>
-              <TextInput
-                size="md"
-                label="Client-ID"
-                value={clientId}
-                required
-                description="Anwendungs-ID (Client-ID) der App-Registrierung."
-                onChange={(e) => setClientId(e.currentTarget.value)}
-              />
-              <PasswordInput
-                size="md"
-                label="Client-Secret"
-                value={clientSecret}
-                placeholder={daten.clientIdGesetzt ? 'unverändert' : undefined}
-                description="Leer lassen, um das gespeicherte Secret zu behalten."
-                autoComplete="new-password"
-                onChange={(e) => setClientSecret(e.currentTarget.value)}
-              />
-              <TextInput
-                size="md"
-                label="Basisordner"
-                value={basisPfad}
-                onChange={(e) => setBasisEingabe(e.currentTarget.value)}
-              />
-              {fehler && <Alert color="red">{fehler}</Alert>}
-              <Button type="submit" loading={laeuft}>
-                Speichern
-              </Button>
-            </Stack>
-          </form>
+          {!daten.eingerichtet && (
+            <Alert color="yellow">
+              OneDrive ist noch nicht eingerichtet. Client-ID, Client-Secret und Basisordner trägt
+              ein Admin im AWS-Secret <b>c4-&lt;env&gt;-secrets</b> im Abschnitt <b>onedrive</b> ein
+              (siehe README und docs/bilder.md).
+            </Alert>
+          )}
+          {fehler && <Alert color="red">{fehler}</Alert>}
           <Button
             variant="light"
-            disabled={!daten.clientIdGesetzt}
+            size="md"
+            disabled={!daten.eingerichtet}
             loading={laeuft}
             onClick={() => void verbinden()}
           >

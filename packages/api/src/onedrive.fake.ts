@@ -1,12 +1,10 @@
 import type { OneDriveStatusDto } from '@c4/shared';
 import {
-  basisPfadBereinigen,
   NichtKonfiguriert,
   NichtVerbunden,
   OneDriveFehler,
   OrdnerExistiert,
   OrdnerFehlt,
-  STANDARD_BASIS_PFAD,
   type OneDrive,
   type OneDriveOrdner,
 } from './onedrive';
@@ -37,8 +35,8 @@ export function createFakeOneDrive(start: { verbunden?: boolean; ordner?: string
   for (const name of start.ordner ?? []) neu(name);
   const zustand = {
     verbunden: start.verbunden ?? true,
-    clientId: start.verbunden === false ? (null as string | null) : 'fake-client',
-    basisPfad: STANDARD_BASIS_PFAD,
+    eingerichtet: start.verbunden !== false,
+    bilderOrdner: 'Cloud4/Bilder',
     konto: 'Test Konto (test@example.com)' as string | null,
     fehler: null as string | null,
     verbundenVon: 'admin' as string | null,
@@ -52,10 +50,9 @@ export function createFakeOneDrive(start: { verbunden?: boolean; ordner?: string
   const status = (): OneDriveStatusDto => ({
     verbunden: zustand.verbunden,
     konto: zustand.verbunden ? zustand.konto : null,
-    basisPfad: zustand.basisPfad,
+    bilderOrdner: zustand.bilderOrdner,
     fehler: zustand.fehler,
-    clientIdGesetzt: !!zustand.clientId,
-    clientId: zustand.clientId || null,
+    eingerichtet: zustand.eingerichtet,
     verbundenAm: zustand.verbunden ? '2025-01-01T00:00:00.000Z' : null,
     verbundenVon: zustand.verbunden ? zustand.verbundenVon : null,
   });
@@ -83,13 +80,8 @@ export function createFakeOneDrive(start: { verbunden?: boolean; ordner?: string
     async status() {
       return status();
     },
-    async konfigurieren(daten, von) {
-      zustand.clientId = daten.clientId;
-      zustand.basisPfad = basisPfadBereinigen(daten.basisPfad) || STANDARD_BASIS_PFAD;
-      zustand.verbundenVon = von;
-    },
     async loginUrl(redirectUri, state) {
-      if (!zustand.clientId) throw new NichtKonfiguriert();
+      if (!zustand.eingerichtet) throw new NichtKonfiguriert();
       return `https://login.example/authorize?redirect_uri=${encodeURIComponent(redirectUri)}&state=${encodeURIComponent(state)}`;
     },
     async codeEinloesen(code, _redirectUri, von) {

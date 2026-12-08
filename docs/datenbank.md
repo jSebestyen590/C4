@@ -158,6 +158,24 @@ läuft der alte Code kurz gegen das neue Schema. Migrationen müssen deshalb add
 (Spalten löschen, umbenennen oder `NOT NULL` verschärfen nie zusammen mit dem Code, der sie noch braucht).
 Beim allerersten Deploy gibt es noch keine Datenbank; dann läuft die Migration nach dem Apply.
 
+## Geheimnisse (Secrets Manager)
+
+Zugangsdaten stehen nicht in der DB, sondern in **einem** Secret je Umgebung, `c4-<env>-secrets`. Terraform legt nur das leere
+Secret an (nie eine Version, nichts davon im State); der Inhalt wird von Hand in der Konsole eingetragen: JSON mit vier
+optionalen Abschnitten. Fehlt ein Abschnitt oder ist er unvollständig, ist das Feature aus.
+
+| Abschnitt   | Felder                                     | Feature                              |
+| ----------- | ------------------------------------------ | ------------------------------------ |
+| `partymail` | Postfach, IMAP/SMTP (siehe README)         | Privatpartys (`privatpartys.md`)     |
+| `sumup`     | `apiKey`, `merchantCode`, `abDatum`        | SumUp-Import (`finanzen.md`)         |
+| `onedrive`  | `clientId`, `clientSecret`, `bilderOrdner` | Bilder, Protokoll-PDFs (`bilder.md`) |
+| `vapid`     | `publicKey`, `privateKey`                  | Web Push (`benachrichtigungen.md`)   |
+
+Die Lambda bekommt die ARN über `SECRETS_ARN` und darf das Secret nur **lesen** (`createSecretLeser` in `src/secrets.ts`, 5 Minuten
+Cache, je Abschnitt ein Schema). Die OneDrive-**Tokens** (Refresh, Access, Ablauf) bleiben in der DB (`onedrive_verbindung`),
+weil die API sie laufend erneuert. Veraltete Spalten (DSQL kennt kein `DROP COLUMN`, Migration 0327/0328 leert sie):
+`onedrive_verbindung.client_id`, `client_secret`, `basis_pfad` und die ganze Tabelle `push_schluessel`.
+
 ## Umgebungsmarke (`app_info.env`)
 
 `pnpm db:migrate` schreibt `app_info('env', <Wert>)`, wenn `C4_ENV` gesetzt ist (der Deploy-Workflow setzt
