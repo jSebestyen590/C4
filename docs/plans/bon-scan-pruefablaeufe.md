@@ -17,9 +17,10 @@ Vorbedingung: Benutzer mit Beleg-Einreichen-Recht (Testuser2); Chromium ohne Kam
 5. Datei erneut setzen, bis „Fertig (3)“ erscheint
 6. Klick Miniatur „1“ → Button „Zuschneiden“ → Rechteck an einer Ecke oder Kante ändern (Dialog ohne Scrollen, Buttons am unteren Rand sichtbar) → Button „Übernehmen“
 7. Klick Button „Fertig (3)“
-8. Button „Übernehmen“ ist deaktiviert
-9. Checkbox „Der Bon ist vollständig und lesbar (jede Zeile mindestens einmal zu sehen).“ anhaken
-10. Klick Button „Übernehmen“
+8. In der Übersicht unter Abschnitt 2 „Zuschneiden“ → Ecke ziehen → „Übernehmen“; Checkbox ist (wieder) leer
+9. Button „Übernehmen“ ist deaktiviert
+10. Checkbox „Der Bon ist vollständig und lesbar (jede Zeile mindestens einmal zu sehen).“ anhaken
+11. Klick Button „Übernehmen“
     Erwartet: Dialog schließt; Seite zeigt „Bon-Scan_<Datum>.pdf“ mit Buttons „Andere Datei“ und „Entfernen“; PDF hat 3 Seiten; die Vorschau auf der Seite zeigt alle 3 Seiten untereinander; Formular wird nicht eingereicht (Testende: Klick „Entfernen“).
 
 ### Bon-Scanner abbrechen (Finanzen)

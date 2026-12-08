@@ -8,6 +8,7 @@ import {
   Loader,
   Modal,
   ScrollArea,
+  SimpleGrid,
   Stack,
   Text,
   UnstyledButton,
@@ -24,6 +25,7 @@ import {
   type RelRechteck,
 } from './scanLogik';
 import { ZuschnittDialog } from './ZuschnittDialog';
+import { ZuschnittEditor } from './ZuschnittEditor';
 import { scanPdfErzeugen } from './scanPdf';
 
 interface Abschnitt {
@@ -70,6 +72,7 @@ function ScannerModal({
   const [abschnitte, setAbschnitte] = useState<Abschnitt[]>([]);
   const [phase, setPhase] = useState<'kamera' | 'vorschau'>('kamera');
   const [ansichtId, setAnsichtId] = useState<number | null>(null);
+  const [uebersichtId, setUebersichtId] = useState<number | null>(null);
   const [zuschneidenId, setZuschneidenId] = useState<number | null>(null);
   const [ersetzenId, setErsetzenId] = useState<number | null>(null);
   const [bestaetigt, setBestaetigt] = useState(false);
@@ -200,6 +203,8 @@ function ScannerModal({
   const zuschneiden = async (id: number, zuschnitt: RelRechteck | null) => {
     const a = abschnitte.find((x) => x.id === id);
     setZuschneidenId(null);
+    setUebersichtId(null);
+    setBestaetigt(false);
     if (!a) return;
     setMeldung(null);
     try {
@@ -454,11 +459,33 @@ function ScannerModal({
                     <Text size="xs" c="dimmed">
                       Abschnitt {i + 1} von {abschnitte.length}
                     </Text>
-                    <img
-                      src={a.url}
-                      alt={`Abschnitt ${i + 1}`}
-                      style={{ width: '100%', display: 'block' }}
-                    />
+                    {a.id === uebersichtId ? (
+                      <ZuschnittEditor
+                        basisUrl={a.basisUrl}
+                        start={a.zuschnitt}
+                        onUebernehmen={(z) => void zuschneiden(a.id, z)}
+                        onAbbrechen={() => setUebersichtId(null)}
+                      />
+                    ) : (
+                      <>
+                        <img
+                          src={a.url}
+                          alt={`Abschnitt ${i + 1}`}
+                          style={{ width: '100%', display: 'block' }}
+                        />
+                        <Button
+                          size="md"
+                          variant="light"
+                          fullWidth
+                          mt={4}
+                          leftSection={<IconCrop size={18} />}
+                          disabled={laeuft || uebersichtId !== null}
+                          onClick={() => setUebersichtId(a.id)}
+                        >
+                          Zuschneiden
+                        </Button>
+                      </>
+                    )}
                   </Box>
                 ))}
               </Stack>
@@ -496,7 +523,7 @@ function ScannerModal({
         {ansicht && (
           <Stack gap="sm">
             <img src={ansicht.url} alt="Abschnitt" style={{ width: '100%', display: 'block' }} />
-            <Group grow wrap="wrap">
+            <SimpleGrid cols={{ base: 1, xs: 3 }} spacing="xs">
               <Button
                 size="md"
                 variant="light"
@@ -526,7 +553,7 @@ function ScannerModal({
               >
                 Löschen
               </Button>
-            </Group>
+            </SimpleGrid>
           </Stack>
         )}
       </Modal>
