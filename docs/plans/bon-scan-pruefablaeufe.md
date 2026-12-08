@@ -23,6 +23,18 @@ Vorbedingung: Benutzer mit Beleg-Einreichen-Recht (Testuser2); Chromium ohne Kam
 11. Klick Button „Übernehmen“
     Erwartet: Dialog schließt; Seite zeigt „Bon-Scan_<Datum>.pdf“ mit Buttons „Andere Datei“ und „Entfernen“; PDF hat 3 Seiten; die Vorschau auf der Seite zeigt alle 3 Seiten untereinander; Formular wird nicht eingereicht (Testende: Klick „Entfernen“).
 
+### Foto aufnehmen und zuschneiden
+
+Route: /belege/einreichen · Breite: Telefon · Spec: ja (ändert Daten; Upload; Testbild per `setInputFiles` auf den Capture-Input „Foto aufnehmen“)
+Vorbedingung: Benutzer mit Beleg-Einreichen-Recht (Testuser2); ein JPEG-Testbild `E2E-foto.jpg`
+
+1. Testbild in den Input „Foto aufnehmen“ setzen
+2. Zuschnitt-Dialog erscheint mit Text „Schneide den Beleg zu, falls nötig. Der ganze Beleg muss lesbar bleiben.“
+3. Rechteck an einer Ecke ziehen → Klick Button „Übernehmen“
+   Erwartet: Seite zeigt Datei „E2E-foto_zugeschnitten.jpg“ → Klick „Entfernen“.
+
+Variante ohne Zuschnitt: Schritt 3 nur „Übernehmen“ ohne Ziehen. Erwartet: Datei „E2E-foto.jpg“ (Originalname, unverändert) → „Entfernen“. Variante „Abbrechen“: kein Upload, Seite zeigt wieder die Auswahl.
+
 ### Bon-Scanner abbrechen (Finanzen)
 
 Route: /finanzen/belege/neu · Breite: Telefon · Spec: nein (reine Anzeige, keine Datenänderung)

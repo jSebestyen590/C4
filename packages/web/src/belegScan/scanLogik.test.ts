@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { kontrastTabelle, rahmenRechteck, zuschnittPixel, zuschnittRelativ } from './scanLogik';
+import {
+  begrenzteGroesse,
+  kontrastTabelle,
+  rahmenRechteck,
+  zuschnittPixel,
+  zuschnittRelativ,
+} from './scanLogik';
 
 describe('rahmenRechteck', () => {
   it('is a centred portrait frame with integer values', () => {
@@ -55,5 +61,14 @@ describe('zuschnitt', () => {
     const px = { x: 100, y: 50, breite: 300, hoehe: 200 };
     const rel = zuschnittRelativ(px, 1000, 400);
     expect(zuschnittPixel(rel, 1000, 400)).toEqual(px);
+  });
+});
+
+describe('begrenzteGroesse', () => {
+  it('keeps sizes within the limit and scales larger ones proportionally', () => {
+    expect(begrenzteGroesse(4000, 3000)).toEqual({ breite: 4000, hoehe: 3000 });
+    const g = begrenzteGroesse(6000, 6000);
+    expect(g.breite * g.hoehe).toBeLessThanOrEqual(16_000_000);
+    expect(g.breite).toBe(g.hoehe);
   });
 });

@@ -94,7 +94,7 @@ export function quellGroesse(quelle: CanvasImageSource): { w: number; h: number 
   return { w: q.videoWidth ?? q.width ?? 0, h: q.videoHeight ?? q.height ?? 0 };
 }
 
-function jpeg(canvas: HTMLCanvasElement, qualitaet: number): Promise<Blob> {
+export function jpeg(canvas: HTMLCanvasElement, qualitaet: number): Promise<Blob> {
   return new Promise<Blob>((resolve, reject) =>
     canvas.toBlob(
       (b) => (b ? resolve(b) : reject(new Error('Das Bild konnte nicht gespeichert werden.'))),
@@ -174,6 +174,57 @@ export async function scanOptik(
     }
     ctx.putImageData(bild, 0, 0);
     return { blob: await jpeg(canvas, 0.85), breite: a.breite, hoehe: a.hoehe };
+  } finally {
+    bitmap.close();
+  }
+}
+
+/** Largest canvas area that works on iOS Safari (about 16.7 MP). */
+export const CANVAS_MAX_PIXEL = 16_000_000;
+
+/** Output size for a crop of `breite` x `hoehe`: unchanged unless it exceeds the canvas limit. */
+export function begrenzteGroesse(
+  breite: number,
+  hoehe: number,
+  maxPixel = CANVAS_MAX_PIXEL,
+): { breite: number; hoehe: number } {
+  if (breite * hoehe <= maxPixel) return { breite, hoehe };
+  const f = Math.sqrt(maxPixel / (breite * hoehe));
+  return {
+    breite: Math.max(1, Math.floor(breite * f)),
+    hoehe: Math.max(1, Math.floor(hoehe * f)),
+  };
+}
+
+/** Whether the browser can decode the image file (EXIF orientation applied). */
+export async function bildDekodierbar(datei: File): Promise<boolean> {
+  try {
+    const bitmap = await createImageBitmap(datei, { imageOrientation: 'from-image' });
+    bitmap.close();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Crops a single photo at full resolution (only scaled down if the canvas limit requires it),
+ * stays in colour, no scan look; JPEG 0.92, name `<old name>_zugeschnitten.jpg`.
+ */
+export async function fotoZuschneiden(datei: File, zuschnitt: RelRechteck): Promise<File> {
+  const bitmap = await createImageBitmap(datei, { imageOrientation: 'from-image' });
+  try {
+    const a = zuschnittPixel(zuschnitt, bitmap.width, bitmap.height);
+    const ziel = begrenzteGroesse(a.breite, a.hoehe);
+    const canvas = document.createElement('canvas');
+    canvas.width = ziel.breite;
+    canvas.height = ziel.hoehe;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Das Bild konnte nicht verarbeitet werden.');
+    ctx.drawImage(bitmap, a.x, a.y, a.breite, a.hoehe, 0, 0, ziel.breite, ziel.hoehe);
+    const blob = await jpeg(canvas, 0.92);
+    const basisName = datei.name.replace(/\.[^.]+$/, '') || 'foto';
+    return new File([blob], `${basisName}_zugeschnitten.jpg`, { type: 'image/jpeg' });
   } finally {
     bitmap.close();
   }

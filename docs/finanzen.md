@@ -439,7 +439,7 @@ Posten; die Summe eines Belegs darf 0 oder negativ sein (siehe „Summe ≤ 0“
 `packages/api/src/finanzenBelege.ts`, Datei-Archiv in `finanzarchiv.ts`, Export in `finanzExport.ts`. Rechte: Lesen `finanzen:lesen`,
 Entwürfe, Buchen, Erstattung und Rechnungssteller `finanzen:buchen`, Einreichen durch Mitglieder `belege:einreichen`.
 
-- **Ablauf:** „Neuer Beleg“, Datei wählen (Handy: Kamera; sehr lange Bons: „Langen Bon scannen“, siehe Verfahrensdokumentation, Ergebnis ist ein mehrseitiges PDF im bestehenden Upload); der Browser berechnet den SHA-256, die Datei geht direkt ins Archiv und
+- **Ablauf:** „Neuer Beleg“, Datei wählen (Handy: Kamera, das Foto lässt sich optional zuschneiden: ohne Zuschnitt geht die Originaldatei unverändert ins Archiv, mit Zuschnitt wird nur der Rand entfernt, in voller Auflösung und farbig, als `<Name>_zugeschnitten.jpg`; sehr lange Bons: „Langen Bon scannen“, siehe Verfahrensdokumentation, Ergebnis ist ein mehrseitiges PDF im bestehenden Upload); der Browser berechnet den SHA-256, die Datei geht direkt ins Archiv und
   es entsteht ein **Entwurf** (`fin_beleg_entwuerfe`, änderbar, wird automatisch gespeichert, ohne Nummer). Maske: Rechnungssteller
   (suchbar, als Option im Dropdown anlegbar; bei neuem Beleg nicht vorbelegt und mit Autofokus, bei Entwurf oder eingereichtem Beleg ohne), Belegdatum, **Belegsumme**, Brutto oder Netto, Posten (Kategorie = Aufwandskonto, Text, Anzahl, Einzelpreis,
   Steuersatz: Regelsatz, ermäßigter Satz oder 0 %, je nach Belegdatum; der Vorschlag kommt aus `fin_konten.steuersatz_art` der Kategorie), Zahlweg. „Buchen“ zeigt eine
@@ -859,5 +859,6 @@ Gliederung nach GoBD; die Abschnitte dieser Seite sind die Verfahrensdokumentati
 - **Verarbeitung:** Zuschnitt auf den Rahmen, Graustufen, Kontrastspreizung (1./99. Perzentil), kein Schwarzweiß-Schwellwert, höchstens 1400 px Breite, JPEG 0,85.
 - **Zuschnitt (optional):** Die erfassende Person kann einen Abschnitt nachträglich zuschneiden (freies Rechteck, nur Rand außerhalb des Bons entfernen). Die unbearbeitete Aufnahme (Rahmen-Ausschnitt, farbig) bleibt bis zur Übernahme erhalten, Zuschnitt und Scan-Optik werden immer daraus neu berechnet; die Kontrastspreizung läuft nur über den zugeschnittenen Bereich. Danach gilt die Bestätigung unten.
 - **Bestätigung:** Vor der Übernahme bestätigt die erfassende Person „Der Bon ist vollständig und lesbar (jede Zeile mindestens einmal zu sehen)“. Beim Buchen prüft die Finanzer:in die Datei.
+- **Einzelfoto:** Auch ein mit „Foto aufnehmen“ gemachtes Foto kann die erfassende Person optional zuschneiden (nur Rand entfernen). Ohne Zuschnitt bleibt das Original unverändert (keine Neukodierung), mit Zuschnitt entsteht ein farbiges JPEG (0,92) in voller Auflösung, ohne Scan-Optik (nur bei Überschreiten der Canvas-Grenze verkleinert).
 - **Archiv:** Das PDF läuft durch den normalen Upload; ab dort SHA-256 und Object Lock unverändert (Datenmodell, API, Export unverändert).
 - **Papier-Originale:** Ob sie nach dem Scan vernichtet werden dürfen (ersetzendes Scannen), entscheidet der Vorstand; bis dahin werden sie wie bisher aufbewahrt.
