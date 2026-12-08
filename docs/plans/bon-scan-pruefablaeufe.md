@@ -15,11 +15,12 @@ Vorbedingung: Benutzer mit Beleg-Einreichen-Recht (Testuser2); Chromium ohne Kam
 3. Datei-Input im Dialog: drei Dateien nacheinander setzen
 4. Klick Button „Miniatur 2“ (Button „2“) → Klick Button „Löschen“
 5. Datei erneut setzen, bis „Fertig (3)“ erscheint
-6. Klick Button „Fertig (3)“
-7. Button „Übernehmen“ ist deaktiviert
-8. Checkbox „Der Bon ist vollständig und lesbar (jede Zeile mindestens einmal zu sehen).“ anhaken
-9. Klick Button „Übernehmen“
-   Erwartet: Dialog schließt; Seite zeigt „Bon-Scan_<Datum>.pdf“ mit Buttons „Andere Datei“ und „Entfernen“; PDF hat 3 Seiten; Formular wird nicht eingereicht (Testende: Klick „Entfernen“).
+6. Klick Miniatur „1“ → Button „Zuschneiden“ → Rechteck an einer Ecke ändern → Button „Übernehmen“
+7. Klick Button „Fertig (3)“
+8. Button „Übernehmen“ ist deaktiviert
+9. Checkbox „Der Bon ist vollständig und lesbar (jede Zeile mindestens einmal zu sehen).“ anhaken
+10. Klick Button „Übernehmen“
+    Erwartet: Dialog schließt; Seite zeigt „Bon-Scan_<Datum>.pdf“ mit Buttons „Andere Datei“ und „Entfernen“; PDF hat 3 Seiten; die Vorschau auf der Seite zeigt alle 3 Seiten untereinander; Formular wird nicht eingereicht (Testende: Klick „Entfernen“).
 
 ### Bon-Scanner abbrechen (Finanzen)
 

@@ -1,0 +1,20 @@
+/* Larger touch targets for the crop handles (default is ~10 px). */
+.ReactCrop__drag-handle {
+  width: 24px;
+  height: 24px;
+  margin-top: -12px;
+  margin-left: -12px;
+}
+.ReactCrop__drag-bar.ord-n,
+.ReactCrop__drag-bar.ord-s {
+  height: 24px;
+  margin-top: -12px;
+}
+.ReactCrop__drag-bar.ord-e,
+.ReactCrop__drag-bar.ord-w {
+  width: 24px;
+  margin-left: -12px;
+}
+.ReactCrop__image {
+  max-width: 100%;
+}

@@ -8,6 +8,7 @@ import {
   IconZoomReset,
 } from '@tabler/icons-react';
 import { useRef, useState } from 'react';
+import { PdfSeiten } from './PdfSeiten';
 import { NeuerTabLink } from './NeuerTabLink';
 import {
   BELEG_DATEI_MAX_BYTES,
@@ -72,16 +73,7 @@ export function BelegVorschau({
   );
   return (
     <Stack gap="xs">
-      {istPdf ? (
-        <Box
-          component="iframe"
-          src={url}
-          title={`Vorschau ${name}`}
-          h={{ base: 420, lg: 'calc(100dvh - 200px)' }}
-          w="100%"
-          style={{ border: '1px solid var(--mantine-color-default-border)', borderRadius: 4 }}
-        />
-      ) : bildFehler ? (
+      {bildFehler ? (
         <Alert color="gray">
           Dieses Format kann der Browser nicht anzeigen (z. B. HEIC). Die Datei ist trotzdem
           gespeichert.
@@ -122,12 +114,18 @@ export function BelegVorschau({
               borderRadius: 4,
             }}
           >
-            <img
-              src={url}
-              alt={`Beleg ${name}`}
-              onError={() => setBildFehler(true)}
-              style={{ width: `${zoom * 100}%`, maxWidth: 'none', display: 'block' }}
-            />
+            {istPdf ? (
+              <Box style={{ width: `${zoom * 100}%` }}>
+                <PdfSeiten url={url} />
+              </Box>
+            ) : (
+              <img
+                src={url}
+                alt={`Beleg ${name}`}
+                onError={() => setBildFehler(true)}
+                style={{ width: `${zoom * 100}%`, maxWidth: 'none', display: 'block' }}
+              />
+            )}
           </Box>
         </>
       )}

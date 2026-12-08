@@ -12,14 +12,27 @@ import {
   Text,
   UnstyledButton,
 } from '@mantine/core';
-import { IconCamera, IconRefresh, IconTrash } from '@tabler/icons-react';
+import { IconCamera, IconCrop, IconRefresh, IconTrash } from '@tabler/icons-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BELEG_DATEI_MAX_BYTES } from '@c4/shared';
-import { abschnittAusQuelle, quellGroesse, rahmenRechteck } from './scanLogik';
+import {
+  basisAusQuelle,
+  quellGroesse,
+  rahmenRechteck,
+  scanOptik,
+  type Abschnittsbild,
+  type RelRechteck,
+} from './scanLogik';
+import { ZuschnittDialog } from './ZuschnittDialog';
 import { scanPdfErzeugen } from './scanPdf';
 
 interface Abschnitt {
   id: number;
+  /** Unedited base (colour, max 1400 px) and the optional crop relative to it. */
+  basis: Abschnittsbild;
+  basisUrl: string;
+  zuschnitt: RelRechteck | null;
+  /** Scan image derived from base + crop (shown and exported). */
   blob: Blob;
   url: string;
   breite: number;
@@ -57,6 +70,7 @@ function ScannerModal({
   const [abschnitte, setAbschnitte] = useState<Abschnitt[]>([]);
   const [phase, setPhase] = useState<'kamera' | 'vorschau'>('kamera');
   const [ansichtId, setAnsichtId] = useState<number | null>(null);
+  const [zuschneidenId, setZuschneidenId] = useState<number | null>(null);
   const [ersetzenId, setErsetzenId] = useState<number | null>(null);
   const [bestaetigt, setBestaetigt] = useState(false);
   const [laeuft, setLaeuft] = useState(false);
@@ -73,7 +87,11 @@ function ScannerModal({
     abschnitteRef.current = abschnitte;
   }, [abschnitte]);
 
-  const urlsFreigeben = (liste: Abschnitt[]) => liste.forEach((a) => URL.revokeObjectURL(a.url));
+  const urlsFreigeben = (liste: Abschnitt[]) =>
+    liste.forEach((a) => {
+      URL.revokeObjectURL(a.url);
+      URL.revokeObjectURL(a.basisUrl);
+    });
 
   // Camera: start when opened, stop on close/unmount; reset the state on every open.
   useEffect(() => {
@@ -135,9 +153,13 @@ function ScannerModal({
     };
   }, [video, anzeigeBerechnen, phase]);
 
-  const speichern = (bild: { blob: Blob; breite: number; hoehe: number }) => {
+  const speichern = async (basis: Abschnittsbild) => {
+    const bild = await scanOptik(basis, null);
     const neu: Abschnitt = {
       id: naechsteId++,
+      basis,
+      basisUrl: URL.createObjectURL(basis.blob),
+      zuschnitt: null,
       ...bild,
       url: URL.createObjectURL(bild.blob),
       zeit: new Date(),
@@ -145,7 +167,7 @@ function ScannerModal({
     setAbschnitte((liste) => {
       const idx = ersetzenId === null ? -1 : liste.findIndex((a) => a.id === ersetzenId);
       if (idx < 0) return [...liste, neu];
-      URL.revokeObjectURL(liste[idx]!.url);
+      urlsFreigeben([liste[idx]!]);
       return liste.map((a, i) => (i === idx ? neu : a));
     });
     setErsetzenId(null);
@@ -155,7 +177,7 @@ function ScannerModal({
     if (!video || !video.videoWidth) return;
     setMeldung(null);
     try {
-      speichern(await abschnittAusQuelle(video, video.videoWidth, video.videoHeight, true));
+      await speichern(await basisAusQuelle(video, video.videoWidth, video.videoHeight, true));
     } catch (e) {
       setMeldung(e instanceof Error ? e.message : 'Die Aufnahme ist fehlgeschlagen.');
     }
@@ -168,16 +190,34 @@ function ScannerModal({
     try {
       const bitmap = await createImageBitmap(datei, { imageOrientation: 'from-image' });
       const { w, h } = quellGroesse(bitmap);
-      speichern(await abschnittAusQuelle(bitmap, w, h, false));
+      await speichern(await basisAusQuelle(bitmap, w, h, false));
       bitmap.close();
     } catch (e) {
       setMeldung(e instanceof Error ? e.message : 'Das Foto konnte nicht gelesen werden.');
     }
   };
 
+  const zuschneiden = async (id: number, zuschnitt: RelRechteck | null) => {
+    const a = abschnitte.find((x) => x.id === id);
+    setZuschneidenId(null);
+    if (!a) return;
+    setMeldung(null);
+    try {
+      const bild = await scanOptik(a.basis, zuschnitt);
+      URL.revokeObjectURL(a.url);
+      setAbschnitte((liste) =>
+        liste.map((x) =>
+          x.id === id ? { ...x, ...bild, zuschnitt, url: URL.createObjectURL(bild.blob) } : x,
+        ),
+      );
+    } catch (e) {
+      setMeldung(e instanceof Error ? e.message : 'Das Zuschneiden ist fehlgeschlagen.');
+    }
+  };
+
   const loeschen = (id: number) => {
     const a = abschnitte.find((x) => x.id === id);
-    if (a) URL.revokeObjectURL(a.url);
+    if (a) urlsFreigeben([a]);
     setAbschnitte((liste) => liste.filter((x) => x.id !== id));
     setAnsichtId(null);
     if (ersetzenId === id) setErsetzenId(null);
@@ -202,6 +242,7 @@ function ScannerModal({
   };
 
   const ansicht = abschnitte.find((a) => a.id === ansichtId) ?? null;
+  const zuschneidenAbschnitt = abschnitte.find((a) => a.id === zuschneidenId) ?? null;
   const letzter = abschnitte.at(-1);
   const hinweis =
     abschnitte.length === 0
@@ -455,7 +496,7 @@ function ScannerModal({
         {ansicht && (
           <Stack gap="sm">
             <img src={ansicht.url} alt="Abschnitt" style={{ width: '100%', display: 'block' }} />
-            <Group grow>
+            <Group grow wrap="wrap">
               <Button
                 size="md"
                 variant="light"
@@ -471,6 +512,14 @@ function ScannerModal({
               <Button
                 size="md"
                 variant="light"
+                leftSection={<IconCrop size={18} />}
+                onClick={() => setZuschneidenId(ansicht.id)}
+              >
+                Zuschneiden
+              </Button>
+              <Button
+                size="md"
+                variant="light"
                 color="red"
                 leftSection={<IconTrash size={18} />}
                 onClick={() => loeschen(ansicht.id)}
@@ -481,6 +530,14 @@ function ScannerModal({
           </Stack>
         )}
       </Modal>
+      {zuschneidenAbschnitt && (
+        <ZuschnittDialog
+          basisUrl={zuschneidenAbschnitt.basisUrl}
+          start={zuschneidenAbschnitt.zuschnitt}
+          onUebernehmen={(z) => void zuschneiden(zuschneidenAbschnitt.id, z)}
+          onAbbrechen={() => setZuschneidenId(null)}
+        />
+      )}
     </Modal>
   );
 }
