@@ -592,7 +592,7 @@ Entwürfe, Buchen, Erstattung und Rechnungssteller `finanzen:buchen`, Einreichen
   dann zahlt das Mitglied, bar als Einlage in die Kasse (Stückelung positiv), per Bank als Überweisung an den Verein.
 - **Archiv:** Eigener S3-Bucket `c4-<env>-finanzarchiv-<acct>` mit **Object Lock**, Versionierung und ohne Löschregel (prod:
   Compliance 10 Jahre, dev: Governance 1 Tag). Die Lambda darf nur schreiben und lesen, nicht löschen. Der Browser lädt per
-  Presigned PUT unter `belege/<sha256>.<ext>` hoch, S3 prüft den Hash (`ChecksumSHA256`); die Anzeige nutzt Presigned GET (1 Stunde).
+  Presigned PUT unter `belege/<sha256>.<ext>` hoch, S3 prüft den Hash (`ChecksumSHA256`); die Anzeige nutzt Presigned GET (1 Stunde). Die CORS-Regel des Buckets erlaubt GET (mit `range`) und PUT für die In-App-PDF-Vorschau (`PdfSeiten`, pdf.js lädt per `fetch`); gelesen wird nur über presigned URLs.
   Der **Datei-Hash geht in den Buchungs-Hash** (`belege` in der kanonischen Form; Buchungen ohne Beleg behalten ihren alten Hash),
   „Kette prüfen“ lädt ihn mit. `FINANZARCHIV_BUCKET` ist optional: ohne Bucket lehnen Upload und Export ab.
 - **Täglicher Export/Anker:** Jeden Tag um 03:00 (Europe/Berlin, Schedule `finanz_export`, Zweig `finanz-export` in `lambda.ts`)

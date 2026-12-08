@@ -15,7 +15,7 @@ Vorbedingung: Benutzer mit Beleg-Einreichen-Recht (Testuser2); Chromium ohne Kam
 3. Datei-Input im Dialog: drei Dateien nacheinander setzen
 4. Klick Button „Miniatur 2“ (Button „2“) → Klick Button „Löschen“
 5. Datei erneut setzen, bis „Fertig (3)“ erscheint
-6. Klick Miniatur „1“ → Button „Zuschneiden“ → Rechteck an einer Ecke ändern → Button „Übernehmen“
+6. Klick Miniatur „1“ → Button „Zuschneiden“ → Rechteck an einer Ecke oder Kante ändern (Dialog ohne Scrollen, Buttons am unteren Rand sichtbar) → Button „Übernehmen“
 7. Klick Button „Fertig (3)“
 8. Button „Übernehmen“ ist deaktiviert
 9. Checkbox „Der Bon ist vollständig und lesbar (jede Zeile mindestens einmal zu sehen).“ anhaken

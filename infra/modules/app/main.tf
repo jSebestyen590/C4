@@ -663,9 +663,9 @@ resource "aws_s3_bucket_lifecycle_configuration" "finanzarchiv" {
 resource "aws_s3_bucket_cors_configuration" "finanzarchiv" {
   bucket = aws_s3_bucket.finanzarchiv.id
   cors_rule {
-    allowed_methods = ["PUT"]
+    allowed_methods = ["GET", "PUT"]
     allowed_origins = concat([local.app_origin], local.local_orig)
-    allowed_headers = ["content-type", "x-amz-checksum-sha256"]
+    allowed_headers = ["content-type", "x-amz-checksum-sha256", "range"]
     max_age_seconds = 3000
   }
 }
