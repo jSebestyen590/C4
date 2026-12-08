@@ -15,9 +15,9 @@ Vorbedingung: Benutzer mit Beleg-Einreichen-Recht (Testuser2); Chromium ohne Kam
 3. Datei-Input im Dialog: drei Dateien nacheinander setzen
 4. Klick Button „Miniatur 2“ (Button „2“) → Klick Button „Löschen“
 5. Datei erneut setzen, bis „Fertig (3)“ erscheint
-6. Klick Miniatur „1“ → Button „Zuschneiden“ → Rechteck an einer Ecke oder Kante ändern (Dialog ohne Scrollen, Buttons am unteren Rand sichtbar) → Button „Übernehmen“
+6. Klick Miniatur „1“ → Button „Zuschneiden“ → Rechteck an einer Ecke oder Kante ändern (Dialog ohne Scrollen, Buttons am unteren Rand sichtbar) → Button „Übernehmen“ → erneut „Zuschneiden“: Rechteck ist mit dem Zuschnitt vorbelegt (ganze Basis sichtbar, außen abgedunkelt) → „Abbrechen“ → Abschnitt-Dialog per X schließen
 7. Klick Button „Fertig (3)“
-8. In der Übersicht unter Abschnitt 2 „Zuschneiden“ → Ecke ziehen → „Übernehmen“; Checkbox ist (wieder) leer
+8. In der Übersicht unter Abschnitt 2 „Zuschneiden“ (Checkbox vorher angehakt) → Editor erscheint inline, andere „Zuschneiden“ deaktiviert → Ecke ziehen → „Übernehmen“; Bild aktualisiert, Checkbox ist wieder leer
 9. Button „Übernehmen“ ist deaktiviert
 10. Checkbox „Der Bon ist vollständig und lesbar (jede Zeile mindestens einmal zu sehen).“ anhaken
 11. Klick Button „Übernehmen“
