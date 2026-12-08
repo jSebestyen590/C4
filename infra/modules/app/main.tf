@@ -167,6 +167,9 @@ resource "aws_iam_role_policy" "lambda" {
         Resource = [
           "${aws_s3_bucket.profilbilder.arn}/profilbilder/*",
           "${aws_s3_bucket.profilbilder.arn}/protokollbilder/*",
+          "${aws_s3_bucket.profilbilder.arn}/feedbackbilder/*",
+          "${aws_s3_bucket.profilbilder.arn}/monitorbilder/*",
+          "${aws_s3_bucket.profilbilder.arn}/anleitungsbilder/*",
         ]
       },
       {
@@ -187,19 +190,13 @@ resource "aws_iam_role_policy" "lambda" {
         Effect    = "Allow"
         Action    = ["s3:ListBucket"]
         Resource  = aws_s3_bucket.profilbilder.arn
-        Condition = { StringLike = { "s3:prefix" = ["protokollbilder/*"] } }
+        Condition = { StringLike = { "s3:prefix" = ["protokollbilder/*", "feedbackbilder/*", "anleitungsbilder/*"] } }
       },
       {
-        # Credentials of the Party-Mail mailbox (filled in by hand, see docs/privatpartys.md).
+        # Party-Mail and SumUp credentials (filled in by hand, see README).
         Effect   = "Allow"
         Action   = ["secretsmanager:GetSecretValue"]
-        Resource = aws_secretsmanager_secret.partymail.arn
-      },
-      {
-        # SumUp API key (filled in by hand, see docs/finanzen.md („SumUp“)).
-        Effect   = "Allow"
-        Action   = ["secretsmanager:GetSecretValue"]
-        Resource = aws_secretsmanager_secret.sumup.arn
+        Resource = aws_secretsmanager_secret.secrets.arn
       },
       {
         Effect = "Allow"
@@ -222,23 +219,17 @@ resource "aws_iam_role_policy" "lambda" {
   })
 }
 
-# ---------------------------------------------------------------- Party-Mail secret
-# Only the empty secret is managed here, never a version: the values (JSON with adresse, absenderName,
-# benutzer, passwort, imapHost, imapPort, imapTls, smtpHost, smtpPort, smtpSecure, ordnerEingang,
-# ordnerGesendet) are entered by hand in the console, so they never end up in the Terraform state.
-resource "aws_secretsmanager_secret" "partymail" {
-  name                    = "${local.name}-partymail"
-  description             = "Mailbox of the Party-Mail (IMAP/SMTP), see docs/privatpartys.md"
-  recovery_window_in_days = var.env == "prod" ? 30 : 0
-}
-
-# ---------------------------------------------------------------- SumUp secret
-# Only the empty secret is managed here, never a version: the values (JSON with apiKey, merchantCode
-# (optional) and abDatum, the first day to import as YYYY-MM-DD) are entered by hand in the console,
-# so they never end up in the Terraform state.
-resource "aws_secretsmanager_secret" "sumup" {
-  name                    = "${local.name}-sumup"
-  description             = "SumUp API key and merchant code for the card revenue, see docs/finanzen.md („SumUp“)"
+# ---------------------------------------------------------------- Secrets (Party-Mail, SumUp, OneDrive, VAPID)
+# Only the empty secret is managed here, never a version: the values are entered by hand in the
+# console, so they never end up in the Terraform state. JSON with optional sections:
+# { "partymail": { adresse, absenderName, benutzer, passwort, imapHost, imapPort, imapTls, smtpHost,
+#   smtpPort, smtpSecure, ordnerEingang, ordnerGesendet }, "sumup": { apiKey, merchantCode (optional),
+#   abDatum (first day to import, YYYY-MM-DD) }, "onedrive": { clientId, clientSecret, bilderOrdner },
+# "vapid": { publicKey, privateKey } }. See docs/privatpartys.md, docs/finanzen.md, docs/bilder.md and
+# docs/benachrichtigungen.md.
+resource "aws_secretsmanager_secret" "secrets" {
+  name                    = "${local.name}-secrets"
+  description             = "Party-Mail, SumUp, OneDrive and VAPID secrets (sections partymail, sumup, onedrive, vapid)"
   recovery_window_in_days = var.env == "prod" ? 30 : 0
 }
 
@@ -263,8 +254,7 @@ resource "aws_lambda_function" "api" {
       PROFILBILD_BUCKET   = aws_s3_bucket.profilbilder.bucket
       FINANZARCHIV_BUCKET = aws_s3_bucket.finanzarchiv.bucket
 
-      PARTYMAIL_SECRET_ARN = aws_secretsmanager_secret.partymail.arn
-      SUMUP_SECRET_ARN     = aws_secretsmanager_secret.sumup.arn
+      SECRETS_ARN = aws_secretsmanager_secret.secrets.arn
 
       # Origin for links in the calendar feed. Without a custom domain it is unknown here (the
       # CloudFront domain would make a dependency cycle), so the feed then carries no links.
@@ -318,6 +308,14 @@ resource "aws_apigatewayv2_route" "kalender_feed" {
 resource "aws_apigatewayv2_route" "vcard" {
   api_id    = aws_apigatewayv2_api.this.id
   route_key = "GET /api/vcard/{token}/{datei}"
+  target    = "integrations/${aws_apigatewayv2_integration.lambda.id}"
+}
+
+# The monitor in the club (Raspberry Pi in kiosk mode) has no login: the secret token in the URL is the
+# credential (only its hash is stored). More specific than the proxy route below, so it wins.
+resource "aws_apigatewayv2_route" "monitor_anzeige" {
+  api_id    = aws_apigatewayv2_api.this.id
+  route_key = "GET /api/monitor/anzeige/{token}"
   target    = "integrations/${aws_apigatewayv2_integration.lambda.id}"
 }
 

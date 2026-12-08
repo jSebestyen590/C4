@@ -35,6 +35,8 @@ export interface Aufrufer {
   verwaltung: boolean;
   /** Has `privatpartys:verwalten`: ids of all polls that belong to a Privatparty; the caller may handle and vote in these. */
   privatpartys?: ReadonlySet<string>;
+  /** Ids of the Terminfindungen of Schulungen the caller manages (`darfSchulung`): may see and handle these polls. */
+  schulungen?: ReadonlySet<string>;
 }
 
 export function personVon(k: UmfrageKontext, sub: string): UmfragePerson {
@@ -65,6 +67,7 @@ export function darfSehen(u: UmfrageDaten, kreis: Map<string, KreisRolle>, a: Au
   return (
     a.verwaltung ||
     a.privatpartys?.has(u.id) === true ||
+    a.schulungen?.has(u.id) === true ||
     u.erstellerSub === a.sub ||
     kreis.has(a.sub) ||
     u.abgaben.some((x) => x.sub === a.sub)
@@ -76,7 +79,10 @@ export const darfAbstimmen = (u: UmfrageDaten, kreis: Map<string, KreisRolle>, a
   kreis.has(a.sub) || a.privatpartys?.has(u.id) === true;
 
 export const darfBearbeiten = (u: UmfrageDaten, a: Aufrufer) =>
-  a.verwaltung || a.privatpartys?.has(u.id) === true || u.erstellerSub === a.sub;
+  a.verwaltung ||
+  a.privatpartys?.has(u.id) === true ||
+  a.schulungen?.has(u.id) === true ||
+  u.erstellerSub === a.sub;
 
 export function alsListeDto(
   u: UmfrageDaten,

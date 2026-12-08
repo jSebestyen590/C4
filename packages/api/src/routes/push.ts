@@ -9,7 +9,7 @@ export const pushRoutes = (ctx: RoutenKontext) => {
 
   return new Hono<AuthEnv>()
     .get('/push/schluessel', auth, profilBearbeiten, async (c) =>
-      c.json({ publicKey: await deps.benachrichtigungen.publicKey() }),
+      c.json({ publicKey: (await deps.benachrichtigungen.publicKey()) ?? null }),
     )
     .post('/push/abos', auth, profilBearbeiten, zValidator('json', pushAboSchema), async (c) => {
       const sub = c.get('user').sub;

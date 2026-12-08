@@ -181,6 +181,14 @@ Siehe [benachrichtigungen.md](./benachrichtigungen.md), Code in `packages/api/sr
 - Dedupe-Schlüssel `umfrage.erinnerung:<id>:<endetAm>:<tage>:<sub>`; wird das Ende verschoben, greifen die Tage neu.
 - Aktions-Buttons in der Nachricht gibt es nicht (iOS und Firefox zeigen sie nicht an). Ein Tipp öffnet die Umfrage.
 
+- **Schulung**: Eine Terminfindung kann den Termin einer Schulung finden ([schulungen.md](./schulungen.md), „Terminfindung“).
+  `POST /umfragen` nimmt dafür optional `schulung: { schulungId, einladenMonate, em }` (nur mit `termin`, nur Kategorie mit Teilnahme, keine
+  Vorlage; Prüfung `schulungTerminPruefen`: `darfSchulung`, Schulung nicht archiviert). Die Verknüpfung liegt in `schulung_umfragen` (weicher
+  Verweis, kein FK auf `umfragen`); `UmfrageListeDto.schulung` trägt `{ id, name }`. Beim Bearbeiten ist `schulung` unveränderlich. Wer für die
+  Schulung zuständig ist (`darfSchulung`), darf die Umfrage sehen, bearbeiten, beenden und daraus das Event anlegen (es wird ein
+  Schulungstermin), ohne `umfragen:verwalten`; Löschen bleibt dort. Das Formular `/umfragen/neu?schulung=<id>` belegt „Müssen abstimmen“ mit
+  dem Einladungsvorschlag vor.
+
 ## Datenmodell
 
 Migrationen `0077`–`0091` (Tabellen `0077`–`0082`, Indizes `0083`–`0085` und `0091`, Rechte der Vorstandsposten: `0086`, Terminfindung: `0087`–`0088`, Dauer der Kategorien und Tage der Vorlagen: `0089`–`0090`), Store in `packages/api/src/umfragen.ts`, DTOs in `packages/api/src/umfrageAnsicht.ts`, Regeln
@@ -200,6 +208,7 @@ in `packages/shared/src/umfragen.ts`.
 ## Rechte
 
 - `umfragen:lesen` (alle Status): Umfragen sehen, erstellen und abstimmen.
+- Zuständige für eine Schulung (`darfSchulung`) bearbeiten und beenden die Terminfindung ihrer Schulung und legen das Event an.
 - `umfragen:verwalten` (Admins und Vorstandsposten per Migration `0086`, über Posten vergebbar): alle Umfragen bearbeiten, beenden und löschen, alle sehen.
 
 ## API

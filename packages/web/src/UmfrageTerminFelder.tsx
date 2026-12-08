@@ -206,7 +206,13 @@ export const bedarfText = (b: { minimum: number; wunsch: number; dienstformen: s
 export function TerminQuelleFelder({
   werte,
   onChange,
-}: Readonly<{ werte: TerminWerte; onChange: (t: TerminWerte) => void }>) {
+  nurTeilnahme = false,
+}: Readonly<{
+  werte: TerminWerte;
+  onChange: (t: TerminWerte) => void;
+  /** Only Kategorien with Teilnahme (poll for a Schulung). */
+  nurTeilnahme?: boolean;
+}>) {
   const kategorien = useEventKategorien();
   const dienstformen = useDienstformen();
   const vorlagen = useVorlagen();
@@ -271,10 +277,12 @@ export function TerminQuelleFelder({
           placeholder="Kategorie wählen"
           required
           allowDeselect={false}
-          data={kategorien.aktive.map((k) => ({
-            value: k.id,
-            label: `${k.name} (${EVENT_ART_LABELS[k.art]}${k.dauer === 'eintaegig' ? '' : `, ${EVENT_DAUER_LABELS[k.dauer].titel.toLowerCase()}`})`,
-          }))}
+          data={kategorien.aktive
+            .filter((k) => !nurTeilnahme || k.art === 'teilnahme')
+            .map((k) => ({
+              value: k.id,
+              label: `${k.name} (${EVENT_ART_LABELS[k.art]}${k.dauer === 'eintaegig' ? '' : `, ${EVENT_DAUER_LABELS[k.dauer].titel.toLowerCase()}`})`,
+            }))}
           value={werte.kategorieId}
           onChange={(v) => set('kategorieId', v)}
         />

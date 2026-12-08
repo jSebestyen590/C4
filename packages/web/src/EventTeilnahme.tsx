@@ -51,7 +51,14 @@ function PersonenListe({
 }
 
 /** Participation of an event: the own state with its button and the list of everybody concerned. */
-export function EventTeilnahme({ event: e }: Readonly<{ event: EventDto }>) {
+export function EventTeilnahme({
+  event: e,
+  gesperrt = false,
+}: Readonly<{
+  event: EventDto;
+  /** The answer can no longer be changed (e.g. the Schulung is closed). */
+  gesperrt?: boolean;
+}>) {
   const api = useApi();
   const qc = useQueryClient();
   const [laeuft, setLaeuft] = useState(false);
@@ -88,7 +95,12 @@ export function EventTeilnahme({ event: e }: Readonly<{ event: EventDto }>) {
         <Text size="sm" c="dimmed">
           {kreisText(e.teilnahmeStatus)} Das ist kein Dienst und zählt nicht im Dienstschwein.
         </Text>
-        {!e.abgesagt && (
+        {!e.abgesagt && gesperrt && (
+          <Text size="sm" c="dimmed">
+            Die Schulung ist abgeschlossen, die Teilnahme kann nicht mehr geändert werden.
+          </Text>
+        )}
+        {!e.abgesagt && !gesperrt && (
           <Stack gap="xs">
             <Text
               fw={700}

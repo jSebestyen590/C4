@@ -1,7 +1,8 @@
-import { Alert, Badge, Group, Loader, Stack, Text } from '@mantine/core';
+import { Alert, Badge, Button, Group, Loader, Stack, Text, Title } from '@mantine/core';
+import { useDisclosure } from '@mantine/hooks';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
-import { datumAnzeigen } from '@c4/shared';
+import { datumAnzeigen, type Mitglied } from '@c4/shared';
 import { unwrap, useApi } from '../api';
 import { useAuth } from '../auth';
 import { useVcardToken } from '../vcard';
@@ -14,8 +15,56 @@ import { RollenFeld } from '../RollenAnzeige';
 import { StatusFeld, StatusTitel } from '../StatusAnzeige';
 import { StatusHistorie } from '../StatusHistorie';
 import { ProfilFormular } from './ProfilPage';
-import { mitgliederKeys } from '../queryKeys';
+import { mitgliederKeys, ueberlassungKeys } from '../queryKeys';
+import { RechteUeberlassungDialog } from '../RechteUeberlassungDialog';
+import { RechteUeberlassungListe } from '../RechteUeberlassungListe';
 import { ZurueckLink } from '../ZurueckLink';
+
+/** Rights handed to this member; `rechte:vergeben` can grant more directly. */
+function UeberlassungAbschnitt({
+  mitglied,
+  eigen,
+}: Readonly<{ mitglied: Mitglied; eigen: boolean }>) {
+  const api = useApi();
+  const { can } = useAuth();
+  const [offen, { open, close }] = useDisclosure(false);
+  const liste = useQuery({
+    queryKey: ueberlassungKeys.mitglied(mitglied.sub),
+    queryFn: async () =>
+      unwrap(await api['rechte-ueberlassungen'].$get({ query: { mitglied: mitglied.sub } })),
+  });
+  const darfVergeben = can('rechte:vergeben') && !eigen;
+  const eintraege = liste.data ?? [];
+  if (eintraege.length === 0 && !darfVergeben) return null;
+
+  return (
+    <Stack gap="xs">
+      <Group justify="space-between">
+        <Title order={4}>Überlassene Rechte</Title>
+        {darfVergeben && <Button onClick={open}>Rechte vergeben</Button>}
+      </Group>
+      {liste.isError && <Alert color="red">Die Überlassungen konnten nicht geladen werden.</Alert>}
+      {liste.isSuccess && eintraege.length === 0 && (
+        <Text c="dimmed">Diesem Mitglied sind keine Rechte überlassen.</Text>
+      )}
+      <RechteUeberlassungListe eintraege={eintraege} empfaengerZeigen={false} />
+      {offen && (
+        <RechteUeberlassungDialog
+          empfaenger={{
+            sub: mitglied.sub,
+            username: mitglied.username ?? null,
+            vorname: mitglied.vorname,
+            nachname: mitglied.nachname,
+            status: mitglied.status,
+            anrede: mitglied.anrede,
+          }}
+          opened
+          onClose={close}
+        />
+      )}
+    </Stack>
+  );
+}
 
 /** Detail page of one member; the owner edits their own profile here. */
 export function MitgliedPage() {
@@ -82,6 +131,15 @@ export function MitgliedPage() {
                   Noch nicht aktiviert
                 </Badge>
               )}
+              {m.pushGeraete !== undefined && !m.deaktiviert && (
+                <Badge color={m.pushGeraete === 0 ? 'orange' : 'gray'} variant="light" mt={4}>
+                  {m.pushGeraete === 0
+                    ? 'Keine Benachrichtigungen'
+                    : m.pushGeraete === 1
+                      ? 'Benachrichtigungen auf 1 Gerät'
+                      : `Benachrichtigungen auf ${m.pushGeraete} Geräten`}
+                </Badge>
+              )}
             </div>
           </Group>
           <StatusFeld sub={m.sub} status={m.status} anrede={m.anrede} deaktiviert={m.deaktiviert} />
@@ -97,6 +155,7 @@ export function MitgliedPage() {
               <PostenLinks posten={m.posten} />
             </div>
           )}
+          <UeberlassungAbschnitt mitglied={m} eigen={m.sub === me.data.sub} />
           <StatusHistorie
             sub={m.sub}
             username={m.username}

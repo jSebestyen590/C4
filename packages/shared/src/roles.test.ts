@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { hasPermission, permissionsFor, POSTEN_RECHTE, STATUS_PERMISSIONS } from './roles';
+import {
+  hasPermission,
+  permissionsFor,
+  PERMISSION_LABELS,
+  POSTEN_RECHTE,
+  STATUS_PERMISSIONS,
+} from './roles';
 import { MITGLIED_STATI } from './status';
 
 describe('permissions', () => {
@@ -65,8 +71,10 @@ describe('permissions', () => {
       expect(hasPermission(['admin'], status, 'schluessel:verwalten')).toBe(true);
     }
   });
-  it('extern has the same permissions as anwaerter, from its own list', () => {
-    expect(STATUS_PERMISSIONS.extern).toEqual(STATUS_PERMISSIONS.anwaerter);
+  it('extern has the same permissions as anwaerter (except writing Anleitungen), from its own list', () => {
+    expect(STATUS_PERMISSIONS.extern).toEqual(
+      STATUS_PERMISSIONS.anwaerter.filter((p) => p !== 'anleitungen:schreiben'),
+    );
     expect(STATUS_PERMISSIONS.extern).not.toBe(STATUS_PERMISSIONS.anwaerter);
     expect(hasPermission([], 'extern', 'kalender:lesen')).toBe(true);
     expect(hasPermission([], 'extern', 'events:verwalten')).toBe(false);
@@ -87,6 +95,15 @@ describe('permissions', () => {
       expect(hasPermission(['admin'], status, 'umfragen:verwalten')).toBe(true);
     }
   });
+  it('only extra permissions manage Themen, and a Posten may carry the right', () => {
+    for (const status of MITGLIED_STATI) {
+      expect(hasPermission([], status, 'themen:verwalten')).toBe(false);
+      expect(hasPermission([], status, 'themen:verwalten', ['themen:verwalten'])).toBe(true);
+      expect(hasPermission(['admin'], status, 'themen:verwalten')).toBe(true);
+    }
+    expect(POSTEN_RECHTE).toContain('themen:verwalten');
+    expect(PERMISSION_LABELS['themen:verwalten']).toBe('Themen verwalten');
+  });
   it('every status may see Bilder and create folders', () => {
     for (const status of MITGLIED_STATI) {
       expect(hasPermission([], status, 'bilder:lesen')).toBe(true);
@@ -102,6 +119,12 @@ describe('permissions', () => {
       expect(hasPermission(['admin'], status, 'protokolle:schreiben')).toBe(true);
     }
   });
+  it('every status reads Anleitungen, all but extern write them', () => {
+    for (const status of MITGLIED_STATI) {
+      expect(hasPermission([], status, 'anleitungen:lesen')).toBe(true);
+      expect(hasPermission([], status, 'anleitungen:schreiben')).toBe(status !== 'extern');
+    }
+  });
   it('only extra permissions manage Privatpartys', () => {
     for (const status of MITGLIED_STATI) {
       expect(hasPermission([], status, 'privatpartys:verwalten')).toBe(false);
@@ -109,6 +132,20 @@ describe('permissions', () => {
         true,
       );
       expect(hasPermission(['admin'], status, 'privatpartys:verwalten')).toBe(true);
+    }
+  });
+  it('only extra permissions and admins manage Feedback', () => {
+    for (const status of MITGLIED_STATI) {
+      expect(hasPermission([], status, 'feedback:verwalten')).toBe(false);
+      expect(hasPermission([], status, 'feedback:verwalten', ['feedback:verwalten'])).toBe(true);
+      expect(hasPermission(['admin'], status, 'feedback:verwalten')).toBe(true);
+    }
+  });
+  it('only extra permissions and admins manage the Monitor', () => {
+    for (const status of MITGLIED_STATI) {
+      expect(hasPermission([], status, 'monitor:verwalten')).toBe(false);
+      expect(hasPermission([], status, 'monitor:verwalten', ['monitor:verwalten'])).toBe(true);
+      expect(hasPermission(['admin'], status, 'monitor:verwalten')).toBe(true);
     }
   });
   it('every status may read the own Buch, count the Kasse and submit Belege', () => {

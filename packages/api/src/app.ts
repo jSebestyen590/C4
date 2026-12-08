@@ -5,14 +5,24 @@ import { HTTPException } from 'hono/http-exception';
 import { type UserAdmin } from './admin';
 import { type EmailAenderung } from './emailaenderung';
 import { type PostenStore } from './posten';
+import { type RechteUeberlassungenStore } from './rechteUeberlassungen';
+import { rechteUeberlassungenRoutes } from './routes/rechteUeberlassungen';
 import { type KalenderStore } from './kalender';
 import { type Benachrichtigungen } from './benachrichtigungen';
 import { type PartyMail } from './partymailTypen';
 import { type PrivatpartysStore } from './privatpartys';
+import { type AbschlussErgebnis, type SchulungenStore } from './schulungen';
 import { type FreigabenStore, type OneDrive, type OrdnerCacheStore } from './onedrive';
 import { type WarenStore } from './waren';
 import { type InventarStore } from './inventar';
+import { type ThemenStore } from './themen';
 import { type TodosStore } from './todos';
+import { type AnleitungenStore } from './anleitungen';
+import { type Anleitungsbilder } from './anleitungsbilder';
+import { type FeedbackStore } from './feedback';
+import { type MonitorStore } from './monitor';
+import { type Monitorbilder } from './monitorBilder';
+import { type Feedbackbilder } from './feedbackBilder';
 import { type SchluesselStore } from './schluessel';
 import { type SchluesselAnfragenStore } from './schluesselAnfragen';
 import { type TrichterStore } from './trichter';
@@ -34,7 +44,12 @@ import { adminRoutes } from './routes/admin';
 import { postenRoutes } from './routes/posten';
 import { schluesselRoutes } from './routes/schluessel';
 import { privatpartysRoutes } from './routes/privatpartys';
+import { schulungenRoutes } from './routes/schulungen';
+import { themenRoutes } from './routes/themen';
 import { todosRoutes } from './routes/todos';
+import { anleitungenRoutes } from './routes/anleitungen';
+import { feedbackRoutes } from './routes/feedback';
+import { monitorRoutes } from './routes/monitor';
 import { protokolleRoutes } from './routes/protokolle';
 import { trichterRoutes } from './routes/trichter';
 import { finanzenRoutes } from './routes/finanzen';
@@ -58,12 +73,21 @@ export interface AppDeps {
   emailAenderung: EmailAenderung;
   mitglieder: MitgliederStore;
   posten: PostenStore;
+  /** Rights passed on between members; part of the effective permissions. */
+  rechteUeberlassungen: RechteUeberlassungenStore;
   waren: WarenStore;
   inventar: InventarStore;
   kalender: KalenderStore;
   schluessel: SchluesselStore;
   schluesselAnfragen: SchluesselAnfragenStore;
+  themen: ThemenStore;
   todos: TodosStore;
+  anleitungen: AnleitungenStore;
+  anleitungsbilder: Anleitungsbilder;
+  feedback: FeedbackStore;
+  feedbackbilder: Feedbackbilder;
+  monitor: MonitorStore;
+  monitorbilder: Monitorbilder;
   umfragen: UmfragenStore;
   trichter: TrichterStore;
   lagerAbgleich: LagerAbgleichStore;
@@ -71,6 +95,12 @@ export interface AppDeps {
   buch: BuchStore;
   protokolle: ProtokollStore;
   privatpartys: PrivatpartysStore;
+  schulungen: SchulungenStore;
+  /**
+   * Called (best effort) after an Abschluss or Nachtrag of a Schulung-Termin, e.g. to push the
+   * participants the request to confirm. Left out = nothing happens.
+   */
+  schulungNachAbschluss?: (ergebnis: AbschlussErgebnis) => Promise<void>;
   /** The Party-Mail mailbox (IMAP/SMTP); `eingerichtet()` is false without the secret. */
   partymail: PartyMail;
   benachrichtigungen: Benachrichtigungen;
@@ -94,10 +124,17 @@ export interface AppDeps {
   sumupAbrufen: (jetzt: Date) => Promise<SumupAbrufErgebnis>;
   /** Resolves when the database answers `select 1`. */
   pingDb: () => Promise<void>;
+  /** TTL of the auth cache in ms (default 30 s; 0 = off). */
+  authCacheTtlMs?: number;
 }
 
-/** Routes without a token: health, calendar feed and vCard (the token is part of the path). */
-export const OEFFENTLICH = ['/api/health', '/api/kalender/feed/', '/api/vcard/'];
+/** Routes without a login: health, calendar feed, vCard and the monitor display (the token is part of the path). */
+export const OEFFENTLICH = [
+  '/api/health',
+  '/api/kalender/feed/',
+  '/api/vcard/',
+  '/api/monitor/anzeige/',
+];
 
 export function createApp(deps: AppDeps) {
   const ctx = baueKontext(deps);
@@ -113,14 +150,29 @@ export function createApp(deps: AppDeps) {
         }
         return ctx.auth(c, next);
       })
+      // Rights, Posten, status and deactivation only change through writing requests: drop the cached
+      // profiles and rights afterwards (also when the request failed half-way).
+      .use('*', async (c, next) => {
+        try {
+          await next();
+        } finally {
+          if (!['GET', 'HEAD', 'OPTIONS'].includes(c.req.method)) ctx.authCacheLeeren();
+        }
+      })
       .route('/', healthRoutes())
       .route('/', meRoutes(ctx))
       .route('/', mitgliederRoutes(ctx))
       .route('/', adminRoutes(ctx))
       .route('/', postenRoutes(ctx))
+      .route('/', rechteUeberlassungenRoutes(ctx))
       .route('/', schluesselRoutes(ctx))
       .route('/', privatpartysRoutes(ctx))
+      .route('/', schulungenRoutes(ctx))
       .route('/', todosRoutes(ctx))
+      .route('/', anleitungenRoutes(ctx))
+      .route('/', themenRoutes(ctx))
+      .route('/', feedbackRoutes(ctx))
+      .route('/', monitorRoutes(ctx))
       .route('/', protokolleRoutes(ctx))
       .route('/', trichterRoutes(ctx))
       .route('/', finanzenRoutes(ctx))

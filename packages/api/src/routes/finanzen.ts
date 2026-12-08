@@ -773,7 +773,7 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
         const [steller, konten, waren, artikelVorschlaege, steuersatzZeitraeume] =
           await Promise.all([
             deps.finanzen.rechnungssteller(false),
-            deps.finanzen.konten(false),
+            deps.finanzen.kontenOhneSalden(false),
             deps.finanzen.belegWaren(),
             deps.finanzen.artikelVorschlaege(),
             deps.finanzen.steuersatzZeitraeume(),
@@ -799,7 +799,9 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
           await deps.finanzen.einreichung(c.req.param('id'), c.get('user').sub),
           'Einreichung nicht gefunden',
         );
-        const konten = new Map((await deps.finanzen.konten(true)).map((k) => [k.id, k.name]));
+        const konten = new Map(
+          (await deps.finanzen.kontenOhneSalden(true)).map((k) => [k.id, k.name]),
+        );
         const waren = new Map((await deps.finanzen.belegWaren()).map((w) => [w.id, w]));
         const dto: EinreichungDetailDto = {
           ...einreichungDto(e),

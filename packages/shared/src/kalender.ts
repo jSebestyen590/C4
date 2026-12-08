@@ -3,6 +3,7 @@ import type { Anrede } from './anrede';
 import { beschreibung, eindeutig, idSchema, name, zeitpunktSchema } from './bausteine';
 import { datumAnzeigen } from './datum';
 import { datumSchema } from './schemas';
+import type { EventSchulungDto } from './schulungen';
 import { MITGLIED_STATI, type MitgliedStatus } from './status';
 
 // ---------------------------------------------------------------------------------------------
@@ -499,6 +500,15 @@ export const eventEingabeSchema = z
     ersetzeSerie: z.boolean().optional(),
     /** Creates the OneDrive photo folder of the event when it has none yet (see bilder.ts). */
     bilderOrdner: z.boolean().optional(),
+    /** Makes the new event a Termin of this Schulung (create only; see schulungen.ts). */
+    schulungId: z.uuid('Ungültige Schulung.').optional(),
+    /** With `schulungId`: members whose validity ends within this many months were invited (kept on the Termin). */
+    schulungEinladenMonate: z
+      .number()
+      .int('Bitte gib eine ganze Zahl an.')
+      .min(0, 'Die Monate dürfen nicht negativ sein.')
+      .max(120, 'Höchstens 120 Monate.')
+      .optional(),
   })
   .refine(eventDauerOk, eventDauerFehlerMeldung);
 export type EventEingabe = z.infer<typeof eventEingabeSchema>;
@@ -740,6 +750,8 @@ export interface EventDto {
   bilderOrdnerId: string | null;
   /** The Privatparty the event was made for; only filled in the detail for holders of `privatpartys:verwalten`. */
   privatpartyId?: string | null;
+  /** The Schulung the event is a Termin of; only in the detail. */
+  schulung?: EventSchulungDto;
 }
 
 /** Title to display: the entered title, else the Kategorie's name, else "Event". */

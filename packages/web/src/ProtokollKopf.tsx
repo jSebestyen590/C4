@@ -1,4 +1,5 @@
-import { ListenMultiSelect, ListenSelect } from './ListenSelect';
+import { ListenMultiSelect } from './ListenSelect';
+import { MitgliedSelect } from './MitgliedSelect';
 import { ZeitFeld } from './ZeitFeld';
 import {
   Box,
@@ -39,7 +40,6 @@ import {
   effektiveTeilnahme,
   type AnwesenheitPerson,
   mitgliedernText,
-  personenOptionen,
   quorumBeiEroeffnung,
   wertVon,
 } from './protokoll/anwesenheit';
@@ -309,38 +309,25 @@ export function ProtokollKopf({
     );
   }
 
-  const personOptionen = personenOptionen(
-    [...dto.teilnahme, ...dto.ems].filter(
-      (p, i, alle) => alle.findIndex((q) => q.sub === p.sub) === i,
-    ),
+  const personen = [...dto.teilnahme, ...dto.ems].filter(
+    (p, i, alle) => alle.findIndex((q) => q.sub === p.sub) === i,
   );
-  const personStatus = new Map([...dto.teilnahme, ...dto.ems].map((p) => [p.sub, p.status]));
   const personAuswahl = (
     aria: string,
     label: string,
     wert: string | null,
     setzen: (sub: string | null) => void,
   ) => (
-    <ListenSelect
+    <MitgliedSelect
       allowDeselect={false}
-      size="md"
       label={label}
       aria-label={aria}
       placeholder="Mitglied auswählen"
-      searchable
       clearable
       nothingFoundMessage="Niemand gefunden"
-      data={personOptionen}
+      mitglieder={personen}
       value={wert}
       onChange={setzen}
-      renderOption={({ option }) => {
-        const status = personStatus.get(option.value);
-        return status ? (
-          <StatusName status={status}>{option.label}</StatusName>
-        ) : (
-          <span>{option.label}</span>
-        );
-      }}
     />
   );
   const effektiv = effektiveTeilnahme(dto, kopf, zeiten);

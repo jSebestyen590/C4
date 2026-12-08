@@ -25,7 +25,7 @@ der eigenen Auslagen auf „Meine Belege“ (mobile first).
 - **Älteste offene Auslage:** je Mitglied das kleinste Belegdatum unter den offenen Belegen und die Tage
   bis heute (Berlin).
 - **Mitglieder-Sicht jetzt** (nicht „später“): auf `/belege` („Meine Belege“), Filter `fin_belege.mitglied_id
-  = sub` (also auch Auslagen, die die Finanzer:in für das Mitglied erfasst hat), nicht `eingereicht_von`.
+= sub` (also auch Auslagen, die die Finanzer:in für das Mitglied erfasst hat), nicht `eingereicht_von`.
 - Daten wie in Scheibe 9: Store liefert Rohzeilen, `@c4/shared` rechnet (reine Funktionen, getestet).
   Drill-down ohne eigenen Endpunkt: Die API liefert die Belege des Zeitraums mit.
 
@@ -123,8 +123,9 @@ und „Meine Belege“ (375 px). Prüfabläufe hier eintragen.
 ## Prüfabläufe
 
 Prüfablauf: Finanzen > Auswertungen > Auslagen
-Spec: nein
+Spec: nein (nur Anzeige)
 Rolle: Testuser2 (Admin)
+
 1. Öffne `/finanzen/auswertungen/auslagen`. Erwartet: Tab „Auslagen" aktiv und vor „Einkauf", ZeitraumLeiste mit Sortierung Summe/Verzögerung und Knöpfen „Rangliste als CSV" und „Belege als CSV", Hilfetext sichtbar.
 2. Prüfe die sechs Kacheln. Erwartet: Ausgelegt = Erstattet + Offen, Zahlweg-Aufschlüsselung bar/Bank unter „Erstattet", „Älteste offene Auslage" mit Datum.
 3. Fahre mit der Maus über einen Balken. Erwartet: gestapelt erstattet/offen je Intervall, Tooltip mit Erstattet, Offen, Summe, „n Belege, Ø n Tage bis zur Erstattung".
@@ -137,6 +138,7 @@ Rolle: Testuser2 (Admin)
 Prüfablauf: Meine Belege – Karte Meine Auslagen
 Spec: nein (read-only, Layout vom Smoke-Test abgedeckt)
 Rolle: Testuser2 mit Auslagen, Handy 375×812
+
 1. Öffne `/belege`. Erwartet: unter „Beleg einreichen" die Karte „Meine Auslagen" mit 4 Kacheln.
 2. Prüfe die Kacheln. Erwartet: „Offen" (Betrag plus „n Belege, älteste seit n Tagen"), „Ausgelegt <Jahr>", „Erstattet <Jahr>", „Ø bis zur Erstattung" (n Tage). Bei negativer offener Summe „Du schuldest …".
 3. Prüfe das Layout. Erwartet: 2 Spalten bei 375 px, 4 ab 768 px, kein horizontales Scrollen, Touch-Ziele ≥ 42 px.

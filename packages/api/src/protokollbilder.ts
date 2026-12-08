@@ -28,10 +28,22 @@ export interface Protokollbilder {
 }
 
 export function createProtokollbilder(bucket: string, region: string): Protokollbilder {
+  return createPrefixBilder(bucket, region, protokollBildPrefix);
+}
+
+/**
+ * Image store under `prefix(id)` in the shared bucket; used for the protocols and, with another
+ * prefix, for the Anleitungen (`anleitungsbilder.ts`). Besides the protocol interface it can delete single keys.
+ */
+export function createPrefixBilder(
+  bucket: string,
+  region: string,
+  prefix: (id: string) => string,
+): Protokollbilder & { schluesselLoeschen(schluessel: readonly string[]): Promise<void> } {
   const s3 = new S3Client({ region });
   return {
     async uploadVorbereiten(protokollId, groesse) {
-      const schluessel = `${protokollBildPrefix(protokollId)}${randomUUID()}.jpg`;
+      const schluessel = `${prefix(protokollId)}${randomUUID()}.jpg`;
       const uploadUrl = await getSignedUrl(
         s3,
         new PutObjectCommand({
@@ -49,7 +61,7 @@ export function createProtokollbilder(bucket: string, region: string): Protokoll
         expiresIn: ANZEIGE_GUELTIG_S,
       }),
     async kopieren(vonId, nachId, schluessel) {
-      const von = protokollBildPrefix(vonId);
+      const von = prefix(vonId);
       await Promise.all(
         schluessel.map((k) => {
           if (!k.startsWith(von)) throw new Error('Bild gehört nicht zum Quell-Protokoll');
@@ -57,11 +69,24 @@ export function createProtokollbilder(bucket: string, region: string): Protokoll
             new CopyObjectCommand({
               Bucket: bucket,
               CopySource: `${bucket}/${k}`,
-              Key: `${protokollBildPrefix(nachId)}${k.slice(von.length)}`,
+              Key: `${prefix(nachId)}${k.slice(von.length)}`,
             }),
           );
         }),
       );
+    },
+    async schluesselLoeschen(schluessel) {
+      for (let i = 0; i < schluessel.length; i += 1000) {
+        await s3.send(
+          new DeleteObjectsCommand({
+            Bucket: bucket,
+            Delete: {
+              Objects: schluessel.slice(i, i + 1000).map((Key) => ({ Key })),
+              Quiet: true,
+            },
+          }),
+        );
+      }
     },
     async loeschen(protokollId) {
       let token: string | undefined;
@@ -69,7 +94,7 @@ export function createProtokollbilder(bucket: string, region: string): Protokoll
         const liste = await s3.send(
           new ListObjectsV2Command({
             Bucket: bucket,
-            Prefix: protokollBildPrefix(protokollId),
+            Prefix: prefix(protokollId),
             ContinuationToken: token,
           }),
         );

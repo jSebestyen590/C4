@@ -18,7 +18,12 @@ const ev = (id: string, beginn: string, ende: string, abgesagt = false): SumupEv
   ende,
   abgesagt,
 });
-const tx = (id: string, zeitpunkt: string, betragCent: number, trinkgeldCent = 0): SumupTransaktion => ({
+const tx = (
+  id: string,
+  zeitpunkt: string,
+  betragCent: number,
+  trinkgeldCent = 0,
+): SumupTransaktion => ({
   id,
   transactionCode: `T${id}`,
   zeitpunkt,
@@ -163,7 +168,10 @@ describe('sumupAuszahlungen', () => {
 });
 
 describe('Schnittstelle zur Bank', () => {
-  const auszahlungen = sumupAuszahlungen([az('1', '2026-03-13', 4000, 60), az('2', '2026-03-20', 8500)]);
+  const auszahlungen = sumupAuszahlungen([
+    az('1', '2026-03-13', 4000, 60),
+    az('2', '2026-03-20', 8500),
+  ]);
   const umsatz = (betragCent: number, buchungsdatum: string, gegenName = 'Foo', zweck = '') => ({
     betragCent,
     buchungsdatum,
@@ -181,8 +189,14 @@ describe('Schnittstelle zur Bank', () => {
   });
   it('bewertet "SumUp" und ein näheres Datum höher', () => {
     const a = sumupAuszahlungFuerUmsatz(umsatz(4000, '2026-03-15'), auszahlungen)!;
-    const b = sumupAuszahlungFuerUmsatz(umsatz(4000, '2026-03-15', 'SUMUP PAYMENTS'), auszahlungen)!;
-    const c = sumupAuszahlungFuerUmsatz(umsatz(4000, '2026-03-14', 'x', 'sumup payout'), auszahlungen)!;
+    const b = sumupAuszahlungFuerUmsatz(
+      umsatz(4000, '2026-03-15', 'SUMUP PAYMENTS'),
+      auszahlungen,
+    )!;
+    const c = sumupAuszahlungFuerUmsatz(
+      umsatz(4000, '2026-03-14', 'x', 'sumup payout'),
+      auszahlungen,
+    )!;
     expect(b.punkte).toBeGreaterThan(a.punkte);
     expect(c.punkte).toBeGreaterThan(b.punkte);
   });
@@ -207,8 +221,8 @@ describe('Schnittstelle zur Bank', () => {
     ]);
   });
   it('wirft bei abweichendem Betrag einen deutschen Fehler', () => {
-    expect(() => planeSumupAuszahlung(umsatz(3999, '2026-03-15'), auszahlungen[0]!, 'bank')).toThrow(
-      'passt nicht',
-    );
+    expect(() =>
+      planeSumupAuszahlung(umsatz(3999, '2026-03-15'), auszahlungen[0]!, 'bank'),
+    ).toThrow('passt nicht');
   });
 });

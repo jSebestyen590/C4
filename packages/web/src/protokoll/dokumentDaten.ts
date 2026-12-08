@@ -41,6 +41,8 @@ import { wiederholungText, type WiederholungArt } from './wiederholungText';
 // sentence, quorum texts. Rendering lives in ProtokollDokumentAnsicht.tsx.
 
 export interface DokumentEingabe {
+  /** Id of the protocol (the Themen drawer leaves its own notes out of "Frühere Notizen"). */
+  protokollId?: string;
   inhalt: ProtokollDokument;
   kopf: ProtokollKopf;
   teilnahme: ProtokollDto['teilnahme'];

@@ -1,0 +1,1 @@
+DROP INDEX IF EXISTS monitor_typen_name_idx

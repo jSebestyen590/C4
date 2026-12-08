@@ -2,6 +2,7 @@ import type { Benachrichtigungen } from './benachrichtigungen';
 import { bestEffort } from './benachrichtigungen';
 import type { UserAdmin } from './admin';
 import type { PostenStore } from './posten';
+import type { RechteUeberlassungenStore } from './rechteUeberlassungen';
 import { threadIds } from './partymailParsen';
 import { mitgliederMitRecht } from './privatpartyBenachrichtigungen';
 import type { PrivatpartysStore } from './privatpartys';
@@ -19,6 +20,7 @@ export interface MailJobDeps {
   privatpartys: PrivatpartysStore;
   benachrichtigungen: Pick<Benachrichtigungen, 'senden'>;
   posten: Pick<PostenStore, 'inhaberMitRecht'>;
+  rechteUeberlassungen?: Pick<RechteUeberlassungenStore, 'empfaengerMitRecht'>;
   userAdmin: Pick<UserAdmin, 'rollen'>;
 }
 

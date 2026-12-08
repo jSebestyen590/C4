@@ -15,12 +15,12 @@ import type { BilderZugriff } from './bilderDaten';
 import { AbschnittKnoten, ProtokollAbsicherung, ProtokollDokumentKnoten } from './schema';
 import { bausteinEintraege, slashEintraege } from './slashLogik';
 
-vi.mock('./bildLogik', async (orig) => ({
-  ...(await orig<typeof import('./bildLogik')>()),
+vi.mock('../bildLogik', async (orig) => ({
+  ...(await orig<typeof import('../bildLogik')>()),
   bildSkalieren: vi.fn(async () => new Blob(['jpeg'], { type: 'image/jpeg' })),
   bildPut: vi.fn(),
 }));
-const logik = await import('./bildLogik');
+const logik = await import('../bildLogik');
 
 const SCHLUESSEL = 'protokollbilder/p1/00000000-0000-4000-8000-000000000001.jpg';
 const bild = (): ProtokollKnoten => ({

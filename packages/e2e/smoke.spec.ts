@@ -61,7 +61,10 @@ for (const route of routen) {
     expect.soft(konsole, meldung(konsole, 'console')).toEqual([]);
 
     if (phone) {
-      const touch = await touchVerstoesse(page, touchAusnahmeSelektoren.map((a) => a.selektor));
+      const touch = await touchVerstoesse(
+        page,
+        touchAusnahmeSelektoren.map((a) => a.selektor),
+      );
       const hart = ohneAusnahmen(route.pfad, 'touch', touch.hart);
       const weich = ohneAusnahmen(route.pfad, 'touch', touch.weich);
       const schrift = ohneAusnahmen(route.pfad, 'schrift', await schriftVerstoesse(page));

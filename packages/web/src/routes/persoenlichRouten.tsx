@@ -1,7 +1,6 @@
-import { Route } from 'react-router-dom';
+import { Navigate, Route } from 'react-router-dom';
 import { BenachrichtigungenPage } from '../pages/BenachrichtigungenPage';
 import { BenachrichtigungsVerlaufPage } from '../pages/BenachrichtigungsVerlaufPage';
-import { HomePage } from '../pages/HomePage';
 import { ProfilPage } from '../pages/ProfilPage';
 import { TodosPage } from '../pages/TodosPage';
 import { Protected, RequireUsername } from './Geschuetzt';
@@ -9,16 +8,8 @@ import { Protected, RequireUsername } from './Geschuetzt';
 export function persoenlichRouten() {
   return (
     <>
-      <Route
-        path="/"
-        element={
-          <Protected>
-            <RequireUsername>
-              <HomePage />
-            </RequireUsername>
-          </Protected>
-        }
-      />
+      {/* No start page: the app opens on the events. */}
+      <Route path="/" element={<Navigate to="/kalender" replace />} />
       <Route
         path="/profil"
         element={

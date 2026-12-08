@@ -1,0 +1,1 @@
+CREATE INDEX ASYNC IF NOT EXISTS feedback_eintraege_feedback_idx ON feedback_eintraege (feedback_id)

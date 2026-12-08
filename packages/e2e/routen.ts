@@ -15,6 +15,11 @@ export interface Route {
 
 const pfade: string[] = [
   '/',
+  '/anleitungen',
+  '/anleitungen/:id',
+  '/anleitungen/:id/bearbeiten',
+  '/anleitungen/:id/lesen',
+  '/anleitungen/neu',
   '/belege',
   '/belege/:id',
   '/belege/einreichen',
@@ -23,6 +28,10 @@ const pfade: string[] = [
   '/bilder',
   '/bilder/einrichtung',
   '/buch',
+  '/feedback',
+  '/feedback/:id',
+  '/feedback/:id/bearbeiten',
+  '/feedback/neu',
   '/finanzen',
   '/finanzen/artikel',
   '/finanzen/auslagen',
@@ -93,6 +102,11 @@ const pfade: string[] = [
   '/lager/stammdaten',
   '/mitglieder',
   '/mitglieder/:kennung',
+  '/monitor',
+  '/monitor/plaene/:id',
+  '/monitor/plaene/neu',
+  '/monitor/ressourcen/:id',
+  '/monitor/ressourcen/neu',
   '/posten',
   '/posten/:id',
   '/privatpartys',
@@ -108,6 +122,15 @@ const pfade: string[] = [
   '/schluessel',
   '/schluessel/:id',
   '/schluessel/anfragen/:id',
+  '/schulungen',
+  '/schulungen/:id',
+  '/schulungen/:id/bearbeiten',
+  '/schulungen/kette',
+  '/schulungen/neu',
+  '/themen',
+  '/themen/:id',
+  '/themen/:id/bearbeiten',
+  '/themen/neu',
   '/todos',
   '/trichter',
   '/trichter/neu',
@@ -122,8 +145,10 @@ const pfade: string[] = [
 
 // Geprüft: Weder die `…/neu`- noch die `…/entwurf/…`-Seiten legen beim Öffnen Daten an. Die Beleg- und
 // Rechnungsentwürfe speichern erst nach einer Eingabe (`hatInhalt`) bzw. beim Verlassen mit ungespeichertem
-// Stand. Kein Eintrag braucht daher `ueberspringen`; neue Fälle hier mit Begründung eintragen.
-const ueberspringen: Record<string, string> = {};
+// Stand. Neue Fälle hier mit Begründung eintragen.
+const ueberspringen: Record<string, string> = {
+  '/': 'Leitet nur auf /kalender weiter, die Seite selbst wird geprüft.',
+};
 
 export const routen: Route[] = pfade.map((pfad) => ({
   pfad,

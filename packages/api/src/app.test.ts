@@ -19,7 +19,7 @@ describe('api', () => {
     const { app } = makeApp();
     const routen = app.routes.filter((r) => r.method !== 'ALL');
     const gesperrt = routen.filter((r) => !OEFFENTLICH.some((p) => r.path.startsWith(p)));
-    expect(routen.length - gesperrt.length).toBe(3);
+    expect(routen.length - gesperrt.length).toBe(4);
     expect(gesperrt.length).toBeGreaterThan(100);
     for (const r of gesperrt) {
       const pfad = r.path.replace(/:[A-Za-z]+/g, 'x');
@@ -33,8 +33,30 @@ describe('api', () => {
     const { app, mitglieder } = makeApp();
     const holen = vi.spyOn(mitglieder, 'holen');
     expect((await app.request('/api/me', { headers: bearer('reader-token') })).status).toBe(200);
-    // Once in `authenticate`, once in the /me handler itself; a second auth run would make three.
-    expect(holen).toHaveBeenCalledTimes(2);
+    // Once in `authenticate`; /me reuses that profile, a second auth run would make two.
+    expect(holen).toHaveBeenCalledTimes(1);
+  });
+
+  it('caches profile and rights per sub until a writing request', async () => {
+    const { app, mitglieder, posten } = makeApp(async () => {}, undefined, 60_000);
+    const holen = vi.spyOn(mitglieder, 'holen');
+    const rechte = vi.spyOn(posten, 'rechteVon');
+    const kopf = { headers: bearer('reader-token') };
+    // Parallel requests share one load.
+    await Promise.all([app.request('/api/me', kopf), app.request('/api/me', kopf)]);
+    expect(holen).toHaveBeenCalledTimes(1);
+    expect(rechte).toHaveBeenCalledTimes(1);
+    await app.request('/api/me', kopf);
+    expect(holen).toHaveBeenCalledTimes(1);
+    // Any non-GET request (even a rejected one) drops the cache.
+    await app.request('/api/me/username', {
+      method: 'PUT',
+      headers: { ...kopf.headers, 'content-type': 'application/json' },
+      body: '{}',
+    });
+    const davor = holen.mock.calls.length;
+    await app.request('/api/me', kopf);
+    expect(holen.mock.calls.length).toBe(davor + 1);
   });
 
   it('maps database conflicts to 409 and unknown errors to 500', async () => {
@@ -94,6 +116,8 @@ describe('api', () => {
         'buch:lesen',
         'kasse:zaehlen',
         'belege:einreichen',
+        'anleitungen:lesen',
+        'anleitungen:schreiben',
       ],
     });
   });
@@ -187,6 +211,32 @@ describe('api', () => {
     it('returns 404 until the member saved a profile', async () => {
       const res = await makeApp().app.request('/api/me/mitglied', json('reader-token', 'GET'));
       expect(res.status).toBe(404);
+    });
+
+    it('announces a new member once, when they set their first username', async () => {
+      const t = makeApp();
+      for (const sub of ['a', 'r'])
+        await t.push.store.aboSpeichern(sub, {
+          endpoint: `https://push.example/${sub}`,
+          keys: { p256dh: 'p', auth: 'a' },
+        });
+      const putUsername = () =>
+        t.app.request('/api/me/username', json('reader-token', 'PUT', { username: 'reader_one' }));
+      const putProfil = () =>
+        t.app.request('/api/me/mitglied', json('reader-token', 'PUT', gueltig));
+      expect((await putProfil()).status).toBe(200);
+      expect(t.gesendet).toHaveLength(0);
+      expect((await putUsername()).status).toBe(200);
+      expect(t.gesendet.map((g) => g.endpoint)).toEqual(['https://push.example/a']);
+      expect(t.gesendet[0]).toMatchObject({
+        titel: 'Neues Mitglied',
+        text: 'Anwärter:in reader_one (Erika Muster) ist jetzt dabei.',
+        url: '/app/mitglieder/reader_one',
+      });
+      t.userAdmin.getPreferredUsername.mockResolvedValue('reader_one');
+      expect((await putProfil()).status).toBe(200);
+      expect((await putUsername()).status).toBe(200);
+      expect(t.gesendet).toHaveLength(1);
     });
 
     it('validates required names and trims optional fields', async () => {
@@ -359,6 +409,22 @@ describe('api', () => {
           profilbildGrossUrl: 'https://s3.example/profilbilder/r/a.png',
         },
       ]);
+    });
+
+    it('sends the number of push devices only to admins', async () => {
+      const { app, push } = makeApp();
+      await app.request('/api/me/mitglied', json('reader-token', 'PUT', gueltig));
+      const lesen = async (token: string) =>
+        (await (await app.request('/api/mitglieder', json(token, 'GET'))).json()) as {
+          pushGeraete?: number;
+        }[];
+      expect((await lesen('admin-token'))[0]?.pushGeraete).toBe(0);
+      await push.store.aboSpeichern('r', {
+        endpoint: 'https://push.example/1',
+        keys: { p256dh: 'p', auth: 'a' },
+      });
+      expect((await lesen('admin-token'))[0]?.pushGeraete).toBe(1);
+      expect((await lesen('reader-token'))[0]).not.toHaveProperty('pushGeraete');
     });
 
     it('merges Cognito accounts into the list, including users that are not activated', async () => {

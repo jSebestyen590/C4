@@ -1,0 +1,1 @@
+DROP INDEX IF EXISTS posten_besetzungen_mitglied_idx

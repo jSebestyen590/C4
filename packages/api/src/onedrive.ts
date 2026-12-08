@@ -1,13 +1,13 @@
 import { eq } from 'drizzle-orm';
+import { z } from 'zod';
 import type { OneDriveStatusDto } from '@c4/shared';
 import type { Benachrichtigungen } from './benachrichtigungen';
 import type { Db } from './db/client';
 import { bilderFreigaben, bilderOrdnerCache, onedriveVerbindung } from './db/schema';
 
 // Access to the club's OneDrive photo folders through Microsoft Graph (delegated, personal account,
-// confidential client). The connection (client id/secret, tokens) lives in one DB row, see docs/bilder.md.
+// confidential client). Client id/secret come from the shared secret (section `onedrive`, with the base folder); the tokens live in one DB row, see docs/bilder.md.
 
-export const STANDARD_BASIS_PFAD = 'Cloud4/Bilder';
 /** Folder of the PDFs of closed minutes, relative to the drive root (not to the Bilder base folder). */
 export const PROTOKOLL_PFAD = 'Cloud4/Sitzungen/C4/Protokolle';
 /** Graph's simple upload takes files up to 4 MB. */
@@ -49,10 +49,12 @@ export class OrdnerFehlt extends Error {
   }
 }
 
-/** Client id or secret are not stored yet, so no login is possible. */
+/** Client id and secret are missing in the shared secret, so no login is possible. */
 export class NichtKonfiguriert extends Error {
   constructor() {
-    super('Bitte speichere zuerst Client-ID und Client-Secret.');
+    super(
+      'OneDrive ist noch nicht eingerichtet: Client-ID und Client-Secret fehlen im AWS-Secret.',
+    );
     this.name = 'NichtKonfiguriert';
   }
 }
@@ -73,16 +75,11 @@ export interface OneDriveOrdner {
 
 export interface OneDrive {
   status(): Promise<OneDriveStatusDto>;
-  /** Stores client id, optionally a new secret (else the stored one stays) and the base folder. */
-  konfigurieren(
-    daten: { clientId: string; clientSecret?: string; basisPfad: string },
-    von: string,
-  ): Promise<void>;
   /** The Microsoft sign-in URL; throws `NichtKonfiguriert` without client id and secret. */
   loginUrl(redirectUri: string, state: string): Promise<string>;
   /** Exchanges the authorization code for tokens and stores the connection. */
   codeEinloesen(code: string, redirectUri: string, von: string): Promise<OneDriveStatusDto>;
-  /** Forgets tokens and account (client id, secret and base folder stay). */
+  /** Forgets tokens and account (the base folder stays). */
   trennen(): Promise<void>;
   /** Sub-folders of the base folder. */
   ordnerListen(): Promise<OneDriveOrdner[]>;
@@ -112,9 +109,6 @@ export interface OneDrive {
 // ---------------------------------------------------------------------------------------------
 
 export interface VerbindungRow {
-  clientId: string | null;
-  clientSecret: string | null;
-  basisPfad: string;
   refreshToken: string | null;
   accessToken: string | null;
   accessAblauf: Date | null;
@@ -259,9 +253,6 @@ export function createMemoryOneDriveStore(start?: Partial<VerbindungRow>): OneDr
 
 function leereZeile(start: Partial<VerbindungRow> = {}): VerbindungRow {
   return {
-    clientId: null,
-    clientSecret: null,
-    basisPfad: STANDARD_BASIS_PFAD,
     refreshToken: null,
     accessToken: null,
     accessAblauf: null,
@@ -278,15 +269,26 @@ function leereZeile(start: Partial<VerbindungRow> = {}): VerbindungRow {
 // Graph implementation
 // ---------------------------------------------------------------------------------------------
 
+/** Client id and secret of the Azure app registration (section `onedrive` of the shared secret). */
+export const OneDriveZugangSchema = z.object({
+  clientId: z.string().trim().min(1),
+  clientSecret: z.string().trim().min(1),
+  /** Base folder in the drive, e.g. `Cloud4/Bilder`. */
+  bilderOrdner: z.string().trim().min(1),
+});
+export type OneDriveZugang = z.infer<typeof OneDriveZugangSchema>;
+
 export interface OneDriveDeps {
   store: OneDriveStore;
+  /** Reads the client credentials; undefined = OneDrive is not set up. */
+  zugang: () => Promise<OneDriveZugang | undefined>;
   /** Defaults to the global `fetch`. */
   fetch?: typeof fetch;
   jetzt?: () => Date;
 }
 
 /** Base folder as clean path (no leading/trailing slashes, no empty segments). */
-export const basisPfadBereinigen = (pfad: string): string =>
+export const pfadBereinigen = (pfad: string): string =>
   pfad
     .split(/[\\/]+/)
     .map((s) => s.trim())
@@ -315,25 +317,28 @@ export function createOneDrive(deps: OneDriveDeps): OneDrive {
   const http: typeof fetch = deps.fetch ?? ((...args) => fetch(...args));
   const jetzt = deps.jetzt ?? (() => new Date());
 
-  const statusAus = (row: VerbindungRow | null): OneDriveStatusDto => ({
+  const statusAus = (
+    row: VerbindungRow | null,
+    zugang: OneDriveZugang | undefined,
+  ): OneDriveStatusDto => ({
     verbunden: !!row?.refreshToken,
     konto: row?.refreshToken ? (row.konto ?? null) : null,
-    basisPfad: row?.basisPfad ?? STANDARD_BASIS_PFAD,
+    bilderOrdner: zugang ? pfadBereinigen(zugang.bilderOrdner) : '',
     fehler: row?.refreshToken ? null : (row?.fehler ?? null),
-    clientIdGesetzt: !!row?.clientId,
-    clientId: row?.clientId || null,
+    eingerichtet: !!zugang,
     verbundenAm: row?.refreshToken && row.verbundenAm ? row.verbundenAm.toISOString() : null,
     verbundenVon: row?.refreshToken ? (row.verbundenVon ?? null) : null,
   });
 
   /** POST to the token endpoint; null `invalid_grant` is reported as `{ ungueltig: true }`. */
   const tokenAnfrage = async (
-    row: VerbindungRow,
     felder: Record<string, string>,
   ): Promise<{ ungueltig: true } | { ungueltig: false; antwort: Required<TokenAntwort> }> => {
+    const zugangDaten = await deps.zugang();
+    if (!zugangDaten) throw new NichtKonfiguriert();
     const body = new URLSearchParams({
-      client_id: row.clientId ?? '',
-      client_secret: row.clientSecret ?? '',
+      client_id: zugangDaten.clientId,
+      client_secret: zugangDaten.clientSecret,
       scope: SCOPES,
       ...felder,
     });
@@ -365,7 +370,7 @@ export function createOneDrive(deps: OneDriveDeps): OneDrive {
   const erneuernAusfuehren = async (row: VerbindungRow): Promise<string> => {
     if (!row.refreshToken) throw new NichtVerbunden();
     const jetztWert = jetzt();
-    const erg = await tokenAnfrage(row, {
+    const erg = await tokenAnfrage({
       grant_type: 'refresh_token',
       refresh_token: row.refreshToken,
     });
@@ -444,9 +449,9 @@ export function createOneDrive(deps: OneDriveDeps): OneDrive {
   const graphFehler = async (res: Response): Promise<Error> =>
     new Error(`OneDrive request failed (${res.status}): ${(await res.text()).slice(0, 300)}`);
 
-  const kinderUrl = (basisPfad: string) =>
-    basisPfad
-      ? `/me/drive/root:/${kodiereSegmente(basisPfad)}:/children`
+  const kinderUrl = (bilderOrdner: string) =>
+    bilderOrdner
+      ? `/me/drive/root:/${kodiereSegmente(bilderOrdner)}:/children`
       : '/me/drive/root/children';
 
   const alsOrdner = (i: GraphItem): OneDriveOrdner => ({
@@ -456,8 +461,8 @@ export function createOneDrive(deps: OneDriveDeps): OneDrive {
   });
 
   /** Creates the base folder path segment by segment (existing segments are fine). */
-  const basisOrdnerAnlegen = async (basisPfad: string) => {
-    const segmente = basisPfad.split('/').filter(Boolean);
+  const basisOrdnerAnlegen = async (bilderOrdner: string) => {
+    const segmente = bilderOrdner.split('/').filter(Boolean);
     for (let i = 0; i < segmente.length; i++) {
       const eltern = segmente.slice(0, i).join('/');
       const res = await graph('POST', kinderUrl(eltern), {
@@ -469,42 +474,22 @@ export function createOneDrive(deps: OneDriveDeps): OneDrive {
     }
   };
 
-  const basisPfadLesen = async () => (await store.lesen())?.basisPfad ?? STANDARD_BASIS_PFAD;
+  const bilderOrdnerLesen = async () => {
+    const zugangDaten = await deps.zugang();
+    if (!zugangDaten) throw new NichtKonfiguriert();
+    return pfadBereinigen(zugangDaten.bilderOrdner);
+  };
 
   return {
     async status() {
-      return statusAus(await store.lesen());
-    },
-
-    async konfigurieren(daten) {
-      const row = await store.lesen();
-      const clientIdNeu = daten.clientId.trim();
-      const secret = daten.clientSecret?.trim();
-      if (!clientIdNeu) throw new OneDriveFehler('Bitte gib die Client-ID an.');
-      if (!secret && !row?.clientSecret)
-        throw new OneDriveFehler('Bitte gib das Client-Secret an.');
-      const basisPfad = basisPfadBereinigen(daten.basisPfad) || STANDARD_BASIS_PFAD;
-      const idGeaendert = !!row?.clientId && row.clientId !== clientIdNeu;
-      await store.speichern({
-        clientId: clientIdNeu,
-        ...(secret && { clientSecret: secret }),
-        basisPfad,
-        // Tokens belong to the client id; a different app registration needs a new login.
-        ...(idGeaendert && {
-          refreshToken: null,
-          accessToken: null,
-          accessAblauf: null,
-          konto: null,
-          verbundenAm: null,
-        }),
-      });
+      return statusAus(await store.lesen(), await deps.zugang());
     },
 
     async loginUrl(redirectUri, state) {
-      const row = await store.lesen();
-      if (!row?.clientId || !row.clientSecret) throw new NichtKonfiguriert();
+      const zugangDaten = await deps.zugang();
+      if (!zugangDaten) throw new NichtKonfiguriert();
       const q = new URLSearchParams({
-        client_id: row.clientId,
+        client_id: zugangDaten.clientId,
         response_type: 'code',
         redirect_uri: redirectUri,
         response_mode: 'query',
@@ -515,11 +500,9 @@ export function createOneDrive(deps: OneDriveDeps): OneDrive {
     },
 
     async codeEinloesen(code, redirectUri, von) {
-      const row = await store.lesen();
-      if (!row?.clientId || !row.clientSecret) throw new NichtKonfiguriert();
       const jetztWert = jetzt();
       // redirect_uri must be identical to the one of the authorize request.
-      const erg = await tokenAnfrage(row, {
+      const erg = await tokenAnfrage({
         grant_type: 'authorization_code',
         code,
         redirect_uri: redirectUri,
@@ -561,7 +544,7 @@ export function createOneDrive(deps: OneDriveDeps): OneDrive {
         verbundenAm: jetztWert,
         fehler: null,
       });
-      return statusAus(await store.lesen());
+      return statusAus(await store.lesen(), await deps.zugang());
     },
 
     async trennen() {
@@ -581,7 +564,7 @@ export function createOneDrive(deps: OneDriveDeps): OneDrive {
     async ordnerListen() {
       const ordner: OneDriveOrdner[] = [];
       let url: string | undefined =
-        `${kinderUrl(await basisPfadLesen())}?$select=id,name,webUrl,folder&$top=200`;
+        `${kinderUrl(await bilderOrdnerLesen())}?$select=id,name,webUrl,folder&$top=200`;
       while (url) {
         const res: Response = await graph('GET', url);
         // The base folder does not exist yet: nothing to list.
@@ -595,16 +578,16 @@ export function createOneDrive(deps: OneDriveDeps): OneDrive {
     },
 
     async ordnerAnlegen(name) {
-      const basisPfad = await basisPfadLesen();
+      const bilderOrdner = await bilderOrdnerLesen();
       const anlegen = () =>
-        graph('POST', kinderUrl(basisPfad), {
+        graph('POST', kinderUrl(bilderOrdner), {
           name,
           folder: {},
           '@microsoft.graph.conflictBehavior': 'fail',
         });
       let res = await anlegen();
       if (res.status === 404) {
-        await basisOrdnerAnlegen(basisPfad);
+        await basisOrdnerAnlegen(bilderOrdner);
         res = await anlegen();
       }
       if (res.status === 409) throw new OrdnerExistiert(name);
@@ -653,7 +636,7 @@ export function createOneDrive(deps: OneDriveDeps): OneDrive {
       // Graph creates missing parent folders on a path-based upload.
       const res = await graph(
         'PUT',
-        `/me/drive/root:/${kodiereSegmente(basisPfadBereinigen(pfad))}:/content?@microsoft.graph.conflictBehavior=replace`,
+        `/me/drive/root:/${kodiereSegmente(pfadBereinigen(pfad))}:/content?@microsoft.graph.conflictBehavior=replace`,
         undefined,
         { inhalt, contentType },
       );
@@ -682,11 +665,14 @@ export function createOneDrive(deps: OneDriveDeps): OneDrive {
 /** Time budget and parallelism of one run of the job that creates missing sharing links. */
 export const FREIGABE_ZEITBUDGET_MS = 8000;
 export const FREIGABE_PARALLEL = 6;
+/** Minimum time between two token maintenance checks of one process. */
+const TOKEN_PRUEFUNG_MS = 60 * 60 * 1000;
 
 /**
  * Creates the missing anonymous sharing links of the folders in the list snapshot (limited by the time
  * budget; the rest follows on the next run). Does nothing when OneDrive is not connected or there is no
- * snapshot. Errors per folder are only logged.
+ * snapshot. Errors per folder are only logged. With `merker`, a run is skipped while the snapshot
+ * is the one of the last complete (all done, no errors) run.
  */
 export async function freigabenNachziehen(
   deps: {
@@ -695,14 +681,17 @@ export async function freigabenNachziehen(
     freigaben: FreigabenStore;
   },
   zeitbudgetMs = FREIGABE_ZEITBUDGET_MS,
+  merker?: { stand: number | null },
 ): Promise<number> {
-  if (!(await deps.onedrive.status()).verbunden) return 0;
   const snapshot = await deps.ordnerCache.lesen();
   if (!snapshot) return 0;
+  if (merker && merker.stand === snapshot.stand.getTime()) return 0;
+  if (!(await deps.onedrive.status()).verbunden) return 0;
   const links = await deps.freigaben.alle();
   const warteschlange = snapshot.ordner.filter((o) => !links.has(o.id)).map((o) => o.id);
   const frist = Date.now() + zeitbudgetMs;
   let angelegt = 0;
+  let fehler = false;
   const arbeiter = async () => {
     for (let id = warteschlange.shift(); id !== undefined; id = warteschlange.shift()) {
       if (Date.now() >= frist) return;
@@ -710,12 +699,15 @@ export async function freigabenNachziehen(
         await deps.freigaben.setzen(id, await deps.onedrive.freigabeLink(id));
         angelegt += 1;
       } catch (err) {
+        fehler = true;
         if (err instanceof NichtVerbunden) return;
         console.error(`OneDrive sharing link of folder ${id} failed`, err);
       }
     }
   };
   await Promise.all(Array.from({ length: FREIGABE_PARALLEL }, arbeiter));
+  if (merker)
+    merker.stand = !fehler && warteschlange.length === 0 ? snapshot.stand.getTime() : null;
   return angelegt;
 }
 
@@ -729,10 +721,18 @@ export function registriereOneDriveAufgaben(
     freigaben: FreigabenStore;
   },
 ): void {
-  benachrichtigungen.registriereAufgabe('onedrive.token', (jetzt) => onedrive.tokenPflegen(jetzt));
+  // The token only needs care every PFLEGE_INTERVALL_MS: check at most hourly per process.
+  let tokenGeprueft = 0;
+  benachrichtigungen.registriereAufgabe('onedrive.token', async (jetzt) => {
+    if (jetzt.getTime() - tokenGeprueft < TOKEN_PRUEFUNG_MS) return;
+    await onedrive.tokenPflegen(jetzt);
+    tokenGeprueft = jetzt.getTime();
+  });
   if (bilder) {
+    // Snapshot of the last complete run: while it is unchanged there is nothing new to link.
+    const merker: { stand: number | null } = { stand: null };
     benachrichtigungen.registriereAufgabe('bilder.freigaben', async () => {
-      await freigabenNachziehen(bilder);
+      await freigabenNachziehen(bilder, FREIGABE_ZEITBUDGET_MS, merker);
     });
   }
 }

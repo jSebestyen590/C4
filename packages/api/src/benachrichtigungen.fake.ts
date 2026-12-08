@@ -37,6 +37,12 @@ export function createFakeBenachrichtigungenStore(
     aboVorhanden: async (sub, endpoint) =>
       abos.some((a) => a.mitgliedSub === sub && a.endpoint === endpoint),
     abosVon: async (subs) => abos.filter((a) => subs.includes(a.mitgliedSub)),
+    geraeteAnzahl: async (sub) => {
+      const anzahl = new Map<string, number>();
+      for (const a of abos.filter((x) => sub === undefined || x.mitgliedSub === sub))
+        anzahl.set(a.mitgliedSub, (anzahl.get(a.mitgliedSub) ?? 0) + 1);
+      return anzahl;
+    },
     empfaenger: async (art, subs) =>
       mitglieder()
         .filter((m) => !m.deaktiviert && (!subs || subs.includes(m.sub)))
@@ -67,7 +73,16 @@ export function createFakeBenachrichtigungenStore(
     versandFreigeben: async (schluessel) => {
       versand.delete(schluessel);
     },
+    versandBelegenAlle: async (schluessel) => {
+      for (const k of schluessel) {
+        if (!versand.has(k)) {
+          versand.add(k);
+          versandZeit.set(k, new Date());
+        }
+      }
+    },
     versandVorhanden: async (schluessel) => versand.has(schluessel),
+    versandVorhandenAlle: async (schluessel) => new Set(schluessel.filter((k) => versand.has(k))),
     versandAufraeumen: async (vor) => {
       const alt = [...versand].filter((k) => (versandZeit.get(k) ?? new Date()) < vor);
       for (const k of alt) versand.delete(k);
@@ -75,7 +90,7 @@ export function createFakeBenachrichtigungenStore(
     },
     verlaufEintragen: async (eintraege) => {
       if (fehler.verlaufEintragen) throw new Error('verlauf failed');
-      const ids = new Map<string, string>();
+      const ids: string[] = [];
       for (const e of eintraege) {
         let zeile =
           e.schluessel === null
@@ -96,7 +111,7 @@ export function createFakeBenachrichtigungenStore(
           };
           verlauf.push(zeile);
         }
-        ids.set(e.sub, zeile.id);
+        ids.push(zeile.id);
       }
       return ids;
     },

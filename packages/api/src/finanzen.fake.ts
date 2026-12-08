@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  buchungsBetragCent,
   anzahlenAus,
   berechneZaehlung,
   buchungsdatumFuer,
@@ -221,7 +222,10 @@ export function createFakeFinanzenStore() {
       eventId: b.eventId,
       stornoVon: original ? { id: original.id, seq: original.seq } : null,
       storniertDurch: durch ? { id: durch.id, seq: durch.seq } : null,
-      betragCent: b.zeilen.filter((z) => z.betragCent > 0).reduce((s, z) => s + z.betragCent, 0),
+      betragCent: buchungsBetragCent(
+        b.zeilen.map((z) => ({ betragCent: z.betragCent, art: konten.get(z.kontoId)!.art })),
+      ),
+      gesamtCent: b.zeilen.reduce((s, z) => s + Math.max(z.betragCent, 0), 0),
       erstelltVon: b.erstelltVon,
       erstelltAm: new Date(b.erstelltAm).toISOString(),
     };
@@ -396,6 +400,21 @@ export function createFakeFinanzenStore() {
         .filter((k) => mitArchiv || !k.archiviert)
         .sort((a, b) => a.name.localeCompare(b.name))
         .map((k) => ({ ...k, saldoCent: saldo(k.id), saldoGesamtCent: gesamt.get(k.id) ?? 0 }));
+    },
+    async kontenOhneSalden(mitArchiv) {
+      return [...konten.values()]
+        .filter((k) => mitArchiv || !k.archiviert)
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((k) => ({
+          id: k.id,
+          name: k.name,
+          art: k.art,
+          parentId: k.parentId,
+          stueckelung: k.stueckelung,
+          steuersatzArt: k.steuersatzArt,
+          euerZeile: k.euerZeile,
+          archiviert: k.archiviert,
+        }));
     },
     async kontoAnlegen(daten) {
       if (daten.parentId) bestimmeParent(null, daten.parentId);

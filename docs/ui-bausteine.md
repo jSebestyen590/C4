@@ -11,7 +11,7 @@ Verhalten, das an mehreren Stellen gleich sein soll, gehört in den Baustein ode
 einzelne Aufrufe.
 
 Abschnitte: Theme-Defaults, Auswahlfelder, Zahlen und Beträge, Datum und Zeit, Mitglieder und Status, Listen und Layout,
-Dialoge und Hinweise, Sortieren, Entwürfe und Netz, Was es (noch) nicht gibt
+Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und Netz, Was es (noch) nicht gibt
 
 ## Theme-Defaults
 
@@ -19,6 +19,9 @@ Dialoge und Hinweise, Sortieren, Entwürfe und Netz, Was es (noch) nicht gibt
 
 - Eingaben und Buttons (`Button`, `TextInput`, `Textarea`, `Select`, `MultiSelect`, `NumberInput`, `Autocomplete`,
   `TagsInput`, `FileInput`, `PasswordInput`, `Checkbox`, `Chip`): `size: 'md'` (42px hoch, 16px Schrift, kein iOS-Zoom).
+- `TextInput` und `Textarea`: `autoComplete: 'off'`, damit iOS im Feld „Name“ einer Schulung, eines Events usw. nicht den
+  eigenen Namen vorschlägt. Felder für echte Personendaten setzen explizite Tokens (`username`, `given-name`, `family-name`,
+  `tel`, `street-address`, `bday`, `email` wie in `ProfilPage`/`EmailAendern`); kein `name="name"` an Sachformularen.
 - `Select` und `MultiSelect`: `autoComplete: 'off'`, `openOnFocus: false`. Die Liste öffnet erst bei Klick oder Eingabe;
   Enter springt per Tastatur zum nächsten Feld.
 - `Popover` (und damit Dropdowns von Select/MultiSelect/Autocomplete/TagsInput, Menüs): `floatingStrategy: 'fixed'`, damit
@@ -27,6 +30,9 @@ Dialoge und Hinweise, Sortieren, Entwürfe und Netz, Was es (noch) nicht gibt
   am Handy öffnen.
 - 42px-Touch-Ziele für `CloseButton`, `InputClearButton` (aria-label „Leeren“), `Tabs`, `Switch`, Umschalter im
   `PasswordInput`; `Pill` hat das aria-label „Entfernen“.
+- `Switch`: Das Label sitzt immer vertikal mittig zum Schalter (Theme, `labelWrapper` mit `justifyContent: 'center'`,
+  da Mantine ihn als Spalte anlegt). Keine eigenen `mt`/`mb` zum Ausrichten; in einer Zeile mit Feldern reicht
+  `Group align="flex-end"`, der Switch ist wie ein `md`-Feld 42px hoch.
 
 ## Auswahlfelder
 
@@ -39,6 +45,14 @@ Dialoge und Hinweise, Sortieren, Entwürfe und Netz, Was es (noch) nicht gibt
   wenn Select/MultiSelect direkt gebraucht werden (z. B. `PersonenKnopf.tsx`).
 - `MitgliedSelect` (`MitgliedSelect.tsx`): `ListenSelect` zur Wahl eines Mitglieds per `sub` aus einer Mitgliederliste
   (`mitgliedOptionen`), Optionen fett in Statusfarbe; z. B. „An“ in den Schlüssel-Übergabe-Dialogen.
+  `MitgliederMultiSelect` (gleiche Datei): Mehrfachauswahl (Werte = `sub`, `ListenMultiSelect`; mit übergebenem `dropdownOpened`
+  das Listenverhalten des Aufrufers). Beide: `mitglieder` (`email` optional), `optionenAendern` für Zusatz-/Sperr-Optionen oder
+  Label-Zusätze; `mitgliedRenderOption(statusProValue)` für Selects mit eigenen Werten (z. B. Historie, Rechnungsempfänger).
+  **Jede Mitglied-Auswahl nutzt diese Bausteine**, kein eigenes `Select` mit `mitgliedOptionen`.
+- `RechteUeberlassungDialog` (`RechteUeberlassungDialog.tsx`): Dialog zum Überlassen bzw. Vergeben von Rechten (Mitglied-Select,
+  Rechte als Checkboxen, Start/Ende) und, mit `ueberlassung`, zum Ändern und Beenden. `postenId` = aus der eigenen Besetzung
+  (Rechte = Postenrechte), sonst direkte Vergabe (Rechte = eigene); `empfaenger` legt die Person fest. Dazu
+  `useUeberlassungBeenden` und `useUeberlassungenAktualisieren` (Queries, `me` und `can()` neu laden).
 - `PersonenKnopf` (`PersonenKnopf.tsx`): Icon-Knopf mit Anzahl, öffnet einen Dialog zum Eintragen der Personen eines
   Dienstes (Mitglieder, Anwärter:innen, EMs); im Schicht-Editor des Protokolls und beim Anlegen eines Events.
 - `PfadSelect` (`PfadSelect.tsx`): Select für lange Pfad-Labels („Lager › Regal › Brett“), gewähltes Label umbrochen darunter.
@@ -74,6 +88,9 @@ Dialoge und Hinweise, Sortieren, Entwürfe und Netz, Was es (noch) nicht gibt
 - `KartenOderTabelle` (`KartenOderTabelle.tsx`): Karten unter `sm`, Tabelle (in `Table.ScrollContainer` mit `minWidth`) ab
   `sm`; die Seite liefert `karte`, `kopf`, `zeile`. Ohne `minWidth` ohne Scroll-Container (Finanzen-Arbeitsseiten).
   Handgeschrieben, weil nicht passend: Journal, Kontenplan, Bargeld. `KlickKarte`: ganze Karte als Link (`to`).
+- `RechteUeberlassungListe` (`RechteUeberlassungListe.tsx`): Überlassungen als Karten (Handy) bzw. Tabelle ab `sm` über
+  `KartenOderTabelle`; nicht wirksame Rechte grau mit Hinweis, ganze Karte/Zeile öffnet den Dialog bei `darfBearbeiten`.
+  Props `eintraege`, `empfaengerZeigen`, `zurueckgeben` (Knopf „Zurückgeben“ statt Bearbeiten, für die eigene Liste).
 - `FeldZeile` (`FeldZeile.tsx`): Felder einer Zeile gleich hoch, unten ausgerichtet, Platz für Fehlertexte (`platz`).
 - `BereichLink` (`BereichLink.tsx`): Link von einer Finanzen-Seite in einen anderen Bereich (Event, Ware, Mitglied), öffnet
   in neuem Tab mit kleinem Pfeil-Symbol; `to` plus Anchor-Props (`inherit`, `fw`, `underline`). Links innerhalb der
@@ -86,18 +103,53 @@ Dialoge und Hinweise, Sortieren, Entwürfe und Netz, Was es (noch) nicht gibt
 - `ZurueckLink` (`ZurueckLink.tsx`): Zurück-Link am Seitenanfang; Rücksprung-Ziele über `ruecksprung.ts`.
 - `AktionsMenue` (`AktionsMenue.tsx`): „…“-Menü; Einträge vom Typ `Aktion` (`text`, `icon`, `onClick`, `color`,
   `disabled`, `sichtbar`, `primaer`, `trenner`), rendert nichts ohne Einträge.
+- `KommentarListe` (`themen/KommentarListe.tsx`): Kommentare unter einem Eintrag: Liste (Verfasser:in als `StatusName` ohne Link, Zeit,
+  „bearbeitet“), Eingabe unten (`Textarea` + „Kommentieren“), eigene bearbeiten, eigene bzw. mit Recht löschen über `AktionsMenue`.
+  Props `kommentare` (`ThemaKommentarDto[]`), `onKommentieren`, `onAendern`, `onLoeschen` (async, Fehler erscheinen am Feld bzw.
+  im Bestätigen-Dialog). `ThemaKommentare` (`themaId`, `kommentare`) hängt sie an die Themen-API. Dazu `ThemaVerlauf`
+  (`themen/ThemaVerlauf.tsx`, Props `verlauf`, `ohneProtokollId`): Notizen der Protokolle zu einem Thema, gerendert mit
+  `ProtokollNotizenAnsicht` (`protokoll/ProtokollDokumentAnsicht.tsx`, Props `knoten`: Freitext eines Bausteins außerhalb eines Protokolls).
+- `ThemenDrawer` (`protokoll/ThemenDrawer.tsx`, Props `themaId`, `titel`, `tab`, `protokollId`, `onEinfuegen?`, `onClose`): `Drawer` von rechts
+  (`min(52rem, 100%)`) mit den Tabs „Beschreibung“ (Einreicher:in ohne Link, Datum), „Kommentare“ (`ThemaKommentare`) und „Frühere Notizen“
+  (`ThemaVerlauf`); mit `onEinfuegen` zusätzlich der Button „An aktueller Position einfügen“. Geöffnet über `ThemaKnoepfe`
+  (`protokoll/SitzungsthemaBaustein.tsx`, beide Buttons stehen auch auf dem Handy in einer Zeile) und über `OffeneThemen`
+  (`protokoll/OffeneThemen.tsx`: Liste offener Themen unter der Gliederung mit „Einfügen“ bzw. Badge „Im Protokoll“). `MitgliedName`
+  (`themen/ThemaAnzeige.tsx`): Name als `StatusName` ohne Link (Einreicher:in, Schließer:in). Siehe [themen.md](./themen.md).
+- Ausklappbarer Navigationseintrag (`NavGruppe` in `AppLayout.tsx`, Logik `navigation.ts`: `navSichtbar`, `pfadAktiv`, `kindAktiv`): Eintrag mit
+  `kinder` (z. B. „Sitzungen“ > Protokolle, Themen, Todos, Umfragen). Gruppe mit eigener Seite (`to`, z. B. „Kalender“ > Privatpartys,
+  „Lager“ > Inventar, Waren, „Finanzen“ > Buch, Meine Belege): `show` gilt nur für diese Seite, Klick auf den Namen führt dorthin; ohne
+  sichtbare Kinder ist sie ein normaler Link ohne Pfeil. Gruppe ohne eigene Seite: Klick navigiert zum ersten sichtbaren Kind, ohne sichtbare
+  Kinder verschwindet sie. Klick auf den Namen klappt auf, der Pfeil klappt nur auf/zu (42px Touch-Ziel); offen und aktiv, solange die eigene
+  Seite oder ein Kind die aktuelle Seite ist.
 - `PullToRefresh` (nur in `AppLayout`), `WischZumGelesen` (Wischgeste „gelesen“).
 
 ## Dialoge und Hinweise
 
 - `BestaetigenDialog` (`BestaetigenDialog.tsx`): Bestätigung vor destruktiven Aktionen, zeigt den API-Fehlertext;
   `titel`, `bestaetigenText`, `color`, `gesperrt`, `groesse`, `onBestaetigt` (async). Kein `window.confirm`.
+- `SchulungZustandBadge` (`schulungAnzeige.tsx`): Badge für den Fälligkeitszustand (`nie`, `abgelaufen`, `laeuft_ab`, `gueltig`) in Farbe
+  und deutschem Label; auf „Meine Schulungen“ und in der Fällig-Liste der Schulungsseite.
+- `SchulungAntwortButtons` / `SchulungAntwortBadge` (`schulungAnzeige.tsx`): die zwei einmaligen, endgültigen Antwort-Buttons
+  („Ich habe teilgenommen“ / „Ich war nicht dabei“, mit `BestaetigenDialog`) und das Antwort-Badge; auf „Meine Schulungen“ und
+  im Abschnitt „Schulung“ der Event-Seite (`EventSchulung.tsx`).
+- `SchulungEinladungFelder` (`SchulungEinladungFelder.tsx`): Abschnitt „Schulung“ mit `ZahlFeld` „Einladen, wenn die Gültigkeit innerhalb
+  von … Monaten abläuft“ und Checkbox „Auch EMs mit ablaufender Schulung einladen“; zusammen mit `useEinladungsvorschlag`
+  (`schulungDaten.ts`) im Event- und im Umfrage-Formular.
+- Kopieren-Knopf: Mantine `CopyButton` mit `ActionIcon size={42}`, `IconCopy`/`IconCheck` (`timeout={1500}`; der Icon-Wechsel zum Haken ist die Rückmeldung, ein Tooltip erscheint auf dem iPhone nicht). Vorbild `HashAnzeige.tsx` (dort mit Tooltip), genutzt auch in den Status-Kacheln auf `/mitglieder` (E-Mail-Adressen für Admins) und als Monitor-Link (`MonitorLink`: readOnly-`TextInput` mit dem Knopf als `rightSection`; in der Monitor-Liste als eigener Knopf, der die Klick-Karte nicht öffnet).
 - `LoeschenDialog` (`LoeschenDialog.tsx`): Löschen mit Angebot „stattdessen archivieren“ bei 409.
 - `InfoHinweis` / `FeldLabel` (`InfoHinweis.tsx`): Hilfetext per Info-Icon an einem Feld bzw. Label mit Hilfe. Breite nach Inhalt, höchstens `min(36rem, 100vw - 2rem)`; `\n` im Text wird als Zeilenumbruch gezeigt.
 - Fehlertexte: `fehlerText(e, standard)` und `fehlerAnzeigen(e)` aus `warenApi.ts`; Feldfehler aus zod über
   `zodFeldFehler(...ergebnisse)` (`zodFehler.ts`, erste Meldung je Feld für `error={fehler.feld}`).
+- Bild-Upload: `bildSkalieren` (verkleinert auf 2000 px, immer JPEG) und `bildPut` (PUT auf die presigned URL mit Fortschritt) aus `bildLogik.ts` (`packages/web/src/bildLogik.ts`, allgemein nutzbar); im Protokoll-Editor, im Feedback-Formular (`feedbackBildHochladen` in `feedbackDaten.ts`) und im Anleitungen-Formular.
 - Fokus im Modal: `data-autofocus` am ersten Feld.
 - `NeuerTabLink` (`NeuerTabLink.tsx`) / `BereichLink` (mit Icon): interner Link, der die Zielseite im `TabDrawer` (`TabDrawer.tsx`, Drawer von rechts) öffnet, damit die aktuelle Seite bleibt. Normaler Linksklick = Drawer; Mittelklick, Cmd/Ctrl/Shift-Klick = Browser-Standard (neuer Tab, `href` bleibt). „Hier öffnen“ navigiert das Hauptfenster; Ein `NeuerTabLink`/`BereichLink` im Drawer öffnet einen zweiten Drawer über dem ersten (Stapel); X, Escape und Overlay schließen nur die oberste Ebene. Jede Navigation des Hauptfensters (auch „Hier öffnen“ jeder Ebene, normale Links im Drawer, Browser-Zurück) schließt den ganzen Stapel. `ZurueckLink` ist im Drawer ausgeblendet (`useImTabDrawer()`). Interne Links „daneben öffnen“ immer darüber, nie rohes `target="_blank"` mit `Link`.
+- Teilen: `TeilenKnopf` (`AppLayout.tsx`) in der Kopfleiste neben dem Profilbild teilt die aktuelle Seite über den Teilen-Dialog des Systems (`navigator.share`, wichtig in der Homescreen-App ohne Browserleiste); ohne Web Share API wird der Link in die Zwischenablage kopiert. Das Icon oben im iOS-Teilen-Dialog ist nicht steuerbar (Kompass); die Link-Vorschau beim Empfänger kommt aus den `og:`-Tags in `index.html` (Logo `icon-512.png`; der Deploy macht den Bildpfad absolut, sonst zeigt Telegram kein Bild).
+
+## Rich-Text und Vollbild-Overlays
+
+- `RichTextEditor` / `RichTextAnzeige` (`RichTextEditor.tsx`): schlanker TipTap-Editor (StarterKit + Link; Toolbar Fett, Kursiv, Listen, Link, Knöpfe 42px) und schreibgeschützte Anzeige desselben JSON. Unabhängig vom Protokoll-Editor; genutzt für Anleitungen ([anleitungen.md](./anleitungen.md)).
+- Lesemodus-Overlay (`pages/AnleitungLesenPage.tsx`, Logik `lesemodusLogik.ts`): Muster für ein Vollbild-Overlay innerhalb von `AppLayout` (Login bleibt nötig): `position: fixed`, `zIndex` 150 über Kopfleiste und Navigation, Body-Scroll gesperrt, `role="dialog"` (damit `PullToRefresh` es ignoriert), Safe-Area-Abstände, Schritt per `replace` in der URL (`?schritt=`, kein History-Eintrag; Schließen per `navigate(-1)`, wenn die Übersicht mit `state.vonUebersicht` eingestiegen ist), Wischen/Pfeiltasten/Escape, Wake Lock, Bild-Vollansicht per `Modal fullScreen`.
+- `ZoomBild` (`ZoomBild.tsx`, `react-zoom-pan-pinch`): Bild mit Zoom und Verschieben, begrenzt auf seinen Rahmen (`overflow: hidden`). `modus="rahmen"`: nur Pinch, bei Zoom 1 bleibt Seiten-Scrollen/Wischen (`touch-action: pan-y`), `onGezoomt` meldet Zoom > 1 (dann Schritt-Wischen aus), `onTap` nicht direkt nach einer Geste. `modus="vollbild"`: füllt den Platz, Mausrad, Doppeltipp, Pan, `touch-action: none`.
 
 ## Sortieren
 
@@ -110,9 +162,16 @@ Dialoge und Hinweise, Sortieren, Entwürfe und Netz, Was es (noch) nicht gibt
 - `entwurfSpeicher.ts`: lokaler Entwurf (`lokalSpeichern`, `lokalLesen`, `lokalLoeschen`, `lokalIstNeuer`).
 - `fetchWiederholen.ts`: `fetchMitWiederholung` (Wiederholung nach 400/1200 ms). Query-Keys siehe `querschnitt.md`.
 
+## Monitor-Vorschau
+
+- `monitor/MonitorVorschau.tsx`: `MonitorVorschau` (Rahmen im Monitor-Seitenverhältnis, füllt die Breite, misst sich selbst; `playlist` spielt einen Plan, `eintrag` zeigt eine Ressource; `maxHoehe` als CSS-Länge) und `MonitorVorschauModal` (Vollbild, Plan).
+- `monitor/MonitorFolie.tsx` (ein Eintrag in Pixelgröße), `MonitorAbspieler.tsx` (Playlist abspielen), `abspielLogik.ts` (Mischen/Weiterschalten). `aufloesen` bildet URLs auf Object-URLs ab (Kiosk).
+- `BildZuschnitt.tsx`: Modal zum Zuschneiden mit festem Seitenverhältnis (`datei`, `aspect` = Breite/Höhe, `rund?`, `titel?`, `onUebernehmen(datei, ausschnitt)`); `ProfilbildZuschnitt` ist die runde 1:1-Variante. `monitor/MonitorBildFeld.tsx`: Bildauswahl mit Zuschnitt (`aspect` oder `null` = nicht zuschneiden), Verkleinerung (`bildVerarbeitung.ts`: JPEG, max. Kante, 10 MB), Vorschau, "Neu zuschneiden" aus dem aktuellen Bild; Upload erst beim Speichern (`monitorBildHochladen`).
+- `monitor/QrStilAuswahl.tsx` (Radio-Karten mit Mini-QR je Option), `monitor/QrSeitenbildFormat.tsx` (Slider Anteil 20-80 % gekoppelt mit Breite:Höhe-`ZahlFeld`ern, Logik in `ressourcenLogik.ts`).
+
 ## Was es (noch) nicht gibt
 
 Kein eigener Baustein für Leerzustand, Seitenkopf, Lade- oder Fehleranzeige (Mantine `Loader` direkt), Datei-Upload
-(Mantine `FileInput`) oder einen Editor außerhalb des Protokolls (`ProtokollEditor.tsx`). Die Handy-Abfrage
+(Mantine `FileInput`). Die Handy-Abfrage
 `useMediaQuery('(max-width: 48em)')` steht einzeln in den Dateien. Wer so etwas ein zweites Mal braucht, macht daraus
 einen Baustein und trägt ihn hier ein.

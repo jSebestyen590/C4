@@ -10,6 +10,8 @@ import { quorumBeiEroeffnung, type AnwesenheitPerson } from './anwesenheit';
 
 /** What the Baustein node views need to know about the document they live in. */
 export interface ProtokollKontextWert {
+  /** Id of the protocol (the Themen drawer leaves its own notes out of "Frühere Notizen"). */
+  protokollId?: string;
   /** ISO instant of the Sitzung: separates past from upcoming events. */
   sitzungBeginn: string;
   /** Art of the Sitzung (quorum rule). */

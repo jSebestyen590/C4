@@ -9,21 +9,21 @@ Zukunft liegen (sonst 400); die Dateivorschau beim Mitglieder-Einreichen wird na
 
 ## Entscheidungen (geklärt)
 
-| Thema | Entscheidung |
-| --- | --- |
-| Einlagern beim Buchen | **Entfällt komplett** (Schalter, Lagerort/MHD je Posten, Zeitpunkt, `einlagernTx`, 403-Prüfung `bestand:buchen`, Storno-Hinweis, Hilfe-Texte, Doku). Grund: Ware ist beim Erfassen des Belegs längst im Lager. |
-| Ersatz | **Abgleich Lager ↔ Belege je Ware** (Ist = Einlagerungen, Soll = Ware-Posten der Belege), mit korrigierbarer Diskrepanz. |
-| Einheit | Kleinste Einheit (`inBasiseinheiten`, `shared/src/waren.ts:705`); Anzeige gemischt wie `bestandAnzeigen` („1 Kasten, 3 Flaschen“). |
-| Ist | Nur Vorgänge vom Typ `einlagerung`, Zeilen-Art `zugang`. Entnahme, Umlagerung, Inventur zählen nicht. |
-| Soll | Ware-Posten gebuchter, nicht stornierter Belege (Anzahl × Gebinde in Basiseinheiten, Vorzeichen wie gebucht: Rückgabe negativ). Leergut zählt nicht. Eingereichte, noch nicht gebuchte Entwürfe zählen nicht. |
-| Start | Globaler **Stichtag** (Datum); nur Einlagerungen (Zeitpunkt) und Belege (Belegdatum) ab dem Tag. Ohne Stichtag zeigt die Seite nur den Hinweis „Stichtag festlegen“. |
-| Korrektur | Eigener Eintrag je Ware: Menge (Basiseinheiten, Vorzeichen frei), Grund (Pflicht: Bruch beim Einlagern, Fehler beim Händler, Sonstiges + Text), Datum, Person. **Nur-INSERT**; Rücknahme per Gegenkorrektur. Ändert weder Lagerbestand noch Buchungen. |
-| Formel | Diskrepanz = Σ Ist − Σ Soll − Σ Korrektur. „Ausgleichen“ legt eine Korrektur über die aktuelle Diskrepanz an (vorbelegt, änderbar). |
-| Rechte | Lesen: `finanzen:lesen` **oder** `waren:verwalten`. Korrigieren und Stichtag setzen: `finanzen:buchen` **oder** `waren:verwalten`. |
-| Mitglieder: Ware-Posten | Beim Einreichen dürfen Mitglieder auch Ware-Posten angeben (Ware, Gebinde, Anzahl, Preis je Gebinde, Pfand vorbelegt). Kategorie kommt aus der Warengruppe (Mitglied wählt sie nicht; fehlt sie, ergänzt die Finanzer:in). |
-| Labels | Alle Eingaben einer Zeile stehen auf gleicher Höhe, ausgerichtet am höchsten Label (Inputs unten bündig). Gilt app-weit, Regel kommt in `CLAUDE.md` („UI“). |
-| Handy | Spalte „davon Pfand“ in `BelegSummen` ab `sm` sichtbar, darunter ausgeblendet; das Belegformular scrollt am Handy nicht seitlich. |
-| Reload | Eingaben überleben einen Reload: Finanzer:in-Belegformular (neu und Entwurf) und Mitglieder-Einreichen. |
+| Thema                   | Entscheidung                                                                                                                                                                                                                                           |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Einlagern beim Buchen   | **Entfällt komplett** (Schalter, Lagerort/MHD je Posten, Zeitpunkt, `einlagernTx`, 403-Prüfung `bestand:buchen`, Storno-Hinweis, Hilfe-Texte, Doku). Grund: Ware ist beim Erfassen des Belegs längst im Lager.                                         |
+| Ersatz                  | **Abgleich Lager ↔ Belege je Ware** (Ist = Einlagerungen, Soll = Ware-Posten der Belege), mit korrigierbarer Diskrepanz.                                                                                                                               |
+| Einheit                 | Kleinste Einheit (`inBasiseinheiten`, `shared/src/waren.ts:705`); Anzeige gemischt wie `bestandAnzeigen` („1 Kasten, 3 Flaschen“).                                                                                                                     |
+| Ist                     | Nur Vorgänge vom Typ `einlagerung`, Zeilen-Art `zugang`. Entnahme, Umlagerung, Inventur zählen nicht.                                                                                                                                                  |
+| Soll                    | Ware-Posten gebuchter, nicht stornierter Belege (Anzahl × Gebinde in Basiseinheiten, Vorzeichen wie gebucht: Rückgabe negativ). Leergut zählt nicht. Eingereichte, noch nicht gebuchte Entwürfe zählen nicht.                                          |
+| Start                   | Globaler **Stichtag** (Datum); nur Einlagerungen (Zeitpunkt) und Belege (Belegdatum) ab dem Tag. Ohne Stichtag zeigt die Seite nur den Hinweis „Stichtag festlegen“.                                                                                   |
+| Korrektur               | Eigener Eintrag je Ware: Menge (Basiseinheiten, Vorzeichen frei), Grund (Pflicht: Bruch beim Einlagern, Fehler beim Händler, Sonstiges + Text), Datum, Person. **Nur-INSERT**; Rücknahme per Gegenkorrektur. Ändert weder Lagerbestand noch Buchungen. |
+| Formel                  | Diskrepanz = Σ Ist − Σ Soll − Σ Korrektur. „Ausgleichen“ legt eine Korrektur über die aktuelle Diskrepanz an (vorbelegt, änderbar).                                                                                                                    |
+| Rechte                  | Lesen: `finanzen:lesen` **oder** `waren:verwalten`. Korrigieren und Stichtag setzen: `finanzen:buchen` **oder** `waren:verwalten`.                                                                                                                     |
+| Mitglieder: Ware-Posten | Beim Einreichen dürfen Mitglieder auch Ware-Posten angeben (Ware, Gebinde, Anzahl, Preis je Gebinde, Pfand vorbelegt). Kategorie kommt aus der Warengruppe (Mitglied wählt sie nicht; fehlt sie, ergänzt die Finanzer:in).                             |
+| Labels                  | Alle Eingaben einer Zeile stehen auf gleicher Höhe, ausgerichtet am höchsten Label (Inputs unten bündig). Gilt app-weit, Regel kommt in `CLAUDE.md` („UI“).                                                                                            |
+| Handy                   | Spalte „davon Pfand“ in `BelegSummen` ab `sm` sichtbar, darunter ausgeblendet; das Belegformular scrollt am Handy nicht seitlich.                                                                                                                      |
+| Reload                  | Eingaben überleben einen Reload: Finanzer:in-Belegformular (neu und Entwurf) und Mitglieder-Einreichen.                                                                                                                                                |
 
 ## Datenmodell (Migrationen ab nächster freier Nummer, je mit Down-Datei, DSQL: eine Anweisung je Datei)
 

@@ -27,7 +27,9 @@ export const theme = createTheme({
   defaultRadius: 'md',
   components: {
     Button: Button.extend({ defaultProps: { size: 'md' } }),
-    TextInput: TextInput.extend({ defaultProps: { size: 'md' } }),
+    // Free text fields describe things (Schulung, Event, Beleg ...), not the signed-in person: stop iOS
+    // from suggesting the own name/address. Fields for person data set explicit tokens (ProfilPage).
+    TextInput: TextInput.extend({ defaultProps: { size: 'md', autoComplete: 'off' } }),
     PasswordInput: PasswordInput.extend({
       defaultProps: {
         size: 'md',
@@ -69,10 +71,11 @@ export const theme = createTheme({
     Switch: Switch.extend({
       styles: {
         body: { minHeight: '2.625rem', alignItems: 'center' },
-        labelWrapper: { display: 'flex', alignItems: 'center', minHeight: '2.625rem' },
+        // Mantine's labelWrapper is a column flex box: `justifyContent` centers the label vertically.
+        labelWrapper: { display: 'flex', justifyContent: 'center', minHeight: '2.625rem' },
       },
     }),
-    Textarea: Textarea.extend({ defaultProps: { size: 'md' } }),
+    Textarea: Textarea.extend({ defaultProps: { size: 'md', autoComplete: 'off' } }),
     FileInput: FileInput.extend({ defaultProps: { size: 'md' } }),
     // Selects are not free text: stop iOS from offering AutoFill suggestions above the keyboard.
     // No inputMode default: a non-searchable Select is readOnly and opens no keyboard anyway, a

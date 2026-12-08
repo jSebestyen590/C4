@@ -1,5 +1,6 @@
 import {
   bausteinEventDatenSchema,
+  bausteinSitzungsthemaDatenSchema,
   bausteinThemaDatenSchema,
   bausteinVergangenesEventDatenSchema,
   bausteinAnwaerterDatenSchema,
@@ -95,6 +96,10 @@ export function bausteinUeberschrift(
     }
     case 'bausteinThema': {
       const d = bausteinThemaDatenSchema.safeParse(daten);
+      return (d.success ? d.data.titel.trim() : '') || 'Thema';
+    }
+    case 'bausteinSitzungsthema': {
+      const d = bausteinSitzungsthemaDatenSchema.safeParse(daten);
       return (d.success ? d.data.titel.trim() : '') || 'Thema';
     }
     case 'bausteinVergangenesEvent': {

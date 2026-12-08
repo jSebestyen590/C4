@@ -1185,11 +1185,18 @@ describe('kalender', () => {
         'buch.ueberzug',
         'privatpartys.anfrage',
         'privatpartys.nachricht',
+        'feedback.neu',
+        'feedback.kommentar',
+        'feedback.status',
         'belege.eingereicht',
         'belege.status',
         'finanzen.festgeschrieben',
         'finanzen.festschreibung_faellig',
         'finanzen.datenexport_fertig',
+        'rechte.ueberlassen',
+        'schulungen.bestaetigen',
+        'schulungen.unbestaetigt',
+        'mitglieder.aktiviert',
       ]);
       expect(anfang[5]).toMatchObject({ aktiv: true, abschaltbar: false });
       expect(
@@ -1295,8 +1302,8 @@ describe('kalender', () => {
       it('returns 404 for a foreign or unknown id and 204 for an own one', async () => {
         const t = makeApp();
         mitProfil(t);
-        const fremd = (await eintragen(t, 'a', 'umfrage.neu', 'fremd')).get('a')!;
-        const eigen = (await eintragen(t, 'm2', 'umfrage.neu', 'eigen')).get('m2')!;
+        const fremd = (await eintragen(t, 'a', 'umfrage.neu', 'fremd'))[0]!;
+        const eigen = (await eintragen(t, 'm2', 'umfrage.neu', 'eigen'))[0]!;
         const post = (id: string) =>
           t.app.request(`${base}/${id}/gelesen`, json('member-token', 'POST'));
         expect((await post(fremd)).status).toBe(404);

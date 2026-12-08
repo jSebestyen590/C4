@@ -1,15 +1,17 @@
 import { createCognitoUserAdmin } from './admin';
 import { createApp } from './app';
 import { createCognitoEmailAenderung } from './emailaenderung';
-import { createCognitoVerifier } from './auth';
+import { createCognitoVerifier, type TokenVerifier } from './auth';
 import { loadConfig } from './config';
 import { createDb, createPool } from './db/client';
 import { createMitgliederStore } from './mitglieder';
 import { createPostenStore } from './posten';
+import { createRechteUeberlassungenStore } from './rechteUeberlassungen';
 import { createInventarStore } from './inventar';
 import {
   createBenachrichtigungen,
   createBenachrichtigungenStore,
+  createVapidLeser,
   createWebPushSender,
   registriereVerlaufAufraeumen,
 } from './benachrichtigungen';
@@ -18,19 +20,30 @@ import {
   createFreigabenStore,
   createOneDrive,
   createOneDriveStore,
+  OneDriveZugangSchema,
+  type OneDriveZugang,
   createOrdnerCacheStore,
   registriereOneDriveAufgaben,
 } from './onedrive';
 import { registriereKalenderAufgaben } from './kalenderBenachrichtigungen';
 import { registriereGeburtstagAufgaben } from './geburtstagBenachrichtigungen';
 import { registriereKalenderSerien } from './kalenderSerien';
+import { createSecretLeser } from './secrets';
 import { createPartyMail } from './partymail';
 import { mailJob as mailJobAusfuehren } from './privatpartyMail';
 import { createPrivatpartysStore } from './privatpartys';
+import { createSchulungenStore } from './schulungen';
 import { createSchluesselStore } from './schluessel';
 import { createSchluesselAnfragenStore } from './schluesselAnfragen';
 import { registriereSchluesselAufgaben } from './schluesselBenachrichtigungen';
+import { createThemenStore } from './themen';
 import { createTodosStore } from './todos';
+import { createAnleitungenStore } from './anleitungen';
+import { createAnleitungsbilder } from './anleitungsbilder';
+import { createFeedbackStore } from './feedback';
+import { createFeedbackbilder } from './feedbackBilder';
+import { createMonitorStore } from './monitor';
+import { createMonitorbilder } from './monitorBilder';
 import { registriereTodoAufgaben } from './todoBenachrichtigungen';
 import { ladeKontext } from './umfrageAnsicht';
 import { registriereUmfrageAufgaben } from './umfrageBenachrichtigungen';
@@ -38,6 +51,8 @@ import { createProtokolleStore } from './protokolle';
 import { createTrichterStore } from './trichter';
 import { createLagerAbgleichStore } from './lagerAbgleich';
 import { finanzExport } from './finanzExport';
+import { exporteAusfuehren, schulungExport } from './schulungExport';
+import { registriereSchulungAufgaben, schulungSofortPush } from './schulungBenachrichtigungen';
 import { datenexportMitBelegdateien } from './finanzenDatenexportJob';
 import { sumupAbrufen } from './finanzenSumupJob';
 import { createSumup, createSumupSecretLeser } from './sumup';
@@ -51,13 +66,19 @@ import { createProfilbilder } from './profilbilder';
 import { createFinanzarchiv, finanzarchivNichtEingerichtet } from './finanzarchiv';
 import { createProtokollbilder } from './protokollbilder';
 
-/** Wires the real AWS-backed dependencies. Shared by the Lambda and the local server. */
-export function createProduction() {
+/**
+ * Wires the real AWS-backed dependencies. Shared by the Lambda and the local server; `verifyToken`
+ * only replaces the token check for the statement measurement (`db/statements-cli.ts`).
+ */
+export function createProduction(optionen: { verifyToken?: TokenVerifier } = {}) {
   const config = loadConfig();
   const pool = createPool(config);
   const db = createDb(pool);
   const kalender = createKalenderStore(db);
-  const pushStore = createBenachrichtigungenStore(db);
+  const pushStore = createBenachrichtigungenStore(
+    db,
+    createVapidLeser(config.secretsArn, config.region),
+  );
   const benachrichtigungen = createBenachrichtigungen({
     store: pushStore,
     // VAPID subject: the app's address (a mailto: or https: URL is required by the push services).
@@ -79,26 +100,57 @@ export function createProduction() {
     userAdmin,
   });
   const posten = createPostenStore(db);
+  const rechteUeberlassungen = createRechteUeberlassungenStore(db);
+  const themen = createThemenStore(db);
   const todos = createTodosStore(db);
   registriereTodoAufgaben(benachrichtigungen, todos);
   const umfragen = createUmfragenStore(db);
   registriereUmfrageAufgaben(benachrichtigungen, umfragen, (jetzt) =>
     ladeKontext({ mitglieder, userAdmin, posten }, jetzt),
   );
-  const onedrive = createOneDrive({ store: createOneDriveStore(db) });
+  const onedrive = createOneDrive({
+    store: createOneDriveStore(db),
+    zugang: createSecretLeser<OneDriveZugang>(
+      config.secretsArn,
+      config.region,
+      OneDriveZugangSchema,
+      'OneDrive',
+      'onedrive',
+    ),
+  });
   const freigaben = createFreigabenStore(db);
   const ordnerCache = createOrdnerCacheStore(db);
   registriereOneDriveAufgaben(benachrichtigungen, onedrive, { onedrive, ordnerCache, freigaben });
   const partymail = createPartyMail({
     region: config.region,
-    ...(config.partymailSecretArn && { secretArn: config.partymailSecretArn }),
+    ...(config.secretsArn && { secretArn: config.secretsArn }),
   });
   const privatpartys = createPrivatpartysStore(db);
+  const schulungen = createSchulungenStore(db);
+  registriereSchulungAufgaben(benachrichtigungen, {
+    benachrichtigungen,
+    store: schulungen,
+    namen: async (subs) => {
+      const [rows, konten] = await Promise.all([mitglieder.alle(), userAdmin.konten()]);
+      return new Map(
+        subs.map((sub) => {
+          const zeile = rows.find((r) => r.sub === sub);
+          return [
+            sub,
+            konten.get(sub)?.username ?? (zeile ? `${zeile.vorname} ${zeile.nachname}` : sub),
+          ];
+        }),
+      );
+    },
+    posten,
+    rechteUeberlassungen,
+    userAdmin,
+  });
   const pingDb = async () => {
     await pool.query('select 1');
   };
   const finanzen = createFinanzenStore(db);
-  const sumupSecret = createSumupSecretLeser(config.sumupSecretArn, config.region);
+  const sumupSecret = createSumupSecretLeser(config.secretsArn, config.region);
   const sumupJob = sumupAbrufen({
     secret: sumupSecret,
     api: (secret) => createSumup(secret),
@@ -139,17 +191,25 @@ export function createProduction() {
     );
   };
   const app = createApp({
-    verifyToken: createCognitoVerifier(config),
+    verifyToken: optionen.verifyToken ?? createCognitoVerifier(config),
     userAdmin,
     emailAenderung: createCognitoEmailAenderung(config.region),
     mitglieder,
     posten,
+    rechteUeberlassungen,
     waren: createWarenStore(db),
     inventar: createInventarStore(db),
     kalender,
     schluessel,
     schluesselAnfragen,
+    themen,
     todos,
+    anleitungen: createAnleitungenStore(db),
+    anleitungsbilder: createAnleitungsbilder(config.profilbildBucket, config.region),
+    feedback: createFeedbackStore(db),
+    feedbackbilder: createFeedbackbilder(config.profilbildBucket, config.region),
+    monitor: createMonitorStore(db),
+    monitorbilder: createMonitorbilder(config.profilbildBucket, config.region),
     umfragen,
     trichter: createTrichterStore(db),
     lagerAbgleich: createLagerAbgleichStore(db),
@@ -157,6 +217,8 @@ export function createProduction() {
     buch: createBuchStore(db),
     protokolle: createProtokolleStore(db),
     privatpartys,
+    schulungen,
+    schulungNachAbschluss: (e) => schulungSofortPush(benachrichtigungen, e),
     partymail,
     benachrichtigungen,
     onedrive,
@@ -173,16 +235,32 @@ export function createProduction() {
   return {
     app,
     pingDb,
+    /** Daily archive export: Finanzen and Schulungen as two independent steps. */
     finanzExportJob: (jetzt: Date) =>
-      finanzExport(
-        { store: finanzen, archiv: finanzarchiv, benachrichtigungen, posten, userAdmin },
-        jetzt,
-      ),
+      exporteAusfuehren({
+        finanzen: () =>
+          finanzExport(
+            {
+              store: finanzen,
+              archiv: finanzarchiv,
+              benachrichtigungen,
+              posten,
+              rechteUeberlassungen,
+              userAdmin,
+            },
+            jetzt,
+          ),
+        schulungen: () => schulungExport({ store: schulungen, archiv: finanzarchiv }, jetzt),
+      }),
     datenexportJob,
     sumupJob,
-    pushJob: (jetzt: Date) => benachrichtigungen.pushJob(jetzt),
+    pushJob: (jetzt: Date, nachAufgabe?: (name: string) => void) =>
+      benachrichtigungen.pushJob(jetzt, nachAufgabe),
     mailJob: (jetzt: Date) =>
-      mailJobAusfuehren({ partymail, privatpartys, benachrichtigungen, posten, userAdmin }, jetzt),
+      mailJobAusfuehren(
+        { partymail, privatpartys, benachrichtigungen, posten, rechteUeberlassungen, userAdmin },
+        jetzt,
+      ),
   };
 }
 

@@ -1,4 +1,5 @@
 import { ListenMultiSelect, ListenSelect } from '../ListenSelect';
+import { MitgliedSelect, MitgliederMultiSelect } from '../MitgliedSelect';
 import {
   Anchor,
   ActionIcon,
@@ -53,7 +54,7 @@ import {
   type ProtokollMitgliedDto,
   type WahlErgebnis,
 } from '@c4/shared';
-import { aufnahmeOptionen, emKandidaten, personenOptionen } from './anwesenheit';
+import { aufnahmeOptionen, emKandidaten } from './anwesenheit';
 import { useProtokollKontext } from './kontext';
 import { unwrap, useApi } from '../api';
 import { DatumFeld } from '../DatumFeld';
@@ -357,13 +358,12 @@ export function EventFormular({
           </>
         )}
       </SimpleGrid>
-      <ListenSelect
+      <MitgliedSelect
         allowDeselect={false}
         label="Verantwortliche:r"
         placeholder="Niemand"
-        searchable
         clearable
-        data={mitgliedOptionen(mitglieder.data ?? [])}
+        mitglieder={mitglieder.data ?? []}
         value={daten.verantwortlichSub}
         onChange={(verantwortlichSub) => aendern((d) => ({ ...d, verantwortlichSub }))}
         nothingFoundMessage="Niemand gefunden"
@@ -875,32 +875,21 @@ export function EmFormular({
       </Stack>
     );
   }
-  const status = new Map(alle.map((p) => [p.sub, p.status]));
   return (
     <Stack gap="xs">
       <WiederholungHinweis art="Abstimmung" wiederholung={daten.wiederholung} />
       <Grid gap="xs" align="flex-end">
         <Grid.Col span={{ base: 12, sm: 8 }}>
-          <ListenSelect
+          <MitgliedSelect
             allowDeselect={false}
             label="Person"
             placeholder="Person wählen"
             data-fokus="person"
             size="md"
-            searchable
             clearable
-            nothingFoundMessage="Niemand gefunden"
-            data={personenOptionen(personen)}
+            mitglieder={personen}
             value={daten.sub}
             onChange={(sub) => aendern((d) => ({ ...d, sub }))}
-            renderOption={({ option }) => {
-              const s = status.get(option.value);
-              return s ? (
-                <StatusName status={s}>{option.label}</StatusName>
-              ) : (
-                <span>{option.label}</span>
-              );
-            }}
           />
         </Grid.Col>
         <Grid.Col span={{ base: 12, sm: 4 }}>
@@ -920,25 +909,15 @@ export function EmFormular({
         </Grid.Col>
       </Grid>
       {a && (
-        <ListenSelect
+        <MitgliedSelect
           allowDeselect={false}
           label="Beantragt von"
           placeholder="Person wählen"
           size="md"
-          searchable
           clearable
-          nothingFoundMessage="Niemand gefunden"
-          data={personenOptionen(alle)}
+          mitglieder={alle}
           value={daten.antragSub}
           onChange={(antragSub) => aendern((d) => ({ ...d, antragSub }))}
-          renderOption={({ option }) => {
-            const s = status.get(option.value);
-            return s ? (
-              <StatusName status={s}>{option.label}</StatusName>
-            ) : (
-              <span>{option.label}</span>
-            );
-          }}
         />
       )}
       {a && (
@@ -1331,7 +1310,6 @@ export function WahlFormular({
     );
   }
 
-  const status = new Map(personen.map((p) => [p.sub, p.status]));
   const ueberzaehlig = daten.stichwahlen.length > runden.length;
   return (
     <Stack gap="xs">
@@ -1378,25 +1356,15 @@ export function WahlFormular({
           <Stack gap="xs">
             <Group gap="xs" wrap="nowrap" align="flex-end">
               <Group gap="xs" wrap="wrap" align="flex-end" style={{ flex: 1, minWidth: 0 }}>
-                <ListenSelect
+                <MitgliedSelect
                   allowDeselect={false}
                   label={`Kandidat:in ${i + 1}`}
                   placeholder="Person wählen"
                   size="md"
-                  searchable
-                  nothingFoundMessage="Niemand gefunden"
                   style={{ flex: '1 1 10rem', minWidth: 0 }}
-                  data={personenOptionen(personen)}
+                  mitglieder={personen}
                   value={k.sub}
                   onChange={(sub) => aendern((d) => kandidatSetzen(d, k.id, { sub }))}
-                  renderOption={({ option }) => {
-                    const s = status.get(option.value);
-                    return s ? (
-                      <StatusName status={s}>{option.label}</StatusName>
-                    ) : (
-                      <span>{option.label}</span>
-                    );
-                  }}
                 />
                 <div style={{ flex: '0 0 auto', width: '10rem' }}>
                   <LokalZahl
@@ -1439,28 +1407,16 @@ export function WahlFormular({
         wert={daten.enthaltung}
         onWert={(enthaltung) => aendern((d) => ({ ...d, enthaltung }))}
       />
-      <ListenMultiSelect
+      <MitgliederMultiSelect
         label="Vorgeschlagen, tritt nicht an"
         placeholder={daten.nichtAngetreten.length === 0 ? 'Personen wählen' : undefined}
-        size="md"
-        searchable
         clearable
-        nothingFoundMessage="Niemand gefunden"
-        data={personenOptionen(personen).filter(
-          (o) =>
-            daten.nichtAngetreten.includes(o.value) ||
-            !daten.kandidaten.some((k) => k.sub === o.value),
+        mitglieder={personen.filter(
+          (p) =>
+            daten.nichtAngetreten.includes(p.sub) || !daten.kandidaten.some((k) => k.sub === p.sub),
         )}
         value={daten.nichtAngetreten}
         onChange={(subs) => aendern((d) => nichtAngetretenSetzen(d, subs))}
-        renderOption={({ option }) => {
-          const s = status.get(option.value);
-          return s ? (
-            <StatusName status={s}>{option.label}</StatusName>
-          ) : (
-            <span>{option.label}</span>
-          );
-        }}
       />
       {runden.map((r, i) => (
         <Paper key={i} withBorder p="xs" radius="md">

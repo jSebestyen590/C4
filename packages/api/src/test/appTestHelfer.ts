@@ -23,6 +23,11 @@ import {
   type Halter,
 } from '@c4/shared';
 import { createApp } from '../app';
+import {
+  wirkung,
+  type RechteUeberlassungenStore,
+  type UeberlassungDetail,
+} from '../rechteUeberlassungen';
 import { createBenachrichtigungen, type PushErgebnis } from '../benachrichtigungen';
 import { createFakeBenachrichtigungenStore } from '../benachrichtigungen.fake';
 import { type Konto } from '../admin';
@@ -61,9 +66,15 @@ import { createFakeOneDrive } from '../onedrive.fake';
 import { createMemoryFreigabenStore, createMemoryOrdnerCacheStore } from '../onedrive';
 import { createFakePartyMail } from '../partymail.fake';
 import { createFakePrivatpartysStore } from '../privatpartys.fake';
+import { createFakeSchulungenStore } from '../schulungen.fake';
+import type { EventDaten } from '../schulungen';
 import { createFakeProtokolleStore } from '../protokolle.fake';
 import { createFakeSchluesselAnfragenStore } from '../schluesselAnfragen.fake';
+import { createFakeThemenStore } from '../themen.fake';
 import { createFakeTodosStore } from '../todos.fake';
+import { createFakeAnleitungenStore } from '../anleitungen.fake';
+import { createFakeFeedbackStore } from '../feedback.fake';
+import { createFakeMonitorStore } from '../monitor.fake';
 import { createFakeTrichterStore } from '../trichter.fake';
 import { createFakeLagerAbgleichStore } from '../lagerAbgleich.fake';
 import { createFakeFinanzenStore } from '../finanzen.fake';
@@ -568,7 +579,90 @@ export function makeKalenderFake() {
   return { fake, dienste, bilder };
 }
 
-export function makeApp(pingDb = async () => {}, appUrl?: string) {
+/** Map-backed fake of the Überlassungen store; it reads the Besetzungen and Posten of the Posten fake. */
+export function makeRechteUeberlassungenFake(postenListe: Map<string, PostenDetails>) {
+  type Zeile = Omit<UeberlassungDetail, 'besetzung' | 'posten'>;
+  const zeilen = new Map<string, Zeile>();
+  let nr = 0;
+  const detail = (z: Zeile): UeberlassungDetail => {
+    for (const p of postenListe.values()) {
+      const b = p.besetzungen.find((x) => x.id === z.besetzungId);
+      if (b) {
+        return {
+          ...z,
+          besetzung: { mitgliedSub: b.mitgliedSub, startDatum: b.startDatum, endDatum: b.endDatum },
+          posten: {
+            id: p.id,
+            name: p.name,
+            bezeichnungMaennlich: p.bezeichnungMaennlich,
+            bezeichnungWeiblich: p.bezeichnungWeiblich,
+            bezeichnungNeutral: p.bezeichnungNeutral,
+            archiviert: p.archiviert,
+            rechte: [...p.rechte],
+          },
+        };
+      }
+    }
+    return { ...z, besetzung: null, posten: null };
+  };
+  const alle = () => [...zeilen.values()].map(detail);
+  const fake = {
+    anlegen: vi.fn<RechteUeberlassungenStore['anlegen']>(async (d) => {
+      const id = `u${++nr}`;
+      zeilen.set(id, {
+        id,
+        empfaengerSub: d.empfaengerSub,
+        besetzungId: d.besetzungId,
+        start: d.start,
+        ende: d.ende,
+        erstelltVonSub: d.erstelltVonSub,
+        erstelltAm: new Date(Date.UTC(2026, 0, 1, 0, 0, nr)),
+        rechte: [...new Set(d.rechte)],
+      });
+      return id;
+    }),
+    aendern: vi.fn<RechteUeberlassungenStore['aendern']>(async (id, d) => {
+      const z = zeilen.get(id);
+      if (!z) return false;
+      zeilen.set(id, { ...z, start: d.start, ende: d.ende, rechte: [...new Set(d.rechte)] });
+      return true;
+    }),
+    loeschen: vi.fn<RechteUeberlassungenStore['loeschen']>(async (id) => zeilen.delete(id)),
+    laden: vi.fn<RechteUeberlassungenStore['laden']>(async (id) => {
+      const z = zeilen.get(id);
+      return z && detail(z);
+    }),
+    fuerPosten: vi.fn<RechteUeberlassungenStore['fuerPosten']>(async (postenId) =>
+      alle().filter((u) => u.posten?.id === postenId),
+    ),
+    fuerMitglied: vi.fn<RechteUeberlassungenStore['fuerMitglied']>(async (sub) =>
+      alle().filter((u) => u.empfaengerSub === sub),
+    ),
+    rechteVon: vi.fn<RechteUeberlassungenStore['rechteVon']>(async (sub, heute = heuteBerlin()) => [
+      ...new Set(
+        alle()
+          .filter((u) => u.empfaengerSub === sub)
+          .flatMap((u) => wirkung(u, heute).wirksameRechte),
+      ),
+    ]),
+    empfaengerMitRecht: vi.fn<RechteUeberlassungenStore['empfaengerMitRecht']>(
+      async (recht, heute = heuteBerlin()) => [
+        ...new Set(
+          alle()
+            .filter((u) => wirkung(u, heute).wirksameRechte.includes(recht))
+            .map((u) => u.empfaengerSub),
+        ),
+      ],
+    ),
+    /** Mirrors the store: deleting a Besetzung deletes its Überlassungen. */
+    besetzungGeloescht: (besetzungId: string) => {
+      for (const [id, z] of zeilen) if (z.besetzungId === besetzungId) zeilen.delete(id);
+    },
+  } satisfies RechteUeberlassungenStore & { besetzungGeloescht: (id: string) => void };
+  return { fake, zeilen };
+}
+
+export function makeApp(pingDb = async () => {}, appUrl?: string, authCacheTtlMs = 0) {
   const userAdmin = {
     rollen: vi.fn(async () => new Map<string, string[]>()),
     konten: vi.fn(async () => new Map<string, Konto>()),
@@ -699,6 +793,8 @@ export function makeApp(pingDb = async () => {}, appUrl?: string) {
     }),
   };
   const postenListe = new Map<string, PostenDetails>();
+  const { fake: rechteUeberlassungen, zeilen: ueberlassungsZeilen } =
+    makeRechteUeberlassungenFake(postenListe);
   const posten = {
     alle: vi.fn(async (mitArchiv: boolean) =>
       [...postenListe.values()].filter((p) => mitArchiv || !p.archiviert),
@@ -763,7 +859,9 @@ export function makeApp(pingDb = async () => {}, appUrl?: string) {
       const p = postenListe.get(postenId);
       const vorher = p?.besetzungen.length ?? 0;
       if (p) p.besetzungen = p.besetzungen.filter((b) => b.id !== id);
-      return (p?.besetzungen.length ?? 0) < vorher;
+      const geloescht = (p?.besetzungen.length ?? 0) < vorher;
+      if (geloescht) rechteUeberlassungen.besetzungGeloescht(id);
+      return geloescht;
     }),
     besetzungenVon: vi.fn(async (sub: string) =>
       [...postenListe.values()]
@@ -808,12 +906,69 @@ export function makeApp(pingDb = async () => {}, appUrl?: string) {
   const buch = buchFake.store;
   const { store: protokolle, liste: protokollListe } = createFakeProtokolleStore();
   const { store: todos, liste: todosListe } = createFakeTodosStore();
+  const { store: anleitungen, liste: anleitungenListe } = createFakeAnleitungenStore();
+  const anleitungsbilder = {
+    uploadVorbereiten: vi.fn(async (anleitungId: string, groesse: number) => ({
+      uploadUrl: `https://s3.example/upload?size=${groesse}`,
+      schluessel: `anleitungsbilder/${anleitungId}/00000000-0000-4000-8000-000000000001.jpg`,
+    })),
+    anzeigeUrl: vi.fn(async (key: string) => `https://s3.example/${key}`),
+    schluesselLoeschen: vi.fn<(schluessel: readonly string[]) => Promise<void>>(async () => {}),
+    loeschen: vi.fn<(anleitungId: string) => Promise<void>>(async () => {}),
+  };
+  const { store: themen, liste: themenListe } = createFakeThemenStore();
+  const {
+    store: feedback,
+    liste: feedbackListe,
+    eintraege: feedbackEintraege,
+  } = createFakeFeedbackStore();
+  const feedbackbilder = {
+    uploadVorbereiten: vi.fn(async (sub: string, _typ: string, groesse: number) => ({
+      uploadUrl: `https://s3.example/upload?size=${groesse}`,
+      key: `feedbackbilder/${sub}/00000000-0000-4000-8000-000000000001.jpg`,
+    })),
+    anzeigeUrl: vi.fn(async (key: string) => `https://s3.example/${key}`),
+    loeschen: vi.fn<(key: string) => Promise<void>>(async () => {}),
+  };
+  const {
+    store: monitor,
+    typen: monitorTypen,
+    ressourcen: monitorRessourcen,
+    monitore: monitorMonitore,
+    zaehler: monitorZaehler,
+  } = createFakeMonitorStore();
+  const monitorbilder = {
+    uploadVorbereiten: vi.fn(async (_typ: string, groesse: number) => ({
+      uploadUrl: `https://s3.example/upload?size=${groesse}`,
+      key: 'monitorbilder/00000000-0000-4000-8000-000000000001.jpg',
+    })),
+    anzeigeUrl: vi.fn(async (key: string) => `https://s3.example/${key}`),
+    loeschen: vi.fn<(key: string) => Promise<void>>(async () => {}),
+  };
   const {
     store: privatpartys,
     personen: privatpartyPersonen,
     liste: privatpartyListe,
     nachrichtenListe: privatpartyNachrichten,
   } = createFakePrivatpartysStore();
+  // Schulungen: a fake with a real hash chain; tests put the events of its Termine into `schulungEvents`.
+  const schulungEvents = new Map<string, EventDaten>();
+  const schulungenFake = createFakeSchulungenStore({
+    events: schulungEvents,
+    aktive: () =>
+      [...zeilen.values()]
+        .filter((z) => (z.status === 'anwaerter' || z.status === 'mitglied') && !z.deaktiviertAm)
+        .map((z) => z.sub),
+    nichtDeaktiviert: () => [...zeilen.values()].filter((z) => !z.deaktiviertAm).map((z) => z.sub),
+    em: () =>
+      [...zeilen.values()].filter((z) => z.status === 'em' && !z.deaktiviertAm).map((z) => z.sub),
+    posten: postenListe,
+  });
+  kalender.eventAnlegen.mockImplementation(async (_daten, _von, schulung) => {
+    const id = 'e1';
+    if (schulung) schulungenFake.terminAnlegen(schulung.schulungId, id, schulung.einladenMonate);
+    return id;
+  });
   const partymail = createFakePartyMail();
   const profilbilder = {
     uploadVorbereiten: vi.fn(async (sub: string) => ({
@@ -922,6 +1077,8 @@ export function makeApp(pingDb = async () => {}, appUrl?: string) {
     },
   });
   const app = createApp({
+    // Tests change the fake stores directly between requests, so they run without the auth cache by default.
+    authCacheTtlMs,
     verifyToken: async (token) => {
       const user = users[token];
       if (!user) throw new Error('bad token');
@@ -931,12 +1088,20 @@ export function makeApp(pingDb = async () => {}, appUrl?: string) {
     emailAenderung,
     mitglieder,
     posten,
+    rechteUeberlassungen,
     waren,
     inventar,
     kalender,
     schluessel,
     schluesselAnfragen,
+    themen,
     todos,
+    anleitungen,
+    anleitungsbilder,
+    feedback,
+    feedbackbilder,
+    monitor,
+    monitorbilder,
     umfragen,
     trichter,
     lagerAbgleich,
@@ -944,6 +1109,7 @@ export function makeApp(pingDb = async () => {}, appUrl?: string) {
     buch,
     protokolle,
     privatpartys,
+    schulungen: schulungenFake.store,
     partymail: partymail.mail,
     benachrichtigungen,
     onedrive,
@@ -963,6 +1129,9 @@ export function makeApp(pingDb = async () => {}, appUrl?: string) {
     emailAenderung,
     mitglieder,
     posten,
+    postenListe,
+    rechteUeberlassungen,
+    ueberlassungsZeilen,
     profilbilder,
     protokollbilder,
     finanzarchiv,
@@ -985,18 +1154,36 @@ export function makeApp(pingDb = async () => {}, appUrl?: string) {
     schluesselAnfragen,
     anfragenFake,
     todos,
+    anleitungen,
+    anleitungsbilder,
     todosListe,
+    anleitungenListe,
+    themen,
+    themenListe,
+    feedback,
+    feedbackListe,
+    feedbackEintraege,
+    feedbackbilder,
+    monitor,
+    monitorTypen,
+    monitorRessourcen,
+    monitorMonitore,
+    monitorZaehler,
+    monitorbilder,
     umfragen,
     umfragenListe,
     trichter,
     lagerAbgleichFake,
     finanzenFake,
     buchFake,
+    protokolle,
     protokollListe,
     privatpartys,
     privatpartyPersonen,
     privatpartyListe,
     privatpartyNachrichten,
+    schulungenFake,
+    schulungEvents,
     partymail: partymail.zustand,
     push,
     pushMitglieder,

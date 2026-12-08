@@ -351,8 +351,36 @@ export const umfrageEingabeSchema = z
       .transform((v) => v ?? false),
     /** Editing: confirms that votes become invalid (otherwise 409). */
     bestaetigt: z.boolean().optional(),
+    /**
+     * Create only: the poll finds the date of a Termin of this Schulung (needs `termin` with a
+     * Kategorie of art Teilnahme, no Vorlage). `einladenMonate` / `em` as on the event.
+     */
+    schulung: z
+      .object({
+        schulungId: z.uuid('Ungültige Schulung.'),
+        einladenMonate: z
+          .number()
+          .int('Bitte gib eine ganze Zahl an.')
+          .min(0, 'Die Monate dürfen nicht negativ sein.')
+          .max(120, 'Höchstens 120 Monate.'),
+        em: z.boolean(),
+      })
+      .optional(),
   })
   .superRefine((u, ctx) => {
+    if (u.schulung && !u.termin) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['schulung'],
+        message: 'Eine Schulung gibt es nur bei Terminumfragen.',
+      });
+    } else if (u.schulung && u.termin?.vorlageId) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['schulung'],
+        message: 'Ein Schulungstermin hat keine Vorlage.',
+      });
+    }
     if (u.anonym && (u.termin || u.terminFrei)) {
       ctx.addIssue({
         code: 'custom',
@@ -761,6 +789,8 @@ export interface UmfrageListeDto {
   terminumfrage: boolean;
   /** Scheduling without an event (free-text dates). */
   terminFrei: boolean;
+  /** The Schulung whose Termin the poll finds; null otherwise. */
+  schulung?: { id: string; name: string } | null;
 }
 
 export interface UmfrageOptionDto {

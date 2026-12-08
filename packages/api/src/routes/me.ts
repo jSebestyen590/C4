@@ -12,8 +12,10 @@ import {
 import { UsernameTakenError } from '../admin';
 import { CodeUngueltig, EmailVergeben, NeuAnmeldungNoetig } from '../emailaenderung';
 import { kanaeleSchreiben } from '../mitglieder';
+import { meldeMitgliedAktiviert } from '../mitgliedAktiviertBenachrichtigung';
 import { profilbildPrefix } from '../profilbilder';
 import { type AuthEnv } from '../auth';
+import { bestEffort } from '../benachrichtigungen';
 import type { RoutenKontext } from './kontext';
 
 /** Maps the email-change errors to HTTP statuses the web app can tell apart. */
@@ -34,14 +36,22 @@ export const meRoutes = (ctx: RoutenKontext) => {
   const { deps, auth, profilBearbeiten, alsMitglied } = ctx;
 
   const eigenePosten = async (sub: string) =>
-    (await deps.posten.aktuelleNachMitglied()).get(sub) ?? [];
+    (await deps.posten.aktuelleNachMitglied(undefined, sub)).get(sub) ?? [];
+
+  /**
+   * Whether the member already activated their account. The new member is announced when they set
+   * their first username: only the member sets it, and the profile page saves the name before it, so
+   * the message carries the current name. The dedupe key keeps it to one message.
+   */
+  const istAktiviert = async (kennung: string) =>
+    Boolean(await deps.userAdmin.getPreferredUsername(kennung));
 
   return new Hono<AuthEnv>()
     .get('/me', auth, async (c) => {
       const user = c.get('user');
       const me: Me = {
         sub: user.sub,
-        anrede: (await deps.mitglieder.holen(user.sub))?.anrede ?? 'neutral',
+        anrede: c.get('profil')?.anrede ?? 'neutral',
         preferredUsername: await deps.userAdmin.getPreferredUsername(user.username ?? user.sub),
         groups: user.groups,
         permissions: c.get('permissions'),
@@ -51,6 +61,8 @@ export const meRoutes = (ctx: RoutenKontext) => {
     .put('/me/username', auth, zValidator('json', setUsernameSchema), async (c) => {
       const user = c.get('user');
       const { username } = c.req.valid('json');
+      const kennung = user.username ?? user.sub;
+      const warAktiviert = await istAktiviert(kennung);
       try {
         await deps.userAdmin.setPreferredUsername(user.username ?? user.sub, username);
       } catch (err) {
@@ -58,6 +70,19 @@ export const meRoutes = (ctx: RoutenKontext) => {
           throw new HTTPException(409, { message: 'Username already taken' });
         }
         throw err;
+      }
+      if (!warAktiviert) {
+        await bestEffort(async () => {
+          const profil = await deps.mitglieder.holen(user.sub);
+          await meldeMitgliedAktiviert(deps.benachrichtigungen, {
+            sub: user.sub,
+            username,
+            vorname: profil?.vorname ?? '',
+            nachname: profil?.nachname ?? '',
+            status: profil?.status ?? 'anwaerter',
+            anrede: profil?.anrede ?? 'neutral',
+          });
+        });
       }
       return c.json({ username });
     })

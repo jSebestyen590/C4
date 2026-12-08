@@ -24,6 +24,16 @@ export function createFakeSchluesselAnfragenStore() {
     async anfragen() {
       return [...anfragen.values()].map(kopie);
     },
+    async offeneFuerErinnerung(heute, erinnertBis) {
+      return [...anfragen.values()]
+        .filter(
+          (a) =>
+            a.status === 'offen' &&
+            a.datum >= heute &&
+            a.erinnert.getTime() <= erinnertBis.getTime(),
+        )
+        .map(kopie);
+    },
     async anfrage(id) {
       const a = anfragen.get(id);
       return a && kopie(a);

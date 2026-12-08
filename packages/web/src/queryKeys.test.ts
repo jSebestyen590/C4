@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { benachrichtigungKeys } from './benachrichtigungVerlauf';
+import { feedbackKeys } from './feedbackDaten';
 import { finanzenKeys } from './finanzenDaten';
 import { inventarKeys } from './inventarDaten';
 import { kalenderKeys } from './kalenderDaten';
 import { protokollKeys } from './protokollDaten';
 import { historieKeys, inventurKeys, mitgliederKeys, postenKeys } from './queryKeys';
+import { schulungKeys } from './schulungDaten';
 import { todoKeys } from './todoDaten';
 import { gebindeKeys, lagerortKeys, warenKeys } from './warenDaten';
 
@@ -27,6 +29,8 @@ describe('query keys', () => {
     expect(gebindeKeys.alle).toEqual(['gebinde']);
     expect(inventurKeys.alle).toEqual(['inventuren']);
     expect(historieKeys.alle).toEqual(['historie']);
+    expect(schulungKeys.alle).toEqual(['schulungen']);
+    expect(feedbackKeys.alle).toEqual(['feedback']);
   });
 
   it('keeps the keys below the prefixes', () => {

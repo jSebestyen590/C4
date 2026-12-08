@@ -105,7 +105,8 @@ import {
   useRechnungssteller,
 } from '../finanzenDaten';
 import { schluesselFuer } from '../buchungFormular';
-import { mitgliedOptionen, useMitgliederListe } from '../organisator';
+import { MitgliedSelect } from '../MitgliedSelect';
+import { useMitgliederListe } from '../organisator';
 import { StueckelungFeld } from '../StueckelungFeld';
 import { HINWEIS_DAUER_MS } from '../gebuchtHinweis';
 import { lokalIstNeuer, lokalLesen, lokalLoeschen, lokalSpeichern } from '../entwurfSpeicher';
@@ -1017,16 +1018,15 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
                   />
                 )}
                 {form.zahlweg === 'auslage' && (
-                  <Select
+                  <MitgliedSelect
                     label={<FeldLabel text="Mitglied (hat bezahlt)" hilfe={HILFE.belege.auslage} />}
                     placeholder="Mitglied suchen"
                     onKeyDownCapture={enterWaehltErsteOption}
                     onBlurCapture={blurWaehltMarkierte}
                     onFocus={(e) => e.currentTarget.select()}
                     allowDeselect={false}
-                    searchable
                     selectFirstOptionOnChange
-                    data={mitgliedOptionen((mitglieder.data ?? []).filter((m) => !m.deaktiviert))}
+                    mitglieder={(mitglieder.data ?? []).filter((m) => !m.deaktiviert)}
                     value={form.mitgliedId}
                     onChange={(v) => aendern((f) => ({ ...f, mitgliedId: v }))}
                     nothingFoundMessage="Kein Mitglied gefunden"

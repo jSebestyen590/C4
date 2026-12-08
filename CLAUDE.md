@@ -51,7 +51,10 @@ they only carry the tools they need, so each call starts with a much smaller con
   implementation step. Small features stay in the planning session. This applies even when the
   prompt says "plan and implement": write the plan file, then propose a new session for the
   implementation instead of starting it here (Scheibe 5 in one session: ~180k average main context,
-  separately planned Scheibe 8: ~145k at twice the size).
+  separately planned Scheibe 8: ~145k at twice the size). Once the user approves the plan, start the
+  implementation session directly (`start_session` with `initiation: "user_asked"`, context `fresh`,
+  brief pointing to the plan file and branch), not as a proposal card: cards don't reach the user over
+  Remote Control.
 - Dev feedback rounds run in a fresh session each: when a round is done (fixed, pushed, deployed),
   end with the `- [ ]` checklist of open and re-test points and propose a new session that starts
   from that checklist and the PR/branch. Long multi-day feedback sessions grew to 200k+ average main
@@ -90,17 +93,20 @@ they only carry the tools they need, so each call starts with a much smaller con
   (`lsof -i :5173 -i :3000`), start the first free slot `dev-1` ... `dev-9` from `.claude/launch.json`
   (web 5173+n, API 3000+n) and pass `E2E_BASE_URL=http://localhost:<web port>/app/` to `tester`.
   Don't edit files while an E2E run is going (Vite/tsx restart and the run fails).
-- **Deploy to dev only when the branch changes migrations, secrets or infra (Terraform)**: those are
-  shared by dev and every local stack. Only one such branch may be on dev at a time. Before deploying,
-  check `gh run list --workflow deploy.yml --limit 5`: if the latest dev deploy is another branch than
-  `main` (or yours), another session is using dev; ask the user before deploying over it. After testing,
-  merging to `main` redeploys dev from `main`.
+- **When a change is done and tested locally: always commit, push and open a PR** (no need to ask), then
+  **deploy the branch to dev** so the user can test it there. Only one branch may be on dev at a time
+  (migrations, secrets and infra are shared by dev and every local stack). Before deploying, check
+  `gh run list --workflow deploy.yml --limit 5`: deploy only if the latest dev deploy is `main` (or your
+  own branch); if it is another branch, another session is using dev, so ask the user first. After
+  testing, merging to `main` redeploys dev from `main`.
 - Deploy with `gh workflow run deploy.yml --ref <branch> -f env=dev` (a push to `main` deploys dev
   automatically, tags `v*` deploy prod after the repo owner approves it in the `prod` environment).
   Commit and push first; the workflow deploys the pushed ref.
 - Browser checks run locally or on https://dev.c4-leipzig.de/app/ (`browser-check` agent). Log in through
-  the dev Cognito hosted UI with the admin test account `Testuser2`; the password is in the user's memory
-  (`reference_dev_testuser.md`), never put it into the repo or chat.
+  the dev Cognito hosted UI with the admin test account `Testuser2`; for flows with several members there are
+  `Testuser3` ... `Testuser5` with the same password. The password is in the user's memory
+  (`reference_dev_testuser.md`), never put it into the repo or chat. E2E specs use them via `alsBenutzer`
+  (`docs/e2e.md`).
 
 ## E2E tests (Playwright)
 
@@ -125,10 +131,16 @@ See `docs/e2e.md`. Package `packages/e2e`, runs against dev or the local stack
      `docs/e2e.md` (section "Flow-Specs") and the existing helpers, writes specs for the flows marked `Spec: ja`
      and runs them itself against the local stack. It debugs failures from Playwright's output and
      `error-context.md`, not in the browser pane. Mark converted flows `Spec: <file>`.
+  4. Merge gate: before merging (or enabling auto-merge on) a feature PR, run
+     `grep -rn 'Spec: ja' docs/plans/`. If a flow of this feature is still `Spec: ja`, do step 3 first, in the same PR.
+     Whether a round is the last one is often only clear at merge time, so this check runs at every merge.
   - Once a flow has a spec, a change to that flow updates the spec in the same change, and `pnpm e2e` replaces the
     `browser-check` for it.
-  - Specs only for flows that change data, have several steps or are costly when broken (Finanzen paths first).
-    Read-only pages are covered by the layout smoke test. Test data uses the prefix `E2E`.
+  - Every flow that changes data gets `Spec: ja` (Finanzen paths first). `Spec: nein` only for read-only flows
+    (covered by the layout smoke test) or when a spec is technically not feasible; every `nein` carries its reason
+    in parentheses. A not-feasible `nein` is also listed in `docs/e2e.md` ("Grenzen", "Flows ohne Spec") in the same
+    change, so the gaps stay visible. The main chat checks the `ja`/`nein` when copying a Prüfablauf and corrects
+    it if it doesn't follow this rule. Test data uses the prefix `E2E`.
 
 ## UI: mobile first (important)
 

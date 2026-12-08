@@ -31,8 +31,7 @@ export default defineConfig({
     { name: 'setup', testMatch: /.*\.setup\.ts/, use: { trace: 'off', screenshot: 'off' } },
     {
       name: 'phone',
-      testMatch: /.*\.spec\.ts/,
-      testIgnore: /routen-vollstaendig\.spec\.ts/,
+      testMatch: /smoke\.spec\.ts/,
       dependencies: ['setup'],
       use: {
         browserName: 'chromium',
@@ -43,9 +42,29 @@ export default defineConfig({
         storageState: '.auth/state.json',
       },
     },
+    // Flow-Specs (`<feature>.spec.ts`): Telefon-Viewport, ohne Retry (die Abläufe legen Daten an).
+    {
+      name: 'flows',
+      testMatch: /\.spec\.ts$/,
+      testIgnore: /(smoke|routen-vollstaendig)\.spec\.ts/,
+      dependencies: ['setup'],
+      retries: 0,
+      // Die Abläufe teilen sich das Testkonto (offene Bestätigungen), deshalb nacheinander.
+      fullyParallel: false,
+      timeout: 90_000,
+      use: {
+        actionTimeout: 10_000,
+        browserName: 'chromium',
+        viewport: { width: 375, height: 812 },
+        isMobile: true,
+        hasTouch: true,
+        deviceScaleFactor: 2,
+        storageState: '.auth/state.json',
+      },
+    },
     {
       name: 'desktop',
-      testMatch: /.*\.spec\.ts/,
+      testMatch: /(smoke|routen-vollstaendig)\.spec\.ts/,
       dependencies: ['setup'],
       use: {
         browserName: 'chromium',

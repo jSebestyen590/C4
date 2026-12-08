@@ -8,7 +8,7 @@ pro Transaktion, deshalb enthält jede Datei genau ein Statement.
 
 Migrationen sind SQL-Dateien in `packages/api/src/db/migrations/`, die `pnpm db:migrate` in Namensreihenfolge anwendet und in `schema_migrations` merkt. Aurora DSQL erlaubt nur ein DDL-Statement pro Transaktion, deshalb enthält jede Datei genau ein Statement. Rollback läuft über Down-Dateien in `migrations/down/`; Reset und Deploy-Workflow gelten nur für dev.
 
-Abschnitte: Rollback mit Down-Dateien, Deploy-Workflow (nur dev), Deploy-Reihenfolge und additive Migrationen, Umgebungsmarke (`app_info.env`), Reset (nur dev), Gleichzeitige Zugriffe, Fremdschlüssel und Löschen, Backups
+Abschnitte: Rollback mit Down-Dateien, Deploy-Workflow (nur dev), Deploy-Reihenfolge und additive Migrationen, Umgebungsmarke (`app_info.env`), Reset (nur dev), Gleichzeitige Zugriffe, Statements messen, Fremdschlüssel und Löschen, Backups
 
 ## Rollback mit Down-Dateien
 
@@ -107,6 +107,11 @@ Down-Dateien liegen getrennt in `packages/api/src/db/migrations/down/`:
 - 0254–0269 (Finanzen, Rechnungen): 0254–0256 fügen die Konten `forderungen`, `erloese_offen` und `sumup` idempotent ein (Down löscht sie), 0257–0269 legen die Tabellen `fin_rechnung_einstellungen`, `fin_rechnungsempfaenger`, `fin_rechnung_entwuerfe`, `fin_rechnungen`, `fin_rechnungsposten`, `fin_rechnung_zahlungen`, `fin_rechnung_dateien` und ihre Indizes an (Down löscht sie). Rollback-Ziel nur dafür: `0253_fin_datenexporte_mit_belegdateien`.
 - 0270–0271 (Posten): `posten.vorstand` (nullable boolean) und das Setzen für die drei Vorstandsposten. DSQL kann die Spalte nicht löschen, Down leert nur die Werte. Rollback-Ziel nur dafür: `0269_fin_rechnung_dateien`.
 - 0272–0279 (Finanzen, SumUp): 0272 fügt die Konten `kartenerloese` und `sumup-gebuehren` idempotent ein (das Guthaben ist das Konto `sumup` aus 0256), 0273–0279 legen `fin_sumup_transaktionen`, `fin_sumup_auszahlungen`, `fin_sumup_zuordnungen` (alle nur INSERT, `roh` als Text-JSON) und ihre Indizes an (Down löscht sie). Rollback-Ziel nur dafür: `0271_posten_vorstand_setzen`.
+- 0288–0299 (Schulungen): 0288–0294 legen die Tabellen `schulungen`, `schulung_zustaendigkeiten`, `schulung_termine` (Verknüpfung zum Event ohne FK, nur `abgeschlossen_seq` ändert sich), `schulung_eintraege` (Hash-Kette, nur INSERT, `inhalt` als Text-JSON), `schulung_zaehler`, die Genesis-Zeile `kette` und `schulung_exporte` (nur INSERT) an, 0295–0299 ihre Indizes (Down löscht sie). Rollback-Ziel nur dafür: `0287_vorstand_rechte_vergeben`.
+- 0300–0301 (Schulungen, Terminfindung): 0300 legt `schulung_umfragen` an (`umfrage_id` ist ein weicher Verweis ohne FK auf `umfragen`, wie `privatpartys.umfrage_id`), 0301 den Index auf `schulung_id` (Down löscht ihn). Rollback-Ziel nur dafür: `0299_schulung_eintraege_termin_idx`.
+- 0302–0306 (Themen): 0302 löscht die Tabelle `themen`, 0304 `thema_kommentare`, 0303 und 0305 ihre Indizes; 0306 entfernt `themen:verwalten` aus `posten_rechte`. Rollback-Ziel nur für die Themen: `0301_schulung_umfragen_schulung_idx`.
+- 0316–0318 (Monitore) legen `monitore` mit `token_hash` samt Indizes an; 0320–0323 ersetzen sie durch eine Tabelle mit `token` im Klartext (DSQL kann weder `DROP COLUMN` noch `DROP NOT NULL`): 0320 löscht die Tabelle (Down legt die alte an), 0321 legt die neue an, 0322/0323 die Indizes. Die Monitore gehen dabei verloren (dev: neu anlegen).
+- 0329–0332 (Indizes für Auth und Push): `posten_besetzungen(mitglied_sub)`, `posten_rechte(posten_id)`, `rechte_ueberlassung_rechte(ueberlassung_id)`, `push_abos(mitglied_sub)` (`CREATE INDEX ASYNC`, Down löscht sie). Rein additiv, Rollback-Ziel nur dafür: `0328_push_schluessel_leeren`.
 - 0110–0113 (Protokolle): 0110 löscht die Tabelle `protokolle`, 0111 den Index `protokolle_event_idx`; 0112 und 0113 fügen
   `event_kategorien.protokoll` und `protokoll_art` per `ALTER` hinzu, die Down-Dateien leeren nur die Werte. Rollback-Ziel nur für die Protokolle:
   `0109_bilder_ordner_cache`.
@@ -154,6 +159,24 @@ läuft der alte Code kurz gegen das neue Schema. Migrationen müssen deshalb add
 (Spalten löschen, umbenennen oder `NOT NULL` verschärfen nie zusammen mit dem Code, der sie noch braucht).
 Beim allerersten Deploy gibt es noch keine Datenbank; dann läuft die Migration nach dem Apply.
 
+## Geheimnisse (Secrets Manager)
+
+Zugangsdaten stehen nicht in der DB, sondern in **einem** Secret je Umgebung, `c4-<env>-secrets`. Terraform legt nur das leere
+Secret an (nie eine Version, nichts davon im State); der Inhalt wird von Hand in der Konsole eingetragen: JSON mit vier
+optionalen Abschnitten. Fehlt ein Abschnitt oder ist er unvollständig, ist das Feature aus.
+
+| Abschnitt   | Felder                                     | Feature                              |
+| ----------- | ------------------------------------------ | ------------------------------------ |
+| `partymail` | Postfach, IMAP/SMTP (siehe README)         | Privatpartys (`privatpartys.md`)     |
+| `sumup`     | `apiKey`, `merchantCode`, `abDatum`        | SumUp-Import (`finanzen.md`)         |
+| `onedrive`  | `clientId`, `clientSecret`, `bilderOrdner` | Bilder, Protokoll-PDFs (`bilder.md`) |
+| `vapid`     | `publicKey`, `privateKey`                  | Web Push (`benachrichtigungen.md`)   |
+
+Die Lambda bekommt die ARN über `SECRETS_ARN` und darf das Secret nur **lesen** (`createSecretLeser` in `src/secrets.ts`, 5 Minuten
+Cache, je Abschnitt ein Schema). Die OneDrive-**Tokens** (Refresh, Access, Ablauf) bleiben in der DB (`onedrive_verbindung`),
+weil die API sie laufend erneuert. Veraltete Spalten (DSQL kennt kein `DROP COLUMN`, Migration 0327/0328 leert sie):
+`onedrive_verbindung.client_id`, `client_secret`, `basis_pfad` und die ganze Tabelle `push_schluessel`.
+
 ## Umgebungsmarke (`app_info.env`)
 
 `pnpm db:migrate` schreibt `app_info('env', <Wert>)`, wenn `C4_ENV` gesetzt ist (der Deploy-Workflow setzt
@@ -197,6 +220,21 @@ Zeilen, schlägt eine mit SQLSTATE `40001` (Codes `OC000`/`OC001`) fehl.
 - **Regel für neuen Code:** In einem Transaktions-Callback nur Datenbankarbeit. Er kann mehrfach laufen;
   S3, Cognito, OneDrive, Mail, Push, `fetch` und das Ändern von Variablen außerhalb des Callbacks gehören
   davor oder danach.
+
+## Statements messen
+
+DSQL rechnet nach DPU, und die wachsen mit der Zahl der Statements. `pnpm db:statements` (`packages/api/src/db/statements-cli.ts`)
+zählt sie lokal gegen die DB aus `packages/api/.env.local` (dev, `pnpm dev:env`; AWS-Login nötig, z. B. `AWS_PROFILE=C4`):
+
+- `pnpm db:statements push`: zwei Push-Job-Läufe hintereinander mit der Zahl je Aufgabe; der zweite zeigt den Leerlauf. Der Lauf
+  ist echt: Fällige Erinnerungen gehen raus (wie beim nächsten geplanten Lauf auf dev).
+- `pnpm db:statements requests /api/me,/api/mitglieder [--benutzer Testuser2]`: Requests als dieses Mitglied mit seinen echten
+  Gruppen, ohne Token (die Token-Prüfung wird ersetzt). Nur der erste Request lädt Profil und Rechte, die folgenden nutzen den
+  Auth-Cache. Schreibende Requests nur bewusst messen, sie ändern dev.
+- `--details` listet die Statements gruppiert nach Text, häufigste zuerst.
+
+Gezählt wird jedes Statement über einen Pool-Client, auch `BEGIN`/`COMMIT`. Werte vom 7.12.2026 stehen in
+[refactoring.md](./refactoring.md) („DSQL-Grundlast“). Jobs mit Schleifen über Einträge: vorher und nachher messen.
 
 ## Fremdschlüssel und Löschen
 

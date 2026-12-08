@@ -1,5 +1,5 @@
 import { datumAnzeigen, erinnerungHeute, heuteBerlin, stundeBerlin, tagNachher } from '@c4/shared';
-import type { Benachrichtigungen } from './benachrichtigungen';
+import type { Benachrichtigungen, Sendung } from './benachrichtigungen';
 import { gueltigAbgestimmt, kreisDerUmfrage, type UmfrageKontext } from './umfrageAnsicht';
 import type { UmfrageDaten, UmfragenStore } from './umfragen';
 
@@ -145,7 +145,7 @@ export function registriereUmfrageAufgaben(
  * vote. The mandatory circle gets them regardless of the member's setting.
  */
 export async function umfrageErinnerungen(
-  sender: Sender,
+  sender: Pick<Benachrichtigungen, 'sendenAlle'>,
   store: Pick<UmfragenStore, 'laufende'>,
   kontext: (jetzt: Date) => Promise<UmfrageKontext>,
   jetzt: Date,
@@ -156,6 +156,7 @@ export async function umfrageErinnerungen(
   if (faellig.length === 0) return;
   const k = await kontext(jetzt);
 
+  const sendungen: Sendung[] = [];
   for (const u of faellig) {
     const erstellt = heuteBerlin(u.erstelltAm);
     const tage = {
@@ -167,20 +168,21 @@ export async function umfrageErinnerungen(
     for (const [sub, rolle] of kreisDerUmfrage(u, k)) {
       const n = tage[rolle];
       if (n === null || abgestimmt.has(sub)) continue;
-      try {
-        await sender.senden({
-          subs: [sub],
-          art: 'umfrage.erinnerung',
-          titel: 'Erinnerung: Umfrage',
-          text: erinnerungText(u.titel, u.endetAm, heute, rolle === 'pflicht'),
-          url: url(u),
-          // The end date is part of the key, so a postponed poll reminds again.
-          dedupeSchluessel: `umfrage.erinnerung:${u.id}:${u.endetAm}:${n}:${sub}`,
-          ohneEinstellung: rolle === 'pflicht',
-        });
-      } catch (err) {
-        console.error('Poll reminder failed', err);
-      }
+      sendungen.push({
+        subs: [sub],
+        art: 'umfrage.erinnerung',
+        titel: 'Erinnerung: Umfrage',
+        text: erinnerungText(u.titel, u.endetAm, heute, rolle === 'pflicht'),
+        url: url(u),
+        // The end date is part of the key, so a postponed poll reminds again.
+        dedupeSchluessel: `umfrage.erinnerung:${u.id}:${u.endetAm}:${n}:${sub}`,
+        ohneEinstellung: rolle === 'pflicht',
+      });
     }
+  }
+  try {
+    await sender.sendenAlle(sendungen);
+  } catch (err) {
+    console.error('Poll reminders failed', err);
   }
 }

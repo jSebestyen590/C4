@@ -1,0 +1,1 @@
+DROP INDEX IF EXISTS anleitung_schritte_anleitung_idx

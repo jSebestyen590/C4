@@ -6,29 +6,29 @@ liegen **nie im Repo**, sondern in einem Arbeitsordner außerhalb (Standard `~/C
 
 ## Entscheidungen
 
-| Thema                  | Entscheidung                                                                                                                                                                                        |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Thema                  | Entscheidung                                                                                                                                                                                          |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Auswahl                | Tabellen-Dateien (CSV, `;`, UTF-8 mit BOM, öffnet in Excel/Numbers). Spalte `entscheidung` (`uebernehmen` / `nicht` / `zusammen:<Ziel>`) und Zuordnungsspalten füllt Jan aus. Keine Seite in der App. |
-| Läufe                  | Lauf 1 (Dezember 2026): Stammdaten. Lauf 2 (Anfang Januar 2027, nach Abschluss 2026 in Access): Buch-Überträge.                                                                                      |
-| Konten, Safe, Kassen   | Werden **nicht** übernommen, sondern manuell in der App angelegt (Safe-Fächer, Kassen samt Grundbestand, Kategorien). Access-Konto „Lieferung" entfällt.                                               |
-| Eröffnung Safe/Bank    | Kein Import, kein neuer Code: freie Buchung `umbuchung` vom Konto `eroeffnung` („Eröffnung / Saldovortrag", neutral) auf die Safe-Fächer (mit Stückelung) und `bank`, Datum 01.01.2027.             |
-| Buch-Salden            | Neuer Eintragstyp „Übertrag": zählt nicht in der Rangliste, löst keinen Push aus, ist keine Abzahlung/Bareinnahme (wirkt nicht auf Kassenabrechnung/Journal).                                       |
-| Waren                  | Fehlende Waren und Gebinde werden aus Access angelegt (wo freigegeben), Steuersatz-Art je Artikel übernommen. Verkaufspreise (`tbl_01_VKP`) nicht: die App kennt keine.                              |
-| Rechnungssteller       | Name übernehmen; Access-`Rabatt` entfällt.                                                                                                                                                          |
-| Unentgeltliche Abgaben | `tbl_07_UA_Typ` gehört zu Scheibe 10, nicht hier.                                                                                                                                                   |
-| Ziel-Umgebung          | Probelauf auf dev, Abgleich, dann prod. Gleiches Skript, Umgebung per Parameter.                                                                                                                    |
+| Läufe                  | Lauf 1 (Dezember 2026): Stammdaten. Lauf 2 (Anfang Januar 2027, nach Abschluss 2026 in Access): Buch-Überträge.                                                                                       |
+| Konten, Safe, Kassen   | Werden **nicht** übernommen, sondern manuell in der App angelegt (Safe-Fächer, Kassen samt Grundbestand, Kategorien). Access-Konto „Lieferung" entfällt.                                              |
+| Eröffnung Safe/Bank    | Kein Import, kein neuer Code: freie Buchung `umbuchung` vom Konto `eroeffnung` („Eröffnung / Saldovortrag", neutral) auf die Safe-Fächer (mit Stückelung) und `bank`, Datum 01.01.2027.               |
+| Buch-Salden            | Neuer Eintragstyp „Übertrag": zählt nicht in der Rangliste, löst keinen Push aus, ist keine Abzahlung/Bareinnahme (wirkt nicht auf Kassenabrechnung/Journal).                                         |
+| Waren                  | Fehlende Waren und Gebinde werden aus Access angelegt (wo freigegeben), Steuersatz-Art je Artikel übernommen. Verkaufspreise (`tbl_01_VKP`) nicht: die App kennt keine.                               |
+| Rechnungssteller       | Name übernehmen; Access-`Rabatt` entfällt.                                                                                                                                                            |
+| Unentgeltliche Abgaben | `tbl_07_UA_Typ` gehört zu Scheibe 10, nicht hier.                                                                                                                                                     |
+| Ziel-Umgebung          | Probelauf auf dev, Abgleich, dann prod. Gleiches Skript, Umgebung per Parameter.                                                                                                                      |
 
 ## Quelle → Ziel
 
-| Access                                         | Zeilen | Ziel in der App                                                                                                       | Lauf |
-| ---------------------------------------------- | -----: | --------------------------------------------------------------------------------------------------------------------- | ---- |
-| `tbl_03_Rechnungssteller`                      |    103 | `fin_rechnungssteller` (`rechnungsstellerAnlegen`, `finanzenBelege.ts`)                                                | 1    |
-| `tbl_03_C4_RE_Empfaenger`                      |    102 | `fin_rechnungsempfaenger` (`rechnungsempfaengerAnlegen`, `finanzenRechnungen.ts:1064`); Anschrift aus Vorname/Nachname/Abteilung/c_o/Straße/Hausnummer/PLZ/Ort | 1    |
-| `tbl_01_Warengruppen`                          |     30 | `warengruppen` (bestehend oder neu) + `kategorie_id` (Kategorie muss vorher manuell angelegt sein)                     | 1    |
-| `tbl_01_Gebinde`                               |     71 | `gebinde` (`menge`/`einheit` aus Volumen/Einheit, `pfand_cent`, Kolli → Obergebinde mit `unter_gebinde_id`/`unter_anzahl`) | 1    |
-| `tbl_01_Artikel`                               |    568 | `waren` + `ware_gebinde` (Standard-Gebinde) + `fin_artikel.steuersatz_art` (0,19 → `regel`, 0,07 → `ermaessigt`, 0 → `keine`) | 1    |
-| `tbl_02_Mitglieder`                            |    127 | nur Zuordnung Access-ID → Cognito-`sub` (für Buchseiten), nichts wird angelegt                                         | 1    |
-| `tbl_04_Buch` + `tbl_04_Buch_Abrechnungen`     | 81 / 3460 | `buch_seiten` (Nummer, `mitglied_sub` oder `extern_name`) in Lauf 1; Übertrag-Eintrag mit Saldo 31.12.2026 in Lauf 2 | 1+2  |
+| Access                                     |    Zeilen | Ziel in der App                                                                                                                                                | Lauf |
+| ------------------------------------------ | --------: | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| `tbl_03_Rechnungssteller`                  |       103 | `fin_rechnungssteller` (`rechnungsstellerAnlegen`, `finanzenBelege.ts`)                                                                                        | 1    |
+| `tbl_03_C4_RE_Empfaenger`                  |       102 | `fin_rechnungsempfaenger` (`rechnungsempfaengerAnlegen`, `finanzenRechnungen.ts:1064`); Anschrift aus Vorname/Nachname/Abteilung/c_o/Straße/Hausnummer/PLZ/Ort | 1    |
+| `tbl_01_Warengruppen`                      |        30 | `warengruppen` (bestehend oder neu) + `kategorie_id` (Kategorie muss vorher manuell angelegt sein)                                                             | 1    |
+| `tbl_01_Gebinde`                           |        71 | `gebinde` (`menge`/`einheit` aus Volumen/Einheit, `pfand_cent`, Kolli → Obergebinde mit `unter_gebinde_id`/`unter_anzahl`)                                     | 1    |
+| `tbl_01_Artikel`                           |       568 | `waren` + `ware_gebinde` (Standard-Gebinde) + `fin_artikel.steuersatz_art` (0,19 → `regel`, 0,07 → `ermaessigt`, 0 → `keine`)                                  | 1    |
+| `tbl_02_Mitglieder`                        |       127 | nur Zuordnung Access-ID → Cognito-`sub` (für Buchseiten), nichts wird angelegt                                                                                 | 1    |
+| `tbl_04_Buch` + `tbl_04_Buch_Abrechnungen` | 81 / 3460 | `buch_seiten` (Nummer, `mitglied_sub` oder `extern_name`) in Lauf 1; Übertrag-Eintrag mit Saldo 31.12.2026 in Lauf 2                                           | 1+2  |
 
 Nutzungszahlen je Vorschlagszeile: Anzahl Belege/Posten/Rechnungen, letzte Verwendung (Datum). Zeilen ohne
 Verwendung seit 2024 schlägt das Skript mit `nicht` vor.
@@ -87,14 +87,14 @@ Verwendung seit 2024 schlägt das Skript mit `nicht` vor.
 
 ## Stand der Umsetzung
 
-Branch `finanzen-uebernahme`, PR siehe unten. Kein dev-Deploy (Migration 0283 ist auf dev noch nicht eingespielt).
+Branch `finanzen-uebernahme`, PR siehe unten. Kein dev-Deploy (Migration 0333 ist auf dev noch nicht eingespielt).
 
-| Bereich         | Dateien                                                                                                                                                 |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Buch-Übertrag   | Migration `0283_buch_eintraege_art.sql`, `buch.ts` (`uebertragAnlegen`, Storno negiert `betragCent` und erbt `art`, `fuerRangliste` ohne Überträge), `buch.fake.ts`, `shared/src/buch.ts` (`BuchEintragArt`), `routes/buch.ts`, `web/src/BuchVerlauf.tsx` (Badge „Übertrag") |
-| `fin_artikel`   | `finanzenBelege.ts` / `.fake.ts`: `artikelAnlegen` (idempotent über `name_norm`, Legacy-`steuersatz` aus der Art)                                         |
-| Skript          | `packages/api/scripts/uebernahme/` (`main.ts` CLI, `access.ts` mdb-export, `umgebung.ts` Lambda-Env, `appdaten.ts`, `vorschlag.ts`, `pruefen.ts`, `importieren.ts`, `salden.ts`, `csv.ts`, `mapping.ts`), Script `pnpm uebernahme` |
-| Docs            | `docs/finanzen.md` („Übernahme aus Access"), `docs/buch.md` (Übertrag), Stand-Tabelle `docs/plans/finanzen.md`                                          |
+| Bereich       | Dateien                                                                                                                                                                                                                                                                      |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Buch-Übertrag | Migration `0333_buch_eintraege_art.sql`, `buch.ts` (`uebertragAnlegen`, Storno negiert `betragCent` und erbt `art`, `fuerRangliste` ohne Überträge), `buch.fake.ts`, `shared/src/buch.ts` (`BuchEintragArt`), `routes/buch.ts`, `web/src/BuchVerlauf.tsx` (Badge „Übertrag") |
+| `fin_artikel` | `finanzenBelege.ts` / `.fake.ts`: `artikelAnlegen` (idempotent über `name_norm`, Legacy-`steuersatz` aus der Art)                                                                                                                                                            |
+| Skript        | `packages/api/scripts/uebernahme/` (`main.ts` CLI, `access.ts` mdb-export, `umgebung.ts` Lambda-Env, `appdaten.ts`, `vorschlag.ts`, `pruefen.ts`, `importieren.ts`, `salden.ts`, `csv.ts`, `mapping.ts`), Script `pnpm uebernahme`                                           |
+| Docs          | `docs/finanzen.md` („Übernahme aus Access"), `docs/buch.md` (Übertrag), Stand-Tabelle `docs/plans/finanzen.md`                                                                                                                                                               |
 
 Abweichungen vom Plan:
 
@@ -113,6 +113,6 @@ einer unabhängigen Rechnung aus Access.
 
 Offen:
 
-- Lauf 2 (`importieren --lauf 2`) und die Übertrag-Anzeige sind auf dev noch nicht getestet (brauchen Migration 0283, also dev-Deploy oder Merge).
+- Lauf 2 (`importieren --lauf 2`) und die Übertrag-Anzeige sind auf dev noch nicht getestet (brauchen Migration 0333, also dev-Deploy oder Merge).
 - Jan bearbeitet die CSVs in `~/C4-Uebernahme/dev/` (31 Empfänger ohne Anschrift, 4 Buchnummern auf dev schon vergeben, 21 Warengruppen ohne Kategorie, 1 Gebinde ohne Menge).
 - Die Probedaten von Lauf 1 liegen jetzt in der dev-DB.
