@@ -126,6 +126,8 @@ export interface AppDeps {
   sumupAbrufen: (jetzt: Date) => Promise<SumupAbrufErgebnis>;
   /** Resolves when the database answers `select 1`. */
   pingDb: () => Promise<void>;
+  /** TTL of the auth cache in ms (default 30 s; 0 = off). */
+  authCacheTtlMs?: number;
 }
 
 /** Routes without a login: health, calendar feed, vCard and the monitor display (the token is part of the path). */
@@ -149,6 +151,15 @@ export function createApp(deps: AppDeps) {
           return next();
         }
         return ctx.auth(c, next);
+      })
+      // Rights, Posten, status and deactivation only change through writing requests: drop the cached
+      // profiles and rights afterwards (also when the request failed half-way).
+      .use('*', async (c, next) => {
+        try {
+          await next();
+        } finally {
+          if (!['GET', 'HEAD', 'OPTIONS'].includes(c.req.method)) ctx.authCacheLeeren();
+        }
       })
       .route('/', healthRoutes())
       .route('/', meRoutes(ctx))

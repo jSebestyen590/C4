@@ -1,0 +1,1 @@
+DROP INDEX IF EXISTS rechte_ueberlassung_rechte_ueberlassung_idx

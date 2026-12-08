@@ -24,6 +24,7 @@ export async function pushAbgleichen(api: Api): Promise<boolean> {
   try {
     if (!(await hatLokalesAbo())) return false;
     const { publicKey } = await unwrap(await api.push.schluessel.$get());
+    if (!publicKey) return false;
     const abo = await geraetAbgleichen(publicKey);
     if (!abo) return false;
     await unwrap(await api.push.abos.$post({ json: abo }));
@@ -78,6 +79,13 @@ export function usePushGeraet() {
         return false;
       }
       const { publicKey } = await unwrap(await api.push.schluessel.$get());
+      if (!publicKey) {
+        notifications.show({
+          color: 'yellow',
+          message: 'Push-Benachrichtigungen sind nicht eingerichtet.',
+        });
+        return false;
+      }
       const abo = await geraetAbonnieren(publicKey);
       await unwrap(await api.push.abos.$post({ json: abo }));
       notifications.show({ color: 'green', message: 'Push ist auf diesem Gerät aktiv.' });

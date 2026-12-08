@@ -228,9 +228,14 @@ export interface KettenDaten {
   zaehlerHash: string;
 }
 
+/** An account without its balances. */
+export type KontoStamm = Omit<KontoDto, 'saldoCent' | 'saldoGesamtCent'>;
+
 export interface FinanzenStore extends BelegeStore, RechnungenStore, SumupStore, AuswertungenStore {
   /** All accounts by name with their balance (sum of own lines). */
   konten(mitArchiv: boolean): Promise<KontoDto[]>;
+  /** Like `konten`, but without balances (no scan over all lines); for lookups of name, type or archive flag. */
+  kontenOhneSalden(mitArchiv: boolean): Promise<KontoStamm[]>;
   /** Throws KontoUngueltig for an unknown parent. */
   kontoAnlegen(daten: KontoNeu): Promise<string>;
   /**
@@ -1559,6 +1564,22 @@ export function createFinanzenStore(db: Db): FinanzenStore {
           archiviert: k.archiviert,
           saldoCent: saldo.get(k.id) ?? 0,
           saldoGesamtCent: gesamt.get(k.id) ?? 0,
+        }));
+    },
+
+    async kontenOhneSalden(mitArchiv) {
+      const alle = await db.select().from(finKonten).orderBy(asc(finKonten.name));
+      return alle
+        .filter((k) => mitArchiv || !k.archiviert)
+        .map((k) => ({
+          id: k.id,
+          name: k.name,
+          art: k.art,
+          parentId: k.parentId,
+          stueckelung: k.stueckelung,
+          steuersatzArt: k.steuersatzArt,
+          euerZeile: k.euerZeile,
+          archiviert: k.archiviert,
         }));
     },
 

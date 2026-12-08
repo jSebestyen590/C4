@@ -23,7 +23,7 @@ import {
   terminVorbereiten as terminVorbereitenModul,
   umfrageSpeichern as umfrageSpeichernModul,
 } from '../umfrageSpeichern';
-import { authenticate, requireAnyPermission, requirePermission } from '../auth';
+import { authenticate, type Profil, requireAnyPermission, requirePermission } from '../auth';
 import type { AppDeps } from '../app';
 
 /** "2026-11-01T09:00:00.000Z_<id>" */
@@ -39,6 +39,9 @@ export function cursorLesen(wert: string | undefined): UmfragenCursor | undefine
 }
 export const MITGLIED_DEAKTIVIERT = 'Das Mitglied ist deaktiviert.';
 
+/** How long a loaded profile and its effective rights are reused (ms). */
+export const AUTH_CACHE_TTL_MS = 30_000;
+
 export function baueKontext(deps: AppDeps) {
   /** Rights beyond status and group: those of the current Posten plus those passed on to the member. */
   const effektiveRechte = async (sub: string): Promise<Permission[]> => {
@@ -48,14 +51,42 @@ export function baueKontext(deps: AppDeps) {
     ]);
     return [...new Set([...vomPosten, ...ueberlassen])];
   };
-  const auth = authenticate(
-    deps.verifyToken,
-    async (sub) => {
-      const row = await deps.mitglieder.holen(sub);
-      return row && { status: row.status, deaktiviert: istDeaktiviert(row) };
-    },
-    (sub) => effektiveRechte(sub),
-  );
+  // Per-process cache of profile and effective rights per sub. It holds the promises, so parallel
+  // requests of one page share a single load; rejected loads are dropped at once. Writing requests
+  // clear it (`authCacheLeeren`); other instances see changes after the TTL at the latest.
+  const ttl = deps.authCacheTtlMs ?? AUTH_CACHE_TTL_MS;
+  const authCache = new Map<
+    string,
+    { bis: number; profil: Promise<Profil | undefined>; rechte: Promise<Permission[]> }
+  >();
+  const geladen = (sub: string) => {
+    const jetzt = Date.now();
+    const treffer = authCache.get(sub);
+    if (ttl > 0 && treffer && treffer.bis > jetzt) return treffer;
+    const eintrag = {
+      bis: jetzt + ttl,
+      profil: deps.mitglieder.holen(sub).then(
+        (row): Profil | undefined =>
+          row && {
+            status: row.status,
+            deaktiviert: istDeaktiviert(row),
+            anrede: row.anrede ?? 'neutral',
+          },
+      ),
+      rechte: effektiveRechte(sub),
+    };
+    if (ttl > 0) {
+      authCache.set(sub, eintrag);
+      const entfernen = () => {
+        if (authCache.get(sub) === eintrag) authCache.delete(sub);
+      };
+      eintrag.profil.catch(entfernen);
+      eintrag.rechte.catch(entfernen);
+    }
+    return eintrag;
+  };
+  const authCacheLeeren = () => authCache.clear();
+  const auth = authenticate(deps.verifyToken, geladen);
   const adminOnly = requirePermission('users:manage');
   const mitgliederLesen = requirePermission('mitglieder:lesen');
   const profilBearbeiten = requirePermission('profil:bearbeiten');
@@ -348,9 +379,45 @@ export function baueKontext(deps: AppDeps) {
     return liste.sort((a, b) => sortKey(a).localeCompare(sortKey(b), 'de'));
   };
 
+  /**
+   * One member by username (case-insensitive) or sub, as `alleMitglieder(verwaltet, true)` would list
+   * them (profile rows incl. deactivated ones, plus enabled accounts without a profile), but loaded
+   * for this member only.
+   */
+  const mitgliedNachKennung = async (
+    kennung: string,
+    verwaltet: boolean,
+  ): Promise<Mitglied | undefined> => {
+    const konten = await deps.userAdmin.konten();
+    const sucheName = kennung.toLowerCase();
+    const sub =
+      [...konten.values()].find((k) => k.sub === kennung)?.sub ??
+      [...konten.values()].find((k) => k.username?.toLowerCase() === sucheName)?.sub ??
+      kennung;
+    const [row, rollen, posten, geraete] = await Promise.all([
+      deps.mitglieder.holen(sub),
+      verwaltet ? deps.userAdmin.rollen() : undefined,
+      deps.posten.aktuelleNachMitglied(undefined, sub),
+      verwaltet ? deps.benachrichtigungen.geraeteAnzahl(sub) : undefined,
+    ]);
+    const konto = konten.get(sub);
+    // A disabled account without a profile row is not a member (same as in the list).
+    if (!row && !konto?.enabled) return undefined;
+    return alsMitglied(
+      sub,
+      row,
+      konto,
+      rollen && (rollen.get(sub) ?? []),
+      posten.get(sub),
+      geraete && (geraete.get(sub) ?? 0),
+    );
+  };
+
   return {
     deps,
     auth,
+    authCacheLeeren,
+    mitgliedNachKennung,
     adminOnly,
     mitgliederLesen,
     profilBearbeiten,

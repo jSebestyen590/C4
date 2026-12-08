@@ -136,6 +136,7 @@ Rechte = STATUS_PERMISSIONS[Status]  ∪  ROLE_PERMISSIONS[Cognito-Gruppen]  ∪
 ```
 
 Berechnet wird das in `effektiveRechte(sub)` (`packages/api/src/routes/kontext.ts`); es gilt auch für vCard-Link und Kalender-Feed.
+Für Requests wird das Ergebnis 30 s je Lambda-Instanz zwischengespeichert ([querschnitt.md](./querschnitt.md#rechteberechnung)).
 `mitgliederMitRecht` vereinigt die Empfänger:innen wirksamer Überlassungen (Privatparty-Benachrichtigungen, Finanzexport, Finanzen).
 
 - Der `status` kommt aus der Profilzeile. Ohne Zeile gilt `anwaerter`.

@@ -1,0 +1,1 @@
+CREATE INDEX ASYNC IF NOT EXISTS rechte_ueberlassung_rechte_ueberlassung_idx ON rechte_ueberlassung_rechte (ueberlassung_id)

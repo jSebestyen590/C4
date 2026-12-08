@@ -44,7 +44,11 @@ async function setup() {
   );
   liste.get(id)!.erstelltAm = new Date('2026-10-30T12:00:00Z');
   const gesendet: Sendung[] = [];
-  const sender = { senden: vi.fn(async (s: Sendung) => (gesendet.push(s), 1)) };
+  const senden = vi.fn(async (s: Sendung) => (gesendet.push(s), 1));
+  const sender = {
+    senden,
+    sendenAlle: vi.fn(async (l: readonly Sendung[]) => Promise.all(l.map(senden))),
+  };
   const lauf = (iso: string) =>
     umfrageErinnerungen(sender, store, async (j) => kontext(j), new Date(iso));
   return { store, liste, id, gesendet, lauf };
@@ -79,7 +83,11 @@ describe('umfrageErinnerungen', () => {
 
   it('leaves deactivated members out of the circles', async () => {
     const t = await setup();
-    const sender = { senden: vi.fn(async (s: Sendung) => (t.gesendet.push(s), 1)) };
+    const senden = vi.fn(async (s: Sendung) => (t.gesendet.push(s), 1));
+    const sender = {
+      senden,
+      sendenAlle: vi.fn(async (l: readonly Sendung[]) => Promise.all(l.map(senden))),
+    };
     const k = kontext(new Date('2026-11-03T08:00:00Z'));
     const mitDeaktiviertem: UmfrageKontext = {
       ...k,

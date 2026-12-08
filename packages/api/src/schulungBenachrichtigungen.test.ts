@@ -45,16 +45,18 @@ async function aufbau(zustaendig = true) {
   const terminId = f.terminAnlegen(id, 'e1', 4);
   const gesendet: Sendung[] = [];
   const dedupe = new Set<string>();
+  const senden = vi.fn(async (s: Sendung) => {
+    if (s.dedupeSchluessel) {
+      if (dedupe.has(s.dedupeSchluessel)) return 0;
+      dedupe.add(s.dedupeSchluessel);
+    }
+    gesendet.push(s);
+    return 1;
+  });
   const deps = {
     benachrichtigungen: {
-      senden: vi.fn(async (s: Sendung) => {
-        if (s.dedupeSchluessel) {
-          if (dedupe.has(s.dedupeSchluessel)) return 0;
-          dedupe.add(s.dedupeSchluessel);
-        }
-        gesendet.push(s);
-        return 1;
-      }),
+      senden,
+      sendenAlle: vi.fn(async (liste: readonly Sendung[]) => Promise.all(liste.map(senden))),
     },
     store: f.store,
     namen: async (subs: readonly string[]) =>
@@ -100,6 +102,16 @@ describe('schulungSofortPush', () => {
         url: '/app/schulungen',
       },
     ]);
+  });
+});
+
+describe('termineHolen', () => {
+  it('loads several Termine at once and skips unknown ids', async () => {
+    const t = await aufbau();
+    const karte = await t.store.termineHolen([t.terminId, 'unbekannt']);
+    expect([...karte.keys()]).toEqual([t.terminId]);
+    expect(karte.get(t.terminId)).toEqual(await t.store.terminHolen(t.terminId));
+    expect((await t.store.termineHolen([])).size).toBe(0);
   });
 });
 

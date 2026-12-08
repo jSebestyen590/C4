@@ -49,48 +49,61 @@ Browser E2E tests (Playwright, against dev or the local stack, not part of CI): 
       netcup webspace (CloudFront cannot be an apex CNAME target at netcup).
 6. **Publish the web build and migrate** (CI does this on a push to `main` for dev and on a `v*` tag for prod):
    see `.github/workflows/deploy-env.yml`.
-7. **Fill the Party-Mail secret** (Privatpartys): Terraform creates `c4-<env>-partymail` empty. In the AWS console open
-   Secrets Manager, the secret, "Retrieve secret value" / "Edit", tab "Plaintext", and enter:
+7. **Fill the secret** (Party-Mail for Privatpartys, SumUp for Finanzen, OneDrive for Bilder, VAPID keys for push): Terraform creates `c4-<env>-secrets` empty. In the AWS
+   console open Secrets Manager, the secret, "Retrieve secret value" / "Edit", tab "Plaintext", and enter JSON with one
+   section per feature. Each section is optional: a missing section means that feature is off.
 
    ```json
    {
-     "adresse": "party@example.de",
-     "absenderName": "C4 Party-Mail",
-     "benutzer": "party@example.de",
-     "passwort": "...",
-     "imapHost": "imap.example.de",
-     "imapPort": 993,
-     "imapTls": true,
-     "smtpHost": "smtp.example.de",
-     "smtpPort": 465,
-     "smtpSecure": true,
-     "ordnerEingang": "INBOX",
-     "ordnerGesendet": "Sent"
+     "partymail": {
+       "adresse": "party@example.de",
+       "absenderName": "C4 Party-Mail",
+       "benutzer": "party@example.de",
+       "passwort": "...",
+       "imapHost": "imap.example.de",
+       "imapPort": 993,
+       "imapTls": true,
+       "smtpHost": "smtp.example.de",
+       "smtpPort": 465,
+       "smtpSecure": true,
+       "ordnerEingang": "INBOX",
+       "ordnerGesendet": "Sent"
+     },
+     "sumup": {
+       "apiKey": "sup_sk_...",
+       "merchantCode": "MXXXXXXX",
+       "abDatum": "2027-01-01"
+     },
+     "onedrive": {
+       "clientId": "00000000-0000-0000-0000-000000000000",
+       "clientSecret": "...",
+       "bilderOrdner": "Cloud4/Bilder"
+     },
+     "vapid": {
+       "publicKey": "...",
+       "privateKey": "..."
+     }
    }
    ```
 
-   `ordnerEingang` / `ordnerGesendet` must match the mailbox's real folder names (some hosts use `INBOX` and
+   `onedrive`: client ID and client secret of the Azure app registration (see `docs/bilder.md`, "Einrichtung") and the
+   Bilder base folder in the OneDrive; the OneDrive tokens are not part of it, they are stored in the database after an
+   admin signs in on Bilder -> Einrichtung. `vapid`: generate the pair once per environment with
+   `npx web-push generate-vapid-keys` (never reuse it across environments); the Lambda only reads the secret and never
+   writes it. Without the `vapid` section push is off, without `onedrive` the Bilder setup page says OneDrive is not set up.
+
+   `partymail`: `ordnerEingang` / `ordnerGesendet` must match the mailbox's real folder names (some hosts use `INBOX` and
    `INBOX.Sent`); if a folder is wrong, the Privatpartys page shows the available folders in the error. The first
    successful fetch only records the mailbox position and imports nothing older. Give the right "Privatpartys
    verwalten" to the responsible Posten (admins have it automatically).
 
-8. **Fill the SumUp secret** (card revenue, Finanzen): Terraform creates `c4-<env>-sumup` empty. Enter as plaintext:
-
-   ```json
-   {
-     "apiKey": "sup_sk_...",
-     "merchantCode": "MXXXXXXX",
-     "abDatum": "2027-01-01"
-   }
-   ```
-
-   `merchantCode` is optional (otherwise read from `GET /v0.1/me`). `abDatum` is the first day to import: `2027-01-01`
-   on prod; earlier transactions are never fetched. The hourly job `{"c4":"sumup-job"}` then fills the check list on
-   `/finanzen/sumup`; to run it once right away:
+   `sumup`: `merchantCode` is optional (otherwise read from `GET /v0.1/me`). `abDatum` is the first day to import:
+   `2027-01-01` on prod; earlier transactions are never fetched. The hourly job `{"c4":"sumup-job"}` then fills the check
+   list on `/finanzen/sumup`; to run it once right away:
    `AWS_PROFILE=C4 aws lambda invoke --function-name c4-<env>-api --payload '{"c4":"sumup-job"}' --cli-binary-format raw-in-base64-out /dev/stdout`
    (or "Jetzt abrufen" on the page). See `docs/finanzen.md` ("SumUp").
 
-9. **First admin user** (self sign-up is disabled). The user pool differs per environment: read its id with
+8. **First admin user** (self sign-up is disabled). The user pool differs per environment: read its id with
    `cd infra/envs/<env> && terraform output app` (field `user_pool_id`, `<env>` = `dev` or `prod`) and use it below.
 
    ```bash
@@ -103,10 +116,10 @@ Browser E2E tests (Playwright, against dev or the local stack, not part of CI): 
    the email and the temporary password, then pick your login name on the "Choose your username" page; after
    that you can sign in with either. Further users (invited by email only) and group changes: Admin page.
 
-10. **Connect OneDrive** (event photo folders and the PDFs of the Sitzungsprotokolle; optional until needed): register the
-    app at Microsoft, then save client id, secret and base folder in the app under Bilder -> Einrichtung and sign in with
-    the OneDrive account. The full procedure is in [docs/bilder.md](docs/bilder.md#einrichtung-einmalig); it is done per
-    environment in the app, nothing for it lives in Terraform.
+9. **Connect OneDrive** (event photo folders and the PDFs of the Sitzungsprotokolle; optional until needed): register the
+   app at Microsoft, then save client id, secret and base folder in the app under Bilder -> Einrichtung and sign in with
+   the OneDrive account. The full procedure is in [docs/bilder.md](docs/bilder.md#einrichtung-einmalig); it is done per
+   environment in the app, nothing for it lives in Terraform.
 
 ### GitHub setup
 
@@ -119,9 +132,15 @@ in the workflow). Re-apply `infra/bootstrap` after changing it.
 need the new `scheduler:*` permission for the EventBridge schedule `c4-<env>-push-job` (every 5 minutes,
 see `docs/benachrichtigungen.md`). Without it the Terraform apply of the environment fails.
 
+**Upgrade note (OneDrive client credentials and VAPID keys now in the secret):** after deploying, add the `onedrive` section
+(client ID and client secret from the Azure app registration, plus `bilderOrdner`) and a fresh `vapid` pair to
+`c4-<env>-secrets` (step 7). OneDrive stays connected (the tokens stay in the database), but stays "not set up" until the
+section exists. The VAPID pair is new, so every member has to enable push notifications on their devices again. No bootstrap
+re-apply is needed. See `docs/datenbank.md`, "Geheimnisse".
+
 **Re-apply `infra/bootstrap` once before deploying the Party-Mail** (Privatpartys): the deploy roles need
-`secretsmanager:*` on `c4-<env>-*` for the secret `c4-<env>-partymail`. Terraform creates that secret empty and
-the schedule `c4-<env>-mail-job` (every 2 minutes). Fill the secret as described in step 7 of the first-time setup;
+`secretsmanager:*` on `c4-<env>-*` for the secret `c4-<env>-secrets`. Terraform creates that secret empty and
+the schedule `c4-<env>-mail-job` (every 2 minutes). Fill the secret (section `partymail`) as described in step 7 of the first-time setup;
 until then the Party-Mail is off and the app says so.
 
 **Re-apply `infra/bootstrap` once before deploying Finanzen Scheibe 5** (GoBD): the deploy roles need `cloudtrail:*` on

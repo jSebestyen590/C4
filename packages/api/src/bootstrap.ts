@@ -2,7 +2,7 @@ import { createCognitoUserAdmin } from './admin';
 import { createApp } from './app';
 import { createCognitoEmailAenderung } from './emailaenderung';
 import { createCognitoPasswortaenderung } from './passwortaenderung';
-import { createCognitoVerifier } from './auth';
+import { createCognitoVerifier, type TokenVerifier } from './auth';
 import { loadConfig } from './config';
 import { createDb, createPool } from './db/client';
 import { createMitgliederStore } from './mitglieder';
@@ -12,6 +12,7 @@ import { createInventarStore } from './inventar';
 import {
   createBenachrichtigungen,
   createBenachrichtigungenStore,
+  createVapidLeser,
   createWebPushSender,
   registriereVerlaufAufraeumen,
 } from './benachrichtigungen';
@@ -20,12 +21,15 @@ import {
   createFreigabenStore,
   createOneDrive,
   createOneDriveStore,
+  OneDriveZugangSchema,
+  type OneDriveZugang,
   createOrdnerCacheStore,
   registriereOneDriveAufgaben,
 } from './onedrive';
 import { registriereKalenderAufgaben } from './kalenderBenachrichtigungen';
 import { registriereGeburtstagAufgaben } from './geburtstagBenachrichtigungen';
 import { registriereKalenderSerien } from './kalenderSerien';
+import { createSecretLeser } from './secrets';
 import { createPartyMail } from './partymail';
 import { mailJob as mailJobAusfuehren } from './privatpartyMail';
 import { createPrivatpartysStore } from './privatpartys';
@@ -63,13 +67,19 @@ import { createProfilbilder } from './profilbilder';
 import { createFinanzarchiv, finanzarchivNichtEingerichtet } from './finanzarchiv';
 import { createProtokollbilder } from './protokollbilder';
 
-/** Wires the real AWS-backed dependencies. Shared by the Lambda and the local server. */
-export function createProduction() {
+/**
+ * Wires the real AWS-backed dependencies. Shared by the Lambda and the local server; `verifyToken`
+ * only replaces the token check for the statement measurement (`db/statements-cli.ts`).
+ */
+export function createProduction(optionen: { verifyToken?: TokenVerifier } = {}) {
   const config = loadConfig();
   const pool = createPool(config);
   const db = createDb(pool);
   const kalender = createKalenderStore(db);
-  const pushStore = createBenachrichtigungenStore(db);
+  const pushStore = createBenachrichtigungenStore(
+    db,
+    createVapidLeser(config.secretsArn, config.region),
+  );
   const benachrichtigungen = createBenachrichtigungen({
     store: pushStore,
     // VAPID subject: the app's address (a mailto: or https: URL is required by the push services).
@@ -99,13 +109,22 @@ export function createProduction() {
   registriereUmfrageAufgaben(benachrichtigungen, umfragen, (jetzt) =>
     ladeKontext({ mitglieder, userAdmin, posten }, jetzt),
   );
-  const onedrive = createOneDrive({ store: createOneDriveStore(db) });
+  const onedrive = createOneDrive({
+    store: createOneDriveStore(db),
+    zugang: createSecretLeser<OneDriveZugang>(
+      config.secretsArn,
+      config.region,
+      OneDriveZugangSchema,
+      'OneDrive',
+      'onedrive',
+    ),
+  });
   const freigaben = createFreigabenStore(db);
   const ordnerCache = createOrdnerCacheStore(db);
   registriereOneDriveAufgaben(benachrichtigungen, onedrive, { onedrive, ordnerCache, freigaben });
   const partymail = createPartyMail({
     region: config.region,
-    ...(config.partymailSecretArn && { secretArn: config.partymailSecretArn }),
+    ...(config.secretsArn && { secretArn: config.secretsArn }),
   });
   const privatpartys = createPrivatpartysStore(db);
   const schulungen = createSchulungenStore(db);
@@ -132,7 +151,7 @@ export function createProduction() {
     await pool.query('select 1');
   };
   const finanzen = createFinanzenStore(db);
-  const sumupSecret = createSumupSecretLeser(config.sumupSecretArn, config.region);
+  const sumupSecret = createSumupSecretLeser(config.secretsArn, config.region);
   const sumupJob = sumupAbrufen({
     secret: sumupSecret,
     api: (secret) => createSumup(secret),
@@ -173,7 +192,7 @@ export function createProduction() {
     );
   };
   const app = createApp({
-    verifyToken: createCognitoVerifier(config),
+    verifyToken: optionen.verifyToken ?? createCognitoVerifier(config),
     userAdmin,
     emailAenderung: createCognitoEmailAenderung(config.region),
     passwortaenderung: createCognitoPasswortaenderung(config.region),
@@ -237,7 +256,8 @@ export function createProduction() {
       }),
     datenexportJob,
     sumupJob,
-    pushJob: (jetzt: Date) => benachrichtigungen.pushJob(jetzt),
+    pushJob: (jetzt: Date, nachAufgabe?: (name: string) => void) =>
+      benachrichtigungen.pushJob(jetzt, nachAufgabe),
     mailJob: (jetzt: Date) =>
       mailJobAusfuehren(
         { partymail, privatpartys, benachrichtigungen, posten, rechteUeberlassungen, userAdmin },

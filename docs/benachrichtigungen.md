@@ -67,13 +67,13 @@ Abschnitte: Dateien, Konzept, Tabellen, API, Versand und Job, Verlauf, Kalender-
 
 ## Tabellen
 
-| Tabelle                          | Inhalt                                                                                                                                                                                                                               |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `push_abos`                      | Ein Abo je Gerät (`endpoint` eindeutig, `p256dh`, `auth`, `mitglied_sub`).                                                                                                                                                           |
-| `benachrichtigung_einstellungen` | `(mitglied_sub, art)` → `aktiv`, `minuten`.                                                                                                                                                                                          |
-| `push_versand`                   | Dedupe-Schlüssel bereits gesendeter Nachrichten.                                                                                                                                                                                     |
-| `benachrichtigung_verlauf`       | Verlauf je Mitglied: `id`, `mitglied_sub`, `art`, `titel`, `text`, `url`, `schluessel` (Dedupe, eindeutig je Mitglied, kann `NULL` sein), `erstellt`, `gelesen` (`NULL` = ungelesen).                                                |
-| `push_schluessel`                | VAPID-Schlüsselpaar (eine Zeile). Wird beim ersten Gebrauch von der API erzeugt (`generateVAPIDKeys`); gleichzeitige Kaltstarts einigen sich per `insert … on conflict do nothing` + erneutes Lesen. Kein Secret in Terraform/State. |
+| Tabelle                          | Inhalt                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `push_abos`                      | Ein Abo je Gerät (`endpoint` eindeutig, `p256dh`, `auth`, `mitglied_sub`).                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `benachrichtigung_einstellungen` | `(mitglied_sub, art)` → `aktiv`, `minuten`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `push_versand`                   | Dedupe-Schlüssel bereits gesendeter Nachrichten.                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `benachrichtigung_verlauf`       | Verlauf je Mitglied: `id`, `mitglied_sub`, `art`, `titel`, `text`, `url`, `schluessel` (Dedupe, eindeutig je Mitglied, kann `NULL` sein), `erstellt`, `gelesen` (`NULL` = ungelesen).                                                                                                                                                                                                                                                                                                                                         |
+| `push_schluessel`                | Veraltet und leer (Migration 0328): Das VAPID-Schlüsselpaar steht im Secret `c4-<env>-secrets`, Abschnitt `vapid` (`{ publicKey, privateKey }`, von Hand mit `npx web-push generate-vapid-keys` erzeugt, die Lambda liest nur; siehe `datenbank.md`, „Geheimnisse“). Fehlt der Abschnitt, ist Push aus: Versand wird übersprungen, `GET /api/push/schluessel` liefert `publicKey: null` und die Seite zeigt „Push-Benachrichtigungen sind nicht eingerichtet.“ Lokal ohne `SECRETS_ARN` erzeugt die API ein Paar im Speicher. |
 
 ## API
 
@@ -100,6 +100,13 @@ Abschnitte: Dateien, Konzept, Tabellen, API, Versand und Job, Verlauf, Kalender-
   (z. B. Lambda-Timeout) führt höchstens zu einem doppelten Push im nächsten Lauf, nie zu einem verlorenen. Ohne Gerät der
   Empfänger wird nichts gesendet und der Schlüssel **nicht** belegt (sonst käme eine Erinnerung nie mehr, wenn Push erst
   später aktiviert wird); bei reinem Übertragungsfehler bleibt er ebenfalls frei. Push-Fehler werden mit Statuscode und Body geloggt (CloudWatch).
+  Ist der Dedupe-Schlüssel schon belegt, endet `senden` sofort (vor Empfänger- und Geräteabfrage).
+- `sendenAlle(sendungen)`: dieselbe Logik für viele Nachrichten mit einer festen Zahl an DB-Statements (Dedupe-Schlüssel,
+  Empfänger je Art, Geräte, Verlauf, Schlüssel belegen je eine Abfrage). **Job-Aufgaben sammeln ihre Nachrichten und rufen
+  `sendenAlle` einmal auf**, statt `senden` pro Eintrag und Person (sonst kostet jeder Lauf mehrere Statements je offener
+  Erinnerung, siehe „Kosten und Betrieb“). Gleiche Schlüssel in einem Aufruf zählen nur einmal.
+- `einmalBelegen`/`einmalGesetzt`: ein belegter Schlüssel wird im Prozess gemerkt, folgende Läufe derselben Lambda-Instanz
+  fragen die DB nicht mehr. Gibt eine andere Instanz einen Schlüssel nach einem Fehler frei, wiederholt nur diese die Aufgabe.
 - `registriereAufgabe(name, fn)` / `pushJob(jetzt)`: der Job führt alle registrierten Aufgaben aus; eine fehlerhafte
   Aufgabe stoppt die anderen nicht.
 - Aufräumen (täglich, `registriereVerlaufAufraeumen`): Verlauf nach 90 Tagen (`verlauf-aufraeumen`) und Dedupe-Schlüssel in
@@ -183,7 +190,8 @@ Bereich „Schulungen“ (`packages/api/src/schulungBenachrichtigungen.ts`, Deta
 - `schulungen.unbestaetigt` (an): am 5. Tag ab 18 Uhr einmal an die Zuständigen der Schulung (ohne Zuständigkeit: Inhaber von
   `schulungen:verwalten`), wer noch offen ist. Schlüssel `schulung-offen:<seq>`, Link auf die Event-Seite.
 
-Die Erinnerungen laufen als Job-Aufgabe `schulungen.erinnerungen` (`registriereAufgabe`, in `bootstrap.ts` registriert).
+Die Erinnerungen laufen als Job-Aufgabe `schulungen.erinnerungen` (`registriereAufgabe`, in `bootstrap.ts` registriert). Sie lädt alle
+Termine der heute fälligen Einträge in einem Aufruf (`termineHolen`) und sendet gesammelt über `sendenAlle`.
 
 ## Todos
 
@@ -240,6 +248,13 @@ Browser-/Geräteeinstellungen wieder erlaubt werden.
 ## Kosten und Betrieb
 
 ≈ 0 €: EventBridge Scheduler alle 5 Minuten ≈ 8.600 Aufrufe/Monat (Free Tier), Push-Dienste der Browser sind kostenlos.
+
+Kostentreiber ist Aurora DSQL (DPU je Statement): Der Job läuft auch im Leerlauf 288-mal am Tag. Gemessen auf dev
+(7.12.2026, 21 Uhr, viele offene Schulungs-Bestätigungen und Todos): vorher 670 Statements je Lauf (Schulungen 513, Todos 131),
+nach dem Umbau auf `sendenAlle` und Sammelabfragen 39, im Folgelauf 32 (messen: `pnpm db:statements push`, `datenbank.md`). Neue Aufgaben deshalb: keine Abfrage pro Eintrag in einer
+Schleife, sondern gesammelt laden (z. B. `termineHolen(ids)`) und über `sendenAlle` senden. Aufgaben mit langem Intervall
+merken sich ihren letzten Lauf im Prozess (`onedrive.token` höchstens stündlich; `bilder.freigaben` überspringt den Abgleich,
+solange sich der Ordner-Snapshot seit dem letzten vollständigen Lauf nicht geändert hat).
 Vor dem ersten Deploy einmal `infra/bootstrap` neu anwenden (`scheduler:*` für die Deploy-Rolle).
 
 ## Schlüssel-Anfragen: stündliche Wiederholung
@@ -248,4 +263,5 @@ Aufgabe `schluessel.anfragen` (`registriereSchluesselAufgaben` in `bootstrap.ts`
 `schluesselBenachrichtigungen.ts`) läuft im 5-Minuten-Job. Sie sendet `schluessel.bedarf` bzw. `schluessel.abgabe` erneut an
 alle, die noch **nicht** geantwortet haben, solange die Anfrage `offen` ist, ihr Tag (und ein `bis` am heutigen Tag) nicht
 vorbei ist und nicht alle Angefragten abgelehnt haben. Höchstens einmal pro Stunde (`schluessel_anfragen.erinnert`),
-nicht zwischen 22 und 8 Uhr Berlin. Kein Dedupe-Schlüssel; der Zeitstempel in der Zeile ersetzt ihn.
+nicht zwischen 22 und 8 Uhr Berlin. Kein Dedupe-Schlüssel; der Zeitstempel in der Zeile ersetzt ihn. Gelesen werden nur offene
+Anfragen ab heute, deren letzte Erinnerung lang genug her ist (`offeneFuerErinnerung`, Filter in SQL).

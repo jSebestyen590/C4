@@ -401,6 +401,21 @@ export function createFakeFinanzenStore() {
         .sort((a, b) => a.name.localeCompare(b.name))
         .map((k) => ({ ...k, saldoCent: saldo(k.id), saldoGesamtCent: gesamt.get(k.id) ?? 0 }));
     },
+    async kontenOhneSalden(mitArchiv) {
+      return [...konten.values()]
+        .filter((k) => mitArchiv || !k.archiviert)
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((k) => ({
+          id: k.id,
+          name: k.name,
+          art: k.art,
+          parentId: k.parentId,
+          stueckelung: k.stueckelung,
+          steuersatzArt: k.steuersatzArt,
+          euerZeile: k.euerZeile,
+          archiviert: k.archiviert,
+        }));
+    },
     async kontoAnlegen(daten) {
       if (daten.parentId) bestimmeParent(null, daten.parentId);
       if (daten.euerZeile && !kontoHatEuerZeile(daten.art))

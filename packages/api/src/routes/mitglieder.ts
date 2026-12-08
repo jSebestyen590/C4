@@ -5,7 +5,7 @@ import { type AuthEnv } from '../auth';
 import type { RoutenKontext } from './kontext';
 
 export const mitgliederRoutes = (ctx: RoutenKontext) => {
-  const { deps, auth, mitgliederLesen, alleMitglieder } = ctx;
+  const { deps, auth, mitgliederLesen, alleMitglieder, mitgliedNachKennung } = ctx;
 
   return (
     new Hono<AuthEnv>()
@@ -19,20 +19,20 @@ export const mitgliederRoutes = (ctx: RoutenKontext) => {
       .get('/mitglieder/:kennung', auth, mitgliederLesen, async (c) => {
         const kennung = c.req.param('kennung');
         // Deactivated members stay reachable: links from old Dienste, Trichter and the Verlauf point here.
-        const liste = await alleMitglieder(c.get('permissions').includes('users:manage'), true);
-        const mitglied =
-          liste.find((m) => m.sub === kennung) ??
-          liste.find((m) => m.username?.toLowerCase() === kennung.toLowerCase());
+        const mitglied = await mitgliedNachKennung(
+          kennung,
+          c.get('permissions').includes('users:manage'),
+        );
         if (!mitglied) throw new HTTPException(404, { message: 'Mitglied nicht gefunden' });
         return c.json(mitglied);
       })
       // Status history, Posten and deactivation date of a member (same visibility as the member itself).
       .get('/mitglieder/:kennung/historie', auth, mitgliederLesen, async (c) => {
         const kennung = c.req.param('kennung');
-        const liste = await alleMitglieder(c.get('permissions').includes('users:manage'), true);
-        const mitglied =
-          liste.find((m) => m.sub === kennung) ??
-          liste.find((m) => m.username?.toLowerCase() === kennung.toLowerCase());
+        const mitglied = await mitgliedNachKennung(
+          kennung,
+          c.get('permissions').includes('users:manage'),
+        );
         if (!mitglied) throw new HTTPException(404, { message: 'Mitglied nicht gefunden' });
         const [verlauf, besetzungen, row] = await Promise.all([
           deps.mitglieder.statusVerlauf(mitglied.sub),
