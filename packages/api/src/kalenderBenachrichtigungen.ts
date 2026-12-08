@@ -6,7 +6,7 @@ import {
   type EventDto,
   type SchichtArt,
 } from '@c4/shared';
-import type { Benachrichtigungen } from './benachrichtigungen';
+import type { Benachrichtigungen, Sendung } from './benachrichtigungen';
 import type { BetroffenerDienst, DienstInfo, EventAenderung, KalenderStore } from './kalender';
 
 // Calendar side of the notification module: job tasks (reminders, missing Dienste) and the
@@ -99,26 +99,28 @@ export async function erinnerungen(
       ])
     ).map((e) => [e.sub, e]),
   );
+  const sendungen: Sendung[] = [];
   for (const k of kandidaten) {
     const e = einstellungen.get(k.mitgliedSub);
     if (!e?.aktiv || e.minuten === null) continue;
     const beginn = new Date(k.beginn).getTime();
     if (beginn - e.minuten * 60_000 > jetzt.getTime() || beginn <= jetzt.getTime()) continue;
-    try {
-      await benachrichtigungen.senden({
-        subs: [k.mitgliedSub],
-        art: ERINNERUNG,
-        titel:
-          k.schichtArt === 'betrieb' && k.dienstformName
-            ? `${k.dienstformName}-Dienst in ${minutenText(e.minuten)}`
-            : `${SCHICHT_ART_BEZEICHNUNG[k.schichtArt]} in ${minutenText(e.minuten)}`,
-        text: `${k.eventTitel} (${wochentagZeit(k.beginn)})`,
-        url: eventUrl(k.eventId),
-        dedupeSchluessel: `${ERINNERUNG}:${k.dienstId}:${k.beginn}`,
-      });
-    } catch (err) {
-      console.error('Reminder failed', err);
-    }
+    sendungen.push({
+      subs: [k.mitgliedSub],
+      art: ERINNERUNG,
+      titel:
+        k.schichtArt === 'betrieb' && k.dienstformName
+          ? `${k.dienstformName}-Dienst in ${minutenText(e.minuten)}`
+          : `${SCHICHT_ART_BEZEICHNUNG[k.schichtArt]} in ${minutenText(e.minuten)}`,
+      text: `${k.eventTitel} (${wochentagZeit(k.beginn)})`,
+      url: eventUrl(k.eventId),
+      dedupeSchluessel: `${ERINNERUNG}:${k.dienstId}:${k.beginn}`,
+    });
+  }
+  try {
+    await benachrichtigungen.sendenAlle(sendungen);
+  } catch (err) {
+    console.error('Reminders failed', err);
   }
 }
 
@@ -142,23 +144,25 @@ export async function teilnahmeErinnerungen(
       ])
     ).map((e) => [e.sub, e]),
   );
+  const sendungen: Sendung[] = [];
   for (const k of kandidaten) {
     const e = einstellungen.get(k.mitgliedSub);
     if (!e?.aktiv || e.minuten === null) continue;
     const beginn = new Date(k.beginn).getTime();
     if (beginn - e.minuten * 60_000 > jetzt.getTime() || beginn <= jetzt.getTime()) continue;
-    try {
-      await benachrichtigungen.senden({
-        subs: [k.mitgliedSub],
-        art: TEILNAHME_ERINNERUNG,
-        titel: `${k.eventTitel} in ${minutenText(e.minuten)}`,
-        text: `Du nimmst teil (${wochentagZeit(k.beginn)}).`,
-        url: eventUrl(k.eventId),
-        dedupeSchluessel: `${TEILNAHME_ERINNERUNG}:${k.eventId}:${k.mitgliedSub}:${k.beginn}`,
-      });
-    } catch (err) {
-      console.error('Participation reminder failed', err);
-    }
+    sendungen.push({
+      subs: [k.mitgliedSub],
+      art: TEILNAHME_ERINNERUNG,
+      titel: `${k.eventTitel} in ${minutenText(e.minuten)}`,
+      text: `Du nimmst teil (${wochentagZeit(k.beginn)}).`,
+      url: eventUrl(k.eventId),
+      dedupeSchluessel: `${TEILNAHME_ERINNERUNG}:${k.eventId}:${k.mitgliedSub}:${k.beginn}`,
+    });
+  }
+  try {
+    await benachrichtigungen.sendenAlle(sendungen);
+  } catch (err) {
+    console.error('Participation reminders failed', err);
   }
 }
 
@@ -191,11 +195,12 @@ export async function fehlendeDienste(
   const vorlaufMs = Math.max(...zeitpunkte) * 60_000;
   const bis = heuteBerlin(new Date(jetzt.getTime() + vorlaufMs));
   const events = await kalender.events(heuteBerlin(jetzt), bis);
+  const sendungen: Sendung[] = [];
   for (const event of events) {
     if (event.abgesagt || event.art === 'teilnahme' || event.bewertung !== 'rot') continue;
     const minuten = waehleErinnerung(new Date(event.beginn).getTime(), jetzt.getTime(), zeitpunkte);
     if (minuten === undefined) continue;
-    try {
+    {
       const verantwortlich = event.verantwortlich?.sub;
       // Members who declared themselves unavailable for the event are never reminded.
       const nichtVerfuegbar = event.nichtVerfuegbar.map((p) => p.sub);
@@ -207,22 +212,25 @@ export async function fehlendeDienste(
       };
       // The responsible person gets the notice regardless of their setting, and only once.
       if (verantwortlich && !nichtVerfuegbar.includes(verantwortlich)) {
-        await benachrichtigungen.senden({
+        sendungen.push({
           ...nachricht,
           subs: [verantwortlich],
           ohneEinstellung: true,
           dedupeSchluessel: `${FEHLENDE_DIENSTE}:${event.id}:${event.beginn}:${minuten}:verantwortlich`,
         });
       }
-      await benachrichtigungen.senden({
+      sendungen.push({
         ...nachricht,
         subs: 'alle',
         ausser: [...new Set([...(verantwortlich ? [verantwortlich] : []), ...nichtVerfuegbar])],
         dedupeSchluessel: `${FEHLENDE_DIENSTE}:${event.id}:${event.beginn}:${minuten}`,
       });
-    } catch (err) {
-      console.error('Missing-Dienste notification failed', err);
     }
+  }
+  try {
+    await benachrichtigungen.sendenAlle(sendungen);
+  } catch (err) {
+    console.error('Missing-Dienste notifications failed', err);
   }
 }
 

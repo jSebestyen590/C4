@@ -1,7 +1,7 @@
 import { createCognitoUserAdmin } from './admin';
 import { createApp } from './app';
 import { createCognitoEmailAenderung } from './emailaenderung';
-import { createCognitoVerifier } from './auth';
+import { createCognitoVerifier, type TokenVerifier } from './auth';
 import { loadConfig } from './config';
 import { createDb, createPool } from './db/client';
 import { createMitgliederStore } from './mitglieder';
@@ -66,8 +66,11 @@ import { createProfilbilder } from './profilbilder';
 import { createFinanzarchiv, finanzarchivNichtEingerichtet } from './finanzarchiv';
 import { createProtokollbilder } from './protokollbilder';
 
-/** Wires the real AWS-backed dependencies. Shared by the Lambda and the local server. */
-export function createProduction() {
+/**
+ * Wires the real AWS-backed dependencies. Shared by the Lambda and the local server; `verifyToken`
+ * only replaces the token check for the statement measurement (`db/statements-cli.ts`).
+ */
+export function createProduction(optionen: { verifyToken?: TokenVerifier } = {}) {
   const config = loadConfig();
   const pool = createPool(config);
   const db = createDb(pool);
@@ -188,7 +191,7 @@ export function createProduction() {
     );
   };
   const app = createApp({
-    verifyToken: createCognitoVerifier(config),
+    verifyToken: optionen.verifyToken ?? createCognitoVerifier(config),
     userAdmin,
     emailAenderung: createCognitoEmailAenderung(config.region),
     mitglieder,
@@ -251,7 +254,8 @@ export function createProduction() {
       }),
     datenexportJob,
     sumupJob,
-    pushJob: (jetzt: Date) => benachrichtigungen.pushJob(jetzt),
+    pushJob: (jetzt: Date, nachAufgabe?: (name: string) => void) =>
+      benachrichtigungen.pushJob(jetzt, nachAufgabe),
     mailJob: (jetzt: Date) =>
       mailJobAusfuehren(
         { partymail, privatpartys, benachrichtigungen, posten, rechteUeberlassungen, userAdmin },

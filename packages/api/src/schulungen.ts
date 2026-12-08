@@ -12,7 +12,7 @@ import {
   type SchulungEingabe,
   type ZustaendigkeitEingabe,
 } from '@c4/shared';
-import { and, asc, desc, eq, gte, inArray, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, ne, sql, type SQL } from 'drizzle-orm';
 import type { Db } from './db/client';
 import { sperreBeruehren } from './db/sperren';
 import {
@@ -185,6 +185,8 @@ export interface SchulungenStore {
   termine(schulungId: string): Promise<TerminDetail[]>;
   terminZuEvent(eventId: string): Promise<TerminDetail | undefined>;
   terminHolen(terminId: string): Promise<TerminDetail | undefined>;
+  /** Several Termine at once (constant number of statements); unknown ids are missing. */
+  termineHolen(terminIds: readonly string[]): Promise<Map<string, TerminDetail>>;
   /** Standing of every active member (also those without any Nachweis) for the Schulung. */
   stand(schulungId: string): Promise<StandZeile[]>;
   /** Like `stand`, but for the not deactivated EMs (Status `em`), for the invitation proposal. */
@@ -507,7 +509,7 @@ export function createSchulungenStore(db: Db): SchulungenStore {
     return new Set(rows.map((r) => r.sub));
   };
 
-  const termineLaden = async (q: Pick<Db, 'select'>, bedingung?: ReturnType<typeof eq>) => {
+  const termineLaden = async (q: Pick<Db, 'select'>, bedingung?: SQL) => {
     const rows = await q
       .select({ t: schulungTermine, e: events, k: eventKategorien })
       .from(schulungTermine)
@@ -536,7 +538,7 @@ export function createSchulungenStore(db: Db): SchulungenStore {
     return rows.map(zeileZuEintrag);
   };
 
-  const details = async (q: Pick<Db, 'select'>, bedingung?: ReturnType<typeof eq>) => {
+  const details = async (q: Pick<Db, 'select'>, bedingung?: SQL) => {
     const [liste, aktive] = await Promise.all([
       termineLaden(q, bedingung),
       nichtDeaktivierteLaden(q),
@@ -837,6 +839,11 @@ export function createSchulungenStore(db: Db): SchulungenStore {
     },
     async terminHolen(terminId) {
       return (await details(db, eq(schulungTermine.id, terminId)))[0];
+    },
+    async termineHolen(terminIds) {
+      if (terminIds.length === 0) return new Map();
+      const liste = await details(db, inArray(schulungTermine.id, [...new Set(terminIds)]));
+      return new Map(liste.map((t) => [t.id, t]));
     },
     async stand(schulungId) {
       return (await store.standAlle([schulungId])).get(schulungId) ?? [];

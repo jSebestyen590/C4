@@ -665,11 +665,14 @@ export function createOneDrive(deps: OneDriveDeps): OneDrive {
 /** Time budget and parallelism of one run of the job that creates missing sharing links. */
 export const FREIGABE_ZEITBUDGET_MS = 8000;
 export const FREIGABE_PARALLEL = 6;
+/** Minimum time between two token maintenance checks of one process. */
+const TOKEN_PRUEFUNG_MS = 60 * 60 * 1000;
 
 /**
  * Creates the missing anonymous sharing links of the folders in the list snapshot (limited by the time
  * budget; the rest follows on the next run). Does nothing when OneDrive is not connected or there is no
- * snapshot. Errors per folder are only logged.
+ * snapshot. Errors per folder are only logged. With `merker`, a run is skipped while the snapshot
+ * is the one of the last complete (all done, no errors) run.
  */
 export async function freigabenNachziehen(
   deps: {
@@ -678,14 +681,17 @@ export async function freigabenNachziehen(
     freigaben: FreigabenStore;
   },
   zeitbudgetMs = FREIGABE_ZEITBUDGET_MS,
+  merker?: { stand: number | null },
 ): Promise<number> {
-  if (!(await deps.onedrive.status()).verbunden) return 0;
   const snapshot = await deps.ordnerCache.lesen();
   if (!snapshot) return 0;
+  if (merker && merker.stand === snapshot.stand.getTime()) return 0;
+  if (!(await deps.onedrive.status()).verbunden) return 0;
   const links = await deps.freigaben.alle();
   const warteschlange = snapshot.ordner.filter((o) => !links.has(o.id)).map((o) => o.id);
   const frist = Date.now() + zeitbudgetMs;
   let angelegt = 0;
+  let fehler = false;
   const arbeiter = async () => {
     for (let id = warteschlange.shift(); id !== undefined; id = warteschlange.shift()) {
       if (Date.now() >= frist) return;
@@ -693,12 +699,15 @@ export async function freigabenNachziehen(
         await deps.freigaben.setzen(id, await deps.onedrive.freigabeLink(id));
         angelegt += 1;
       } catch (err) {
+        fehler = true;
         if (err instanceof NichtVerbunden) return;
         console.error(`OneDrive sharing link of folder ${id} failed`, err);
       }
     }
   };
   await Promise.all(Array.from({ length: FREIGABE_PARALLEL }, arbeiter));
+  if (merker)
+    merker.stand = !fehler && warteschlange.length === 0 ? snapshot.stand.getTime() : null;
   return angelegt;
 }
 
@@ -712,10 +721,18 @@ export function registriereOneDriveAufgaben(
     freigaben: FreigabenStore;
   },
 ): void {
-  benachrichtigungen.registriereAufgabe('onedrive.token', (jetzt) => onedrive.tokenPflegen(jetzt));
+  // The token only needs care every PFLEGE_INTERVALL_MS: check at most hourly per process.
+  let tokenGeprueft = 0;
+  benachrichtigungen.registriereAufgabe('onedrive.token', async (jetzt) => {
+    if (jetzt.getTime() - tokenGeprueft < TOKEN_PRUEFUNG_MS) return;
+    await onedrive.tokenPflegen(jetzt);
+    tokenGeprueft = jetzt.getTime();
+  });
   if (bilder) {
+    // Snapshot of the last complete run: while it is unchanged there is nothing new to link.
+    const merker: { stand: number | null } = { stand: null };
     benachrichtigungen.registriereAufgabe('bilder.freigaben', async () => {
-      await freigabenNachziehen(bilder);
+      await freigabenNachziehen(bilder, FREIGABE_ZEITBUDGET_MS, merker);
     });
   }
 }

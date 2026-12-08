@@ -8,7 +8,7 @@ pro Transaktion, deshalb enthält jede Datei genau ein Statement.
 
 Migrationen sind SQL-Dateien in `packages/api/src/db/migrations/`, die `pnpm db:migrate` in Namensreihenfolge anwendet und in `schema_migrations` merkt. Aurora DSQL erlaubt nur ein DDL-Statement pro Transaktion, deshalb enthält jede Datei genau ein Statement. Rollback läuft über Down-Dateien in `migrations/down/`; Reset und Deploy-Workflow gelten nur für dev.
 
-Abschnitte: Rollback mit Down-Dateien, Deploy-Workflow (nur dev), Deploy-Reihenfolge und additive Migrationen, Umgebungsmarke (`app_info.env`), Reset (nur dev), Gleichzeitige Zugriffe, Fremdschlüssel und Löschen, Backups
+Abschnitte: Rollback mit Down-Dateien, Deploy-Workflow (nur dev), Deploy-Reihenfolge und additive Migrationen, Umgebungsmarke (`app_info.env`), Reset (nur dev), Gleichzeitige Zugriffe, Statements messen, Fremdschlüssel und Löschen, Backups
 
 ## Rollback mit Down-Dateien
 
@@ -111,6 +111,7 @@ Down-Dateien liegen getrennt in `packages/api/src/db/migrations/down/`:
 - 0300–0301 (Schulungen, Terminfindung): 0300 legt `schulung_umfragen` an (`umfrage_id` ist ein weicher Verweis ohne FK auf `umfragen`, wie `privatpartys.umfrage_id`), 0301 den Index auf `schulung_id` (Down löscht ihn). Rollback-Ziel nur dafür: `0299_schulung_eintraege_termin_idx`.
 - 0302–0306 (Themen): 0302 löscht die Tabelle `themen`, 0304 `thema_kommentare`, 0303 und 0305 ihre Indizes; 0306 entfernt `themen:verwalten` aus `posten_rechte`. Rollback-Ziel nur für die Themen: `0301_schulung_umfragen_schulung_idx`.
 - 0316–0318 (Monitore) legen `monitore` mit `token_hash` samt Indizes an; 0320–0323 ersetzen sie durch eine Tabelle mit `token` im Klartext (DSQL kann weder `DROP COLUMN` noch `DROP NOT NULL`): 0320 löscht die Tabelle (Down legt die alte an), 0321 legt die neue an, 0322/0323 die Indizes. Die Monitore gehen dabei verloren (dev: neu anlegen).
+- 0329–0332 (Indizes für Auth und Push): `posten_besetzungen(mitglied_sub)`, `posten_rechte(posten_id)`, `rechte_ueberlassung_rechte(ueberlassung_id)`, `push_abos(mitglied_sub)` (`CREATE INDEX ASYNC`, Down löscht sie). Rein additiv, Rollback-Ziel nur dafür: `0328_push_schluessel_leeren`.
 - 0110–0113 (Protokolle): 0110 löscht die Tabelle `protokolle`, 0111 den Index `protokolle_event_idx`; 0112 und 0113 fügen
   `event_kategorien.protokoll` und `protokoll_art` per `ALTER` hinzu, die Down-Dateien leeren nur die Werte. Rollback-Ziel nur für die Protokolle:
   `0109_bilder_ordner_cache`.
@@ -219,6 +220,21 @@ Zeilen, schlägt eine mit SQLSTATE `40001` (Codes `OC000`/`OC001`) fehl.
 - **Regel für neuen Code:** In einem Transaktions-Callback nur Datenbankarbeit. Er kann mehrfach laufen;
   S3, Cognito, OneDrive, Mail, Push, `fetch` und das Ändern von Variablen außerhalb des Callbacks gehören
   davor oder danach.
+
+## Statements messen
+
+DSQL rechnet nach DPU, und die wachsen mit der Zahl der Statements. `pnpm db:statements` (`packages/api/src/db/statements-cli.ts`)
+zählt sie lokal gegen die DB aus `packages/api/.env.local` (dev, `pnpm dev:env`; AWS-Login nötig, z. B. `AWS_PROFILE=C4`):
+
+- `pnpm db:statements push`: zwei Push-Job-Läufe hintereinander mit der Zahl je Aufgabe; der zweite zeigt den Leerlauf. Der Lauf
+  ist echt: Fällige Erinnerungen gehen raus (wie beim nächsten geplanten Lauf auf dev).
+- `pnpm db:statements requests /api/me,/api/mitglieder [--benutzer Testuser2]`: Requests als dieses Mitglied mit seinen echten
+  Gruppen, ohne Token (die Token-Prüfung wird ersetzt). Nur der erste Request lädt Profil und Rechte, die folgenden nutzen den
+  Auth-Cache. Schreibende Requests nur bewusst messen, sie ändern dev.
+- `--details` listet die Statements gruppiert nach Text, häufigste zuerst.
+
+Gezählt wird jedes Statement über einen Pool-Client, auch `BEGIN`/`COMMIT`. Werte vom 7.12.2026 stehen in
+[refactoring.md](./refactoring.md) („DSQL-Grundlast“). Jobs mit Schleifen über Einträge: vorher und nachher messen.
 
 ## Fremdschlüssel und Löschen
 

@@ -7,7 +7,7 @@ import { type AuthEnv } from '../auth';
 import type { RoutenKontext } from './kontext';
 
 export const vcardRoutes = (ctx: RoutenKontext) => {
-  const { deps, auth, mitgliederLesen, alleMitglieder, effektiveRechte } = ctx;
+  const { deps, auth, mitgliederLesen, mitgliedNachKennung, effektiveRechte } = ctx;
 
   return (
     new Hono<AuthEnv>()
@@ -41,10 +41,7 @@ export const vcardRoutes = (ctx: RoutenKontext) => {
           throw nichtGefunden;
         }
         const kennung = datei.replace(/\.vcf$/i, '');
-        const liste = await alleMitglieder(false, true);
-        const mitglied =
-          liste.find((m) => m.sub === kennung) ??
-          liste.find((m) => m.username?.toLowerCase() === kennung.toLowerCase());
+        const mitglied = await mitgliedNachKennung(kennung, false);
         if (!mitglied || mitglied.deaktiviert) throw nichtGefunden;
         let fotoBase64: string | null = null;
         if (mitglied.profilbildKey) {

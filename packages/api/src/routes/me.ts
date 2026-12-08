@@ -36,7 +36,7 @@ export const meRoutes = (ctx: RoutenKontext) => {
   const { deps, auth, profilBearbeiten, alsMitglied } = ctx;
 
   const eigenePosten = async (sub: string) =>
-    (await deps.posten.aktuelleNachMitglied()).get(sub) ?? [];
+    (await deps.posten.aktuelleNachMitglied(undefined, sub)).get(sub) ?? [];
 
   /**
    * Whether the member already activated their account. The new member is announced when they set
@@ -51,7 +51,7 @@ export const meRoutes = (ctx: RoutenKontext) => {
       const user = c.get('user');
       const me: Me = {
         sub: user.sub,
-        anrede: (await deps.mitglieder.holen(user.sub))?.anrede ?? 'neutral',
+        anrede: c.get('profil')?.anrede ?? 'neutral',
         preferredUsername: await deps.userAdmin.getPreferredUsername(user.username ?? user.sub),
         groups: user.groups,
         permissions: c.get('permissions'),

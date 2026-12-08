@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, asc, eq, gte, inArray } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, lte } from 'drizzle-orm';
 import { heuteBerlin, type AnfrageArt, type AnfrageStatus, type AntwortArt } from '@c4/shared';
 import type { Db } from './db/client';
 import {
@@ -100,6 +100,11 @@ export const planungSortieren = <T extends Zeitfenster & { erstellt: Date }>(lis
 export interface SchluesselAnfragenStore {
   /** Every request with its answers (the API filters old ones). */
   anfragen(): Promise<AnfrageMitAntworten[]>;
+  /**
+   * Open requests dated `heute` or later that were last reminded at or before `erinnertBis`, with
+   * their answers (for the reminder job; fewer rows than `anfragen`).
+   */
+  offeneFuerErinnerung(heute: string, erinnertBis: Date): Promise<AnfrageMitAntworten[]>;
   anfrage(id: string): Promise<AnfrageMitAntworten | undefined>;
   anlegen(daten: AnfrageEingabe): Promise<string>;
   /** False when the request does not exist or is no longer open. */
@@ -211,6 +216,21 @@ export function createSchluesselAnfragenStore(db: Db): SchluesselAnfragenStore {
   return {
     async anfragen() {
       return mitAntworten(await db.select().from(schluesselAnfragen));
+    },
+
+    async offeneFuerErinnerung(heute, erinnertBis) {
+      return mitAntworten(
+        await db
+          .select()
+          .from(schluesselAnfragen)
+          .where(
+            and(
+              eq(schluesselAnfragen.status, 'offen'),
+              gte(schluesselAnfragen.datum, heute),
+              lte(schluesselAnfragen.erinnert, erinnertBis),
+            ),
+          ),
+      );
     },
 
     async anfrage(id) {

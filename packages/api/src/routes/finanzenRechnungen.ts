@@ -124,7 +124,7 @@ export const finanzenRechnungenRoutes = (ctx: RoutenKontext) => {
         async (c) => {
           const eingabe = c.req.valid('json');
           if (eingabe.erloesKontoWaren) {
-            const konto = (await deps.finanzen.konten(false)).find(
+            const konto = (await deps.finanzen.kontenOhneSalden(false)).find(
               (k) => k.id === eingabe.erloesKontoWaren,
             );
             if (!konto || konto.art !== 'erloes')
