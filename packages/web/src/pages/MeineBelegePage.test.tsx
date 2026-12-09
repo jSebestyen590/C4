@@ -87,10 +87,10 @@ describe('MeineAuslagenKarte', () => {
 
   it('adds the submissions not booked yet', () => {
     const h = render(a(), [e({ betragCent: 12300 }), e({ status: 'gebucht', betragCent: 999 })]);
-    expect(h).toMatch(/Gebucht: 25,00\s€/);
-    expect(h).toMatch(/Eingereicht: 123,00\s€/);
+    expect(h).toMatch(/Gebucht:<\/p>.*?25,00\s€/);
+    expect(h).toMatch(/Eingereicht:<\/p>.*?123,00\s€/);
     expect(h).toContain('3 Belege');
-    expect(render(null, [e()])).toMatch(/Eingereicht: 12,34\s€/);
+    expect(render(null, [e()])).toMatch(/Eingereicht:<\/p>.*?12,34\s€/);
   });
 
   it('says "Du schuldest" for a negative open sum', () => {
