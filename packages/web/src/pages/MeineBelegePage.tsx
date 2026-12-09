@@ -88,12 +88,21 @@ function GebuchtEingereicht({
 }: Readonly<{ gebucht: number; eingereicht: number }>) {
   return (
     <>
-      <Text fw={700} fz="md">
-        Gebucht: {centAnzeigen(gebucht)}
-      </Text>
-      <Text fw={700} fz="md">
-        Eingereicht: {centAnzeigen(eingereicht)}
-      </Text>
+      {(
+        [
+          ['Gebucht', gebucht],
+          ['Eingereicht', eingereicht],
+        ] as const
+      ).map(([text, cent]) => (
+        <Group key={text} justify="space-between" wrap="nowrap" gap="xs">
+          <Text fw={700} fz="md">
+            {text}:
+          </Text>
+          <Text fw={700} fz="md" style={{ whiteSpace: 'nowrap' }}>
+            {centAnzeigen(cent)}
+          </Text>
+        </Group>
+      ))}
     </>
   );
 }
