@@ -1,4 +1,4 @@
-import { Alert, Badge, Button, Group, Loader, SimpleGrid, Stack, Text, Title } from '@mantine/core';
+import { Alert, Badge, Button, Grid, Group, Loader, Stack, Text, Title } from '@mantine/core';
 import { IconPlus } from '@tabler/icons-react';
 import { Link } from 'react-router-dom';
 import {
@@ -52,9 +52,16 @@ export function EinreichungKarte({ e }: Readonly<{ e: EinreichungDto }>) {
               {datumDe(e.belegdatum)}
             </Text>
           </Stack>
-          <Text fw={600} style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
-            {e.betragCent === null ? '–' : centAnzeigen(e.betragCent)}
-          </Text>
+          <Stack gap={0} align="flex-end">
+            <Text fw={600} style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+              {e.betragCent === null ? '–' : centAnzeigen(e.betragCent)}
+            </Text>
+            {e.gebuchtCent !== null && e.betragCent !== null && e.gebuchtCent !== e.betragCent && (
+              <Text size="sm" c="red" ta="right">
+                {GEBUCHT_VON[e.gebuchtVonAnrede ?? 'neutral']}: {centAnzeigen(e.gebuchtCent)}
+              </Text>
+            )}
+          </Stack>
         </Group>
         <Group gap="xs">
           <EinreichungStatusBadge status={e.status} />
@@ -64,11 +71,6 @@ export function EinreichungKarte({ e }: Readonly<{ e: EinreichungDto }>) {
             </Text>
           )}
         </Group>
-        {e.gebuchtCent !== null && e.betragCent !== null && e.gebuchtCent !== e.betragCent && (
-          <Text size="sm" c="red">
-            {GEBUCHT_VON[e.gebuchtVonAnrede ?? 'neutral']}: {centAnzeigen(e.gebuchtCent)}
-          </Text>
-        )}
         {e.status === 'verworfen' && e.verworfenGrund && (
           <Text size="sm" c="red">
             Grund: {e.verworfenGrund}
@@ -117,30 +119,41 @@ export function MeineAuslagenKarte({
         <Title order={4}>Meine Auslagen</Title>
         <InfoHinweis feld="Status" text={HILFE.belege.einreichungStatus} />
       </Group>
-      <SimpleGrid cols={{ base: 2, sm: 4 }} aria-label="Meine Auslagen">
-        <KennzahlKachel
-          label={offenCent < 0 ? 'Du schuldest' : 'Offen'}
-          wert={<GebuchtEingereicht gebucht={Math.abs(offenCent)} eingereicht={summe(offen)} />}
-          zusatz={
-            anzahl === 0
-              ? 'nichts offen'
-              : `${anzahl} ${anzahl === 1 ? 'Beleg' : 'Belege'}${
-                  a?.aeltesteOffen
-                    ? `, älteste gebuchte seit ${a.aeltesteOffen.tage} ${a.aeltesteOffen.tage === 1 ? 'Tag' : 'Tagen'}`
-                    : ''
-                }`
-          }
-        />
-        <KennzahlKachel
-          label={`Ausgelegt ${jahr}`}
-          wert={<GebuchtEingereicht gebucht={a?.jahr.summeCent ?? 0} eingereicht={summe(imJahr)} />}
-        />
-        <KennzahlKachel
-          label={`Erstattet ${jahr}`}
-          wert={centAnzeigen(a?.jahr.erstattetCent ?? 0)}
-        />
-        <KennzahlKachel label="Ø bis zur Erstattung" wert={tageAnzeige(tage)} />
-      </SimpleGrid>
+      {/* Phone: the two-line tiles take the full width, the others share a row. */}
+      <Grid aria-label="Meine Auslagen">
+        <Grid.Col span={{ base: 12, sm: 6, lg: 3 }}>
+          <KennzahlKachel
+            label={offenCent < 0 ? 'Du schuldest' : 'Offen'}
+            wert={<GebuchtEingereicht gebucht={Math.abs(offenCent)} eingereicht={summe(offen)} />}
+            zusatz={
+              anzahl === 0
+                ? 'nichts offen'
+                : `${anzahl} ${anzahl === 1 ? 'Beleg' : 'Belege'}${
+                    a?.aeltesteOffen
+                      ? `, älteste gebuchte seit ${a.aeltesteOffen.tage} ${a.aeltesteOffen.tage === 1 ? 'Tag' : 'Tagen'}`
+                      : ''
+                  }`
+            }
+          />
+        </Grid.Col>
+        <Grid.Col span={{ base: 12, sm: 6, lg: 3 }}>
+          <KennzahlKachel
+            label={`Ausgelegt ${jahr}`}
+            wert={
+              <GebuchtEingereicht gebucht={a?.jahr.summeCent ?? 0} eingereicht={summe(imJahr)} />
+            }
+          />
+        </Grid.Col>
+        <Grid.Col span={{ base: 6, lg: 3 }}>
+          <KennzahlKachel
+            label={`Erstattet ${jahr}`}
+            wert={centAnzeigen(a?.jahr.erstattetCent ?? 0)}
+          />
+        </Grid.Col>
+        <Grid.Col span={{ base: 6, lg: 3 }}>
+          <KennzahlKachel label="Ø bis zur Erstattung" wert={tageAnzeige(tage)} />
+        </Grid.Col>
+      </Grid>
     </Stack>
   );
 }
