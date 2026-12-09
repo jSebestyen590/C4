@@ -33,7 +33,7 @@ Vorbedingung: Benutzer mit Beleg-Einreichen-Recht (Testuser2); ein JPEG-Testbild
 3. Rechteck an einer Ecke ziehen → Klick Button „Übernehmen“
    Erwartet: Seite zeigt Datei „E2E-foto_zugeschnitten.jpg“ → Klick „Entfernen“.
 
-Variante ohne Zuschnitt: Schritt 3 nur „Übernehmen“ ohne Ziehen. Erwartet: Datei „E2E-foto.jpg“ (Originalname, unverändert) → „Entfernen“. Variante „Abbrechen“: kein Upload, Seite zeigt wieder die Auswahl.
+Variante ohne Zuschnitt: Schritt 3 nur „Übernehmen“ ohne Ziehen. Erwartet: Datei „E2E-foto.jpg“ (Originalname, unverändert) → „Entfernen“. Variante „Abbrechen“: kein Upload, Seite zeigt wieder die Auswahl. Variante „Datei wählen“: Testbild in den Input „Datei wählen“ setzen → gleicher Zuschnitt-Dialog wie oben. Variante PDF: `E2E-beleg.pdf` in „Datei wählen“ → kein Zuschnitt-Dialog, Datei direkt hochgeladen → „Entfernen“.
 
 ### Bon-Scanner abbrechen (Finanzen)
 

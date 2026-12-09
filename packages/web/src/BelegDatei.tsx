@@ -179,10 +179,12 @@ export function BelegDateiFeld({
   const [scannerOffen, setScannerOffen] = useState(false);
   const [foto, setFoto] = useState<{ datei: File; url: string } | null>(null);
 
-  // Camera photo: optional crop step first; undecodable files (e.g. HEIC) go straight to the upload.
+  // Photo (camera, library, drag & drop): optional crop step first; PDFs and undecodable files
+  // (e.g. HEIC) go straight to the upload.
   const fotoGewaehlt = async (gewaehlt: File | undefined) => {
     if (!gewaehlt) return;
-    if (!(await bildDekodierbar(gewaehlt))) return void verarbeiten(gewaehlt);
+    if (!gewaehlt.type.startsWith('image/') || !(await bildDekodierbar(gewaehlt)))
+      return void verarbeiten(gewaehlt);
     setFoto({ datei: gewaehlt, url: URL.createObjectURL(gewaehlt) });
   };
   const fotoAbschliessen = async (zuschnitt: RelRechteck | null) => {
@@ -191,6 +193,7 @@ export function BelegDateiFeld({
     setFoto(null);
     URL.revokeObjectURL(aktuell.url);
     if (kamera.current) kamera.current.value = '';
+    if (waehlen.current) waehlen.current.value = '';
     if (!zuschnitt) return void verarbeiten(aktuell.datei); // no crop: original file unchanged
     try {
       await verarbeiten(await fotoZuschneiden(aktuell.datei, zuschnitt));
@@ -249,7 +252,7 @@ export function BelegDateiFeld({
         accept="image/*,application/pdf,.heic,.heif"
         hidden
         aria-label="Datei wählen"
-        onChange={(e) => void verarbeiten(e.currentTarget.files?.[0])}
+        onChange={(e) => void fotoGewaehlt(e.currentTarget.files?.[0])}
       />
       <input
         ref={kamera}
@@ -272,7 +275,7 @@ export function BelegDateiFeld({
           onDrop={(e) => {
             e.preventDefault();
             setZiehen(false);
-            if (!gesperrt) void verarbeiten(e.dataTransfer.files[0]);
+            if (!gesperrt) void fotoGewaehlt(e.dataTransfer.files[0]);
           }}
           style={{
             borderStyle: 'dashed',
