@@ -38,9 +38,6 @@ jobs:
           aws-region: eu-central-1
 
       - run: pnpm install --frozen-lockfile
-      - run: pnpm lint
-      - run: pnpm typecheck
-      - run: pnpm test
       - run: pnpm build
 
       - name: Terraform init

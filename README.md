@@ -192,7 +192,7 @@ deploys **dev**; pushing a tag `v*` (e.g. `git tag v1.0.0 && git push origin v1.
 (after the `prod` environment approval). `workflow_dispatch` can deploy either env manually. The
 deploy roles come from `infra/bootstrap`.
 
-Deploy order (`deploy-env.yml`): lint, typecheck, test, build, `terraform init`, read the current outputs,
+Deploy order (`deploy-env.yml`): build (lint, typecheck and tests run in `ci.yml`; prod deploys only commits with a green CI `check`), `terraform init`, read the current outputs,
 **migrate the database first** (only if the environment already has a database), `terraform plan`, then
 `terraform apply` of that plan, publish the web build, smoke test (`curl /api/health` for reachability, then `aws lambda invoke` with `{"c4":"health"}` for the database check; the step fails on `FunctionError`). A first-ever deploy has no database yet
 and migrates after the apply. Because the old Lambda keeps running against the new schema for a moment,

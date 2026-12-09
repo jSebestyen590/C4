@@ -99,7 +99,7 @@ Alles in PR #33. Details stehen auf der jeweiligen Feature-Seite; hier nur, was 
 
 **CI und Infrastruktur**
 
-- `ci.yml` mit `permissions: contents: read`; `deploy-env.yml` führt Lint und Typecheck vor Test und Build aus.
+- `ci.yml` mit `permissions: contents: read`; `deploy-env.yml` prüft Lint, Typen und Tests nicht erneut (laufen in `ci.yml`, prod verlangt einen grünen `check`).
 - Das Access-Log des API Gateway schreibt `routeKey` statt des Pfads, damit keine Feed- und vCard-Token im Log stehen.
 - Lokale API bindet an `127.0.0.1`.
 
