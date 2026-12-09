@@ -183,6 +183,8 @@ export const HILFE = {
       'Die Rangliste sortiert nach Umsatz in Euro: Striche mal Strichwert plus Bar. Abzahlungen zählen nicht. Stornierte Einträge zählen nicht mit.',
   },
   belege: {
+    einreichungStatus:
+      'Eingereicht: Die Finanzer:innen haben den Beleg noch nicht geprüft. Verworfen: Er wird nicht gebucht, der Grund steht am Beleg. Gebucht: Er ist geprüft und als Auslage gebucht, die Erstattung steht noch aus. Erstattet: Du hast das Geld zurückbekommen. Storniert: Die Buchung wurde rückgängig gemacht. „Gebucht“ zählt den gebuchten Betrag; weicht er von deinem ab, steht er rot am Beleg. „Eingereicht“ zählt die noch nicht geprüften Belege mit deinem Betrag.',
     nummer:
       'Die Belegnummer (B-Jahr-Nummer, z. B. B-2027-0001) wird beim Buchen vergeben, lückenlos je Jahr. Das Jahr ist das des Buchens, nicht das Belegdatum. Entwürfe haben noch keine Nummer.',
     datei:

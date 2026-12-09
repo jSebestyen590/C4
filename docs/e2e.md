@@ -103,6 +103,8 @@ Prod-Release darf der dev-Bestand gelöscht werden.
 
 `anleitungen.spec.ts`: Anleitungen tragen Präfix `E2E` und Suffix; Bilder sind im Browser erzeugte JPEGs (`jpegDatei` in `helfer/testbild.ts`). Aufgeräumt wird per API in `finally` (`DELETE /api/anleitungen/:id`).
 
+`bon-scan.spec.ts`: Belege-Datei-Upload (Bon-Scan, Foto, PDF) auf `/belege/einreichen`; Testbilder sind im Browser erzeugte JPEGs (`jpegDatei`), das PDF ein Minimal-Buffer. Es wird nichts eingereicht, jede Datei wird mit „Entfernen" wieder gelöst (die hochgeladenen Dateien liegen im Archiv). Ohne Kamera: `getUserMedia` wird per `addInitScript` entfernt, damit der Scanner auf den Datei-Input zurückfällt. Der Zuschnitt-Rahmen wird über die Griffe von `react-image-crop` (CSS-Klasse, keine Rolle) gezogen.
+
 ## Grenzen
 
 Nur dev, nur Chromium (kein WebKit/iOS-Safari), nicht in CI. Visuelle Urteile (Überlappung, Farben) und neue, noch nicht

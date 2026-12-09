@@ -1,0 +1,27 @@
+/* Crop handles: touch targets of at least 42 px, the visible handle stays small. */
+:root {
+  --rc-drag-handle-size: 42px;
+  --rc-drag-handle-mobile-size: 42px;
+  --rc-drag-bar-size: 42px;
+  --rc-drag-handle-bg-colour: transparent;
+}
+.ReactCrop__drag-handle {
+  border: none;
+  z-index: 2;
+}
+.ReactCrop__drag-handle::after {
+  content: '';
+  position: absolute;
+  inset: 14px;
+  background: rgb(0 0 0 / 0.3);
+  border: 1px solid rgb(255 255 255 / 0.9);
+}
+.ReactCrop__drag-bar {
+  z-index: 1;
+}
+/* The library hides everything with ord-n/e/s/w on touch screens, the edge bars included. */
+@media (pointer: coarse) {
+  .ReactCrop .ReactCrop__drag-bar {
+    display: block;
+  }
+}

@@ -151,7 +151,10 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
     }));
 
   /** The own submission without the file reference, plus the presigned URL for the detail view. */
-  const einreichungDto = (e: EinreichungEintrag): EinreichungDto => ({
+  const einreichungDto = (
+    e: EinreichungEintrag,
+    mitglied: (sub: string) => FinanzMitgliedDto | null,
+  ): EinreichungDto => ({
     id: e.id,
     status: e.status,
     belegdatum: e.belegdatum,
@@ -161,6 +164,8 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
     verworfenGrund: e.verworfenGrund,
     belegNummer: e.belegNummer,
     eingereichtAm: e.eingereichtAm,
+    gebuchtCent: e.gebuchtCent,
+    gebuchtVonAnrede: e.gebuchtVon ? (mitglied(e.gebuchtVon)?.anrede ?? null) : null,
   });
 
   /** Maps the domain errors of the Finanzen store to HTTP statuses. */
@@ -759,8 +764,11 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
         },
       )
       .get('/finanzen/einreichungen', auth, belegeEinreichen, async (c) => {
-        const liste = await deps.finanzen.einreichungen(c.get('user').sub);
-        const dto: EinreichungDto[] = liste.map(einreichungDto);
+        const [liste, mitglied] = await Promise.all([
+          deps.finanzen.einreichungen(c.get('user').sub),
+          finanzenMitglieder(),
+        ]);
+        const dto: EinreichungDto[] = liste.map((e) => einreichungDto(e, mitglied));
         return c.json(dto);
       })
       // Before `/finanzen/einreichungen/:id`, which would swallow it.
@@ -804,7 +812,7 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
         );
         const waren = new Map((await deps.finanzen.belegWaren()).map((w) => [w.id, w]));
         const dto: EinreichungDetailDto = {
-          ...einreichungDto(e),
+          ...einreichungDto(e, await finanzenMitglieder()),
           posten: e.posten.map((p) => {
             const w = p.wareId ? waren.get(p.wareId) : undefined;
             return {
