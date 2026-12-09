@@ -7,7 +7,7 @@ Feature „Langen Bon scannen“ (`packages/web/src/belegScan/`), Doku in [finan
 
 ### Langen Bon scannen und hochladen (Fallback ohne Kamera)
 
-Route: /belege/einreichen · Breite: Telefon · Spec: ja (ändert Daten; Upload; Testbilder per `setInputFiles` in den versteckten Datei-Input, Kamera in Playwright per Fallback ohne Kamerazugriff)
+Route: /belege/einreichen · Breite: Telefon · Spec: bon-scan.spec.ts (ändert Daten; Upload; Testbilder per `setInputFiles` in den versteckten Datei-Input, Kamera in Playwright per Fallback ohne Kamerazugriff)
 Vorbedingung: Benutzer mit Beleg-Einreichen-Recht (Testuser2); Chromium ohne Kamera-Berechtigung; drei hochformatige JPEG-Testbilder
 
 1. Klick Button „Langen Bon scannen“
@@ -25,7 +25,7 @@ Vorbedingung: Benutzer mit Beleg-Einreichen-Recht (Testuser2); Chromium ohne Kam
 
 ### Foto aufnehmen und zuschneiden
 
-Route: /belege/einreichen · Breite: Telefon · Spec: ja (ändert Daten; Upload; Testbild per `setInputFiles` auf den Capture-Input „Foto aufnehmen“)
+Route: /belege/einreichen · Breite: Telefon · Spec: bon-scan.spec.ts (ändert Daten; Upload; Testbild per `setInputFiles` auf den Capture-Input „Foto aufnehmen“)
 Vorbedingung: Benutzer mit Beleg-Einreichen-Recht (Testuser2); ein JPEG-Testbild `E2E-foto.jpg`
 
 1. Testbild in den Input „Foto aufnehmen“ setzen
