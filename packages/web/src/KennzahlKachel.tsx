@@ -8,7 +8,7 @@ export function KennzahlKachel({
   zusatz,
 }: Readonly<{ label: string; wert: ReactNode; zusatz?: ReactNode }>) {
   return (
-    <Paper withBorder p="sm">
+    <Paper withBorder p="sm" h="100%">
       <Text size="sm" c="dimmed">
         {label}
       </Text>
