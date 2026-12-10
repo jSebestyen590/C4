@@ -17,7 +17,7 @@ Unterseiten (Teil dieses Features):
 
 Sitzungsprotokolle der Mitgliederversammlungen und Sitzungen: Ein Protokoll gehört zu genau einem Sitzungs-Event und besteht aus dem Kopf (Teilnahme, EMs, Gäste) und einem Dokument mit vier festen Abschnitten und Bausteinen. Rechte: `protokolle:lesen` (ansehen, drucken) und `protokolle:schreiben` (anlegen, bearbeiten, abschließen, löschen; Admins immer, sonst über einen Posten). Details zu Bausteinen, Abschluss-Aktionen und Ansicht/PDF stehen auf den Unterseiten in `docs/protokolle/`.
 
-Abschnitte: Invarianten, Seiten, Datenmodell, Dateien, Sitzungen, Kopf, Vorbelegung eines neuen Protokolls, Aktionen beim Abschließen, Offizielles Protokoll, Speichern, Bearbeitungssperre, API
+Abschnitte: Invarianten, Seiten, Datenmodell, Dateien, Sitzungen, Kopf, Vorbelegung eines neuen Protokolls, Aktionen beim Abschließen, Offizielles Protokoll, Speichern, Bearbeitungssperre, API, Archiv-Import
 
 ## Invarianten
 
@@ -249,3 +249,16 @@ Einen Entwurf bearbeitet immer nur **ein Tab** (Seite im Browser) gleichzeitig; 
 `GET /api/protokolle/:id` liefert zusätzlich `bilder` (Schlüssel → URL, siehe [Bilder](./protokolle/ansicht-pdf.md#bilder)). `DELETE /api/protokolle/:id` löscht auch die Bilder des Protokolls.
 
 `DELETE /api/kalender/events/:id` antwortet 409, solange das Event ein Protokoll hat.
+
+## Archiv-Import
+
+Die alten Protokolle liegen als PDF vor und kommen per lokalem Skript ins Archiv (keine Upload-Oberfläche). Die Umgebung kommt aus `packages/api/.env.local` (`pnpm dev:env` für dev); zuerst dev, prüfen, dann prod. Pfade gelten relativ zum Aufrufordner.
+
+1. `pnpm protokolle:archiv lesen <ordner> [--manifest archiv.csv]` liest alle `*.pdf` rekursiv, berechnet SHA-256, Seitenzahl und den Text je Seite (`pdfjs-dist`, kein OCR) und schreibt die Manifest-CSV (`;`-getrennt, UTF-8 mit BOM) mit `datei;sha256;datum;art;titel;seiten;textzeichen;datum_quelle;hinweis`. `datei` ist relativ zur CSV. Der Text liegt als Cache in `<manifest>.texte/<sha256>.json`.
+   - **Datum:** erst aus dem Dateinamen (`YYYY-MM-DD`, `YYYYMMDD`, `DD.MM.YYYY`, `DD.MM.YY`), dann aus der ersten Seite (erstes Datum nach „Protokoll“, „Sitzung“ oder „vom“, sonst das erste Datum); `datum_quelle` nennt die Quelle. Ungültige Daten (z. B. 31.02.) zählen nicht.
+   - **Art:** `mitgliederversammlung`, wenn MV, JHV oder Mitgliederversammlung im Dateinamen oder am Anfang der ersten Seite steht, sonst `sitzung`. **Titel:** Art plus Datum (z. B. „Sitzung 12.03.2008“), ohne Datum nur die Art.
+   - **Hinweis:** „kein Text“ (`textzeichen = 0`; vorher z. B. mit `ocrmypdf -l deu --skip-text` eine Textebene ergänzen), „Datum fehlt“, „Duplikat von …“, „schon importiert“ (Abgleich mit der Datenbank; fehlt die Datenbank-Konfiguration oder die Tabelle `protokoll_archiv`, wird er mit Hinweis übersprungen).
+2. CSV prüfen und korrigieren, nicht zu importierende Zeilen löschen.
+3. `pnpm protokolle:archiv importieren --manifest archiv.csv [--trockenlauf] [--ohne-text]` prüft zuerst alle Zeilen (Datum gültig, `art` aus `PROTOKOLL_ARTEN`, Titel nicht leer, Text vorhanden oder `--ohne-text`, keine doppelte SHA-256) und bricht bei Fehlern vor dem ersten Schreiben mit der Liste ab. Danach fragt es „Nach <env> importieren? (j/N)“ (nicht beim Trockenlauf), lädt je Datei erst das PDF nach S3 (`protokollarchiv/<sha256>.pdf`) und legt dann Eintrag und Seitentexte an. Bekannte SHA-256 werden übersprungen, Abbrechen und Neustart sind gefahrlos. Zum Schluss baut es den Suchindex neu und gibt Größe und Dauer aus.
+
+Dateien: `packages/api/src/db/protokollArchiv-cli.ts` (Skript), `packages/api/src/protokollArchivImport.ts` (Datums-, Art- und Titelvorschläge, CSV, Zeilenprüfung; Tests in `protokollArchivImport.test.ts`).
