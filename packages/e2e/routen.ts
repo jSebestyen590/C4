@@ -67,6 +67,8 @@ const pfade: string[] = [
   '/finanzen/kassen/abrechnungen/:id',
   '/finanzen/kette',
   '/finanzen/konten',
+  '/finanzen/kontingente',
+  '/finanzen/kontingente/betraege',
   '/finanzen/lager-abgleich',
   '/finanzen/lager-abgleich/:wareId',
   '/finanzen/rechnungen',

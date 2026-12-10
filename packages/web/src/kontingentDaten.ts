@@ -6,6 +6,8 @@ import type {
   KontingentDetailDto,
   KontingentDto,
   KontingentKonfliktDto,
+  KontingentUebersichtDto,
+  KontingentUebersichtStatus,
 } from '@c4/shared';
 import { unwrap, useApi } from './api';
 import { ApiFehler } from './warenApi';
@@ -15,6 +17,7 @@ export const kontingentKeys = {
   liste: (eventId: string | undefined) => ['kontingente', 'liste', eventId] as const,
   detail: (id: string | undefined) => ['kontingente', 'detail', id] as const,
   betraege: ['kontingente', 'betraege'] as const,
+  uebersicht: (status: string) => ['kontingente', 'uebersicht', status] as const,
 };
 
 export const kontingentPfad = (eventId: string, id: string) =>
@@ -89,5 +92,15 @@ export function useKontingentBetraege() {
     queryKey: kontingentKeys.betraege,
     queryFn: async (): Promise<KontingentBetragDto[]> =>
       unwrap(await api['kontingent-betraege'].$get()),
+  });
+}
+
+/** All Kontingente of all events for Finanzen, filtered by status. */
+export function useKontingentUebersicht(status: KontingentUebersichtStatus) {
+  const api = useApi();
+  return useQuery({
+    queryKey: kontingentKeys.uebersicht(status),
+    queryFn: async (): Promise<KontingentUebersichtDto[]> =>
+      unwrap(await api.finanzen.kontingente.$get({ query: { status } })),
   });
 }
