@@ -516,6 +516,18 @@ export function AppLayout({ children }: Readonly<{ children: ReactNode }>) {
               >
                 Abmelden
               </Button>
+              <ActionIcon
+                component={Link}
+                to="/feedback/neu"
+                state={{ seite: pathname + location.search }}
+                variant="subtle"
+                size={42}
+                radius="xl"
+                aria-label="Feedback geben"
+                onClick={close}
+              >
+                <IconMessageReport size={22} />
+              </ActionIcon>
               <TeilenKnopf />
               <ProfilMenue />
             </Group>
@@ -557,15 +569,6 @@ export function AppLayout({ children }: Readonly<{ children: ReactNode }>) {
           )}
         </AppShell.Section>
         <AppShell.Section>
-          <NavLink
-            component={Link}
-            to="/feedback/neu"
-            state={{ seite: pathname + location.search }}
-            label="Feedback geben"
-            leftSection={<IconMessageReport size={20} />}
-            onClick={close}
-            py="sm"
-          />
           <NavLink
             label="Abmelden"
             leftSection={<IconLogout size={20} />}

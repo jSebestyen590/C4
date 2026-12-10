@@ -10,9 +10,8 @@ const PNG = Buffer.from(
   'base64',
 );
 
-/** Öffnet ein Feedback nur über die Oberfläche: Menü, „Feedback geben“, „Alle Feedbacks“, Karte. */
+/** Öffnet ein Feedback nur über die Oberfläche: „Feedback geben“ in der Kopfleiste, „Alle Feedbacks“, Karte. */
 async function feedbackOeffnen(page: Page, titel: string, abgeschlossen = false): Promise<void> {
-  await page.getByRole('button', { name: 'Menü', exact: true }).click();
   await page.getByRole('link', { name: 'Feedback geben' }).click();
   await page.getByRole('link', { name: 'Alle Feedbacks' }).click();
   await expect(page).toHaveURL(/\/feedback$/);
@@ -66,7 +65,6 @@ test('Feedback mit Bild am Handy anlegen und bearbeiten', async ({ browser, requ
     await expect(page.getByRole('button', { name: 'Menü', exact: true })).toBeVisible();
     await meldungenSchliessen(page);
 
-    await page.getByRole('button', { name: 'Menü', exact: true }).click();
     await page.getByRole('link', { name: 'Feedback geben' }).click();
     await expect(page).toHaveURL(/\/feedback\/neu$/);
     await expect(page.getByRole('heading', { name: 'Feedback geben' })).toBeVisible();
@@ -107,7 +105,6 @@ test('Feedback mit Bild am Handy anlegen und bearbeiten', async ({ browser, requ
     await expect(gross).toBeHidden();
 
     // „Zurück“ führt hier zur vorherigen Seite (/todos), deshalb über das Formular zur Liste.
-    await page.getByRole('button', { name: 'Menü', exact: true }).click();
     await page.getByRole('link', { name: 'Feedback geben' }).click();
     await page.getByRole('link', { name: 'Alle Feedbacks' }).click();
     await expect(page).toHaveURL(/\/feedback$/);
@@ -164,7 +161,6 @@ test('Feedback kommentieren, bearbeiten, löschen', async ({ page, browser, requ
     // Testuser2 (Verwalter:in, Standard-Seite des Projekts).
     await page.goto('todos');
     await meldungenSchliessen(page);
-    await page.getByRole('button', { name: 'Menü', exact: true }).click();
     await page.getByRole('link', { name: 'Feedback geben' }).click();
     await page.getByRole('link', { name: 'Alle Feedbacks' }).click();
     const karte = page.getByRole('link', { name: new RegExp(titel) });
