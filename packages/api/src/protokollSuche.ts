@@ -345,15 +345,22 @@ export function createProtokollSuche(opt: ProtokollSucheOptionen): ProtokollSuch
   }
 
   async function neuAufbauen(start: Date): Promise<boolean> {
+    const t0 = Date.now();
     const index = await indexAusDatenbank();
     // A build that started earlier than the stored one is outdated: it must not replace it.
     const vorhanden = await opt.indexDatei.kopf();
-    if (vorhanden && Date.parse(vorhanden.stand) >= start.getTime()) return false;
+    if (vorhanden && Date.parse(vorhanden.stand) >= start.getTime()) {
+      console.log(`suchindex verworfen: überholt, stand ${vorhanden.stand}`);
+      return false;
+    }
     await opt.indexDatei.schreiben({
       optionen: SUCHINDEX_OPTIONEN_VERSION,
       stand: start.toISOString(),
       index: index.toJSON(),
     });
+    console.log(
+      `suchindex neu aufgebaut: ${Date.now() - t0} ms, ${index.documentCount} Dokumente, stand ${start.toISOString()}`,
+    );
     return true;
   }
 

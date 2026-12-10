@@ -281,3 +281,122 @@ seiten;textzeichen;datum_quelle;hinweis`.
 - Der echte Bestandsimport auf dev und später prod läuft durch dich (die PDFs liegen bei dir). Das Skript läuft lokal.
 - Hervorhebung im PDF und semantische Suche (Embeddings) sind bewusst nicht enthalten. Beides lässt sich später auf der gleichen
   Text-Tabelle aufbauen.
+
+## Stand der Umsetzung
+
+Branch `protokoll-suche`, PR https://github.com/jSebestyen590/C4/pull/149, auf dev deployt (Run 48594449523). Testimport von
+3 Mini-PDFs auf dev (Titel mit Präfix `E2E`; „E2E Löschtest“ wurde im Browser-Check gelöscht, die beiden anderen bleiben als Testdaten).
+CI-Prüfungen lokal grün, `pnpm e2e` gegen dev grün (289 bestanden, 1 flaky: `[phone] smoke /protokolle/:id`, im Retry grün).
+Browser-Checks am Handy (Suche, Archiv ändern, Archiv löschen) ohne Befund.
+
+### Wichtige Dateien
+
+- DB: Migrationen `0333`–`0335`, Schema `packages/api/src/db/schema.ts` (`protokollArchiv`, `protokollArchivSeiten`).
+- Shared: `packages/shared/src/protokollSuche.ts` (Klartext, Normalisierung, `fundstelle`, DTOs, Schemas).
+- API: `packages/api/src/protokollArchiv.ts` (+ `.fake.ts`), `packages/api/src/protokollSuche.ts` (Index, Laden, Neuaufbau, Suche),
+  Routen in `packages/api/src/routes/protokolle.ts`, Auftrag in `packages/api/src/lambda.ts`, Verdrahtung `bootstrap.ts`.
+- Skripte: `packages/api/src/db/protokollArchiv-cli.ts` (Import), Logik `packages/api/src/protokollArchivImport.ts`,
+  `packages/api/src/db/suchindexMessen-cli.ts` (Messung).
+- Web: `pages/ProtokollSuchePage.tsx`, `pages/ProtokollArchivPage.tsx`, `ProtokollePage.tsx`, `Fundstelle.tsx`, `protokollListe.ts`,
+  `protokollDaten.ts`, `PdfSeiten.tsx` (Prop `seite`), `routes/protokolleRouten.tsx`.
+- Infra: `infra/modules/app/main.tf` (IAM `protokollarchiv/*`, `suchindex/*`; Schedule `c4-<env>-suchindex`).
+
+### Abweichungen vom Plan
+
+- `GET /api/protokolle` liefert `{ protokolle, archiv }` statt eines Arrays.
+- Lambda-Auftrag heißt `{ c4: 'suchindex' }` (der Handler erkennt Aufträge am Feld `c4`), auch im Schedule.
+- `indexDatei.kopf()` statt `etag()`: ein HeadObject liefert ETag und `stand` (S3-Metadatum). HEAD auf fehlenden Key gibt ohne
+  `ListBucket` 403, das zählt als „Datei fehlt“.
+- `anlegen` schreibt erst die Seiten, dann den Eintrag (keine Transaktion, Aufräumen bei Fehler); `indexBauen` ignoriert verwaiste Seiten.
+- Titel-Vorschlag im Import: „<Art> <TT.MM.JJJJ>“. Relative Pfade im Skript gegen `INIT_CWD`, daher absolute Pfade verwenden.
+- Phrasensuche prüft höchstens 300 Protokolle × 20 Treffer nach.
+- Log-Zeilen: `suchindex geladen: <ms> ms, <Bytes> Bytes, stand …`, `suchindex neu aufgebaut: <ms> ms, <n> Dokumente, stand …`,
+  `suchindex verworfen: überholt, …`.
+
+### Messwerte (dev, 3 Mini-PDFs + App-Protokolle, 21 Dokumente)
+
+- Mess-Skript: Aufbau aus DB 1262 ms (lokal gegen dev), Index unkomprimiert 0,03 MB, gzip 0,01 MB (Packen 4 ms, Entpacken 1 ms),
+  Brotli 0,01 MB (8 ms / 0 ms), `loadJSON` 4 ms, heapUsed 81 MB.
+- Lambda `c4-dev-api`: 512 MB, arm64, Timeout 900 s, Event-Retries 0. Schedule `c4-dev-suchindex` `cron(30 3 * * ? *)` Europe/Berlin.
+- Neuaufbau in der Lambda (4 Läufe, warm): Billed 356 / 313 / 480 / 698 ms, Max Memory 178–199 MB → Ø 0,23 GB-s ≈ 3,3·10⁻⁶ $.
+- Laden bei der Suche (6 Läufe): 45–92 ms, Ø 70 ms (≈ 0,035 GB-s).
+- Keine Schleife: 4 Neuaufbauten für 4 Auslöser im Messfenster.
+- Monat heute: 40 Neuaufbauten ≈ 9 GB-s + Laden bei ≤ 1930 Kaltstarts ≈ 68 GB-s → ≈ 0,001 $.
+- Hochrechnung echter Bestand (5–15 MB Text, Schätzung, Dauer höchstens linear): Neuaufbau ≤ 85–250 s je Lauf (< 900 s Timeout),
+  zusammen realistisch 0,03–0,1 $/Monat, pessimistisch < 1 $. Speicher voraussichtlich < 512 MB; nach dem echten Import einmal
+  `Max Memory Used` des Neuaufbaus prüfen.
+- **Kompression:** bei 0,03 MB nicht aussagekräftig. Die Datei bleibt unkomprimiert (Entscheidung Nutzer). Nach dem echten dev-Import
+  `pnpm --filter @c4/api suchindex-messen` erneut laufen lassen und die Ladezeit (`suchindex geladen`) prüfen; erst bei Ladezeiten
+  deutlich über 1 s gzip erwägen (Änderung nur in `packen`/`entpacken` in `protokollSuche.ts`).
+
+### Offene Punkte
+
+- Echter Bestandsimport (dev, dann prod) durch den Nutzer; danach Messung wiederholen und `Max Memory Used` prüfen.
+- Archivseite zeigt bei unbekannter Id nur „Das Protokoll konnte nicht geladen werden.“ (generisch, kein eigenes „nicht gefunden“).
+- Flow-Specs für die drei Prüfabläufe (`Spec: ja`) vor dem Merge (CLAUDE.md, E2E Schritt 3); „Archiv löschen“ braucht einen
+  Import des E2E-PDFs in der Spec.
+- Flaky Smoke `[phone] /protokolle/:id` beobachten.
+
+## Prüfabläufe
+
+### Protokoll-Suche
+
+Route: /protokolle · Breite: Telefon · Spec: ja (rein lesend, aber neuer Flow mit URL-Zustand, Filtern und Navigation; als stabile Regression sinnvoll)
+Vorbedingung: Archiv-Protokolle „E2E Sitzung 12.03.2008" (2 Seiten; Seite 1 „Erste Seite Sitzung Vorstand", Seite 2 „Zweite Seite"), „E2E Mitgliederversammlung 05.06.2009" und „E2E Löschtest 31.01.2010" sind eingespielt. Außerdem gibt es ein abgeschlossenes App-Protokoll, dessen Text „Vorstand" enthält. Login als Testuser2.
+
+1. Seite /protokolle öffnen
+2. Erwartet sichtbar: Link „Suchen"; Überschriften „2010", „2009", „2008" mit je einem Eintrag mit Badge „Archiv"
+3. Klick Link "Suchen"
+4. Feld "Suchbegriff" = "vorstand" (nicht absenden, Debounce abwarten)
+5. Erwartet: URL enthält `q=vorstand`; Treffer „E2E Sitzung 12.03.2008" mit Badge „Archiv", „Seite 1", Text „Erste Seite Sitzung Vorstand"; „Vorstand" hervorgehoben (mark)
+6. Feld "Suchbegriff" = "Vorsta", Erwartet: gleicher Archiv-Treffer; Feld = "Vorstnad", Erwartet: gleicher Archiv-Treffer
+7. Feld "Suchbegriff" = "\"zweite seite\"", Erwartet: Treffer „E2E Sitzung 12.03.2008" mit „Seite 2"
+8. Feld "Suchbegriff" = "vorstand"; Klick Button "Filter" (klappt auf)
+9. Auswahl "Bis (Jahr)" = "2007" (Option per Rolle `option`). Erwartet: URL enthält `bis=2007`, Text „Keine Treffer für „vorstand".", Filter-Button zeigt Zähler „1"
+10. Auswahl "Bis (Jahr)" zurücksetzen. Dann Segment "Quelle" = "App". Erwartet: URL enthält `quelle=app`, kein Treffer mit Badge „Archiv", App-Protokoll „Sitzung" sichtbar
+11. Segment "Quelle" = "Alle"; Feld "Suchbegriff" = "\"zweite seite\""; Klick auf Treffer „E2E Sitzung 12.03.2008" (Seite 2)
+12. Erwartet: URL `/protokolle/archiv/<id>?seite=2`, Überschrift „E2E Sitzung 12.03.2008", Badge „Archiv", PDF-Canvas gerendert und Seite 2 im Sichtfeld
+13. Browser-Zurück
+14. Erwartet: URL `/protokolle/suche?q=…`, Feld "Suchbegriff" enthält den Begriff, Treffer wieder sichtbar
+15. Feld "Suchbegriff" = "vorstand"; Klick auf App-Treffer „Sitzung" (24.11.2026)
+16. Erwartet: URL `/protokolle/<id>`, Status „Abgeschlossen"
+    Erwartet insgesamt: kein horizontales Scrollen, Eingabe-Schrift ≥ 16px, Touch-Ziele ≥ 42px, keine Konsolenfehler.
+
+### Archiv-Metadaten ändern
+
+Route: /protokolle/archiv/:id · Breite: Telefon · Spec: ja (ändert Daten)
+Vorbedingung: Archiv-Eintrag „E2E Mitgliederversammlung 05.06.2009" (Art Mitgliederversammlung, Datum 05.06.2009, PDF mit dem Text „Gedruckt"), Login als Admin (Testuser2)
+
+1. Öffne /protokolle, Klick auf Eintrag „E2E Mitgliederversammlung 05.06.2009" (Badge „Archiv")
+2. Prüfe: Link „Protokolle", Überschrift „E2E Mitgliederversammlung 05.06.2009", Text „Fr, 05.06.2009 · Mitgliederversammlung", „Datei: Protokoll MV.pdf", Links „PDF öffnen" und „Herunterladen" mit href, PDF-Canvas sichtbar
+3. Klick auf das Aktionsmenü (Button „…" neben dem Titel), dann auf den Menüeintrag „Bearbeiten"
+4. Im Dialog „Archiv-Protokoll bearbeiten": Feld „Titel" = „E2E MV geändert"
+5. Feld „Datum" = 06.06.2009 (Date-Input, Wert 2009-06-06)
+6. Feld „Art" (Select): Klick, Option „Sitzung" wählen
+7. Klick Button „Speichern"
+   Erwartet: Dialog schließt sich; Seite zeigt „E2E MV geändert" und „Sa, 06.06.2009 · Sitzung"
+8. Öffne /protokolle: Eintrag „E2E MV geändert" mit „Sa, 06.06.2009" steht unter der Überschrift „2009", mit Badge „Archiv"
+9. Öffne /protokolle/suche?q=Gedruckt
+   Erwartet: Treffer „E2E MV geändert" mit „Sa, 06.06.2009 · Sitzung", „Seite 1" und Snippet mit „Gedruckt" (der Index wird asynchron aktualisiert, ggf. warten und neu laden)
+10. Aufräumen: zurück auf die Archivseite, „Bearbeiten", Titel = „E2E Mitgliederversammlung 05.06.2009", Datum = 05.06.2009, Art = „Mitgliederversammlung", „Speichern"
+    Erwartet: Seite zeigt wieder „E2E Mitgliederversammlung 05.06.2009" und „Fr, 05.06.2009 · Mitgliederversammlung"
+    Hinweise für die Spec: „Art" ist ein Mantine-Select (Optionen erst nach Klick sichtbar); „Bearbeiten" ist ein Menüeintrag, kein Button.
+
+### Archiv löschen
+
+Route: /protokolle/archiv/:id · Breite: Telefon · Spec: ja (ändert Daten; die Spec muss das E2E-PDF vorher selbst importieren, z. B. per `anlegen` über die DB oder das Import-Skript)
+Vorbedingung: Eigens importiertes E2E-PDF als Archiv-Eintrag „E2E Löschtest 31.01.2010" (Text „Nur Text ohne irgendein Datum"), Testuser2 (Admin) eingeloggt. Der Eintrag ist durch die Suche „irgendein" auffindbar.
+
+1. Öffne /protokolle/suche?q=irgendein
+2. Prüfe: Treffer „E2E Löschtest 31.01.2010" (Badge „Archiv")
+3. Öffne /protokolle, Klick auf Eintrag „E2E Löschtest 31.01.2010" (Id aus URL merken)
+4. Klick Button „Weitere Aktionen", Klick Menüeintrag „Löschen"
+5. Dialog „Archiv-Protokoll löschen" mit Text „Das PDF wird endgültig gelöscht."; Klick Button „Abbrechen"
+6. Erwartet: Dialog zu, URL bleibt `/protokolle/archiv/<id>`, Titel „E2E Löschtest 31.01.2010" sichtbar
+7. Klick Button „Weitere Aktionen", Klick „Löschen", im Dialog Klick Button „Löschen"
+8. Erwartet: Weiterleitung nach `/protokolle`; Liste enthält „E2E Löschtest 31.01.2010" nicht mehr; Gruppe „2010" nicht mehr vorhanden (falls einziger Eintrag)
+9. Öffne `/protokolle/archiv/<id>` direkt
+10. Erwartet: Meldung „Das Protokoll konnte nicht geladen werden.", Link „Protokolle"; kein weißer Bildschirm
+11. Öffne `/protokolle/suche?q=irgendein` (ggf. bis ca. 30 s wiederholen, Index wird asynchron neu gebaut)
+12. Erwartet: kein Treffer „E2E Löschtest 31.01.2010" mehr
+    Erwartet insgesamt: keine Konsolenfehler außer dem 404 in Schritt 9; kein horizontales Scrollen; Dialog-Buttons ≥ 42px.
