@@ -62,7 +62,15 @@ Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und 
 
 - `ZahlFeld` (`ZahlFeld.tsx`): statt `NumberInput`; große -/+ Buttons, die die Tastatur nicht öffnen.
 - `BetragFeld` (`BetragFeld.tsx`): Eurobetrag in ganzen Cent (`value: number | null`), `onWert(cent, exaktCent?, formel?)`,
-  `negativ`, `rechnen` (Rechnen im Feld), `formel`.
+  `negativ`, `rechnen` (Rechnen im Feld), `formel`, `ergebnisAnzeigen` (mit `rechnen`: Ergebnis einer Rechnung als „= 4,50 €“
+  unter dem Feld).
+- `BetragTasten` (`BetragTasten.tsx` + `BetragTasten.module.css`): Raster großer Betrags-Tasten (`SimpleGrid` 3/4 Spalten,
+  mind. 64 px) mit sofortigem Buchen pro Tipp. `useAbstreichen({ buchen, stornieren })` hält die Logik: serielle Warteschlange
+  (`SeriellWarteschlange` aus `abstreichLogik.ts`), eigener Idempotenz-Schlüssel je Tipp, Vibration (`haptik.ts`:
+  `vibrieren(muster)`, abgesichert, iOS ohne), grünes Aufleuchten (`leuchtKlasse(a, key)`, `standKlasse(a)`; bei
+  `prefers-reduced-motion` nur Farbwechsel), roter Wackler bei Fehler. `<BetragTasten betraege restCent abstreichen onGesperrt>`
+  graut Tasten über dem Rest aus; `<AbstreichMeldung>` ist die feste Leiste „1,50 € abgestrichen“ / „3 × abgestrichen, 4,50 €“
+  mit „Rückgängig“ (~5 s). Genutzt auf der Kontingent-Seite (`pages/KontingentPage.tsx`).
 - `StueckelungFeld` (`StueckelungFeld.tsx`): Bargeld-Stückelung.
 
 ## Datum und Zeit

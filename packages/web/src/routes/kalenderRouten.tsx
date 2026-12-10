@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Loader } from '@mantine/core';
 import { Route, useParams, useSearchParams } from 'react-router-dom';
 import { EventDetailPage } from '../pages/EventDetailPage';
+import { KontingentPage } from '../pages/KontingentPage';
 import { EventFormularPage } from '../pages/EventFormularPage';
 import { KalenderEinrichtungPage } from '../pages/KalenderEinrichtungPage';
 import { KalenderMeinKalenderPage } from '../pages/KalenderMeinKalenderPage';
@@ -101,6 +102,16 @@ export function kalenderRouten() {
           <Protected permission="kalender:lesen">
             <RequireUsername>
               <EventDetailPage />
+            </RequireUsername>
+          </Protected>
+        }
+      />
+      <Route
+        path="/kalender/events/:id/kontingente/:kontingentId"
+        element={
+          <Protected permission="kasse:zaehlen">
+            <RequireUsername>
+              <KontingentPage />
             </RequireUsername>
           </Protected>
         }

@@ -91,6 +91,7 @@ const pfade: string[] = [
   '/kalender/einrichtung',
   '/kalender/events/:id',
   '/kalender/events/:id/bearbeiten',
+  '/kalender/events/:id/kontingente/:kontingentId',
   '/kalender/events/neu',
   '/kalender/mein-kalender',
   '/kalender/statistik',

@@ -19,6 +19,8 @@ export interface IdQuelle {
   abfragen: Abfrage[];
   /** Feld im Listenelement, das die ID enthält. Eine Funktion für abgeleitete Werte. */
   feld: string | ((element: Record<string, unknown>) => unknown);
+  /** Weitere Parameter derselben Route: Parametername -> Feld im selben Listenelement. */
+  zusatz?: Record<string, string>;
   /** Nur Elemente, für die der Filter wahr ist. */
   filter?: (element: Record<string, unknown>) => boolean;
 }
@@ -158,6 +160,14 @@ export function idQuellen(): IdQuelle[] {
       param: 'id',
       abfragen: [{ api: '/api/kalender/events', query: kalenderZeitraum() }],
       feld: 'id',
+    },
+    {
+      // Kontingent samt Event über die Finanzen-Übersicht (Elemente tragen `eventId`).
+      routen: ['/kalender/events/:id/kontingente/:kontingentId'],
+      param: 'kontingentId',
+      abfragen: [{ api: '/api/finanzen/kontingente', query: { status: 'alle' } }],
+      feld: 'id',
+      zusatz: { id: 'eventId' },
     },
     {
       routen: ['/finanzen/journal/:id'],

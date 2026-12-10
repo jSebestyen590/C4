@@ -55,6 +55,7 @@ import { kalenderLink, zeitraumAnzeigen } from '../kalenderZeit';
 import { useBilderTeilen } from '../bilderTeilen';
 import { useEigeneSub } from '../organisator';
 import { EventKasse } from '../EventKasse';
+import { EventKontingente } from '../EventKontingente';
 import { EventSchulung } from '../EventSchulung';
 import { EventAboButton, EventTeilnahme, EventVerfuegbarkeit } from '../EventTeilnahme';
 import { SCHICHT_ART_LABELS } from '../i18n';
@@ -439,6 +440,7 @@ export function EventDetailPage() {
       <EventVerfuegbarkeit event={e} />
 
       {can('kasse:zaehlen') && <EventKasse event={e} />}
+      {can('kasse:zaehlen') && <EventKontingente event={e} />}
       {dialog?.art === 'eintragen' && (
         <DienstEintragenModal
           nichtVerfuegbar={e.nichtVerfuegbar}
