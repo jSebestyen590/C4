@@ -1,7 +1,9 @@
 import { Route } from 'react-router-dom';
+import { ProtokollArchivPage } from '../pages/ProtokollArchivPage';
 import { ProtokollNeuPage } from '../pages/ProtokollNeuPage';
 import { ProtokollPage } from '../pages/ProtokollPage';
 import { ProtokollePage } from '../pages/ProtokollePage';
+import { ProtokollSuchePage } from '../pages/ProtokollSuchePage';
 import { Protected, RequireUsername } from './Geschuetzt';
 
 export function protokolleRouten() {
@@ -23,6 +25,26 @@ export function protokolleRouten() {
           <Protected permission="protokolle:schreiben">
             <RequireUsername>
               <ProtokollNeuPage />
+            </RequireUsername>
+          </Protected>
+        }
+      />
+      <Route
+        path="/protokolle/suche"
+        element={
+          <Protected permission="protokolle:lesen">
+            <RequireUsername>
+              <ProtokollSuchePage />
+            </RequireUsername>
+          </Protected>
+        }
+      />
+      <Route
+        path="/protokolle/archiv/:id"
+        element={
+          <Protected permission="protokolle:lesen">
+            <RequireUsername>
+              <ProtokollArchivPage />
             </RequireUsername>
           </Protected>
         }

@@ -2,12 +2,15 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tansta
 import type {
   ProtokollAktionenAntwort,
   ProtokollAktionenAusfuehrenAntwort,
+  ProtokollArchivAendern,
+  ProtokollArchivDto,
   ProtokollDokument,
   ProtokollDto,
   ProtokollKopf,
   ProtokollListeAntwort,
   ProtokollMitgliedDto,
   ProtokollSitzungDto,
+  ProtokollSucheTrefferDto,
   ProtokollStatus,
   ProtokollStatusAntwort,
 } from '@c4/shared';
@@ -21,6 +24,8 @@ export const protokollKeys = {
   alle: ['protokolle'] as const,
   liste: ['protokolle', 'liste'] as const,
   sitzungen: ['protokolle', 'sitzungen'] as const,
+  suche: (anfrage: ProtokollSucheParameter) => ['protokolle', 'suche', anfrage] as const,
+  archiv: (id: string | undefined) => ['protokolle', 'archiv', id] as const,
   detail: (id: string | undefined) => ['protokolle', 'detail', id] as const,
   aktionen: (id: string | undefined) => ['protokolle', 'aktionen', id] as const,
 };
@@ -38,12 +43,82 @@ const listenInvalidieren = async (qc: QueryClient) => {
 
 export const protokollLink = (id: string) => `/protokolle/${encodeURIComponent(id)}`;
 
+/** App protocols (`protokolle`) and archived PDFs (`archiv`). */
 export function useProtokolle() {
   const api = useApi();
   return useQuery({
     queryKey: protokollKeys.liste,
+    queryFn: async () => (await unwrap(await api.protokolle.$get())) as ProtokollListeAntwort,
+  });
+}
+
+export const protokollArchivLink = (id: string, seite?: number) =>
+  `/protokolle/archiv/${encodeURIComponent(id)}${seite ? `?seite=${seite}` : ''}`;
+
+/** URL state of the search page; empty strings mean "not set". */
+export interface ProtokollSucheParameter {
+  q: string;
+  von: string;
+  bis: string;
+  art: string;
+  quelle: string;
+}
+
+/** Full-text search; runs only for a query of at least 2 characters. */
+export function useProtokollSuche(anfrage: ProtokollSucheParameter) {
+  const api = useApi();
+  const query = Object.fromEntries(
+    Object.entries(anfrage).filter(([k, v]) => v !== '' && !(k === 'quelle' && v === 'alle')),
+  );
+  return useQuery({
+    queryKey: protokollKeys.suche(anfrage),
+    enabled: anfrage.q.trim().length >= 2,
     queryFn: async () =>
-      ((await unwrap(await api.protokolle.$get())) as ProtokollListeAntwort).protokolle,
+      (
+        (await unwrap(await api.protokolle.suche.$get({ query: query as never }))) as {
+          treffer: ProtokollSucheTrefferDto[];
+        }
+      ).treffer,
+  });
+}
+
+/** One archived PDF with a presigned URL. */
+export function useProtokollArchiv(id: string | undefined) {
+  const api = useApi();
+  return useQuery({
+    queryKey: protokollKeys.archiv(id),
+    enabled: !!id,
+    queryFn: async () =>
+      (await unwrap(
+        await api.protokolle.archiv[':id'].$get({ param: { id: id! } }),
+      )) as ProtokollArchivDto,
+  });
+}
+
+export function useProtokollArchivAendern() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    meta: { eigeneFehlermeldung: true },
+    mutationFn: async ({ id, daten }: { id: string; daten: ProtokollArchivAendern }) => {
+      await pruefen(await api.protokolle.archiv[':id'].$put({ param: { id }, json: daten }));
+    },
+    onSuccess: () => protokolleInvalidieren(qc),
+  });
+}
+
+export function useProtokollArchivLoeschen() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    meta: { eigeneFehlermeldung: true },
+    mutationFn: async (id: string) => {
+      await pruefen(await api.protokolle.archiv[':id'].$delete({ param: { id } }));
+    },
+    onSuccess: (_r, id) => {
+      qc.removeQueries({ queryKey: protokollKeys.archiv(id) });
+      return protokolleInvalidieren(qc);
+    },
   });
 }
 

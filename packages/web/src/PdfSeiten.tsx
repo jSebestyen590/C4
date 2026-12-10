@@ -10,7 +10,15 @@ GlobalWorkerOptions.workerSrc = workerUrl;
  * first page of a PDF in an iframe. The width follows the container; pages are drawn sharp for
  * the device pixel ratio.
  */
-export function PdfSeiten({ url, onFehler }: Readonly<{ url: string; onFehler?: () => void }>) {
+export function PdfSeiten({
+  url,
+  seite,
+  onFehler,
+}: Readonly<{
+  url: string;
+  /** Page (1-based) to scroll to once the pages are rendered. */ seite?: number;
+  onFehler?: () => void;
+}>) {
   const host = useRef<HTMLDivElement>(null);
   const [dokument, setDokument] = useState<PDFDocumentProxy | null>(null);
   const [fehler, setFehler] = useState(false);
@@ -70,6 +78,9 @@ export function PdfSeiten({ url, onFehler }: Readonly<{ url: string; onFehler?: 
           canvases.push(canvas);
         }
         el.replaceChildren(...canvases);
+        const ziel = seite;
+        if (ziel && ziel > 1)
+          canvases[Math.min(ziel, canvases.length) - 1]?.scrollIntoView({ block: 'start' });
       } catch {
         if (!abgebrochen) {
           setFehler(true);
@@ -80,7 +91,7 @@ export function PdfSeiten({ url, onFehler }: Readonly<{ url: string; onFehler?: 
     return () => {
       abgebrochen = true;
     };
-  }, [dokument, breite, onFehler]);
+  }, [dokument, breite, seite, onFehler]);
 
   return (
     <Box>
