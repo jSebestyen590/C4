@@ -59,7 +59,7 @@ export function idQuellen(): IdQuelle[] {
     {
       routen: ['/protokolle/:id'],
       param: 'id',
-      abfragen: [{ api: '/api/protokolle' }],
+      abfragen: [{ api: '/api/protokolle', liste: 'protokolle' }],
       feld: 'id',
     },
     {

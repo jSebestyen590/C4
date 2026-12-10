@@ -1,0 +1,302 @@
+import { describe, expect, it, vi } from 'vitest';
+import { protokollKopfLeer, type ProtokollDokument } from '@c4/shared';
+import { createFakeProtokollArchivStore } from './protokollArchiv.fake';
+import type { EventKurz } from './kalender';
+import type { ProtokollDaten } from './protokolle';
+import {
+  SUCHINDEX_OPTIONEN_VERSION,
+  anfrageZerlegen,
+  createFakeSuchindexDatei,
+  createProtokollSuche,
+  indexBauen,
+} from './protokollSuche';
+
+const absatz = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
+const dokument = (gegenwaertiges: string[], vergangenes: string[] = []): ProtokollDokument =>
+  ({
+    type: 'doc',
+    content: [
+      { type: 'abschnitt', attrs: { art: 'vergangenes' }, content: vergangenes.map(absatz) },
+      { type: 'abschnitt', attrs: { art: 'gegenwaertiges' }, content: gegenwaertiges.map(absatz) },
+      { type: 'abschnitt', attrs: { art: 'zukuenftiges' }, content: [] },
+      { type: 'abschnitt', attrs: { art: 'sonstiges' }, content: [] },
+    ],
+  }) as unknown as ProtokollDokument;
+
+const protokoll = (
+  id: string,
+  eventId: string,
+  doc: ProtokollDokument,
+  status: 'entwurf' | 'abgeschlossen' = 'abgeschlossen',
+): ProtokollDaten => ({
+  id,
+  eventId,
+  fassung: 'normal',
+  offiziellVon: null,
+  inhalt: JSON.stringify(doc),
+  kopf: JSON.stringify({ ...protokollKopfLeer(), gaeste: ['Gerda Gast'] }),
+  status,
+  version: 1,
+  erstelltVon: null,
+  erstelltAm: new Date('2024-05-01T10:00:00Z'),
+  geaendertVon: null,
+  geaendertAm: new Date('2024-05-01T10:00:00Z'),
+  sperreSub: null,
+  sperreTab: null,
+  sperreBis: null,
+});
+
+const event = (id: string, beginn: string, titel = 'Sitzung'): EventKurz => ({
+  id,
+  titel,
+  beginn,
+  ende: beginn,
+  abgesagt: false,
+  kategorie: null,
+  protokoll: true,
+  protokollArt: 'sitzung',
+});
+
+function aufbau() {
+  const rows = new Map<string, ProtokollDaten>();
+  const events = new Map<string, EventKurz>();
+  const archiv = createFakeProtokollArchivStore();
+  const indexDatei = createFakeSuchindexDatei();
+  let uhr = new Date('2026-01-01T00:00:00Z').getTime();
+  const suche = createProtokollSuche({
+    protokolle: {
+      alle: async () => [...rows.values()],
+      holen: async (id) => rows.get(id),
+    },
+    archiv,
+    kalender: {
+      eventsKurz: async (ids) => ids.flatMap((id) => (events.has(id) ? [events.get(id)!] : [])),
+    },
+    namen: async () => ({}),
+    indexDatei,
+    jetzt: () => new Date((uhr += 1000)),
+  });
+  const neu = (p: ProtokollDaten, beginn = '2024-05-02T17:00:00Z', titel = 'Sitzung') => {
+    rows.set(p.id, p);
+    events.set(p.eventId, event(p.eventId, beginn, titel));
+  };
+  const archivAnlegen = (
+    datum: string,
+    seiten: string[],
+    extra: { titel?: string; art?: 'sitzung' | 'mitgliederversammlung'; sha?: string } = {},
+  ) =>
+    archiv.anlegen(
+      {
+        sha256: extra.sha ?? `sha-${datum}`,
+        datum,
+        art: extra.art ?? 'sitzung',
+        titel: extra.titel ?? `Sitzung ${datum}`,
+        dateiname: `${datum}.pdf`,
+        s3Key: `protokollarchiv/sha-${datum}.pdf`,
+        groesse: 1,
+      },
+      seiten,
+    );
+  let bau = new Date('2030-01-01T00:00:00Z').getTime();
+  /** Rebuilds the stored index (every call later than the previous one). */
+  const neuBauen = () => suche.neuAufbauen(new Date((bau += 1000)));
+  return { suche, rows, events, archiv, indexDatei, neu, archivAnlegen, neuBauen };
+}
+
+const q = (s: string, extra: Record<string, unknown> = {}) => ({
+  q: s,
+  quelle: 'alle' as const,
+  ...extra,
+});
+
+describe('anfrageZerlegen', () => {
+  it('splits words and quoted phrases', () => {
+    expect(anfrageZerlegen('Kasse "neue Regel" Bier')).toEqual({
+      woerter: ['Kasse', 'Bier'],
+      phrasen: ['neue Regel'],
+    });
+  });
+});
+
+describe('Protokoll-Suche', () => {
+  it('finds umlauts regardless of spelling, by prefix, and shows the excerpt', async () => {
+    const t = aufbau();
+    t.neu(protokoll('p1', 'e1', dokument(['Wir kaufen größere Kühlschränke für die Bar.'])));
+    for (const anfrage of ['gross', 'größere', 'KUHLSCHRANK', 'kühl']) {
+      const treffer = await t.suche.suchen(q(anfrage));
+      expect(treffer.map((x) => x.id)).toEqual(['p1']);
+    }
+    const [treffer] = await t.suche.suchen(q('kühlschränke'));
+    expect(treffer).toMatchObject({ quelle: 'app', titel: 'Sitzung', datum: '2024-05-02' });
+    expect(treffer!.fundstellen[0]).toMatchObject({ ort: 'Gegenwärtiges' });
+    const f = treffer!.fundstellen[0]!;
+    const [a, b] = f.markierungen[0]!;
+    expect(f.ausschnitt.slice(a, b)).toBe('Kühlschränke');
+  });
+
+  it('tolerates typos only from five characters', async () => {
+    const t = aufbau();
+    t.neu(protokoll('p1', 'e1', dokument(['Die Kasse und der Tresor.'])));
+    expect((await t.suche.suchen(q('tresar'))).length).toBe(1);
+    expect((await t.suche.suchen(q('kasee'))).length).toBe(1); // 5 characters: one typo allowed
+    expect((await t.suche.suchen(q('kasa'))).length).toBe(0); // 4 characters: no typo
+    expect((await t.suche.suchen(q('kase'))).length).toBe(0);
+  });
+
+  it('requires a phrase to occur contiguously', async () => {
+    const t = aufbau();
+    t.neu(protokoll('p1', 'e1', dokument(['Die neue Regel gilt ab heute.'])));
+    t.neu(
+      protokoll('p2', 'e2', dokument(['Regel neue Mitglieder gibt es nicht.'])),
+      '2024-06-01T17:00:00Z',
+    );
+    expect((await t.suche.suchen(q('neue regel'))).map((x) => x.id).sort()).toEqual(['p1', 'p2']);
+    expect((await t.suche.suchen(q('"neue Regel"'))).map((x) => x.id)).toEqual(['p1']);
+  });
+
+  it('filters by year, kind and source', async () => {
+    const t = aufbau();
+    t.neu(protokoll('p1', 'e1', dokument(['Bierpreis erhöht'])), '2024-05-02T17:00:00Z');
+    await t.archivAnlegen('2008-03-12', ['Bierpreis diskutiert'], { sha: 'a' });
+    await t.archivAnlegen('2012-03-12', ['Bierpreis'], { sha: 'b', art: 'mitgliederversammlung' });
+    await t.neuBauen();
+    const ids = async (extra: Record<string, unknown>) =>
+      (await t.suche.suchen(q('bierpreis', extra))).map((x) => x.datum).sort();
+    expect(await ids({})).toEqual(['2008-03-12', '2012-03-12', '2024-05-02']);
+    expect(await ids({ von: 2010 })).toEqual(['2012-03-12', '2024-05-02']);
+    expect(await ids({ bis: 2010 })).toEqual(['2008-03-12']);
+    expect(await ids({ art: 'mitgliederversammlung' })).toEqual(['2012-03-12']);
+    expect(await ids({ quelle: 'archiv' })).toEqual(['2008-03-12', '2012-03-12']);
+    expect(await ids({ quelle: 'app' })).toEqual(['2024-05-02']);
+  });
+
+  it('groups hits per protocol with at most three excerpts and at most 50 protocols', async () => {
+    const t = aufbau();
+    await t.archivAnlegen('2010-01-01', ['Kasse 1', 'Kasse 2', 'Kasse 3', 'Kasse 4', 'Kasse 5']);
+    await t.neuBauen();
+    const [treffer] = await t.suche.suchen(q('kasse'));
+    expect(treffer!.fundstellen).toHaveLength(3);
+    expect(treffer!.fundstellen[0]).toMatchObject({ seite: expect.any(Number) });
+    expect(treffer!.fundstellen[0]!.ort).toMatch(/^Seite \d$/);
+
+    for (let i = 0; i < 60; i++) {
+      await t.archivAnlegen(
+        `2011-${String((i % 12) + 1).padStart(2, '0')}-${String((i % 27) + 1).padStart(2, '0')}`,
+        ['Kasse'],
+        {
+          sha: `x${i}`,
+        },
+      );
+    }
+    await t.neuBauen();
+    expect(await t.suche.suchen(q('kasse'))).toHaveLength(50);
+  });
+
+  it('does not index drafts and sorts equal scores by date, newest first', async () => {
+    const t = aufbau();
+    t.neu(protokoll('p1', 'e1', dokument(['Kasse']), 'entwurf'));
+    expect(await t.suche.suchen(q('kasse'))).toEqual([]);
+    await t.archivAnlegen('2001-01-01', ['Kasse'], { sha: 'a' });
+    await t.archivAnlegen('2009-01-01', ['Kasse'], { sha: 'b' });
+    await t.neuBauen();
+    expect((await t.suche.suchen(q('kasse'))).map((x) => x.datum)).toEqual([
+      '2009-01-01',
+      '2001-01-01',
+    ]);
+  });
+
+  it('indexes the header text (guests)', async () => {
+    const t = aufbau();
+    t.neu(protokoll('p1', 'e1', dokument(['Nichts.'])));
+    const [treffer] = await t.suche.suchen(q('gerda'));
+    expect(treffer!.fundstellen[0]!.ort).toBe('Kopf');
+  });
+
+  it('takes title and date of app protocols from the event at search time', async () => {
+    const t = aufbau();
+    t.neu(protokoll('p1', 'e1', dokument(['Kasse'])), '2024-05-02T17:00:00Z', 'Sitzung alt');
+    expect((await t.suche.suchen(q('kasse')))[0]).toMatchObject({ titel: 'Sitzung alt' });
+    t.events.set('e1', event('e1', '2024-05-02T17:00:00Z', 'Sitzung neu'));
+    expect((await t.suche.suchen(q('kasse')))[0]).toMatchObject({ titel: 'Sitzung neu' });
+  });
+
+  it('drops a protocol that was reopened after the build', async () => {
+    const t = aufbau();
+    t.neu(protokoll('p1', 'e1', dokument(['Kasse'])));
+    expect(await t.suche.suchen(q('kasse'))).toHaveLength(1);
+    t.rows.set('p1', { ...t.rows.get('p1')!, status: 'entwurf' });
+    expect(await t.suche.suchen(q('kasse'))).toEqual([]);
+  });
+
+  it('builds a missing file itself once, then loads it only when the ETag changes', async () => {
+    const t = aufbau();
+    t.neu(protokoll('p1', 'e1', dokument(['Kasse'])));
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    await t.suche.suchen(q('kasse'));
+    await t.suche.suchen(q('kasse'));
+    expect(t.indexDatei.schreibungen).toBe(1);
+    // After the self-build the process searches with its own index: no read yet.
+    expect(t.indexDatei.lesungen).toBe(0);
+
+    // Another instance wrote a new file: the next search reloads it exactly once.
+    t.neu(protokoll('p2', 'e2', dokument(['Kasse neu'])), '2024-06-01T17:00:00Z');
+    await t.suche.neuAufbauen(new Date('2030-01-01T00:00:00Z'));
+    expect((await t.suche.suchen(q('kasse'))).map((x) => x.id).sort()).toEqual(['p1', 'p2']);
+    await t.suche.suchen(q('kasse'));
+    expect(t.indexDatei.lesungen).toBe(1);
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('suchindex geladen'));
+    log.mockRestore();
+  });
+
+  it('does not let an outdated build overwrite a newer one', async () => {
+    const t = aufbau();
+    t.neu(protokoll('p1', 'e1', dokument(['Kasse'])));
+    expect(await t.suche.neuAufbauen(new Date('2026-02-02T00:00:00Z'))).toBe(true);
+    expect(await t.suche.neuAufbauen(new Date('2026-02-01T00:00:00Z'))).toBe(false);
+    expect(await t.suche.neuAufbauen(new Date('2026-02-02T00:00:00Z'))).toBe(false);
+    expect(await t.suche.neuAufbauen(new Date('2026-02-03T00:00:00Z'))).toBe(true);
+    expect(t.indexDatei.schreibungen).toBe(2);
+  });
+
+  it('rebuilds a file with an outdated options version', async () => {
+    const t = aufbau();
+    t.neu(protokoll('p1', 'e1', dokument(['Kasse'])));
+    t.indexDatei.setzen({
+      optionen: SUCHINDEX_OPTIONEN_VERSION - 1,
+      stand: '2020-01-01T00:00:00.000Z',
+      index: {},
+    });
+    expect(await t.suche.suchen(q('kasse'))).toHaveLength(1);
+    expect(t.indexDatei.schreibungen).toBe(1);
+  });
+
+  it('drops a failed load so the next search tries again', async () => {
+    const t = aufbau();
+    t.neu(protokoll('p1', 'e1', dokument(['Kasse'])));
+    await t.suche.neuAufbauen(new Date('2026-02-02T00:00:00Z'));
+    const lesen = vi.spyOn(t.indexDatei, 'lesen').mockRejectedValueOnce(new Error('S3 down'));
+    await expect(t.suche.suchen(q('kasse'))).rejects.toThrow('S3 down');
+    expect(await t.suche.suchen(q('kasse'))).toHaveLength(1);
+    expect(lesen).toHaveBeenCalledTimes(2);
+  });
+
+  it('ignores archive pages of deleted entries', async () => {
+    const t = aufbau();
+    const a = await t.archivAnlegen('2010-01-01', ['Kasse'], { sha: 'a' });
+    const index = indexBauen({
+      protokolle: [],
+      archiv: [],
+      seiten: [{ archivId: a.id, seite: 1, text: 'Kasse' }],
+      namen: {},
+      events: [],
+    });
+    expect(index.search('kasse')).toEqual([]);
+  });
+
+  it('rebuilds in the background on trigger', async () => {
+    const t = aufbau();
+    t.neu(protokoll('p1', 'e1', dokument(['Kasse'])));
+    await t.suche.neuAufbauenAnstossen();
+    await vi.waitFor(() => expect(t.indexDatei.schreibungen).toBe(1));
+  });
+});

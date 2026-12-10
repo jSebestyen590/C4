@@ -5,7 +5,7 @@ import type {
   ProtokollDokument,
   ProtokollDto,
   ProtokollKopf,
-  ProtokollListeEintragDto,
+  ProtokollListeAntwort,
   ProtokollMitgliedDto,
   ProtokollSitzungDto,
   ProtokollStatus,
@@ -42,7 +42,8 @@ export function useProtokolle() {
   const api = useApi();
   return useQuery({
     queryKey: protokollKeys.liste,
-    queryFn: async () => (await unwrap(await api.protokolle.$get())) as ProtokollListeEintragDto[],
+    queryFn: async () =>
+      ((await unwrap(await api.protokolle.$get())) as ProtokollListeAntwort).protokolle,
   });
 }
 

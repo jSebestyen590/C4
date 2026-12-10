@@ -8,6 +8,7 @@ import {
   type ProtokollDokument,
   type ProtokollKnoten,
   type ProtokollKopf,
+  type ProtokollListeEintragDto,
 } from './protokolle';
 import { datumSchema } from './schemas';
 
@@ -303,6 +304,12 @@ export interface ProtokollArchivListeEintragDto {
   datum: string;
   art: ProtokollArt;
   seiten: number;
+}
+
+/** `GET /api/protokolle`: the app protocols plus the archived ones. */
+export interface ProtokollListeAntwort {
+  protokolle: ProtokollListeEintragDto[];
+  archiv: ProtokollArchivListeEintragDto[];
 }
 
 /** An archived protocol with its PDF (detail page). */
