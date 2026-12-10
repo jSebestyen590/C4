@@ -115,9 +115,11 @@ Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und 
   (`protokoll/SitzungsthemaBaustein.tsx`, beide Buttons stehen auch auf dem Handy in einer Zeile) und über `OffeneThemen`
   (`protokoll/OffeneThemen.tsx`: Liste offener Themen unter der Gliederung mit „Einfügen“ bzw. Badge „Im Protokoll“). `MitgliedName`
   (`themen/ThemaAnzeige.tsx`): Name als `StatusName` ohne Link (Einreicher:in, Schließer:in). Siehe [themen.md](./themen.md).
-- Ausklappbarer Navigationseintrag (`NavGruppe` in `AppLayout.tsx`, Logik `navigation.ts`: `navSichtbar`, `pfadAktiv`, `kindAktiv`): Eintrag mit
+- Ausklappbarer Navigationseintrag (`NavGruppe` in `AppLayout.tsx`, Logik `navigation.ts`: `navSichtbar`, `pfadAktiv`, `aktivesKind`, `kindAktiv`): Eintrag mit
   `kinder` (z. B. „Sitzungen“ > Protokolle, Themen, Todos, Umfragen). Gruppe mit eigener Seite (`to`, z. B. „Kalender“ > Privatpartys,
-  „Lager“ > Inventar, Waren, „Finanzen“ > Buch, Meine Belege): `show` gilt nur für diese Seite, Klick auf den Namen führt dorthin; ohne
+  „Lager“ > Inventar, Verleih, Waren, „Finanzen“ > Buch, Meine Belege): `show` gilt nur für diese Seite, Klick auf den Namen führt dorthin; ohne
+  Das `to` eines Kindes darf eine Query tragen (z. B. „Lager“ > Verleih → `/inventar?ansicht=verliehen`); `aktivesKind(kinder, pathname, search)`
+  liefert höchstens ein aktives Kind, ein Query-Treffer gewinnt vor Pfad-Treffern. Ohne
   sichtbare Kinder ist sie ein normaler Link ohne Pfeil. Gruppe ohne eigene Seite: Klick navigiert zum ersten sichtbaren Kind, ohne sichtbare
   Kinder verschwindet sie. Klick auf den Namen klappt auf, der Pfeil klappt nur auf/zu (42px Touch-Ziel); offen und aktiv, solange die eigene
   Seite oder ein Kind die aktuelle Seite ist.
