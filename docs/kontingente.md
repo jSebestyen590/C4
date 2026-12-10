@@ -1,0 +1,96 @@
+# Kontingente
+
+## Überblick
+
+Für manche Events vereinbart eine Gastgeberin vorab ein **Kontingent**: Sie zahlt die Getränke ihrer Gäste bis zu einer Summe. Die App ersetzt die Papierliste: Kontingent am Event anlegen, am Handy per Tipp abstreichen, abschließen. Es ist ein Nebenbuch wie das Buch ([buch.md](./buch.md)): keine Journalbuchungen, keine Konten. Alles Geld läuft bar über die Eventkasse. Plan: [plans/kontingente.md](./plans/kontingente.md).
+
+Abschnitte: Arten und Ablauf, Bargeld, Rechte, Abstreichen, Storno und Abschluss, Rechnungsentwurf, Betragsliste, Event löschen, Datenmodell, API, Seiten, Wichtige Dateien, Bekannte Grenze
+
+## Arten und Ablauf
+
+- **Vorauszahlung** (`vorauszahlung`): Anlegen mit Empfänger und erster Einzahlung (Pflicht, > 0). Abstreichen verbraucht den Rest (Σ Einzahlungen − Σ Verbrauch, nie < 0). Aufstocken ist eine weitere Einzahlung. Abschluss „Rest auszahlen“ (Betrag = Rest, auch 0).
+- **Nachträglich** (`nachtraeglich`): Anlegen nur mit Empfänger. Abstreichen ohne Grenze, die Summe ist Σ Verbrauch. Abschluss „Bar bezahlt“ oder „Per Rechnung“ (optional Notiz für weitere Posten).
+- Empfänger ist ein Mitglied (`StatusName`) oder ein externer Name, genau eins. Je Event gibt es mehrere Kontingente; der Empfänger wird nicht auf Eindeutigkeit geprüft.
+- Abgesagte Events: keine neuen Kontingente, vorhandene bleiben bedienbar.
+
+## Bargeld
+
+Es gibt **keine Journalbuchungen**. Einzahlungen, Aufstocken, Rest-Auszahlung und Barzahlung am Ende laufen bar über die Eventkasse und erscheinen deshalb in deren Zählung und Abrechnung ([finanzen.md](./finanzen.md), „Barkassen“). Jede Bestätigung nennt die Richtung („200,00 € bar in die Eventkasse erhalten?“, „X € bar aus der Eventkasse an <Name> zurückgeben?“). Der Event-Abschnitt zeigt zur Nachvollziehbarkeit „Bar über die Kasse: +… / −…“. „Per Rechnung“ ist kein Bargeld, sondern markiert das Kontingent für die Finanzer:in.
+
+## Rechte
+
+Alles am Event (anlegen, aufstocken, abstreichen, stornieren, abschließen, Betragsliste lesen): `kasse:zaehlen`. Übersicht unter Finanzen: `finanzen:lesen`. Betragsliste pflegen: `finanzen:verwalten`. Rechnungsentwurf anlegen: `finanzen:buchen`.
+
+## Abstreichen
+
+- Auf der Kontingent-Seite sind die Beträge der Betragsliste große Tasten (`BetragTasten`, siehe [ui-bausteine.md](./ui-bausteine.md)). **Jeder Tipp bucht sofort** einen eigenen Verbrauchs-Eintrag wie ein Strich auf Papier (`formel` = Bezeichnung und Betrag, z. B. „Bier 1,50“). Die Tipps werden im Client nacheinander gesendet (Warteschlange, `abstreichLogik.ts`), jeder mit eigenem Idempotenz-Schlüssel.
+- Feedback: sofort gedrückter Zustand und kurze Vibration (`haptik.ts`, nur wo `navigator.vibrate` existiert, nicht iOS Safari), nach Erfolg grünes Aufleuchten von Taste und Stand (bei `prefers-reduced-motion` nur Farbwechsel) und die Meldung „1,50 € abgestrichen“ mit **Rückgängig** (~5 s, storniert den letzten Tipp ohne Dialog mit der Begründung „Rückgängig“; mehrere Tipps zählen hoch). Bei Fehler wackelt die Taste rot, nichts wird gebucht.
+- Freie Eingabe: `BetragFeld` mit `rechnen` und `ergebnisAnzeigen` („= 4,50 €“ daneben) und eigener Knopf „Abstreichen“; der Ausdruck wird als `formel` gespeichert.
+- Vorauszahlung erschöpft: Tasten mit Betrag > Rest sind ausgegraut, ein Tipp darauf zeigt „Nur noch X € übrig“ mit „Nur Rest abstreichen (X €)“ und „Aufstocken“; den Rest zahlt der Gast selbst. Die API lehnt Überzug mit 409 und `restCent` ab.
+
+## Storno und Abschluss
+
+- Einträge und Abschlüsse werden nie geändert: Korrektur per Storno (Gegeneintrag mit `storno_von`, negativer Betrag, Begründung Pflicht, im Dialog mit „Vertippt“ vorbelegt). Stornierte Einträge stehen grau durchgestrichen im Verlauf.
+- Der **Abschluss** speichert seinen Betrag als Snapshot; der Client schickt den erwarteten Betrag mit, weicht der Stand ab (paralleles Abstreichen), antwortet die API mit 409 „Stand hat sich geändert“. Die Abschluss-Art muss zur Kontingent-Art passen (sonst 400).
+- Nach dem Abschluss sind Einzahlung, Abstreichen und Storno von Einträgen gesperrt (409). **Abschluss aufheben** storniert den Abschluss (Begründung), das Kontingent ist wieder offen. Gültiger Abschluss = neuester ohne Storno-Gegenzeile.
+- Idempotenz: derselbe Schlüssel liefert 200 mit dem vorhandenen Datensatz.
+
+## Rechnungsentwurf
+
+Unter `/finanzen/kontingente` stehen die „Per Rechnung“-Kontingente. „Rechnungsentwurf anlegen“ (`finanzen:buchen`) legt über `rechnungEntwurfAnlegen` einen Entwurf an ([finanzen.md](./finanzen.md), „Rechnungen“): Empfänger vorbelegt bei Mitglied, sonst leer; Leistungszeitraum = Event-Datum; ein Freitext-Posten „Getränkekontingent <Event> (<Datum>)“ über die Summe. Danach geht es zu `/finanzen/rechnungen/entwurf/:id`. Die Entwurfs-Id wird in `kontingent_rechnungsentwuerfe` vermerkt (je Kontingent und Abschluss einmal), ein zweiter Entwurf ist ausgeschlossen. Ein Abschluss mit Rechnungsentwurf lässt sich nicht aufheben (409).
+
+## Betragsliste
+
+Eine globale Liste vorgefertigter Beträge (Bezeichnung optional, Betrag, Reihenfolge, höchstens 30), gepflegt unter `/finanzen/kontingente/betraege` (Pfeile hoch/runter, Speichern ersetzt die ganze Liste). Ist sie leer, steht auf der Kontingent-Seite „Noch keine Beträge hinterlegt, frei eingeben“. Nicht vorbelegt.
+
+## Event löschen
+
+Ein Event mit Kontingenten lässt sich nicht löschen (409 „Event hat Kontingente, sag es stattdessen ab“); Absagen bleibt möglich.
+
+## Datenmodell
+
+Migrationen `0333`–`0346` (Indizes `ASYNC`, je eine eigene Datei). Alle Tabellen außer `kontingent_betraege` sind **nur INSERT** (Guard `finanzenNurInsert.test.ts`).
+
+| Tabelle                         | Inhalt                                                                                                         |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `kontingent_betraege`           | Betragsliste (`bezeichnung`, `betrag_cent`, `position`); einzige änderbare Tabelle (Konfiguration)             |
+| `kontingente`                   | `event_id`, `art`, `mitglied_sub` oder `extern_name`, `notiz`, `idempotenz_schluessel`                         |
+| `kontingent_eintraege`          | `typ` (`einzahlung`/`verbrauch`), `betrag_cent` (Storno negativ), `formel`, `storno_von`, `storno_begruendung` |
+| `kontingent_abschluesse`        | `art` (`rest_ausgezahlt`/`bar_bezahlt`/`rechnung`), `betrag_cent`, `notiz`, `storno_von`, `storno_begruendung` |
+| `kontingent_rechnungsentwuerfe` | `kontingent_id` (unique), `abschluss_id`, `entwurf_id`                                                         |
+
+Drizzle in `packages/api/src/db/schema.ts`. Rest-Prüfung und Abschluss laufen in einer Transaktion mit `sperreBeruehren(tx, 'kontingent:<id>')`.
+
+## API
+
+| Methode | Pfad                                                     | Recht                | Zweck                                    |
+| ------- | -------------------------------------------------------- | -------------------- | ---------------------------------------- |
+| GET     | `/api/kontingente?eventId=`                              | `kasse:zaehlen`      | Kontingente eines Events mit Stand       |
+| GET     | `/api/kontingente/:id`                                   | `kasse:zaehlen`      | Kontingent mit Einträgen und Abschlüssen |
+| POST    | `/api/kontingente`                                       | `kasse:zaehlen`      | anlegen                                  |
+| POST    | `/api/kontingente/:id/eintraege`                         | `kasse:zaehlen`      | Einzahlung/Verbrauch                     |
+| POST    | `/api/kontingente/eintraege/:id/storno`                  | `kasse:zaehlen`      | Eintrag stornieren                       |
+| POST    | `/api/kontingente/:id/abschluss`                         | `kasse:zaehlen`      | abschließen                              |
+| POST    | `/api/kontingente/abschluesse/:id/storno`                | `kasse:zaehlen`      | Abschluss aufheben                       |
+| GET     | `/api/kontingent-betraege`                               | `kasse:zaehlen`      | Betragsliste                             |
+| PUT     | `/api/kontingent-betraege`                               | `finanzen:verwalten` | Betragsliste ersetzen                    |
+| GET     | `/api/finanzen/kontingente?status=offen\|rechnung\|alle` | `finanzen:lesen`     | Übersicht über alle Events               |
+| POST    | `/api/finanzen/kontingente/:id/rechnungsentwurf`         | `finanzen:buchen`    | Rechnungsentwurf anlegen                 |
+
+## Seiten
+
+- Event-Seite (`/kalender/events/:id`): Abschnitt „Kontingente“ mit Karten je Kontingent und „Kontingent anlegen“ (nur mit `kasse:zaehlen`).
+- `/kalender/events/:id/kontingente/:kontingentId`: Kopf mit Stand, Tasten, freie Eingabe, Aufstocken, Abschließen, Verlauf mit Storno. Mobile first.
+- `/finanzen/kontingente`: Übersicht (Tabelle ab `md`, Karten darunter), Filter offen / per Rechnung / alle, Rechnungsentwurf. Kachel auf `/finanzen`, Hilfetext `HILFE.kontingente`.
+- `/finanzen/kontingente/betraege`: Betragsliste pflegen.
+
+## Wichtige Dateien
+
+- Shared: `packages/shared/src/kontingente.ts` (Schemas, DTOs, `kontingentStand`, `formelAusAuswahl`).
+- API: `packages/api/src/kontingente.ts` (Store, plus `.fake.ts`), `packages/api/src/routes/kontingente.ts`; Löschsperre in `packages/api/src/kalender.ts`.
+- Web: `EventKontingente.tsx`, `BetragTasten.tsx`, `abstreichLogik.ts`, `haptik.ts`, `kontingentDaten.ts`, `pages/KontingentPage.tsx`, `pages/FinanzenKontingentePage.tsx`, `pages/FinanzenKontingentBetraegePage.tsx` (alle unter `packages/web/src/`).
+- E2E: Routen in `packages/e2e/routen.ts`, Id-Quelle in `packages/e2e/setup/idQuellen.ts`.
+
+## Bekannte Grenze
+
+Wird ein Rechnungsentwurf von Hand gelöscht, bleibt der Vermerk in `kontingent_rechnungsentwuerfe` bestehen. Der Abschluss lässt sich dann nicht mehr aufheben, und es kann kein neuer Entwurf angelegt werden.

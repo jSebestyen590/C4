@@ -58,7 +58,7 @@ Der Smoke-Test liest nur und legt nichts an.
 `routen.ts` listet alle Routen der App. `routen-vollstaendig.spec.ts` vergleicht sie mit dem Router von `packages/web`
 und schlägt fehl, wenn eine Route fehlt oder überzählig ist. Eine neue Route braucht deshalb einen Eintrag in
 `routen.ts`; hat sie einen Parameter (z. B. `:id`), zusätzlich einen Eintrag in `setup/idQuellen.ts`, der die ID per
-API ermittelt.
+API ermittelt. Braucht eine Route mehrere Parameter (z. B. `/kalender/events/:id/kontingente/:kontingentId`), füllt `IdQuelle.zusatz` die weiteren Parameter aus Feldern desselben Listenelements (`zusatz: { id: 'eventId' }`).
 
 Nicht erfasst ist die öffentliche Kiosk-Seite `/monitor/anzeige/:token`: Sie steht in `main.tsx` (nicht in `App.tsx` oder
 `routes/*Routen.tsx`), braucht keinen Login, das Token steht im Bearbeiten-Modal eines Monitors, und sie hat keine

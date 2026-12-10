@@ -371,6 +371,8 @@ Fächer, nie auf den Safe selbst (Gruppenregel).
 
 ## Barkassen
 
+Bargeld aus Getränke-Kontingenten ([kontingente.md](./kontingente.md)) läuft ohne Journalbuchung über die Eventkasse und taucht deshalb in deren Zählung und Abrechnung auf.
+
 Eine **Kasse** ist ein Fach des Safes (Bargeld, Stückelung, Eltern `safe`) mit Zusatzdaten in `fin_kassen`:
 **Grundbestand** je Nennwert (`fin_kassen_grundbestand`, änderbar), **Standard-Erlöskonto** und **Standard-Ziel-Fach**.
 Der Name ist der Kontoname des Fachs und lässt sich im Formular „Bearbeiten“ ändern (gleiche Prüfung wie im Kontenplan, der keine eindeutigen Namen verlangt), das Archivieren läuft über den Kontenplan; archivierte Kassen verschwinden aus den Auswahlen. Die Kasse
