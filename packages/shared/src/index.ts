@@ -19,6 +19,7 @@ export * from './ifco';
 export * from './inventar';
 export * from './inventarZeitraum';
 export * from './kalender';
+export * from './kontingente';
 export * from './kassen';
 export * from './kontakt';
 export * from './lagerAbgleich';

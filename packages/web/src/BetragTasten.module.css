@@ -1,0 +1,256 @@
+/*
+ * Betrag buttons with feedback: the button lights up green when the booking worked, turns red and
+ * shakes when it failed. Two keyframe sets per effect (A/B) are swapped per tap so the animation
+ * restarts on fast repeated taps. With `prefers-reduced-motion` only the colour changes.
+ */
+.taste {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 64px;
+  padding: 8px 4px;
+  gap: 2px;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-md);
+  background: var(--mantine-color-body);
+  color: var(--mantine-color-text);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 80ms ease-out;
+}
+
+.taste:active:not([aria-disabled='true']) {
+  transform: scale(0.96);
+  background: var(--mantine-color-default-hover);
+}
+
+.gesperrt {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.betrag {
+  font-weight: 700;
+  font-size: 1.05rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.name {
+  font-size: 0.85rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.erfolgA {
+  animation: erfolgA 600ms ease-out;
+}
+.erfolgB {
+  animation: erfolgB 600ms ease-out;
+}
+.fehlerA {
+  animation: fehlerA 450ms ease-out;
+}
+.fehlerB {
+  animation: fehlerB 450ms ease-out;
+}
+.standA {
+  animation: standA 600ms ease-out;
+}
+.standB {
+  animation: standB 600ms ease-out;
+}
+
+@keyframes erfolgA {
+  0% {
+    background: var(--mantine-color-green-6);
+    color: #fff;
+    transform: scale(1.06);
+  }
+  100% {
+    background: var(--mantine-color-body);
+    transform: scale(1);
+  }
+}
+@keyframes erfolgB {
+  0% {
+    background: var(--mantine-color-green-6);
+    color: #fff;
+    transform: scale(1.06);
+  }
+  100% {
+    background: var(--mantine-color-body);
+    transform: scale(1);
+  }
+}
+@keyframes fehlerA {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20%,
+  60% {
+    transform: translateX(-6px);
+  }
+  40%,
+  80% {
+    transform: translateX(6px);
+  }
+}
+@keyframes fehlerB {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20%,
+  60% {
+    transform: translateX(-6px);
+  }
+  40%,
+  80% {
+    transform: translateX(6px);
+  }
+}
+@keyframes standA {
+  0% {
+    background: var(--mantine-color-green-light);
+    color: var(--mantine-color-green-6);
+    transform: scale(1.08);
+  }
+  100% {
+    background: transparent;
+    transform: scale(1);
+  }
+}
+@keyframes standB {
+  0% {
+    background: var(--mantine-color-green-light);
+    color: var(--mantine-color-green-6);
+    transform: scale(1.08);
+  }
+  100% {
+    background: transparent;
+    transform: scale(1);
+  }
+}
+@keyframes farbeErfolgA {
+  0% {
+    background: var(--mantine-color-green-6);
+    color: #fff;
+  }
+  100% {
+    background: var(--mantine-color-body);
+  }
+}
+@keyframes farbeErfolgB {
+  0% {
+    background: var(--mantine-color-green-6);
+    color: #fff;
+  }
+  100% {
+    background: var(--mantine-color-body);
+  }
+}
+@keyframes farbeFehlerA {
+  0% {
+    background: var(--mantine-color-red-6);
+    color: #fff;
+  }
+  100% {
+    background: var(--mantine-color-body);
+  }
+}
+@keyframes farbeFehlerB {
+  0% {
+    background: var(--mantine-color-red-6);
+    color: #fff;
+  }
+  100% {
+    background: var(--mantine-color-body);
+  }
+}
+@keyframes farbeStandA {
+  0% {
+    background: var(--mantine-color-green-light);
+    color: var(--mantine-color-green-6);
+  }
+  100% {
+    background: transparent;
+  }
+}
+@keyframes farbeStandB {
+  0% {
+    background: var(--mantine-color-green-light);
+    color: var(--mantine-color-green-6);
+  }
+  100% {
+    background: transparent;
+  }
+}
+
+/* The error effect starts red, then shakes (colour first, shake on the same element). */
+.fehlerA {
+  animation:
+    farbeFehlerA 900ms ease-out,
+    fehlerA 450ms ease-out;
+}
+.fehlerB {
+  animation:
+    farbeFehlerB 900ms ease-out,
+    fehlerB 450ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .taste {
+    transition: none;
+  }
+  .taste:active:not([aria-disabled='true']) {
+    transform: none;
+  }
+  .erfolgA {
+    animation: farbeErfolgA 600ms ease-out;
+  }
+  .erfolgB {
+    animation: farbeErfolgB 600ms ease-out;
+  }
+  .fehlerA {
+    animation: farbeFehlerA 900ms ease-out;
+  }
+  .fehlerB {
+    animation: farbeFehlerB 900ms ease-out;
+  }
+  .standA {
+    animation: farbeStandA 600ms ease-out;
+  }
+  .standB {
+    animation: farbeStandB 600ms ease-out;
+  }
+}
+
+.leiste {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 300;
+  display: flex;
+  justify-content: center;
+  padding: 0 var(--mantine-spacing-sm) calc(var(--mantine-spacing-sm) + env(safe-area-inset-bottom));
+  pointer-events: none;
+}
+
+.leisteInhalt {
+  pointer-events: auto;
+  width: 100%;
+  max-width: 32rem;
+}
+
+/* Keeps the end of the page above the fixed „Rückgängig“ bar. */
+.platzhalter {
+  height: 5rem;
+}

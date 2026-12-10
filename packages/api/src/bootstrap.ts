@@ -60,6 +60,7 @@ import { InvokeCommand, LambdaClient } from '@aws-sdk/client-lambda';
 import type { DatenexportAuftrag } from '@c4/shared';
 import { createFinanzenStore } from './finanzen';
 import { createBuchStore } from './buch';
+import { createKontingentStore } from './kontingente';
 import { createUmfragenStore } from './umfragen';
 import { createWarenStore } from './waren';
 import { createProfilbilder } from './profilbilder';
@@ -215,6 +216,7 @@ export function createProduction(optionen: { verifyToken?: TokenVerifier } = {})
     lagerAbgleich: createLagerAbgleichStore(db),
     finanzen,
     buch: createBuchStore(db),
+    kontingente: createKontingentStore(db),
     protokolle: createProtokolleStore(db),
     privatpartys,
     schulungen,

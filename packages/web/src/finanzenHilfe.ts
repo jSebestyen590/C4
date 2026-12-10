@@ -257,6 +257,14 @@ export const HILFE = {
     steuersatz:
       'Standard-Steuersatz des Artikels: wird bei einem neuen Posten mit diesem Namen vorausgewählt.',
   },
+  kontingente: {
+    erklaerung:
+      'Ein Kontingent ist ein Getränke-Konto eines Events für eine Person: Bei einer Vorauszahlung zahlt sie vorab bar in die Eventkasse ein und es wird davon abgestrichen, bis der Rest zurückgezahlt wird. Bei „Nachträglich“ wird abgestrichen und am Ende bar bezahlt oder per Rechnung abgerechnet. Das Bargeld läuft über die Zählung der Eventkasse.',
+    rechnung:
+      'Kontingente, die per Rechnung abgeschlossen wurden. Der Rechnungsentwurf wird mit dem Abschlussbetrag vorbelegt und kann vor dem Stellen noch geändert werden. Pro Abschluss gibt es nur einen Entwurf.',
+    betraege:
+      'Diese Beträge erscheinen als große Tasten beim Abstreichen, in der hier gezeigten Reihenfolge. Die Bezeichnung ist optional. Speichern ersetzt die ganze Liste; bereits abgestrichene Einträge ändern sich nicht.',
+  },
   rechnungen: {
     istVersteuerung:
       'Der Verein versteuert nach vereinnahmten Entgelten (Ist-Versteuerung): Erlös und Umsatzsteuer entstehen erst, wenn bezahlt wird. Beim Stellen bucht die App deshalb nur die offene Forderung. Erst die Zahlung bucht den Erlös mit Umsatzsteuer, mit dem Datum der Zahlung.',

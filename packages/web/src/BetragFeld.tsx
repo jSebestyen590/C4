@@ -1,5 +1,6 @@
 import { TextInput, type TextInputProps } from '@mantine/core';
 import { useState } from 'react';
+import { centAnzeigen } from '@c4/shared';
 import { betragFormatieren, betragLesen, betragRechnen } from './betragEingabe';
 
 /**
@@ -16,6 +17,7 @@ export function BetragFeld({
   negativ = false,
   rechnen = false,
   formel = null,
+  ergebnisAnzeigen = false,
   ...rest
 }: Readonly<
   Omit<TextInputProps, 'value' | 'onChange' | 'type' | 'inputMode' | 'rightSection' | 'styles'> & {
@@ -28,6 +30,8 @@ export function BetragFeld({
     rechnen?: boolean;
     /** With `rechnen`: the typed calculation, shown instead of the result (also after leaving the field). */
     formel?: string | null;
+    /** With `rechnen`: shows the result of a calculation as `= 4,50 €` under the field. */
+    ergebnisAnzeigen?: boolean;
   }
 >) {
   const [text, setText] = useState(formel ?? (value === null ? '' : betragFormatieren(value)));
@@ -59,6 +63,16 @@ export function BetragFeld({
         </span>
       }
       rightSectionPointerEvents="none"
+      description={
+        rest.description ??
+        (ergebnisAnzeigen &&
+        rechnen &&
+        'rechnung' in gelesen &&
+        gelesen.rechnung &&
+        gelesen.cent !== null
+          ? `= ${centAnzeigen(gelesen.cent)}`
+          : undefined)
+      }
       error={(beruehrt && gelesen.fehler) || error}
       onChange={(e) => {
         const neu = e.currentTarget.value;
