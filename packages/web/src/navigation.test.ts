@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { kindAktiv, navSichtbar, pfadAktiv, type NavDefinition } from './navigation';
+import { aktivesKind, kindAktiv, navSichtbar, pfadAktiv, type NavDefinition } from './navigation';
 
 const gruppe = (protokolle: boolean, themen: boolean): NavDefinition<string> => ({
   label: 'Sitzungen',
@@ -65,11 +65,24 @@ describe('navSichtbar with a page of its own', () => {
 describe('kindAktiv', () => {
   const [g] = navSichtbar([gruppe(true, true)]);
   it('is true below either child', () => {
-    expect(kindAktiv(g!, '/protokolle/1')).toBe(true);
-    expect(kindAktiv(g!, '/themen')).toBe(true);
+    expect(kindAktiv(g!, '/protokolle/1', '')).toBe(true);
+    expect(kindAktiv(g!, '/themen', '')).toBe(true);
   });
   it('is false elsewhere and for plain links', () => {
-    expect(kindAktiv(g!, '/todos')).toBe(false);
-    expect(kindAktiv({}, '/themen')).toBe(false);
+    expect(kindAktiv(g!, '/todos', '')).toBe(false);
+    expect(kindAktiv({}, '/themen', '')).toBe(false);
+  });
+});
+
+describe('aktivesKind', () => {
+  const kinder = [{ to: '/inventar' }, { to: '/inventar?ansicht=verliehen' }];
+  it('prefers a query match over a path match', () => {
+    expect(aktivesKind(kinder, '/inventar', '')).toBe('/inventar');
+    expect(aktivesKind(kinder, '/inventar', '?ansicht=verliehen')).toBe(
+      '/inventar?ansicht=verliehen',
+    );
+    expect(aktivesKind(kinder, '/inventar', '?ansicht=ifcos')).toBe('/inventar');
+    expect(aktivesKind(kinder, '/inventar/gegenstaende/1', '')).toBe('/inventar');
+    expect(aktivesKind(kinder, '/waren', '')).toBeUndefined();
   });
 });
