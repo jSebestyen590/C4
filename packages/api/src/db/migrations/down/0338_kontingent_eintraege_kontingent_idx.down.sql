@@ -1,0 +1,1 @@
+DROP INDEX IF EXISTS kontingent_eintraege_kontingent_idx

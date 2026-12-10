@@ -29,6 +29,7 @@ import { type TrichterStore } from './trichter';
 import { type LagerAbgleichStore } from './lagerAbgleich';
 import { type FinanzenStore } from './finanzen';
 import { type BuchStore } from './buch';
+import { type KontingentStore } from './kontingente';
 import { type ProtokollStore } from './protokolle';
 import { type UmfragenStore } from './umfragen';
 import { type MitgliederStore } from './mitglieder';
@@ -58,6 +59,7 @@ import { finanzenAuswertungenRoutes } from './routes/finanzenAuswertungen';
 import { finanzenSumupRoutes } from './routes/finanzenSumup';
 import { lagerAbgleichRoutes } from './routes/lagerAbgleich';
 import { buchRoutes } from './routes/buch';
+import { kontingenteRoutes } from './routes/kontingente';
 import { umfragenRoutes } from './routes/umfragen';
 import { warenRoutes } from './routes/waren';
 import { inventarRoutes } from './routes/inventar';
@@ -93,6 +95,7 @@ export interface AppDeps {
   lagerAbgleich: LagerAbgleichStore;
   finanzen: FinanzenStore;
   buch: BuchStore;
+  kontingente: KontingentStore;
   protokolle: ProtokollStore;
   privatpartys: PrivatpartysStore;
   schulungen: SchulungenStore;
@@ -181,6 +184,7 @@ export function createApp(deps: AppDeps) {
       .route('/', finanzenAuswertungenRoutes(ctx))
       .route('/', lagerAbgleichRoutes(ctx))
       .route('/', buchRoutes(ctx))
+      .route('/', kontingenteRoutes(ctx))
       .route('/', umfragenRoutes(ctx))
       .route('/', warenRoutes(ctx))
       .route('/', inventarRoutes(ctx))
