@@ -157,13 +157,13 @@ Fundstellen, per Primärschlüssel.
   `bootstrap.ts` (neben Zeile 218/229), die Fakes kommen in `app.test.ts`.
 - Routen in `routes/protokolle.ts`. Wichtig: `suche` und `archiv` **vor** `/:id` registrieren.
 
-  | Route                                 | Recht                  | Inhalt                                                                                                      |
-  | ------------------------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------- |
-  | `GET /api/protokolle/suche`           | `protokolle:lesen`     | Query wie `ProtokollSucheAnfrage` → `{ treffer: ProtokollSucheTrefferDto[] }`; 400 bei ungültiger Anfrage   |
-  | `GET /api/protokolle/archiv/:id`      | `protokolle:lesen`     | `ProtokollArchivDto` inkl. `pdfUrl`; 404                                                                    |
-  | `PUT /api/protokolle/archiv/:id`      | `protokolle:schreiben` | `ProtokollArchivAendern` → DTO; stößt den Neuaufbau an                                                      |
-  | `DELETE /api/protokolle/archiv/:id`   | `protokolle:schreiben` | löscht die Zeilen und das S3-Objekt (S3 nach der DB, außerhalb der Transaktion); stößt den Neuaufbau an     |
-  | `GET /api/protokolle` (erweitert)     | `protokolle:lesen`     | zusätzlich `archiv: ProtokollArchivListeEintragDto[]` (`id`, `titel`, `datum`, `art`)                       |
+  | Route                               | Recht                  | Inhalt                                                                                                    |
+  | ----------------------------------- | ---------------------- | --------------------------------------------------------------------------------------------------------- |
+  | `GET /api/protokolle/suche`         | `protokolle:lesen`     | Query wie `ProtokollSucheAnfrage` → `{ treffer: ProtokollSucheTrefferDto[] }`; 400 bei ungültiger Anfrage |
+  | `GET /api/protokolle/archiv/:id`    | `protokolle:lesen`     | `ProtokollArchivDto` inkl. `pdfUrl`; 404                                                                  |
+  | `PUT /api/protokolle/archiv/:id`    | `protokolle:schreiben` | `ProtokollArchivAendern` → DTO; stößt den Neuaufbau an                                                    |
+  | `DELETE /api/protokolle/archiv/:id` | `protokolle:schreiben` | löscht die Zeilen und das S3-Objekt (S3 nach der DB, außerhalb der Transaktion); stößt den Neuaufbau an   |
+  | `GET /api/protokolle` (erweitert)   | `protokolle:lesen`     | zusätzlich `archiv: ProtokollArchivListeEintragDto[]` (`id`, `titel`, `datum`, `art`)                     |
 
 - `PUT /:id/status` (Abschließen und Wieder-Öffnen) und das Erstellen der offiziellen Kopie rufen nach Erfolg
   `deps.protokollSuche.neuAufbauenAnstossen()` auf. Ein Fehler beim Anstoßen wird geloggt, lässt die Anfrage aber nicht scheitern,
@@ -196,7 +196,7 @@ devDependency (gleiche Version wie im Web, Import aus `pdfjs-dist/legacy/build/p
    - Liest alle `*.pdf` rekursiv ein, berechnet SHA-256, Seitenzahl und Text je Seite. Den Text speichert es neben dem Manifest
      als Cache `<manifest>.texte/<sha256>.json`, damit `importieren` nicht erneut parst.
    - Schreibt die CSV (`;`-getrennt, UTF-8 mit BOM, damit Excel sie korrekt öffnet) mit den Spalten `datei;sha256;datum;art;titel;
-     seiten;textzeichen;datum_quelle;hinweis`.
+seiten;textzeichen;datum_quelle;hinweis`.
      - `datum_quelle` ist `dateiname`, `text` oder leer.
      - `hinweis` ist z. B. „kein Text“, „Datum fehlt“, „Duplikat von …“ oder „schon importiert“ (Abgleich gegen die Datenbank).
    - Am Ende gibt es eine Zusammenfassung aus: Anzahl, ohne Text, ohne Datum, Gesamtmenge Text in MB.
@@ -208,6 +208,7 @@ devDependency (gleiche Version wie im Web, Import aus `pdfjs-dist/legacy/build/p
      (Archiv-Zeile plus Seiten). Schon vorhandene `sha256` werden übersprungen.
    - Gibt den Fortschritt aus. Abbrechen und erneut starten ist gefahrlos.
    - Baut am Ende den Suchindex mit `indexBauen` und schreibt ihn nach S3. Es gibt Größe und Dauer aus, das ist die erste Messung.
+
 - Die Umgebung kommt aus `.env.local` (`pnpm dev:env` für dev). Für prod läuft das Skript mit der prod-Env, `markEnvironment` gibt
   die Umgebung deutlich aus, und es fragt vor dem Schreiben nach („Nach <env> importieren? (j/N)“). Ablauf: zuerst dev, prüfen,
   dann prod.
