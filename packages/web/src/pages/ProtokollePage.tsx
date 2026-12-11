@@ -10,14 +10,15 @@ import {
   Text,
   Title,
 } from '@mantine/core';
-import { IconPlus } from '@tabler/icons-react';
+import { IconPlus, IconSearch } from '@tabler/icons-react';
 import { useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { datumBerlin, type ProtokollListeEintragDto } from '@c4/shared';
+import type { ProtokollListeEintragDto } from '@c4/shared';
 import { useAuth } from '../auth';
 import { tagAnzeigen } from '../kalenderZeit';
 import { mitgliedName } from '../mitglied';
-import { protokollLink, useProtokolle } from '../protokollDaten';
+import { protokollArchivLink, protokollLink, useProtokolle } from '../protokollDaten';
+import { protokollJahre, zeileId, type ProtokollZeile } from '../protokollListe';
 import { StatusName } from '../StatusAnzeige';
 import { KartenOderTabelle } from '../KartenOderTabelle';
 
@@ -47,12 +48,29 @@ function GeaendertVon({ p }: Readonly<{ p: ProtokollListeEintragDto }>) {
   );
 }
 
+function ArchivBadge() {
+  return (
+    <Badge color="gray" variant="light">
+      Archiv
+    </Badge>
+  );
+}
+
+const zeileLink = (z: ProtokollZeile) =>
+  z.quelle === 'app' ? protokollLink(z.protokoll.id) : protokollArchivLink(z.archiv.id);
+const zeileTitel = (z: ProtokollZeile) => (z.quelle === 'app' ? z.protokoll.titel : z.archiv.titel);
+const zeileTag = (z: ProtokollZeile) => tagAnzeigen(`${z.datum}T12:00:00Z`);
+
+function ZeileBadges({ z }: Readonly<{ z: ProtokollZeile }>) {
+  return z.quelle === 'app' ? <EntwurfBadge p={z.protokoll} /> : <ArchivBadge />;
+}
+
 /** Card on phones; the whole card opens the protocol. */
-function ProtokollKarte({ p }: Readonly<{ p: ProtokollListeEintragDto }>) {
+function ProtokollKarte({ z }: Readonly<{ z: ProtokollZeile }>) {
   return (
     <Paper
       component={Link}
-      to={protokollLink(p.id)}
+      to={zeileLink(z)}
       withBorder
       p="md"
       style={{ color: 'inherit', textDecoration: 'none' }}
@@ -60,28 +78,30 @@ function ProtokollKarte({ p }: Readonly<{ p: ProtokollListeEintragDto }>) {
       <Stack gap={4}>
         <Group justify="space-between" wrap="nowrap" align="flex-start" gap="xs">
           <Text fw={700} style={{ overflowWrap: 'anywhere' }}>
-            {p.titel}
+            {zeileTitel(z)}
           </Text>
-          <EntwurfBadge p={p} />
+          <ZeileBadges z={z} />
         </Group>
         <Text size="sm" c="dimmed">
-          {tagAnzeigen(p.beginn)}
+          {zeileTag(z)}
         </Text>
-        <Text size="sm" c="dimmed">
-          zuletzt geändert von <GeaendertVon p={p} />
-        </Text>
+        {z.quelle === 'app' && (
+          <Text size="sm" c="dimmed">
+            zuletzt geändert von <GeaendertVon p={z.protokoll} />
+          </Text>
+        )}
       </Stack>
     </Paper>
   );
 }
 
 /** Cards on phones, a table from `sm` upward (same column widths in every year); the whole row opens the protocol. */
-function ProtokollListe({ liste }: Readonly<{ liste: ProtokollListeEintragDto[] }>) {
+function ProtokollListe({ liste }: Readonly<{ liste: ProtokollZeile[] }>) {
   const navigate = useNavigate();
   return (
     <KartenOderTabelle
       zeilen={liste}
-      zeilenKey={(p) => p.id}
+      zeilenKey={zeileId}
       minWidth={520}
       kartenAbstand="sm"
       tabelle={{ highlightOnHover: true, layout: 'fixed' }}
@@ -93,7 +113,7 @@ function ProtokollListe({ liste }: Readonly<{ liste: ProtokollListeEintragDto[] 
           <col style={{ width: '12rem' }} />
         </colgroup>
       }
-      karte={(p) => <ProtokollKarte p={p} />}
+      karte={(z) => <ProtokollKarte z={z} />}
       kopf={
         <Table.Tr>
           <Table.Th>Datum</Table.Th>
@@ -102,19 +122,19 @@ function ProtokollListe({ liste }: Readonly<{ liste: ProtokollListeEintragDto[] 
           <Table.Th>Zuletzt geändert von</Table.Th>
         </Table.Tr>
       }
-      zeile={(p) => (
-        <Table.Tr style={{ cursor: 'pointer' }} onClick={() => void navigate(protokollLink(p.id))}>
-          <Table.Td style={{ whiteSpace: 'nowrap' }}>{tagAnzeigen(p.beginn)}</Table.Td>
+      zeile={(z) => (
+        <Table.Tr style={{ cursor: 'pointer' }} onClick={() => void navigate(zeileLink(z))}>
+          <Table.Td style={{ whiteSpace: 'nowrap' }}>{zeileTag(z)}</Table.Td>
           <Table.Td>
             <Text component="span" fw={700} style={{ overflowWrap: 'anywhere' }}>
-              {p.titel}
+              {zeileTitel(z)}
             </Text>
           </Table.Td>
           <Table.Td>
-            <EntwurfBadge p={p} />
+            <ZeileBadges z={z} />
           </Table.Td>
           <Table.Td>
-            <GeaendertVon p={p} />
+            {z.quelle === 'app' ? <GeaendertVon p={z.protokoll} /> : <Text span>–</Text>}
           </Table.Td>
         </Table.Tr>
       )}
@@ -126,24 +146,30 @@ function ProtokollListe({ liste }: Readonly<{ liste: ProtokollListeEintragDto[] 
 export function ProtokollePage() {
   const { can } = useAuth();
   const liste = useProtokolle();
-  const gruppen = useMemo(() => {
-    const nachJahr = new Map<string, ProtokollListeEintragDto[]>();
-    for (const p of liste.data ?? []) {
-      const jahr = datumBerlin(p.beginn).slice(0, 4);
-      nachJahr.set(jahr, [...(nachJahr.get(jahr) ?? []), p]);
-    }
-    return [...nachJahr.entries()].sort(([a], [b]) => b.localeCompare(a));
-  }, [liste.data]);
+  const gruppen = useMemo(
+    () => protokollJahre(liste.data?.protokolle ?? [], liste.data?.archiv ?? []),
+    [liste.data],
+  );
 
   return (
     <Stack maw="60rem">
-      <Group justify="space-between" wrap="nowrap" gap="xs">
+      <Group justify="space-between" gap="xs">
         <Title order={2}>Protokolle</Title>
-        {can('protokolle:schreiben') && (
-          <Button component={Link} to="/protokolle/neu" leftSection={<IconPlus size={18} />}>
-            Neues Protokoll
+        <Group gap="xs" wrap="nowrap">
+          <Button
+            component={Link}
+            to="/protokolle/suche"
+            variant="default"
+            leftSection={<IconSearch size={18} />}
+          >
+            Suchen
           </Button>
-        )}
+          {can('protokolle:schreiben') && (
+            <Button component={Link} to="/protokolle/neu" leftSection={<IconPlus size={18} />}>
+              Neues Protokoll
+            </Button>
+          )}
+        </Group>
       </Group>
       {liste.isPending && <Loader m="md" aria-label="Protokolle werden geladen" />}
       {liste.isError && <Alert color="red">Die Protokolle konnten nicht geladen werden.</Alert>}

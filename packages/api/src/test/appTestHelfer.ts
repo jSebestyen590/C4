@@ -69,6 +69,11 @@ import { createFakePrivatpartysStore } from '../privatpartys.fake';
 import { createFakeSchulungenStore } from '../schulungen.fake';
 import type { EventDaten } from '../schulungen';
 import { createFakeProtokolleStore } from '../protokolle.fake';
+import {
+  createFakeProtokollArchivDateien,
+  createFakeProtokollArchivStore,
+} from '../protokollArchiv.fake';
+import { createFakeSuchindexDatei, createProtokollSuche } from '../protokollSuche';
 import { createFakeSchluesselAnfragenStore } from '../schluesselAnfragen.fake';
 import { createFakeThemenStore } from '../themen.fake';
 import { createFakeTodosStore } from '../todos.fake';
@@ -905,6 +910,10 @@ export function makeApp(pingDb = async () => {}, appUrl?: string, authCacheTtlMs
   const buchFake = createFakeBuchStore();
   const buch = buchFake.store;
   const { store: protokolle, liste: protokollListe } = createFakeProtokolleStore();
+  const protokollArchiv = createFakeProtokollArchivStore();
+  const protokollArchivDateien = createFakeProtokollArchivDateien();
+  const suchindexDatei = createFakeSuchindexDatei();
+  let suchindexTakt = 0;
   const { store: todos, liste: todosListe } = createFakeTodosStore();
   const { store: anleitungen, liste: anleitungenListe } = createFakeAnleitungenStore();
   const anleitungsbilder = {
@@ -1076,6 +1085,16 @@ export function makeApp(pingDb = async () => {}, appUrl?: string, authCacheTtlMs
       return pushErgebnis.wert;
     },
   });
+  // Real search over the fake stores; a rebuild after a status change runs in the background of the test process.
+  const protokollSuche = createProtokollSuche({
+    protokolle,
+    archiv: protokollArchiv,
+    kalender,
+    namen: async () => ({}),
+    indexDatei: suchindexDatei,
+    // Every rebuild gets a later start than the one before (as in real time).
+    jetzt: () => new Date(Date.now() + (suchindexTakt += 1000)),
+  });
   const app = createApp({
     // Tests change the fake stores directly between requests, so they run without the auth cache by default.
     authCacheTtlMs,
@@ -1118,6 +1137,9 @@ export function makeApp(pingDb = async () => {}, appUrl?: string, authCacheTtlMs
     ...(appUrl && { appUrl }),
     profilbilder,
     protokollbilder,
+    protokollArchiv,
+    protokollArchivDateien,
+    protokollSuche,
     finanzarchiv,
     datenexportStarten,
     sumupAbrufen: sumupAbruf,
@@ -1134,6 +1156,10 @@ export function makeApp(pingDb = async () => {}, appUrl?: string, authCacheTtlMs
     ueberlassungsZeilen,
     profilbilder,
     protokollbilder,
+    protokollArchiv,
+    protokollArchivDateien,
+    protokollSuche,
+    suchindexDatei,
     finanzarchiv,
     archivObjekte,
     archivBytes,

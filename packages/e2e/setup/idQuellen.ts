@@ -59,7 +59,14 @@ export function idQuellen(): IdQuelle[] {
     {
       routen: ['/protokolle/:id'],
       param: 'id',
-      abfragen: [{ api: '/api/protokolle' }],
+      abfragen: [{ api: '/api/protokolle', liste: 'protokolle' }],
+      feld: 'id',
+    },
+    {
+      // Ist das Archiv leer (z. B. dev vor dem Import), liefert das `null` und die Route wird übersprungen.
+      routen: ['/protokolle/archiv/:id'],
+      param: 'id',
+      abfragen: [{ api: '/api/protokolle', liste: 'archiv' }],
       feld: 'id',
     },
     {

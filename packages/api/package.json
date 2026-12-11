@@ -11,7 +11,9 @@
     "reset": "tsx --env-file-if-exists=.env.local src/db/reset-cli.ts",
     "rollback": "tsx --env-file-if-exists=.env.local src/db/rollback-cli.ts",
     "seed": "tsx --env-file-if-exists=.env.local src/db/seed.ts",
-    "statements": "tsx --env-file-if-exists=.env.local src/db/statements-cli.ts"
+    "statements": "tsx --env-file-if-exists=.env.local src/db/statements-cli.ts",
+    "suchindex-messen": "tsx --env-file-if-exists=.env.local src/db/suchindexMessen-cli.ts",
+    "archiv-import": "tsx --env-file-if-exists=.env.local src/db/protokollArchiv-cli.ts"
   },
   "dependencies": {
     "@aws-sdk/client-cognito-identity-provider": "^3.1182.0",
@@ -33,6 +35,7 @@
     "imapflow": "^2.12.2",
     "jose": "^6.2.19",
     "mailparser": "^3.15.1",
+    "minisearch": "^7.2.0",
     "nodemailer": "^10.6.2",
     "pg": "^8.23.1",
     "web-push": "^4.0.0",
@@ -47,6 +50,7 @@
     "@types/pg": "^8.23.1",
     "@types/web-push": "^3.6.4",
     "esbuild": "^0.28.2",
+    "pdfjs-dist": "^6.5.438",
     "tsx": "^4.23.15"
   },
   "main": "./src/app.ts",
