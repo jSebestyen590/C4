@@ -22,7 +22,6 @@ import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
-import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { loadConfig, type Config } from '../config';
 import {
   createProtokollArchivDateien,
@@ -40,6 +39,8 @@ import {
   zeilenPruefen,
   type ManifestZeile,
 } from '../protokollArchivImport';
+import type { Ueberschrift } from '../pdfGliederung';
+import { pdfSeitenLesen } from '../pdfLesen';
 import { createSuchindexDatei } from '../protokollSuche';
 import { createDb, createPool } from './client';
 
@@ -142,35 +143,6 @@ async function pdfDateien(ordner: string): Promise<string[]> {
     .sort((a, b) => a.localeCompare(b, 'de'));
 }
 
-/** The text of every page (`[0]` = page 1). */
-async function seitenTexte(bytes: Buffer): Promise<string[]> {
-  const aufgabe = getDocument({ data: new Uint8Array(bytes), verbosity: 0, useSystemFonts: true });
-  const doc = await aufgabe.promise;
-  try {
-    const texte: string[] = [];
-    for (let nr = 1; nr <= doc.numPages; nr++) {
-      const seite = await doc.getPage(nr);
-      const inhalt = await seite.getTextContent();
-      let text = '';
-      for (const teil of inhalt.items) {
-        if (!('str' in teil)) continue;
-        text += teil.str + (teil.hasEOL ? '\n' : ' ');
-      }
-      texte.push(
-        text
-          .replaceAll('\u0000', '')
-          .replace(/[ \t]+/g, ' ')
-          .replace(/ ?\n ?/g, '\n')
-          .trim(),
-      );
-      seite.cleanup();
-    }
-    return texte;
-  } finally {
-    await aufgabe.destroy();
-  }
-}
-
 const textzeichen = (texte: string[]): number => texte.join('').replace(/\s/g, '').length;
 
 async function lesen(ordnerArg: string | undefined): Promise<void> {
@@ -202,10 +174,10 @@ async function lesen(ordnerArg: string | undefined): Promise<void> {
     try {
       const bytes = await readFile(datei);
       const sha256 = createHash('sha256').update(bytes).digest('hex');
-      const texte = await seitenTexte(bytes);
+      const { texte, ueberschriften } = await pdfSeitenLesen(new Uint8Array(bytes));
       await writeFile(
         join(cacheVerzeichnis, `${sha256}.json`),
-        JSON.stringify({ sha256, seiten: texte }),
+        JSON.stringify({ sha256, seiten: texte, ueberschriften }),
       );
       const zeichen = textzeichen(texte);
       gesamtZeichen += zeichen;
@@ -290,6 +262,7 @@ async function importieren(): Promise<void> {
   // 1. Validate everything before the first write.
   const fehler = zeilenPruefen(zeilen, { ohneText }).map((f) => `  Zeile ${f.zeile}: ${f.meldung}`);
   const texte = new Map<string, string[]>();
+  const gliederungen = new Map<string, Ueberschrift[][] | undefined>();
   zeilen.forEach((z, i) => {
     const datei = resolve(dirname(manifestPfad), z.datei);
     if (z.datei && !existsSync(datei))
@@ -309,8 +282,10 @@ async function importieren(): Promise<void> {
       await readFile(join(cacheVerzeichnis, `${z.sha256}.json`), 'utf8'),
     ) as {
       seiten: string[];
+      ueberschriften?: Ueberschrift[][];
     };
     texte.set(z.sha256, cache.seiten);
+    gliederungen.set(z.sha256, cache.ueberschriften);
   }
 
   // 2. Compare with the database.
@@ -370,6 +345,7 @@ async function importieren(): Promise<void> {
             groesse: bytes.length,
           },
           texte.get(z.sha256)!,
+          gliederungen.get(z.sha256),
         );
       } catch (err) {
         if (!(err instanceof ProtokollArchivExistiert)) throw err;

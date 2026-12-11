@@ -900,6 +900,8 @@ export const protokollArchivSeiten = pgTable(
     archivId: text('archiv_id').notNull(),
     seite: integer('seite').notNull(),
     text: text('text').notNull(),
+    /** Headings of the page as JSON (`Ueberschrift[]`, `text` not `jsonb`: DSQL); null = none derived. */
+    ueberschriften: text('ueberschriften'),
   },
   (t) => [primaryKey({ columns: [t.archivId, t.seite] })],
 );

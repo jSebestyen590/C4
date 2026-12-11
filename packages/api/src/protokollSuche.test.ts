@@ -7,6 +7,7 @@ import {
 } from '@c4/shared';
 import { createFakeProtokollArchivStore } from './protokollArchiv.fake';
 import type { EventKurz } from './kalender';
+import type { Ueberschrift } from './pdfGliederung';
 import type { ProtokollDaten } from './protokolle';
 import {
   SUCHINDEX_OPTIONEN_VERSION,
@@ -88,7 +89,12 @@ function aufbau() {
   const archivAnlegen = (
     datum: string,
     seiten: string[],
-    extra: { titel?: string; art?: 'sitzung' | 'mitgliederversammlung'; sha?: string } = {},
+    extra: {
+      titel?: string;
+      art?: 'sitzung' | 'mitgliederversammlung';
+      sha?: string;
+      ueberschriften?: Ueberschrift[][];
+    } = {},
   ) =>
     archiv.anlegen(
       {
@@ -101,6 +107,7 @@ function aufbau() {
         groesse: 1,
       },
       seiten,
+      extra.ueberschriften,
     );
   let bau = new Date('2030-01-01T00:00:00Z').getTime();
   /** Rebuilds the stored index (every call later than the previous one). */
@@ -349,6 +356,27 @@ describe('Protokoll-Suche', () => {
     await expect(t.suche.suchen(q('kasse'))).rejects.toThrow('S3 down');
     expect(await t.suche.suchen(q('kasse'))).toHaveLength(1);
     expect(lesen).toHaveBeenCalledTimes(2);
+  });
+
+  it('gives archive hits the outline path across page boundaries', async () => {
+    const t = aufbau();
+    await t.archivAnlegen(
+      '2020-03-12',
+      ['Vergangenes\nKasse leer', 'Karaoke lief\nBierpreis erhöht'],
+      {
+        ueberschriften: [
+          [{ text: 'Vergangenes', ebene: 1, offset: 0 }],
+          [{ text: 'Karaoke', ebene: 2, offset: 0 }],
+        ],
+      },
+    );
+    await t.archivAnlegen('2021-03-12', ['Bierpreis'], { sha: 'ohne' });
+    await t.neuBauen();
+    const treffer = await t.suche.suchen(q('bierpreis'));
+    const mit = treffer.find((x) => x.titel === 'Sitzung 2020-03-12');
+    const ohne = treffer.find((x) => x.titel === 'Sitzung 2021-03-12');
+    expect(mit!.fundstellen[0]).toMatchObject({ seite: 2, pfad: ['Vergangenes', 'Karaoke'] });
+    expect(ohne!.fundstellen[0]!.pfad).toBeUndefined();
   });
 
   it('ignores archive pages of deleted entries', async () => {

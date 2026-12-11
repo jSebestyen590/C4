@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ausschnittTeile } from './fundstelleLogik';
+import { ausschnittTeile, ortZeile } from './fundstelleLogik';
 
 describe('ausschnittTeile', () => {
   it('markiert die Bereiche', () => {
@@ -28,5 +28,18 @@ describe('ausschnittTeile', () => {
 
   it('gibt ohne Markierung den ganzen Text zurück', () => {
     expect(ausschnittTeile('abc', [])).toEqual([{ text: 'abc', markiert: false }]);
+  });
+});
+
+describe('ortZeile', () => {
+  it('zeigt nur den Ort ohne Pfad', () => {
+    expect(ortZeile({ ort: 'Gegenwärtiges' })).toBe('Gegenwärtiges');
+    expect(ortZeile({ ort: 'Kopf', pfad: [] })).toBe('Kopf');
+  });
+
+  it('hängt den Pfad der Gliederung an', () => {
+    expect(ortZeile({ ort: 'Gegenwärtiges', pfad: ['Finanzen', 'Haushalt'] })).toBe(
+      'Gegenwärtiges · Finanzen → Haushalt',
+    );
   });
 });

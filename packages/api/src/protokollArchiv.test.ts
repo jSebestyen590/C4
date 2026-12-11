@@ -25,8 +25,18 @@ describe('ProtokollArchivStore (Fake)', () => {
     expect((await store.alle()).map((e) => e.id)).toEqual([neu.id, alt.id]);
     expect((await store.seitenAlle()).map((s) => s.text).sort()).toEqual(['S1', 'S2', 'T1']);
     expect(await store.seitenHolen([{ archivId: alt.id, seite: 2 }])).toEqual([
-      { archivId: alt.id, seite: 2, text: 'S2' },
+      { archivId: alt.id, seite: 2, text: 'S2', ueberschriften: null },
     ]);
+  });
+
+  it('speichert Überschriften je Seite und liefert sie bis zur gewünschten Seite', async () => {
+    const store = createFakeProtokollArchivStore();
+    const u = { text: 'Vergangenes', ebene: 1 as const, offset: 0 };
+    const a = await store.anlegen(eintrag('a', '2005-01-01'), ['S1', 'S2', 'S3'], [[u], [], [u]]);
+    expect(await store.ueberschriftenHolen([{ archivId: a.id, bisSeite: 2 }])).toEqual([
+      { archivId: a.id, seite: 1, ueberschriften: [u] },
+    ]);
+    expect(await store.ueberschriftenHolen([])).toEqual([]);
   });
 
   it('lehnt dieselbe SHA-256 zweimal ab', async () => {

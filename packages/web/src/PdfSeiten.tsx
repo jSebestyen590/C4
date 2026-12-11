@@ -1,7 +1,9 @@
 import { Box, Loader, Text } from '@mantine/core';
 import { useEffect, useRef, useState } from 'react';
-import { getDocument, GlobalWorkerOptions, type PDFDocumentProxy } from 'pdfjs-dist';
+import { getDocument, GlobalWorkerOptions, TextLayer, type PDFDocumentProxy } from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+
+import { textHervorheben, zuRangeScrollen } from './textHervorheben';
 
 GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -13,16 +15,25 @@ GlobalWorkerOptions.workerSrc = workerUrl;
 export function PdfSeiten({
   url,
   seite,
+  begriffe,
   onFehler,
 }: Readonly<{
   url: string;
   /** Page (1-based) to scroll to once the pages are rendered. */ seite?: number;
+  /**
+   * Search terms: each page then gets a transparent text layer, the hits are marked (see
+   * `textHervorheben`) and the view scrolls to the first hit on page `seite`.
+   */
+  begriffe?: readonly string[];
   onFehler?: () => void;
 }>) {
   const host = useRef<HTMLDivElement>(null);
   const [dokument, setDokument] = useState<PDFDocumentProxy | null>(null);
   const [fehler, setFehler] = useState(false);
   const [breite, setBreite] = useState(0);
+  const begriffeSchluessel = begriffe?.join('\u0000');
+  const mitText = !!begriffe && begriffe.length > 0;
+  const [seitenElemente, setSeitenElemente] = useState<HTMLElement[] | null>(null);
 
   useEffect(() => {
     let abgebrochen = false;
@@ -60,7 +71,7 @@ export function PdfSeiten({
     const dpr = window.devicePixelRatio || 1;
     void (async () => {
       try {
-        const canvases: HTMLCanvasElement[] = [];
+        const canvases: HTMLElement[] = [];
         for (let nr = 1; nr <= dokument.numPages; nr++) {
           const seite = await dokument.getPage(nr);
           if (abgebrochen) return;
@@ -75,12 +86,27 @@ export function PdfSeiten({
           canvas.setAttribute('aria-label', `Seite ${nr} von ${dokument.numPages}`);
           await seite.render({ canvas, viewport }).promise;
           if (abgebrochen) return;
-          canvases.push(canvas);
+          if (!mitText) {
+            canvases.push(canvas);
+            continue;
+          }
+          const rahmen = document.createElement('div');
+          rahmen.style.cssText = 'position:relative';
+          rahmen.append(canvas);
+          const textEbene = document.createElement('div');
+          textEbene.className = 'pdfTextLayer';
+          textEbene.style.setProperty('--total-scale-factor', String(css));
+          rahmen.append(textEbene);
+          await new TextLayer({
+            textContentSource: seite.streamTextContent(),
+            container: textEbene,
+            viewport: seite.getViewport({ scale: css }),
+          }).render();
+          if (abgebrochen) return;
+          canvases.push(rahmen);
         }
         el.replaceChildren(...canvases);
-        const ziel = seite;
-        if (ziel && ziel > 1)
-          canvases[Math.min(ziel, canvases.length) - 1]?.scrollIntoView({ block: 'start' });
+        setSeitenElemente(canvases);
       } catch {
         if (!abgebrochen) {
           setFehler(true);
@@ -90,8 +116,29 @@ export function PdfSeiten({
     })();
     return () => {
       abgebrochen = true;
+      setSeitenElemente(null);
     };
-  }, [dokument, breite, seite, onFehler]);
+  }, [dokument, breite, mitText, onFehler]);
+
+  // Marking and scrolling: own effect, so a changed hit in the same PDF does not render it again.
+  useEffect(() => {
+    if (!seitenElemente) return;
+    const suchbegriffe = begriffeSchluessel ? begriffeSchluessel.split('\u0000') : [];
+    const aufraeumer: (() => void)[] = [];
+    const trefferJeSeite: Range[][] = [];
+    for (const rahmen of seitenElemente) {
+      const markiert = textHervorheben(rahmen, suchbegriffe, { trenner: 'knoten' });
+      aufraeumer.push(markiert.aufraeumen);
+      trefferJeSeite.push(markiert.ranges);
+    }
+    const zielIndex = Math.min(seite ?? 1, seitenElemente.length) - 1;
+    const ersterTreffer = trefferJeSeite[zielIndex]?.[0];
+    if (ersterTreffer) zuRangeScrollen(ersterTreffer);
+    else if (seite && seite > 1) seitenElemente[zielIndex]?.scrollIntoView({ block: 'start' });
+    return () => {
+      for (const f of aufraeumer) f();
+    };
+  }, [seitenElemente, seite, begriffeSchluessel]);
 
   return (
     <Box>

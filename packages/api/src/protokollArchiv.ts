@@ -6,7 +6,7 @@ import {
   S3Client,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import { asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, lte, or } from 'drizzle-orm';
 import type { ProtokollArchivAendern } from '@c4/shared';
 import type { Db } from './db/client';
 import {
@@ -16,6 +16,7 @@ import {
   type ProtokollArchivSeiteRow,
 } from './db/schema';
 import { istEindeutigVerletzt } from './kalender';
+import type { Ueberschrift } from './pdfGliederung';
 
 // Archived minutes: old PDFs with the extracted text per page (see docs/plans/protokoll-suche.md).
 // The rows are written by the import script; the app only reads, corrects and deletes them.
@@ -40,6 +41,13 @@ export interface ProtokollArchivStore {
   seitenAlle(): Promise<ProtokollArchivSeite[]>;
   /** The text of the given pages (primary key lookup, for the excerpts of the search). */
   seitenHolen(paare: { archivId: string; seite: number }[]): Promise<ProtokollArchivSeite[]>;
+  /**
+   * Headings of the pages `1..bisSeite` of each entry (one query, without the page texts); pages
+   * without derived headings are left out.
+   */
+  ueberschriftenHolen(
+    paare: { archivId: string; bisSeite: number }[],
+  ): Promise<{ archivId: string; seite: number; ueberschriften: Ueberschrift[] }[]>;
   /** Corrects date, kind and title; undefined when the entry does not exist. */
   aendern(
     id: string,
@@ -50,9 +58,13 @@ export interface ProtokollArchivStore {
   loeschen(id: string): Promise<ProtokollArchivEintrag | undefined>;
   /**
    * Import only: stores the entry with the text of its pages (`seitenTexte[0]` is page 1; `seiten`
-   * follows from it). Throws `ProtokollArchivExistiert` for a known SHA-256.
+   * follows from it; `ueberschriften[i]` = headings of page i + 1). Throws `ProtokollArchivExistiert` for a known SHA-256.
    */
-  anlegen(eintrag: ProtokollArchivNeu, seitenTexte: string[]): Promise<ProtokollArchivEintrag>;
+  anlegen(
+    eintrag: ProtokollArchivNeu,
+    seitenTexte: string[],
+    ueberschriften?: Ueberschrift[][],
+  ): Promise<ProtokollArchivEintrag>;
 }
 
 /** Rows per statement: keeps one insert or delete well below the DSQL limits. */
@@ -89,6 +101,38 @@ export function createProtokollArchivStore(db: Db): ProtokollArchivStore {
       }
       return ergebnis;
     },
+    async ueberschriftenHolen(paare) {
+      if (paare.length === 0) return [];
+      const rows = await db
+        .select({
+          archivId: protokollArchivSeiten.archivId,
+          seite: protokollArchivSeiten.seite,
+          ueberschriften: protokollArchivSeiten.ueberschriften,
+        })
+        .from(protokollArchivSeiten)
+        .where(
+          or(
+            ...paare.map((p) =>
+              and(
+                eq(protokollArchivSeiten.archivId, p.archivId),
+                lte(protokollArchivSeiten.seite, p.bisSeite),
+              ),
+            ),
+          ),
+        )
+        .orderBy(asc(protokollArchivSeiten.archivId), asc(protokollArchivSeiten.seite));
+      return rows.flatMap((r) =>
+        r.ueberschriften
+          ? [
+              {
+                archivId: r.archivId,
+                seite: r.seite,
+                ueberschriften: JSON.parse(r.ueberschriften) as Ueberschrift[],
+              },
+            ]
+          : [],
+      );
+    },
     async aendern(id, daten, sub) {
       const [row] = await db
         .update(protokollArchiv)
@@ -103,7 +147,7 @@ export function createProtokollArchivStore(db: Db): ProtokollArchivStore {
       await db.delete(protokollArchivSeiten).where(eq(protokollArchivSeiten.archivId, id));
       return row;
     },
-    async anlegen(eintrag, seitenTexte) {
+    async anlegen(eintrag, seitenTexte, ueberschriften) {
       const [vorhanden] = await db
         .select({ id: protokollArchiv.id })
         .from(protokollArchiv)
@@ -117,6 +161,9 @@ export function createProtokollArchivStore(db: Db): ProtokollArchivStore {
             archivId: id,
             seite: i + k + 1,
             text,
+            ueberschriften: ueberschriften?.[i + k]?.length
+              ? JSON.stringify(ueberschriften[i + k])
+              : null,
           })),
         );
       }

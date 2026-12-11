@@ -273,14 +273,21 @@ export interface Fundstelle {
   markierungen: [number, number][];
 }
 
+/** Words and "quoted phrases" of a query. */
+export function anfrageZerlegen(q: string): { woerter: string[]; phrasen: string[] } {
+  const phrasen: string[] = [];
+  const rest = q.replace(/"([^"]*)"/g, (_, p: string) => {
+    if (p.trim() !== '') phrasen.push(p.trim());
+    return ' ';
+  });
+  return { woerter: rest.split(/\s+/).filter((w) => w !== ''), phrasen };
+}
+
 /**
- * An excerpt of about `laenge` characters around the first hit of one of the search terms, with the
- * ranges of all hits in it. A hit is an occurrence of the (normalized) term at the start of a word, so
- * it fits a prefix search; a term with spaces is a phrase. Positions are computed on the normalized
- * text and mapped back to the original (NFD changes the length). Without a hit the excerpt is the
- * start of the text.
+ * The `[start, ende)` ranges in `text` of all hits of the search terms (word-start occurrences of the
+ * normalized term, see `fundstelle`), sorted and merged; positions refer to the original text.
  */
-export function fundstelle(text: string, begriffe: readonly string[], laenge = 160): Fundstelle {
+export function trefferBereiche(text: string, begriffe: readonly string[]): [number, number][] {
   const n = normalisierenMitZuordnung(text);
   const treffer: [number, number][] = [];
   for (const begriff of begriffe) {
@@ -298,6 +305,18 @@ export function fundstelle(text: string, begriffe: readonly string[], laenge = 1
     if (letzter && t[0] <= letzter[1]) letzter[1] = Math.max(letzter[1], t[1]);
     else gemerged.push([t[0], t[1]]);
   }
+  return gemerged;
+}
+
+/**
+ * An excerpt of about `laenge` characters around the first hit of one of the search terms, with the
+ * ranges of all hits in it. A hit is an occurrence of the (normalized) term at the start of a word, so
+ * it fits a prefix search; a term with spaces is a phrase. Positions are computed on the normalized
+ * text and mapped back to the original (NFD changes the length). Without a hit the excerpt is the
+ * start of the text.
+ */
+export function fundstelle(text: string, begriffe: readonly string[], laenge = 160): Fundstelle {
+  const gemerged = trefferBereiche(text, begriffe);
 
   const erster = gemerged[0];
   let start = 0;

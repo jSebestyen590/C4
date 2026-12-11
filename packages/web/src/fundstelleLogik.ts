@@ -21,3 +21,9 @@ export function ausschnittTeile(
   if (pos < text.length) teile.push({ text: text.slice(pos), markiert: false });
   return teile;
 }
+
+/** Location line of a hit: `ort`, followed by the path in the outline (`ort · A → B`) if there is one. */
+export function ortZeile(fundstelle: { ort: string; pfad?: readonly string[] }): string {
+  const pfad = (fundstelle.pfad ?? []).filter((p) => p.trim() !== '');
+  return pfad.length > 0 ? `${fundstelle.ort} · ${pfad.join(' → ')}` : fundstelle.ort;
+}

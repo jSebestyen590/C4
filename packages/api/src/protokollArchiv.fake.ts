@@ -6,6 +6,7 @@ import {
   type ProtokollArchivSeite,
   type ProtokollArchivStore,
 } from './protokollArchiv';
+import type { Ueberschrift } from './pdfGliederung';
 
 /** Map-backed archive store for tests. */
 export function createFakeProtokollArchivStore(): ProtokollArchivStore {
@@ -33,6 +34,22 @@ export function createFakeProtokollArchivStore(): ProtokollArchivStore {
         return s ? [{ ...s }] : [];
       });
     },
+    async ueberschriftenHolen(paare) {
+      return [...seiten.values()]
+        .filter((s) => paare.some((p) => p.archivId === s.archivId && s.seite <= p.bisSeite))
+        .sort((a, b) => a.archivId.localeCompare(b.archivId) || a.seite - b.seite)
+        .flatMap((s) =>
+          s.ueberschriften
+            ? [
+                {
+                  archivId: s.archivId,
+                  seite: s.seite,
+                  ueberschriften: JSON.parse(s.ueberschriften) as Ueberschrift[],
+                },
+              ]
+            : [],
+        );
+    },
     async aendern(id, daten, sub) {
       const e = eintraege.get(id);
       if (!e) return undefined;
@@ -48,7 +65,7 @@ export function createFakeProtokollArchivStore(): ProtokollArchivStore {
         if (s.archivId === id) seiten.delete(schluessel(id, s.seite));
       return e;
     },
-    async anlegen(eintrag, seitenTexte) {
+    async anlegen(eintrag, seitenTexte, ueberschriften) {
       if ([...eintraege.values()].some((e) => e.sha256 === eintrag.sha256))
         throw new ProtokollArchivExistiert();
       const id = eintrag.id ?? randomUUID();
@@ -63,7 +80,12 @@ export function createFakeProtokollArchivStore(): ProtokollArchivStore {
       };
       eintraege.set(id, row);
       seitenTexte.forEach((text, i) =>
-        seiten.set(schluessel(id, i + 1), { archivId: id, seite: i + 1, text }),
+        seiten.set(schluessel(id, i + 1), {
+          archivId: id,
+          seite: i + 1,
+          text,
+          ueberschriften: ueberschriften?.[i]?.length ? JSON.stringify(ueberschriften[i]) : null,
+        }),
       );
       return { ...row };
     },

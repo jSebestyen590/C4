@@ -6,6 +6,7 @@ import {
   Grid,
   Group,
   Loader,
+  Paper,
   SegmentedControl,
   Stack,
   Text,
@@ -14,12 +15,11 @@ import {
 } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { IconAdjustmentsHorizontal, IconSearch } from '@tabler/icons-react';
-import { useEffect, useState, type FormEvent } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
-import { PROTOKOLL_ARTEN, type ProtokollSucheTrefferDto } from '@c4/shared';
+import { useEffect, useState, type FormEvent, type MouseEvent } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { anfrageZerlegen, PROTOKOLL_ARTEN, type ProtokollSucheTrefferDto } from '@c4/shared';
 import { Fundstelle } from '../Fundstelle';
 import { PROTOKOLL_ART_LABELS } from '../i18n';
-import { KlickKarte } from '../KartenOderTabelle';
 import { ListenSelect } from '../ListenSelect';
 import { tagAnzeigen } from '../kalenderZeit';
 import {
@@ -28,6 +28,7 @@ import {
   useProtokollSuche,
   type ProtokollSucheParameter,
 } from '../protokollDaten';
+import { TrefferVorschau } from '../protokoll/TrefferVorschau';
 import { ZurueckLink } from '../ZurueckLink';
 
 const ENTPRELLEN_MS = 400;
@@ -37,13 +38,29 @@ const jahre = (() => {
   return Array.from({ length: bis - 1989 }, (_, i) => String(bis - i));
 })();
 
-function TrefferKarte({ t }: Readonly<{ t: ProtokollSucheTrefferDto }>) {
+function TrefferKarte({
+  t,
+  onOeffnen,
+}: Readonly<{ t: ProtokollSucheTrefferDto; onOeffnen: (fundstelle: number) => void }>) {
   const archiv = t.quelle === 'archiv';
   const ziel = archiv
     ? protokollArchivLink(t.id, t.fundstellen.find((f) => f.seite)?.seite)
     : protokollLink(t.id);
   return (
-    <KlickKarte to={ziel}>
+    <Paper
+      component={Link}
+      to={ziel}
+      withBorder
+      p="md"
+      style={{ color: 'inherit', textDecoration: 'none' }}
+      onClick={(e: MouseEvent<HTMLAnchorElement>) => {
+        // Plain click: preview in the drawer; middle / Cmd / Ctrl / Shift click keeps the link.
+        if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        const stelle = (e.target as Element).closest('[data-fundstelle]');
+        onOeffnen(stelle ? Number(stelle.getAttribute('data-fundstelle')) : 0);
+      }}
+    >
       <Stack gap="xs">
         <Group justify="space-between" wrap="nowrap" align="flex-start" gap="xs">
           <Text fw={700} style={{ overflowWrap: 'anywhere' }}>
@@ -65,16 +82,20 @@ function TrefferKarte({ t }: Readonly<{ t: ProtokollSucheTrefferDto }>) {
           {tagAnzeigen(`${t.datum}T12:00:00Z`)} · {PROTOKOLL_ART_LABELS[t.art]}
         </Text>
         {t.fundstellen.map((f, i) => (
-          <Fundstelle key={i} fundstelle={f} />
+          <div key={i} data-fundstelle={i}>
+            <Fundstelle fundstelle={f} />
+          </div>
         ))}
       </Stack>
-    </KlickKarte>
+    </Paper>
   );
 }
 
 /** Full-text search over the app protocols and the archived PDFs; the state lives in the URL. */
 export function ProtokollSuchePage() {
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
+  const location = useLocation();
   const anfrage: ProtokollSucheParameter = {
     q: params.get('q') ?? '',
     von: params.get('von') ?? '',
@@ -88,6 +109,9 @@ export function ProtokollSuchePage() {
 
   const setzen = (aenderung: Partial<ProtokollSucheParameter>) => {
     const neu = new URLSearchParams(params);
+    // A new query or filter closes the preview.
+    neu.delete('offen');
+    neu.delete('f');
     for (const [k, v] of Object.entries(aenderung)) {
       if (v) neu.set(k, v);
       else neu.delete(k);
@@ -113,6 +137,43 @@ export function ProtokollSuchePage() {
   const aktiveFilter = [anfrage.von, anfrage.bis, anfrage.art, anfrage.quelle !== 'alle'].filter(
     Boolean,
   ).length;
+  // Preview drawer: `offen=<quelle>:<id>` (+ `f=<index of the hit>`). Opening pushes a history entry
+  // (back / swipe closes it without searching again), previous / next replace it.
+  const offen = params.get('offen');
+  const trefferListe = suche.data ?? [];
+  const vorschauIndex = offen ? trefferListe.findIndex((t) => `${t.quelle}:${t.id}` === offen) : -1;
+  const vorschauTreffer = vorschauIndex >= 0 ? trefferListe[vorschauIndex] : undefined;
+  const fundstelleNr = Math.max(0, Number(params.get('f')) || 0);
+  const vorschauZustand = { vorschau: true };
+  const vorschauOeffnen = (t: ProtokollSucheTrefferDto, f: number) => {
+    const neu = new URLSearchParams(params);
+    neu.set('offen', `${t.quelle}:${t.id}`);
+    if (f > 0) neu.set('f', String(f));
+    else neu.delete('f');
+    setParams(neu, { state: vorschauZustand });
+  };
+  const vorschauWechseln = (richtung: -1 | 1) => {
+    const t = trefferListe[vorschauIndex + richtung];
+    if (!t) return;
+    const neu = new URLSearchParams(params);
+    neu.set('offen', `${t.quelle}:${t.id}`);
+    neu.delete('f');
+    setParams(neu, { replace: true, state: location.state });
+  };
+  const vorschauSchliessen = () => {
+    if ((location.state as { vorschau?: boolean } | null)?.vorschau) {
+      navigate(-1);
+      return;
+    }
+    const neu = new URLSearchParams(params);
+    neu.delete('offen');
+    neu.delete('f');
+    setParams(neu, { replace: true });
+  };
+  const suchbegriffe = (() => {
+    const { woerter, phrasen } = anfrageZerlegen(anfrage.q);
+    return [...woerter, ...phrasen];
+  })();
   const zuKurz = eingabe.trim().length > 0 && eingabe.trim().length < 2;
 
   const filter = (
@@ -218,9 +279,25 @@ export function ProtokollSuchePage() {
       {suche.data && !suche.isFetching && (
         <Stack gap="sm">
           {suche.data.map((t) => (
-            <TrefferKarte key={`${t.quelle}-${t.id}`} t={t} />
+            <TrefferKarte
+              key={`${t.quelle}-${t.id}`}
+              t={t}
+              onOeffnen={(f) => vorschauOeffnen(t, f)}
+            />
           ))}
         </Stack>
+      )}
+      {vorschauTreffer && (
+        <TrefferVorschau
+          treffer={vorschauTreffer}
+          fundstelle={Math.min(fundstelleNr, Math.max(0, vorschauTreffer.fundstellen.length - 1))}
+          nr={vorschauIndex + 1}
+          gesamt={trefferListe.length}
+          begriffe={suchbegriffe}
+          onVorher={() => vorschauWechseln(-1)}
+          onNachher={() => vorschauWechseln(1)}
+          onClose={vorschauSchliessen}
+        />
       )}
       {!anfrage.q && !zuKurz && (
         <Text c="dimmed" size="sm">

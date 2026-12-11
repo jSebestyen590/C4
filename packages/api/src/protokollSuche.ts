@@ -6,9 +6,11 @@ import {
 } from '@aws-sdk/client-s3';
 import MiniSearch, { type Options, type SearchResult } from 'minisearch';
 import {
+  anfrageZerlegen,
   PROTOKOLL_ABSCHNITT_ORT,
   datumBerlin,
   fundstelle,
+  trefferBereiche,
   kategorieNamenBauen,
   protokollKlartext,
   protokollKopfKlartext,
@@ -27,6 +29,7 @@ import {
   type ProtokollSucheTrefferDto,
 } from '@c4/shared';
 import type { EventKurz } from './kalender';
+import { gliederungsPfad, type Ueberschrift } from './pdfGliederung';
 import type {
   ProtokollArchivEintrag,
   ProtokollArchivSeite,
@@ -259,7 +262,7 @@ export interface IndexBauenEingabe {
   >[];
   archiv: Pick<ProtokollArchivEintrag, 'id' | 'datum' | 'art'>[];
   /** Pages of all archive entries; pages without a known entry (left over by a delete) are skipped. */
-  seiten: ProtokollArchivSeite[];
+  seiten: Pick<ProtokollArchivSeite, 'archivId' | 'seite' | 'text'>[];
   namen: ProtokollNamen;
   events: Pick<EventKurz, 'id' | 'beginn' | 'protokollArt'>[];
 }
@@ -309,15 +312,7 @@ export function indexBauen(eingabe: IndexBauenEingabe): MiniSearch<SuchDokument>
 // Search
 // ---------------------------------------------------------------------------------------------
 
-/** Words and "quoted phrases" of a query. */
-export function anfrageZerlegen(q: string): { woerter: string[]; phrasen: string[] } {
-  const phrasen: string[] = [];
-  const rest = q.replace(/"([^"]*)"/g, (_, p: string) => {
-    if (p.trim() !== '') phrasen.push(p.trim());
-    return ' ';
-  });
-  return { woerter: rest.split(/\s+/).filter((w) => w !== ''), phrasen };
-}
+export { anfrageZerlegen };
 
 export interface ProtokollSuche {
   suchen(anfrage: ProtokollSucheAnfrage): Promise<ProtokollSucheTrefferDto[]>;
@@ -334,7 +329,7 @@ export interface ProtokollSuche {
 
 export interface ProtokollSucheOptionen {
   protokolle: Pick<ProtokollStore, 'alle' | 'holen'>;
-  archiv: Pick<ProtokollArchivStore, 'alle' | 'seitenAlle' | 'seitenHolen'>;
+  archiv: Pick<ProtokollArchivStore, 'alle' | 'seitenAlle' | 'seitenHolen' | 'ueberschriftenHolen'>;
   kalender: {
     eventsKurz(ids: string[]): Promise<EventKurz[]>;
     /** For the names in the hit paths (Event headings); without them the paths use the type names. */
@@ -580,6 +575,20 @@ export function createProtokollSuche(opt: ProtokollSucheOptionen): ProtokollSuch
           s.text,
         ]),
       );
+      // Headings of the archive hits (all pages up to the hit page of each document), one query.
+      const bisSeite = new Map<string, number>();
+      for (const p of seitenPaare)
+        bisSeite.set(p.archivId, Math.max(bisSeite.get(p.archivId) ?? 0, p.seite));
+      const ueberschriften = new Map<string, (Ueberschrift[] | undefined)[]>();
+      for (const r of bisSeite.size > 0
+        ? await opt.archiv.ueberschriftenHolen(
+            [...bisSeite].map(([archivId, seite]) => ({ archivId, bisSeite: seite })),
+          )
+        : []) {
+        const liste = ueberschriften.get(r.archivId) ?? [];
+        liste[r.seite - 1] = r.ueberschriften;
+        ueberschriften.set(r.archivId, liste);
+      }
       for (const g of chunk) {
         const fundstellen: ProtokollFundstelleDto[] = [];
         if (g.quelle === 'app') {
@@ -609,7 +618,17 @@ export function createProtokollSuche(opt: ProtokollSucheOptionen): ProtokollSuch
           for (const t of g.treffer.slice(0, hitsMax)) {
             const text = seitenTexte.get(`${g.id}#${t.seite}`);
             if (text === undefined || !trifftPhrasen(text)) continue;
-            fundstellen.push({ ort: t.ort, seite: t.seite!, ...fundstelle(text, begriffe) });
+            const pfad = gliederungsPfad(
+              ueberschriften.get(g.id) ?? [],
+              t.seite!,
+              trefferBereiche(text, begriffe)[0]?.[0] ?? 0,
+            );
+            fundstellen.push({
+              ort: t.ort,
+              seite: t.seite!,
+              ...fundstelle(text, begriffe),
+              ...(pfad.length > 0 ? { pfad } : {}),
+            });
           }
         }
         if (fundstellen.length === 0) continue;
