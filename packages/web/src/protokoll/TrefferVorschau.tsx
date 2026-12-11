@@ -11,11 +11,12 @@ import {
   Text,
 } from '@mantine/core';
 import { IconChevronLeft, IconChevronRight, IconExternalLink } from '@tabler/icons-react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { ProtokollDto, ProtokollSucheTrefferDto } from '@c4/shared';
 import { PROTOKOLL_ART_LABELS } from '../i18n';
 import { tagAnzeigen } from '../kalenderZeit';
+import { ortZeile } from '../fundstelleLogik';
 import { PdfSeiten } from '../PdfSeiten';
 import {
   protokollArchivLink,
@@ -139,11 +140,27 @@ export function TrefferVorschau({
     ? protokollArchivLink(treffer.id, treffer.fundstellen[fundstelle]?.seite)
     : protokollLink(treffer.id);
   const knopf = { size: 42, variant: 'default' as const };
+  const stelle = treffer.fundstellen[fundstelle];
+  const [inhalt, setInhalt] = useState<HTMLDivElement | null>(null);
+  const [kopf, setKopf] = useState<HTMLElement | null>(null);
+
+  // The header covers the top of the scroll container: jumps (scrollIntoView) keep its height free.
+  useEffect(() => {
+    if (!inhalt || !kopf) return;
+    const messen = (ziel: HTMLElement, hoehe: number) => {
+      ziel.style.setProperty('scroll-padding-top', `calc(${hoehe}px + var(--mantine-spacing-md))`);
+    };
+    messen(inhalt, kopf.offsetHeight);
+    const beobachter = new ResizeObserver(() => messen(inhalt, kopf.offsetHeight));
+    beobachter.observe(kopf);
+    return () => beobachter.disconnect();
+  }, [inhalt, kopf]);
+
   return (
     <Drawer.Root opened onClose={onClose} position="right" size="min(52rem, 100%)" zIndex={300}>
       <Drawer.Overlay />
-      <Drawer.Content>
-        <Drawer.Header style={{ display: 'block' }}>
+      <Drawer.Content ref={setInhalt}>
+        <Drawer.Header ref={setKopf} style={{ display: 'block' }}>
           <Stack gap="xs">
             <Group wrap="nowrap" align="flex-start" justify="space-between" gap="xs">
               <Text fw={700} lineClamp={2} style={{ overflowWrap: 'anywhere' }}>
@@ -193,6 +210,12 @@ export function TrefferVorschau({
                 Protokoll öffnen
               </Button>
             </Group>
+            {stelle && (
+              <Text size="xs" c="dimmed" style={{ overflowWrap: 'anywhere' }}>
+                {ortZeile(stelle)}
+                {archiv && stelle.seite ? ` · Seite ${stelle.seite}` : ''}
+              </Text>
+            )}
           </Stack>
         </Drawer.Header>
         <Drawer.Body p="sm" pb="calc(var(--mantine-spacing-sm) + env(safe-area-inset-bottom))">

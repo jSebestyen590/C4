@@ -34,3 +34,8 @@
 .pdfTextLayer .markedContent {
   display: contents;
 }
+
+/* The text layer lies over the canvas: translucent so the canvas text stays readable. */
+.pdfTextLayer ::highlight(protokoll-treffer) {
+  background-color: rgba(255, 224, 51, 0.38);
+}

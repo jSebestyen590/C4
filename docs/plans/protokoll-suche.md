@@ -329,6 +329,26 @@ Browser-Checks am Handy (Suche, Archiv ändern, Archiv löschen) ohne Befund.
   `pnpm --filter @c4/api suchindex-messen` erneut laufen lassen und die Ladezeit (`suchindex geladen`) prüfen; erst bei Ladezeiten
   deutlich über 1 s gzip erwägen (Änderung nur in `packen`/`entpacken` in `protokollSuche.ts`).
 
+### Feedback-Runde 1
+
+- Treffer öffnen in einer Vorschau (`protokoll/TrefferVorschau.tsx`, Drawer rechts, am Telefon Vollbild) statt auf der
+  Protokollseite. URL-Parameter `offen=<quelle>:<id>` und `f=<Fundstellen-Index>`. Geöffnet wird per Push, Zurück schließt die
+  Vorschau, ◀ ▶ wechseln per replace zwischen den Treffern. Der Zähler zählt Treffer, nicht Fundstellen.
+- Die Vorschau springt zur Fundstelle (App: `[data-id=<knotenId>]`, PDF: Seite bzw. erster Treffer) und markiert die
+  Suchbegriffe über die CSS Custom Highlight API (`textHervorheben.ts`, auch über Textknoten hinweg). `PdfSeiten` bekommt die Prop
+  `begriffe` und rendert dafür die pdf.js-Textebene. Der Sprung berücksichtigt die Kopfhöhe (`scroll-padding-top`).
+- `useDokumentEingabe` fasst den Aufbau der Dokument-Eingabe zusammen; `ProtokollPage` und die Vorschau nutzen ihn gemeinsam.
+- Fundstellen von App-Treffern tragen `knotenId` und `pfad` (Gliederungstitel, Event- und Kategorienamen serverseitig). Die
+  Titel-Logik liegt jetzt in `shared/src/protokollTitel.ts`.
+- PDF-Gliederung: Der Import leitet die Überschriften je Seite ab (`api/src/pdfGliederung.ts`, `pdfLesen.ts`): Lesezeichen, sonst
+  Schrift/Größe, Wörterliste (Ebene 1) und nummerierte Punkte (Ebene 2), mit Rauschfiltern. Gespeichert wird in der Spalte
+  `protokoll_archiv_seiten.ueberschriften` (Migration `0336`, text/JSON, weil DSQL kein jsonb kennt). Die Suche bildet daraus den
+  Pfad. Ergebnis über die 212 PDFs des Nutzers: mit Gliederung 81 % (2008–13, nur nummerierte Punkte), 90 % (2014–17), 97–100 %
+  (ab 2018). Ebene 2 enthält etwas Restrauschen. Bereits importierte Einträge haben keine Überschriften; sie müssen mit
+  frischem `lesen` neu importiert werden.
+- Zu 45 Word-Vorlagen gibt es kein gleichnamiges PDF, vor allem 2006–2009 (dort ist nur ein PDF vorhanden). Der Import liest nur
+  PDFs.
+
 ### Offene Punkte
 
 - Echter Bestandsimport (dev, dann prod) durch den Nutzer; danach Messung wiederholen und `Max Memory Used` prüfen.
@@ -354,13 +374,26 @@ Vorbedingung: Archiv-Protokolle „E2E Sitzung 12.03.2008" (2 Seiten; Seite 1 �
 8. Feld "Suchbegriff" = "vorstand"; Klick Button "Filter" (klappt auf)
 9. Auswahl "Bis (Jahr)" = "2007" (Option per Rolle `option`). Erwartet: URL enthält `bis=2007`, Text „Keine Treffer für „vorstand".", Filter-Button zeigt Zähler „1"
 10. Auswahl "Bis (Jahr)" zurücksetzen. Dann Segment "Quelle" = "App". Erwartet: URL enthält `quelle=app`, kein Treffer mit Badge „Archiv", App-Protokoll „Sitzung" sichtbar
-11. Segment "Quelle" = "Alle"; Feld "Suchbegriff" = "\"zweite seite\""; Klick auf Treffer „E2E Sitzung 12.03.2008" (Seite 2)
-12. Erwartet: URL `/protokolle/archiv/<id>?seite=2`, Überschrift „E2E Sitzung 12.03.2008", Badge „Archiv", PDF-Canvas gerendert und Seite 2 im Sichtfeld
-13. Browser-Zurück
-14. Erwartet: URL `/protokolle/suche?q=…`, Feld "Suchbegriff" enthält den Begriff, Treffer wieder sichtbar
-15. Feld "Suchbegriff" = "vorstand"; Klick auf App-Treffer „Sitzung" (24.11.2026)
-16. Erwartet: URL `/protokolle/<id>`, Status „Abgeschlossen"
+11. Segment "Quelle" = "Alle"
     Erwartet insgesamt: kein horizontales Scrollen, Eingabe-Schrift ≥ 16px, Touch-Ziele ≥ 42px, keine Konsolenfehler.
+    Das Öffnen der Treffer (Overlay) deckt der Ablauf „Protokoll-Suche mit Treffer-Vorschau“ ab.
+
+### Protokoll-Suche mit Treffer-Vorschau
+
+Route: /protokolle/suche · Breite: Telefon · Spec: ja (ändert keine Daten, aber URL-/Overlay-Verhalten mit Browser-Zurück ist fehleranfällig; läuft gegen feste E2E-Testdaten)
+Vorbedingung: Archiv-Eintrag „E2E Sitzung 12.03.2008“ (PDF mit Seite 1 „Erste Seite Sitzung Vorstand“, Seite 2 „Zweite Seite“) und mindestens ein App-Protokoll mit „Vorstand“ im Text. Login als Testuser2.
+
+1. Öffne /protokolle/suche, Feld „Suchbegriff“ = „vorstand“ (Debounce abwarten)
+2. Klick auf die Trefferkarte „E2E Sitzung 12.03.2008“ (Titel)
+3. Prüfe: URL enthält `offen=archiv:`; Dialog mit Titel „E2E Sitzung 12.03.2008“, Button „Vorschau schließen“, Link „Protokoll öffnen“, Zähler „n / m“; Fundstellen-Zeile „Seite 1“ im Kopf
+4. Klick Button „Nächster Treffer“, prüfe Zähler +1 und URL enthält `offen=app:`; Fundstellen-Zeile „Ort · Pfad“; Markierung (`CSS.highlights.get('protokoll-treffer').size` > 0) im Sichtfeld und nicht vom Kopf verdeckt; Klick „Vorheriger Treffer“, prüfe Zähler wieder wie vorher
+5. Klick Button „Vorschau schließen“; prüfe Dialog zu, URL ohne `offen`, Trefferliste noch sichtbar
+6. Klick auf die einzelne Fundstelle „Erste Seite Sitzung Vorstand“ (Seite 1); prüfe URL enthält `f=`, Markierung > 0
+7. Browser-Zurück; prüfe Dialog zu und keine neue Anfrage an `/api/protokolle/suche`
+8. Feld „Suchbegriff“ = `"zweite seite"`, Klick Trefferkarte „E2E Sitzung 12.03.2008“; prüfe 2 Canvas-Seiten im Dialog, Markierung auf Seite 2 im Sichtfeld, Canvas-Text unter der Markierung lesbar, „1 / 1“
+9. Öffne direkt `/protokolle/suche?q=vorstand&offen=archiv:<id>&f=0`; prüfe Dialog offen; Klick „Vorschau schließen“; Liste bleibt, URL `?q=vorstand`
+10. Erneut öffnen, Klick Link „Protokoll öffnen“; prüfe URL `/protokolle/archiv/<id>?seite=…` bzw. bei App-Treffer `/protokolle/<id>`
+    Erwartet insgesamt: kein horizontales Scrollen, Kopf-Buttons ≥ 42px, keine Konsolenfehler.
 
 ### Archiv-Metadaten ändern
 
