@@ -1,6 +1,6 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import { textHervorheben } from '../textHervorheben';
-import { startStelle } from './sucheLogik';
+import { startStelleInBaustein } from './sucheLogik';
 
 /**
  * Reports the marked positions of a document: all ranges, the index of the current one and a function
@@ -58,7 +58,7 @@ export function useStellenMarkierung(
       aufraeumen = markiert.aufraeumen;
       const anker = knotenId ? el.querySelector(`[data-id="${CSS.escape(knotenId)}"]`) : null;
       // The first hit inside the chosen Baustein is the current one (else the first of the document).
-      const start = startStelle(markiert.ranges, (r) => !!anker?.contains(r.startContainer));
+      const start = startStelleInBaustein(markiert.ranges, knotenId, el);
       melden.current(markiert.ranges, start, ort.current?.(), neu);
       if (!neu && markiert.ranges.length === 0) {
         (anker ?? el).scrollIntoView({ block: 'start' });

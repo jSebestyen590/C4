@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import type { ProtokollDokument, ProtokollListeAntwort } from '@c4/shared';
 import {
   ancestorIds,
+  eigenerBausteinId,
+  startStelleInBaustein,
   jahrBereichAnpassen,
   protokollJahre,
   startStelle,
@@ -110,11 +112,41 @@ describe('stellenOrte / stellenOrtZeile', () => {
     expect(stellenOrtZeile(orte, ['x'])).toBeUndefined();
   });
 
-  it('collects data-ids innermost first', () => {
-    document.body.innerHTML =
-      '<section data-id="abschnitt:x"><div data-id="A"><p>Text<b id="t">fett</b></p></div></section>';
-    const text = document.getElementById('t')!.firstChild;
-    expect(ancestorIds(text)).toEqual(['A', 'abschnitt:x']);
+  const html =
+    '<section data-id="abschnitt:gegenwaertiges"><span data-id="A"></span>' +
+    '<div data-baustein-id="A" style="display:contents"><p id="a">Haushalt</p>' +
+    '<span data-id="B"></span><div data-baustein-id="B"><p id="b">Bier</p></div></div></section>';
+
+  it('resolves nested Bausteine innermost first (anchor spans are no ancestors)', () => {
+    document.body.innerHTML = html;
+    expect(ancestorIds(document.getElementById('b')!.firstChild)).toEqual([
+      'B',
+      'A',
+      'abschnitt:gegenwaertiges',
+    ]);
+    expect(ancestorIds(document.getElementById('a')!.firstChild)).toEqual([
+      'A',
+      'abschnitt:gegenwaertiges',
+    ]);
+    const orte = stellenOrte(inhalt, titel);
+    expect(stellenOrtZeile(orte, ancestorIds(document.getElementById('b')!.firstChild))).toBe(
+      'Gegenwärtiges · Haushalt → Bier',
+    );
+    expect(eigenerBausteinId(document.getElementById('b')!.firstChild)).toBe('B');
+  });
+
+  it('starts at the first hit inside the chosen Baustein', () => {
+    document.body.innerHTML = html;
+    const mk = (id: string) => {
+      const r = document.createRange();
+      r.selectNodeContents(document.getElementById(id)!);
+      return r;
+    };
+    const ranges = [mk('a'), mk('b')];
+    expect(startStelleInBaustein(ranges, 'B', document.body)).toBe(1);
+    expect(startStelleInBaustein(ranges, 'A', document.body)).toBe(0);
+    expect(startStelleInBaustein(ranges, undefined, document.body)).toBe(0);
+    expect(startStelleInBaustein(ranges, 'X', document.body)).toBe(0);
   });
 });
 

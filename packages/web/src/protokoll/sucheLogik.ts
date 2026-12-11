@@ -107,7 +107,12 @@ export function stellenOrtZeile(
   return undefined;
 }
 
-/** The `data-id`s of the element around a range and its ancestors, innermost first. */
+/**
+ * The ids of the element around a node and its ancestors, innermost first: `data-baustein-id` (the
+ * wrapper around the content of a Baustein, so nested Bausteine resolve innermost first) and the
+ * `data-id` of the sections (`abschnitt:<art>`). The anchor spans in front of the Bausteine are
+ * siblings, not ancestors, and not used here.
+ */
 export function ancestorIds(start: Node | null): string[] {
   const ids: string[] = [];
   for (
@@ -115,10 +120,35 @@ export function ancestorIds(start: Node | null): string[] {
     el;
     el = el.parentElement
   ) {
+    const baustein = el.getAttribute('data-baustein-id');
+    if (baustein) ids.push(baustein);
     const id = el.getAttribute('data-id');
-    if (id) ids.push(id);
+    if (id?.startsWith('abschnitt:')) ids.push(id);
   }
   return ids;
+}
+
+/** The innermost Baustein around a node (`data-baustein-id`), if any. */
+export function eigenerBausteinId(start: Node | null): string | undefined {
+  const el = start instanceof Element ? start : start?.parentElement;
+  return el?.closest('[data-baustein-id]')?.getAttribute('data-baustein-id') ?? undefined;
+}
+
+/**
+ * Index of the first hit that belongs to the Baustein `knotenId`: first one whose own (innermost)
+ * Baustein it is, else the first one anywhere inside its wrapper (e.g. only nested Bausteine match),
+ * else 0.
+ */
+export function startStelleInBaustein(
+  ranges: readonly Range[],
+  knotenId: string | undefined,
+  host: Element,
+): number {
+  if (!knotenId) return 0;
+  const eigene = ranges.findIndex((r) => eigenerBausteinId(r.startContainer) === knotenId);
+  if (eigene >= 0) return eigene;
+  const huelle = host.querySelector(`[data-baustein-id="${CSS.escape(knotenId)}"]`);
+  return startStelle(ranges, (r) => !!huelle?.contains(r.startContainer));
 }
 
 /**
