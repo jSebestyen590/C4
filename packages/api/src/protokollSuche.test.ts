@@ -166,6 +166,19 @@ describe('Teilwortsuche (*teil)', () => {
     expect(await t.suche.suchen(q('*ra'))).toEqual([]);
   });
 
+  it('sucht die Terme eines *teil exakt, ohne Tippfehler und Präfix', async () => {
+    const t = aufbau();
+    t.neu(protokoll('p1', 'e1', dokument(['Wir haben gerödelt und gerne gerodelt.'])));
+    t.neu(
+      protokoll('p2', 'e2', dokument(['Rodeln am Sonntag, Rod und Radio.'])),
+      '2024-06-02T17:00:00Z',
+    );
+    expect((await t.suche.suchen(q('*rad'))).map((x) => x.id)).toEqual(['p2']);
+    const [treffer] = await t.suche.suchen(q('*rad'));
+    const f = treffer!.fundstellen[0]!;
+    expect(f.markierungen.map(([a, b]) => f.ausschnitt.slice(a, b))).toEqual(['Rad']);
+  });
+
   it('kombiniert mit weiteren Begriffen per UND und gilt in Phrasen', async () => {
     const t = aufbau();
     t.neu(protokoll('p1', 'e1', dokument(['Wir backen einen Test Kuchen heute.'])));

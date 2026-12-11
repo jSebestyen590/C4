@@ -364,6 +364,16 @@ Browser-Checks am Handy (Suche, Archiv ändern, Archiv löschen) ohne Befund.
   auf `yyyy-mm-dd_<Sitzungsart>[_Zusatz]` umbenannt (Liste `~/Downloads/Protokolle-Umbenennung-2026-12-11.tsv`). Bei Terminen mit
   mehreren Fassungen (`_offiziell`/`_inoffiziell`) ist noch offen, welche importiert wird.
 
+### Feedback-Runde 3
+
+- Art-Filter komplett entfernt (UI, URL, API, Index-Feld; `SUCHINDEX_OPTIONEN_VERSION` = 2 → einmaliger Neuaufbau).
+- Pfeile für Stellen und Treffer laufen um; ausgegraut nur bei ≤ 1. Alle Fundstellen je Protokoll (keine Begrenzung auf 3;
+  Phrasen-Nachprüfung weiter höchstens 20 Abschnitte/Seiten).
+- Startstelle und Ort-Zeile kennen Todo-Punkte (`li[data-id]`), Abschnitte und den Kopf (`.pk-dok-kopf`).
+- Tippfehler-Treffer werden markiert (`trefferBereiche` mit denselben Fuzzy-Konstanten wie die Suche, in shared).
+- Mindestlänge 3 Zeichen (`SUCHE_MIN_ZEICHEN`). Neue Syntax `*teil` (auch in Phrasen): Abgleich gegen das Index-Vokabular
+  (`index.toJSON().index`, gecacht), höchstens 500 Terme, exakte ODER-Suche; markiert wird nur der Teil. Kein zweiter Index.
+
 ### Offene Punkte
 
 - Echter Bestandsimport (dev, dann prod) durch den Nutzer; danach Messung wiederholen und `Max Memory Used` prüfen.
@@ -389,9 +399,12 @@ Vorbedingung: Archiv-Protokolle „E2E Sitzung 12.03.2008" (2 Seiten; Seite 1 �
 8. Klick Info-Icon am Label „Suchbegriff“. Erwartet: Popover mit der Syntax (Anführungszeichen, Wortanfang, Tippfehler), nicht über den Rand; kein Infotext zu App/Archiv und kein Link „Zur Liste“ auf der Seite
 9. Feld "Suchbegriff" = "vorstand"; Klick Button "Filter" (klappt auf). Erwartet: „Von (Jahr)“/„Bis (Jahr)“ bieten nur Jahre mit Protokollen an (z. B. 2026, 2009, 2008)
 10. Auswahl "Von (Jahr)" = jüngstes Jahr, dann "Bis (Jahr)" = "2008". Erwartet: „Von“ springt auf 2008, URL `von=2008&bis=2008`, nur der Archiv-Treffer 2008 bleibt, Filter-Button zeigt Zähler. Danach beide zurücksetzen
-11. SegmentedControl "Art" = "Mitgliederversammlung" (am Telefon vertikal). Erwartet: URL `art=mitgliederversammlung`, kein Treffer „E2E Sitzung 12.03.2008“; zurück auf „Alle“
-12. Segment "Quelle" = "App". Erwartet: URL enthält `quelle=app`, kein Treffer mit Badge „Archiv", App-Protokoll „Sitzung" sichtbar
-13. Segment "Quelle" = "Alle"
+11. Segment "Quelle" = "App". Erwartet: URL enthält `quelle=app`, kein Treffer mit Badge „Archiv", App-Protokoll „Sitzung" sichtbar
+12. Segment "Quelle" = "Alle"; kein Filter „Art“ vorhanden
+13. Feld "Suchbegriff" = "ab". Erwartet: Hinweis „Bitte gib mindestens 3 Zeichen ein.“, keine Anfrage an `/api/protokolle/suche`
+14. Feld "Suchbegriff" = "*stand". Erwartet: Treffer „E2E Sitzung 12.03.2008“, im Ausschnitt nur „stand“ in „Vorstand“ markiert; Feld = "stand" (ohne Sternchen) liefert diesen Treffer nicht
+15. Feld "Suchbegriff" = "\"sitzung *stand\"" (Phrase mit Wortteil). Erwartet: Treffer „E2E Sitzung 12.03.2008“, „Sitzung Vorstand“ markiert; Feld = "\"seite *stand\"" liefert keinen Treffer (zwischen „Seite“ und „Vorstand“ steht „Sitzung“)
+16. Feld "Suchbegriff" = "Vorstnad". Erwartet: „Vorstand“ im Ausschnitt markiert (Tippfehler-Treffer)
     Erwartet insgesamt: kein horizontales Scrollen, Eingabe-Schrift ≥ 16px, Touch-Ziele ≥ 42px, keine Konsolenfehler.
     Das Öffnen der Treffer (Overlay) deckt der Ablauf „Protokoll-Suche mit Treffer-Vorschau“ ab.
 
