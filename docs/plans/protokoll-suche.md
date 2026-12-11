@@ -254,9 +254,9 @@ seiten;textzeichen;datum_quelle;hinweis`.
 - `setup/idQuellen.ts`: Für `archiv/:id` kommt die Id aus `/api/protokolle` (Feld `archiv`). Ist das Archiv auf dev leer, wird die
   Route mit `ueberspringen` und Begründung markiert, bis der dev-Import gelaufen ist.
 - Prüfabläufe (Spec-Regeln aus CLAUDE.md):
-  - Suche (Spec: ja, liest nur Daten, deckt aber Filter und Navigation ab, die der Layout-Test nicht abdeckt)
-  - Archiv-Metadaten ändern (Spec: ja)
-  - Archiv löschen (Spec: ja, mit einem eigens importierten E2E-PDF, Titel-Präfix `E2E`)
+  - Suche (Spec: protokoll-suche.spec.ts, liest nur Daten, deckt aber Filter und Navigation ab, die der Layout-Test nicht abdeckt)
+  - Archiv-Metadaten ändern (Spec: protokoll-suche.spec.ts)
+  - Archiv löschen (Spec: protokoll-suche.spec.ts, mit einem eigens importierten E2E-PDF, Titel-Präfix `E2E`)
 
 ## Doku
 
@@ -284,10 +284,9 @@ seiten;textzeichen;datum_quelle;hinweis`.
 
 ## Stand der Umsetzung
 
-Branch `protokoll-suche`, PR https://github.com/jSebestyen590/C4/pull/149, auf dev deployt (Run 48594449523). Testimport von
-3 Mini-PDFs auf dev (Titel mit Präfix `E2E`; „E2E Löschtest“ wurde im Browser-Check gelöscht, die beiden anderen bleiben als Testdaten).
-CI-Prüfungen lokal grün, `pnpm e2e` gegen dev grün (289 bestanden, 1 flaky: `[phone] smoke /protokolle/:id`, im Retry grün).
-Browser-Checks am Handy (Suche, Archiv ändern, Archiv löschen) ohne Befund.
+Abgeschlossen: vom Nutzer nach drei Feedback-Runden abgenommen, PR https://github.com/jSebestyen590/C4/pull/149 (Branch
+`protokoll-suche`) nach grünem CI gemergt. Flow-Specs: `packages/e2e/protokoll-suche.spec.ts` (alle vier Prüfabläufe, gegen dev
+grün; „Archiv löschen“ importiert sein PDF selbst per Import-Skript, braucht `packages/api/.env.local` und AWS-Zugang).
 
 ### Wichtige Dateien
 
@@ -376,17 +375,20 @@ Browser-Checks am Handy (Suche, Archiv ändern, Archiv löschen) ohne Befund.
 
 ### Offene Punkte
 
-- Echter Bestandsimport (dev, dann prod) durch den Nutzer; danach Messung wiederholen und `Max Memory Used` prüfen.
+- Echter Bestandsimport durch den Nutzer: erst dev, dann prod (Befehle in `docs/protokolle.md`, „Archiv-Import“). Danach
+  `pnpm --filter @c4/api suchindex-messen` wiederholen, Ladezeit (`suchindex geladen`) und `Max Memory Used` des Neuaufbaus in
+  CloudWatch prüfen; gzip nur bei Ladezeiten deutlich über 1 s.
+- Bestand: Bei Terminen mit mehreren Fassungen (`_offiziell`/`_inoffiziell`) nur eine importieren (Nutzer entscheidet).
 - Archivseite zeigt bei unbekannter Id nur „Das Protokoll konnte nicht geladen werden.“ (generisch, kein eigenes „nicht gefunden“).
-- Flow-Specs für die drei Prüfabläufe (`Spec: ja`) vor dem Merge (CLAUDE.md, E2E Schritt 3); „Archiv löschen“ braucht einen
-  Import des E2E-PDFs in der Spec.
+- Flow-Specs für die vier Prüfabläufe sind geschrieben (`packages/e2e/protokoll-suche.spec.ts`, Helfer `helfer/protokollArchiv.ts`);
+  „Archiv löschen“ importiert sein E2E-PDF selbst per Import-Skript.
 - Flaky Smoke `[phone] /protokolle/:id` beobachten.
 
 ## Prüfabläufe
 
 ### Protokoll-Suche
 
-Route: /protokolle · Breite: Telefon · Spec: ja (rein lesend, aber neuer Flow mit URL-Zustand, Filtern und Navigation; als stabile Regression sinnvoll)
+Route: /protokolle · Breite: Telefon · Spec: protokoll-suche.spec.ts (rein lesend, aber neuer Flow mit URL-Zustand, Filtern und Navigation; als stabile Regression sinnvoll)
 Vorbedingung: Archiv-Protokolle „E2E Sitzung 12.03.2008" (2 Seiten; Seite 1 „Erste Seite Sitzung Vorstand", Seite 2 „Zweite Seite"), „E2E Mitgliederversammlung 05.06.2009" und „E2E Löschtest 31.01.2010" sind eingespielt. Außerdem gibt es ein abgeschlossenes App-Protokoll, dessen Text „Vorstand" enthält. Login als Testuser2.
 
 1. Seite /protokolle öffnen
@@ -410,7 +412,7 @@ Vorbedingung: Archiv-Protokolle „E2E Sitzung 12.03.2008" (2 Seiten; Seite 1 �
 
 ### Protokoll-Suche mit Treffer-Vorschau
 
-Route: /protokolle/suche · Breite: Telefon · Spec: ja (ändert keine Daten, aber URL-/Overlay-Verhalten mit Browser-Zurück ist fehleranfällig; läuft gegen feste E2E-Testdaten)
+Route: /protokolle/suche · Breite: Telefon · Spec: protokoll-suche.spec.ts (ändert keine Daten, aber URL-/Overlay-Verhalten mit Browser-Zurück ist fehleranfällig; läuft gegen feste E2E-Testdaten)
 Vorbedingung: Archiv-Eintrag „E2E Sitzung 12.03.2008“ (PDF mit Seite 1 „Erste Seite Sitzung Vorstand“, Seite 2 „Zweite Seite“) und mindestens ein App-Protokoll mit „Vorstand“ im Text. Login als Testuser2.
 
 1. Öffne /protokolle/suche, Feld „Suchbegriff“ = „vorstand“ (Debounce abwarten)
@@ -418,10 +420,10 @@ Vorbedingung: Archiv-Eintrag „E2E Sitzung 12.03.2008“ (PDF mit Seite 1 „Er
 3. Prüfe: URL enthält `offen=archiv:`; Dialog mit Titel „E2E Sitzung 12.03.2008“, Button „Vorschau schließen“, Link „Protokoll öffnen“, Zähler „n / m“; Fundstellen-Zeile „Seite 1“ im Kopf
 4. Klick Button „Nächster Treffer“, prüfe Zähler +1 und URL enthält `offen=app:`; Fundstellen-Zeile „Ort · Pfad“; Markierung (`CSS.highlights.get('protokoll-treffer').size` > 0) im Sichtfeld und nicht vom Kopf verdeckt; Klick „Vorheriger Treffer“, prüfe Zähler wieder wie vorher
 5. Klick Button „Vorschau schließen“; prüfe Dialog zu, URL ohne `offen`, Trefferliste noch sichtbar
-6. Klick auf die einzelne Fundstelle „Erste Seite Sitzung Vorstand“ (Seite 1); prüfe URL enthält `f=`, Markierung > 0
+6. Klick auf die einzelne Fundstelle „Erste Seite Sitzung Vorstand“ (Seite 1); prüfe URL enthält `offen=archiv:<id>` (`f=` nur bei einer Fundstelle ab der zweiten), Markierung > 0
 7. Browser-Zurück; prüfe Dialog zu und keine neue Anfrage an `/api/protokolle/suche`
-8. Feld „Suchbegriff“ = „seite“, Klick Trefferkarte „E2E Sitzung 12.03.2008“; prüfe 2 Canvas-Seiten, „Stelle im Protokoll k / 2“, aktuelle Stelle orange (`protokoll-treffer-aktiv`), Canvas-Text darunter lesbar; „Vorherige/Nächste Stelle“ wechseln zwischen Seite 1 und 2, die Fundstellen-Zeile folgt („Seite 1“/„Seite 2“), am Rand ist der jeweilige Pfeil deaktiviert
-   8a. Feld „Suchbegriff“ = „vorstand“, Klick in der Karte des App-Treffers auf die zweite Fundstelle; prüfe Startstelle liegt in diesem Baustein (orange), Fundstellen-Zeile „Abschnitt · Pfad“ wie in der Karte; „Nächste Stelle“ bis zum Ende: jede Stelle unter dem Kopf sichtbar, Zeile folgt, am Ende „Nächste Stelle“ deaktiviert
+8. Feld „Suchbegriff“ = „seite“, Klick Trefferkarte „E2E Sitzung 12.03.2008“; prüfe 2 Canvas-Seiten, „Stelle im Protokoll k / 2“, aktuelle Stelle orange (`protokoll-treffer-aktiv`), Canvas-Text darunter lesbar; „Vorherige/Nächste Stelle“ wechseln zwischen Seite 1 und 2 und laufen am Rand um (Startstelle je nach Trefferreihenfolge), die Fundstellen-Zeile folgt („Seite 1“/„Seite 2“)
+   8a. Feld „Suchbegriff“ = „vorstand“, Klick in der Karte des App-Treffers auf die zweite Fundstelle; prüfe Startstelle liegt in diesem Baustein (orange), Fundstellen-Zeile „Abschnitt · Pfad“ wie in der Karte; „Nächste Stelle“ bis zum Ende: jede Stelle unter dem Kopf sichtbar, Zeile folgt, am Ende läuft „Nächste Stelle“ um
    8b. Suche „gedruckt“, Treffer „E2E Mitgliederversammlung 05.06.2009“ öffnen; prüfe „Stelle im Protokoll 1 / 1“, beide Stellen-Pfeile deaktiviert
 9. Öffne direkt `/protokolle/suche?q=vorstand&offen=archiv:<id>&f=0`; prüfe Dialog offen; Klick „Vorschau schließen“; Liste bleibt, URL `?q=vorstand`
 10. Erneut öffnen, Klick Link „Protokoll öffnen“; prüfe URL `/protokolle/archiv/<id>?seite=…` bzw. bei App-Treffer `/protokolle/<id>`
@@ -429,12 +431,12 @@ Vorbedingung: Archiv-Eintrag „E2E Sitzung 12.03.2008“ (PDF mit Seite 1 „Er
 
 ### Archiv-Metadaten ändern
 
-Route: /protokolle/archiv/:id · Breite: Telefon · Spec: ja (ändert Daten)
+Route: /protokolle/archiv/:id · Breite: Telefon · Spec: protokoll-suche.spec.ts (ändert Daten)
 Vorbedingung: Archiv-Eintrag „E2E Mitgliederversammlung 05.06.2009" (Art Mitgliederversammlung, Datum 05.06.2009, PDF mit dem Text „Gedruckt"), Login als Admin (Testuser2)
 
 1. Öffne /protokolle, Klick auf Eintrag „E2E Mitgliederversammlung 05.06.2009" (Badge „Archiv")
 2. Prüfe: Link „Protokolle", Überschrift „E2E Mitgliederversammlung 05.06.2009", Text „Fr, 05.06.2009 · Mitgliederversammlung", „Datei: Protokoll MV.pdf", Links „PDF öffnen" und „Herunterladen" mit href, PDF-Canvas sichtbar
-3. Klick auf das Aktionsmenü (Button „…" neben dem Titel), dann auf den Menüeintrag „Bearbeiten"
+3. Klick auf das Aktionsmenü (Button „Weitere Aktionen“ neben dem Titel), dann auf den Menüeintrag „Bearbeiten"
 4. Im Dialog „Archiv-Protokoll bearbeiten": Feld „Titel" = „E2E MV geändert"
 5. Feld „Datum" = 06.06.2009 (Date-Input, Wert 2009-06-06)
 6. Feld „Art" (Select): Klick, Option „Sitzung" wählen
@@ -449,7 +451,7 @@ Vorbedingung: Archiv-Eintrag „E2E Mitgliederversammlung 05.06.2009" (Art Mitgl
 
 ### Archiv löschen
 
-Route: /protokolle/archiv/:id · Breite: Telefon · Spec: ja (ändert Daten; die Spec muss das E2E-PDF vorher selbst importieren, z. B. per `anlegen` über die DB oder das Import-Skript)
+Route: /protokolle/archiv/:id · Breite: Telefon · Spec: protokoll-suche.spec.ts (ändert Daten; die Spec importiert das E2E-PDF vorher selbst per Import-Skript)
 Vorbedingung: Eigens importiertes E2E-PDF als Archiv-Eintrag „E2E Löschtest 31.01.2010" (Text „Nur Text ohne irgendein Datum"), Testuser2 (Admin) eingeloggt. Der Eintrag ist durch die Suche „irgendein" auffindbar.
 
 1. Öffne /protokolle/suche?q=irgendein
