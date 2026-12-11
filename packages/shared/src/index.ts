@@ -26,6 +26,7 @@ export * from './posten';
 export * from './privatpartys';
 export * from './protokolle';
 export * from './protokollSuche';
+export * from './protokollTitel';
 export * from './rechteUeberlassung';
 export * from './protokollAktionen';
 export * from './protokollAnwesenheit';

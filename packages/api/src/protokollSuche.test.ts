@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { protokollKopfLeer, type ProtokollDokument } from '@c4/shared';
+import {
+  bausteinErzeugen,
+  bausteinLeer,
+  protokollKopfLeer,
+  type ProtokollDokument,
+} from '@c4/shared';
 import { createFakeProtokollArchivStore } from './protokollArchiv.fake';
 import type { EventKurz } from './kalender';
 import type { ProtokollDaten } from './protokolle';
@@ -132,6 +137,72 @@ describe('Protokoll-Suche', () => {
     const f = treffer!.fundstellen[0]!;
     const [a, b] = f.markierungen[0]!;
     expect(f.ausschnitt.slice(a, b)).toBe('Kühlschränke');
+  });
+
+  it('names the Baustein and its path of a hit, and falls back to the section for a phrase across parts', async () => {
+    const t = aufbau();
+    const innen = bausteinErzeugen(
+      'bausteinBeschluss',
+      { ...bausteinLeer('bausteinBeschluss'), antrag: 'Tresor kaufen' },
+      [{ type: 'paragraph', content: [{ type: 'text', text: 'Der Tresor kostet viel.' }] }],
+    );
+    const aussen = bausteinErzeugen(
+      'bausteinThema',
+      { ...bausteinLeer('bausteinThema'), titel: 'Finanzen' },
+      [
+        { type: 'paragraph', content: [{ type: 'text', text: 'Anfang Kasse' }] },
+        innen,
+        { type: 'paragraph', content: [{ type: 'text', text: 'Rest vom Thema' }] },
+      ],
+    );
+    const doc = {
+      type: 'doc',
+      content: [
+        { type: 'abschnitt', attrs: { art: 'vergangenes' }, content: [] },
+        { type: 'abschnitt', attrs: { art: 'gegenwaertiges' }, content: [aussen] },
+        { type: 'abschnitt', attrs: { art: 'zukuenftiges' }, content: [] },
+        { type: 'abschnitt', attrs: { art: 'sonstiges' }, content: [] },
+      ],
+    } as unknown as ProtokollDokument;
+    t.neu(protokoll('p1', 'e1', doc));
+    const [treffer] = await t.suche.suchen(q('tresor'));
+    const mitKnoten = treffer!.fundstellen.find((f) => f.knotenId === innen.attrs.id);
+    expect(mitKnoten?.pfad).toEqual(['Finanzen', 'Abstimmung: Tresor kaufen']);
+    const [phrase] = await t.suche.suchen(q('"Anfang Kasse"'));
+    expect(phrase!.fundstellen[0]).toMatchObject({ knotenId: aussen.attrs.id, pfad: ['Finanzen'] });
+    // Across the boundary of two parts: one hit for the whole section without a Baustein.
+    const [grenze] = await t.suche.suchen(q('"Kasse Tresor kaufen"'));
+    expect(grenze!.fundstellen).toHaveLength(1);
+    expect(grenze!.fundstellen[0]).toMatchObject({ ort: 'Gegenwärtiges' });
+    expect(grenze!.fundstellen[0]!.knotenId).toBeUndefined();
+    expect(grenze!.fundstellen[0]!.markierungen.length).toBeGreaterThan(0);
+  });
+
+  it('shows the name of the calendar event of a Vergangenes Event in the path', async () => {
+    const t = aufbau();
+    t.events.set('ev-alt', {
+      ...event('ev-alt', '2024-04-01T17:00:00Z'),
+      kategorie: { id: 'k1', name: 'Putzparty', farbe: '#000' },
+    });
+    const baustein = bausteinErzeugen(
+      'bausteinVergangenesEvent',
+      { ...bausteinLeer('bausteinVergangenesEvent'), eventId: 'ev-alt', name: '' },
+      [{ type: 'paragraph', content: [{ type: 'text', text: 'Es gab viel Müll.' }] }],
+    );
+    const doc = {
+      type: 'doc',
+      content: [
+        { type: 'abschnitt', attrs: { art: 'vergangenes' }, content: [baustein] },
+        { type: 'abschnitt', attrs: { art: 'gegenwaertiges' }, content: [] },
+        { type: 'abschnitt', attrs: { art: 'zukuenftiges' }, content: [] },
+        { type: 'abschnitt', attrs: { art: 'sonstiges' }, content: [] },
+      ],
+    } as unknown as ProtokollDokument;
+    t.neu(protokoll('p1', 'e1', doc));
+    const [treffer] = await t.suche.suchen(q('müll'));
+    const pfad = treffer!.fundstellen[0]!.pfad!;
+    expect(pfad).toHaveLength(1);
+    expect(pfad[0]).toContain('Putzparty');
   });
 
   it('tolerates typos only from five characters', async () => {

@@ -1,15 +1,18 @@
 import { z } from 'zod';
 import { PROTOKOLL_ARTEN, type ProtokollArt } from './kalender';
 import {
+  BAUSTEIN_TYPEN,
   ERWAEHNUNG_TYP,
   PROTOKOLL_ABSCHNITTE,
   erwaehnungAttrs,
+  type BausteinTyp,
   type ProtokollAbschnitt,
   type ProtokollDokument,
   type ProtokollKnoten,
   type ProtokollKopf,
   type ProtokollListeEintragDto,
 } from './protokolle';
+import { gliederungTitel, type KategorieNamen } from './protokollTitel';
 import { datumSchema } from './schemas';
 
 // Full-text search over minutes (see docs/plans/protokoll-suche.md): plain text of a document, the
@@ -66,12 +69,38 @@ function datenTexte(wert: unknown, namen: ProtokollNamen, out: string[]): void {
 const istInline = (typ: string): boolean =>
   typ === 'text' || typ === ERWAEHNUNG_TYP || typ === 'hardBreak';
 
-/** Plain text of one TipTap subtree, lines separated by `\n`. */
-function knotenText(wurzel: ProtokollKnoten, namen: ProtokollNamen): string {
-  const zeilen: string[] = [];
+/** A part of the text of a section: the own text of one Baustein, or the free text (no `knotenId`). */
+export interface ProtokollTextTeil {
+  text: string;
+  /** Id of the Baustein the text belongs to (its own text, without nested Bausteine). */
+  knotenId?: string;
+  /** Titles of the Bausteine from the outermost to this one (`["Event X", "Abstimmung Y"]`). */
+  pfad?: string[];
+}
+
+const istBausteinKnoten = (k: ProtokollKnoten): boolean =>
+  (BAUSTEIN_TYPEN as readonly string[]).includes(k.type) && typeof k.attrs?.id === 'string';
+
+const reinerText = (k: ProtokollKnoten): string =>
+  k.type === 'text' ? (k.text ?? '') : (k.content ?? []).map(reinerText).join('');
+/**
+ * The lines of text of one TipTap subtree in document order, each with the Baustein it stands in (its
+ * innermost one; none for free text). The one walk behind `knotenText` and `knotenTeile`.
+ */
+function knotenZeilen(
+  wurzel: ProtokollKnoten,
+  namen: ProtokollNamen,
+  kategorien?: KategorieNamen,
+): ProtokollTextTeil[] {
+  const zeilen: ProtokollTextTeil[] = [];
   let zeile = '';
+  const besitzer: { id: string; pfad: string[] }[] = [];
+  const ablegen = (text: string) => {
+    const b = besitzer[besitzer.length - 1];
+    zeilen.push(b ? { text, knotenId: b.id, pfad: b.pfad } : { text });
+  };
   const umbruch = () => {
-    if (zeile.trim() !== '') zeilen.push(zeile.trim());
+    if (zeile.trim() !== '') ablegen(zeile.trim());
     zeile = '';
   };
   const gehe = (k: ProtokollKnoten) => {
@@ -89,39 +118,84 @@ function knotenText(wurzel: ProtokollKnoten, namen: ProtokollNamen): string {
       return;
     }
     umbruch();
+    const eigen = istBausteinKnoten(k);
+    if (eigen) {
+      const titel = gliederungTitel(
+        k.type as BausteinTyp,
+        k.attrs?.daten,
+        (sub) => namen[sub],
+        kategorien,
+        reinerText(k),
+      );
+      besitzer.push({
+        id: k.attrs!.id as string,
+        pfad: [...(besitzer[besitzer.length - 1]?.pfad ?? []), titel],
+      });
+    }
     const daten = k.attrs?.daten;
     if (daten !== undefined) {
       const texte: string[] = [];
       datenTexte(daten, namen, texte);
-      zeilen.push(...texte);
+      for (const t of texte) ablegen(t);
     }
     for (const kind of k.content ?? []) {
       gehe(kind);
       if (!istInline(kind.type)) umbruch();
     }
     umbruch();
+    if (eigen) besitzer.pop();
   };
   gehe(wurzel);
   umbruch();
-  return zeilen.join('\n');
+  return zeilen;
+}
+
+/** Plain text of one TipTap subtree, lines separated by `\n`. */
+function knotenText(wurzel: ProtokollKnoten, namen: ProtokollNamen): string {
+  return knotenZeilen(wurzel, namen)
+    .map((z) => z.text)
+    .join('\n');
+}
+
+/**
+ * The text of one TipTap subtree split into parts per Baustein: its own text without the nested
+ * Bausteine (parts in order of first appearance; free text outside any Baustein has no `knotenId`).
+ */
+function knotenTeile(
+  wurzel: ProtokollKnoten,
+  namen: ProtokollNamen,
+  kategorien?: KategorieNamen,
+): ProtokollTextTeil[] {
+  const gruppen = new Map<string | undefined, ProtokollTextTeil & { zeilen: string[] }>();
+  for (const z of knotenZeilen(wurzel, namen, kategorien)) {
+    const g = gruppen.get(z.knotenId);
+    if (g) g.zeilen.push(z.text);
+    else gruppen.set(z.knotenId, { ...z, zeilen: [z.text] });
+  }
+  return [...gruppen.values()].map(({ zeilen, ...teil }) => ({ ...teil, text: zeilen.join('\n') }));
 }
 
 /**
  * Plain text of a minutes document per section (empty sections are left out): all text nodes, the
  * free text and names in the `daten` of the Bausteine, and @mentions of people (`@username` when
  * `namen` knows the sub). Paragraphs are separated by `\n`. IDs, subs, dates and enum values are left out.
+ * `teile` splits the text per Baustein (own text without nested ones, with its title path).
  */
 export function protokollKlartext(
   dokument: ProtokollDokument,
   namen: ProtokollNamen = {},
-): { abschnitt: ProtokollAbschnitt; text: string }[] {
-  const ergebnis: { abschnitt: ProtokollAbschnitt; text: string }[] = [];
+  /** Kategorie names for the titles of Event and Vergangenes Event in `teile`. */
+  kategorien?: KategorieNamen,
+): { abschnitt: ProtokollAbschnitt; text: string; teile: ProtokollTextTeil[] }[] {
+  const ergebnis: { abschnitt: ProtokollAbschnitt; text: string; teile: ProtokollTextTeil[] }[] =
+    [];
   dokument.content.forEach((knoten, i) => {
     const art = knoten.attrs?.art;
     const abschnitt =
       PROTOKOLL_ABSCHNITTE.find((a) => a === art) ?? PROTOKOLL_ABSCHNITTE[i] ?? 'sonstiges';
     const text = knotenText(knoten, namen);
-    if (text !== '') ergebnis.push({ abschnitt, text });
+    if (text !== '')
+      ergebnis.push({ abschnitt, text, teile: knotenTeile(knoten, namen, kategorien) });
   });
   return ergebnis;
 }
@@ -282,6 +356,10 @@ export interface ProtokollFundstelleDto {
   ausschnitt: string;
   /** `[start, ende)` in `ausschnitt`. */
   markierungen: [number, number][];
+  /** Only app protocols: the Baustein the hit stands in (`data-id` in the document view). */
+  knotenId?: string;
+  /** Only with `knotenId`: titles of the Bausteine from the outermost to that one. */
+  pfad?: string[];
 }
 
 /** A protocol found by the search, with up to three hits. */

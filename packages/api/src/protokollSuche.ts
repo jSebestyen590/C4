@@ -9,6 +9,7 @@ import {
   PROTOKOLL_ABSCHNITT_ORT,
   datumBerlin,
   fundstelle,
+  kategorieNamenBauen,
   protokollKlartext,
   protokollKopfKlartext,
   protokollKopfSchema,
@@ -16,8 +17,13 @@ import {
   type ProtokollArt,
   type ProtokollDokument,
   type ProtokollFundstelleDto,
+  type ProtokollKnoten,
   type ProtokollNamen,
   type ProtokollSucheAnfrage,
+  type EventKategorieDto,
+  type KategorieNamen,
+  type ProtokollTextTeil,
+  type VorlageDto,
   type ProtokollSucheTrefferDto,
 } from '@c4/shared';
 import type { EventKurz } from './kalender';
@@ -211,16 +217,34 @@ function kopfLesen(text: string) {
   }
 }
 
+/** Ids of the calendar events the Vergangenes-Event Bausteine of a document point to. */
+function vergangeneEventIds(doc: ProtokollDokument | undefined): string[] {
+  const ids = new Set<string>();
+  const gehe = (k: ProtokollKnoten) => {
+    if (k.type === 'bausteinVergangenesEvent') {
+      const id = (k.attrs?.daten as { eventId?: unknown } | undefined)?.eventId;
+      if (typeof id === 'string' && id !== '') ids.add(id);
+    }
+    k.content?.forEach(gehe);
+  };
+  doc?.content.forEach(gehe);
+  return [...ids];
+}
+
 /** The plain texts of one closed protocol per section (the header as `kopf`). */
 export function appTexte(
   p: Pick<ProtokollDaten, 'inhalt' | 'kopf'>,
   namen: ProtokollNamen,
-): { ort: string; text: string }[] {
+  kategorien?: KategorieNamen,
+): { ort: string; text: string; teile?: ProtokollTextTeil[] }[] {
   const doc = dokumentLesen(p.inhalt);
   const kopf = kopfLesen(p.kopf);
-  const teile = (doc ? protokollKlartext(doc, namen) : []).map((t) => ({
+  const teile: { ort: string; text: string; teile?: ProtokollTextTeil[] }[] = (
+    doc ? protokollKlartext(doc, namen, kategorien) : []
+  ).map((t) => ({
     ort: PROTOKOLL_ABSCHNITT_ORT[t.abschnitt],
     text: t.text,
+    teile: t.teile,
   }));
   const kopfText = kopf ? protokollKopfKlartext(kopf, namen) : '';
   if (kopfText !== '') teile.push({ ort: PROTOKOLL_ABSCHNITT_ORT.kopf, text: kopfText });
@@ -311,7 +335,12 @@ export interface ProtokollSuche {
 export interface ProtokollSucheOptionen {
   protokolle: Pick<ProtokollStore, 'alle' | 'holen'>;
   archiv: Pick<ProtokollArchivStore, 'alle' | 'seitenAlle' | 'seitenHolen'>;
-  kalender: { eventsKurz(ids: string[]): Promise<EventKurz[]> };
+  kalender: {
+    eventsKurz(ids: string[]): Promise<EventKurz[]>;
+    /** For the names in the hit paths (Event headings); without them the paths use the type names. */
+    kategorien?(mitArchiv: boolean): Promise<EventKategorieDto[]>;
+    vorlagen?(mitArchiv: boolean): Promise<VorlageDto[]>;
+  };
   /** Usernames by sub. */
   namen: () => Promise<ProtokollNamen>;
   indexDatei: SuchindexDatei;
@@ -480,7 +509,28 @@ export function createProtokollSuche(opt: ProtokollSucheOptionen): ProtokollSuch
 
     let namenCache: Promise<ProtokollNamen> | undefined;
     const namenLaden = () => (namenCache ??= opt.namen());
-    const appCache = new Map<string, { p: ProtokollDaten; texte: Map<string, string> } | null>();
+    const appCache = new Map<
+      string,
+      {
+        p: ProtokollDaten;
+        texte: Map<string, { text: string; teile?: ProtokollTextTeil[] }>;
+      } | null
+    >();
+    // Kategorien and Vorlagen once per search, the calendar events as far as the hit protocols need them.
+    let katCache: Promise<[EventKategorieDto[], VorlageDto[]]> | undefined;
+    const katLaden = () =>
+      (katCache ??= Promise.all([
+        opt.kalender.kategorien?.(true) ?? [],
+        opt.kalender.vorlagen?.(true) ?? [],
+      ]));
+    const eventsBekannt = new Map<string, EventKurz>();
+    const kategorieNamen = async (doc: ProtokollDokument | undefined): Promise<KategorieNamen> => {
+      const fehlend = vergangeneEventIds(doc).filter((id) => !eventsBekannt.has(id));
+      if (fehlend.length > 0)
+        for (const e of await opt.kalender.eventsKurz(fehlend)) eventsBekannt.set(e.id, e);
+      const [kategorien, vorlagen] = await katLaden();
+      return kategorieNamenBauen(kategorien, vorlagen, [...eventsBekannt.values()]);
+    };
     const appLaden = async (id: string) => {
       if (!appCache.has(id)) {
         const p = await opt.protokolle.holen(id);
@@ -490,7 +540,13 @@ export function createProtokollSuche(opt: ProtokollSucheOptionen): ProtokollSuch
           p && p.status === 'abgeschlossen'
             ? {
                 p,
-                texte: new Map(appTexte(p, await namenLaden()).map((t) => [t.ort, t.text])),
+                texte: new Map(
+                  appTexte(
+                    p,
+                    await namenLaden(),
+                    await kategorieNamen(dokumentLesen(p.inhalt)),
+                  ).map((t) => [t.ort, t]),
+                ),
               }
             : null,
         );
@@ -530,9 +586,23 @@ export function createProtokollSuche(opt: ProtokollSucheOptionen): ProtokollSuch
           const geladenesP = await appLaden(g.id);
           if (!geladenesP) continue;
           for (const t of g.treffer.slice(0, hitsMax)) {
-            const text = geladenesP.texte.get(t.ort);
-            if (text === undefined || !trifftPhrasen(text)) continue;
-            fundstellen.push({ ort: t.ort, ...fundstelle(text, begriffe) });
+            const abschnitt = geladenesP.texte.get(t.ort);
+            if (abschnitt === undefined || !trifftPhrasen(abschnitt.text)) continue;
+            // Per Baustein (own text), so the hit knows its place; a phrase across the parts
+            // finds nothing there: then one hit for the whole section.
+            const imTeil = (abschnitt.teile ?? []).flatMap((teil) => {
+              const f = fundstelle(teil.text, begriffe);
+              if (f.markierungen.length === 0) return [];
+              return [
+                {
+                  ort: t.ort,
+                  ...f,
+                  ...(teil.knotenId ? { knotenId: teil.knotenId, pfad: teil.pfad } : {}),
+                },
+              ];
+            });
+            if (imTeil.length > 0) fundstellen.push(...imTeil.slice(0, SUCHE_MAX_FUNDSTELLEN));
+            else fundstellen.push({ ort: t.ort, ...fundstelle(abschnitt.text, begriffe) });
           }
         } else {
           if (!(await archivLaden(g.id))) continue;

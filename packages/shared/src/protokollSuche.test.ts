@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   BAUSTEIN_TYPEN,
   bausteinErzeugen,
+  bausteinLeer,
   protokollKopfLeer,
   protokollLeer,
   type BausteinDatenVon,
@@ -74,7 +75,13 @@ const GESUCHT: Record<BausteinTyp, string[]> = {
 describe('protokollKlartext', () => {
   it('trennt Absätze mit Zeilenumbruch und liefert nur nicht leere Abschnitte', () => {
     const ergebnis = protokollKlartext(dokumentMit(absatz('Erste Zeile'), absatz('Zweite Zeile')));
-    expect(ergebnis).toEqual([{ abschnitt: 'gegenwaertiges', text: 'Erste Zeile\nZweite Zeile' }]);
+    expect(ergebnis).toEqual([
+      {
+        abschnitt: 'gegenwaertiges',
+        text: 'Erste Zeile\nZweite Zeile',
+        teile: [{ text: 'Erste Zeile\nZweite Zeile' }],
+      },
+    ]);
   });
 
   it('nimmt Freitext und Daten jedes Bausteintyps auf', () => {
@@ -90,6 +97,38 @@ describe('protokollKlartext', () => {
       for (const gesucht of GESUCHT[typ]) expect(text, `${typ}: ${gesucht}`).toContain(gesucht);
       if (typ !== 'bausteinAnwesenheit') expect(text, typ).toContain(`Freitext ${typ}`);
     }
+  });
+
+  it('teilt den Text je Baustein mit Pfad, verschachtelt ohne den Text der Kinder', () => {
+    const innen = bausteinErzeugen(
+      'bausteinBeschluss',
+      { ...bausteinLeer('bausteinBeschluss'), antrag: 'Zxantrag' },
+      [absatz('Innentext')],
+    );
+    const aussen = bausteinErzeugen(
+      'bausteinThema',
+      { ...bausteinLeer('bausteinThema'), titel: 'Zxthema' },
+      [absatz('Vor dem Kind'), innen, absatz('Nach dem Kind')],
+    );
+    const doc = dokumentMit(absatz('Freitext'), aussen);
+    const [abschnitt] = protokollKlartext(doc);
+    expect(abschnitt!.teile).toEqual([
+      { text: 'Freitext' },
+      {
+        text: 'Zxthema\nVor dem Kind\nNach dem Kind',
+        knotenId: aussen.attrs.id,
+        pfad: ['Zxthema'],
+      },
+      {
+        text: 'Zxantrag\nInnentext',
+        knotenId: innen.attrs.id,
+        pfad: ['Zxthema', 'Abstimmung: Zxantrag'],
+      },
+    ]);
+    // The text of the section stays in document order, the same lines as the parts together.
+    expect(abschnitt!.text).toBe(
+      'Freitext\nZxthema\nVor dem Kind\nZxantrag\nInnentext\nNach dem Kind',
+    );
   });
 
   it('lässt Ids, Subs, UUIDs, Daten und Uhrzeiten weg', () => {
