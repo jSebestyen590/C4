@@ -4,6 +4,9 @@ import './textHervorheben.css';
 /** Name of the highlight (`::highlight(protokoll-treffer)` in `textHervorheben.css`). */
 export const TREFFER_HIGHLIGHT = 'protokoll-treffer';
 
+/** Name of the highlight of the current hit (`::highlight(protokoll-treffer-aktiv)`), drawn over the others. */
+export const TREFFER_AKTIV_HIGHLIGHT = 'protokoll-treffer-aktiv';
+
 const BLOCK = 'p,li,h1,h2,h3,h4,h5,h6,div,section,td,th,tr,blockquote,pre,br';
 
 export interface TrefferOptionen {
@@ -100,5 +103,20 @@ export function textHervorheben(
       for (const r of ranges) hl.delete(r);
       if (hl.size === 0) registry?.delete(TREFFER_HIGHLIGHT);
     },
+  };
+}
+
+/**
+ * Marks one range as the current hit (stronger than the others) and returns a function that removes
+ * the marking. Without the Highlight API nothing is marked.
+ */
+export function aktiveStelleMarkieren(range: Range): () => void {
+  const registry = typeof CSS !== 'undefined' ? CSS.highlights : undefined;
+  if (!registry || typeof Highlight === 'undefined') return () => {};
+  const hl = new Highlight(range);
+  hl.priority = 1;
+  registry.set(TREFFER_AKTIV_HIGHLIGHT, hl);
+  return () => {
+    if (registry.get(TREFFER_AKTIV_HIGHLIGHT) === hl) registry.delete(TREFFER_AKTIV_HIGHLIGHT);
   };
 }

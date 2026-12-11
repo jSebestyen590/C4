@@ -19,24 +19,35 @@ import { useEffect, useState, type FormEvent, type MouseEvent } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { anfrageZerlegen, PROTOKOLL_ARTEN, type ProtokollSucheTrefferDto } from '@c4/shared';
 import { Fundstelle } from '../Fundstelle';
+import { FeldLabel } from '../InfoHinweis';
 import { PROTOKOLL_ART_LABELS } from '../i18n';
 import { ListenSelect } from '../ListenSelect';
 import { tagAnzeigen } from '../kalenderZeit';
 import {
   protokollArchivLink,
   protokollLink,
+  useProtokolle,
   useProtokollSuche,
   type ProtokollSucheParameter,
 } from '../protokollDaten';
+import { jahrBereichAnpassen, protokollJahre } from '../protokoll/sucheLogik';
 import { TrefferVorschau } from '../protokoll/TrefferVorschau';
 import { ZurueckLink } from '../ZurueckLink';
 
 const ENTPRELLEN_MS = 400;
 
-const jahre = (() => {
-  const bis = new Date().getFullYear();
-  return Array.from({ length: bis - 1989 }, (_, i) => String(bis - i));
-})();
+const SUCHHILFE = [
+  'Alle Wörter müssen vorkommen, z. B. haushalt beschluss.',
+  'Der Wortanfang genügt: bierpr findet Bierpreis.',
+  'Mit Anführungszeichen suchst du eine Wortfolge: "neuer vorstand" findet nur diese Wörter direkt hintereinander.',
+  'Groß-/Kleinschreibung und Umlaute sind egal (ä wie a, ß wie ss).',
+  'Kleine Tippfehler werden bei Wörtern ab 5 Buchstaben verziehen: haushlat findet Haushalt.',
+].join('\n');
+
+const ART_OPTIONEN = [
+  { value: 'alle', label: 'Alle' },
+  ...PROTOKOLL_ARTEN.map((a) => ({ value: a, label: PROTOKOLL_ART_LABELS[a] })),
+];
 
 function TrefferKarte({
   t,
@@ -133,6 +144,13 @@ export function ProtokollSuchePage() {
     setzen({ q: eingabe.trim() });
   };
 
+  // Only years with protocols (completed app protocols and archive); a year from the URL stays selectable.
+  const liste = useProtokolle();
+  const jahre = protokollJahre(liste.data, [anfrage.von, anfrage.bis]);
+  // Von <= Bis: the other end follows, in one URL update.
+  const jahrSetzen = (aenderung: Partial<{ von: string; bis: string }>) =>
+    setzen(jahrBereichAnpassen({ von: anfrage.von, bis: anfrage.bis }, aenderung));
+
   const suche = useProtokollSuche({ ...anfrage, q: anfrage.q.trim() });
   const aktiveFilter = [anfrage.von, anfrage.bis, anfrage.art, anfrage.quelle !== 'alle'].filter(
     Boolean,
@@ -184,7 +202,7 @@ export function ProtokollSuchePage() {
           size="md"
           data={jahre}
           value={anfrage.von || null}
-          onChange={(v) => setzen({ von: v ?? '' })}
+          onChange={(v) => jahrSetzen({ von: v ?? '' })}
           clearable
           searchable
           placeholder="Alle"
@@ -196,24 +214,13 @@ export function ProtokollSuchePage() {
           size="md"
           data={jahre}
           value={anfrage.bis || null}
-          onChange={(v) => setzen({ bis: v ?? '' })}
+          onChange={(v) => jahrSetzen({ bis: v ?? '' })}
           clearable
           searchable
           placeholder="Alle"
         />
       </Grid.Col>
-      <Grid.Col span={{ base: 12, sm: 3 }}>
-        <ListenSelect
-          label="Art"
-          size="md"
-          data={PROTOKOLL_ARTEN.map((a) => ({ value: a, label: PROTOKOLL_ART_LABELS[a] }))}
-          value={anfrage.art || null}
-          onChange={(v) => setzen({ art: v ?? '' })}
-          clearable
-          placeholder="Alle"
-        />
-      </Grid.Col>
-      <Grid.Col span={{ base: 12, sm: 5 }}>
+      <Grid.Col span={{ base: 12, sm: 8 }}>
         <Stack gap={4}>
           <Text size="sm" fw={500}>
             Quelle
@@ -231,6 +238,21 @@ export function ProtokollSuchePage() {
           />
         </Stack>
       </Grid.Col>
+      <Grid.Col span={{ base: 12, sm: 12 }}>
+        <Stack gap={4}>
+          <Text size="sm" fw={500}>
+            Art
+          </Text>
+          <SegmentedControl
+            size="md"
+            fullWidth
+            orientation={breit ? 'horizontal' : 'vertical'}
+            value={anfrage.art || 'alle'}
+            onChange={(v) => setzen({ art: v === 'alle' ? '' : v })}
+            data={ART_OPTIONEN}
+          />
+        </Stack>
+      </Grid.Col>
     </Grid>
   );
 
@@ -244,7 +266,7 @@ export function ProtokollSuchePage() {
             type="search"
             size="md"
             style={{ flex: 1 }}
-            label="Suchbegriff"
+            label={<FeldLabel text="Suchbegriff" hilfe={SUCHHILFE} />}
             placeholder="z. B. Haushalt"
             value={eingabe}
             onChange={(e) => setEingabe(e.currentTarget.value)}
@@ -298,12 +320,6 @@ export function ProtokollSuchePage() {
           onNachher={() => vorschauWechseln(1)}
           onClose={vorschauSchliessen}
         />
-      )}
-      {!anfrage.q && !zuKurz && (
-        <Text c="dimmed" size="sm">
-          Durchsucht werden die Protokolle in der App und die archivierten PDFs.{' '}
-          <Link to="/protokolle">Zur Liste</Link>
-        </Text>
       )}
     </Stack>
   );

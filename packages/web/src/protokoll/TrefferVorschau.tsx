@@ -10,8 +10,14 @@ import {
   Stack,
   Text,
 } from '@mantine/core';
-import { IconChevronLeft, IconChevronRight, IconExternalLink } from '@tabler/icons-react';
-import { useEffect, useRef, useState } from 'react';
+import {
+  IconChevronDown,
+  IconChevronLeft,
+  IconChevronRight,
+  IconChevronUp,
+  IconExternalLink,
+} from '@tabler/icons-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { ProtokollDto, ProtokollSucheTrefferDto } from '@c4/shared';
 import { PROTOKOLL_ART_LABELS } from '../i18n';
@@ -24,17 +30,26 @@ import {
   useProtokoll,
   useProtokollArchiv,
 } from '../protokollDaten';
-import { textHervorheben, zuRangeScrollen } from '../textHervorheben';
+import { aktiveStelleMarkieren, textHervorheben, zuRangeScrollen } from '../textHervorheben';
 import { useProtokollBilder } from './bilderDaten';
 import { ProtokollDokumentAnsicht } from './ProtokollDokumentAnsicht';
+import { startStelle, stelleWechseln } from './sucheLogik';
 import { useDokumentEingabe } from './useDokumentEingabe';
+
+type StellenMelden = (ranges: Range[], start: number) => void;
 
 /** The document of an app protocol; jumps to the Baustein of the hit and marks the search terms. */
 function AppInhalt({
   dto,
   begriffe,
   knotenId,
-}: Readonly<{ dto: ProtokollDto; begriffe: readonly string[]; knotenId?: string }>) {
+  onStellen,
+}: Readonly<{
+  dto: ProtokollDto;
+  begriffe: readonly string[];
+  knotenId?: string;
+  onStellen: StellenMelden;
+}>) {
   const bilder = useProtokollBilder(dto.id, dto.bilder);
   const eingabe = useDokumentEingabe(dto, dto.inhalt, dto.kopf, bilder);
   const host = useRef<HTMLDivElement>(null);
@@ -52,16 +67,20 @@ function AppInhalt({
       );
       aufraeumen = markiert.aufraeumen;
       const anker = knotenId ? el.querySelector(`[data-id="${CSS.escape(knotenId)}"]`) : null;
-      const erster = markiert.ranges[0];
-      if (anker) anker.scrollIntoView({ block: 'start' });
-      else if (erster) zuRangeScrollen(erster);
-      else el.scrollIntoView({ block: 'start' });
+      // The first hit inside the chosen Baustein is the current one (else the first of the document).
+      const start = startStelle(markiert.ranges, (r) => !!anker?.contains(r.startContainer));
+      onStellen(markiert.ranges, start);
+      if (markiert.ranges.length === 0) {
+        if (anker) anker.scrollIntoView({ block: 'start' });
+        else el.scrollIntoView({ block: 'start' });
+      }
     }, 50);
     return () => {
       clearTimeout(timer);
       aufraeumen();
+      onStellen([], 0);
     };
-  }, [eingabe, begriffeSchluessel, knotenId]);
+  }, [eingabe, begriffeSchluessel, knotenId, onStellen]);
 
   return (
     <div ref={host}>
@@ -86,12 +105,23 @@ function AppTreffer({
   t,
   f,
   begriffe,
-}: Readonly<{ t: ProtokollSucheTrefferDto; f: number; begriffe: readonly string[] }>) {
+  onStellen,
+}: Readonly<{
+  t: ProtokollSucheTrefferDto;
+  f: number;
+  begriffe: readonly string[];
+  onStellen: StellenMelden;
+}>) {
   const q = useProtokoll(t.id);
   return (
     <InhaltLaden q={q}>
       {q.data && (
-        <AppInhalt dto={q.data} begriffe={begriffe} knotenId={t.fundstellen[f]?.knotenId} />
+        <AppInhalt
+          dto={q.data}
+          begriffe={begriffe}
+          knotenId={t.fundstellen[f]?.knotenId}
+          onStellen={onStellen}
+        />
       )}
     </InhaltLaden>
   );
@@ -101,18 +131,32 @@ function ArchivTreffer({
   t,
   f,
   begriffe,
-}: Readonly<{ t: ProtokollSucheTrefferDto; f: number; begriffe: readonly string[] }>) {
+  onStellen,
+}: Readonly<{
+  t: ProtokollSucheTrefferDto;
+  f: number;
+  begriffe: readonly string[];
+  onStellen: StellenMelden;
+}>) {
   const q = useProtokollArchiv(t.id);
   return (
     <InhaltLaden q={q}>
-      {q.data && <PdfSeiten url={q.data.url} seite={t.fundstellen[f]?.seite} begriffe={begriffe} />}
+      {q.data && (
+        <PdfSeiten
+          url={q.data.url}
+          seite={t.fundstellen[f]?.seite}
+          begriffe={begriffe}
+          onStellen={onStellen}
+        />
+      )}
     </InhaltLaden>
   );
 }
 
 /**
  * Preview of a search hit in a drawer (full screen on phones): the document at the place of the hit
- * with the search terms marked; previous/next hit of the result list below.
+ * with the search terms marked; previous/next protocol of the result list (chevrons left/right) and
+ * previous/next position in the open document (chevrons up/down, "Stelle k / n").
  */
 export function TrefferVorschau({
   treffer,
@@ -143,6 +187,25 @@ export function TrefferVorschau({
   const stelle = treffer.fundstellen[fundstelle];
   const [inhalt, setInhalt] = useState<HTMLDivElement | null>(null);
   const [kopf, setKopf] = useState<HTMLElement | null>(null);
+  // All marked positions of the open document and the current one (local state, not in the URL).
+  const [stellen, setStellen] = useState<{ ranges: Range[]; aktuell: number }>({
+    ranges: [],
+    aktuell: 0,
+  });
+  const stellenMelden = useCallback<StellenMelden>(
+    (ranges, start) => setStellen({ ranges, aktuell: start }),
+    [],
+  );
+  const anzahlStellen = stellen.ranges.length;
+
+  // The current position is marked stronger and scrolled to (also without the Highlight API).
+  useEffect(() => {
+    const range = stellen.ranges[stellen.aktuell];
+    if (!range) return;
+    const entfernen = aktiveStelleMarkieren(range);
+    zuRangeScrollen(range);
+    return entfernen;
+  }, [stellen]);
 
   // The header covers the top of the scroll container: jumps (scrollIntoView) keep its height free.
   useEffect(() => {
@@ -178,28 +241,71 @@ export function TrefferVorschau({
                 {tagAnzeigen(`${treffer.datum}T12:00:00Z`)} · {PROTOKOLL_ART_LABELS[treffer.art]}
               </Text>
             </Group>
-            <Group justify="space-between" gap="xs">
-              <Group gap="xs" wrap="nowrap">
-                <ActionIcon
-                  {...knopf}
-                  onClick={onVorher}
-                  disabled={nr <= 1}
-                  aria-label="Vorheriger Treffer"
-                >
-                  <IconChevronLeft size={20} />
-                </ActionIcon>
-                <Text size="sm" aria-live="polite">
-                  {nr} / {gesamt}
+            <Group justify="space-between" align="flex-end" gap="xs">
+              <Stack gap={2}>
+                <Text size="xs" c="dimmed">
+                  Protokoll
                 </Text>
-                <ActionIcon
-                  {...knopf}
-                  onClick={onNachher}
-                  disabled={nr >= gesamt}
-                  aria-label="Nächster Treffer"
-                >
-                  <IconChevronRight size={20} />
-                </ActionIcon>
-              </Group>
+                <Group gap="xs" wrap="nowrap">
+                  <ActionIcon
+                    {...knopf}
+                    onClick={onVorher}
+                    disabled={nr <= 1}
+                    aria-label="Vorheriger Treffer"
+                  >
+                    <IconChevronLeft size={20} />
+                  </ActionIcon>
+                  <Text size="sm" aria-live="polite">
+                    {nr} / {gesamt}
+                  </Text>
+                  <ActionIcon
+                    {...knopf}
+                    onClick={onNachher}
+                    disabled={nr >= gesamt}
+                    aria-label="Nächster Treffer"
+                  >
+                    <IconChevronRight size={20} />
+                  </ActionIcon>
+                </Group>
+              </Stack>
+              <Stack gap={2}>
+                <Text size="xs" c="dimmed">
+                  Stelle im Protokoll
+                </Text>
+                <Group gap="xs" wrap="nowrap">
+                  <ActionIcon
+                    {...knopf}
+                    onClick={() =>
+                      setStellen((s) => ({
+                        ...s,
+                        aktuell: stelleWechseln(s.aktuell, s.ranges.length, -1),
+                      }))
+                    }
+                    disabled={stellen.aktuell <= 0}
+                    aria-label="Vorherige Stelle"
+                  >
+                    <IconChevronUp size={20} />
+                  </ActionIcon>
+                  <Text size="sm" aria-live="polite">
+                    {anzahlStellen > 0 ? `${stellen.aktuell + 1} / ${anzahlStellen}` : '– / –'}
+                  </Text>
+                  <ActionIcon
+                    {...knopf}
+                    onClick={() =>
+                      setStellen((s) => ({
+                        ...s,
+                        aktuell: stelleWechseln(s.aktuell, s.ranges.length, 1),
+                      }))
+                    }
+                    disabled={stellen.aktuell >= anzahlStellen - 1}
+                    aria-label="Nächste Stelle"
+                  >
+                    <IconChevronDown size={20} />
+                  </ActionIcon>
+                </Group>
+              </Stack>
+            </Group>
+            <Group>
               <Button
                 component={Link}
                 to={ziel}
@@ -220,9 +326,19 @@ export function TrefferVorschau({
         <Drawer.Body p="sm" pb="calc(var(--mantine-spacing-sm) + env(safe-area-inset-bottom))">
           <Box key={`${treffer.quelle}-${treffer.id}`}>
             {archiv ? (
-              <ArchivTreffer t={treffer} f={fundstelle} begriffe={begriffe} />
+              <ArchivTreffer
+                t={treffer}
+                f={fundstelle}
+                begriffe={begriffe}
+                onStellen={stellenMelden}
+              />
             ) : (
-              <AppTreffer t={treffer} f={fundstelle} begriffe={begriffe} />
+              <AppTreffer
+                t={treffer}
+                f={fundstelle}
+                begriffe={begriffe}
+                onStellen={stellenMelden}
+              />
             )}
           </Box>
         </Drawer.Body>

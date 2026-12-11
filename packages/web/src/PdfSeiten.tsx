@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { getDocument, GlobalWorkerOptions, TextLayer, type PDFDocumentProxy } from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 
+import { startStelle } from './protokoll/sucheLogik';
 import { textHervorheben, zuRangeScrollen } from './textHervorheben';
 
 GlobalWorkerOptions.workerSrc = workerUrl;
@@ -16,6 +17,7 @@ export function PdfSeiten({
   url,
   seite,
   begriffe,
+  onStellen,
   onFehler,
 }: Readonly<{
   url: string;
@@ -25,6 +27,12 @@ export function PdfSeiten({
    * `textHervorheben`) and the view scrolls to the first hit on page `seite`.
    */
   begriffe?: readonly string[];
+  /**
+   * Reports all hit ranges of all pages (document order) and the index of the first hit on page
+   * `seite` (0 if none); with hits the caller scrolls to the current one itself. Called with an empty
+   * list when the marking is removed. Must be stable (e.g. from `useCallback`).
+   */
+  onStellen?: (ranges: Range[], start: number) => void;
   onFehler?: () => void;
 }>) {
   const host = useRef<HTMLDivElement>(null);
@@ -125,20 +133,23 @@ export function PdfSeiten({
     if (!seitenElemente) return;
     const suchbegriffe = begriffeSchluessel ? begriffeSchluessel.split('\u0000') : [];
     const aufraeumer: (() => void)[] = [];
-    const trefferJeSeite: Range[][] = [];
+    const alle: Range[] = [];
     for (const rahmen of seitenElemente) {
       const markiert = textHervorheben(rahmen, suchbegriffe, { trenner: 'knoten' });
       aufraeumer.push(markiert.aufraeumen);
-      trefferJeSeite.push(markiert.ranges);
+      alle.push(...markiert.ranges);
     }
     const zielIndex = Math.min(seite ?? 1, seitenElemente.length) - 1;
-    const ersterTreffer = trefferJeSeite[zielIndex]?.[0];
-    if (ersterTreffer) zuRangeScrollen(ersterTreffer);
-    else if (seite && seite > 1) seitenElemente[zielIndex]?.scrollIntoView({ block: 'start' });
+    const zielSeite = seitenElemente[zielIndex];
+    const start = startStelle(alle, (r) => !!zielSeite?.contains(r.startContainer));
+    if (onStellen) onStellen(alle, start);
+    else if (alle[start]) zuRangeScrollen(alle[start]);
+    if (alle.length === 0 && seite && seite > 1) zielSeite?.scrollIntoView({ block: 'start' });
     return () => {
       for (const f of aufraeumer) f();
+      onStellen?.([], 0);
     };
-  }, [seitenElemente, seite, begriffeSchluessel]);
+  }, [seitenElemente, seite, begriffeSchluessel, onStellen]);
 
   return (
     <Box>
