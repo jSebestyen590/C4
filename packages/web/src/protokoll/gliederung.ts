@@ -2,28 +2,18 @@ import type { EditorState, Transaction } from '@tiptap/pm/state';
 import type { Node as PmNode } from '@tiptap/pm/model';
 import {
   BAUSTEIN_TYPEN,
+  gliederungTitel,
   istMerker,
   PROTOKOLL_ABSCHNITTE,
-  eventUeberschrift,
   darfInNotizen,
   istNurInNotizen,
   istVerschachtelbar,
   kannBausteineEnthalten,
-  vergangenesUeberschrift,
-  type BausteinAnwaerterDaten,
-  type BausteinAnwesenheitDaten,
-  type BausteinAufnahmeDaten,
-  type BausteinBeschlussDaten,
-  type BausteinEmDaten,
-  type BausteinEventDaten,
-  type BausteinMeinungsbildDaten,
   type BausteinTyp,
-  type BausteinVergangenesEventDaten,
-  type BausteinWahlDaten,
   type ProtokollAbschnitt,
 } from '@c4/shared';
-import { bausteinKategorie, type KategorieNamen } from './kategorieNamen';
-import { BAUSTEIN_TITEL, bausteinSymbol } from './symbole';
+import type { KategorieNamen } from './kategorieNamen';
+import { bausteinSymbol } from './symbole';
 import type { SlashSymbol } from './slashLogik';
 import { ABSCHNITT_TITEL } from './schema';
 
@@ -48,6 +38,8 @@ export interface GliederungAbschnitt {
   titel: string;
   eintraege: GliederungEintrag[];
 }
+
+export { gliederungTitel };
 
 const istBaustein = (node: PmNode): boolean =>
   (BAUSTEIN_TYPEN as readonly string[]).includes(node.type.name);
@@ -82,84 +74,6 @@ export function aktiveStelleId(doc: PmNode, pos: number): string | null {
     return true;
   });
   return davor ?? abschnittId;
-}
-
-const TITEL_LAENGE = 80;
-const kurz = (text: string): string => {
-  const t = text.replace(/\s+/g, ' ').trim();
-  return t.length > TITEL_LAENGE ? `${t.slice(0, TITEL_LAENGE - 1)}…` : t;
-};
-const mit = (praefix: string, text: string): string => {
-  const t = kurz(text);
-  return t ? `${praefix}: ${t}` : praefix;
-};
-
-/** Short title of a Baustein; `personName` resolves a `sub` to the name shown for a person. */
-export function gliederungTitel(
-  typ: BausteinTyp,
-  daten: unknown,
-  personName: (sub: string) => string | undefined = () => undefined,
-  kategorien?: KategorieNamen,
-  /** The free text of the Baustein (the Merker is titled by its beginning). */
-  text = '',
-): string {
-  const d = (daten ?? {}) as Record<string, unknown>;
-  const person = (sub: unknown, name: unknown): string =>
-    (typeof sub === 'string' ? personName(sub) : undefined) ??
-    (typeof name === 'string' ? name : '');
-  switch (typ) {
-    case 'bausteinEvent':
-      return (
-        kurz(
-          eventUeberschrift({
-            ...(d as unknown as BausteinEventDaten),
-            kategorie: bausteinKategorie(typ, d, kategorien),
-          }),
-        ) || BAUSTEIN_TITEL[typ]
-      );
-    case 'bausteinThema':
-    case 'bausteinSitzungsthema':
-      return kurz(String(d.titel ?? '')) || BAUSTEIN_TITEL[typ];
-    case 'bausteinVergangenesEvent':
-      return (
-        kurz(
-          vergangenesUeberschrift({
-            ...(d as unknown as BausteinVergangenesEventDaten),
-            kategorie: bausteinKategorie(typ, d, kategorien),
-          }),
-        ) || BAUSTEIN_TITEL[typ]
-      );
-    case 'bausteinAnwaerter': {
-      const a = d as unknown as BausteinAnwaerterDaten;
-      return kurz(`${a.vorname ?? ''} ${a.nachname ?? ''}`) || BAUSTEIN_TITEL[typ];
-    }
-    case 'bausteinMerker':
-      return mit(BAUSTEIN_TITEL[typ], text);
-    case 'bausteinTodo':
-      return mit(BAUSTEIN_TITEL[typ], String(d.titel ?? ''));
-    case 'bausteinBeschluss':
-      return mit(BAUSTEIN_TITEL[typ], (d as unknown as BausteinBeschlussDaten).antrag ?? '');
-    case 'bausteinMeinungsbild':
-      return mit(BAUSTEIN_TITEL[typ], (d as unknown as BausteinMeinungsbildDaten).frage ?? '');
-    case 'bausteinAuswahl':
-      return mit('Abstimmung', String(d.frage ?? ''));
-    case 'bausteinWahl':
-      return mit(BAUSTEIN_TITEL[typ], (d as unknown as BausteinWahlDaten).posten ?? '');
-    case 'bausteinAufnahme': {
-      const a = d as unknown as BausteinAufnahmeDaten;
-      return mit(BAUSTEIN_TITEL[typ], person(a.sub, a.name));
-    }
-    case 'bausteinEm': {
-      const e = d as unknown as BausteinEmDaten;
-      return mit(BAUSTEIN_TITEL[typ], person(e.sub, e.name));
-    }
-    case 'bausteinAnwesenheit': {
-      const a = d as unknown as BausteinAnwesenheitDaten;
-      const wort = a.art === 'geht' ? 'geht' : 'erscheint';
-      const name = person(a.sub, a.name);
-      return name ? kurz(`${name} ${wort}`) : wort === 'geht' ? 'Geht' : 'Erscheint';
-    }
-  }
 }
 
 interface Unterbaustein {

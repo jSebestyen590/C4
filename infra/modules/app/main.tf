@@ -173,6 +173,18 @@ resource "aws_iam_role_policy" "lambda" {
         ]
       },
       {
+        # Archived minutes (PDFs, imported locally): the API reads and deletes them, never writes.
+        Effect   = "Allow"
+        Action   = ["s3:GetObject", "s3:DeleteObject"]
+        Resource = "${aws_s3_bucket.profilbilder.arn}/protokollarchiv/*"
+      },
+      {
+        # Search index of the minutes: read (HeadObject needs s3:GetObject) and write.
+        Effect   = "Allow"
+        Action   = ["s3:GetObject", "s3:PutObject"]
+        Resource = "${aws_s3_bucket.profilbilder.arn}/suchindex/*"
+      },
+      {
         # Finanzarchiv: write and read only (incl. versions). No delete, no BypassGovernanceRetention.
         Effect   = "Allow"
         Action   = ["s3:PutObject", "s3:GetObject", "s3:GetObjectVersion", "s3:ListBucket", "s3:ListBucketVersions"]
@@ -441,6 +453,29 @@ resource "aws_scheduler_schedule" "finanz_export" {
   }
 }
 
+# Search index of the minutes: full rebuild nightly at 03:30 Berlin time (safety net for failed rebuilds).
+resource "aws_scheduler_schedule" "suchindex" {
+  name                         = "${local.name}-suchindex"
+  description                  = "Rebuilds the full-text search index of the minutes"
+  schedule_expression          = "cron(30 3 * * ? *)"
+  schedule_expression_timezone = "Europe/Berlin"
+
+  flexible_time_window {
+    mode = "OFF"
+  }
+
+  target {
+    arn      = aws_lambda_function.api.arn
+    role_arn = aws_iam_role.scheduler.arn
+    input    = jsonencode({ c4 = "suchindex" })
+
+    retry_policy {
+      maximum_retry_attempts       = 2
+      maximum_event_age_in_seconds = 3600
+    }
+  }
+}
+
 # The self-invoke of the Datenexport job must not be retried: a retry would build the export twice.
 resource "aws_lambda_function_event_invoke_config" "api" {
   function_name          = aws_lambda_function.api.function_name
@@ -650,9 +685,9 @@ resource "aws_s3_bucket_lifecycle_configuration" "finanzarchiv" {
 resource "aws_s3_bucket_cors_configuration" "finanzarchiv" {
   bucket = aws_s3_bucket.finanzarchiv.id
   cors_rule {
-    allowed_methods = ["PUT"]
+    allowed_methods = ["GET", "PUT"]
     allowed_origins = concat([local.app_origin], local.local_orig)
-    allowed_headers = ["content-type", "x-amz-checksum-sha256"]
+    allowed_headers = ["content-type", "x-amz-checksum-sha256", "range"]
     max_age_seconds = 3000
   }
 }

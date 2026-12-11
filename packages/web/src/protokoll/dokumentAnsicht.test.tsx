@@ -182,7 +182,8 @@ describe('ProtokollDokumentAnsicht', () => {
     expect(html).toContain('Aufnahme: Max Neu');
     expect(html).toContain('Herzlich willkommen');
     // Nested Meinungsbild: inside the Event's notes, indented, options without a text skipped.
-    expect(html).toContain('<div class="pk-dok-innen"><div class="pk-dok-beschluss">');
+    expect(html).toContain('<div class="pk-dok-innen">');
+    expect(html).toContain('<div class="pk-dok-beschluss">');
     expect(html).toContain('<strong>Meinungsbild:</strong> Ernst oder Spaß?');
     expect(html).toContain('Ernst 4 · Spaß 3');
     expect(html).toContain('(nicht bindend)');

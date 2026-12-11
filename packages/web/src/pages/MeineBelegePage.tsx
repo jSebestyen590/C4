@@ -1,8 +1,10 @@
-import { Alert, Badge, Button, Group, Loader, SimpleGrid, Stack, Text, Title } from '@mantine/core';
+import { Alert, Badge, Button, Grid, Group, Loader, Stack, Text, Title } from '@mantine/core';
 import { IconPlus } from '@tabler/icons-react';
 import { Link } from 'react-router-dom';
 import {
   centAnzeigen,
+  heuteBerlin,
+  type Gegendert,
   EINREICHUNG_STATUS_LABELS,
   type EinreichungDto,
   type EinreichungStatus,
@@ -11,6 +13,14 @@ import {
 import { datumDe, einreichungPfad, useEinreichungen, useMeineAuslagen } from '../finanzenDaten';
 import { KennzahlKachel, tageAnzeige } from '../KennzahlKachel';
 import { KlickKarte } from '../KartenOderTabelle';
+import { InfoHinweis } from '../InfoHinweis';
+import { HILFE } from '../finanzenHilfe';
+
+const GEBUCHT_VON: Gegendert = {
+  maennlich: 'Vom Finanzer gebucht',
+  weiblich: 'Von der Finanzerin gebucht',
+  neutral: 'Von der Finanzer:in gebucht',
+};
 
 export const EINREICHUNG_FARBE: Record<EinreichungStatus, string> = {
   eingereicht: 'blue',
@@ -42,9 +52,16 @@ export function EinreichungKarte({ e }: Readonly<{ e: EinreichungDto }>) {
               {datumDe(e.belegdatum)}
             </Text>
           </Stack>
-          <Text fw={600} style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
-            {e.betragCent === null ? '–' : centAnzeigen(e.betragCent)}
-          </Text>
+          <Stack gap={0} align="flex-end">
+            <Text fw={600} style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+              {e.betragCent === null ? '–' : centAnzeigen(e.betragCent)}
+            </Text>
+            {e.gebuchtCent !== null && e.betragCent !== null && e.gebuchtCent !== e.betragCent && (
+              <Text size="sm" c="red" ta="right">
+                {GEBUCHT_VON[e.gebuchtVonAnrede ?? 'neutral']}: {centAnzeigen(e.gebuchtCent)}
+              </Text>
+            )}
+          </Stack>
         </Group>
         <Group gap="xs">
           <EinreichungStatusBadge status={e.status} />
@@ -64,33 +81,88 @@ export function EinreichungKarte({ e }: Readonly<{ e: EinreichungDto }>) {
   );
 }
 
-/** Overview of the own Auslagen; negative open sum means the member owes the Verein. */
-export function MeineAuslagenKarte({ a }: Readonly<{ a: MeineAuslagenDto }>) {
-  const tage = a.jahr.verzoegerungEinreichung ?? a.jahr.verzoegerungBeleg;
+/** Two lines "Gebucht" (booked sum) and "Eingereicht" (submissions not yet booked). */
+function GebuchtEingereicht({
+  gebucht,
+  eingereicht,
+}: Readonly<{ gebucht: number; eingereicht: number }>) {
+  return (
+    <>
+      {(
+        [
+          ['Gebucht', gebucht],
+          ['Eingereicht', eingereicht],
+        ] as const
+      ).map(([text, cent]) => (
+        <Group key={text} justify="space-between" wrap="nowrap" gap="xs">
+          <Text fw={700} fz="md">
+            {text}:
+          </Text>
+          <Text fw={700} fz="md" style={{ whiteSpace: 'nowrap' }}>
+            {centAnzeigen(cent)}
+          </Text>
+        </Group>
+      ))}
+    </>
+  );
+}
+
+/**
+ * Overview of the own Auslagen: booked figures from the API (`a`, null before the first booked
+ * Beleg) plus the submissions not booked yet; negative open sum means the member owes the Verein.
+ */
+export function MeineAuslagenKarte({
+  a,
+  einreichungen,
+}: Readonly<{ a: MeineAuslagenDto | null; einreichungen: readonly EinreichungDto[] }>) {
+  const jahr = a?.jahr.jahr ?? Number(heuteBerlin().slice(0, 4));
+  const offen = einreichungen.filter((e) => e.status === 'eingereicht');
+  const summe = (l: readonly EinreichungDto[]) => l.reduce((s, e) => s + (e.betragCent ?? 0), 0);
+  const imJahr = offen.filter((e) => e.belegdatum?.startsWith(`${jahr}-`));
+  const offenCent = a?.offenCent ?? 0;
+  const anzahl = (a?.offenAnzahl ?? 0) + offen.length;
+  const tage = a ? (a.jahr.verzoegerungEinreichung ?? a.jahr.verzoegerungBeleg) : null;
   return (
     <Stack gap="xs">
-      <Title order={4}>Meine Auslagen</Title>
-      <SimpleGrid cols={{ base: 2, sm: 4 }} aria-label="Meine Auslagen">
-        <KennzahlKachel
-          label={a.offenCent < 0 ? 'Du schuldest' : 'Offen'}
-          wert={centAnzeigen(Math.abs(a.offenCent))}
-          zusatz={
-            a.offenAnzahl === 0
-              ? 'nichts offen'
-              : `${a.offenAnzahl} ${a.offenAnzahl === 1 ? 'Beleg' : 'Belege'}${
-                  a.aeltesteOffen
-                    ? `, älteste seit ${a.aeltesteOffen.tage} ${a.aeltesteOffen.tage === 1 ? 'Tag' : 'Tagen'}`
-                    : ''
-                }`
-          }
-        />
-        <KennzahlKachel label={`Ausgelegt ${a.jahr.jahr}`} wert={centAnzeigen(a.jahr.summeCent)} />
-        <KennzahlKachel
-          label={`Erstattet ${a.jahr.jahr}`}
-          wert={centAnzeigen(a.jahr.erstattetCent)}
-        />
-        <KennzahlKachel label="Ø bis zur Erstattung" wert={tageAnzeige(tage)} />
-      </SimpleGrid>
+      <Group gap={4}>
+        <Title order={4}>Meine Auslagen</Title>
+        <InfoHinweis feld="Status" text={HILFE.belege.einreichungStatus} />
+      </Group>
+      {/* Phone: the two-line tiles take the full width, the others share a row. */}
+      <Grid aria-label="Meine Auslagen">
+        <Grid.Col span={{ base: 12, sm: 6, lg: 3 }}>
+          <KennzahlKachel
+            label={offenCent < 0 ? 'Du schuldest' : 'Offen'}
+            wert={<GebuchtEingereicht gebucht={Math.abs(offenCent)} eingereicht={summe(offen)} />}
+            zusatz={
+              anzahl === 0
+                ? 'nichts offen'
+                : `${anzahl} ${anzahl === 1 ? 'Beleg' : 'Belege'}${
+                    a?.aeltesteOffen
+                      ? `, älteste gebuchte seit ${a.aeltesteOffen.tage} ${a.aeltesteOffen.tage === 1 ? 'Tag' : 'Tagen'}`
+                      : ''
+                  }`
+            }
+          />
+        </Grid.Col>
+        <Grid.Col span={{ base: 12, sm: 6, lg: 3 }}>
+          <KennzahlKachel
+            label={`Ausgelegt ${jahr}`}
+            wert={
+              <GebuchtEingereicht gebucht={a?.jahr.summeCent ?? 0} eingereicht={summe(imJahr)} />
+            }
+          />
+        </Grid.Col>
+        <Grid.Col span={{ base: 6, lg: 3 }}>
+          <KennzahlKachel
+            label={`Erstattet ${jahr}`}
+            wert={centAnzeigen(a?.jahr.erstattetCent ?? 0)}
+          />
+        </Grid.Col>
+        <Grid.Col span={{ base: 6, lg: 3 }}>
+          <KennzahlKachel label="Ø bis zur Erstattung" wert={tageAnzeige(tage)} />
+        </Grid.Col>
+      </Grid>
     </Stack>
   );
 }
@@ -117,7 +189,9 @@ export function MeineBelegePage() {
       >
         Beleg einreichen
       </Button>
-      {auslagen.data && <MeineAuslagenKarte a={auslagen.data} />}
+      {auslagen.isSuccess && liste.data && (auslagen.data || liste.data.length > 0) && (
+        <MeineAuslagenKarte a={auslagen.data} einreichungen={liste.data} />
+      )}
       {liste.isPending && <Loader />}
       {liste.isError && <Alert color="red">Deine Belege konnten nicht geladen werden.</Alert>}
       {liste.data?.length === 0 && <Text c="dimmed">Du hast noch keinen Beleg eingereicht.</Text>}

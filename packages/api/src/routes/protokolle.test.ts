@@ -8,6 +8,7 @@ import {
   type ProtokollDto,
   type ProtokollStatusAntwort,
   type ProtokollListeEintragDto,
+  type ProtokollListeAntwort,
   bausteinErzeugen,
   bausteinLeer,
   protokollKopfLeer,
@@ -362,9 +363,11 @@ describe('protokolle', () => {
     const t = await setup();
     await t.anlegen('admin-token', { eventId: 's1' });
     await t.anlegen('vorstand-token', { eventId: 's2' });
-    const liste = (await (
-      await t.app.request('/api/protokolle', json('reader-token', 'GET'))
-    ).json()) as ProtokollListeEintragDto[];
+    const liste = (
+      (await (await t.app.request('/api/protokolle', json('reader-token', 'GET'))).json()) as {
+        protokolle: ProtokollListeEintragDto[];
+      }
+    ).protokolle;
     expect(liste.map((p) => p.eventId)).toEqual(['s2', 's1']);
     expect(liste[0]).toMatchObject({
       titel: 'Sitzung',
@@ -1336,9 +1339,11 @@ describe('protokolle', () => {
       expect(json1).not.toContain(`protokollbilder/${t.id}/`);
       expect(Object.keys(kopie.bilder)).toEqual([`protokollbilder/${offId}/${uuid}.jpg`]);
       // The list shows both with their links.
-      const liste = (await (
-        await t.app.request('/api/protokolle', json('reader-token', 'GET'))
-      ).json()) as ProtokollListeEintragDto[];
+      const liste = (
+        (await (await t.app.request('/api/protokolle', json('reader-token', 'GET'))).json()) as {
+          protokolle: ProtokollListeEintragDto[];
+        }
+      ).protokolle;
       expect(liste.map((p) => [p.id, p.offiziellVon, p.offiziellId]).sort()).toEqual(
         [
           [t.id, null, offId],
@@ -2140,6 +2145,140 @@ describe('protokolle', () => {
       });
       // The calendar is asked from the earlier Sitzung on, or for 92 days without one.
       expect(t.kalender.events).toHaveBeenLastCalledWith('2026-08-03', expect.any(String));
+    });
+  });
+
+  describe('Suche und Archiv', () => {
+    const archivAnlegen = (t: Awaited<ReturnType<typeof setup>>, texte = ['Bierpreis erhöht']) =>
+      t.protokollArchiv.anlegen(
+        {
+          sha256: 'abc',
+          datum: '2008-03-12',
+          art: 'sitzung',
+          titel: 'Sitzung 12.03.2008',
+          dateiname: 'p.pdf',
+          s3Key: 'protokollarchiv/abc.pdf',
+          groesse: 10,
+        },
+        texte,
+      );
+
+    it('lets readers search and read, only writers change or delete archive entries', async () => {
+      const t = await setup();
+      const a = await archivAnlegen(t);
+      const treffer = await t.app.request(
+        '/api/protokolle/suche?q=bierpreis',
+        json('reader-token', 'GET'),
+      );
+      expect(treffer.status).toBe(200);
+      expect(
+        ((await treffer.json()) as { treffer: { id: string }[] }).treffer.map((x) => x.id),
+      ).toEqual([a.id]);
+      const dto = await t.app.request(
+        `/api/protokolle/archiv/${a.id}`,
+        json('reader-token', 'GET'),
+      );
+      expect(await dto.json()).toMatchObject({
+        id: a.id,
+        titel: 'Sitzung 12.03.2008',
+        url: 'https://archiv.test/protokollarchiv/abc.pdf',
+        seiten: 1,
+      });
+      const aendern = { datum: '2008-03-13', art: 'mitgliederversammlung', titel: 'MV 2008' };
+      for (const [url, method, body] of [
+        [`/api/protokolle/archiv/${a.id}`, 'PUT', aendern],
+        [`/api/protokolle/archiv/${a.id}`, 'DELETE', undefined],
+      ] as const) {
+        for (const token of ['reader-token', 'member-token']) {
+          expect((await t.app.request(url, json(token, method, body))).status).toBe(403);
+        }
+      }
+      expect((await t.app.request('/api/protokolle/suche?q=bier')).status).toBe(401);
+    });
+
+    it('answers 400 for an invalid search and 404 for an unknown archive entry', async () => {
+      const t = await setup();
+      for (const query of ['', '?q=ab', '?q=bier&von=abc', '?q=bier&quelle=x']) {
+        const res = await t.app.request(
+          `/api/protokolle/suche${query}`,
+          json('reader-token', 'GET'),
+        );
+        expect(res.status, query).toBe(400);
+      }
+      expect(
+        (await t.app.request('/api/protokolle/archiv/x', json('reader-token', 'GET'))).status,
+      ).toBe(404);
+      const aendern = { datum: '2008-03-13', art: 'sitzung', titel: 'MV' };
+      expect(
+        (await t.app.request('/api/protokolle/archiv/x', json('admin-token', 'PUT', aendern)))
+          .status,
+      ).toBe(404);
+      expect(
+        (await t.app.request('/api/protokolle/archiv/x', json('admin-token', 'DELETE'))).status,
+      ).toBe(404);
+      const a = await archivAnlegen(t);
+      for (const body of [
+        { ...aendern, titel: '' },
+        { ...aendern, datum: 'gestern' },
+        { ...aendern, art: 'x' },
+      ]) {
+        expect(
+          (await t.app.request(`/api/protokolle/archiv/${a.id}`, json('admin-token', 'PUT', body)))
+            .status,
+        ).toBe(400);
+      }
+    });
+
+    it('corrects an archive entry, deletes it with its file and rebuilds the index', async () => {
+      const t = await setup();
+      const a = await archivAnlegen(t);
+      const aendern = { datum: '2008-03-13', art: 'mitgliederversammlung', titel: 'MV 2008' };
+      const put = await t.app.request(
+        `/api/protokolle/archiv/${a.id}`,
+        json('admin-token', 'PUT', aendern),
+      );
+      expect(put.status).toBe(200);
+      expect(await put.json()).toMatchObject(aendern);
+      await vi.waitFor(() => expect(t.suchindexDatei.schreibungen).toBe(1));
+      const liste = (await (
+        await t.app.request('/api/protokolle', json('reader-token', 'GET'))
+      ).json()) as ProtokollListeAntwort;
+      expect(liste.archiv).toEqual([{ id: a.id, ...aendern, seiten: 1 }]);
+      expect(
+        (await t.app.request(`/api/protokolle/archiv/${a.id}`, json('admin-token', 'DELETE')))
+          .status,
+      ).toBe(200);
+      expect(t.protokollArchivDateien.geloescht).toEqual(['protokollarchiv/abc.pdf']);
+      expect(await t.protokollArchiv.holen(a.id)).toBeUndefined();
+      await vi.waitFor(() => expect(t.suchindexDatei.schreibungen).toBe(2));
+    });
+
+    it('rebuilds the index when a protocol is closed and reopened', async () => {
+      const t = await setup();
+      const id = (await (await t.anlegen('admin-token', { eventId: 's1' })).json()).id as string;
+      expect(t.suchindexDatei.schreibungen).toBe(0);
+      const status = (s: string) =>
+        t.app.request(`/api/protokolle/${id}/status`, json('admin-token', 'PUT', { status: s }));
+      expect((await status('abgeschlossen')).status).toBe(200);
+      await vi.waitFor(() => expect(t.suchindexDatei.schreibungen).toBe(1));
+      expect((await status('entwurf')).status).toBe(200);
+      await vi.waitFor(() => expect(t.suchindexDatei.schreibungen).toBe(2));
+    });
+
+    it('does not fail the request when the rebuild cannot be triggered', async () => {
+      const t = await setup();
+      const id = (await (await t.anlegen('admin-token', { eventId: 's1' })).json()).id as string;
+      vi.spyOn(t.protokollSuche, 'neuAufbauenAnstossen').mockRejectedValue(
+        new Error('Lambda down'),
+      );
+      const fehler = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const res = await t.app.request(
+        `/api/protokolle/${id}/status`,
+        json('admin-token', 'PUT', { status: 'abgeschlossen' }),
+      );
+      expect(res.status).toBe(200);
+      expect(fehler).toHaveBeenCalled();
+      fehler.mockRestore();
     });
   });
 });

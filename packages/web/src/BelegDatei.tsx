@@ -2,11 +2,13 @@ import { Alert, Anchor, Box, Button, Group, Paper, Progress, Stack, Text } from 
 import {
   IconCamera,
   IconFileUpload,
+  IconReceipt,
   IconZoomIn,
   IconZoomOut,
   IconZoomReset,
 } from '@tabler/icons-react';
 import { useRef, useState } from 'react';
+import { PdfSeiten } from './PdfSeiten';
 import { NeuerTabLink } from './NeuerTabLink';
 import {
   BELEG_DATEI_MAX_BYTES,
@@ -21,6 +23,9 @@ import { belegPfad, jsonOderFehler } from './finanzenDaten';
 import { HILFE } from './finanzenHilfe';
 import { InfoHinweis } from './InfoHinweis';
 import { fehlerText } from './warenApi';
+import { BonScanner } from './belegScan/BonScanner';
+import { bildDekodierbar, fotoZuschneiden, type RelRechteck } from './belegScan/scanLogik';
+import { ZuschnittDialog } from './belegScan/ZuschnittDialog';
 
 /** PUT of the file to the presigned URL; both headers are signed, the body is the original file. */
 function hochladenAnS3(
@@ -70,16 +75,7 @@ export function BelegVorschau({
   );
   return (
     <Stack gap="xs">
-      {istPdf ? (
-        <Box
-          component="iframe"
-          src={url}
-          title={`Vorschau ${name}`}
-          h={{ base: 420, lg: 'calc(100dvh - 200px)' }}
-          w="100%"
-          style={{ border: '1px solid var(--mantine-color-default-border)', borderRadius: 4 }}
-        />
-      ) : bildFehler ? (
+      {bildFehler ? (
         <Alert color="gray">
           Dieses Format kann der Browser nicht anzeigen (z. B. HEIC). Die Datei ist trotzdem
           gespeichert.
@@ -120,12 +116,18 @@ export function BelegVorschau({
               borderRadius: 4,
             }}
           >
-            <img
-              src={url}
-              alt={`Beleg ${name}`}
-              onError={() => setBildFehler(true)}
-              style={{ width: `${zoom * 100}%`, maxWidth: 'none', display: 'block' }}
-            />
+            {istPdf ? (
+              <Box style={{ width: `${zoom * 100}%` }}>
+                <PdfSeiten url={url} />
+              </Box>
+            ) : (
+              <img
+                src={url}
+                alt={`Beleg ${name}`}
+                onError={() => setBildFehler(true)}
+                style={{ width: `${zoom * 100}%`, maxWidth: 'none', display: 'block' }}
+              />
+            )}
           </Box>
         </>
       )}
@@ -174,6 +176,31 @@ export function BelegDateiFeld({
   const [meldung, setMeldung] = useState<string | null>(null);
   const [doppelt, setDoppelt] = useState<{ id: string; nummer: string } | null>(null);
   const [ziehen, setZiehen] = useState(false);
+  const [scannerOffen, setScannerOffen] = useState(false);
+  const [foto, setFoto] = useState<{ datei: File; url: string } | null>(null);
+
+  // Photo (camera, library, drag & drop): optional crop step first; PDFs and undecodable files
+  // (e.g. HEIC) go straight to the upload.
+  const fotoGewaehlt = async (gewaehlt: File | undefined) => {
+    if (!gewaehlt) return;
+    if (!gewaehlt.type.startsWith('image/') || !(await bildDekodierbar(gewaehlt)))
+      return void verarbeiten(gewaehlt);
+    setFoto({ datei: gewaehlt, url: URL.createObjectURL(gewaehlt) });
+  };
+  const fotoAbschliessen = async (zuschnitt: RelRechteck | null) => {
+    const aktuell = foto;
+    if (!aktuell) return;
+    setFoto(null);
+    URL.revokeObjectURL(aktuell.url);
+    if (kamera.current) kamera.current.value = '';
+    if (waehlen.current) waehlen.current.value = '';
+    if (!zuschnitt) return void verarbeiten(aktuell.datei); // no crop: original file unchanged
+    try {
+      await verarbeiten(await fotoZuschneiden(aktuell.datei, zuschnitt));
+    } catch (e) {
+      setMeldung(e instanceof Error ? e.message : 'Das Foto konnte nicht zugeschnitten werden.');
+    }
+  };
 
   const verarbeiten = async (gewaehlt: File | undefined) => {
     if (!gewaehlt) return;
@@ -225,7 +252,7 @@ export function BelegDateiFeld({
         accept="image/*,application/pdf,.heic,.heif"
         hidden
         aria-label="Datei wählen"
-        onChange={(e) => void verarbeiten(e.currentTarget.files?.[0])}
+        onChange={(e) => void fotoGewaehlt(e.currentTarget.files?.[0])}
       />
       <input
         ref={kamera}
@@ -234,7 +261,7 @@ export function BelegDateiFeld({
         capture="environment"
         hidden
         aria-label="Foto aufnehmen"
-        onChange={(e) => void verarbeiten(e.currentTarget.files?.[0])}
+        onChange={(e) => void fotoGewaehlt(e.currentTarget.files?.[0])}
       />
       {!datei && laeuft === null && (
         <Paper
@@ -248,7 +275,7 @@ export function BelegDateiFeld({
           onDrop={(e) => {
             e.preventDefault();
             setZiehen(false);
-            if (!gesperrt) void verarbeiten(e.dataTransfer.files[0]);
+            if (!gesperrt) void fotoGewaehlt(e.dataTransfer.files[0]);
           }}
           style={{
             borderStyle: 'dashed',
@@ -279,10 +306,38 @@ export function BelegDateiFeld({
               >
                 Foto aufnehmen
               </Button>
+              <Button
+                size="md"
+                variant="light"
+                leftSection={<IconReceipt size={20} />}
+                onClick={() => setScannerOffen(true)}
+                disabled={gesperrt}
+                hiddenFrom="lg"
+              >
+                Langen Bon scannen
+              </Button>
             </Group>
           </Stack>
         </Paper>
       )}
+      {foto && (
+        <ZuschnittDialog
+          basisUrl={foto.url}
+          start={null}
+          hinweis="Schneide den Beleg zu, falls nötig. Der ganze Beleg muss lesbar bleiben."
+          onUebernehmen={(z) => void fotoAbschliessen(z)}
+          onAbbrechen={() => {
+            URL.revokeObjectURL(foto.url);
+            setFoto(null);
+            if (kamera.current) kamera.current.value = '';
+          }}
+        />
+      )}
+      <BonScanner
+        opened={scannerOffen}
+        onClose={() => setScannerOffen(false)}
+        onFertig={(f) => void verarbeiten(f)}
+      />
       {laeuft !== null && (
         <Stack gap={4} role="status">
           <Text size="sm">

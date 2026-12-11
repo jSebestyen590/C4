@@ -15,6 +15,8 @@ const e = (extra: Partial<EinreichungDto> = {}): EinreichungDto => ({
   verworfenGrund: null,
   belegNummer: null,
   eingereichtAm: '2026-11-19T10:00:00Z',
+  gebuchtCent: null,
+  gebuchtVonAnrede: null,
   ...extra,
 });
 
@@ -44,6 +46,16 @@ describe('EinreichungKarte', () => {
   });
 });
 
+describe('EinreichungKarte correction', () => {
+  it('shows a booked sum that differs from the submitted one, gendered', () => {
+    const h = html(
+      e({ status: 'gebucht', betragCent: 23456, gebuchtCent: 25180, gebuchtVonAnrede: 'weiblich' }),
+    );
+    expect(h).toContain('Von der Finanzerin gebucht: 251,80');
+    expect(html(e({ status: 'gebucht', gebuchtCent: 1234 }))).not.toContain('gebucht:');
+  });
+});
+
 describe('MeineAuslagenKarte', () => {
   const a = (extra: Partial<MeineAuslagenDto> = {}): MeineAuslagenDto => ({
     offenCent: 2500,
@@ -58,19 +70,27 @@ describe('MeineAuslagenKarte', () => {
     },
     ...extra,
   });
-  const render = (x: MeineAuslagenDto) =>
+  const render = (x: MeineAuslagenDto | null, liste: EinreichungDto[] = []) =>
     renderToStaticMarkup(
       <MantineProvider>
-        <MeineAuslagenKarte a={x} />
+        <MeineAuslagenKarte a={x} einreichungen={liste} />
       </MantineProvider>,
     );
 
   it('shows open, year figures and the fallback delay', () => {
     const h = render(a());
     expect(h).toContain('Offen');
-    expect(h).toContain('älteste seit 30 Tage');
+    expect(h).toContain('älteste gebuchte seit 30 Tage');
     expect(h).toContain('Ausgelegt 2026');
     expect(h).toContain('12,5 Tage');
+  });
+
+  it('adds the submissions not booked yet', () => {
+    const h = render(a(), [e({ betragCent: 12300 }), e({ status: 'gebucht', betragCent: 999 })]);
+    expect(h).toMatch(/Gebucht:<\/p>.*?25,00\s€/);
+    expect(h).toMatch(/Eingereicht:<\/p>.*?123,00\s€/);
+    expect(h).toContain('3 Belege');
+    expect(render(null, [e()])).toMatch(/Eingereicht:<\/p>.*?12,34\s€/);
   });
 
   it('says "Du schuldest" for a negative open sum', () => {

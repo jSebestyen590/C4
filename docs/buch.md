@@ -50,7 +50,7 @@ Abschnitte: Konzept, Rechte, Routen (`routes/buch.ts`), Oberfläche, Tabellen
   einer Abrechnung bekommt jedes Mitglied mit rotem Saldo einen Push `buch.ueberzug` („Du bist mit 30,50 € in der
   Barzahlung“, siehe [benachrichtigungen.md](./benachrichtigungen.md)); bei einer wiederholten Abrechnung (gleicher
   Schlüssel) nicht erneut. Externe Seiten bekommen keinen Push.
-- Die **Eintragsart** steht in `buch_eintraege.art` (Migration `0333`, nullable; `null` zählt als `'eintrag'`). Ein
+- Die **Eintragsart** steht in `buch_eintraege.art` (Migration `0337`, nullable; `null` zählt als `'eintrag'`). Ein
   **Übertrag** (`art = 'uebertrag'`, `uebertragAnlegen` in `buch.ts`) trägt den Saldo aus Access (Stand 31.12.2026) auf die
   Seite: `betrag_cent` = Saldo, Striche, Bar und Abzahlung 0, keine Abrechnung. Er zählt im Saldo, aber nicht in der
   Rangliste und der Jahresliste (`fuerRangliste` filtert auf `eintrag`), löst keinen Push aus und wirkt weder auf Kasse

@@ -43,9 +43,15 @@ import {
   type ProtokollNaechsteSitzungVorschlag,
   type ProtokollListeEintragDto,
   type ProtokollSitzungDto,
+  protokollArchivAendernSchema,
+  type ProtokollArchivListeEintragDto,
+  protokollSucheAnfrageSchema,
+  type ProtokollArchivDto,
+  type ProtokollListeAntwort,
   type ProtokollVorschlagDto,
 } from '@c4/shared';
 import { type EventKurz } from '../kalender';
+import type { ProtokollArchivEintrag } from '../protokollArchiv';
 import { NichtVerbunden, PROTOKOLL_PFAD } from '../onedrive';
 import { meldeEventAenderung } from '../kalenderBenachrichtigungen';
 import {
@@ -96,6 +102,28 @@ export const protokolleRoutes = (ctx: RoutenKontext) => {
       return protokollLeer();
     }
   };
+
+  /** Rebuilds the search index in the background; a failure only gets logged (the nightly rebuild catches up). */
+  const suchindexAnstossen = async () => {
+    try {
+      await deps.protokollSuche.neuAufbauenAnstossen();
+    } catch (err) {
+      console.error('protokolle: triggering the search index rebuild failed', err);
+    }
+  };
+
+  const archivDto = async (a: ProtokollArchivEintrag): Promise<ProtokollArchivDto> => ({
+    id: a.id,
+    titel: a.titel,
+    datum: a.datum,
+    art: a.art,
+    seiten: a.seiten,
+    dateiname: a.dateiname,
+    groesse: a.groesse,
+    url: await deps.protokollArchivDateien.anzeigeUrl(a.s3Key, a.dateiname),
+    erstelltAm: a.erstelltAm.toISOString(),
+    geaendertAm: a.geaendertAm.toISOString(),
+  });
 
   /** Stored text -> header; a damaged one reads as an empty header. */
   const protokollKopfLesen = (text: string): ProtokollKopf => {
@@ -473,7 +501,19 @@ export const protokolleRoutes = (ctx: RoutenKontext) => {
             geaendertVon: von ? mitgliedDto(von) : null,
           };
         });
-        return c.json(liste.sort((a, b) => Date.parse(b.beginn) - Date.parse(a.beginn)));
+        const archiv = (await deps.protokollArchiv.alle()).map(
+          (a): ProtokollArchivListeEintragDto => ({
+            id: a.id,
+            titel: a.titel,
+            datum: a.datum,
+            art: a.art,
+            seiten: a.seiten,
+          }),
+        );
+        return c.json<ProtokollListeAntwort>({
+          protokolle: liste.sort((a, b) => Date.parse(b.beginn) - Date.parse(a.beginn)),
+          archiv,
+        });
       })
       // Sitzungen a protocol can still be started for: past ones plus the next few upcoming ones,
       // newest first.
@@ -600,6 +640,8 @@ export const protokolleRoutes = (ctx: RoutenKontext) => {
             },
             sub,
           );
+          // The copy starts closed or as a draft like its source; the index only lists closed ones.
+          await suchindexAnstossen();
           return c.json({ id }, 201);
         } catch (err) {
           if (err instanceof ProtokollExistiert) {
@@ -608,6 +650,51 @@ export const protokolleRoutes = (ctx: RoutenKontext) => {
           }
           throw err;
         }
+      })
+      // Full-text search over closed protocols and archived PDFs (before `/:id`).
+      .get(
+        '/protokolle/suche',
+        auth,
+        protokolleLesen,
+        zValidator('query', protokollSucheAnfrageSchema),
+        async (c) => c.json({ treffer: await deps.protokollSuche.suchen(c.req.valid('query')) }),
+      )
+      .get('/protokolle/archiv/:id', auth, protokolleLesen, async (c) => {
+        const a = gefunden(
+          await deps.protokollArchiv.holen(c.req.param('id')),
+          'Archiv-Protokoll nicht gefunden',
+        );
+        return c.json(await archivDto(a));
+      })
+      .put(
+        '/protokolle/archiv/:id',
+        auth,
+        protokolleSchreiben,
+        zValidator('json', protokollArchivAendernSchema),
+        async (c) => {
+          const a = gefunden(
+            await deps.protokollArchiv.aendern(
+              c.req.param('id'),
+              c.req.valid('json'),
+              c.get('user').sub,
+            ),
+            'Archiv-Protokoll nicht gefunden',
+          );
+          await suchindexAnstossen();
+          return c.json(await archivDto(a));
+        },
+      )
+      .delete('/protokolle/archiv/:id', auth, protokolleSchreiben, async (c) => {
+        // Database first: a failing file delete leaves an orphan object, never an entry without its PDF.
+        const a = gefunden(
+          await deps.protokollArchiv.loeschen(c.req.param('id')),
+          'Archiv-Protokoll nicht gefunden',
+        );
+        await deps.protokollArchivDateien.loeschen(a.s3Key).catch((err) => {
+          console.error('protokollarchiv: delete of the file failed', err);
+        });
+        await suchindexAnstossen();
+        return c.json({ ok: true });
       })
       .get('/protokolle/:id', auth, protokolleLesen, async (c) => {
         const p = gefunden(
@@ -731,6 +818,7 @@ export const protokolleRoutes = (ctx: RoutenKontext) => {
                 ),
                 'Protokoll nicht gefunden',
               );
+              await suchindexAnstossen();
               return c.json(antwort(ergebnis));
             } catch (err) {
               return protokollKonflikt(err, c);
@@ -748,6 +836,7 @@ export const protokolleRoutes = (ctx: RoutenKontext) => {
                 ),
                 'Protokoll nicht gefunden',
               );
+              await suchindexAnstossen();
               return c.json(antwort(ergebnis));
             } catch (err) {
               return protokollKonflikt(err, c);
@@ -804,7 +893,10 @@ export const protokolleRoutes = (ctx: RoutenKontext) => {
           } catch (err) {
             return protokollKonflikt(err, c);
           }
-          if (aktionenIds.length === 0) return c.json(antwort(belegt));
+          if (aktionenIds.length === 0) {
+            await suchindexAnstossen();
+            return c.json(antwort(belegt));
+          }
           const lauf = await aktionenLaufer.laufen(
             await aktionenBerechnen(p, dokument),
             aktionenIds,
@@ -812,6 +904,7 @@ export const protokolleRoutes = (ctx: RoutenKontext) => {
             serieErsetzen,
           );
           if (lauf.patches.length === 0 && Object.keys(lauf.ergebnisse).length === 0) {
+            await suchindexAnstossen();
             return c.json(antwort(belegt, lauf.ausgaenge));
           }
           try {
@@ -824,6 +917,7 @@ export const protokolleRoutes = (ctx: RoutenKontext) => {
             const ergebnis = await nachAktionenSchreiben(stand, (aktuell) =>
               ergebnisSchreiben(aktuell, lauf, akteur),
             );
+            await suchindexAnstossen();
             return c.json(antwort(ergebnis, lauf.ausgaenge));
           } catch (err) {
             return protokollKonflikt(err, c);

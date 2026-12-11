@@ -40,6 +40,7 @@ import {
   IconBuildingWarehouse,
   IconKey,
   IconListCheck,
+  IconArrowsExchange,
   IconBox,
   IconDeviceTv,
   IconPackage,
@@ -63,7 +64,7 @@ import logo from './assets/favicon.png';
 import logoDunkel from './assets/logo-dunkel.png';
 import { usePushGelesenParam, useUngelesen } from './benachrichtigungVerlauf';
 import { useAuth } from './auth';
-import { kindAktiv, navSichtbar, pfadAktiv, type NavEintrag } from './navigation';
+import { aktivesKind, kindAktiv, navSichtbar, pfadAktiv, type NavEintrag } from './navigation';
 import { PullToRefresh } from './PullToRefresh';
 import { useOnline } from './useOnline';
 import { ortMerken } from './zurueckVerlauf';
@@ -213,11 +214,18 @@ function ProfilMenue() {
 function NavGruppe({
   eintrag,
   pathname,
+  search,
   onNavigiert,
-}: Readonly<{ eintrag: NavEintrag<ReactNode>; pathname: string; onNavigiert: () => void }>) {
+}: Readonly<{
+  eintrag: NavEintrag<ReactNode>;
+  pathname: string;
+  search: string;
+  onNavigiert: () => void;
+}>) {
   const navigate = useNavigate();
+  const aktivesKindTo = aktivesKind(eintrag.kinder, pathname, search);
   // A group with a page of its own (Kalender, Lager, Finanzen) is also active on that page.
-  const aktiv = pfadAktiv(pathname, eintrag.to) || kindAktiv(eintrag, pathname);
+  const aktiv = pfadAktiv(pathname, eintrag.to) || kindAktiv(eintrag, pathname, search);
   // The hand-set state counts for the page it was set on only.
   const [manuell, setManuellRoh] = useState<{ pfad: string; offen: boolean } | null>(null);
   const setManuell = (offen: boolean) => setManuellRoh({ pfad: pathname, offen });
@@ -285,7 +293,7 @@ function NavGruppe({
           to={k.to}
           label={k.label}
           leftSection={k.icon}
-          active={pfadAktiv(pathname, k.to)}
+          active={k.to === aktivesKindTo}
           onClick={onNavigiert}
           py="sm"
         />
@@ -380,6 +388,12 @@ export function AppLayout({ children }: Readonly<{ children: ReactNode }>) {
           to: '/inventar',
           label: 'Inventar',
           icon: <IconBox size={18} />,
+          show: can('inventar:lesen'),
+        },
+        {
+          to: '/inventar?ansicht=verliehen',
+          label: 'Verleih',
+          icon: <IconArrowsExchange size={18} />,
           show: can('inventar:lesen'),
         },
         { to: '/waren', label: 'Waren', icon: <IconPackage size={18} />, show: can('waren:lesen') },
@@ -521,7 +535,13 @@ export function AppLayout({ children }: Readonly<{ children: ReactNode }>) {
         >
           {links.map((l) =>
             l.kinder ? (
-              <NavGruppe key={l.label} eintrag={l} pathname={pathname} onNavigiert={close} />
+              <NavGruppe
+                key={l.label}
+                eintrag={l}
+                pathname={pathname}
+                search={location.search}
+                onNavigiert={close}
+              />
             ) : (
               <NavLink
                 key={l.to}
