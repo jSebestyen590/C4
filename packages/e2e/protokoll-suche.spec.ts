@@ -22,9 +22,11 @@ interface TrefferApi {
   fundstellen: unknown[];
 }
 
+const regexEscape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 const suchfeld = (page: Page) => page.getByRole('searchbox', { name: /^Suchbegriff/ });
 const karte = (page: Page, titel: string) =>
-  page.getByRole('link', { name: new RegExp(titel.replace(/\./g, '\\.')) });
+  page.getByRole('link', { name: new RegExp(regexEscape(titel)) });
 /** Trefferkarten mit Badge „Archiv“ (der Text „Archiv“ steht auch im Segment „Quelle“). */
 const archivKarten = (page: Page) =>
   page.getByRole('main').getByRole('link').filter({ hasText: 'Archiv' });
@@ -86,9 +88,9 @@ test('Protokoll-Suche', async ({ page, request }) => {
   for (const jahr of ['2009', '2008']) {
     await expect(page.getByRole('heading', { name: jahr, exact: true })).toBeVisible();
   }
-  await expect(
-    page.getByRole('link', { name: new RegExp(SITZUNG.replace(/\./g, '\\.')) }),
-  ).toContainText('Archiv');
+  await expect(page.getByRole('link', { name: new RegExp(regexEscape(SITZUNG)) })).toContainText(
+    'Archiv',
+  );
 
   // 3-5: Suche „vorstand“
   await page.getByRole('link', { name: 'Suchen' }).click();
