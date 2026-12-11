@@ -283,19 +283,121 @@ export function anfrageZerlegen(q: string): { woerter: string[]; phrasen: string
   return { woerter: rest.split(/\s+/).filter((w) => w !== ''), phrasen };
 }
 
+/** Shortest search query (and shortest part of a `*part` term). */
+export const SUCHE_MIN_ZEICHEN = 3;
+
+/** Typos (fuzzy search) only from this term length on; shared by the search index and the highlighting. */
+export const SUCHE_FUZZY_AB_LAENGE = 5;
+/** Fuzzy factor of MiniSearch: the maximum edit distance is `round(length * factor)`. */
+export const SUCHE_FUZZY_FAKTOR = 0.2;
+
+/** The maximum edit distance of a (normalized) term, 0 below the minimum length (same rule as MiniSearch). */
+export function fuzzyMaxDistanz(laenge: number): number {
+  return laenge >= SUCHE_FUZZY_AB_LAENGE ? Math.round(laenge * SUCHE_FUZZY_FAKTOR) : 0;
+}
+
+/** Whether the Levenshtein distance of `a` and `b` is at most `max`. */
+function distanzHoechstens(a: string, b: string, max: number): boolean {
+  if (Math.abs(a.length - b.length) > max) return false;
+  let zeile = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const neu = [i];
+    for (let j = 1; j <= b.length; j++) {
+      neu[j] = Math.min(
+        zeile[j]! + 1,
+        neu[j - 1]! + 1,
+        zeile[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1),
+      );
+    }
+    zeile = neu;
+  }
+  return zeile[b.length]! <= max;
+}
+
 /**
- * The `[start, ende)` ranges in `text` of all hits of the search terms (word-start occurrences of the
- * normalized term, see `fundstelle`), sorted and merged; positions refer to the original text.
+ * The part of a `*part` word (normalized), if the term is one: it starts with `*` and the rest is a
+ * single word of at least `SUCHE_MIN_ZEICHEN` letters or digits. Otherwise `undefined` (the term is
+ * then searched like a plain word, without the `*`).
+ */
+export function teilwortVon(begriff: string): string | undefined {
+  if (!begriff.startsWith('*')) return undefined;
+  const teil = suchNormalisieren(begriff.slice(1)).trim();
+  return teil.length >= SUCHE_MIN_ZEICHEN && /^[\p{L}\p{N}]+$/u.test(teil) ? teil : undefined;
+}
+
+/** The words of a normalized phrase; `teil` is set for a valid `*part` word (then `wort` is the part). */
+export function phrasenWoerter(phrase: string): { wort: string; teil: boolean }[] {
+  return suchNormalisieren(phrase)
+    .split(/\s+/)
+    .filter((w) => w !== '')
+    .flatMap((w): { wort: string; teil: boolean }[] => {
+      const teil = teilwortVon(w);
+      if (teil) return [{ wort: teil, teil: true }];
+      const wort = w.startsWith('*') ? w.slice(1) : w;
+      return wort === '' ? [] : [{ wort, teil: false }];
+    });
+}
+
+const maskieren = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * The pattern of a phrase with `*part` words on the normalized text (single spaces or any whitespace
+ * between the words): a `*part` word matches any word that contains the part, the other words literally.
+ * `undefined` if the phrase has no `*part` word (then plain `includes` is enough).
+ */
+export function phrasenMuster(phrase: string, wortAnfang = false): RegExp | undefined {
+  const woerter = phrasenWoerter(phrase);
+  if (!woerter.some((w) => w.teil)) return undefined;
+  const muster = woerter
+    .map((w) => (w.teil ? `[\\p{L}\\p{N}]*${maskieren(w.wort)}[\\p{L}\\p{N}]*` : maskieren(w.wort)))
+    .join('\\s+');
+  return new RegExp(wortAnfang ? `(?<![\\p{L}\\p{N}])${muster}` : muster, 'gu');
+}
+
+/**
+ * The `[start, ende)` ranges in `text` of all hits of the search terms, sorted and merged; positions
+ * refer to the original text. A hit is a word-start occurrence of the normalized term (prefix search, see
+ * `fundstelle`) or, for a single word of at least `SUCHE_FUZZY_AB_LAENGE` letters, a word within the
+ * fuzzy distance of the search (typos). A `*part` word hits the part anywhere inside a word (only the
+ * part is marked); a phrase with `*part` words hits the whole phrase. Other phrases match literally.
  */
 export function trefferBereiche(text: string, begriffe: readonly string[]): [number, number][] {
   const n = normalisierenMitZuordnung(text);
   const treffer: [number, number][] = [];
+  let woerter: { wort: string; i: number }[] | undefined;
   for (const begriff of begriffe) {
     const b = suchNormalisieren(begriff).trim();
     if (b === '') continue;
-    for (let i = n.text.indexOf(b); i !== -1; i = n.text.indexOf(b, i + 1)) {
-      if (istWortZeichen(n.text[i - 1]) && istWortZeichen(b[0])) continue;
-      treffer.push([n.von[i]!, n.bis[i + b.length - 1]!]);
+    const teil = teilwortVon(b);
+    if (teil) {
+      for (let i = n.text.indexOf(teil); i !== -1; i = n.text.indexOf(teil, i + 1))
+        treffer.push([n.von[i]!, n.bis[i + teil.length - 1]!]);
+      continue;
+    }
+    if (/\s/.test(b)) {
+      const muster = phrasenMuster(b, true);
+      if (muster) {
+        for (const m of n.text.matchAll(muster))
+          treffer.push([n.von[m.index]!, n.bis[m.index + m[0].length - 1]!]);
+        continue;
+      }
+    }
+    const roh = b.startsWith('*') ? b.slice(1) : b;
+    if (roh === '') continue;
+    for (let i = n.text.indexOf(roh); i !== -1; i = n.text.indexOf(roh, i + 1)) {
+      if (istWortZeichen(n.text[i - 1]) && istWortZeichen(roh[0])) continue;
+      treffer.push([n.von[i]!, n.bis[i + roh.length - 1]!]);
+    }
+    const max = fuzzyMaxDistanz(roh.length);
+    if (max > 0 && !/\s/.test(roh)) {
+      woerter ??= Array.from(n.text.matchAll(/[\p{L}\p{N}]+/gu), (m) => ({
+        wort: m[0],
+        i: m.index,
+      }));
+      for (const { wort, i } of woerter) {
+        if (wort.startsWith(roh) || !distanzHoechstens(wort, roh, max)) continue;
+        treffer.push([n.von[i]!, n.bis[i + wort.length - 1]!]);
+      }
     }
   }
   treffer.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
@@ -358,11 +460,14 @@ const jahr = z.coerce.number().int().min(1900).max(2200);
 
 /** Query of `GET /api/protokolle/suche`. */
 export const protokollSucheAnfrageSchema = z.object({
-  q: z.string().trim().min(2, 'Bitte gib mindestens 2 Zeichen ein.').max(200),
+  q: z
+    .string()
+    .trim()
+    .min(SUCHE_MIN_ZEICHEN, `Bitte gib mindestens ${SUCHE_MIN_ZEICHEN} Zeichen ein.`)
+    .max(200),
   /** First and last year (inclusive). */
   von: jahr.optional(),
   bis: jahr.optional(),
-  art: z.enum(PROTOKOLL_ARTEN).optional(),
   quelle: z.enum(PROTOKOLL_SUCHE_QUELLEN).default('alle'),
 });
 export type ProtokollSucheAnfrage = z.infer<typeof protokollSucheAnfrageSchema>;

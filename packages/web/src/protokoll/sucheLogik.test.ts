@@ -64,10 +64,11 @@ describe('startStelle / stelleWechseln', () => {
     expect(startStelle(stellen, (s) => s.seite === 9)).toBe(0);
     expect(startStelle([], () => true)).toBe(0);
   });
-  it('clamps at both ends', () => {
-    expect(stelleWechseln(0, 3, -1)).toBe(0);
+  it('wraps around at both ends', () => {
+    expect(stelleWechseln(0, 3, -1)).toBe(2);
     expect(stelleWechseln(0, 3, 1)).toBe(1);
-    expect(stelleWechseln(2, 3, 1)).toBe(2);
+    expect(stelleWechseln(2, 3, 1)).toBe(0);
+    expect(stelleWechseln(0, 1, 1)).toBe(0);
     expect(stelleWechseln(0, 0, 1)).toBe(0);
   });
 });
@@ -94,6 +95,11 @@ describe('stellenOrte / stellenOrtZeile', () => {
                 type: 'bausteinThema',
                 attrs: { id: 'B', daten: { titel: 'Bier' } },
                 content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Bier' }] }],
+              },
+              {
+                type: 'bausteinTodo',
+                attrs: { id: 'T', daten: { titel: 'Vorbereiten' } },
+                content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Notiz' }] }],
               },
             ],
           },
@@ -147,6 +153,43 @@ describe('stellenOrte / stellenOrtZeile', () => {
     expect(startStelleInBaustein(ranges, 'A', document.body)).toBe(0);
     expect(startStelleInBaustein(ranges, undefined, document.body)).toBe(0);
     expect(startStelleInBaustein(ranges, 'X', document.body)).toBe(0);
+  });
+
+  // A Todo is a `li` with its id inside the wrapper of the surrounding Baustein (no own wrapper).
+  const todoHtml =
+    '<section data-id="abschnitt:gegenwaertiges"><span data-id="A"></span>' +
+    '<div data-baustein-id="A" style="display:contents"><p id="a">Haushalt</p>' +
+    '<ul><span data-id="T"></span><li data-id="T"><p id="t">Notiz</p></li></ul></div></section>' +
+    '<div class="pk-dok-kopf"><p id="k">Gäste</p></div>';
+  const bereich = (id: string) => {
+    const r = document.createRange();
+    r.selectNodeContents(document.getElementById(id)!);
+    return r;
+  };
+
+  it('finds a Todo (li with data-id) as ancestor and names its place', () => {
+    document.body.innerHTML = todoHtml;
+    const ids = ancestorIds(document.getElementById('t')!.firstChild);
+    expect(ids).toEqual(['T', 'A', 'abschnitt:gegenwaertiges']);
+    expect(eigenerBausteinId(document.getElementById('t')!.firstChild)).toBe('T');
+    expect(stellenOrtZeile(stellenOrte(inhalt, titel), ids)).toBe(
+      'Gegenwärtiges · Haushalt → Todo: Vorbereiten',
+    );
+  });
+
+  it('starts at the first hit inside the Todo, not at hit 1', () => {
+    document.body.innerHTML = todoHtml;
+    const ranges = [bereich('a'), bereich('t')];
+    expect(startStelleInBaustein(ranges, 'T', document.body)).toBe(1);
+    expect(startStelleInBaustein(ranges, 'A', document.body)).toBe(0);
+  });
+
+  it('starts at the first hit of the section or header without knotenId', () => {
+    document.body.innerHTML = todoHtml;
+    const ranges = [bereich('k'), bereich('a')];
+    expect(startStelleInBaustein(ranges, undefined, document.body, 'Gegenwärtiges')).toBe(1);
+    expect(startStelleInBaustein(ranges, undefined, document.body, 'Kopf')).toBe(0);
+    expect(startStelleInBaustein(ranges, undefined, document.body, 'Vergangenes')).toBe(0);
   });
 });
 

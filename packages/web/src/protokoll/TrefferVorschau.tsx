@@ -50,11 +50,13 @@ function AppInhalt({
   dto,
   begriffe,
   knotenId,
+  ort,
   onStellen,
 }: Readonly<{
   dto: ProtokollDto;
   begriffe: readonly string[];
   knotenId?: string;
+  ort?: string;
   onStellen: StellenMelden;
 }>) {
   const bilder = useProtokollBilder(dto.id, dto.bilder);
@@ -79,7 +81,7 @@ function AppInhalt({
     );
     return (range: Range) => stellenOrtZeile(orte, ancestorIds(range.startContainer));
   }, []);
-  useStellenMarkierung(host, { begriffe, knotenId, onStellen, ortBauen });
+  useStellenMarkierung(host, { begriffe, knotenId, ort, onStellen, ortBauen });
 
   return (
     <div ref={host}>
@@ -119,6 +121,7 @@ function AppTreffer({
           dto={q.data}
           begriffe={begriffe}
           knotenId={t.fundstellen[f]?.knotenId}
+          ort={t.fundstellen[f]?.ort}
           onStellen={onStellen}
         />
       )}
@@ -262,7 +265,7 @@ export function TrefferVorschau({
                   <ActionIcon
                     {...knopf}
                     onClick={onVorher}
-                    disabled={nr <= 1}
+                    disabled={gesamt <= 1}
                     aria-label="Vorheriger Treffer"
                   >
                     <IconChevronLeft size={20} />
@@ -273,7 +276,7 @@ export function TrefferVorschau({
                   <ActionIcon
                     {...knopf}
                     onClick={onNachher}
-                    disabled={nr >= gesamt}
+                    disabled={gesamt <= 1}
                     aria-label="Nächster Treffer"
                   >
                     <IconChevronRight size={20} />
@@ -294,7 +297,7 @@ export function TrefferVorschau({
                         aktuell: stelleWechseln(s.aktuell, s.ranges.length, -1),
                       }))
                     }
-                    disabled={stellen.aktuell <= 0}
+                    disabled={anzahlStellen <= 1}
                     aria-label="Vorherige Stelle"
                   >
                     <IconChevronUp size={20} />
@@ -311,7 +314,7 @@ export function TrefferVorschau({
                         aktuell: stelleWechseln(s.aktuell, s.ranges.length, 1),
                       }))
                     }
-                    disabled={stellen.aktuell >= anzahlStellen - 1}
+                    disabled={anzahlStellen <= 1}
                     aria-label="Nächste Stelle"
                   >
                     <IconChevronDown size={20} />

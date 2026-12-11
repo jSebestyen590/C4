@@ -29,11 +29,14 @@ export function useStellenMarkierung(
   {
     begriffe,
     knotenId,
+    ort: fundort,
     onStellen,
     ortBauen,
   }: Readonly<{
     begriffe: readonly string[];
     knotenId?: string;
+    /** `ort` of the Fundstelle (section or "Kopf"), used when there is no `knotenId`. */
+    ort?: string;
     onStellen: StellenMelden;
     /** Called after each marking; returns the function that names the place of a range. */
     ortBauen?: () => ((range: Range) => string | undefined) | undefined;
@@ -58,7 +61,7 @@ export function useStellenMarkierung(
       aufraeumen = markiert.aufraeumen;
       const anker = knotenId ? el.querySelector(`[data-id="${CSS.escape(knotenId)}"]`) : null;
       // The first hit inside the chosen Baustein is the current one (else the first of the document).
-      const start = startStelleInBaustein(markiert.ranges, knotenId, el);
+      const start = startStelleInBaustein(markiert.ranges, knotenId, el, fundort);
       melden.current(markiert.ranges, start, ort.current?.(), neu);
       if (!neu && markiert.ranges.length === 0) {
         (anker ?? el).scrollIntoView({ block: 'start' });
@@ -79,5 +82,5 @@ export function useStellenMarkierung(
       aufraeumen();
       melden.current([], 0);
     };
-  }, [host, schluessel, knotenId]);
+  }, [host, schluessel, knotenId, fundort]);
 }

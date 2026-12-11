@@ -16,6 +16,7 @@ import {
   protokollKopfKlartext,
   protokollSucheAnfrageSchema,
   suchNormalisieren,
+  trefferBereiche,
 } from './protokollSuche';
 
 const absatz = (text: string): ProtokollKnoten => ({
@@ -242,6 +243,27 @@ describe('fundstelle', () => {
   });
 });
 
+describe('trefferBereiche (Tippfehler)', () => {
+  const woerter = (text: string, begriffe: string[]) =>
+    trefferBereiche(text, begriffe).map(([a, b]) => text.slice(a, b));
+
+  it('markiert Wörter mit kleinem Abstand (Fuzzy wie die Suche)', () => {
+    expect(woerter('Conrad ist da', ['onrad'])).toEqual(['Conrad']);
+    expect(woerter('Der Vorstand tagt', ['Vorstnad'])).toEqual(['Vorstand']);
+  });
+  it('markiert kurze Wörter unter der Mindestlänge nicht fuzzy', () => {
+    expect(woerter('Kasse und Kaffee', ['kass'])).toEqual(['Kass']);
+    expect(woerter('Bier und Beer', ['bior'])).toEqual([]);
+  });
+  it('markiert Phrasen nur wörtlich', () => {
+    expect(woerter('neuer vorstand', ['neuer vorstnad'])).toEqual([]);
+    expect(woerter('neuer vorstand', ['neuer vorst'])).toEqual(['neuer vorst']);
+  });
+  it('markiert Präfixe weiter wörtlich', () => {
+    expect(woerter('Haushaltsplan', ['haushalt'])).toEqual(['Haushalt']);
+  });
+});
+
 describe('protokollSucheAnfrageSchema', () => {
   it('liest Jahre aus Query-Strings und setzt quelle auf alle', () => {
     expect(protokollSucheAnfrageSchema.parse({ q: ' Beitrag ', von: '2008' })).toEqual({
@@ -251,7 +273,7 @@ describe('protokollSucheAnfrageSchema', () => {
     });
   });
 
-  it('verlangt mindestens 2 Zeichen', () => {
+  it('verlangt mindestens 3 Zeichen', () => {
     expect(protokollSucheAnfrageSchema.safeParse({ q: 'a' }).success).toBe(false);
   });
 });

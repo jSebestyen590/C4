@@ -2198,7 +2198,7 @@ describe('protokolle', () => {
 
     it('answers 400 for an invalid search and 404 for an unknown archive entry', async () => {
       const t = await setup();
-      for (const query of ['', '?q=a', '?q=bier&von=abc', '?q=bier&art=foo', '?q=bier&quelle=x']) {
+      for (const query of ['', '?q=ab', '?q=bier&von=abc', '?q=bier&quelle=x']) {
         const res = await t.app.request(
           `/api/protokolle/suche${query}`,
           json('reader-token', 'GET'),

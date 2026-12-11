@@ -1,18 +1,19 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import type {
-  ProtokollAktionenAntwort,
-  ProtokollAktionenAusfuehrenAntwort,
-  ProtokollArchivAendern,
-  ProtokollArchivDto,
-  ProtokollDokument,
-  ProtokollDto,
-  ProtokollKopf,
-  ProtokollListeAntwort,
-  ProtokollMitgliedDto,
-  ProtokollSitzungDto,
-  ProtokollSucheTrefferDto,
-  ProtokollStatus,
-  ProtokollStatusAntwort,
+import {
+  SUCHE_MIN_ZEICHEN,
+  type ProtokollAktionenAntwort,
+  type ProtokollAktionenAusfuehrenAntwort,
+  type ProtokollArchivAendern,
+  type ProtokollArchivDto,
+  type ProtokollDokument,
+  type ProtokollDto,
+  type ProtokollKopf,
+  type ProtokollListeAntwort,
+  type ProtokollMitgliedDto,
+  type ProtokollSitzungDto,
+  type ProtokollSucheTrefferDto,
+  type ProtokollStatus,
+  type ProtokollStatusAntwort,
 } from '@c4/shared';
 import { unwrap, useApi } from './api';
 import { pruefen } from './warenApi';
@@ -60,7 +61,6 @@ export interface ProtokollSucheParameter {
   q: string;
   von: string;
   bis: string;
-  art: string;
   quelle: string;
 }
 
@@ -72,7 +72,7 @@ export function useProtokollSuche(anfrage: ProtokollSucheParameter) {
   );
   return useQuery({
     queryKey: protokollKeys.suche(anfrage),
-    enabled: anfrage.q.trim().length >= 2,
+    enabled: anfrage.q.trim().length >= SUCHE_MIN_ZEICHEN,
     queryFn: async () =>
       (
         (await unwrap(await api.protokolle.suche.$get({ query: query as never }))) as {

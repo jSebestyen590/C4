@@ -17,7 +17,7 @@ import { useMediaQuery } from '@mantine/hooks';
 import { IconAdjustmentsHorizontal, IconSearch } from '@tabler/icons-react';
 import { useEffect, useState, type FormEvent, type MouseEvent } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { anfrageZerlegen, PROTOKOLL_ARTEN, type ProtokollSucheTrefferDto } from '@c4/shared';
+import { anfrageZerlegen, SUCHE_MIN_ZEICHEN, type ProtokollSucheTrefferDto } from '@c4/shared';
 import { Fundstelle } from '../Fundstelle';
 import { FeldLabel } from '../InfoHinweis';
 import { PROTOKOLL_ART_LABELS } from '../i18n';
@@ -30,7 +30,7 @@ import {
   useProtokollSuche,
   type ProtokollSucheParameter,
 } from '../protokollDaten';
-import { jahrBereichAnpassen, protokollJahre } from '../protokoll/sucheLogik';
+import { jahrBereichAnpassen, protokollJahre, stelleWechseln } from '../protokoll/sucheLogik';
 import { TrefferVorschau } from '../protokoll/TrefferVorschau';
 import { ZurueckLink } from '../ZurueckLink';
 
@@ -40,14 +40,11 @@ const SUCHHILFE = [
   'Alle Wörter müssen vorkommen, z. B. haushalt beschluss.',
   'Der Wortanfang genügt: bierpr findet Bierpreis.',
   'Mit Anführungszeichen suchst du eine Wortfolge: "neuer vorstand" findet nur diese Wörter direkt hintereinander.',
+  '*rad findet auch Wortteile: Fahrrad, Conrad (mindestens 3 Zeichen nach dem Sternchen).',
+  'Auch in Wortfolgen: "test *uche" findet Test Kuchen.',
   'Groß-/Kleinschreibung und Umlaute sind egal (ä wie a, ß wie ss).',
   'Kleine Tippfehler werden bei Wörtern ab 5 Buchstaben verziehen: haushlat findet Haushalt.',
 ].join('\n');
-
-const ART_OPTIONEN = [
-  { value: 'alle', label: 'Alle' },
-  ...PROTOKOLL_ARTEN.map((a) => ({ value: a, label: PROTOKOLL_ART_LABELS[a] })),
-];
 
 function TrefferKarte({
   t,
@@ -111,7 +108,6 @@ export function ProtokollSuchePage() {
     q: params.get('q') ?? '',
     von: params.get('von') ?? '',
     bis: params.get('bis') ?? '',
-    art: params.get('art') ?? '',
     quelle: params.get('quelle') ?? 'alle',
   };
   const [eingabe, setEingabe] = useState(anfrage.q);
@@ -133,7 +129,7 @@ export function ProtokollSuchePage() {
   // Search 400 ms after the last keystroke (from 2 characters on).
   useEffect(() => {
     const q = eingabe.trim();
-    if (q === anfrage.q || q.length < 2) return;
+    if (q === anfrage.q || q.length < SUCHE_MIN_ZEICHEN) return;
     const timer = setTimeout(() => setzen({ q }), ENTPRELLEN_MS);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `setzen` is recreated on every render
@@ -152,9 +148,7 @@ export function ProtokollSuchePage() {
     setzen(jahrBereichAnpassen({ von: anfrage.von, bis: anfrage.bis }, aenderung));
 
   const suche = useProtokollSuche({ ...anfrage, q: anfrage.q.trim() });
-  const aktiveFilter = [anfrage.von, anfrage.bis, anfrage.art, anfrage.quelle !== 'alle'].filter(
-    Boolean,
-  ).length;
+  const aktiveFilter = [anfrage.von, anfrage.bis, anfrage.quelle !== 'alle'].filter(Boolean).length;
   // Preview drawer: `offen=<quelle>:<id>` (+ `f=<index of the hit>`). Opening pushes a history entry
   // (back / swipe closes it without searching again), previous / next replace it.
   const offen = params.get('offen');
@@ -171,7 +165,7 @@ export function ProtokollSuchePage() {
     setParams(neu, { state: vorschauZustand });
   };
   const vorschauWechseln = (richtung: -1 | 1) => {
-    const t = trefferListe[vorschauIndex + richtung];
+    const t = trefferListe[stelleWechseln(vorschauIndex, trefferListe.length, richtung)];
     if (!t) return;
     const neu = new URLSearchParams(params);
     neu.set('offen', `${t.quelle}:${t.id}`);
@@ -192,7 +186,7 @@ export function ProtokollSuchePage() {
     const { woerter, phrasen } = anfrageZerlegen(anfrage.q);
     return [...woerter, ...phrasen];
   })();
-  const zuKurz = eingabe.trim().length > 0 && eingabe.trim().length < 2;
+  const zuKurz = eingabe.trim().length > 0 && eingabe.trim().length < SUCHE_MIN_ZEICHEN;
 
   const filter = (
     <Grid align="flex-end" gap="sm">
@@ -238,21 +232,6 @@ export function ProtokollSuchePage() {
           />
         </Stack>
       </Grid.Col>
-      <Grid.Col span={{ base: 12, sm: 12 }}>
-        <Stack gap={4}>
-          <Text size="sm" fw={500}>
-            Art
-          </Text>
-          <SegmentedControl
-            size="md"
-            fullWidth
-            orientation={breit ? 'horizontal' : 'vertical'}
-            value={anfrage.art || 'alle'}
-            onChange={(v) => setzen({ art: v === 'alle' ? '' : v })}
-            data={ART_OPTIONEN}
-          />
-        </Stack>
-      </Grid.Col>
     </Grid>
   );
 
@@ -290,7 +269,7 @@ export function ProtokollSuchePage() {
         </Button>
       )}
       {breit ? filter : <Collapse expanded={filterOffen}>{filter}</Collapse>}
-      {zuKurz && <Text c="dimmed">Bitte gib mindestens 2 Zeichen ein.</Text>}
+      {zuKurz && <Text c="dimmed">Bitte gib mindestens {SUCHE_MIN_ZEICHEN} Zeichen ein.</Text>}
       {suche.isFetching && <Loader m="md" aria-label="Es wird gesucht" />}
       {suche.isError && (
         <Alert color="red">Die Suche ist fehlgeschlagen. Versuche es noch einmal.</Alert>

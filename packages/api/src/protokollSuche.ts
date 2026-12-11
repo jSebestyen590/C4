@@ -4,7 +4,7 @@ import {
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
-import MiniSearch, { type Options, type SearchResult } from 'minisearch';
+import MiniSearch, { type Options, type Query, type SearchResult } from 'minisearch';
 import {
   anfrageZerlegen,
   PROTOKOLL_ABSCHNITT_ORT,
@@ -16,7 +16,10 @@ import {
   protokollKopfKlartext,
   protokollKopfSchema,
   suchNormalisieren,
-  type ProtokollArt,
+  phrasenMuster,
+  phrasenWoerter,
+  SUCHE_FUZZY_AB_LAENGE,
+  SUCHE_FUZZY_FAKTOR,
   type ProtokollDokument,
   type ProtokollFundstelleDto,
   type ProtokollKnoten,
@@ -45,24 +48,71 @@ import type { ProtokollDaten, ProtokollStore } from './protokolle';
 export const SUCHINDEX_KEY = 'suchindex/protokolle.json';
 
 /** Raise when the normalization or the fields change: stored indexes with another version are rebuilt. */
-export const SUCHINDEX_OPTIONEN_VERSION = 1;
+export const SUCHINDEX_OPTIONEN_VERSION = 2;
 
-/** Protocols shown at most, and hits per protocol. */
+/** Protocols shown at most. */
 export const SUCHE_MAX_TREFFER = 50;
-export const SUCHE_MAX_FUNDSTELLEN = 3;
+/** A `*part` word expands to at most this many index terms (the shortest first). */
+export const SUCHE_MAX_TEILWORT_TERME = 500;
 /** A phrase search checks the texts of at most this many protocols. */
 const PHRASE_MAX_PROTOKOLLE = 300;
-/** Typos only from this term length on. */
-const FUZZY_AB_LAENGE = 5;
+
+const vokabulare = new WeakMap<object, string[]>();
+
+/** All (normalized) terms of an index, sorted; computed once per index object. */
+export function indexVokabular(index: MiniSearch<SuchDokument>): string[] {
+  let v = vokabulare.get(index);
+  if (!v) {
+    v = (index.toJSON() as unknown as { index: [string, unknown][] }).index
+      .map(([term]) => term)
+      .sort();
+    vokabulare.set(index, v);
+  }
+  return v;
+}
+
+/** The index terms that contain `teil`, shortest first, at most `SUCHE_MAX_TEILWORT_TERME`. */
+export function teilwortTerme(vokabular: readonly string[], teil: string): string[] {
+  const treffer = vokabular.filter((t) => t.includes(teil));
+  return treffer.length > SUCHE_MAX_TEILWORT_TERME
+    ? treffer
+        .sort((a, b) => a.length - b.length || a.localeCompare(b))
+        .slice(0, SUCHE_MAX_TEILWORT_TERME)
+    : treffer;
+}
+
+/**
+ * The MiniSearch query of the search words and phrases: all terms ANDed; a `*part` word (also inside a
+ * phrase) is one term that matches any of the index terms containing the part (exact terms, OR).
+ */
+export function suchAnfrageBauen(
+  woerter: readonly string[],
+  phrasen: readonly string[],
+  vokabular: () => readonly string[],
+): Query {
+  const queries: Query[] = [];
+  const tokens = [...woerter.flatMap((w) => phrasenWoerter(w)), ...phrasen.flatMap(phrasenWoerter)];
+  for (const { wort, teil } of tokens) {
+    if (!teil) queries.push(wort);
+    else
+      queries.push({
+        queries: teilwortTerme(vokabular(), wort),
+        combineWith: 'OR',
+        prefix: false,
+        fuzzy: false,
+      });
+  }
+  return { queries, combineWith: 'AND' };
+}
 
 export const SUCH_OPTIONEN: Options<SuchDokument> = {
   fields: ['text'],
   idField: 'id',
-  storeFields: ['quelle', 'protokollId', 'datum', 'art', 'ort', 'seite'],
+  storeFields: ['quelle', 'protokollId', 'datum', 'ort', 'seite'],
   processTerm: (term: string) => suchNormalisieren(term) || null,
   searchOptions: {
     prefix: true,
-    fuzzy: (term: string) => (term.length >= FUZZY_AB_LAENGE ? 0.2 : false),
+    fuzzy: (term: string) => (term.length >= SUCHE_FUZZY_AB_LAENGE ? SUCHE_FUZZY_FAKTOR : false),
     combineWith: 'AND',
   },
 };
@@ -193,7 +243,6 @@ interface SuchDokument {
   quelle: 'app' | 'archiv';
   protokollId: string;
   datum: string;
-  art: ProtokollArt;
   /** German section name or "Seite N". */
   ort: string;
   seite?: number;
@@ -260,7 +309,7 @@ export interface IndexBauenEingabe {
     ProtokollDaten,
     'id' | 'eventId' | 'status' | 'inhalt' | 'kopf' | 'erstelltAm'
   >[];
-  archiv: Pick<ProtokollArchivEintrag, 'id' | 'datum' | 'art'>[];
+  archiv: Pick<ProtokollArchivEintrag, 'id' | 'datum'>[];
   /** Pages of all archive entries; pages without a known entry (left over by a delete) are skipped. */
   seiten: Pick<ProtokollArchivSeite, 'archivId' | 'seite' | 'text'>[];
   namen: ProtokollNamen;
@@ -276,7 +325,6 @@ export function indexBauen(eingabe: IndexBauenEingabe): MiniSearch<SuchDokument>
     if (p.status !== 'abgeschlossen') continue;
     const event = events.get(p.eventId);
     const datum = datumBerlin(event?.beginn ?? p.erstelltAm.toISOString());
-    const art = event?.protokollArt ?? 'sitzung';
     for (const t of appTexte(p, eingabe.namen)) {
       dokumente.push({
         id: `app:${p.id}:${t.ort}`,
@@ -284,7 +332,6 @@ export function indexBauen(eingabe: IndexBauenEingabe): MiniSearch<SuchDokument>
         quelle: 'app',
         protokollId: p.id,
         datum,
-        art,
         ort: t.ort,
       });
     }
@@ -299,7 +346,6 @@ export function indexBauen(eingabe: IndexBauenEingabe): MiniSearch<SuchDokument>
       quelle: 'archiv',
       protokollId: a.id,
       datum: a.datum,
-      art: a.art,
       ort: SEITE_ORT(s.seite),
       seite: s.seite,
     });
@@ -448,20 +494,22 @@ export function createProtokollSuche(opt: ProtokollSucheOptionen): ProtokollSuch
   async function suchen(anfrage: ProtokollSucheAnfrage): Promise<ProtokollSucheTrefferDto[]> {
     const { woerter, phrasen } = anfrageZerlegen(anfrage.q);
     const anfrageText = [...woerter, ...phrasen].join(' ');
-    if (suchNormalisieren(anfrageText).trim() === '') return [];
+    if (suchNormalisieren(anfrageText).replace(/\*/g, '').trim() === '') return [];
     const index = await aktuellerIndex();
     const von = anfrage.von;
     const bis = anfrage.bis;
-    const ergebnisse = index.search(anfrageText, {
-      filter: (r: SearchResult) => {
-        if (anfrage.quelle !== 'alle' && r.quelle !== anfrage.quelle) return false;
-        if (anfrage.art && r.art !== anfrage.art) return false;
-        const jahr = Number((r.datum as string).slice(0, 4));
-        if (von !== undefined && jahr < von) return false;
-        if (bis !== undefined && jahr > bis) return false;
-        return true;
+    const ergebnisse = index.search(
+      suchAnfrageBauen(woerter, phrasen, () => indexVokabular(index)),
+      {
+        filter: (r: SearchResult) => {
+          if (anfrage.quelle !== 'alle' && r.quelle !== anfrage.quelle) return false;
+          const jahr = Number((r.datum as string).slice(0, 4));
+          if (von !== undefined && jahr < von) return false;
+          if (bis !== undefined && jahr > bis) return false;
+          return true;
+        },
       },
-    });
+    );
 
     // Group per protocol: the order of the first (best) hit decides, ties by date (newest first).
     interface Gruppe {
@@ -495,11 +543,16 @@ export function createProtokollSuche(opt: ProtokollSucheOptionen): ProtokollSuch
     );
 
     const begriffe = [...woerter, ...phrasen];
-    const phrasenNorm = phrasen.map((p) => suchNormalisieren(p).replace(/\s+/g, ' ').trim());
+    // A phrase with `*part` words is checked by pattern, any other one by `includes`.
+    const phrasenPruefer = phrasen.map((p) => {
+      const norm = suchNormalisieren(p).replace(/\s+/g, ' ').trim();
+      const muster = phrasenMuster(p);
+      return (n: string) => (muster ? new RegExp(muster).test(n) : n.includes(norm));
+    });
     const trifftPhrasen = (text: string): boolean => {
-      if (phrasenNorm.length === 0) return true;
+      if (phrasenPruefer.length === 0) return true;
       const n = suchNormalisieren(text).replace(/\s+/g, ' ');
-      return phrasenNorm.every((p) => n.includes(p));
+      return phrasenPruefer.every((f) => f(n));
     };
 
     let namenCache: Promise<ProtokollNamen> | undefined;
@@ -559,7 +612,8 @@ export function createProtokollSuche(opt: ProtokollSucheOptionen): ProtokollSuch
       fundstellen: ProtokollFundstelleDto[];
     }[] = [];
     const kandidaten = sortiert.slice(0, phrasen.length > 0 ? PHRASE_MAX_PROTOKOLLE : undefined);
-    const hitsMax = phrasen.length > 0 ? 20 : SUCHE_MAX_FUNDSTELLEN;
+    // Without a phrase all hits are shown; the phrase check reads the texts, so it stays bounded.
+    const hitsMax = phrasen.length > 0 ? 20 : undefined;
     const CHUNK = 25;
     for (let i = 0; i < kandidaten.length && ergebnis.length < SUCHE_MAX_TREFFER; i += CHUNK) {
       const chunk = kandidaten.slice(i, i + CHUNK);
@@ -610,7 +664,7 @@ export function createProtokollSuche(opt: ProtokollSucheOptionen): ProtokollSuch
                 },
               ];
             });
-            if (imTeil.length > 0) fundstellen.push(...imTeil.slice(0, SUCHE_MAX_FUNDSTELLEN));
+            if (imTeil.length > 0) fundstellen.push(...imTeil);
             else fundstellen.push({ ort: t.ort, ...fundstelle(abschnitt.text, begriffe) });
           }
         } else {
@@ -632,7 +686,7 @@ export function createProtokollSuche(opt: ProtokollSucheOptionen): ProtokollSuch
           }
         }
         if (fundstellen.length === 0) continue;
-        ergebnis.push({ gruppe: g, fundstellen: fundstellen.slice(0, SUCHE_MAX_FUNDSTELLEN) });
+        ergebnis.push({ gruppe: g, fundstellen });
         if (ergebnis.length >= SUCHE_MAX_TREFFER) break;
       }
     }

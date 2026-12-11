@@ -15,6 +15,8 @@ import {
   createFakeSuchindexDatei,
   createProtokollSuche,
   indexBauen,
+  SUCHE_MAX_TEILWORT_TERME,
+  teilwortTerme,
 } from './protokollSuche';
 
 const absatz = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
@@ -130,6 +132,52 @@ describe('anfrageZerlegen', () => {
   });
 });
 
+describe('Teilwortsuche (*teil)', () => {
+  it('zerlegt Begriffe mit Sternchen, auch in Phrasen', () => {
+    expect(anfrageZerlegen('*rad "test *uche"')).toEqual({
+      woerter: ['*rad'],
+      phrasen: ['test *uche'],
+    });
+  });
+
+  it('expandiert nur Terme ab 3 Zeichen und begrenzt ihre Zahl', () => {
+    const vokabular = ['conrad', 'fahrrad', 'gerade', 'rad', 'radio', 'tisch'];
+    expect(teilwortTerme(vokabular, 'rad').sort()).toEqual(
+      ['conrad', 'fahrrad', 'gerade', 'rad', 'radio'].sort(),
+    );
+    const gross = Array.from({ length: 200_000 }, (_, i) => `wort${i}rad`);
+    const t0 = performance.now();
+    const terme = teilwortTerme(gross, 'rad');
+    expect(performance.now() - t0).toBeLessThan(1000);
+    expect(terme).toHaveLength(SUCHE_MAX_TEILWORT_TERME);
+  });
+
+  it('findet Wortteile nur mit Sternchen', async () => {
+    const t = aufbau();
+    t.neu(protokoll('p1', 'e1', dokument(['Das Fahrrad ist kaputt.'])));
+    t.neu(protokoll('p2', 'e2', dokument(['Conrad kommt.'])), '2024-06-02T17:00:00Z');
+    t.neu(protokoll('p3', 'e3', dokument(['Kein Treffer hier.'])), '2024-07-02T17:00:00Z');
+    expect((await t.suche.suchen(q('rad'))).map((x) => x.id)).toEqual([]);
+    expect((await t.suche.suchen(q('*rad'))).map((x) => x.id).sort()).toEqual(['p1', 'p2']);
+    const [treffer] = await t.suche.suchen(q('*fahrr'));
+    const f = treffer!.fundstellen[0]!;
+    expect(f.ausschnitt.slice(...f.markierungen[0]!)).toBe('Fahrr');
+    // Teil unter der Mindestlänge: wie ein normales Wort (Wortanfang).
+    expect(await t.suche.suchen(q('*ra'))).toEqual([]);
+  });
+
+  it('kombiniert mit weiteren Begriffen per UND und gilt in Phrasen', async () => {
+    const t = aufbau();
+    t.neu(protokoll('p1', 'e1', dokument(['Wir backen einen Test Kuchen heute.'])));
+    t.neu(protokoll('p2', 'e2', dokument(['Der Kuchen ist ein Test.'])), '2024-06-02T17:00:00Z');
+    expect((await t.suche.suchen(q('test *uche'))).map((x) => x.id).sort()).toEqual(['p1', 'p2']);
+    const phrase = await t.suche.suchen(q('"test *uche"'));
+    expect(phrase.map((x) => x.id)).toEqual(['p1']);
+    const f = phrase[0]!.fundstellen[0]!;
+    expect(f.ausschnitt.slice(...f.markierungen[0]!)).toBe('Test Kuchen');
+  });
+});
+
 describe('Protokoll-Suche', () => {
   it('finds umlauts regardless of spelling, by prefix, and shows the excerpt', async () => {
     const t = aufbau();
@@ -232,7 +280,7 @@ describe('Protokoll-Suche', () => {
     expect((await t.suche.suchen(q('"neue Regel"'))).map((x) => x.id)).toEqual(['p1']);
   });
 
-  it('filters by year, kind and source', async () => {
+  it('filters by year and source', async () => {
     const t = aufbau();
     t.neu(protokoll('p1', 'e1', dokument(['Bierpreis erhöht'])), '2024-05-02T17:00:00Z');
     await t.archivAnlegen('2008-03-12', ['Bierpreis diskutiert'], { sha: 'a' });
@@ -243,17 +291,16 @@ describe('Protokoll-Suche', () => {
     expect(await ids({})).toEqual(['2008-03-12', '2012-03-12', '2024-05-02']);
     expect(await ids({ von: 2010 })).toEqual(['2012-03-12', '2024-05-02']);
     expect(await ids({ bis: 2010 })).toEqual(['2008-03-12']);
-    expect(await ids({ art: 'mitgliederversammlung' })).toEqual(['2012-03-12']);
     expect(await ids({ quelle: 'archiv' })).toEqual(['2008-03-12', '2012-03-12']);
     expect(await ids({ quelle: 'app' })).toEqual(['2024-05-02']);
   });
 
-  it('groups hits per protocol with at most three excerpts and at most 50 protocols', async () => {
+  it('groups hits per protocol with all excerpts and at most 50 protocols', async () => {
     const t = aufbau();
     await t.archivAnlegen('2010-01-01', ['Kasse 1', 'Kasse 2', 'Kasse 3', 'Kasse 4', 'Kasse 5']);
     await t.neuBauen();
     const [treffer] = await t.suche.suchen(q('kasse'));
-    expect(treffer!.fundstellen).toHaveLength(3);
+    expect(treffer!.fundstellen).toHaveLength(5);
     expect(treffer!.fundstellen[0]).toMatchObject({ seite: expect.any(Number) });
     expect(treffer!.fundstellen[0]!.ort).toMatch(/^Seite \d$/);
 

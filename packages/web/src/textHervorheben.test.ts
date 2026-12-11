@@ -11,8 +11,8 @@ const texte = (html: string, begriffe: string[], trenner?: 'knoten') => {
 describe('trefferRanges', () => {
   it('finds hits ignoring case and umlauts, in several text nodes', () => {
     expect(
-      texte('<p>Die Übergabe war gut.</p><p><b>UEBERGABE</b> morgen, ubergabe</p>', ['übergabe']),
-    ).toEqual(['Übergabe', 'ubergabe']);
+      texte('<p>Die Übergabe war gut.</p><p><b>ÜBERGABE</b> morgen, ubergabe</p>', ['übergabe']),
+    ).toEqual(['Übergabe', 'ÜBERGABE', 'ubergabe']);
   });
 
   it('matches word starts (prefix) but not the middle of a word', () => {

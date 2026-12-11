@@ -1,5 +1,7 @@
 import {
   BAUSTEIN_TYPEN,
+  PROTOKOLL_ABSCHNITT_ORT,
+  PROTOKOLL_ABSCHNITTE,
   gliederungTitel,
   type BausteinTyp,
   type KategorieNamen,
@@ -50,9 +52,10 @@ export function startStelle<T>(stellen: readonly T[], passt: (stelle: T) => bool
   return i < 0 ? 0 : i;
 }
 
-/** The index of the previous / next position, clamped at the ends (no wrap-around). */
+/** The index of the previous / next position, wrapping around at the ends (0 if there is none). */
 export function stelleWechseln(aktuell: number, anzahl: number, richtung: -1 | 1): number {
-  return Math.max(0, Math.min(anzahl - 1, aktuell + richtung));
+  if (anzahl <= 0) return 0;
+  return (((aktuell + richtung) % anzahl) + anzahl) % anzahl;
 }
 
 /** Place of a Baustein (or section) in the document: the section name and the titles from outside in. */
@@ -109,9 +112,10 @@ export function stellenOrtZeile(
 
 /**
  * The ids of the element around a node and its ancestors, innermost first: `data-baustein-id` (the
- * wrapper around the content of a Baustein, so nested Bausteine resolve innermost first) and the
- * `data-id` of the sections (`abschnitt:<art>`). The anchor spans in front of the Bausteine are
- * siblings, not ancestors, and not used here.
+ * wrapper around the content of a Baustein, so nested Bausteine resolve innermost first), the `data-id`
+ * of ancestor elements (a Todo is a `li` with its id, without wrapper) and of the sections
+ * (`abschnitt:<art>`). The anchor spans in front of the Bausteine are siblings, not ancestors, so they
+ * are not included.
  */
 export function ancestorIds(start: Node | null): string[] {
   const ids: string[] = [];
@@ -123,31 +127,52 @@ export function ancestorIds(start: Node | null): string[] {
     const baustein = el.getAttribute('data-baustein-id');
     if (baustein) ids.push(baustein);
     const id = el.getAttribute('data-id');
-    if (id?.startsWith('abschnitt:')) ids.push(id);
+    if (id && id !== baustein) ids.push(id);
   }
   return ids;
 }
 
-/** The innermost Baustein around a node (`data-baustein-id`), if any. */
+/** The innermost Baustein or Todo around a node (not a section), if any. */
 export function eigenerBausteinId(start: Node | null): string | undefined {
-  const el = start instanceof Element ? start : start?.parentElement;
-  return el?.closest('[data-baustein-id]')?.getAttribute('data-baustein-id') ?? undefined;
+  return ancestorIds(start).find((id) => !id.startsWith('abschnitt:'));
+}
+
+/** The element of a section (`ort` "Gegenwärtiges") or of the header (`ort` "Kopf") in the document. */
+function bereichFuerOrt(host: Element, ort: string): Element | null {
+  if (ort === PROTOKOLL_ABSCHNITT_ORT.kopf) return host.querySelector('.pk-dok-kopf');
+  const art = PROTOKOLL_ABSCHNITTE.find((a) => PROTOKOLL_ABSCHNITT_ORT[a] === ort);
+  return art ? host.querySelector(`section[data-id="abschnitt:${art}"]`) : null;
+}
+
+/** The element of a Baustein or Todo in the document: its wrapper, else its element with `data-id` (Todo `li`). */
+function knotenElement(host: Element, knotenId: string): Element | null {
+  const id = CSS.escape(knotenId);
+  return (
+    host.querySelector(`[data-baustein-id="${id}"]`) ??
+    host.querySelector(`:not(span)[data-id="${id}"]`)
+  );
 }
 
 /**
- * Index of the first hit that belongs to the Baustein `knotenId`: first one whose own (innermost)
- * Baustein it is, else the first one anywhere inside its wrapper (e.g. only nested Bausteine match),
- * else 0.
+ * Index of the first hit of a Fundstelle: for a `knotenId` (Baustein or Todo) the first one whose own
+ * (innermost) node it is, else the first one anywhere inside it (e.g. only nested nodes match). Without
+ * `knotenId` the section (`abschnitt:<art>`, from `ort`) or the header (`ort` "Kopf", `kopf` element)
+ * decides. 0 if nothing matches.
  */
 export function startStelleInBaustein(
   ranges: readonly Range[],
   knotenId: string | undefined,
   host: Element,
+  /** Without `knotenId`: the `ort` of the Fundstelle ("Gegenwärtiges", "Kopf"). */
+  ort?: string,
 ): number {
-  if (!knotenId) return 0;
+  if (!knotenId) {
+    const bereich = ort ? bereichFuerOrt(host, ort) : null;
+    return startStelle(ranges, (r) => !!bereich?.contains(r.startContainer));
+  }
   const eigene = ranges.findIndex((r) => eigenerBausteinId(r.startContainer) === knotenId);
   if (eigene >= 0) return eigene;
-  const huelle = host.querySelector(`[data-baustein-id="${CSS.escape(knotenId)}"]`);
+  const huelle = knotenElement(host, knotenId);
   return startStelle(ranges, (r) => !!huelle?.contains(r.startContainer));
 }
 
