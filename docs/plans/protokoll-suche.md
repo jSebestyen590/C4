@@ -349,6 +349,21 @@ Browser-Checks am Handy (Suche, Archiv ändern, Archiv löschen) ohne Befund.
 - Zu 45 Word-Vorlagen gibt es kein gleichnamiges PDF, vor allem 2006–2009 (dort ist nur ein PDF vorhanden). Der Import liest nur
   PDFs.
 
+### Feedback-Runde 2
+
+- Suchseite: Infotext und „Zur Liste“ entfernt; Info-Popover (`FeldLabel`) mit der Syntax am Label „Suchbegriff“.
+- Von/Bis bieten nur Jahre mit Protokollen an (aus `useProtokolle()`, `protokollJahre` in `protokoll/sucheLogik.ts`); Von > Bis
+  zieht das andere Feld nach (`jahrBereichAnpassen`). Art ist ein SegmentedControl (am Telefon vertikal).
+- Vorschau: zweites Pfeilpaar „Stelle im Protokoll k / n“ über alle markierten Vorkommen (lokaler Zustand, kein URL-Parameter),
+  aktuelle Stelle orange (`protokoll-treffer-aktiv`). Die Fundstellen-Zeile folgt der aktuellen Stelle (App: Pfad aus `dto.inhalt`
+  über `stellenOrte`, PDF: Seite). Markieren in `protokoll/useStellenMarkierung.ts` (stabile Abhängigkeiten, MutationObserver
+  für spätes Nachrendern, dabei kein erneutes Scrollen).
+- `ProtokollDokumentAnsicht` umschließt jeden Baustein mit `<div data-baustein-id style="display:contents">`; der Anker
+  `span[data-id]` davor bleibt für Gliederungssprünge.
+- Archiv-Bestand des Nutzers (`~/Downloads/Protokolle`): 41 Word-Protokolle ohne PDF per Word in PDF gewandelt, alle Dateien
+  auf `yyyy-mm-dd_<Sitzungsart>[_Zusatz]` umbenannt (Liste `~/Downloads/Protokolle-Umbenennung-2026-12-11.tsv`). Bei Terminen mit
+  mehreren Fassungen (`_offiziell`/`_inoffiziell`) ist noch offen, welche importiert wird.
+
 ### Offene Punkte
 
 - Echter Bestandsimport (dev, dann prod) durch den Nutzer; danach Messung wiederholen und `Max Memory Used` prüfen.
@@ -371,10 +386,12 @@ Vorbedingung: Archiv-Protokolle „E2E Sitzung 12.03.2008" (2 Seiten; Seite 1 �
 5. Erwartet: URL enthält `q=vorstand`; Treffer „E2E Sitzung 12.03.2008" mit Badge „Archiv", „Seite 1", Text „Erste Seite Sitzung Vorstand"; „Vorstand" hervorgehoben (mark)
 6. Feld "Suchbegriff" = "Vorsta", Erwartet: gleicher Archiv-Treffer; Feld = "Vorstnad", Erwartet: gleicher Archiv-Treffer
 7. Feld "Suchbegriff" = "\"zweite seite\"", Erwartet: Treffer „E2E Sitzung 12.03.2008" mit „Seite 2"
-8. Feld "Suchbegriff" = "vorstand"; Klick Button "Filter" (klappt auf)
-9. Auswahl "Bis (Jahr)" = "2007" (Option per Rolle `option`). Erwartet: URL enthält `bis=2007`, Text „Keine Treffer für „vorstand".", Filter-Button zeigt Zähler „1"
-10. Auswahl "Bis (Jahr)" zurücksetzen. Dann Segment "Quelle" = "App". Erwartet: URL enthält `quelle=app`, kein Treffer mit Badge „Archiv", App-Protokoll „Sitzung" sichtbar
-11. Segment "Quelle" = "Alle"
+8. Klick Info-Icon am Label „Suchbegriff“. Erwartet: Popover mit der Syntax (Anführungszeichen, Wortanfang, Tippfehler), nicht über den Rand; kein Infotext zu App/Archiv und kein Link „Zur Liste“ auf der Seite
+9. Feld "Suchbegriff" = "vorstand"; Klick Button "Filter" (klappt auf). Erwartet: „Von (Jahr)“/„Bis (Jahr)“ bieten nur Jahre mit Protokollen an (z. B. 2026, 2009, 2008)
+10. Auswahl "Von (Jahr)" = jüngstes Jahr, dann "Bis (Jahr)" = "2008". Erwartet: „Von“ springt auf 2008, URL `von=2008&bis=2008`, nur der Archiv-Treffer 2008 bleibt, Filter-Button zeigt Zähler. Danach beide zurücksetzen
+11. SegmentedControl "Art" = "Mitgliederversammlung" (am Telefon vertikal). Erwartet: URL `art=mitgliederversammlung`, kein Treffer „E2E Sitzung 12.03.2008“; zurück auf „Alle“
+12. Segment "Quelle" = "App". Erwartet: URL enthält `quelle=app`, kein Treffer mit Badge „Archiv", App-Protokoll „Sitzung" sichtbar
+13. Segment "Quelle" = "Alle"
     Erwartet insgesamt: kein horizontales Scrollen, Eingabe-Schrift ≥ 16px, Touch-Ziele ≥ 42px, keine Konsolenfehler.
     Das Öffnen der Treffer (Overlay) deckt der Ablauf „Protokoll-Suche mit Treffer-Vorschau“ ab.
 
@@ -390,7 +407,9 @@ Vorbedingung: Archiv-Eintrag „E2E Sitzung 12.03.2008“ (PDF mit Seite 1 „Er
 5. Klick Button „Vorschau schließen“; prüfe Dialog zu, URL ohne `offen`, Trefferliste noch sichtbar
 6. Klick auf die einzelne Fundstelle „Erste Seite Sitzung Vorstand“ (Seite 1); prüfe URL enthält `f=`, Markierung > 0
 7. Browser-Zurück; prüfe Dialog zu und keine neue Anfrage an `/api/protokolle/suche`
-8. Feld „Suchbegriff“ = `"zweite seite"`, Klick Trefferkarte „E2E Sitzung 12.03.2008“; prüfe 2 Canvas-Seiten im Dialog, Markierung auf Seite 2 im Sichtfeld, Canvas-Text unter der Markierung lesbar, „1 / 1“
+8. Feld „Suchbegriff“ = „seite“, Klick Trefferkarte „E2E Sitzung 12.03.2008“; prüfe 2 Canvas-Seiten, „Stelle im Protokoll k / 2“, aktuelle Stelle orange (`protokoll-treffer-aktiv`), Canvas-Text darunter lesbar; „Vorherige/Nächste Stelle“ wechseln zwischen Seite 1 und 2, die Fundstellen-Zeile folgt („Seite 1“/„Seite 2“), am Rand ist der jeweilige Pfeil deaktiviert
+   8a. Feld „Suchbegriff“ = „vorstand“, Klick in der Karte des App-Treffers auf die zweite Fundstelle; prüfe Startstelle liegt in diesem Baustein (orange), Fundstellen-Zeile „Abschnitt · Pfad“ wie in der Karte; „Nächste Stelle“ bis zum Ende: jede Stelle unter dem Kopf sichtbar, Zeile folgt, am Ende „Nächste Stelle“ deaktiviert
+   8b. Suche „gedruckt“, Treffer „E2E Mitgliederversammlung 05.06.2009“ öffnen; prüfe „Stelle im Protokoll 1 / 1“, beide Stellen-Pfeile deaktiviert
 9. Öffne direkt `/protokolle/suche?q=vorstand&offen=archiv:<id>&f=0`; prüfe Dialog offen; Klick „Vorschau schließen“; Liste bleibt, URL `?q=vorstand`
 10. Erneut öffnen, Klick Link „Protokoll öffnen“; prüfe URL `/protokolle/archiv/<id>?seite=…` bzw. bei App-Treffer `/protokolle/<id>`
     Erwartet insgesamt: kein horizontales Scrollen, Kopf-Buttons ≥ 42px, keine Konsolenfehler.
