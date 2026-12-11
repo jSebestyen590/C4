@@ -1,6 +1,16 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import type { ProtokollListeAntwort } from '@c4/shared';
-import { jahrBereichAnpassen, protokollJahre, startStelle, stelleWechseln } from './sucheLogik';
+import type { ProtokollDokument, ProtokollListeAntwort } from '@c4/shared';
+import {
+  ancestorIds,
+  jahrBereichAnpassen,
+  protokollJahre,
+  startStelle,
+  stelleWechseln,
+  stellenNachMeldung,
+  stellenOrte,
+  stellenOrtZeile,
+} from './sucheLogik';
 
 describe('protokollJahre', () => {
   it('collects years of closed app protocols and archive entries, newest first, without duplicates', () => {
@@ -57,5 +67,64 @@ describe('startStelle / stelleWechseln', () => {
     expect(stelleWechseln(0, 3, 1)).toBe(1);
     expect(stelleWechseln(2, 3, 1)).toBe(2);
     expect(stelleWechseln(0, 0, 1)).toBe(0);
+  });
+});
+
+describe('stellenOrte / stellenOrtZeile', () => {
+  const inhalt = {
+    type: 'doc',
+    content: [
+      {
+        type: 'abschnitt',
+        attrs: { art: 'vergangenes' },
+        content: [{ type: 'paragraph', content: [{ type: 'text', text: 'frei' }] }],
+      },
+      {
+        type: 'abschnitt',
+        attrs: { art: 'gegenwaertiges' },
+        content: [
+          {
+            type: 'bausteinThema',
+            attrs: { id: 'A', daten: { titel: 'Haushalt' } },
+            content: [
+              { type: 'paragraph', content: [{ type: 'text', text: 'Haushalt' }] },
+              {
+                type: 'bausteinThema',
+                attrs: { id: 'B', daten: { titel: 'Bier' } },
+                content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Bier' }] }],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  } as unknown as ProtokollDokument;
+  const titel = { vergangenes: 'Vergangenes', gegenwaertiges: 'Gegenwärtiges' };
+
+  it('builds the path from outside in and falls back to the section', () => {
+    const orte = stellenOrte(inhalt, titel);
+    expect(orte.get('B')).toEqual({ abschnitt: 'Gegenwärtiges', pfad: ['Haushalt', 'Bier'] });
+    expect(stellenOrtZeile(orte, ['B', 'A'])).toBe('Gegenwärtiges · Haushalt → Bier');
+    expect(stellenOrtZeile(orte, ['unbekannt', 'A'])).toBe('Gegenwärtiges · Haushalt');
+    expect(stellenOrtZeile(orte, ['abschnitt:vergangenes'])).toBe('Vergangenes');
+    expect(stellenOrtZeile(orte, ['x'])).toBeUndefined();
+  });
+
+  it('collects data-ids innermost first', () => {
+    document.body.innerHTML =
+      '<section data-id="abschnitt:x"><div data-id="A"><p>Text<b id="t">fett</b></p></div></section>';
+    const text = document.getElementById('t')!.firstChild;
+    expect(ancestorIds(text)).toEqual(['A', 'abschnitt:x']);
+  });
+});
+
+describe('stellenNachMeldung', () => {
+  it('scrolls on the first marking and starts at the start position', () => {
+    expect(stellenNachMeldung(0, 5, 2)).toEqual({ aktuell: 2, scrollen: true });
+  });
+  it('keeps the index (clamped) and does not scroll on re-marking', () => {
+    expect(stellenNachMeldung(3, 5, 0, true)).toEqual({ aktuell: 3, scrollen: false });
+    expect(stellenNachMeldung(3, 2, 0, true)).toEqual({ aktuell: 1, scrollen: false });
+    expect(stellenNachMeldung(3, 0, 0, true)).toEqual({ aktuell: 0, scrollen: false });
   });
 });

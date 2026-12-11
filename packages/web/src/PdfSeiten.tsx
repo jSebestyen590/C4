@@ -32,7 +32,11 @@ export function PdfSeiten({
    * `seite` (0 if none); with hits the caller scrolls to the current one itself. Called with an empty
    * list when the marking is removed. Must be stable (e.g. from `useCallback`).
    */
-  onStellen?: (ranges: Range[], start: number) => void;
+  onStellen?: (
+    ranges: Range[],
+    start: number,
+    ortFuer?: (range: Range) => string | undefined,
+  ) => void;
   onFehler?: () => void;
 }>) {
   const host = useRef<HTMLDivElement>(null);
@@ -142,7 +146,11 @@ export function PdfSeiten({
     const zielIndex = Math.min(seite ?? 1, seitenElemente.length) - 1;
     const zielSeite = seitenElemente[zielIndex];
     const start = startStelle(alle, (r) => !!zielSeite?.contains(r.startContainer));
-    if (onStellen) onStellen(alle, start);
+    const seitenNr = (r: Range) => {
+      const i = seitenElemente.findIndex((el) => el.contains(r.startContainer));
+      return i >= 0 ? `Seite ${i + 1}` : undefined;
+    };
+    if (onStellen) onStellen(alle, start, seitenNr);
     else if (alle[start]) zuRangeScrollen(alle[start]);
     if (alle.length === 0 && seite && seite > 1) zielSeite?.scrollIntoView({ block: 'start' });
     return () => {

@@ -30,13 +30,20 @@ import {
   useProtokoll,
   useProtokollArchiv,
 } from '../protokollDaten';
-import { aktiveStelleMarkieren, textHervorheben, zuRangeScrollen } from '../textHervorheben';
+import { aktiveStelleMarkieren, zuRangeScrollen } from '../textHervorheben';
 import { useProtokollBilder } from './bilderDaten';
 import { ProtokollDokumentAnsicht } from './ProtokollDokumentAnsicht';
-import { startStelle, stelleWechseln } from './sucheLogik';
+import { alleMitglieder, personName } from './dokumentDaten';
+import { ABSCHNITT_TITEL } from './schema';
+import {
+  ancestorIds,
+  stelleWechseln,
+  stellenNachMeldung,
+  stellenOrte,
+  stellenOrtZeile,
+} from './sucheLogik';
+import { useStellenMarkierung, type StellenMelden } from './useStellenMarkierung';
 import { useDokumentEingabe } from './useDokumentEingabe';
-
-type StellenMelden = (ranges: Range[], start: number) => void;
 
 /** The document of an app protocol; jumps to the Baustein of the hit and marks the search terms. */
 function AppInhalt({
@@ -53,34 +60,26 @@ function AppInhalt({
   const bilder = useProtokollBilder(dto.id, dto.bilder);
   const eingabe = useDokumentEingabe(dto, dto.inhalt, dto.kopf, bilder);
   const host = useRef<HTMLDivElement>(null);
-  const begriffeSchluessel = begriffe.join('\u0000');
-
+  // `eingabe` is a new object on (almost) every render: the marking reads it from a ref.
+  const eingabeRef = useRef(eingabe);
   useEffect(() => {
-    const el = host.current;
-    if (!el) return;
-    let aufraeumen = () => {};
-    // After the render of the document (members and categories may arrive later).
-    const timer = setTimeout(() => {
-      const markiert = textHervorheben(
-        el,
-        begriffeSchluessel ? begriffeSchluessel.split('\u0000') : [],
-      );
-      aufraeumen = markiert.aufraeumen;
-      const anker = knotenId ? el.querySelector(`[data-id="${CSS.escape(knotenId)}"]`) : null;
-      // The first hit inside the chosen Baustein is the current one (else the first of the document).
-      const start = startStelle(markiert.ranges, (r) => !!anker?.contains(r.startContainer));
-      onStellen(markiert.ranges, start);
-      if (markiert.ranges.length === 0) {
-        if (anker) anker.scrollIntoView({ block: 'start' });
-        else el.scrollIntoView({ block: 'start' });
-      }
-    }, 50);
-    return () => {
-      clearTimeout(timer);
-      aufraeumen();
-      onStellen([], 0);
-    };
-  }, [eingabe, begriffeSchluessel, knotenId, onStellen]);
+    eingabeRef.current = eingabe;
+  });
+  const ortBauen = useCallback(() => {
+    const e = eingabeRef.current;
+    const mitglieder = alleMitglieder(e);
+    const orte = stellenOrte(
+      e.inhalt,
+      ABSCHNITT_TITEL,
+      (sub) => {
+        const m = mitglieder.find((x) => x.sub === sub);
+        return m ? (personName(m, e.offiziell) ?? undefined) : undefined;
+      },
+      e.kategorien,
+    );
+    return (range: Range) => stellenOrtZeile(orte, ancestorIds(range.startContainer));
+  }, []);
+  useStellenMarkierung(host, { begriffe, knotenId, onStellen, ortBauen });
 
   return (
     <div ref={host}>
@@ -188,14 +187,27 @@ export function TrefferVorschau({
   const [inhalt, setInhalt] = useState<HTMLDivElement | null>(null);
   const [kopf, setKopf] = useState<HTMLElement | null>(null);
   // All marked positions of the open document and the current one (local state, not in the URL).
-  const [stellen, setStellen] = useState<{ ranges: Range[]; aktuell: number }>({
-    ranges: [],
-    aktuell: 0,
-  });
+  const [stellen, setStellen] = useState<{
+    ranges: Range[];
+    aktuell: number;
+    ortFuer?: (range: Range) => string | undefined;
+    /** Scroll to the current position (first marking and user navigation, not on re-marking). */
+    scrollen: boolean;
+  }>({ ranges: [], aktuell: 0, scrollen: true });
   const stellenMelden = useCallback<StellenMelden>(
-    (ranges, start) => setStellen({ ranges, aktuell: start }),
+    (ranges, start, ortFuer, behalten) =>
+      setStellen((alt) => ({
+        ranges,
+        ortFuer,
+        ...stellenNachMeldung(alt.aktuell, ranges.length, start, behalten),
+      })),
     [],
   );
+  // The location line follows the current position (not the Fundstelle chosen on opening).
+  const aktuelleRange = stellen.ranges[stellen.aktuell];
+  const ortText =
+    (aktuelleRange ? stellen.ortFuer?.(aktuelleRange) : undefined) ??
+    (stelle ? ortZeile(stelle) : undefined);
   const anzahlStellen = stellen.ranges.length;
 
   // The current position is marked stronger and scrolled to (also without the Highlight API).
@@ -203,7 +215,7 @@ export function TrefferVorschau({
     const range = stellen.ranges[stellen.aktuell];
     if (!range) return;
     const entfernen = aktiveStelleMarkieren(range);
-    zuRangeScrollen(range);
+    if (stellen.scrollen) zuRangeScrollen(range);
     return entfernen;
   }, [stellen]);
 
@@ -278,6 +290,7 @@ export function TrefferVorschau({
                     onClick={() =>
                       setStellen((s) => ({
                         ...s,
+                        scrollen: true,
                         aktuell: stelleWechseln(s.aktuell, s.ranges.length, -1),
                       }))
                     }
@@ -294,6 +307,7 @@ export function TrefferVorschau({
                     onClick={() =>
                       setStellen((s) => ({
                         ...s,
+                        scrollen: true,
                         aktuell: stelleWechseln(s.aktuell, s.ranges.length, 1),
                       }))
                     }
@@ -316,9 +330,9 @@ export function TrefferVorschau({
                 Protokoll öffnen
               </Button>
             </Group>
-            {stelle && (
+            {ortText && (
               <Text size="xs" c="dimmed" style={{ overflowWrap: 'anywhere' }}>
-                {ortZeile(stelle)}
+                {ortText}
               </Text>
             )}
           </Stack>
