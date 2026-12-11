@@ -213,7 +213,6 @@ export function TrefferVorschau({
             {stelle && (
               <Text size="xs" c="dimmed" style={{ overflowWrap: 'anywhere' }}>
                 {ortZeile(stelle)}
-                {archiv && stelle.seite ? ` · Seite ${stelle.seite}` : ''}
               </Text>
             )}
           </Stack>
