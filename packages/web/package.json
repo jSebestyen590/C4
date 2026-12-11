@@ -30,7 +30,7 @@
     "@tiptap/starter-kit": "3.35.1",
     "@tiptap/suggestion": "3.35.1",
     "dayjs": "^1.11.23",
-    "hono": "^4.13.23",
+    "hono": "^5.0.0",
     "oidc-client-ts": "^3.5.0",
     "pdfjs-dist": "^6.5.438",
     "qr-code-styling": "^1.9.2",
