@@ -270,6 +270,11 @@ describe('trefferBereiche (Tippfehler)', () => {
   });
   it('markiert markierBegriffe: Wörter ungequotet, Phrasen gequotet', () => {
     expect(markierBegriffe('Konrad "Neuer Vorstand"')).toEqual(['Konrad', '"Neuer Vorstand"']);
+    expect(markierBegriffe('„Konrad“ “Neuer Vorstand” »Kasse«')).toEqual([
+      '"Konrad"',
+      '"Neuer Vorstand"',
+      '"Kasse"',
+    ]);
   });
   it('markiert Präfixe weiter wörtlich', () => {
     expect(woerter('Haushaltsplan', ['haushalt'])).toEqual(['Haushalt']);

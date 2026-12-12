@@ -276,7 +276,8 @@ export interface Fundstelle {
 /** Words and "quoted phrases" of a query. */
 export function anfrageZerlegen(q: string): { woerter: string[]; phrasen: string[] } {
   const phrasen: string[] = [];
-  const rest = q.replace(/"([^"]*)"/g, (_, p: string) => {
+  // Phone and Mac keyboards turn " into „…“, “…” or »…«; treat all of them as plain quotes.
+  const rest = q.replace(/[„“”‟«»]/g, '"').replace(/"([^"]*)"/g, (_, p: string) => {
     if (p.trim() !== '') phrasen.push(p.trim());
     return ' ';
   });
