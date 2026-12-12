@@ -9,6 +9,8 @@ Abrechnung (spätere Scheibe) als Bareinnahme gebucht.
 
 Das Buch ist die digitale Strichliste des Vereins und ein Nebenbuch der Finanzen (Scheibe 2): keine Journalbuchungen, keine Konten in `fin_konten`, kein Teil des Bargeldbestands. Eine Seite (`buch_seiten`) gehört einem Mitglied oder einem externen Namen, hat eine Nummer und kann archiviert werden. Das Geld der Abzahlungen liegt in einer Barkasse und wird erst mit deren Abrechnung gebucht.
 
+Neben normalen Einträgen gibt es die Art „Übertrag“ für den Saldo aus Access (Übernahme zum 01.01.2027).
+
 Abschnitte: Konzept, Rechte, Routen (`routes/buch.ts`), Oberfläche, Tabellen
 
 ## Konzept
@@ -48,6 +50,13 @@ Abschnitte: Konzept, Rechte, Routen (`routes/buch.ts`), Oberfläche, Tabellen
   einer Abrechnung bekommt jedes Mitglied mit rotem Saldo einen Push `buch.ueberzug` („Du bist mit 30,50 € in der
   Barzahlung“, siehe [benachrichtigungen.md](./benachrichtigungen.md)); bei einer wiederholten Abrechnung (gleicher
   Schlüssel) nicht erneut. Externe Seiten bekommen keinen Push.
+- Die **Eintragsart** steht in `buch_eintraege.art` (Migration `0337`, nullable; `null` zählt als `'eintrag'`). Ein
+  **Übertrag** (`art = 'uebertrag'`, `uebertragAnlegen` in `buch.ts`) trägt den Saldo aus Access (Stand 31.12.2026) auf die
+  Seite: `betrag_cent` = Saldo, Striche, Bar und Abzahlung 0, keine Abrechnung. Er zählt im Saldo, aber nicht in der
+  Rangliste und der Jahresliste (`fuerRangliste` filtert auf `eintrag`), löst keinen Push aus und wirkt weder auf Kasse
+  noch Journal. Er ist wie jeder Eintrag stornierbar; der Storno negiert `betragCent` und erbt `art`. Im Verlauf
+  (`BuchVerlauf.tsx`) trägt er das Badge „Übertrag“. Angelegt wird er nur durch das Übernahme-Skript
+  ([finanzen.md](./finanzen.md), „Übernahme aus Access“), nicht über die Oberfläche.
 - **Rangliste** (gesamt oder je Kalenderjahr, Berlin): sortiert nach Umsatz in Euro = Σ (Striche × Strichwert + Bar),
   Abzahlungen zählen nicht, Stornos ziehen ab. Zusätzlich die Striche. Sie zeigt nie einen Saldo.
 
