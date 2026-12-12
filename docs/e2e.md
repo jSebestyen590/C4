@@ -21,7 +21,7 @@ Passwort steht nie im Repo, im Chat oder in Testausgaben. Optional
 dev-Datenbank, -Buckets, -Secrets und -Cognito. Ein Deploy ist nur nötig, wenn der Branch Migrationen oder Secrets
 ändert.
 
-Das Setup-Projekt meldet sich bei jedem Lauf neu über die Cognito-Hosted-UI an (`setup/login.setup.ts`) und schreibt
+Das Setup-Projekt meldet sich bei jedem Lauf neu über die Managed Login an (`setup/login.setup.ts`) und schreibt
 `.auth/state.json`. Außerdem löst es per API-Aufruf IDs für Routen mit Parametern auf (`setup/idQuellen.ts`) und legt
 sie in `.auth/ids.json` ab, Schlüssel ist der Router-Pfad. Ist eine Liste leer, wird die Route mit Begründung
 übersprungen.

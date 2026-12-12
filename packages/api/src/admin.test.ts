@@ -55,7 +55,7 @@ describe('Cognito cache', () => {
   it('serves konten() and rollen() from the cache within 60 s', async () => {
     const s = setup();
     const a = await s.admin.konten();
-    expect(a.get('s1')).toMatchObject({ kontoName: 'k1', username: 'anna' });
+    expect(a.get('s1')).toMatchObject({ kontoName: 'k1', username: 'anna', aktiviert: true });
     await s.admin.konten();
     expect(s.zaehle('ListUsersCommand')).toBe(1);
     expect((await s.admin.rollen()).get('s1')).toEqual(['admin']);

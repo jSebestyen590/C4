@@ -37,6 +37,7 @@ import { StatusHistorie } from '../StatusHistorie';
 import { RollenFeld } from '../RollenAnzeige';
 import { StatusFeld } from '../StatusAnzeige';
 import { EmailAendern } from '../EmailAendern';
+import { PasskeyHinzufuegen, PasswortAendern } from '../PasswortAendern';
 import { KontaktkanalAuswahl } from '../KontaktkanalIcons';
 import { ProfilbildAnzeige } from '../ProfilbildAnzeige';
 import { profilbilderErzeugen, type Ausschnitt } from '../profilbild';
@@ -406,7 +407,12 @@ export function ProfilFormular({
           </Button>
         </Stack>
       </form>
-      {mitglied?.email && <EmailAendern email={mitglied.email} />}
+      <Stack gap="lg">
+        <Title order={2}>Anmeldung</Title>
+        {mitglied?.email && <EmailAendern email={mitglied.email} />}
+        <PasswortAendern />
+        <PasskeyHinzufuegen />
+      </Stack>
       <MirUeberlasseneRechte />
       <Modal
         opened={blocker.state === 'blocked'}

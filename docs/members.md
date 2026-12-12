@@ -7,14 +7,14 @@ Cognito verwaltet die Anmeldedaten (Username, E-Mail, Passwort), die Datenbank a
 
 Ein Mitglied ist eine Person mit einem Cognito-Konto und einer Profilzeile in der Datenbank; Cognito verwaltet Username, E-Mail und Passwort, die Datenbank alles andere. Der Status ist aus `mitglied_status_verlauf` abgeleitet, die Rechte werden bei jedem Request aus Status, Gruppen und aktuellen Posten neu berechnet. Server-Code in `packages/api/src/mitglieder.ts`; die Seite beschreibt auch Kontaktkanäle, Profilbilder und Deaktivierung.
 
-Abschnitte: Invarianten, Dateien, Datenmodell, Was andere Mitglieder sehen, Statuswechsel, Status-Historie, Mitglieder anlegen, Rechte, Accounts deaktivieren, Gegenderte Texte, Kontaktkanäle, Benachrichtigungen im Profil, Ungespeicherte Änderungen, Profilbilder, Username und URLs, E-Mail ändern, Seiten und API, Datenbank zurücksetzen (nur dev)
+Abschnitte: Invarianten, Dateien, Datenmodell, Was andere Mitglieder sehen, Statuswechsel, Status-Historie, Mitglieder anlegen, Rechte, Accounts deaktivieren, Gegenderte Texte, Kontaktkanäle, Benachrichtigungen im Profil, Ungespeicherte Änderungen, Profilbilder, Username und URLs, E-Mail ändern, Anmeldung (Code, Passwort, Passkey), Seiten und API, Datenbank zurücksetzen (nur dev)
 
 ## Invarianten
 
 - `mitglieder.status` ist **abgeleitet** aus `mitglied_status_verlauf` (jüngster Eintrag, `statusAbgleichen` in `packages/api/src/mitglieder.ts`);
   geändert wird der Verlauf, nie die Spalte allein.
 - Username und E-Mail liegen nur in Cognito, nie in der Datenbank. Die Mitgliederliste ist die Vereinigung aus Profilzeilen und aktivierten
-  Cognito-Konten; eine Selbstregistrierung gibt es nicht.
+  Cognito-Konten (Username gesetzt); eine Selbstregistrierung gibt es nicht.
 - Die Rechte werden bei jedem Request neu berechnet (Status ∪ Gruppen ∪ Rechte der aktuellen Posten ∪ wirksame Überlassungen); ohne Profilzeile gilt `anwaerter`. Status und Posten kommen dabei aus der Datenbank, die Gruppen aus dem Access-Token (bis zu 60 Minuten alt, siehe [querschnitt.md](./querschnitt.md#auth-modell)).
 - `deaktiviert_am` ist die Wahrheit über einen deaktivierten Account (403 auf jeder Route); sein Status und seine Historie sind gesperrt (409),
   neue Einträge für ihn (Dienst, Trichter, Schlüsselübergabe …) lehnt die API mit 400 ab. Das eigene Konto lässt sich nicht deaktivieren
@@ -26,12 +26,12 @@ Abschnitte: Invarianten, Dateien, Datenmodell, Was andere Mitglieder sehen, Stat
 
 ## Dateien
 
-| Bereich | Dateien                                                                                                                                                                                                                                                                         |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| API     | `packages/api/src/mitglieder.ts` (Store, Status-Verlauf), `admin.ts` (Cognito-Verwaltung), `auth.ts` (Rechte, Deaktivierung), `profilbilder.ts`, `emailaenderung.ts`; Routen in `routes/me.ts`, `routes/mitglieder.ts`, `routes/admin.ts`, `alsMitglied` in `routes/kontext.ts` |
-| Shared  | `packages/shared/src/roles.ts` (Rechte), `status.ts`, `statusVerlauf.ts`, `kontakt.ts` (Kanäle, Telefon, vCard)                                                                                                                                                                 |
-| Web     | Seiten `pages/MitgliederPage.tsx`, `MitgliedPage.tsx`, `ProfilPage.tsx`; `auth.tsx`, `StatusAnzeige.tsx` (`StatusName`), `KontaktkanalIcons.tsx`, `vcard.ts`, `i18n.ts`                                                                                                         |
-| Tests   | `packages/shared/src/status.test.ts`, `statusVerlauf.test.ts`, `kontakt.test.ts`, `roles.test.ts`; `packages/api/src/mitglieder.test.ts`, `profilbilder.test.ts`                                                                                                                |
+| Bereich | Dateien                                                                                                                                                                                                                                                                                                 |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| API     | `packages/api/src/mitglieder.ts` (Store, Status-Verlauf), `admin.ts` (Cognito-Verwaltung), `auth.ts` (Rechte, Deaktivierung), `profilbilder.ts`, `emailaenderung.ts`, `passwortaenderung.ts`; Routen in `routes/me.ts`, `routes/mitglieder.ts`, `routes/admin.ts`, `alsMitglied` in `routes/kontext.ts` |
+| Shared  | `packages/shared/src/roles.ts` (Rechte), `status.ts`, `statusVerlauf.ts`, `kontakt.ts` (Kanäle, Telefon, vCard)                                                                                                                                                                                         |
+| Web     | Seiten `pages/MitgliederPage.tsx`, `MitgliedPage.tsx`, `ProfilPage.tsx`, `PasswortAendern.tsx`; `auth.tsx`, `StatusAnzeige.tsx` (`StatusName`), `KontaktkanalIcons.tsx`, `vcard.ts`, `i18n.ts`                                                                                                          |
+| Tests   | `packages/shared/src/status.test.ts`, `statusVerlauf.test.ts`, `kontakt.test.ts`, `roles.test.ts`; `packages/api/src/mitglieder.test.ts`, `profilbilder.test.ts`                                                                                                                                        |
 
 ## Datenmodell
 
@@ -121,9 +121,10 @@ Nachricht nennt also den aktuellen Namen), bekommen alle anderen aktiven Mitglie
 einmalig die nicht abschaltbare Push-Benachrichtigung `mitglieder.aktiviert` („Neues Mitglied“, siehe
 [benachrichtigungen.md](./benachrichtigungen.md)).
 
-Das temporäre Passwort der Einladungsmail erzeugt die API selbst (`temporaeresPasswort` in `packages/api/src/admin.ts`):
-14 Zeichen aus Groß-, Kleinbuchstaben und Ziffern ohne Verwechsler und ohne Sonderzeichen. Cognitos eigene Passwörter
-enthalten z. B. `:`; beim Einfügen wurde der Teil davor teils kleingeschrieben und der Login schlug fehl.
+Die Einladung enthält kein Passwort: `AdminCreateUser` läuft ohne `TemporaryPassword`, das Konto ist sofort `CONFIRMED`. Die Mail
+(Absender `C4 <no-reply@c4-leipzig.de>` über SES) enthält nur den Link „Zur App“; die Anmeldung siehe
+[Anmeldung](#anmeldung-code-passwort-passkey). „Aktiviert“ heißt `preferred_username` gesetzt (Username bei der ersten Anmeldung
+im Profil gewählt), nicht der Cognito-Status.
 
 ## Rechte
 
@@ -265,6 +266,19 @@ eigenen Detailseite den Username, zieht die URL mit.
 Dafür braucht es den Scope `aws.cognito.signin.user.admin`. Wer sich vor dessen Einführung angemeldet
 hat, muss sich neu anmelden.
 
+## Anmeldung (Code, Passwort, Passkey)
+
+Die Anmeldung läuft im Cognito Managed Login (v2, deutsch über `lang=de`): E-Mail-Adresse plus Code per Mail (`EMAIL_OTP`),
+alternativ Passwort oder Passkey (`allowed_first_auth_factors` PASSWORD, EMAIL_OTP, WEB_AUTHN). Den Text der Code-Mail setzt
+`email_mfa_configuration` (dafür steht MFA auf `OPTIONAL`; die App bietet kein MFA an). Mails gehen über die SES-Identität
+`c4-leipzig.de` (`infra/bootstrap`, Pool-Konfiguration in `infra/modules/app`).
+
+Im Profil (`/profil`, Abschnitt „Anmeldung“): E-Mail ändern (s. o.), „Passwort festlegen oder ändern“ und „Passkey hinzufügen“.
+`PUT /api/me/passwort` (`passwortaenderung.ts`, UI `PasswortAendern.tsx`) nimmt `{ aktuellesPasswort?, neuesPasswort }`; das aktuelle
+Passwort bleibt leer, solange noch keins existiert. Fehler: 400 falsches Passwort oder Regelverstoß, 403 erneute Anmeldung nötig,
+429 zu viele Versuche. „Passkey hinzufügen“ ist ein Link auf die Managed-Login-Seite
+`https://<cognitoDomain>/passkeys/add?client_id=…&redirect_uri=<origin>/app/profil` (nur angemeldet; `/app/profil` steht deshalb in den Callback-URLs).
+
 ## Seiten und API
 
 | Seite                | Wer                | Zweck                                                                                                                                                                                                                                                                                                                                          |
@@ -278,6 +292,7 @@ hat, muss sich neu anmelden.
 | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | `GET/PUT /api/me/mitglied`                                                    | Eigenes Profil                                                                                                                       |
 | `PUT /api/me/username`, `PUT /api/me/email`, `POST /api/me/email/bestaetigen` | Über Cognito                                                                                                                         |
+| `PUT /api/me/passwort`                                                        | Passwort festlegen oder ändern, siehe [Anmeldung](#anmeldung-code-passwort-passkey)                                                  |
 | `POST /api/me/vcard-token`, `GET /api/vcard/:token/:datei`                    | vCard-Link; die GET-Route ist öffentlich (Token in der URL), 404 bei ungültigem Token                                                |
 | `POST /api/me/profilbild`                                                     | Presigned Upload-URLs (groß und klein)                                                                                               |
 | `GET /api/mitglieder`, `GET /api/mitglieder/:kennung`                         | `rollen` und `pushGeraete` (Anzahl Push-Geräte) nur für Admins; `posten` für alle; `?deaktivierte=1` (Admin) nimmt Deaktivierte dazu |

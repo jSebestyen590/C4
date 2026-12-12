@@ -15,30 +15,8 @@ import {
   ListUsersInGroupCommandOutput,
   type UserType,
 } from '@aws-sdk/client-cognito-identity-provider';
-import { randomInt, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { ROLES, type AdminUser } from '@c4/shared';
-
-/** Characters of temporary passwords: easy to type, no look-alikes (0/O, 1/l/I) and no symbols. */
-const GROSS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-const KLEIN = 'abcdefghijkmnopqrstuvwxyz';
-const ZIFFERN = '23456789';
-
-/**
- * Temporary password for an invitation. Cognito's own ones may contain `:`; pasted into the login
- * field, the part before it can end up lowercased (taken for a URL scheme), so sign-in fails.
- * Meets the pool policy: 14 characters with upper and lower case letters and digits.
- */
-export function temporaeresPasswort(laenge = 14): string {
-  const zeichen = (aus: string) => aus[randomInt(aus.length)]!;
-  const alle = GROSS + KLEIN + ZIFFERN;
-  const teile = [zeichen(GROSS), zeichen(KLEIN), zeichen(ZIFFERN)];
-  while (teile.length < laenge) teile.push(zeichen(alle));
-  for (let i = teile.length - 1; i > 0; i--) {
-    const k = randomInt(i + 1);
-    [teile[i], teile[k]] = [teile[k]!, teile[i]!];
-  }
-  return teile.join('');
-}
 
 /** The Cognito side of a member: login name, email and whether the account is usable. */
 export interface Konto {
@@ -47,7 +25,7 @@ export interface Konto {
   kontoName: string;
   username?: string;
   email?: string;
-  /** False while the user still has to set their first password. */
+  /** False until the user chose a username on the first login (preferred_username unset). */
   aktiviert: boolean;
   /** False for accounts an admin disabled. */
   enabled: boolean;
@@ -130,7 +108,7 @@ export function createCognitoUserAdmin(
       kontoName: u.Username ?? '',
       username: attr('preferred_username'),
       email: attr('email'),
-      aktiviert: u.UserStatus !== 'FORCE_CHANGE_PASSWORD',
+      aktiviert: Boolean(attr('preferred_username')),
       enabled: u.Enabled ?? false,
     };
   };
@@ -203,7 +181,6 @@ export function createCognitoUserAdmin(
             { Name: 'email', Value: email },
             { Name: 'email_verified', Value: 'true' },
           ],
-          TemporaryPassword: temporaeresPasswort(),
           DesiredDeliveryMediums: ['EMAIL'],
         }),
       );
@@ -221,7 +198,7 @@ export function createCognitoUserAdmin(
         username: created,
         email,
         sub: res.User?.Attributes?.find((a) => a.Name === 'sub')?.Value,
-        status: res.User?.UserStatus ?? 'FORCE_CHANGE_PASSWORD',
+        status: res.User?.UserStatus ?? 'CONFIRMED',
         enabled: res.User?.Enabled ?? true,
         groups,
       };

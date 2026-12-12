@@ -1731,7 +1731,7 @@ describe('protokolle', () => {
         username: 'uuid-neu',
         sub: 'uuid-neu',
         email: 'neu@example.de',
-        status: 'FORCE_CHANGE_PASSWORD',
+        status: 'CONFIRMED',
         enabled: true,
         groups: [],
       });
