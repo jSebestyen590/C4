@@ -375,10 +375,11 @@ grün; „Archiv löschen“ importiert sein PDF selbst per Import-Skript, brauc
 
 ### Offene Punkte
 
-- Echter Bestandsimport durch den Nutzer: erst dev, dann prod (Befehle in `docs/protokolle.md`, „Archiv-Import“). Danach
-  `pnpm --filter @c4/api suchindex-messen` wiederholen, Ladezeit (`suchindex geladen`) und `Max Memory Used` des Neuaufbaus in
-  CloudWatch prüfen; gzip nur bei Ladezeiten deutlich über 1 s.
-- Bestand: Bei Terminen mit mehreren Fassungen (`_offiziell`/`_inoffiziell`) nur eine importieren (Nutzer entscheidet).
+- Bestandsimport dev erledigt (2026-12-11): 241 PDFs (eine Fassung je Termin; Scan 2014-09-02 ohne Text, `--ohne-text`).
+  `suchindex-messen` danach: 925 Dokumente, 1,52 MB (gzip 0,38 MB), Aufbau aus der DB 2,8 s, Laden 56 ms, heap lokal 248 MB.
+  gzip ist nicht nötig. Im Lambda fehlt noch ein geloggtes Laden/Neuaufbau (`suchindex` in `/aws/lambda/c4-dev-api` samt
+  `Max Memory Used` der REPORT-Zeile; Memory Size 512 MB) – bei der nächsten Suche bzw. dem nächtlichen Neuaufbau prüfen.
+- Bestandsimport prod durch den Nutzer, sobald prod aufgesetzt ist (README Schritt 10, `pnpm dev:env prod`); danach dieselbe Messung.
 - Archivseite zeigt bei unbekannter Id nur „Das Protokoll konnte nicht geladen werden.“ (generisch, kein eigenes „nicht gefunden“).
 - Flow-Specs für die vier Prüfabläufe sind geschrieben (`packages/e2e/protokoll-suche.spec.ts`, Helfer `helfer/protokollArchiv.ts`);
   „Archiv löschen“ importiert sein E2E-PDF selbst per Import-Skript.
