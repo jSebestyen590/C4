@@ -4,7 +4,7 @@ Mitglieder melden Probleme, Ideen oder Sonstiges, diskutieren sie in einem Verla
 
 ## Überblick
 
-Alle angemeldeten Mitglieder mit Username legen Feedback an (Art, Titel, Text, optional ein Bild), lesen alles Feedback und kommentieren es; ein eigenes Recht ist dafür nicht nötig. Wer `feedback:verwalten` hat (Admins, Posten, Überlassung), bekommt Push bei neuem Feedback und neuen Kommentaren und schließt Feedback ab oder öffnet es wieder. Der Einstieg ist die `NavLink` „Feedback geben“ im Menü direkt über „Abmelden“; sie öffnet das Formular mit der aktuellen Seite.
+Alle angemeldeten Mitglieder mit Username legen Feedback an (Art, Titel, Text, optional ein Bild), lesen alles Feedback und kommentieren es; ein eigenes Recht ist dafür nicht nötig. Wer `feedback:verwalten` hat (Admins, Posten, Überlassung), bekommt Push bei neuem Feedback und neuen Kommentaren und schließt Feedback ab oder öffnet es wieder. Der Einstieg ist das Icon „Feedback geben“ (`IconMessageReport`) in der Kopfleiste links neben dem Teilen-Icon, damit Rückmeldung von jeder Seite aus mit einem Tipp geht; es öffnet das Formular mit der aktuellen Seite.
 
 Abschnitte: Invarianten, Dateien, Datenmodell, Rechte, Bilder, Push, API, Web
 
@@ -72,7 +72,7 @@ Alle Routen brauchen nur die Anmeldung, außer wo ein Recht steht.
 Mobile first, kein Recht für die Routen (`RequireUsername`).
 
 - `/feedback`: Liste mit Umschalter Offen/Abgeschlossen, Karten mit Titel, Art, Ersteller:in, Datum, Anzahl Kommentare; Button „Feedback geben“.
-- `/feedback/neu`: Formular (Art, Titel, Text, Bild); oben der Link „Alle Feedbacks“. Die Seite kommt aus dem Router-State des Menü-Links, das Gerät wird beim Absenden gelesen. Nach dem Speichern `replace` auf die Detailseite.
+- `/feedback/neu`: Formular (Art, Titel, Text, Bild); oben der Link „Alle Feedbacks“. Die Seite kommt aus dem Router-State des Kopfleisten-Links, das Gerät wird beim Absenden gelesen. Nach dem Speichern `replace` auf die Detailseite.
 - `/feedback/:id`: Kopf, Text, Bild (antippen = groß), Aktionsmenü (Bearbeiten/Löschen für Ersteller:in, Abschließen/Wieder öffnen für Verwalter:innen mit optionalem Kommentar), Verlauf, Kommentarfeld (nur offen).
 - `/feedback/:id/bearbeiten`: Formular mit den Werten; bei fremdem oder abgeschlossenem Feedback nur ein Hinweis statt des Formulars.
 - Die Liste hat keinen eigenen Menüpunkt; man erreicht sie über „Alle Feedbacks“ im Formular und die Detailseiten.
