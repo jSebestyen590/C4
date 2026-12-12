@@ -123,19 +123,4 @@ export function bausteinSymbol(typ: BausteinTyp, daten: unknown): SlashSymbol {
   return BAUSTEIN_SYMBOL[typ];
 }
 
-export const BAUSTEIN_TITEL: Record<BausteinTyp, string> = {
-  bausteinEvent: 'Event',
-  bausteinThema: 'Thema',
-  bausteinSitzungsthema: 'Eingereichtes Thema',
-  bausteinVergangenesEvent: 'Vergangenes Event',
-  bausteinAnwaerter: 'Neue:r Anwärter:in',
-  bausteinBeschluss: 'Abstimmung',
-  bausteinEm: 'Austritt',
-  bausteinAnwesenheit: 'Anwesenheit',
-  bausteinMeinungsbild: 'Meinungsbild',
-  bausteinAufnahme: 'Aufnahme',
-  bausteinWahl: 'Wahl',
-  bausteinAuswahl: 'Abstimmung (Auswahl)',
-  bausteinTodo: 'Todo',
-  bausteinMerker: 'Überarbeiten',
-};
+export { BAUSTEIN_TITEL } from '@c4/shared';

@@ -217,7 +217,9 @@ export async function legeSitzungAn(a: Api, titel: string): Promise<string> {
  */
 export async function raeumeSitzungAuf(a: Api, eventId: string | undefined): Promise<void> {
   if (!eventId) return;
-  const liste = await a.get<{ id: string; eventId: string; status: string }[]>('/api/protokolle');
+  const { protokolle: liste } = await a.get<{
+    protokolle: { id: string; eventId: string; status: string }[];
+  }>('/api/protokolle');
   for (const p of liste.filter((x) => x.eventId === eventId)) {
     if (p.status === 'abgeschlossen') {
       await a.put(`/api/protokolle/${p.id}/status`, { status: 'entwurf' }).catch(() => undefined);

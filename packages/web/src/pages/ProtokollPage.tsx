@@ -40,7 +40,7 @@ import { protokollLink, useOffiziellesProtokollAnlegen } from '../protokollDaten
 import { PROTOKOLL_STATUS_LABELS } from '../i18n';
 import { tagAnzeigen } from '../kalenderZeit';
 import { mitgliedName } from '../mitglied';
-import { useEigeneSub, useMitgliederListe } from '../organisator';
+import { useMitgliederListe } from '../organisator';
 import { AktionenAuswahl, AktionenKarte } from '../protokoll/AktionenAnsicht';
 import {
   ergebnisZusammenfassung,
@@ -56,7 +56,7 @@ import { ProtokollDokumentAnsicht } from '../protokoll/ProtokollDokumentAnsicht'
 import { NaechsteSitzungKarte } from '../protokoll/NaechsteSitzungKarte';
 import { KonfliktHinweis } from '../protokoll/KonfliktHinweis';
 import { SperreFreiHinweis, SperreHinweis } from '../protokoll/SperreHinweis';
-import { useKategorieNamen } from '../protokoll/useKategorieNamen';
+import { useDokumentEingabe } from '../protokoll/useDokumentEingabe';
 import { ProtokollEditor } from '../protokoll/ProtokollEditor';
 import { useThemenAlle } from '../themen/themenDaten';
 import { useProtokollBilder } from '../protokoll/bilderDaten';
@@ -193,13 +193,7 @@ function ProtokollAnsicht({
   freiHinweisSchliessen: () => void;
 }>) {
   const { can } = useAuth();
-  const eigeneSub = useEigeneSub();
   const mitgliederListe = useMitgliederListe().data;
-  // The viewer with their CURRENT status: @mentions of groups are matched against it.
-  const ich = useMemo(() => {
-    const m = mitgliederListe?.find((x) => x.sub === eigeneSub);
-    return m ? { sub: m.sub, status: m.status } : null;
-  }, [mitgliederListe, eigeneSub]);
   const navigate = useNavigate();
   const darfSchreiben = can('protokolle:schreiben');
   const offiziell = dto.offiziellVon !== null;
@@ -235,25 +229,8 @@ function ProtokollAnsicht({
           }).problems,
     [inhalt, dto.sitzung.art, teilnahme, ems, offiziell],
   );
-  const kategorien = useKategorieNamen(dto.sitzung.beginn);
   // The document view and the preview drawer of the editor show the same live data.
-  const dokumentEingabe = useMemo(
-    () => ({
-      protokollId: dto.id,
-      inhalt,
-      kopf,
-      ...mitLiveKopf(dto, kopf),
-      sitzung: dto.sitzung,
-      naechsteSitzungVorschlag: dto.naechsteSitzungVorschlag,
-      mitglieder: mitgliederListe,
-      ich,
-      bilder: bilder.urls,
-      bilderErneuern: bilder.erneuern,
-      kategorien,
-      offiziell,
-    }),
-    [inhalt, kopf, dto, mitgliederListe, ich, bilder.urls, bilder.erneuern, kategorien, offiziell],
-  );
+  const dokumentEingabe = useDokumentEingabe(dto, inhalt, kopf, bilder);
   const [vorschauOffen, vorschau] = useDisclosure(false);
   // Themen: the editor refreshes the snapshots of its blocks from all Themen.
   const themenAlle = useThemenAlle();

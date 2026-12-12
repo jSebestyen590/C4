@@ -566,7 +566,8 @@ function WahlName({ k, ctx }: Readonly<{ k: WahlKandidat; ctx: Kontext }>) {
 
 /**
  * A Baustein; a zero-height anchor with its id in front lets the editor's preview scroll to it
- * (`data-id`; a Todo carries it on its list item).
+ * (`data-id`; a Todo carries it on its list item). The content sits in a `display: contents` wrapper
+ * with `data-baustein-id`.
  */
 function Baustein(props: Readonly<{ k: ProtokollKnoten; ctx: Kontext; innen?: boolean }>) {
   const id = props.k.attrs?.id;
@@ -576,7 +577,14 @@ function Baustein(props: Readonly<{ k: ProtokollKnoten; ctx: Kontext; innen?: bo
       {typeof id === 'string' && (
         <span data-id={id} style={{ display: 'block', height: 0 }} aria-hidden />
       )}
-      <BausteinInhalt {...props} />
+      {typeof id === 'string' ? (
+        // Layout-neutral wrapper: the search preview finds the Baustein of a text via `closest`.
+        <div data-baustein-id={id} style={{ display: 'contents' }}>
+          <BausteinInhalt {...props} />
+        </div>
+      ) : (
+        <BausteinInhalt {...props} />
+      )}
     </>
   );
 }

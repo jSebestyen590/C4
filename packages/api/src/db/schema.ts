@@ -873,6 +873,40 @@ export const protokolle = pgTable('protokolle', {
 });
 export type ProtokollRow = typeof protokolle.$inferSelect;
 
+/** Archived minutes (old PDFs, imported by script); unique index `protokoll_archiv_sha_idx` on `sha256`. */
+export const protokollArchiv = pgTable('protokoll_archiv', {
+  id: text('id').primaryKey(),
+  sha256: text('sha256').notNull(),
+  datum: date('datum', { mode: 'string' }).notNull(),
+  /** `sitzung` or `mitgliederversammlung`. */
+  art: text('art').$type<'sitzung' | 'mitgliederversammlung'>().notNull(),
+  titel: text('titel').notNull(),
+  /** Original file name. */
+  dateiname: text('dateiname').notNull(),
+  s3Key: text('s3_key').notNull(),
+  groesse: integer('groesse').notNull(),
+  seiten: integer('seiten').notNull(),
+  erstelltAm: timestamp('erstellt_am', { withTimezone: true }).notNull(),
+  /** Cognito sub, null for the import. */
+  geaendertVon: text('geaendert_von'),
+  geaendertAm: timestamp('geaendert_am', { withTimezone: true }).notNull(),
+});
+export type ProtokollArchivRow = typeof protokollArchiv.$inferSelect;
+
+/** Extracted text of one page of an archived PDF (no foreign key). */
+export const protokollArchivSeiten = pgTable(
+  'protokoll_archiv_seiten',
+  {
+    archivId: text('archiv_id').notNull(),
+    seite: integer('seite').notNull(),
+    text: text('text').notNull(),
+    /** Headings of the page as JSON (`Ueberschrift[]`, `text` not `jsonb`: DSQL); null = none derived. */
+    ueberschriften: text('ueberschriften'),
+  },
+  (t) => [primaryKey({ columns: [t.archivId, t.seite] })],
+);
+export type ProtokollArchivSeiteRow = typeof protokollArchivSeiten.$inferSelect;
+
 /** Global "Dienste fehlen" reminders; `id` is `erinnerung-<minutenVorher>`. */
 export const kalenderFehltErinnerungen = pgTable('kalender_fehlt_erinnerungen', {
   id: text('id').primaryKey(),
