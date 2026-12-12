@@ -120,6 +120,7 @@ function aufbau() {
 const q = (s: string, extra: Record<string, unknown> = {}) => ({
   q: s,
   quelle: 'alle' as const,
+  sortierung: 'neu' as const,
   ...extra,
 });
 
@@ -330,7 +331,7 @@ describe('Protokoll-Suche', () => {
     expect(await t.suche.suchen(q('kasse'))).toHaveLength(50);
   });
 
-  it('does not index drafts and sorts equal scores by date, newest first', async () => {
+  it('does not index drafts and sorts by date, newest first', async () => {
     const t = aufbau();
     t.neu(protokoll('p1', 'e1', dokument(['Kasse']), 'entwurf'));
     expect(await t.suche.suchen(q('kasse'))).toEqual([]);
@@ -341,6 +342,34 @@ describe('Protokoll-Suche', () => {
       '2009-01-01',
       '2001-01-01',
     ]);
+  });
+
+  it('sorts by date in both directions, before the cap of 50 protocols', async () => {
+    const t = aufbau();
+    // The oldest protocol has the most hits (best score), the newest the fewest.
+    await t.archivAnlegen('2001-01-01', ['Kasse Kasse Kasse Kasse'], { sha: 'a' });
+    await t.archivAnlegen('2009-01-01', ['Kasse'], { sha: 'b' });
+    await t.neuBauen();
+    const daten = async (sortierung: 'neu' | 'alt') =>
+      (await t.suche.suchen(q('kasse', { sortierung }))).map((x) => x.datum);
+    expect(await daten('neu')).toEqual(['2009-01-01', '2001-01-01']);
+    expect(await daten('alt')).toEqual(['2001-01-01', '2009-01-01']);
+
+    for (let i = 0; i < 60; i++) {
+      const monat = String((i % 12) + 1).padStart(2, '0');
+      await t.archivAnlegen(`${2010 + Math.floor(i / 12)}-${monat}-15`, ['Kasse'], {
+        sha: `y${i}`,
+      });
+    }
+    await t.neuBauen();
+    const neu = await daten('neu');
+    const alt = await daten('alt');
+    expect(neu).toHaveLength(50);
+    expect(alt).toHaveLength(50);
+    expect(neu[0]).toBe('2014-12-15');
+    expect(neu).toEqual([...neu].sort().reverse());
+    expect(alt[0]).toBe('2001-01-01');
+    expect(alt).toEqual([...alt].sort());
   });
 
   it('indexes the header text (guests)', async () => {

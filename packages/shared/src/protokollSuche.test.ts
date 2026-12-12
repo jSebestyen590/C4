@@ -270,6 +270,7 @@ describe('protokollSucheAnfrageSchema', () => {
       q: 'Beitrag',
       von: 2008,
       quelle: 'alle',
+      sortierung: 'neu',
     });
   });
 

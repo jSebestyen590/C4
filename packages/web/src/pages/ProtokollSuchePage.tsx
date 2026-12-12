@@ -109,6 +109,7 @@ export function ProtokollSuchePage() {
     von: params.get('von') ?? '',
     bis: params.get('bis') ?? '',
     quelle: params.get('quelle') ?? 'alle',
+    sortierung: params.get('sortierung') === 'alt' ? 'alt' : 'neu',
   };
   const [eingabe, setEingabe] = useState(anfrage.q);
   const breit = useMediaQuery('(min-width: 48em)') ?? false;
@@ -279,6 +280,19 @@ export function ProtokollSuchePage() {
       )}
       {suche.data && !suche.isFetching && (
         <Stack gap="sm">
+          {suche.data.length > 1 && (
+            <SegmentedControl
+              size="md"
+              fullWidth
+              aria-label="Sortierung"
+              value={anfrage.sortierung}
+              onChange={(v) => setzen({ sortierung: v === 'neu' ? '' : v })}
+              data={[
+                { value: 'neu', label: 'Neueste zuerst' },
+                { value: 'alt', label: 'Älteste zuerst' },
+              ]}
+            />
+          )}
           {suche.data.map((t) => (
             <TrefferKarte
               key={`${t.quelle}-${t.id}`}

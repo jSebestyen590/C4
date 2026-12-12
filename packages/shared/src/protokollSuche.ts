@@ -456,6 +456,10 @@ export function fundstelle(text: string, begriffe: readonly string[], laenge = 1
 export const PROTOKOLL_SUCHE_QUELLEN = ['alle', 'app', 'archiv'] as const;
 export type ProtokollSucheQuelle = (typeof PROTOKOLL_SUCHE_QUELLEN)[number];
 
+/** Order of the hits: newest first (default) or oldest first. */
+export const PROTOKOLL_SUCHE_SORTIERUNGEN = ['neu', 'alt'] as const;
+export type ProtokollSucheSortierung = (typeof PROTOKOLL_SUCHE_SORTIERUNGEN)[number];
+
 const jahr = z.coerce.number().int().min(1900).max(2200);
 
 /** Query of `GET /api/protokolle/suche`. */
@@ -469,6 +473,7 @@ export const protokollSucheAnfrageSchema = z.object({
   von: jahr.optional(),
   bis: jahr.optional(),
   quelle: z.enum(PROTOKOLL_SUCHE_QUELLEN).default('alle'),
+  sortierung: z.enum(PROTOKOLL_SUCHE_SORTIERUNGEN).default('neu'),
 });
 export type ProtokollSucheAnfrage = z.infer<typeof protokollSucheAnfrageSchema>;
 

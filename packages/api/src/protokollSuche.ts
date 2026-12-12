@@ -538,8 +538,10 @@ export function createProtokollSuche(opt: ProtokollSucheOptionen): ProtokollSuch
         ...(r.seite != null && { seite: r.seite as number }),
       });
     }
+    // Sorted by date BEFORE the caps below, so the newest (or oldest) hits survive them.
+    const richtung = anfrage.sortierung === 'alt' ? -1 : 1;
     const sortiert = [...gruppen.values()].sort(
-      (a, b) => b.score - a.score || b.datum.localeCompare(a.datum),
+      (a, b) => richtung * b.datum.localeCompare(a.datum) || b.score - a.score,
     );
 
     const begriffe = [...woerter, ...phrasen];

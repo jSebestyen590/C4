@@ -187,6 +187,21 @@ test('Protokoll-Suche', async ({ page, request }) => {
   await suche(page, 'Vorstnad');
   await expect(sitzung.locator('mark', { hasText: 'Vorstand' }).first()).toBeVisible();
 
+  // 17: Sortierung nach Datum (nur sichtbar bei mehr als einem Treffer; App-Protokoll ist neuer als 2008)
+  if (hatApp) {
+    await suche(page, 'vorstand');
+    const sortierung = page.getByRole('radiogroup', { name: 'Sortierung' });
+    const links = page.getByRole('main').getByRole('link').filter({ hasText: ' · ' });
+    await expect(sortierung).toBeVisible();
+    await expect(links.first()).not.toContainText('Archiv');
+    await sortierung.getByText('Älteste zuerst', { exact: true }).click();
+    await expect(page).toHaveURL(/sortierung=alt/);
+    await expect(links.first()).toContainText('Archiv');
+    await sortierung.getByText('Neueste zuerst', { exact: true }).click();
+    await expect(page).not.toHaveURL(/sortierung=/);
+    await expect(links.first()).not.toContainText('Archiv');
+  }
+
   // Schrift ≥ 16px, kein horizontales Scrollen, keine Konsolenfehler
   const schrift = await suchfeld(page).evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
   expect(schrift).toBeGreaterThanOrEqual(16);

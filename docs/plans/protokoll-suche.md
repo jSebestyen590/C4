@@ -407,6 +407,7 @@ Vorbedingung: Archiv-Protokolle „E2E Sitzung 12.03.2008" (2 Seiten; Seite 1 �
 14. Feld "Suchbegriff" = "*stand". Erwartet: Treffer „E2E Sitzung 12.03.2008“, im Ausschnitt nur „stand“ in „Vorstand“ markiert; Feld = "stand" (ohne Sternchen) liefert diesen Treffer nicht
 15. Feld "Suchbegriff" = "\"sitzung *stand\"" (Phrase mit Wortteil). Erwartet: Treffer „E2E Sitzung 12.03.2008“, „Sitzung Vorstand“ markiert; Feld = "\"seite *stand\"" liefert keinen Treffer (zwischen „Seite“ und „Vorstand“ steht „Sitzung“)
 16. Feld "Suchbegriff" = "Vorstnad". Erwartet: „Vorstand“ im Ausschnitt markiert (Tippfehler-Treffer)
+17. Feld "Suchbegriff" = "vorstand" (App- und Archiv-Treffer). Erwartet: über der Trefferliste ein Segment „Sortierung“ (Neueste zuerst / Älteste zuerst), „Neueste zuerst“ aktiv, das App-Protokoll steht vor dem Archiv-Treffer 2008. Klick „Älteste zuerst“: URL `sortierung=alt`, Archiv-Treffer zuerst; zurück auf „Neueste zuerst“: kein `sortierung` in der URL. Das Segment steht nur bei mehr als einem Treffer da. Die Vorschau-Pfeile folgen der angezeigten Reihenfolge.
     Erwartet insgesamt: kein horizontales Scrollen, Eingabe-Schrift ≥ 16px, Touch-Ziele ≥ 42px, keine Konsolenfehler.
     Das Öffnen der Treffer (Overlay) deckt der Ablauf „Protokoll-Suche mit Treffer-Vorschau“ ab.
 

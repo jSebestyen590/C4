@@ -62,13 +62,18 @@ export interface ProtokollSucheParameter {
   von: string;
   bis: string;
   quelle: string;
+  /** `neu` (default) or `alt`. */
+  sortierung: string;
 }
 
 /** Full-text search; runs only for a query of at least 2 characters. */
 export function useProtokollSuche(anfrage: ProtokollSucheParameter) {
   const api = useApi();
   const query = Object.fromEntries(
-    Object.entries(anfrage).filter(([k, v]) => v !== '' && !(k === 'quelle' && v === 'alle')),
+    Object.entries(anfrage).filter(
+      ([k, v]) =>
+        v !== '' && !(k === 'quelle' && v === 'alle') && !(k === 'sortierung' && v === 'neu'),
+    ),
   );
   return useQuery({
     queryKey: protokollKeys.suche(anfrage),
