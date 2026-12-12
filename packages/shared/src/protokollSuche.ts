@@ -283,6 +283,15 @@ export function anfrageZerlegen(q: string): { woerter: string[]; phrasen: string
   return { woerter: rest.split(/\s+/).filter((w) => w !== ''), phrasen };
 }
 
+/**
+ * The highlight terms of a query: words as they are, phrases wrapped in double quotes so that
+ * `trefferBereiche` marks them exactly (no typo tolerance, no word-start rule).
+ */
+export function markierBegriffe(q: string): string[] {
+  const { woerter, phrasen } = anfrageZerlegen(q);
+  return [...woerter, ...phrasen.map((p) => `"${p}"`)];
+}
+
 /** Shortest search query (and shortest part of a `*part` term). */
 export const SUCHE_MIN_ZEICHEN = 3;
 
@@ -366,12 +375,27 @@ export function trefferBereiche(text: string, begriffe: readonly string[]): [num
   const treffer: [number, number][] = [];
   let woerter: { wort: string; i: number }[] | undefined;
   for (const begriff of begriffe) {
-    const b = suchNormalisieren(begriff).trim();
+    const gequotet = /^"[^"]*"$/.test(begriff.trim());
+    const b = suchNormalisieren(gequotet ? begriff.trim().slice(1, -1) : begriff)
+      .replace(/\s+/g, ' ')
+      .trim();
     if (b === '') continue;
     const teil = teilwortVon(b);
     if (teil) {
       for (let i = n.text.indexOf(teil); i !== -1; i = n.text.indexOf(teil, i + 1))
         treffer.push([n.von[i]!, n.bis[i + teil.length - 1]!]);
+      continue;
+    }
+    if (gequotet) {
+      // Phrase: exact like the API check (`includes` / pattern), at any position, no fuzzy.
+      const muster = phrasenMuster(b);
+      if (muster) {
+        for (const m of n.text.matchAll(muster))
+          treffer.push([n.von[m.index]!, n.bis[m.index + m[0].length - 1]!]);
+      } else {
+        for (let i = n.text.indexOf(b); i !== -1; i = n.text.indexOf(b, i + 1))
+          treffer.push([n.von[i]!, n.bis[i + b.length - 1]!]);
+      }
       continue;
     }
     if (/\s/.test(b)) {
@@ -456,6 +480,10 @@ export function fundstelle(text: string, begriffe: readonly string[], laenge = 1
 export const PROTOKOLL_SUCHE_QUELLEN = ['alle', 'app', 'archiv'] as const;
 export type ProtokollSucheQuelle = (typeof PROTOKOLL_SUCHE_QUELLEN)[number];
 
+/** Order of the hits: newest first (default) or oldest first. */
+export const PROTOKOLL_SUCHE_SORTIERUNGEN = ['neu', 'alt'] as const;
+export type ProtokollSucheSortierung = (typeof PROTOKOLL_SUCHE_SORTIERUNGEN)[number];
+
 const jahr = z.coerce.number().int().min(1900).max(2200);
 
 /** Query of `GET /api/protokolle/suche`. */
@@ -469,6 +497,9 @@ export const protokollSucheAnfrageSchema = z.object({
   von: jahr.optional(),
   bis: jahr.optional(),
   quelle: z.enum(PROTOKOLL_SUCHE_QUELLEN).default('alle'),
+  sortierung: z.enum(PROTOKOLL_SUCHE_SORTIERUNGEN).default('neu'),
+  /** Start position (number of hits already loaded) of the page. */
+  ab: z.coerce.number().int().min(0).default(0),
 });
 export type ProtokollSucheAnfrage = z.infer<typeof protokollSucheAnfrageSchema>;
 
@@ -497,6 +528,23 @@ export interface ProtokollSucheTrefferDto {
   /** Only `quelle: 'app'`: the hit is in an official copy. */
   offiziell?: boolean;
   fundstellen: ProtokollFundstelleDto[];
+}
+
+/**
+ * A page of hits. `ab` is a position in the candidate list (not a hit count); the next page starts
+ * at `weiterAb` (missing: nothing follows).
+ * Without a phrase `gesamt` is the exact total (`gesamtGenau` true). With a phrase the texts are
+ * checked page by page, so `gesamt` only counts the hits found by this request and is exact
+ * (`gesamtGenau`) only when the check reached the end of the candidates; the web then adds the
+ * hits of the earlier pages. `gekappt` is set when more than the newest/oldest 300 protocols
+ * matched the words, so the phrase check covers only those.
+ */
+export interface ProtokollSucheErgebnisDto {
+  treffer: ProtokollSucheTrefferDto[];
+  gesamt: number;
+  gesamtGenau: boolean;
+  weiterAb?: number;
+  gekappt?: boolean;
 }
 
 /** An archived protocol in the list (`/protokolle`). */

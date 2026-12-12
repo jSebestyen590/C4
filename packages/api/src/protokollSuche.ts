@@ -7,6 +7,7 @@ import {
 import MiniSearch, { type Options, type Query, type SearchResult } from 'minisearch';
 import {
   anfrageZerlegen,
+  markierBegriffe,
   PROTOKOLL_ABSCHNITT_ORT,
   datumBerlin,
   fundstelle,
@@ -29,6 +30,7 @@ import {
   type KategorieNamen,
   type ProtokollTextTeil,
   type VorlageDto,
+  type ProtokollSucheErgebnisDto,
   type ProtokollSucheTrefferDto,
 } from '@c4/shared';
 import type { EventKurz } from './kalender';
@@ -51,7 +53,7 @@ export const SUCHINDEX_KEY = 'suchindex/protokolle.json';
 export const SUCHINDEX_OPTIONEN_VERSION = 2;
 
 /** Protocols shown at most. */
-export const SUCHE_MAX_TREFFER = 50;
+export const SUCHE_SEITE = 20;
 /** A `*part` word expands to at most this many index terms (the shortest first). */
 export const SUCHE_MAX_TEILWORT_TERME = 500;
 /** A phrase search checks the texts of at most this many protocols. */
@@ -361,7 +363,7 @@ export function indexBauen(eingabe: IndexBauenEingabe): MiniSearch<SuchDokument>
 export { anfrageZerlegen };
 
 export interface ProtokollSuche {
-  suchen(anfrage: ProtokollSucheAnfrage): Promise<ProtokollSucheTrefferDto[]>;
+  suchen(anfrage: ProtokollSucheAnfrage): Promise<ProtokollSucheErgebnisDto>;
   /**
    * Builds the index from the database and writes it, unless the stored one is newer than `start`
    * (the start of this build). Returns whether the file was written.
@@ -491,10 +493,11 @@ export function createProtokollSuche(opt: ProtokollSucheOptionen): ProtokollSuch
     return eintrag.index;
   }
 
-  async function suchen(anfrage: ProtokollSucheAnfrage): Promise<ProtokollSucheTrefferDto[]> {
+  async function suchen(anfrage: ProtokollSucheAnfrage): Promise<ProtokollSucheErgebnisDto> {
     const { woerter, phrasen } = anfrageZerlegen(anfrage.q);
     const anfrageText = [...woerter, ...phrasen].join(' ');
-    if (suchNormalisieren(anfrageText).replace(/\*/g, '').trim() === '') return [];
+    if (suchNormalisieren(anfrageText).replace(/\*/g, '').trim() === '')
+      return { treffer: [], gesamt: 0, gesamtGenau: true };
     const index = await aktuellerIndex();
     const von = anfrage.von;
     const bis = anfrage.bis;
@@ -538,11 +541,13 @@ export function createProtokollSuche(opt: ProtokollSucheOptionen): ProtokollSuch
         ...(r.seite != null && { seite: r.seite as number }),
       });
     }
+    // Sorted by date BEFORE the caps below, so the newest (or oldest) hits survive them.
+    const richtung = anfrage.sortierung === 'alt' ? -1 : 1;
     const sortiert = [...gruppen.values()].sort(
-      (a, b) => b.score - a.score || b.datum.localeCompare(a.datum),
+      (a, b) => richtung * b.datum.localeCompare(a.datum) || b.score - a.score,
     );
 
-    const begriffe = [...woerter, ...phrasen];
+    const begriffe = markierBegriffe(anfrage.q);
     // A phrase with `*part` words is checked by pattern, any other one by `includes`.
     const phrasenPruefer = phrasen.map((p) => {
       const norm = suchNormalisieren(p).replace(/\s+/g, ' ').trim();
@@ -612,10 +617,19 @@ export function createProtokollSuche(opt: ProtokollSucheOptionen): ProtokollSuch
       fundstellen: ProtokollFundstelleDto[];
     }[] = [];
     const kandidaten = sortiert.slice(0, phrasen.length > 0 ? PHRASE_MAX_PROTOKOLLE : undefined);
-    // Without a phrase all hits are shown; the phrase check reads the texts, so it stays bounded.
-    const hitsMax = phrasen.length > 0 ? 20 : undefined;
+    // Paging (`ab` = position in the candidate list, page of SUCHE_SEITE): the loop starts at `ab`.
+    // Without a phrase the groups are the matches: it stops when the page is full (a vanished
+    // protocol is skipped), `gesamt` is the number of groups. The phrase check reads the texts, so
+    // with a phrase (at most PHRASE_MAX_PROTOKOLLE candidates) it stops as soon as one hit more than
+    // a page is found; that one's position becomes `weiterAb`. Without it the candidates are done
+    // and `gesamt` is exact.
+    const mitPhrase = phrasen.length > 0;
+    const start = anfrage.ab;
+    const ziel = mitPhrase ? SUCHE_SEITE + 1 : SUCHE_SEITE;
+    const hitsMax = mitPhrase ? 20 : undefined;
+    const positionen: number[] = [];
     const CHUNK = 25;
-    for (let i = 0; i < kandidaten.length && ergebnis.length < SUCHE_MAX_TREFFER; i += CHUNK) {
+    for (let i = start; i < kandidaten.length && ergebnis.length < ziel; i += CHUNK) {
       const chunk = kandidaten.slice(i, i + CHUNK);
       // Archive pages of the chunk in one query.
       const seitenPaare = chunk.flatMap((g) =>
@@ -643,7 +657,7 @@ export function createProtokollSuche(opt: ProtokollSucheOptionen): ProtokollSuch
         liste[r.seite - 1] = r.ueberschriften;
         ueberschriften.set(r.archivId, liste);
       }
-      for (const g of chunk) {
+      for (const [j, g] of chunk.entries()) {
         const fundstellen: ProtokollFundstelleDto[] = [];
         if (g.quelle === 'app') {
           const geladenesP = await appLaden(g.id);
@@ -687,16 +701,29 @@ export function createProtokollSuche(opt: ProtokollSucheOptionen): ProtokollSuch
         }
         if (fundstellen.length === 0) continue;
         ergebnis.push({ gruppe: g, fundstellen });
-        if (ergebnis.length >= SUCHE_MAX_TREFFER) break;
+        positionen.push(i + j);
+        if (ergebnis.length >= ziel) break;
       }
     }
 
+    const seite = ergebnis.slice(0, SUCHE_SEITE);
+    // Next start: the first hit not output (phrase), or after the last one (no phrase).
+    const weiterAb = mitPhrase
+      ? ergebnis.length > SUCHE_SEITE
+        ? positionen[SUCHE_SEITE]
+        : undefined
+      : positionen.length > 0 && positionen.at(-1)! + 1 < kandidaten.length
+        ? positionen.at(-1)! + 1
+        : undefined;
+    const gesamt = mitPhrase ? ergebnis.length : kandidaten.length;
+    const gekappt = mitPhrase && sortiert.length > PHRASE_MAX_PROTOKOLLE;
+
     // Title and date of the app protocols like in the list (`GET /api/protokolle`).
-    const appIds = ergebnis.filter((e) => e.gruppe.quelle === 'app').map((e) => e.gruppe.id);
+    const appIds = seite.filter((e) => e.gruppe.quelle === 'app').map((e) => e.gruppe.id);
     const events = await opt.kalender.eventsKurz([
       ...new Set(appIds.map((id) => appCache.get(id)!.p.eventId)),
     ]);
-    return ergebnis.map(({ gruppe, fundstellen }): ProtokollSucheTrefferDto => {
+    const treffer = seite.map(({ gruppe, fundstellen }): ProtokollSucheTrefferDto => {
       if (gruppe.quelle === 'archiv') {
         const a = archivListe!.get(gruppe.id)!;
         return {
@@ -720,6 +747,13 @@ export function createProtokollSuche(opt: ProtokollSucheOptionen): ProtokollSuch
         fundstellen,
       };
     });
+    return {
+      treffer,
+      gesamt,
+      gesamtGenau: weiterAb === undefined || !mitPhrase,
+      ...(weiterAb !== undefined && { weiterAb }),
+      ...(gekappt && { gekappt }),
+    };
   }
 
   async function neuAufbauenAnstossen(): Promise<void> {

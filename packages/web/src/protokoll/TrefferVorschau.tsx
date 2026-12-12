@@ -165,6 +165,7 @@ export function TrefferVorschau({
   fundstelle,
   nr,
   gesamt,
+  gesamtGenau = true,
   begriffe,
   onVorher,
   onNachher,
@@ -176,6 +177,8 @@ export function TrefferVorschau({
   /** Position of the protocol in the result list (1-based) and the number of protocols. */
   nr: number;
   gesamt: number;
+  /** False: more hits may follow (phrase check not finished), shown as "n / N+". */
+  gesamtGenau?: boolean;
   begriffe: readonly string[];
   onVorher: () => void;
   onNachher: () => void;
@@ -272,6 +275,7 @@ export function TrefferVorschau({
                   </ActionIcon>
                   <Text size="sm" aria-live="polite">
                     {nr} / {gesamt}
+                    {!gesamtGenau && '+'}
                   </Text>
                   <ActionIcon
                     {...knopf}

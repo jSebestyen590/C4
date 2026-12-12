@@ -12,6 +12,9 @@ import {
   stellenNachMeldung,
   stellenOrte,
   stellenOrtZeile,
+  trefferZaehler,
+  trefferGesamt,
+  gekapptHinweis,
 } from './sucheLogik';
 
 describe('protokollJahre', () => {
@@ -201,5 +204,30 @@ describe('stellenNachMeldung', () => {
     expect(stellenNachMeldung(3, 5, 0, true)).toEqual({ aktuell: 3, scrollen: false });
     expect(stellenNachMeldung(3, 2, 0, true)).toEqual({ aktuell: 1, scrollen: false });
     expect(stellenNachMeldung(3, 0, 0, true)).toEqual({ aktuell: 0, scrollen: false });
+  });
+});
+
+describe('trefferZaehler', () => {
+  it('names loaded of total, or just the total when all are loaded', () => {
+    expect(trefferZaehler(20, 312)).toBe('20 von 312 Protokollen');
+    expect(trefferZaehler(312, 312)).toBe('312 Protokolle');
+    expect(trefferZaehler(1, 1)).toBe('1 Protokoll');
+    expect(trefferZaehler(20, 20, false)).toBe('Mehr als 20 Protokolle');
+  });
+
+  it('sums the total from the loaded pages', () => {
+    const s = (n: number, gesamt: number, gesamtGenau: boolean) => ({
+      treffer: Array.from({ length: n }),
+      gesamt,
+      gesamtGenau,
+    });
+    expect(trefferGesamt([s(20, 137, true)])).toEqual({ gesamt: 137, genau: true });
+    expect(trefferGesamt([s(20, 21, false)])).toEqual({ gesamt: 20, genau: false });
+    expect(trefferGesamt([s(20, 21, false), s(5, 5, true)])).toEqual({ gesamt: 25, genau: true });
+  });
+
+  it('names the cap in the notice', () => {
+    expect(gekapptHinweis('neu')).toContain('neuesten 300');
+    expect(gekapptHinweis('alt')).toContain('ältesten 300');
   });
 });

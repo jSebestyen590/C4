@@ -12,6 +12,7 @@ import {
 } from './protokolle';
 import {
   fundstelle,
+  markierBegriffe,
   protokollKlartext,
   protokollKopfKlartext,
   protokollSucheAnfrageSchema,
@@ -259,6 +260,17 @@ describe('trefferBereiche (Tippfehler)', () => {
     expect(woerter('neuer vorstand', ['neuer vorstnad'])).toEqual([]);
     expect(woerter('neuer vorstand', ['neuer vorst'])).toEqual(['neuer vorst']);
   });
+  it('markiert eine gequotete Ein-Wort-Phrase exakt, ohne Fuzzy', () => {
+    expect(woerter('Konrad und Conrad', ['"konrad"'])).toEqual(['Konrad']);
+    expect(woerter('Konrads Auto', ['"konrad"'])).toEqual(['Konrad']);
+    expect(woerter('Konrad und Conrad', ['konrad'])).toEqual(['Konrad', 'Conrad']);
+    expect(woerter('Der neue Vorstand', ['"neuer vorstand"', '"neue vorstand"'])).toEqual([
+      'neue Vorstand',
+    ]);
+  });
+  it('markiert markierBegriffe: Wörter ungequotet, Phrasen gequotet', () => {
+    expect(markierBegriffe('Konrad "Neuer Vorstand"')).toEqual(['Konrad', '"Neuer Vorstand"']);
+  });
   it('markiert Präfixe weiter wörtlich', () => {
     expect(woerter('Haushaltsplan', ['haushalt'])).toEqual(['Haushalt']);
   });
@@ -270,7 +282,15 @@ describe('protokollSucheAnfrageSchema', () => {
       q: 'Beitrag',
       von: 2008,
       quelle: 'alle',
+      sortierung: 'neu',
+      ab: 0,
     });
+    expect(protokollSucheAnfrageSchema.parse({ q: 'Beitrag', ab: '40' }).ab).toBe(40);
+  });
+
+  it('verlangt ab >= 0 als ganze Zahl', () => {
+    expect(protokollSucheAnfrageSchema.safeParse({ q: 'Beitrag', ab: '-1' }).success).toBe(false);
+    expect(protokollSucheAnfrageSchema.safeParse({ q: 'Beitrag', ab: '1.5' }).success).toBe(false);
   });
 
   it('verlangt mindestens 3 Zeichen', () => {
