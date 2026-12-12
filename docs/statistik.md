@@ -7,7 +7,7 @@ Größe des Projekts über die Zeit, eine Zeile pro Tag. Abschnitte: Erfassen, K
 ## Erfassen
 
 `pnpm stats` zeigt die aktuellen Zahlen, `pnpm stats --speichern` hängt sie als Zeile unten an
-(ein zweiter Lauf am selben Tag ersetzt die Zeile). Danach die Datei committen, z. B. beim Release
+(ein zweiter Lauf am selben Tag ersetzt die Zeile). Eine geplante Claude-Code-Aufgabe (lokaler Rechner, montags 10:00) erfasst die Zeile wöchentlich per PR mit Auto-Merge; Merges, die nur `docs/` ändern, deployen dev nicht neu. Manuell danach die Datei committen, z. B. beim Release
 oder einmal im Monat. Skript: `scripts/stats.mjs`, zählt nur von git erfasste Dateien.
 
 ## Kennzahlen

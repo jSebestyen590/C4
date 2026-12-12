@@ -3,6 +3,9 @@ on:
   push:
     branches: [main]
     tags: ['*']
+    # Docs-only merges (e.g. the weekly stats row) must not redeploy dev over a branch being tested there.
+    # Path filters are not evaluated for tag pushes, so prod deploys are unaffected.
+    paths-ignore: ['docs/**', '**/*.md']
   workflow_dispatch:
     inputs:
       env:
