@@ -1,4 +1,10 @@
-import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
 import {
   SUCHE_MIN_ZEICHEN,
   type ProtokollAktionenAntwort,
@@ -11,7 +17,7 @@ import {
   type ProtokollListeAntwort,
   type ProtokollMitgliedDto,
   type ProtokollSitzungDto,
-  type ProtokollSucheTrefferDto,
+  type ProtokollSucheErgebnisDto,
   type ProtokollStatus,
   type ProtokollStatusAntwort,
 } from '@c4/shared';
@@ -62,23 +68,32 @@ export interface ProtokollSucheParameter {
   von: string;
   bis: string;
   quelle: string;
+  /** `neu` (default) or `alt`. */
+  sortierung: string;
 }
 
 /** Full-text search; runs only for a query of at least 2 characters. */
 export function useProtokollSuche(anfrage: ProtokollSucheParameter) {
   const api = useApi();
   const query = Object.fromEntries(
-    Object.entries(anfrage).filter(([k, v]) => v !== '' && !(k === 'quelle' && v === 'alle')),
+    Object.entries(anfrage).filter(
+      ([k, v]) =>
+        v !== '' && !(k === 'quelle' && v === 'alle') && !(k === 'sortierung' && v === 'neu'),
+    ),
   );
-  return useQuery({
+  // The page start `ab` is the page param (`weiterAb` of the previous page), not part of the key.
+  return useInfiniteQuery({
     queryKey: protokollKeys.suche(anfrage),
     enabled: anfrage.q.trim().length >= SUCHE_MIN_ZEICHEN,
-    queryFn: async () =>
-      (
-        (await unwrap(await api.protokolle.suche.$get({ query: query as never }))) as {
-          treffer: ProtokollSucheTrefferDto[];
-        }
-      ).treffer,
+    initialPageParam: 0,
+    queryFn: async ({ pageParam }) =>
+      (await unwrap(
+        await api.protokolle.suche.$get({
+          query: { ...query, ...(pageParam > 0 ? { ab: String(pageParam) } : {}) } as never,
+        }),
+      )) as ProtokollSucheErgebnisDto,
+    // `ab` is a position in the candidate list: the response says where the next page starts.
+    getNextPageParam: (letzte) => letzte.weiterAb,
   });
 }
 
