@@ -276,12 +276,20 @@ Alle mit `protokolle:lesen` durchsuchen **abgeschlossene** App-Protokolle (auch 
 
 ### Archiv-Import
 
-Die alten Protokolle liegen als PDF vor und kommen per lokalem Skript ins Archiv (keine Upload-Oberfläche). Die Umgebung kommt aus `packages/api/.env.local` (`pnpm dev:env` für dev); zuerst dev, prüfen, dann prod. Pfade gelten relativ zum Aufrufordner.
+Die alten Protokolle liegen als PDF vor und kommen per lokalem Skript ins Archiv (keine Upload-Oberfläche). Zuerst dev, prüfen, dann prod. Pfade gelten relativ zum Aufrufordner, absolute Pfade (`~/…`) sind am sichersten.
+
+- **Umgebung:** kommt aus `packages/api/.env.local`. `pnpm dev:env` schreibt dev, `pnpm dev:env prod` prod (nur `.env.local`,
+  nicht die Web-Konfiguration). Nach dem prod-Import sofort `pnpm dev:env`, sonst laufen `pnpm dev` und `pnpm db:migrate` gegen
+  prod. Das Skript nennt die Umgebung vor dem Schreiben („Nach prod importieren? (j/N)“).
+- **AWS-Login:** `AWS_PROFILE=C4` vor die Befehle setzen (bzw. `aws sso login --profile C4`). Ohne Profil meldet das Skript
+  „Datenbank nicht erreichbar“: Beim Lesen fehlt dann nur der Abgleich „schon importiert“, der Import bricht ab.
+- **CSV nicht mit Excel oder Numbers speichern:** Beide stellen `datum` auf `TT.MM.JJJJ` um, der Import erwartet `JJJJ-MM-TT`
+  und meldet jede Zeile als ungültig. Mit einem Texteditor bearbeiten oder das Datum vor dem Speichern als Text formatieren.
 
 1. `pnpm protokolle:archiv lesen <ordner> [--manifest archiv.csv]` liest alle `*.pdf` rekursiv, berechnet SHA-256, Seitenzahl und den Text je Seite (`pdfjs-dist`, kein OCR) und schreibt die Manifest-CSV (`;`-getrennt, UTF-8 mit BOM) mit `datei;sha256;datum;art;titel;seiten;textzeichen;datum_quelle;hinweis`. `datei` ist relativ zur CSV. Der Text liegt als Cache in `<manifest>.texte/<sha256>.json`.
    - **Datum:** erst aus dem Dateinamen (`YYYY-MM-DD`, `YYYYMMDD`, `DD.MM.YYYY`, `DD.MM.YY`), dann aus der ersten Seite (erstes Datum nach „Protokoll“, „Sitzung“ oder „vom“, sonst das erste Datum); `datum_quelle` nennt die Quelle. Ungültige Daten (z. B. 31.02.) zählen nicht.
    - **Art:** `mitgliederversammlung`, wenn MV, JHV oder Mitgliederversammlung im Dateinamen oder am Anfang der ersten Seite steht, sonst `sitzung`. **Titel:** Art plus Datum (z. B. „Sitzung 12.03.2008“), ohne Datum nur die Art.
-   - **Hinweis:** „kein Text“ (`textzeichen = 0`; vorher z. B. mit `ocrmypdf -l deu --skip-text` eine Textebene ergänzen), „Datum fehlt“, „Duplikat von …“, „schon importiert“ (Abgleich mit der Datenbank; fehlt die Datenbank-Konfiguration oder die Tabelle `protokoll_archiv`, wird er mit Hinweis übersprungen).
+   - **Hinweis:** „kein Text“ (`textzeichen = 0`; vorher z. B. mit `ocrmypdf -l deu --skip-text ein.pdf aus.pdf` eine Textebene ergänzen, Installation: `brew install ocrmypdf tesseract-lang`; sonst nur mit `--ohne-text` importierbar), „Datum fehlt“, „Duplikat von …“, „schon importiert“ (Abgleich mit der Datenbank; fehlt die Datenbank-Konfiguration oder die Tabelle `protokoll_archiv`, wird er mit Hinweis übersprungen).
 2. CSV prüfen und korrigieren, nicht zu importierende Zeilen löschen.
 3. `pnpm protokolle:archiv importieren --manifest archiv.csv [--trockenlauf] [--ohne-text]` prüft zuerst alle Zeilen (Datum gültig, `art` aus `PROTOKOLL_ARTEN`, Titel nicht leer, Text vorhanden oder `--ohne-text`, keine doppelte SHA-256) und bricht bei Fehlern vor dem ersten Schreiben mit der Liste ab. Danach fragt es „Nach <env> importieren? (j/N)“ (nicht beim Trockenlauf), lädt je Datei erst das PDF nach S3 (`protokollarchiv/<sha256>.pdf`) und legt dann Eintrag und Seitentexte an. Bekannte SHA-256 werden übersprungen, Abbrechen und Neustart sind gefahrlos. Zum Schluss baut es den Suchindex neu und gibt Größe und Dauer aus.
 
