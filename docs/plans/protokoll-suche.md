@@ -377,8 +377,9 @@ grün; „Archiv löschen“ importiert sein PDF selbst per Import-Skript, brauc
 
 - Bestandsimport dev erledigt (2026-12-11): 241 PDFs (eine Fassung je Termin; Scan 2014-09-02 ohne Text, `--ohne-text`).
   `suchindex-messen` danach: 925 Dokumente, 1,52 MB (gzip 0,38 MB), Aufbau aus der DB 2,8 s, Laden 56 ms, heap lokal 248 MB.
-  gzip ist nicht nötig. Im Lambda fehlt noch ein geloggtes Laden/Neuaufbau (`suchindex` in `/aws/lambda/c4-dev-api` samt
-  `Max Memory Used` der REPORT-Zeile; Memory Size 512 MB) – bei der nächsten Suche bzw. dem nächtlichen Neuaufbau prüfen.
+  Lambda (dev, warmer Container, 2026-12-12): `suchindex geladen: 1092 ms` (1,6 MB aus S3), Request 2,2 s, Max Memory Used
+  178 → 213 MB von 512 MB. Die Zeit geht fast ganz in den S3-Download (Parsen lokal 56 ms); gzip (0,38 MB) würde vor allem den
+  verkürzen. Vorerst nicht nötig, nur das erste Suchen je Container wartet; bei spürbarer Wartezeit gzip ergänzen.
 - Bestandsimport prod durch den Nutzer, sobald prod aufgesetzt ist (README Schritt 10, `pnpm dev:env prod`); danach dieselbe Messung.
 - Archivseite zeigt bei unbekannter Id nur „Das Protokoll konnte nicht geladen werden.“ (generisch, kein eigenes „nicht gefunden“).
 - Flow-Specs für die vier Prüfabläufe sind geschrieben (`packages/e2e/protokoll-suche.spec.ts`, Helfer `helfer/protokollArchiv.ts`);
