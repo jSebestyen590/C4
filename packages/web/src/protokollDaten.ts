@@ -81,7 +81,7 @@ export function useProtokollSuche(anfrage: ProtokollSucheParameter) {
         v !== '' && !(k === 'quelle' && v === 'alle') && !(k === 'sortierung' && v === 'neu'),
     ),
   );
-  // The page start `ab` is the page param, not part of the key.
+  // The page start `ab` is the page param (`weiterAb` of the previous page), not part of the key.
   return useInfiniteQuery({
     queryKey: protokollKeys.suche(anfrage),
     enabled: anfrage.q.trim().length >= SUCHE_MIN_ZEICHEN,
@@ -92,10 +92,8 @@ export function useProtokollSuche(anfrage: ProtokollSucheParameter) {
           query: { ...query, ...(pageParam > 0 ? { ab: String(pageParam) } : {}) } as never,
         }),
       )) as ProtokollSucheErgebnisDto,
-    getNextPageParam: (letzte, seiten) => {
-      const geladen = seiten.reduce((n, s) => n + s.treffer.length, 0);
-      return letzte.treffer.length > 0 && geladen < letzte.gesamt ? geladen : undefined;
-    },
+    // `ab` is a position in the candidate list: the response says where the next page starts.
+    getNextPageParam: (letzte) => letzte.weiterAb,
   });
 }
 

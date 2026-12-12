@@ -35,6 +35,8 @@ import {
   protokollJahre,
   stelleWechseln,
   trefferZaehler,
+  trefferGesamt,
+  gekapptHinweis,
 } from '../protokoll/sucheLogik';
 import { TrefferVorschau } from '../protokoll/TrefferVorschau';
 import { ZurueckLink } from '../ZurueckLink';
@@ -45,6 +47,7 @@ const SUCHHILFE = [
   'Alle Wörter müssen vorkommen, z. B. haushalt beschluss.',
   'Der Wortanfang genügt: bierpr findet Bierpreis.',
   'Mit Anführungszeichen suchst du eine Wortfolge: "neuer vorstand" findet nur diese Wörter direkt hintereinander.',
+  'Was in Anführungszeichen steht, wird genau gesucht, ohne Tippfehler: "Konrad" findet nicht Conrad.',
   '*rad findet auch Wortteile: Fahrrad, Conrad (mindestens 3 Zeichen nach dem Sternchen).',
   'Auch in Wortfolgen: "test *uche" findet Test Kuchen.',
   'Groß-/Kleinschreibung und Umlaute sind egal (ä wie a, ß wie ss).',
@@ -159,7 +162,8 @@ export function ProtokollSuchePage() {
   // (back / swipe closes it without searching again), previous / next replace it.
   const offen = params.get('offen');
   const trefferListe = suche.data?.pages.flatMap((s) => s.treffer) ?? [];
-  const gesamt = suche.data?.pages[0]?.gesamt ?? 0;
+  const { gesamt, genau: gesamtGenau } = trefferGesamt(suche.data?.pages ?? []);
+  const gekappt = suche.data?.pages.some((s) => s.gekappt) ?? false;
   const ladend = suche.isFetching && !suche.isFetchingNextPage;
   const vorschauIndex = offen ? trefferListe.findIndex((t) => `${t.quelle}:${t.id}` === offen) : -1;
   const vorschauTreffer = vorschauIndex >= 0 ? trefferListe[vorschauIndex] : undefined;
@@ -298,7 +302,10 @@ export function ProtokollSuchePage() {
       )}
       {suche.data && !ladend && trefferListe.length > 0 && (
         <Stack gap="sm">
-          <Text c="dimmed">{trefferZaehler(trefferListe.length, gesamt)}</Text>
+          <Text c="dimmed">{trefferZaehler(trefferListe.length, gesamt, gesamtGenau)}</Text>
+          {gekappt && !suche.hasNextPage && (
+            <Alert color="yellow">{gekapptHinweis(anfrage.sortierung)}</Alert>
+          )}
           {trefferListe.length > 1 && (
             <SegmentedControl
               size="md"
@@ -338,6 +345,7 @@ export function ProtokollSuchePage() {
           fundstelle={Math.min(fundstelleNr, Math.max(0, vorschauTreffer.fundstellen.length - 1))}
           nr={vorschauIndex + 1}
           gesamt={gesamt}
+          gesamtGenau={gesamtGenau}
           begriffe={suchbegriffe}
           onVorher={() => void vorschauWechseln(-1)}
           onNachher={() => void vorschauWechseln(1)}

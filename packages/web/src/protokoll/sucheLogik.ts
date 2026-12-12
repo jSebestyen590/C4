@@ -58,10 +58,29 @@ export function stelleWechseln(aktuell: number, anzahl: number, richtung: -1 | 1
   return (((aktuell + richtung) % anzahl) + anzahl) % anzahl;
 }
 
-/** Count line above the hits: "20 von 312 Protokollen", all loaded: "312 Protokolle" / "1 Protokoll". */
-export function trefferZaehler(geladen: number, gesamt: number): string {
+/** The total of a search from the loaded pages: exact (without a phrase the API total, else the loaded hits) or not. */
+export function trefferGesamt(
+  seiten: readonly { treffer: readonly unknown[]; gesamt: number; gesamtGenau: boolean }[],
+): { gesamt: number; genau: boolean } {
+  const geladen = seiten.reduce((n, s) => n + s.treffer.length, 0);
+  const letzte = seiten.at(-1);
+  if (!letzte?.gesamtGenau) return { gesamt: geladen, genau: false };
+  return { gesamt: Math.max(letzte.gesamt, geladen), genau: true };
+}
+
+/**
+ * Count line above the hits: "20 von 312 Protokollen", all loaded: "312 Protokolle" / "1 Protokoll",
+ * total unknown (phrase check not at the end): "Mehr als 20 Protokolle".
+ */
+export function trefferZaehler(geladen: number, gesamt: number, genau = true): string {
+  if (!genau) return `Mehr als ${gesamt} Protokolle`;
   if (geladen < gesamt) return `${geladen} von ${gesamt} Protokollen`;
   return gesamt === 1 ? '1 Protokoll' : `${gesamt} Protokolle`;
+}
+
+/** Notice when the phrase check covered only 300 protocols (shown once no further page follows). */
+export function gekapptHinweis(sortierung: string): string {
+  return `Nur die ${sortierung === 'alt' ? 'ältesten' : 'neuesten'} 300 Protokolle wurden auf die genaue Phrase geprüft. Grenze die Suche mit Von/Bis ein.`;
 }
 
 /** Place of a Baustein (or section) in the document: the section name and the titles from outside in. */

@@ -506,10 +506,21 @@ export interface ProtokollSucheTrefferDto {
   fundstellen: ProtokollFundstelleDto[];
 }
 
-/** A page of hits plus the total number of matching protocols. */
+/**
+ * A page of hits. `ab` is a position in the candidate list (not a hit count); the next page starts
+ * at `weiterAb` (missing: nothing follows).
+ * Without a phrase `gesamt` is the exact total (`gesamtGenau` true). With a phrase the texts are
+ * checked page by page, so `gesamt` only counts the hits found by this request and is exact
+ * (`gesamtGenau`) only when the check reached the end of the candidates; the web then adds the
+ * hits of the earlier pages. `gekappt` is set when more than the newest/oldest 300 protocols
+ * matched the words, so the phrase check covers only those.
+ */
 export interface ProtokollSucheErgebnisDto {
   treffer: ProtokollSucheTrefferDto[];
   gesamt: number;
+  gesamtGenau: boolean;
+  weiterAb?: number;
+  gekappt?: boolean;
 }
 
 /** An archived protocol in the list (`/protokolle`). */

@@ -389,6 +389,8 @@ describe('Protokoll-Suche', () => {
     for (const ab of [0, 20, 40, 60]) seiten.push(await t.suche.suchen(q('kasse', { ab })));
     expect(seiten.map((s) => s.treffer.length)).toEqual([20, 20, 5, 0]);
     expect(seiten.map((s) => s.gesamt)).toEqual([45, 45, 45, 45]);
+    expect(seiten.map((s) => s.weiterAb)).toEqual([20, 40, undefined, undefined]);
+    expect(seiten.every((s) => s.gesamtGenau && s.gekappt === undefined)).toBe(true);
     const alle = seiten.flatMap((s) => s.treffer.map((x) => x.datum));
     expect(new Set(alle).size).toBe(45);
     expect(alle).toEqual([...alle].sort().reverse());
@@ -398,21 +400,77 @@ describe('Protokoll-Suche', () => {
     expect(alt).toEqual([...alle].reverse());
   });
 
-  it('pages with a phrase over the matching protocols only', async () => {
-    const t = aufbau();
-    for (let i = 0; i < 30; i++) {
+  /** Archive protocols on distinct dates, `text(i)` is the page text of the i-th one. */
+  const viele = async (t: ReturnType<typeof aufbau>, n: number, text: (i: number) => string) => {
+    for (let i = 0; i < n; i++) {
       const monat = String((i % 12) + 1).padStart(2, '0');
-      // Every second protocol has both words, but only every fourth has them as a phrase.
-      const text = i % 4 === 0 ? 'neue Regel gilt' : i % 2 === 0 ? 'Regel und neue' : 'Regel';
-      await t.archivAnlegen(`${2010 + Math.floor(i / 12)}-${monat}-15`, [text], { sha: `r${i}` });
+      const tag = String((Math.floor(i / 12) % 27) + 1).padStart(2, '0');
+      await t.archivAnlegen(`${2000 + Math.floor(i / 324)}-${monat}-${tag}`, [text(i)], {
+        sha: `v${i}`,
+      });
     }
     await t.neuBauen();
+  };
+  /** All pages of a search, following `weiterAb`. */
+  const alleSeiten = async (t: ReturnType<typeof aufbau>, a: ReturnType<typeof q>) => {
+    const seiten = [await t.suche.suchen(a)];
+    while (seiten.at(-1)!.weiterAb !== undefined)
+      seiten.push(await t.suche.suchen({ ...a, ab: seiten.at(-1)!.weiterAb! }));
+    return seiten;
+  };
+
+  it('pages a phrase by candidate position, stops early and reports an inexact total', async () => {
+    const t = aufbau();
+    await viele(t, 50, () => 'neue Regel gilt');
+    const spy = vi.spyOn(t.archiv, 'seitenHolen');
+    const erste = await t.suche.suchen(q('"neue Regel"'));
+    expect(erste.treffer).toHaveLength(20);
+    expect(erste.weiterAb).toBe(20);
+    expect(erste.gesamtGenau).toBe(false);
+    // One chunk of 25 candidates was read, not all 50.
+    expect(spy.mock.calls.flatMap((c) => c[0])).toHaveLength(25);
+
+    const seiten = await alleSeiten(t, q('"neue Regel"'));
+    expect(seiten.map((s) => s.treffer.length)).toEqual([20, 20, 10]);
+    expect(seiten.map((s) => s.gesamtGenau)).toEqual([false, false, true]);
+    expect(seiten.at(-1)!.weiterAb).toBeUndefined();
+    const ids = seiten.flatMap((s) => s.treffer.map((x) => x.id));
+    expect(new Set(ids).size).toBe(50);
+    const daten = seiten.flatMap((s) => s.treffer.map((x) => x.datum));
+    expect(daten).toEqual([...daten].sort().reverse());
+  });
+
+  it('keeps hits across gaps between matching candidates', async () => {
+    const t = aufbau();
+    // All 70 contain both words, only every third as a phrase.
+    await viele(t, 70, (i) => (i % 3 === 0 ? 'neue Regel gilt' : 'Regel und neue'));
+    const seiten = await alleSeiten(t, q('"neue Regel"'));
+    expect(seiten.map((s) => s.treffer.length)).toEqual([20, 4]);
+    expect(seiten[0]!.weiterAb).toBeGreaterThan(20);
+    expect(seiten[1]).toMatchObject({ gesamt: 4, gesamtGenau: true });
+    const ids = seiten.flatMap((s) => s.treffer.map((x) => x.id));
+    expect(new Set(ids).size).toBe(24);
+    const alt = await alleSeiten(t, q('"neue Regel"', { sortierung: 'alt' }));
+    expect(alt.flatMap((s) => s.treffer.map((x) => x.id)).sort()).toEqual([...ids].sort());
+  });
+
+  it('has an exact total when the phrase matches fewer than a page', async () => {
+    const t = aufbau();
+    await viele(t, 30, (i) => (i % 4 === 0 ? 'neue Regel gilt' : 'Regel und neue'));
     const a = await t.suche.suchen(q('"neue Regel"'));
-    const b = await t.suche.suchen(q('"neue Regel"', { ab: 5 }));
-    expect(a.gesamt).toBe(8);
+    expect(a).toMatchObject({ gesamt: 8, gesamtGenau: true });
     expect(a.treffer).toHaveLength(8);
-    expect(b.gesamt).toBe(8);
-    expect(b.treffer.map((x) => x.id)).toEqual(a.treffer.slice(5).map((x) => x.id));
+    expect(a.weiterAb).toBeUndefined();
+    expect(a.gekappt).toBeUndefined();
+  });
+
+  it('flags a phrase search capped at 300 candidates', async () => {
+    const t = aufbau();
+    await viele(t, 310, () => 'neue Regel gilt');
+    const seiten = await alleSeiten(t, q('"neue Regel"'));
+    expect(seiten.flatMap((s) => s.treffer)).toHaveLength(300);
+    expect(seiten.every((s) => s.gekappt === true)).toBe(true);
+    expect(seiten.at(-1)!.gesamtGenau).toBe(true);
   });
 
   it('indexes the header text (guests)', async () => {

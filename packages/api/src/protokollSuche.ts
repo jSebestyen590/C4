@@ -496,7 +496,7 @@ export function createProtokollSuche(opt: ProtokollSucheOptionen): ProtokollSuch
     const { woerter, phrasen } = anfrageZerlegen(anfrage.q);
     const anfrageText = [...woerter, ...phrasen].join(' ');
     if (suchNormalisieren(anfrageText).replace(/\*/g, '').trim() === '')
-      return { treffer: [], gesamt: 0 };
+      return { treffer: [], gesamt: 0, gesamtGenau: true };
     const index = await aktuellerIndex();
     const von = anfrage.von;
     const bis = anfrage.bis;
@@ -616,15 +616,17 @@ export function createProtokollSuche(opt: ProtokollSucheOptionen): ProtokollSuch
       fundstellen: ProtokollFundstelleDto[];
     }[] = [];
     const kandidaten = sortiert.slice(0, phrasen.length > 0 ? PHRASE_MAX_PROTOKOLLE : undefined);
-    // Paging (`ab`, page of SUCHE_SEITE): without a phrase the groups are the matches, so the loop
-    // starts at `ab` and stops when the page is full (a vanished protocol is skipped and the page is
-    // filled from the next candidate); `gesamt` is the number of groups. The phrase check reads the
-    // texts, so with a phrase all (at most PHRASE_MAX_PROTOKOLLE) candidates are checked in chunks,
-    // `ab` counts over the matching ones and `gesamt` is their exact number; only the page is output.
+    // Paging (`ab` = position in the candidate list, page of SUCHE_SEITE): the loop starts at `ab`.
+    // Without a phrase the groups are the matches: it stops when the page is full (a vanished
+    // protocol is skipped), `gesamt` is the number of groups. The phrase check reads the texts, so
+    // with a phrase (at most PHRASE_MAX_PROTOKOLLE candidates) it stops as soon as one hit more than
+    // a page is found; that one's position becomes `weiterAb`. Without it the candidates are done
+    // and `gesamt` is exact.
     const mitPhrase = phrasen.length > 0;
-    const start = mitPhrase ? 0 : anfrage.ab;
-    const ziel = mitPhrase ? Infinity : SUCHE_SEITE;
+    const start = anfrage.ab;
+    const ziel = mitPhrase ? SUCHE_SEITE + 1 : SUCHE_SEITE;
     const hitsMax = mitPhrase ? 20 : undefined;
+    const positionen: number[] = [];
     const CHUNK = 25;
     for (let i = start; i < kandidaten.length && ergebnis.length < ziel; i += CHUNK) {
       const chunk = kandidaten.slice(i, i + CHUNK);
@@ -654,7 +656,7 @@ export function createProtokollSuche(opt: ProtokollSucheOptionen): ProtokollSuch
         liste[r.seite - 1] = r.ueberschriften;
         ueberschriften.set(r.archivId, liste);
       }
-      for (const g of chunk) {
+      for (const [j, g] of chunk.entries()) {
         const fundstellen: ProtokollFundstelleDto[] = [];
         if (g.quelle === 'app') {
           const geladenesP = await appLaden(g.id);
@@ -698,12 +700,22 @@ export function createProtokollSuche(opt: ProtokollSucheOptionen): ProtokollSuch
         }
         if (fundstellen.length === 0) continue;
         ergebnis.push({ gruppe: g, fundstellen });
+        positionen.push(i + j);
         if (ergebnis.length >= ziel) break;
       }
     }
 
+    const seite = ergebnis.slice(0, SUCHE_SEITE);
+    // Next start: the first hit not output (phrase), or after the last one (no phrase).
+    const weiterAb = mitPhrase
+      ? ergebnis.length > SUCHE_SEITE
+        ? positionen[SUCHE_SEITE]
+        : undefined
+      : positionen.length > 0 && positionen.at(-1)! + 1 < kandidaten.length
+        ? positionen.at(-1)! + 1
+        : undefined;
     const gesamt = mitPhrase ? ergebnis.length : kandidaten.length;
-    const seite = mitPhrase ? ergebnis.slice(anfrage.ab, anfrage.ab + SUCHE_SEITE) : ergebnis;
+    const gekappt = mitPhrase && sortiert.length > PHRASE_MAX_PROTOKOLLE;
 
     // Title and date of the app protocols like in the list (`GET /api/protokolle`).
     const appIds = seite.filter((e) => e.gruppe.quelle === 'app').map((e) => e.gruppe.id);
@@ -734,7 +746,13 @@ export function createProtokollSuche(opt: ProtokollSucheOptionen): ProtokollSuch
         fundstellen,
       };
     });
-    return { treffer, gesamt };
+    return {
+      treffer,
+      gesamt,
+      gesamtGenau: weiterAb === undefined || !mitPhrase,
+      ...(weiterAb !== undefined && { weiterAb }),
+      ...(gekappt && { gekappt }),
+    };
   }
 
   async function neuAufbauenAnstossen(): Promise<void> {
