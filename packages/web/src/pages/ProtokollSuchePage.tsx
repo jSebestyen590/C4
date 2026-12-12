@@ -17,7 +17,7 @@ import { useMediaQuery } from '@mantine/hooks';
 import { IconAdjustmentsHorizontal, IconSearch } from '@tabler/icons-react';
 import { useEffect, useState, type FormEvent, type MouseEvent } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { anfrageZerlegen, SUCHE_MIN_ZEICHEN, type ProtokollSucheTrefferDto } from '@c4/shared';
+import { markierBegriffe, SUCHE_MIN_ZEICHEN, type ProtokollSucheTrefferDto } from '@c4/shared';
 import { Fundstelle } from '../Fundstelle';
 import { FeldLabel } from '../InfoHinweis';
 import { PROTOKOLL_ART_LABELS } from '../i18n';
@@ -205,10 +205,7 @@ export function ProtokollSuchePage() {
     neu.delete('f');
     setParams(neu, { replace: true });
   };
-  const suchbegriffe = (() => {
-    const { woerter, phrasen } = anfrageZerlegen(anfrage.q);
-    return [...woerter, ...phrasen];
-  })();
+  const suchbegriffe = markierBegriffe(anfrage.q);
   const zuKurz = eingabe.trim().length > 0 && eingabe.trim().length < SUCHE_MIN_ZEICHEN;
 
   const filter = (

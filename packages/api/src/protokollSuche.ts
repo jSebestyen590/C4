@@ -7,6 +7,7 @@ import {
 import MiniSearch, { type Options, type Query, type SearchResult } from 'minisearch';
 import {
   anfrageZerlegen,
+  markierBegriffe,
   PROTOKOLL_ABSCHNITT_ORT,
   datumBerlin,
   fundstelle,
@@ -546,7 +547,7 @@ export function createProtokollSuche(opt: ProtokollSucheOptionen): ProtokollSuch
       (a, b) => richtung * b.datum.localeCompare(a.datum) || b.score - a.score,
     );
 
-    const begriffe = [...woerter, ...phrasen];
+    const begriffe = markierBegriffe(anfrage.q);
     // A phrase with `*part` words is checked by pattern, any other one by `includes`.
     const phrasenPruefer = phrasen.map((p) => {
       const norm = suchNormalisieren(p).replace(/\s+/g, ' ').trim();

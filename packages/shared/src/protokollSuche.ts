@@ -283,6 +283,15 @@ export function anfrageZerlegen(q: string): { woerter: string[]; phrasen: string
   return { woerter: rest.split(/\s+/).filter((w) => w !== ''), phrasen };
 }
 
+/**
+ * The highlight terms of a query: words as they are, phrases wrapped in double quotes so that
+ * `trefferBereiche` marks them exactly (no typo tolerance, no word-start rule).
+ */
+export function markierBegriffe(q: string): string[] {
+  const { woerter, phrasen } = anfrageZerlegen(q);
+  return [...woerter, ...phrasen.map((p) => `"${p}"`)];
+}
+
 /** Shortest search query (and shortest part of a `*part` term). */
 export const SUCHE_MIN_ZEICHEN = 3;
 
@@ -366,12 +375,27 @@ export function trefferBereiche(text: string, begriffe: readonly string[]): [num
   const treffer: [number, number][] = [];
   let woerter: { wort: string; i: number }[] | undefined;
   for (const begriff of begriffe) {
-    const b = suchNormalisieren(begriff).trim();
+    const gequotet = /^"[^"]*"$/.test(begriff.trim());
+    const b = suchNormalisieren(gequotet ? begriff.trim().slice(1, -1) : begriff)
+      .replace(/\s+/g, ' ')
+      .trim();
     if (b === '') continue;
     const teil = teilwortVon(b);
     if (teil) {
       for (let i = n.text.indexOf(teil); i !== -1; i = n.text.indexOf(teil, i + 1))
         treffer.push([n.von[i]!, n.bis[i + teil.length - 1]!]);
+      continue;
+    }
+    if (gequotet) {
+      // Phrase: exact like the API check (`includes` / pattern), at any position, no fuzzy.
+      const muster = phrasenMuster(b);
+      if (muster) {
+        for (const m of n.text.matchAll(muster))
+          treffer.push([n.von[m.index]!, n.bis[m.index + m[0].length - 1]!]);
+      } else {
+        for (let i = n.text.indexOf(b); i !== -1; i = n.text.indexOf(b, i + 1))
+          treffer.push([n.von[i]!, n.bis[i + b.length - 1]!]);
+      }
       continue;
     }
     if (/\s/.test(b)) {

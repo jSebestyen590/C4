@@ -288,6 +288,14 @@ describe('Protokoll-Suche', () => {
     expect((await liste(t, q('kase'))).length).toBe(0);
   });
 
+  it('marks a one-word phrase exactly, without typo hits', async () => {
+    const t = aufbau();
+    t.neu(protokoll('p1', 'e1', dokument(['Konrad und Conrad sind da.'])));
+    const [treffer] = await liste(t, q('"Konrad"'));
+    const f = treffer!.fundstellen[0]!;
+    expect(f.markierungen.map(([a, b]) => f.ausschnitt.slice(a, b))).toEqual(['Konrad']);
+  });
+
   it('requires a phrase to occur contiguously', async () => {
     const t = aufbau();
     t.neu(protokoll('p1', 'e1', dokument(['Die neue Regel gilt ab heute.'])));

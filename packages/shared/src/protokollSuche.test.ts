@@ -12,6 +12,7 @@ import {
 } from './protokolle';
 import {
   fundstelle,
+  markierBegriffe,
   protokollKlartext,
   protokollKopfKlartext,
   protokollSucheAnfrageSchema,
@@ -258,6 +259,17 @@ describe('trefferBereiche (Tippfehler)', () => {
   it('markiert Phrasen nur wörtlich', () => {
     expect(woerter('neuer vorstand', ['neuer vorstnad'])).toEqual([]);
     expect(woerter('neuer vorstand', ['neuer vorst'])).toEqual(['neuer vorst']);
+  });
+  it('markiert eine gequotete Ein-Wort-Phrase exakt, ohne Fuzzy', () => {
+    expect(woerter('Konrad und Conrad', ['"konrad"'])).toEqual(['Konrad']);
+    expect(woerter('Konrads Auto', ['"konrad"'])).toEqual(['Konrad']);
+    expect(woerter('Konrad und Conrad', ['konrad'])).toEqual(['Konrad', 'Conrad']);
+    expect(woerter('Der neue Vorstand', ['"neuer vorstand"', '"neue vorstand"'])).toEqual([
+      'neue Vorstand',
+    ]);
+  });
+  it('markiert markierBegriffe: Wörter ungequotet, Phrasen gequotet', () => {
+    expect(markierBegriffe('Konrad "Neuer Vorstand"')).toEqual(['Konrad', '"Neuer Vorstand"']);
   });
   it('markiert Präfixe weiter wörtlich', () => {
     expect(woerter('Haushaltsplan', ['haushalt'])).toEqual(['Haushalt']);
