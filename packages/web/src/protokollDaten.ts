@@ -1,4 +1,10 @@
-import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
 import {
   SUCHE_MIN_ZEICHEN,
   type ProtokollAktionenAntwort,
@@ -11,7 +17,7 @@ import {
   type ProtokollListeAntwort,
   type ProtokollMitgliedDto,
   type ProtokollSitzungDto,
-  type ProtokollSucheTrefferDto,
+  type ProtokollSucheErgebnisDto,
   type ProtokollStatus,
   type ProtokollStatusAntwort,
 } from '@c4/shared';
@@ -75,15 +81,21 @@ export function useProtokollSuche(anfrage: ProtokollSucheParameter) {
         v !== '' && !(k === 'quelle' && v === 'alle') && !(k === 'sortierung' && v === 'neu'),
     ),
   );
-  return useQuery({
+  // The page start `ab` is the page param, not part of the key.
+  return useInfiniteQuery({
     queryKey: protokollKeys.suche(anfrage),
     enabled: anfrage.q.trim().length >= SUCHE_MIN_ZEICHEN,
-    queryFn: async () =>
-      (
-        (await unwrap(await api.protokolle.suche.$get({ query: query as never }))) as {
-          treffer: ProtokollSucheTrefferDto[];
-        }
-      ).treffer,
+    initialPageParam: 0,
+    queryFn: async ({ pageParam }) =>
+      (await unwrap(
+        await api.protokolle.suche.$get({
+          query: { ...query, ...(pageParam > 0 ? { ab: String(pageParam) } : {}) } as never,
+        }),
+      )) as ProtokollSucheErgebnisDto,
+    getNextPageParam: (letzte, seiten) => {
+      const geladen = seiten.reduce((n, s) => n + s.treffer.length, 0);
+      return letzte.treffer.length > 0 && geladen < letzte.gesamt ? geladen : undefined;
+    },
   });
 }
 

@@ -12,6 +12,7 @@ import {
   stellenNachMeldung,
   stellenOrte,
   stellenOrtZeile,
+  trefferZaehler,
 } from './sucheLogik';
 
 describe('protokollJahre', () => {
@@ -201,5 +202,13 @@ describe('stellenNachMeldung', () => {
     expect(stellenNachMeldung(3, 5, 0, true)).toEqual({ aktuell: 3, scrollen: false });
     expect(stellenNachMeldung(3, 2, 0, true)).toEqual({ aktuell: 1, scrollen: false });
     expect(stellenNachMeldung(3, 0, 0, true)).toEqual({ aktuell: 0, scrollen: false });
+  });
+});
+
+describe('trefferZaehler', () => {
+  it('names loaded of total, or just the total when all are loaded', () => {
+    expect(trefferZaehler(20, 312)).toBe('20 von 312 Protokollen');
+    expect(trefferZaehler(312, 312)).toBe('312 Protokolle');
+    expect(trefferZaehler(1, 1)).toBe('1 Protokoll');
   });
 });

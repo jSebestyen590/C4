@@ -394,7 +394,7 @@ Vorbedingung: Archiv-Protokolle „E2E Sitzung 12.03.2008" (2 Seiten; Seite 1 �
 1. Seite /protokolle öffnen
 2. Erwartet sichtbar: Link „Suchen"; Überschriften „2010", „2009", „2008" mit je einem Eintrag mit Badge „Archiv"
 3. Klick Link "Suchen"
-4. Feld "Suchbegriff" = "vorstand" (nicht absenden, Debounce abwarten)
+4. Öffne /protokolle/suche?von=2008&bis=2009 (dev hat viele echte Archiv-PDFs, die E2E-Sitzung läge sonst hinter der ersten Seite), Feld "Suchbegriff" = "vorstand" (nicht absenden, Debounce abwarten)
 5. Erwartet: URL enthält `q=vorstand`; Treffer „E2E Sitzung 12.03.2008" mit Badge „Archiv", „Seite 1", Text „Erste Seite Sitzung Vorstand"; „Vorstand" hervorgehoben (mark)
 6. Feld "Suchbegriff" = "Vorsta", Erwartet: gleicher Archiv-Treffer; Feld = "Vorstnad", Erwartet: gleicher Archiv-Treffer
 7. Feld "Suchbegriff" = "\"zweite seite\"", Erwartet: Treffer „E2E Sitzung 12.03.2008" mit „Seite 2"
@@ -408,6 +408,7 @@ Vorbedingung: Archiv-Protokolle „E2E Sitzung 12.03.2008" (2 Seiten; Seite 1 �
 15. Feld "Suchbegriff" = "\"sitzung *stand\"" (Phrase mit Wortteil). Erwartet: Treffer „E2E Sitzung 12.03.2008“, „Sitzung Vorstand“ markiert; Feld = "\"seite *stand\"" liefert keinen Treffer (zwischen „Seite“ und „Vorstand“ steht „Sitzung“)
 16. Feld "Suchbegriff" = "Vorstnad". Erwartet: „Vorstand“ im Ausschnitt markiert (Tippfehler-Treffer)
 17. Feld "Suchbegriff" = "vorstand" (App- und Archiv-Treffer). Erwartet: über der Trefferliste ein Segment „Sortierung“ (Neueste zuerst / Älteste zuerst), „Neueste zuerst“ aktiv, das App-Protokoll steht vor dem Archiv-Treffer 2008. Klick „Älteste zuerst“: URL `sortierung=alt`, Archiv-Treffer zuerst; zurück auf „Neueste zuerst“: kein `sortierung` in der URL. Das Segment steht nur bei mehr als einem Treffer da. Die Vorschau-Pfeile folgen der angezeigten Reihenfolge.
+18. Feld "Suchbegriff" = "vorstand" ohne Filter (mehr als 20 Treffer). Erwartet: über der Liste „20 von N Protokollen“, 20 Karten, unter der Liste Button „Weitere Treffer laden“ (volle Breite); Klick lädt weiter (40 Karten bzw. alle, Zähler „40 von N Protokollen“, bei allen „N Protokolle“), der Button verschwindet, wenn alles geladen ist. In der Vorschau steht „n / N“ (N = Gesamtzahl); „Nächster Treffer“ bei der letzten geladenen Karte lädt die nächste Seite und springt auf deren ersten Treffer.
     Erwartet insgesamt: kein horizontales Scrollen, Eingabe-Schrift ≥ 16px, Touch-Ziele ≥ 42px, keine Konsolenfehler.
     Das Öffnen der Treffer (Overlay) deckt der Ablauf „Protokoll-Suche mit Treffer-Vorschau“ ab.
 
@@ -416,7 +417,7 @@ Vorbedingung: Archiv-Protokolle „E2E Sitzung 12.03.2008" (2 Seiten; Seite 1 �
 Route: /protokolle/suche · Breite: Telefon · Spec: protokoll-suche.spec.ts (ändert keine Daten, aber URL-/Overlay-Verhalten mit Browser-Zurück ist fehleranfällig; läuft gegen feste E2E-Testdaten)
 Vorbedingung: Archiv-Eintrag „E2E Sitzung 12.03.2008“ (PDF mit Seite 1 „Erste Seite Sitzung Vorstand“, Seite 2 „Zweite Seite“) und mindestens ein App-Protokoll mit „Vorstand“ im Text. Login als Testuser2.
 
-1. Öffne /protokolle/suche, Feld „Suchbegriff“ = „vorstand“ (Debounce abwarten)
+1. Öffne /protokolle/suche?von=2008&bis=2009 (dev hat viele echte Archiv-PDFs; die E2E-Sitzungen liegen sonst hinter der ersten Seite), Feld „Suchbegriff“ = „vorstand“ (Debounce abwarten)
 2. Klick auf die Trefferkarte „E2E Sitzung 12.03.2008“ (Titel)
 3. Prüfe: URL enthält `offen=archiv:`; Dialog mit Titel „E2E Sitzung 12.03.2008“, Button „Vorschau schließen“, Link „Protokoll öffnen“, Zähler „n / m“; Fundstellen-Zeile „Seite 1“ im Kopf
 4. Klick Button „Nächster Treffer“, prüfe Zähler +1 und URL enthält `offen=app:`; Fundstellen-Zeile „Ort · Pfad“; Markierung (`CSS.highlights.get('protokoll-treffer').size` > 0) im Sichtfeld und nicht vom Kopf verdeckt; Klick „Vorheriger Treffer“, prüfe Zähler wieder wie vorher

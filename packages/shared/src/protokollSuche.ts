@@ -474,6 +474,8 @@ export const protokollSucheAnfrageSchema = z.object({
   bis: jahr.optional(),
   quelle: z.enum(PROTOKOLL_SUCHE_QUELLEN).default('alle'),
   sortierung: z.enum(PROTOKOLL_SUCHE_SORTIERUNGEN).default('neu'),
+  /** Start position (number of hits already loaded) of the page. */
+  ab: z.coerce.number().int().min(0).default(0),
 });
 export type ProtokollSucheAnfrage = z.infer<typeof protokollSucheAnfrageSchema>;
 
@@ -502,6 +504,12 @@ export interface ProtokollSucheTrefferDto {
   /** Only `quelle: 'app'`: the hit is in an official copy. */
   offiziell?: boolean;
   fundstellen: ProtokollFundstelleDto[];
+}
+
+/** A page of hits plus the total number of matching protocols. */
+export interface ProtokollSucheErgebnisDto {
+  treffer: ProtokollSucheTrefferDto[];
+  gesamt: number;
 }
 
 /** An archived protocol in the list (`/protokolle`). */

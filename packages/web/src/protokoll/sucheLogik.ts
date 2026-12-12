@@ -58,6 +58,12 @@ export function stelleWechseln(aktuell: number, anzahl: number, richtung: -1 | 1
   return (((aktuell + richtung) % anzahl) + anzahl) % anzahl;
 }
 
+/** Count line above the hits: "20 von 312 Protokollen", all loaded: "312 Protokolle" / "1 Protokoll". */
+export function trefferZaehler(geladen: number, gesamt: number): string {
+  if (geladen < gesamt) return `${geladen} von ${gesamt} Protokollen`;
+  return gesamt === 1 ? '1 Protokoll' : `${gesamt} Protokolle`;
+}
+
 /** Place of a Baustein (or section) in the document: the section name and the titles from outside in. */
 export interface StellenOrt {
   abschnitt: string;

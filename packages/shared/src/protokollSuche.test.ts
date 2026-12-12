@@ -271,7 +271,14 @@ describe('protokollSucheAnfrageSchema', () => {
       von: 2008,
       quelle: 'alle',
       sortierung: 'neu',
+      ab: 0,
     });
+    expect(protokollSucheAnfrageSchema.parse({ q: 'Beitrag', ab: '40' }).ab).toBe(40);
+  });
+
+  it('verlangt ab >= 0 als ganze Zahl', () => {
+    expect(protokollSucheAnfrageSchema.safeParse({ q: 'Beitrag', ab: '-1' }).success).toBe(false);
+    expect(protokollSucheAnfrageSchema.safeParse({ q: 'Beitrag', ab: '1.5' }).success).toBe(false);
   });
 
   it('verlangt mindestens 3 Zeichen', () => {

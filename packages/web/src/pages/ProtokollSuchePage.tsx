@@ -30,7 +30,12 @@ import {
   useProtokollSuche,
   type ProtokollSucheParameter,
 } from '../protokollDaten';
-import { jahrBereichAnpassen, protokollJahre, stelleWechseln } from '../protokoll/sucheLogik';
+import {
+  jahrBereichAnpassen,
+  protokollJahre,
+  stelleWechseln,
+  trefferZaehler,
+} from '../protokoll/sucheLogik';
 import { TrefferVorschau } from '../protokoll/TrefferVorschau';
 import { ZurueckLink } from '../ZurueckLink';
 
@@ -153,7 +158,9 @@ export function ProtokollSuchePage() {
   // Preview drawer: `offen=<quelle>:<id>` (+ `f=<index of the hit>`). Opening pushes a history entry
   // (back / swipe closes it without searching again), previous / next replace it.
   const offen = params.get('offen');
-  const trefferListe = suche.data ?? [];
+  const trefferListe = suche.data?.pages.flatMap((s) => s.treffer) ?? [];
+  const gesamt = suche.data?.pages[0]?.gesamt ?? 0;
+  const ladend = suche.isFetching && !suche.isFetchingNextPage;
   const vorschauIndex = offen ? trefferListe.findIndex((t) => `${t.quelle}:${t.id}` === offen) : -1;
   const vorschauTreffer = vorschauIndex >= 0 ? trefferListe[vorschauIndex] : undefined;
   const fundstelleNr = Math.max(0, Number(params.get('f')) || 0);
@@ -165,13 +172,24 @@ export function ProtokollSuchePage() {
     else neu.delete('f');
     setParams(neu, { state: vorschauZustand });
   };
-  const vorschauWechseln = (richtung: -1 | 1) => {
-    const t = trefferListe[stelleWechseln(vorschauIndex, trefferListe.length, richtung)];
-    if (!t) return;
+  const vorschauZu = (t: ProtokollSucheTrefferDto) => {
     const neu = new URLSearchParams(params);
     neu.set('offen', `${t.quelle}:${t.id}`);
     neu.delete('f');
     setParams(neu, { replace: true, state: location.state });
+  };
+  const vorschauWechseln = async (richtung: -1 | 1) => {
+    // Next at the end of the loaded hits loads the next page and jumps to its first hit.
+    if (richtung === 1 && vorschauIndex === trefferListe.length - 1 && suche.hasNextPage) {
+      const res = await suche.fetchNextPage();
+      const neue = res.data?.pages.flatMap((s) => s.treffer) ?? [];
+      if (neue.length > trefferListe.length) {
+        vorschauZu(neue[trefferListe.length]!);
+        return;
+      }
+    }
+    const t = trefferListe[stelleWechseln(vorschauIndex, trefferListe.length, richtung)];
+    if (t) vorschauZu(t);
   };
   const vorschauSchliessen = () => {
     if ((location.state as { vorschau?: boolean } | null)?.vorschau) {
@@ -271,16 +289,17 @@ export function ProtokollSuchePage() {
       )}
       {breit ? filter : <Collapse expanded={filterOffen}>{filter}</Collapse>}
       {zuKurz && <Text c="dimmed">Bitte gib mindestens {SUCHE_MIN_ZEICHEN} Zeichen ein.</Text>}
-      {suche.isFetching && <Loader m="md" aria-label="Es wird gesucht" />}
+      {ladend && <Loader m="md" aria-label="Es wird gesucht" />}
       {suche.isError && (
         <Alert color="red">Die Suche ist fehlgeschlagen. Versuche es noch einmal.</Alert>
       )}
-      {suche.data && !suche.isFetching && suche.data.length === 0 && (
+      {suche.data && !ladend && trefferListe.length === 0 && (
         <Text c="dimmed">Keine Treffer für „{anfrage.q}“.</Text>
       )}
-      {suche.data && !suche.isFetching && (
+      {suche.data && !ladend && trefferListe.length > 0 && (
         <Stack gap="sm">
-          {suche.data.length > 1 && (
+          <Text c="dimmed">{trefferZaehler(trefferListe.length, gesamt)}</Text>
+          {trefferListe.length > 1 && (
             <SegmentedControl
               size="md"
               fullWidth
@@ -293,13 +312,24 @@ export function ProtokollSuchePage() {
               ]}
             />
           )}
-          {suche.data.map((t) => (
+          {trefferListe.map((t) => (
             <TrefferKarte
               key={`${t.quelle}-${t.id}`}
               t={t}
               onOeffnen={(f) => vorschauOeffnen(t, f)}
             />
           ))}
+          {suche.hasNextPage && (
+            <Button
+              size="md"
+              variant="default"
+              fullWidth
+              loading={suche.isFetchingNextPage}
+              onClick={() => void suche.fetchNextPage()}
+            >
+              Weitere Treffer laden
+            </Button>
+          )}
         </Stack>
       )}
       {vorschauTreffer && (
@@ -307,10 +337,10 @@ export function ProtokollSuchePage() {
           treffer={vorschauTreffer}
           fundstelle={Math.min(fundstelleNr, Math.max(0, vorschauTreffer.fundstellen.length - 1))}
           nr={vorschauIndex + 1}
-          gesamt={trefferListe.length}
+          gesamt={gesamt}
           begriffe={suchbegriffe}
-          onVorher={() => vorschauWechseln(-1)}
-          onNachher={() => vorschauWechseln(1)}
+          onVorher={() => void vorschauWechseln(-1)}
+          onNachher={() => void vorschauWechseln(1)}
           onClose={vorschauSchliessen}
         />
       )}
