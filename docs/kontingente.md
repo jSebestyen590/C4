@@ -49,7 +49,7 @@ Ein Event mit Kontingenten lässt sich nicht löschen (409 „Event hat Kontinge
 
 ## Datenmodell
 
-Migrationen `0333`–`0346` (Indizes `ASYNC`, je eine eigene Datei). Alle Tabellen außer `kontingent_betraege` sind **nur INSERT** (Guard `finanzenNurInsert.test.ts`).
+Migrationen `0337`–`0350` (Indizes `ASYNC`, je eine eigene Datei). Alle Tabellen außer `kontingent_betraege` sind **nur INSERT** (Guard `finanzenNurInsert.test.ts`).
 
 | Tabelle                         | Inhalt                                                                                                         |
 | ------------------------------- | -------------------------------------------------------------------------------------------------------------- |

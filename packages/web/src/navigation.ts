@@ -55,8 +55,28 @@ export function navSichtbar<I>(defs: readonly NavDefinition<I>[]): NavEintrag<I>
 export const pfadAktiv = (pathname: string, to: string): boolean =>
   pathname === to || (to !== '/' && pathname.startsWith(`${to}/`));
 
+/**
+ * `to` of the active child: a child whose `to` carries a query matches when the path is equal and
+ * all its query params are in `search`; a query match wins over plain path matches.
+ */
+export const aktivesKind = (
+  kinder: ReadonlyArray<{ to: string }> | undefined,
+  pathname: string,
+  search: string,
+): string | undefined => {
+  const params = new URLSearchParams(search);
+  const mitQuery = kinder?.find((k) => {
+    const [pfad, query] = k.to.split('?');
+    if (query === undefined || pathname !== pfad) return false;
+    return [...new URLSearchParams(query)].every(([name, wert]) => params.get(name) === wert);
+  });
+  if (mitQuery) return mitQuery.to;
+  return kinder?.find((k) => !k.to.includes('?') && pfadAktiv(pathname, k.to))?.to;
+};
+
 /** Whether a child of the group is the current page (the group is then active and open). */
 export const kindAktiv = (
   eintrag: Pick<NavEintrag<unknown>, 'kinder'>,
   pathname: string,
-): boolean => !!eintrag.kinder?.some((k) => pfadAktiv(pathname, k.to));
+  search = '',
+): boolean => aktivesKind(eintrag.kinder, pathname, search) !== undefined;

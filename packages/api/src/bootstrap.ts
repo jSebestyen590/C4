@@ -66,6 +66,8 @@ import { createWarenStore } from './waren';
 import { createProfilbilder } from './profilbilder';
 import { createFinanzarchiv, finanzarchivNichtEingerichtet } from './finanzarchiv';
 import { createProtokollbilder } from './protokollbilder';
+import { createProtokollArchivStore, createProtokollArchivDateien } from './protokollArchiv';
+import { createProtokollSuche, createSuchindexDatei } from './protokollSuche';
 
 /**
  * Wires the real AWS-backed dependencies. Shared by the Lambda and the local server; `verifyToken`
@@ -191,6 +193,35 @@ export function createProduction(optionen: { verifyToken?: TokenVerifier } = {})
       }),
     );
   };
+  const protokolleStore = createProtokolleStore(db);
+  const protokollArchiv = createProtokollArchivStore(db);
+  /** Asynchronous self-invoke (`{ c4: 'suchindex' }`, see `lambda.ts`); locally the default runs it in the background of this process. */
+  const protokollSuche = createProtokollSuche({
+    protokolle: protokolleStore,
+    archiv: protokollArchiv,
+    kalender,
+    namen: async () => {
+      const [rows, konten] = await Promise.all([mitglieder.alle(), userAdmin.konten()]);
+      return Object.fromEntries(
+        rows.map((r) => [
+          r.sub,
+          konten.get(r.sub)?.username ?? `${r.vorname} ${r.nachname}`.trim(),
+        ]),
+      );
+    },
+    indexDatei: createSuchindexDatei(config.profilbildBucket, config.region),
+    ...(lambdaClient && {
+      anstossen: async () => {
+        await lambdaClient.send(
+          new InvokeCommand({
+            FunctionName: lambdaName,
+            InvocationType: 'Event',
+            Payload: Buffer.from(JSON.stringify({ c4: 'suchindex' })),
+          }),
+        );
+      },
+    }),
+  });
   const app = createApp({
     verifyToken: optionen.verifyToken ?? createCognitoVerifier(config),
     userAdmin,
@@ -217,7 +248,7 @@ export function createProduction(optionen: { verifyToken?: TokenVerifier } = {})
     finanzen,
     buch: createBuchStore(db),
     kontingente: createKontingentStore(db),
-    protokolle: createProtokolleStore(db),
+    protokolle: protokolleStore,
     privatpartys,
     schulungen,
     schulungNachAbschluss: (e) => schulungSofortPush(benachrichtigungen, e),
@@ -229,6 +260,9 @@ export function createProduction(optionen: { verifyToken?: TokenVerifier } = {})
     ...(config.appUrl && { appUrl: config.appUrl }),
     profilbilder: createProfilbilder(config.profilbildBucket, config.region),
     protokollbilder: createProtokollbilder(config.profilbildBucket, config.region),
+    protokollArchiv,
+    protokollArchivDateien: createProtokollArchivDateien(config.profilbildBucket, config.region),
+    protokollSuche,
     finanzarchiv,
     datenexportStarten,
     sumupAbrufen: sumupJob,
@@ -255,6 +289,12 @@ export function createProduction(optionen: { verifyToken?: TokenVerifier } = {})
         schulungen: () => schulungExport({ store: schulungen, archiv: finanzarchiv }, jetzt),
       }),
     datenexportJob,
+    /** Full rebuild of the minutes search index (nightly schedule and self-invoke). */
+    suchindexJob: async (jetzt: Date) => ({
+      ok: true,
+      geschrieben: await protokollSuche.neuAufbauen(jetzt),
+    }),
+    protokollSuche,
     sumupJob,
     pushJob: (jetzt: Date, nachAufgabe?: (name: string) => void) =>
       benachrichtigungen.pushJob(jetzt, nachAufgabe),

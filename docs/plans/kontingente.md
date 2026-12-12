@@ -64,7 +64,7 @@ Event-Datum; ein Freitext-Posten `Getränkekontingent <Eventtitel> (<Datum>)`, `
 dann Navigation zu `/finanzen/rechnungen/entwurf/:id`. Die Entwurfs-Id wird im Abschluss vermerkt
 (`kontingent_rechnungsentwuerfe`, nur INSERT, `kontingent_id` unique) → nicht doppelt.
 
-## Datenmodell (Migrationen ab `0333`, je ein Statement + `down/`, Indizes `ASYNC` in eigener Datei)
+## Datenmodell (Migrationen ab `0337`, je ein Statement + `down/`, Indizes `ASYNC` in eigener Datei)
 
 | Tabelle                         | Spalten                                                                                                                                                                                                                |
 | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
