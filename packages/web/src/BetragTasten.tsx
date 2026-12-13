@@ -9,6 +9,46 @@ import { fehlerText } from './warenApi';
 
 /** How long a button stays highlighted. */
 const LEUCHTEN_MS = 700;
+/** Taps on the same button within this pause count as one series („2×“, „3×“, …). */
+const SERIE_PAUSE_MS = 1500;
+/** Fade-out of the series bubble after the pause (matches `.serieAus` in the CSS). */
+const SERIE_AUS_MS = 300;
+
+interface Serie {
+  key: string;
+  anzahl: number;
+  /** false while the bubble fades out after the pause. */
+  aktiv: boolean;
+}
+
+/**
+ * Counts fast repeated taps on the same button (optimistic, like the green highlight). Another button or
+ * a pause of `SERIE_PAUSE_MS` starts again at 1.
+ */
+function useTippSerie() {
+  const [serie, setSerie] = useState<Serie | null>(null);
+  const letzte = useRef<{ key: string; zeit: number; anzahl: number } | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
+  const zaehlen = (key: string) => {
+    const jetzt = Date.now();
+    const l = letzte.current;
+    const anzahl = l && l.key === key && jetzt - l.zeit <= SERIE_PAUSE_MS ? l.anzahl + 1 : 1;
+    letzte.current = { key, zeit: jetzt, anzahl };
+    setSerie({ key, anzahl, aktiv: true });
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      setSerie((s) => (s ? { ...s, aktiv: false } : s));
+      timer.current = setTimeout(() => setSerie(null), SERIE_AUS_MS);
+    }, SERIE_PAUSE_MS);
+  };
+  return { serie, zaehlen };
+}
 
 interface Effekt {
   key: string;
@@ -152,6 +192,7 @@ export function BetragTasten({
   onGesperrt?: (betragCent: number) => void;
   disabled?: boolean;
 }>) {
+  const { serie, zaehlen } = useTippSerie();
   if (betraege.length === 0) {
     return (
       <Text size="sm" c="dimmed">
@@ -182,6 +223,7 @@ export function BetragTasten({
                 onGesperrt?.(b.betragCent);
                 return;
               }
+              zaehlen(b.id);
               void abstreichen.tippen(
                 b.id,
                 b.betragCent,
@@ -193,6 +235,21 @@ export function BetragTasten({
           >
             <span className={klassen.betrag}>{centAnzeigen(b.betragCent)}</span>
             {b.bezeichnung && <span className={klassen.name}>{b.bezeichnung}</span>}
+            {serie?.key === b.id && serie.anzahl >= 2 && (
+              <span
+                aria-hidden
+                className={[
+                  klassen.serie,
+                  serie.aktiv
+                    ? serie.anzahl % 2
+                      ? klassen.serieA
+                      : klassen.serieB
+                    : klassen.serieAus,
+                ].join(' ')}
+              >
+                {serie.anzahl}×
+              </span>
+            )}
           </UnstyledButton>
         );
       })}

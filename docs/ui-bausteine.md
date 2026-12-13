@@ -71,7 +71,8 @@ Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und 
   `vibrieren(muster)`, abgesichert, iOS ohne), grünes Aufleuchten sofort beim Tipp (optimistisch, ohne Drück-Animation; `leuchtKlasse(a, key)`, `standKlasse(a)` erst nach
   Bestätigung; bei `prefers-reduced-motion` nur Farbwechsel), bei Fehler ein großer Dialog „Nicht abgestrichen“ (bleibt bis OK,
   mehrere Fehler teilen sich einen Dialog). `<BetragTasten betraege restCent abstreichen onGesperrt>`
-  graut Tasten über dem Rest aus; `<AbstreichMeldung>` rendert den Fehlerdialog (keine Rückgängig-Leiste, Fehltipps
+  graut Tasten über dem Rest aus und zählt schnelles Mehrfachtippen auf dieselbe Taste (Pause ≤ 1,5 s, optimistisch): ab dem 2. Tipp eine Blase „2×“, „3×“ … auf der Oberkante der Taste (absolut, `pointer-events: none`, kein Layout-Sprung), poppt je
+  Tipp, blendet nach der Pause aus (`prefers-reduced-motion`: nur Ein-/Ausblenden); `<AbstreichMeldung>` rendert den Fehlerdialog (keine Rückgängig-Leiste, Fehltipps
   werden per Storno im Verlauf zurückgenommen). Genutzt auf der Kontingent-Seite (`pages/KontingentPage.tsx`).
 - `BetragAuswahl` (`BetragAuswahl.tsx`): antippbare Checkbox-Zeilen (`Checkbox.Card`, ganze Zeile, ≥ 42 px, Bezeichnung links, Betrag
   rechts, tabular-nums) zur Auswahl aus einer Betragsliste. `<BetragAuswahl pool value onChange kannVerwalten laedt>`;

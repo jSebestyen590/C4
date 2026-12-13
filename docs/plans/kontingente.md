@@ -175,7 +175,13 @@ Branch: `claude/kontingente` (nicht der automatische Worktree-Name), PR gegen `m
 
 ## Stand der Umsetzung
 
-Stand 13.12.2026, Branch `claude/kontingente`, PR #150, auf dev deployt (nach Feedback-Runde 2).
+Stand 13.12.2026, Branch `claude/kontingente`, PR #150, auf dev deployt (nach Feedback-Runde 3).
+
+Feedback-Runde 3 (13.12.2026):
+
+- Schnelles Mehrfachtippen auf dieselbe Betrags-Taste zeigt eine Blase „2×“, „3×“ … auf der Oberkante der Taste
+  (`useTippSerie` in `BetragTasten.tsx`, Klassen `.serie*` im CSS): zählt optimistisch je Tipp, Pause > 1,5 s oder andere
+  Taste → wieder 1; poppt je Tipp, blendet nach der Pause aus. Keine Meldung unter den Tasten; Fehler weiter nur im Dialog.
 
 Feedback-Runde 2 (13.12.2026):
 
@@ -221,7 +227,7 @@ Bekannte offene Punkte:
 - Validierungsfehler der Betragsliste stehen unten bei „Speichern“, nicht an der betroffenen Zeile.
 - Pool-Zeilen ohne Bezeichnung sind erlaubt (Anzeige „Ohne Bezeichnung“); ggf. Pflichtfeld machen.
 - Escape schloss im Browser-Check das ⋯-Menü nicht (evtl. Werkzeug-Artefakt), am Gerät prüfen.
-- Flow-Specs (`Spec: ja`) für die sechs Prüfabläufe stehen noch aus (letzte Feedback-Runde vor dem Merge).
+- Flow-Specs (`Spec: ja`) für die sieben Prüfabläufe stehen noch aus (letzte Feedback-Runde vor dem Merge).
 
 Getestet: Unit/API/Web-Tests, Typecheck, Lint, Build grün; `pnpm e2e` lokal grün für die Kontingent-Routen (Gesamtlauf:
 `/belege` Phone scheitert an verschachteltem `<p>` aus `main`, nicht Teil dieses Features); Browser-Checks (a)–(c) lokal
@@ -340,3 +346,20 @@ Vorbedingung: Rest ≥ 0,20 €
 2. Tippe "1,25". Erwartet: "= 2,50 €"; Rechentasten und "Abstreichen" verschieben sich dabei nicht.
 3. Feld leeren, "21" tippen, Cursor vor die "1", Klick "×". Erwartet: Wert "2×1", Cursor hinter "×".
 4. Feld leeren, "2", "×", "0,1", Klick "Abstreichen". Erwartet: Verlauf "0,20 € Abgestrichen 2×0,1", Feld leer, Rest um 0,20 € niedriger. Feld `inputMode=decimal`, 16 px Schrift; Rechentasten ≥ 42 px, kein horizontaler Scroll.
+
+### Mehrfachtipp-Zähler
+
+Route: /kalender/events/<id>/kontingente/<kontingentId> · Breite: Telefon · Spec: ja (ändert Daten: Abstreichen und Storno)
+Vorbedingung: Ein Event (z. B. „E2E Nachweis“) mit einem offenen Kontingent der Art Vorauszahlung, das mindestens zwei Betrags-Tasten in der obersten Reihe hat (hier „1,10 € E2E Bier Mitglied“ und „1,50 € E2E Bier extern“) und mindestens 3,70 € Rest. Der Rest wird bei jedem Abstreichen kleiner, deshalb zwischen den Teilen stornieren.
+
+1. Klick Button „1,10 € E2E Bier Mitglied“ dreimal direkt nacheinander (je unter 1,5 s Abstand)
+2. Prüfen: Direkt danach ist auf der Taste eine Blase mit Text „3×“ sichtbar (Element mit Klasse `serie` und `aria-hidden`; falls nötig per `data-testid` ergänzen). Die Position der Taste (Bounding Box) hat sich im Vergleich zu vorher nicht verschoben (Pop-Skalierung um ±2 px ist erlaubt).
+3. Warten 2 Sekunden (`expect` mit Timeout)
+4. Prüfen: Die Blase ist nicht mehr vorhanden
+5. Für jeden der 3 neuen Einträge im Verlauf: Klick Button „Eintrag-Aktionen“ am Eintrag „Abgestrichen“ (nicht Storno, nicht STORNIERT) → Klick Menüeintrag „Storno“ → Feld „Begründung“ = „E2E Test“ → Klick Button „Stornieren“
+6. Klick Button „1,10 € E2E Bier Mitglied“ zweimal direkt nacheinander
+7. Prüfen: Blase „2×“ ist sichtbar
+8. Klick Button „1,50 € E2E Bier extern“ einmal
+9. Prüfen: Es gibt keine Blase mehr (weder „2×“ noch „1×“)
+10. Wie in Schritt 5 alle 3 neuen Einträge stornieren
+    Erwartet: Zu keinem Zeitpunkt eine Blase mit „1×“. Keine neue Meldung unter den Tasten, keine Konsolenfehler, kein horizontaler Scroll. Am Ende sind Rest und „Abgestrichen“ wieder auf dem Stand vor dem Test.
