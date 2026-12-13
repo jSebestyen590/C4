@@ -53,7 +53,7 @@ import {
 } from '../kontingentDaten';
 import { useAuth } from '../auth';
 import { rechnungEntwurfPfad } from '../finanzenDaten';
-import { mitgliedLink, mitgliedName } from '../mitglied';
+import { mitgliedName } from '../mitglied';
 import { StatusName } from '../StatusAnzeige';
 import { fehlerText } from '../warenApi';
 import { ZurueckLink } from '../ZurueckLink';
@@ -470,9 +470,9 @@ function Wer({ m }: Readonly<{ m: KontingentEintragDto['erstelltVon'] }>) {
       </Text>
     );
   return (
-    <Anchor component={Link} to={mitgliedLink(m)} underline="hover" size="sm">
+    <Text span size="sm">
       <StatusName status={m.status}>{mitgliedName(m)}</StatusName>
-    </Anchor>
+    </Text>
   );
 }
 
@@ -627,15 +627,6 @@ function KontingentInhalt({ k }: Readonly<{ k: KontingentDetailDto }>) {
       );
       void invalidieren();
       return res;
-    },
-    stornieren: async (id) => {
-      await kontingentJson(
-        await api.kontingente.eintraege[':id'].storno.$post({
-          param: { id },
-          json: { idempotenzSchluessel: crypto.randomUUID(), begruendung: 'Rückgängig' },
-        }),
-      );
-      void invalidieren();
     },
   });
 

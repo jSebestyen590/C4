@@ -154,14 +154,3 @@
     animation: farbeStandB 600ms ease-out;
   }
 }
-
-/* Reserved slot for the „Rückgängig“ bar, so nothing jumps when it appears or fades. */
-.meldungsSlot {
-  height: 4.5rem;
-}
-
-.leisteInhalt {
-  height: 100%;
-  display: flex;
-  align-items: center;
-}

@@ -1,28 +1,12 @@
-import {
-  Button,
-  Group,
-  Modal,
-  Paper,
-  SimpleGrid,
-  Stack,
-  Text,
-  UnstyledButton,
-} from '@mantine/core';
+import { Button, Modal, SimpleGrid, Stack, Text, UnstyledButton } from '@mantine/core';
 import { useEffect, useRef, useState } from 'react';
 import { centAnzeigen, formelAusAuswahl } from '@c4/shared';
-import {
-  abstreichMeldung,
-  SeriellWarteschlange,
-  tasteGesperrt,
-  type Strich,
-} from './abstreichLogik';
+import { SeriellWarteschlange, tasteGesperrt } from './abstreichLogik';
 import klassen from './BetragTasten.module.css';
 import { vibrieren } from './haptik';
 import { KontingentKonflikt } from './kontingentDaten';
 import { fehlerText } from './warenApi';
 
-/** How long the „Rückgängig“ bar stays after the last booking. */
-const MELDUNG_MS = 5000;
 /** How long a button stays highlighted. */
 const LEUCHTEN_MS = 700;
 
@@ -44,44 +28,33 @@ export interface AbstreichFehler extends Effekt {
 export interface AbstreichenOptionen {
   /** Books one Strich; `schluessel` is a new idempotency key per tap. */
   buchen: (betragCent: number, formel: string, schluessel: string) => Promise<{ id: string }>;
-  /** Reverses a Strich (reason „Rückgängig“). */
-  stornieren: (id: string) => Promise<void>;
 }
 
 /**
  * State of „Abstreichen“: every tap is booked at once as its own entry, the taps run one after another
  * in a client queue (order and Rest check stay right on fast tapping). Gives the feedback (vibration,
- * green/red highlight keyed by `key`) and keeps the series for the „Rückgängig“ bar.
+ * green highlight keyed by `key`, error dialog).
  */
-export function useAbstreichen({ buchen, stornieren }: Readonly<AbstreichenOptionen>) {
+export function useAbstreichen({ buchen }: Readonly<AbstreichenOptionen>) {
   const [queue] = useState(() => new SeriellWarteschlange());
-  const [serie, setSerie] = useState<Strich[]>([]);
   const [erfolg, setErfolg] = useState<Effekt | null>(null);
   const [stand, setStand] = useState<Effekt | null>(null);
   const [restHinweis, setRestHinweis] = useState<number | undefined>(undefined);
   const [fehler, setFehler] = useState<AbstreichFehler | null>(null);
   const [offen, setOffen] = useState(0);
-  const [rueckgaengigLaeuft, setRueckgaengigLaeuft] = useState(false);
   const nr = useRef(0);
-  const meldungTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const leuchtTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const aktuell = useRef({ buchen, stornieren });
+  const aktuell = useRef({ buchen });
   useEffect(() => {
-    aktuell.current = { buchen, stornieren };
+    aktuell.current = { buchen };
   });
 
   useEffect(
     () => () => {
-      if (meldungTimer.current) clearTimeout(meldungTimer.current);
       if (leuchtTimer.current) clearTimeout(leuchtTimer.current);
     },
     [],
   );
-
-  const meldungStarten = () => {
-    if (meldungTimer.current) clearTimeout(meldungTimer.current);
-    meldungTimer.current = setTimeout(() => setSerie([]), MELDUNG_MS);
-  };
 
   const leuchten = (e: Effekt) => {
     setErfolg(e);
@@ -99,11 +72,9 @@ export function useAbstreichen({ buchen, stornieren }: Readonly<AbstreichenOptio
     const schluessel = crypto.randomUUID();
     return queue.einreihen(async () => {
       try {
-        const { id } = await aktuell.current.buchen(betragCent, formel, schluessel);
-        setSerie((s) => [...s, { id, betragCent }]);
+        await aktuell.current.buchen(betragCent, formel, schluessel);
         nr.current += 1;
         setStand({ key, nr: nr.current });
-        meldungStarten();
         return true;
       } catch (e) {
         nr.current += 1;
@@ -129,35 +100,8 @@ export function useAbstreichen({ buchen, stornieren }: Readonly<AbstreichenOptio
     });
   };
 
-  const rueckgaengig = async () => {
-    const letzter = serie.at(-1);
-    if (!letzter || rueckgaengigLaeuft) return;
-    if (meldungTimer.current) clearTimeout(meldungTimer.current);
-    setRueckgaengigLaeuft(true);
-    try {
-      await queue.einreihen(() => aktuell.current.stornieren(letzter.id));
-      setSerie((s) => s.filter((x) => x.id !== letzter.id));
-      vibrieren(40);
-    } catch (e) {
-      nr.current += 1;
-      setFehler((alt) => ({
-        key: 'rueckgaengig',
-        nr: nr.current,
-        was: 'Rückgängig',
-        text: fehlerText(e, 'Rückgängig hat nicht geklappt.'),
-        anzahl: (alt?.anzahl ?? 0) + 1,
-      }));
-      vibrieren([200, 80, 200, 80, 200]);
-    } finally {
-      setRueckgaengigLaeuft(false);
-      meldungStarten();
-    }
-  };
-
   return {
     tippen,
-    rueckgaengig,
-    serie,
     erfolg,
     /** Last successful booking (the Stand flashes only after the server confirmed). */
     stand,
@@ -167,7 +111,6 @@ export function useAbstreichen({ buchen, stornieren }: Readonly<AbstreichenOptio
     restHinweisSchliessen: () => setRestHinweis(undefined),
     /** Taps that are still on their way to the server. */
     offen,
-    rueckgaengigLaeuft,
     fehlerSchliessen: () => setFehler(null),
   };
 }
@@ -258,11 +201,9 @@ export function BetragTasten({
 }
 
 /**
- * Inline bar in a slot of fixed height (place it right below the buttons): „1,50 € abgestrichen“ with
- * „Rückgängig“; failures open one big dialog that stays until „OK“ (several failures in a row share it).
+ * Error dialog for failed bookings: stays until „OK“ (several failures in a row share it).
  */
 export function AbstreichMeldung({ abstreichen: a }: Readonly<{ abstreichen: Abstreichen }>) {
-  const hatSerie = a.serie.length > 0;
   return (
     <>
       <Modal
@@ -291,37 +232,6 @@ export function AbstreichMeldung({ abstreichen: a }: Readonly<{ abstreichen: Abs
           </Stack>
         )}
       </Modal>
-      <div className={klassen.meldungsSlot}>
-        {hatSerie && <RueckgaengigLeiste abstreichen={a} />}
-      </div>
     </>
-  );
-}
-
-function RueckgaengigLeiste({ abstreichen: a }: Readonly<{ abstreichen: Abstreichen }>) {
-  return (
-    <Paper
-      className={klassen.leisteInhalt}
-      withBorder
-      p="sm"
-      role="status"
-      aria-live="polite"
-      bg="var(--mantine-color-body)"
-    >
-      <Group justify="space-between" wrap="nowrap" align="center" gap="sm" w="100%">
-        <Text fw={600} c="green" lineClamp={2} style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
-          {abstreichMeldung(a.serie)}
-        </Text>
-        <Button
-          variant="default"
-          size="md"
-          style={{ flexShrink: 0 }}
-          onClick={() => void a.rueckgaengig()}
-          loading={a.rueckgaengigLaeuft}
-        >
-          Rückgängig
-        </Button>
-      </Group>
-    </Paper>
   );
 }

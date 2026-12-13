@@ -175,7 +175,14 @@ Branch: `claude/kontingente` (nicht der automatische Worktree-Name), PR gegen `m
 
 ## Stand der Umsetzung
 
-Stand 13.12.2026, Branch `claude/kontingente`, PR #150, auf dev deployt (nach Feedback-Runde 1).
+Stand 13.12.2026, Branch `claude/kontingente`, PR #150, auf dev deployt (nach Feedback-Runde 2).
+
+Feedback-Runde 2 (13.12.2026):
+
+- Rückgängig-Meldung unter den Tasten entfernt (verwirrend); Korrektur nur über Storno im ⋯-Menü des Verlaufs.
+  Aufleuchten, Vibration, Fehlerdialog und Rest-Hinweis bleiben.
+- Mitglieder auf den Kontingent-Seiten nicht mehr verlinkt (`StatusName` ohne `mitgliedLink`).
+- Rechentasten der freien Eingabe bleiben (native Handy-Tastaturen haben keine Rechenzeichen).
 
 Feedback-Runde 1 (13.12.2026):
 
@@ -205,7 +212,7 @@ Abweichungen vom Plan:
 - Route-Param des Events heißt `:id` (wie die Event-Detailroute), nicht `:eventId`.
 - Vibrations-Helfer heißt `haptik.ts` (`feedback` ist im Repo schon belegt).
 - Rechnungsentwurf-Endpunkt ohne Idempotenz-Schlüssel; doppelt → 409 mit `rechnungsentwurfId`, die Seite navigiert dorthin.
-- Rückgängig-Meldung ist eine eigene Inline-Meldung unter den Tasten, keine Mantine Notification.
+- Keine Rückgängig-Meldung nach dem Abstreichen (Runde 2 entfernt); Korrektur per Storno im Verlauf.
 - Nach „Rest ausgezahlt“ zeigt der Stand „Rest 0,00 €“ und „X € ausgezahlt“.
 
 Bekannte offene Punkte:
@@ -252,8 +259,8 @@ Vorbedingung: Event ohne Kontingent (z. B. „E2E Nachweis“), Betragsliste gep
 4. Klick Button „Weiter“
 5. Bestätigung „10,00 € bar in die Eventkasse erhalten?“ und „4 Beträge gewählt.“: Klick Button „Ja, erhalten“
 6. Erwartet: Weiterleitung auf Kontingent-Seite; Überschrift „E2E Gastgeberin“, „Vorauszahlung“, Rest „10,00 €“, „Eingezahlt 10,00 €“, „Abgestrichen 0,00 €“, Verlauf: „10,00 € Einzahlung“
-7. Klick 3× Taste „E2E Bier“. Erwartet: Rest „5,50 €“, Verlauf 3 Einträge „Abgestrichen · E2E Bier 1,50“, Meldung „3 × abgestrichen, 4,50 €“ direkt unter den Tasten mit Button „Rückgängig“ (verschwindet nach ~5 s); jede Taste leuchtet schon beim Tipp grün, vor der Antwort
-8. Klick Taste „E2E Bier“, sofort Klick Button „Rückgängig“. Erwartet: nur der letzte Eintrag storniert (Eintrag „Storno Abgestrichen“, Begründung „Rückgängig“), Rest „5,50 €“
+7. Klick 3× Taste „E2E Bier“. Erwartet: Rest „5,50 €“, Verlauf 3 Einträge „Abgestrichen · E2E Bier 1,50“, keine Meldung unter den Tasten; jede Taste leuchtet schon beim Tipp grün, vor der Antwort
+8. Klick Taste „E2E Bier“, dann im ⋯-Menü des neuesten Verlaufseintrags „Stornieren“ mit Begründung. Erwartet: nur dieser Eintrag storniert (Eintrag „Storno Abgestrichen“), Rest „5,50 €“
 9. Im Verlauf bei einem „Abgestrichen“-Eintrag Menü „Eintrag-Aktionen“ → „Stornieren“. Dialog „Eintrag stornieren“, Feld „Begründung“ = „Vertippt“ (vorbelegt) → Klick „Stornieren“. Erwartet: Eintrag durchgestrichen mit „STORNIERT“, Rest steigt um 1,50 €. Wiederholen bis Rest „7,00 €“
 10. Feld „z. B. 3 × 1,50“: „2“ tippen, Rechentaste „×“ (Feld bleibt fokussiert), „1,25“ tippen. Erwartet: Anzeige „= 2,50 €“. Klick Button „Abstreichen“. Erwartet: Rest „4,50 €“, Verlaufseintrag „2,50 € Abgestrichen“ mit Text „2×1,25“
 11. Klick Taste „E2E Wein“. Erwartet: Rest „1,00 €“; Tasten „E2E Bier“ und „E2E Wein“ deaktiviert, „E2E Wasser“ und „0,50 €“ aktiv
@@ -264,7 +271,7 @@ Vorbedingung: Event ohne Kontingent (z. B. „E2E Nachweis“), Betragsliste gep
 16. Menü „Abschluss-Aktionen“ → „Abschluss aufheben“. Dialog „Abschluss aufheben“ („Abschluss „Rest ausgezahlt“ über 6,00 € aufheben?“), Feld „Begründung“ = „Vertippt“ (vorbelegt) → Klick „Aufheben“. Erwartet: Kontingent wieder offen, Tasten „E2E Bier“, „E2E Wein“, „E2E Wasser“ aktiv, „Abschließen“ sichtbar
 17. Erneut „Abschließen“ → „Weiter“ → „Ja, zurückgegeben“ (Rest auszahlen)
 18. Link „Zurück zum Event“. Erwartet: Abschnitt „Kontingente“ enthält klickbare Karte „E2E Gastgeberin“, „Vorauszahlung“, Badge „REST AUSGEZAHLT“, „Rest 6,00 €“ und „Bar über die Kasse: +15,00 € / −6,00 €“; Klick auf die Karte öffnet die Kontingent-Seite
-    Erwartet (durchgehend): kein horizontaler Scroll bei 375 px, Tasten 64 px hoch, Buttons/Eingaben ≥ 42 px, Eingabeschrift 16 px, keine Konsolenfehler. Hinweis für die Spec: Die Beträge hängen von der Zahl der Storno-Schritte ab. Die Meldung „Rückgängig“ verschwindet nach ~5 s. Der Test sollte zügig klicken oder die Rest-Beträge nach jedem Schritt prüfen.
+    Erwartet (durchgehend): kein horizontaler Scroll bei 375 px, Tasten 64 px hoch, Buttons/Eingaben ≥ 42 px, Eingabeschrift 16 px, keine Konsolenfehler. Hinweis für die Spec: Die Beträge hängen von der Zahl der Storno-Schritte ab. Die Rest-Beträge nach jedem Schritt prüfen.
 
 ### Kontingent nachträglich, per Rechnung abschließen und Rechnungsentwurf anlegen
 
@@ -322,7 +329,7 @@ Vorbedingung: Kontingent "E2E Preis" (Vorauszahlung) mit Rest ≥ 3,00 € und T
 1. Klick Taste "E2E Bier Mitglied". Erwartet: Taste leuchtet sofort grün, danach Dialog "Nicht abgestrichen" mit "1,10 € (E2E Bier Mitglied 1,10)", Text "Das hat nicht geklappt. Bitte versuch es noch einmal.", Button "OK"; Rest unverändert; Dialog schließt nicht von selbst, nicht per Klick außerhalb, nicht per Escape.
 2. Klick "OK". Erwartet: Dialog geschlossen.
 3. Zwei Tasten kurz hintereinander tippen. Erwartet: ein Dialog "2 Buchungen fehlgeschlagen".
-4. `page.route` entfernen, Taste "E2E Bier Mitglied" tippen. Erwartet: Rest sinkt um 1,10 €, Meldung mit "Rückgängig" direkt unter den Tasten, Layout darunter springt nicht; Klick "Rückgängig" → Rest wieder wie vorher, Verlauf "Storno" mit "Begründung: Rückgängig".
+4. `page.route` entfernen, Taste "E2E Bier Mitglied" tippen. Erwartet: Rest sinkt um 1,10 €, keine Meldung unter den Tasten, Layout darunter springt nicht; Storno über das ⋯-Menü des Eintrags (mit Begründung) → Rest wieder wie vorher, Verlauf "Storno".
 
 ### Freie Eingabe mit Rechentasten
 
@@ -332,4 +339,4 @@ Vorbedingung: Rest ≥ 0,20 €
 1. Klick Feld "Freie Eingabe" (Platzhalter "z. B. 3 × 1,50"), tippe "2", Klick Button "×". Erwartet: Feld hat Fokus, Wert "2×", Cursor hinter "×".
 2. Tippe "1,25". Erwartet: "= 2,50 €"; Rechentasten und "Abstreichen" verschieben sich dabei nicht.
 3. Feld leeren, "21" tippen, Cursor vor die "1", Klick "×". Erwartet: Wert "2×1", Cursor hinter "×".
-4. Feld leeren, "2", "×", "0,1", Klick "Abstreichen". Erwartet: Verlauf "0,20 € Abgestrichen 2×0,1", Feld leer, Rückgängig-Meldung sichtbar, Rest um 0,20 € niedriger. Feld `inputMode=decimal`, 16 px Schrift; Rechentasten ≥ 42 px, kein horizontaler Scroll.
+4. Feld leeren, "2", "×", "0,1", Klick "Abstreichen". Erwartet: Verlauf "0,20 € Abgestrichen 2×0,1", Feld leer, Rest um 0,20 € niedriger. Feld `inputMode=decimal`, 16 px Schrift; Rechentasten ≥ 42 px, kein horizontaler Scroll.
