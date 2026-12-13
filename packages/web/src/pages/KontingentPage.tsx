@@ -24,6 +24,7 @@ import {
   type KontingentAbschlussArt,
   type KontingentAbschlussDto,
   type KontingentDetailDto,
+  type KontingentTasteDto,
   type KontingentEintragDto,
 } from '@c4/shared';
 import { AktionsMenue } from '../AktionsMenue';
@@ -35,6 +36,7 @@ import {
   standKlasse,
   useAbstreichen,
 } from '../BetragTasten';
+import { BetragAuswahl } from '../BetragAuswahl';
 import { BetragFeld } from '../BetragFeld';
 import { BuchInhaber } from '../buchDaten';
 import { schluesselFuer } from '../buchungFormular';
@@ -71,6 +73,61 @@ function Fehlerbox({ fehler, standard }: Readonly<{ fehler: unknown; standard: s
 }
 
 /** Modal: add an Einzahlung (Aufstocken) with the cash confirmation. */
+/** Modal: choose the Kontingent's amount buttons from the Finanzen list. */
+function BetraegeAnpassenModal({
+  k,
+  onClose,
+}: Readonly<{ k: KontingentDetailDto; onClose: () => void }>) {
+  const api = useApi();
+  const invalidieren = useKontingentInvalidieren();
+  const handy = useMediaQuery('(max-width: 48em)');
+  const { can } = useAuth();
+  const pool = useKontingentBetraege();
+  const [tasten, setTasten] = useState<KontingentTasteDto[]>(k.tasten);
+
+  const speichern = useMutation({
+    meta: { eigeneFehlermeldung: true },
+    mutationFn: async () =>
+      kontingentJson<{ ok: boolean }>(
+        await api.kontingente[':id'].tasten.$put({ param: { id: k.id }, json: { tasten } }),
+      ),
+    onSuccess: async () => {
+      await invalidieren();
+      onClose();
+    },
+  });
+
+  return (
+    <Modal
+      opened
+      onClose={speichern.isPending ? () => undefined : onClose}
+      title="Beträge anpassen"
+      fullScreen={handy}
+    >
+      <Stack>
+        <BetragAuswahl
+          pool={pool.data ?? []}
+          laedt={pool.isLoading}
+          value={tasten}
+          onChange={setTasten}
+          kannVerwalten={can('finanzen:verwalten')}
+        />
+        {speichern.isError && (
+          <Fehlerbox fehler={speichern.error} standard="Das Speichern ist fehlgeschlagen." />
+        )}
+        <Group grow preventGrowOverflow={false}>
+          <Button variant="default" size="md" disabled={speichern.isPending} onClick={onClose}>
+            Abbrechen
+          </Button>
+          <Button size="md" loading={speichern.isPending} onClick={() => speichern.mutate()}>
+            Speichern
+          </Button>
+        </Group>
+      </Stack>
+    </Modal>
+  );
+}
+
 function AufstockenModal({
   k,
   onClose,
@@ -542,7 +599,6 @@ function VerlaufKarte({
 function KontingentInhalt({ k }: Readonly<{ k: KontingentDetailDto }>) {
   const api = useApi();
   const invalidieren = useKontingentInvalidieren();
-  const betraege = useKontingentBetraege();
   const vor = k.art === 'vorauszahlung';
   const abschluss = k.stand.abschluss;
   const rest = k.stand.restCent;
@@ -550,6 +606,8 @@ function KontingentInhalt({ k }: Readonly<{ k: KontingentDetailDto }>) {
   const { can } = useAuth();
   const entwurfId = k.abschluesse.find((a) => a.rechnungsentwurfId !== null)?.rechnungsentwurfId;
   const [aufstocken, setAufstocken] = useState(false);
+  const [anpassen, setAnpassen] = useState(false);
+  const kannAnpassen = !abschluss && can('kasse:zaehlen');
   const [abschliessen, setAbschliessen] = useState(false);
   const [storno, setStorno] = useState<StornoZiel | null>(null);
   const [gesperrtHinweis, setGesperrtHinweis] = useState(false);
@@ -698,16 +756,28 @@ function KontingentInhalt({ k }: Readonly<{ k: KontingentDetailDto }>) {
               Die Vorauszahlung ist aufgebraucht. Stocke auf, sonst zahlen die Gäste selbst.
             </Alert>
           )}
-          {betraege.isLoading ? (
-            <Loader size="sm" />
+          {k.tasten.length === 0 ? (
+            <Text size="sm" c="dimmed">
+              Keine Beträge gewählt, gib den Betrag frei ein
+              {kannAnpassen ? ' oder passe die Beträge an' : ''}.
+            </Text>
           ) : (
             <BetragTasten
-              betraege={betraege.data ?? []}
+              betraege={k.tasten.map((t) => ({
+                ...t,
+                id: `${t.bezeichnung ?? ''}|${t.betragCent}`,
+              }))}
               restCent={limit}
               abstreichen={abstreichen}
               onGesperrt={() => setGesperrtHinweis(true)}
             />
           )}
+          {kannAnpassen && (
+            <Button size="md" variant="default" onClick={() => setAnpassen(true)}>
+              Beträge anpassen
+            </Button>
+          )}
+          <AbstreichMeldung abstreichen={abstreichen} />
           {hinweisRest !== undefined && vor && rest > 0 && (
             <Alert
               color="yellow"
@@ -790,12 +860,10 @@ function KontingentInhalt({ k }: Readonly<{ k: KontingentDetailDto }>) {
         ))}
       </Stack>
 
-      <AbstreichMeldung abstreichen={abstreichen} />
+      {anpassen && <BetraegeAnpassenModal k={k} onClose={() => setAnpassen(false)} />}
       {aufstocken && <AufstockenModal k={k} onClose={() => setAufstocken(false)} />}
       {abschliessen && <AbschlussModal k={k} onClose={() => setAbschliessen(false)} />}
       {storno && <StornoModal ziel={storno} onClose={() => setStorno(null)} />}
-      {/* Room for the fixed „Rückgängig“ bar. */}
-      <div className={klassen.platzhalter} aria-hidden />
     </>
   );
 }

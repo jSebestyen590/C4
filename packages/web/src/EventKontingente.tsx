@@ -15,7 +15,15 @@ import { useMediaQuery } from '@mantine/hooks';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { centAnzeigen, type EventDto, type KontingentArt, type KontingentDto } from '@c4/shared';
+import {
+  centAnzeigen,
+  type EventDto,
+  type KontingentArt,
+  type KontingentDto,
+  type KontingentTasteDto,
+} from '@c4/shared';
+import { useAuth } from './auth';
+import { BetragAuswahl } from './BetragAuswahl';
 import { useApi } from './api';
 import { BetragFeld } from './BetragFeld';
 import { BuchInhaber } from './buchDaten';
@@ -27,6 +35,7 @@ import {
   kontingentKeys,
   kontingentPfad,
   kontingentStandAnzeige,
+  useKontingentBetraege,
   useKontingente,
 } from './kontingentDaten';
 import { KlickKarte } from './KartenOderTabelle';
@@ -60,6 +69,9 @@ function KontingentAnlegenModal({
   const navigate = useNavigate();
   const handy = useMediaQuery('(max-width: 48em)');
   const mitglieder = useMitgliederListe();
+  const betraege = useKontingentBetraege();
+  const { can } = useAuth();
+  const [tasten, setTasten] = useState<KontingentTasteDto[]>([]);
   const [art, setArt] = useState<KontingentArt>('vorauszahlung');
   const [empfaenger, setEmpfaenger] = useState<'mitglied' | 'extern'>('mitglied');
   const [sub, setSub] = useState<string | null>(null);
@@ -91,6 +103,7 @@ function KontingentAnlegenModal({
         ...(empfaenger === 'mitglied' ? { mitgliedSub: sub } : { externName: externName.trim() }),
         ...(notiz.trim() ? { notiz: notiz.trim() } : {}),
         ...(art === 'vorauszahlung' ? { einzahlungCent: einzahlung ?? 0 } : {}),
+        tasten,
       });
       schluessel.current = schluesselFuer(schluessel.current, JSON.stringify(body('')), () =>
         crypto.randomUUID(),
@@ -120,6 +133,11 @@ function KontingentAnlegenModal({
           ) : (
             <Text>Kontingent „Nachträglich“ für {name} anlegen?</Text>
           )}
+          <Text size="sm">
+            {tasten.length === 0
+              ? 'Keine Beträge gewählt.'
+              : `${tasten.length} ${tasten.length === 1 ? 'Betrag' : 'Beträge'} gewählt.`}
+          </Text>
           <Text size="sm" c="dimmed">
             {art === 'vorauszahlung'
               ? 'Das Geld gehört in die Kasse des Events und erscheint in der Kassenabrechnung als Einnahme.'
@@ -211,6 +229,22 @@ function KontingentAnlegenModal({
               onChange={(e) => setNotiz(e.currentTarget.value)}
               maxLength={200}
             />
+            <Stack gap="xs">
+              <Text size="sm" fw={500}>
+                Beträge (optional)
+              </Text>
+              <Text size="xs" c="dimmed">
+                Wähle die Preise, die zu diesem Kontingent passen. Sie erscheinen als Tasten zum
+                Abstreichen.
+              </Text>
+              <BetragAuswahl
+                pool={betraege.data ?? []}
+                laedt={betraege.isLoading}
+                value={tasten}
+                onChange={setTasten}
+                kannVerwalten={can('finanzen:verwalten')}
+              />
+            </Stack>
             <Group grow preventGrowOverflow={false}>
               <Button variant="default" size="md" onClick={onClose}>
                 Abbrechen

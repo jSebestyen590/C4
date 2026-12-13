@@ -11,6 +11,7 @@ import {
   kontingentEingabeSchema,
   kontingentEintragEingabeSchema,
   kontingentStornoSchema,
+  kontingentTastenBodySchema,
   rechnungEntwurfDatenSchema,
   steuersaetzeAm,
   STEUERSATZ_ZEITRAEUME_SEED,
@@ -112,6 +113,7 @@ export const kontingenteRoutes = (ctx: RoutenKontext) => {
         .reverse()
         .map((a) => abschlussDto(a, k.abschluesse, k.entwuerfe, mitglied)),
       event: eventDto(k.event),
+      tasten: k.tasten.map((t) => ({ bezeichnung: t.bezeichnung, betragCent: t.betragCent })),
     };
   };
 
@@ -218,6 +220,20 @@ export const kontingenteRoutes = (ctx: RoutenKontext) => {
               ),
             ),
           ),
+      )
+      .put(
+        '/kontingente/:id/tasten',
+        auth,
+        kasseZaehlen,
+        zValidator('json', kontingentTastenBodySchema),
+        (c) =>
+          mitFehlern(c, async () => {
+            gefunden(
+              await deps.kontingente.tastenErsetzen(c.req.param('id'), c.req.valid('json').tasten),
+              'Kontingent nicht gefunden',
+            );
+            return c.json({ ok: true });
+          }),
       )
       .post(
         '/kontingente/:id/abschluss',

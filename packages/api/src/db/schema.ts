@@ -1506,6 +1506,18 @@ export const kontingentBetraege = pgTable('kontingent_betraege', {
 });
 export type KontingentBetragRow = typeof kontingentBetraege.$inferSelect;
 
+/** Amount buttons chosen for one Kontingent: a copy of the preset list at that time (UI configuration, replaced as a whole). */
+export const kontingentTasten = pgTable('kontingent_tasten', {
+  id: text('id').primaryKey(),
+  kontingentId: text('kontingent_id')
+    .notNull()
+    .references(() => kontingente.id),
+  bezeichnung: text('bezeichnung'),
+  betragCent: bigint('betrag_cent', { mode: 'number' }).notNull(),
+  position: integer('position').notNull(),
+});
+export type KontingentTasteRow = typeof kontingentTasten.$inferSelect;
+
 /** Drinks quota of one event for one recipient (insert-only). Exactly one of `mitgliedSub`/`externName` is set. */
 export const kontingente = pgTable('kontingente', {
   id: text('id').primaryKey(),

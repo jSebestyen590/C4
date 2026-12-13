@@ -395,6 +395,53 @@ describe('kontingente', () => {
     expect((await t.abschliessen(id, 'rest_ausgezahlt', 400)).status).toBe(201);
   });
 
+  it('stores the chosen amount buttons and only accepts values from the list', async () => {
+    const t = await setup();
+    const pool = [
+      { bezeichnung: 'Bier Mitglied', betragCent: 110 },
+      { bezeichnung: 'Bier extern', betragCent: 150 },
+      { bezeichnung: null, betragCent: 300 },
+    ];
+    await t.anfrage('admin-token', 'PUT', '/kontingent-betraege', { betraege: pool });
+    type Detail = { tasten: { bezeichnung: string | null; betragCent: number }[] };
+    // Not in the list: 400.
+    expect((await t.anlegen({ tasten: [{ bezeichnung: 'Bier', betragCent: 150 }] })).status).toBe(
+      400,
+    );
+    expect(
+      (await t.anlegen({ tasten: [pool[0], { bezeichnung: 'Bier Mitglied', betragCent: 110 }] }))
+        .status,
+    ).toBe(400);
+    const id = await t.kontingent({ tasten: [pool[1], pool[0]] });
+    expect((await t.lesen<Detail>('member-token', `/kontingente/${id}`)).tasten).toEqual([
+      pool[1],
+      pool[0],
+    ]);
+    const put = (tasten: unknown, token = 'member-token') =>
+      t.anfrage(token, 'PUT', `/kontingente/${id}/tasten`, { tasten });
+    expect((await put([pool[2], pool[0]])).status).toBe(200);
+    expect((await t.lesen<Detail>('member-token', `/kontingente/${id}`)).tasten).toEqual([
+      pool[2],
+      pool[0],
+    ]);
+    // The pool changes: a stale button may be kept or removed, but not newly chosen.
+    await t.anfrage('admin-token', 'PUT', '/kontingent-betraege', { betraege: [pool[1]] });
+    expect((await put([pool[2], pool[1]])).status).toBe(200);
+    expect((await put([pool[0]])).status).toBe(400);
+    expect((await put([pool[1]])).status).toBe(200);
+    expect((await put([])).status).toBe(200);
+    expect((await t.lesen<Detail>('member-token', `/kontingente/${id}`)).tasten).toEqual([]);
+    expect(
+      (await t.anfrage('member-token', 'PUT', '/kontingente/nix/tasten', { tasten: [] })).status,
+    ).toBe(404);
+    expect((await t.app.request(`/api/kontingente/${id}/tasten`, { method: 'PUT' })).status).toBe(
+      401,
+    );
+    // Closed: 409.
+    expect((await t.abschliessen(id, 'rest_ausgezahlt', 20000)).status).toBe(201);
+    expect((await put([pool[1]])).status).toBe(409);
+  });
+
   it('manages the list of preset amounts', async () => {
     const t = await setup();
     expect(await t.lesen<unknown[]>('member-token', '/kontingent-betraege')).toEqual([]);

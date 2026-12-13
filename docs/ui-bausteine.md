@@ -71,8 +71,13 @@ Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und 
   `vibrieren(muster)`, abgesichert, iOS ohne), grünes Aufleuchten sofort beim Tipp (optimistisch, ohne Drück-Animation; `leuchtKlasse(a, key)`, `standKlasse(a)` erst nach
   Bestätigung; bei `prefers-reduced-motion` nur Farbwechsel), bei Fehler ein großer Dialog „Nicht abgestrichen“ (bleibt bis OK,
   mehrere Fehler teilen sich einen Dialog). `<BetragTasten betraege restCent abstreichen onGesperrt>`
-  graut Tasten über dem Rest aus; `<AbstreichMeldung>` ist die feste Leiste „1,50 € abgestrichen“ / „3 × abgestrichen, 4,50 €“
-  mit „Rückgängig“ (~5 s). Genutzt auf der Kontingent-Seite (`pages/KontingentPage.tsx`).
+  graut Tasten über dem Rest aus; `<AbstreichMeldung>` ist die Leiste „1,50 € abgestrichen“ / „3 × abgestrichen, 4,50 €“
+  mit „Rückgängig“ (~5 s). Sie steht **inline** direkt unter den Tasten in einem Slot fester Höhe (nicht `fixed`, sonst
+  verdeckt sie beim Scrollen Menüs wie „⋯“; fester Slot, damit nichts springt). Genutzt auf der Kontingent-Seite (`pages/KontingentPage.tsx`).
+- `BetragAuswahl` (`BetragAuswahl.tsx`): antippbare Checkbox-Zeilen (`Checkbox.Card`, ganze Zeile, ≥ 42 px, Bezeichnung links, Betrag
+  rechts, tabular-nums) zur Auswahl aus einer Betragsliste. `<BetragAuswahl pool value onChange kannVerwalten laedt>`;
+  Reihenfolge = Pool, Werte, die nicht mehr im Pool stehen, mit „nicht mehr in den Vorgaben“ (nur abwählbar); leerer Pool: Hinweis
+  mit Link zur Pflege. Genutzt beim Anlegen und „Beträge anpassen“ eines Kontingents.
 - `StueckelungFeld` (`StueckelungFeld.tsx`): Bargeld-Stückelung.
 
 ## Datum und Zeit

@@ -258,8 +258,8 @@ export function BetragTasten({
 }
 
 /**
- * Fixed bar above the safe area: „1,50 € abgestrichen“ with „Rückgängig“; failures open one big dialog
- * that stays until „OK“ (several failures in a row share it).
+ * Inline bar in a slot of fixed height (place it right below the buttons): „1,50 € abgestrichen“ with
+ * „Rückgängig“; failures open one big dialog that stays until „OK“ (several failures in a row share it).
  */
 export function AbstreichMeldung({ abstreichen: a }: Readonly<{ abstreichen: Abstreichen }>) {
   const hatSerie = a.serie.length > 0;
@@ -291,38 +291,37 @@ export function AbstreichMeldung({ abstreichen: a }: Readonly<{ abstreichen: Abs
           </Stack>
         )}
       </Modal>
-      {hatSerie && <RueckgaengigLeiste abstreichen={a} />}
+      <div className={klassen.meldungsSlot}>
+        {hatSerie && <RueckgaengigLeiste abstreichen={a} />}
+      </div>
     </>
   );
 }
 
 function RueckgaengigLeiste({ abstreichen: a }: Readonly<{ abstreichen: Abstreichen }>) {
   return (
-    <div className={klassen.leiste}>
-      <Paper
-        className={klassen.leisteInhalt}
-        withBorder
-        shadow="md"
-        p="sm"
-        role="status"
-        aria-live="polite"
-        bg="var(--mantine-color-body)"
-      >
-        <Group justify="space-between" wrap="nowrap" align="center" gap="sm">
-          <Text fw={600} c="green" style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
-            {abstreichMeldung(a.serie)}
-          </Text>
-          <Button
-            variant="default"
-            size="md"
-            style={{ flexShrink: 0 }}
-            onClick={() => void a.rueckgaengig()}
-            loading={a.rueckgaengigLaeuft}
-          >
-            Rückgängig
-          </Button>
-        </Group>
-      </Paper>
-    </div>
+    <Paper
+      className={klassen.leisteInhalt}
+      withBorder
+      p="sm"
+      role="status"
+      aria-live="polite"
+      bg="var(--mantine-color-body)"
+    >
+      <Group justify="space-between" wrap="nowrap" align="center" gap="sm" w="100%">
+        <Text fw={600} c="green" lineClamp={2} style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+          {abstreichMeldung(a.serie)}
+        </Text>
+        <Button
+          variant="default"
+          size="md"
+          style={{ flexShrink: 0 }}
+          onClick={() => void a.rueckgaengig()}
+          loading={a.rueckgaengigLaeuft}
+        >
+          Rückgängig
+        </Button>
+      </Group>
+    </Paper>
   );
 }

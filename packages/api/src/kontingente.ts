@@ -21,12 +21,14 @@ import {
   kontingentBetraege,
   kontingentEintraege,
   kontingentRechnungsentwuerfe,
+  kontingentTasten,
   kontingente,
   type KontingentAbschlussRow,
   type KontingentBetragRow,
   type KontingentEintragRow,
   type KontingentRechnungsentwurfRow,
   type KontingentRow,
+  type KontingentTasteRow,
 } from './db/schema';
 import { mitWiederholung } from './db/wiederholung';
 
@@ -70,6 +72,8 @@ export interface KontingentDetail extends KontingentMitStand {
   /** Rechnungsentwurf per Abschluss id. */
   entwuerfe: Map<string, string>;
   event: KontingentEventInfo;
+  /** The chosen amount buttons in display order. */
+  tasten: KontingentTasteRow[];
 }
 
 export interface KontingentUebersichtZeile extends KontingentMitStand {
@@ -90,6 +94,14 @@ export interface KontingentStore {
   betraege(): Promise<KontingentBetragRow[]>;
   /** Replaces the whole list in one transaction; the order of `liste` is the position. */
   betraegeErsetzen(liste: readonly KontingentStoreBetrag[]): Promise<void>;
+  /**
+   * Replaces the amount buttons of an open Kontingent. Every button must be in the current list or already
+   * in the Kontingent. Undefined for an unknown Kontingent; throws KontingentKonflikt (closed) / KontingentUngueltig.
+   */
+  tastenErsetzen(
+    kontingentId: string,
+    tasten: readonly KontingentStoreBetrag[],
+  ): Promise<{ id: string } | undefined>;
   /** The Kontingente of an event, oldest first. */
   fuerEvent(eventId: string): Promise<KontingentMitStand[]>;
   /** Whether the event has any Kontingent (blocks deleting the event). */
@@ -139,6 +151,8 @@ export const KONTINGENT_ABGESCHLOSSEN =
   'Das Kontingent ist abgeschlossen. Hebe den Abschluss zuerst auf.';
 export const KONTINGENT_EVENT_ABGESAGT =
   'Das Event ist abgesagt. Es lässt sich kein Kontingent mehr anlegen.';
+export const KONTINGENT_TASTE_FEHLT =
+  'Mindestens ein Betrag steht nicht mehr in den Vorgaben der Finanzen. Bitte lade die Seite neu.';
 export const KONTINGENT_EVENT_FEHLT = 'Das Event gibt es nicht.';
 export const KONTINGENT_STAND_GEAENDERT =
   'Der Stand hat sich geändert. Bitte prüfe den Betrag und versuche es noch einmal.';
@@ -255,6 +269,18 @@ export const kontingentZeile = (
   erstelltAm: jetzt,
 });
 
+export const tastenZeilen = (
+  kontingentId: string,
+  tasten: readonly KontingentStoreBetrag[],
+): KontingentTasteRow[] =>
+  tasten.map((t, position) => ({
+    id: randomUUID(),
+    kontingentId,
+    bezeichnung: t.bezeichnung,
+    betragCent: t.betragCent,
+    position,
+  }));
+
 export const eintragZeile = (
   kontingentId: string,
   eingabe: KontingentEintragEingabe,
@@ -355,6 +381,20 @@ export const nachEventDatum = (
   b.event.beginn.getTime() - a.event.beginn.getTime() ||
   a.row.erstelltAm.getTime() - b.row.erstelltAm.getTime();
 
+const tasteKey = (t: KontingentStoreBetrag): string => `${t.bezeichnung ?? ''}|${t.betragCent}`;
+
+/** Throws KontingentUngueltig unless every button is in the pool or already in the Kontingent (shared with the fake). */
+export function tastenPruefen(
+  pool: readonly KontingentStoreBetrag[],
+  vorhanden: readonly KontingentStoreBetrag[],
+  gewaehlt: readonly KontingentStoreBetrag[],
+): void {
+  const erlaubt = new Set([...pool, ...vorhanden].map(tasteKey));
+  if (gewaehlt.some((t) => !erlaubt.has(tasteKey(t)))) {
+    throw new KontingentUngueltig(KONTINGENT_TASTE_FEHLT);
+  }
+}
+
 const VERSUCHE = 8;
 const WARTEN_MS = 50;
 
@@ -454,6 +494,35 @@ export function createKontingentStore(db: Db): KontingentStore {
         WARTEN_MS,
       ),
 
+    tastenErsetzen: (kontingentId, tasten) =>
+      mitWiederholung(
+        () =>
+          db.transaction(async (tx) => {
+            await sperreBeruehren(tx, `kontingent:${kontingentId}`);
+            const k = await laden(tx, kontingentId);
+            if (!k) return undefined;
+            if (k.stand.abschluss) throw new KontingentKonflikt(KONTINGENT_ABGESCHLOSSEN);
+            const [pool, vorhanden] = await Promise.all([
+              tx.select().from(kontingentBetraege),
+              tx
+                .select()
+                .from(kontingentTasten)
+                .where(eq(kontingentTasten.kontingentId, kontingentId)),
+            ]);
+            tastenPruefen(pool, vorhanden, tasten);
+            await tx
+              .delete(kontingentTasten)
+              .where(eq(kontingentTasten.kontingentId, kontingentId));
+            if (tasten.length > 0) {
+              await tx.insert(kontingentTasten).values(tastenZeilen(kontingentId, tasten));
+            }
+            return { id: kontingentId };
+          }),
+        VERSUCHE,
+        undefined,
+        WARTEN_MS,
+      ),
+
     async fuerEvent(eventId) {
       const rows = await db
         .select()
@@ -478,8 +547,14 @@ export function createKontingentStore(db: Db): KontingentStore {
       const event = (await eventInfo(db, [geladen.row.eventId])).get(geladen.row.eventId);
       if (!event) return undefined;
       const entwuerfe = new Map(geladen.entwuerfe.map((e) => [e.abschlussId, e.entwurfId]));
+      const tasten = await db
+        .select()
+        .from(kontingentTasten)
+        .where(eq(kontingentTasten.kontingentId, id))
+        .orderBy(asc(kontingentTasten.position));
       return {
         ...mitStand(geladen.row, geladen.eintraege, geladen.abschluesse, entwuerfe),
+        tasten,
         eintraege: geladen.eintraege,
         abschluesse: geladen.abschluesse,
         entwuerfe,
@@ -500,9 +575,14 @@ export function createKontingentStore(db: Db): KontingentStore {
             const event = (await eventInfo(tx, [eingabe.eventId])).get(eingabe.eventId);
             if (!event) throw new KontingentUngueltig(KONTINGENT_EVENT_FEHLT);
             if (event.abgesagt) throw new KontingentKonflikt(KONTINGENT_EVENT_ABGESAGT);
+            const pool = await tx.select().from(kontingentBetraege);
+            tastenPruefen(pool, [], eingabe.tasten);
             const jetzt = new Date();
             const row = kontingentZeile(eingabe, sub, jetzt);
             await tx.insert(kontingente).values(row);
+            if (eingabe.tasten.length > 0) {
+              await tx.insert(kontingentTasten).values(tastenZeilen(row.id, eingabe.tasten));
+            }
             if (eingabe.einzahlungCent !== null) {
               await tx.insert(kontingentEintraege).values(
                 eintragZeile(

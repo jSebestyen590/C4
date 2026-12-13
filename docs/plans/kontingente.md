@@ -171,7 +171,9 @@ Branch: `claude/kontingente` (nicht der automatische Worktree-Name), PR gegen `m
 - `tester`: Unit/API-Tests, Typecheck, Lint, Build; `pnpm e2e` lokal (Layout-Smoke inkl. neuer Routen, 375 px).
 - `browser-check` nacheinander: (a) Kontingent Vorauszahlung anlegen, abstreichen mit Tasten + Formel, Überzug-Sperre,
   Aufstocken, Rest auszahlen, am Handy; (b) Nachträglich, per Rechnung, Finanzen-Übersicht, Rechnungsentwurf öffnet
-  vorbefüllt; (c) Betragsliste pflegen. Prüfabläufe nach `## Stand der Umsetzung
+  vorbefüllt; (c) Betragsliste pflegen. Prüfabläufe nach `## Prüfabläufe` unten (datenändernd → `Spec: ja`).
+
+## Stand der Umsetzung
 
 Stand 13.12.2026, Branch `claude/kontingente`, PR #150, auf dev deployt.
 
@@ -204,8 +206,6 @@ Getestet: Unit/API/Web-Tests, Typecheck, Lint, Build grün; `pnpm e2e` lokal gr�
 `/belege` Phone scheitert an verschachteltem `<p>` aus `main`, nicht Teil dieses Features); Browser-Checks (a)–(c) lokal
 gegen dev, Befunde behoben und nachgeprüft. Testdaten auf dev: Event „E2E Nachweis“ mit drei E2E-Kontingenten, ein
 Rechnungsentwurf, Betragsliste mit „E2E“-Beträgen.
-
-## Prüfabläufe`unten (datenändernd →`Spec: ja`).
 
 ## Prüfabläufe
 

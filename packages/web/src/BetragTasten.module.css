@@ -155,25 +155,13 @@
   }
 }
 
-.leiste {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 300;
-  display: flex;
-  justify-content: center;
-  padding: 0 var(--mantine-spacing-sm) calc(var(--mantine-spacing-sm) + env(safe-area-inset-bottom));
-  pointer-events: none;
+/* Reserved slot for the „Rückgängig“ bar, so nothing jumps when it appears or fades. */
+.meldungsSlot {
+  height: 4.5rem;
 }
 
 .leisteInhalt {
-  pointer-events: auto;
-  width: 100%;
-  max-width: 32rem;
-}
-
-/* Keeps the end of the page above the fixed „Rückgängig“ bar. */
-.platzhalter {
-  height: 5rem;
+  height: 100%;
+  display: flex;
+  align-items: center;
 }

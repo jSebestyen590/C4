@@ -108,6 +108,11 @@ function BetraegeFormular({ start }: Readonly<{ start: Zeile[] }>) {
 
   return (
     <Stack>
+      <Text size="sm" c="dimmed">
+        Hier stehen alle möglichen Preise, z. B. „Bier Mitglied“ 1,10 € und „Bier extern“ 1,50 €.
+        Beim Anlegen eines Kontingents werden die passenden gewählt. Änderungen wirken nur auf neue
+        Auswahlen, nicht auf bestehende Kontingente.
+      </Text>
       {liste.length === 0 && (
         <Text c="dimmed">
           Noch keine Beträge hinterlegt. Beim Abstreichen wird frei eingegeben.

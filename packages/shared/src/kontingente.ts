@@ -147,6 +147,31 @@ const begruendung = z
   .min(1, 'Bitte gib eine Begründung an.')
   .max(500, 'Höchstens 500 Zeichen erlaubt.');
 
+/** Selected preset amounts of one Kontingent (order = display order, no duplicates). */
+export const kontingentTastenSchema = z
+  .array(
+    z.object({
+      bezeichnung: optText(40),
+      betragCent: betragFeld,
+    }),
+  )
+  .max(KONTINGENT_BETRAEGE_MAX, `Höchstens ${KONTINGENT_BETRAEGE_MAX} Beträge erlaubt.`)
+  .superRefine((liste, ctx) => {
+    const gesehen = new Set<string>();
+    for (const t of liste) {
+      const key = `${t.bezeichnung ?? ''}|${t.betragCent}`;
+      if (gesehen.has(key)) {
+        ctx.addIssue({ code: 'custom', message: 'Ein Betrag ist doppelt gewählt.' });
+        return;
+      }
+      gesehen.add(key);
+    }
+  });
+export type KontingentTastenEingabe = z.output<typeof kontingentTastenSchema>;
+
+/** Body of `PUT /api/kontingente/:id/tasten`. */
+export const kontingentTastenBodySchema = z.object({ tasten: kontingentTastenSchema });
+
 /** Body of `POST /api/kontingente`. `einzahlungCent` is required for a Vorauszahlung and forbidden otherwise. */
 export const kontingentEingabeSchema = z
   .object({
@@ -161,6 +186,8 @@ export const kontingentEingabeSchema = z
     externName: optText(100),
     notiz: optText(500),
     einzahlungCent: betragFeld.nullish().transform((v) => v ?? null),
+    /** Chosen preset amounts (must come from the current list). */
+    tasten: kontingentTastenSchema.default([]),
   })
   .superRefine((v, ctx) => {
     if ((v.mitgliedSub === null) === (v.externName === null)) {
@@ -287,6 +314,13 @@ export interface KontingentDetailDto extends KontingentDto {
   /** Newest first, Storno rows included. */
   abschluesse: KontingentAbschlussDto[];
   event: KontingentEventDto;
+  /** The Kontingent's own amount buttons in display order. */
+  tasten: KontingentTasteDto[];
+}
+
+export interface KontingentTasteDto {
+  bezeichnung: string | null;
+  betragCent: number;
 }
 
 export interface KontingentEventDto {

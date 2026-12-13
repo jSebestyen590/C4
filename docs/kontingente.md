@@ -4,7 +4,7 @@
 
 Für manche Events vereinbart eine Gastgeberin vorab ein **Kontingent**: Sie zahlt die Getränke ihrer Gäste bis zu einer Summe. Die App ersetzt die Papierliste: Kontingent am Event anlegen, am Handy per Tipp abstreichen, abschließen. Es ist ein Nebenbuch wie das Buch ([buch.md](./buch.md)): keine Journalbuchungen, keine Konten. Alles Geld läuft bar über die Eventkasse. Plan: [plans/kontingente.md](./plans/kontingente.md).
 
-Abschnitte: Arten und Ablauf, Bargeld, Rechte, Abstreichen, Storno und Abschluss, Rechnungsentwurf, Betragsliste, Event löschen, Datenmodell, API, Seiten, Wichtige Dateien, Bekannte Grenze
+Abschnitte: Arten und Ablauf, Bargeld, Rechte, Abstreichen, Storno und Abschluss, Rechnungsentwurf, Betragsliste und Tasten, Event löschen, Datenmodell, API, Seiten, Wichtige Dateien, Bekannte Grenze
 
 ## Arten und Ablauf
 
@@ -19,12 +19,12 @@ Es gibt **keine Journalbuchungen**. Einzahlungen, Aufstocken, Rest-Auszahlung un
 
 ## Rechte
 
-Alles am Event (anlegen, aufstocken, abstreichen, stornieren, abschließen, Betragsliste lesen): `kasse:zaehlen`. Übersicht unter Finanzen: `finanzen:lesen`. Betragsliste pflegen: `finanzen:verwalten`. Rechnungsentwurf anlegen: `finanzen:buchen`.
+Alles am Event (anlegen, aufstocken, abstreichen, stornieren, abschließen, Beträge anpassen, Betragsliste lesen): `kasse:zaehlen`. Übersicht unter Finanzen: `finanzen:lesen`. Betragsliste pflegen: `finanzen:verwalten`. Rechnungsentwurf anlegen: `finanzen:buchen`.
 
 ## Abstreichen
 
-- Auf der Kontingent-Seite sind die Beträge der Betragsliste große Tasten (`BetragTasten`, siehe [ui-bausteine.md](./ui-bausteine.md)). **Jeder Tipp bucht sofort** einen eigenen Verbrauchs-Eintrag wie ein Strich auf Papier (`formel` = Bezeichnung und Betrag, z. B. „Bier 1,50“). Die Tipps werden im Client nacheinander gesendet (Warteschlange, `abstreichLogik.ts`), jeder mit eigenem Idempotenz-Schlüssel.
-- Feedback: Taste leuchtet sofort beim Tipp grün auf (optimistisch, keine Drück-Animation) mit kurzer Vibration (`haptik.ts`, nur wo `navigator.vibrate` existiert, nicht iOS Safari); der Stand leuchtet erst nach der Bestätigung (bei `prefers-reduced-motion` nur Farbwechsel) und die Meldung „1,50 € abgestrichen“ mit **Rückgängig** (~5 s, storniert den letzten Tipp ohne Dialog mit der Begründung „Rückgängig“; mehrere Tipps zählen hoch). Schlägt eine Buchung fehl, öffnet sich ein großer Dialog „Nicht abgestrichen“ (Betrag, Fehlertext, starke Vibration, bleibt bis **OK**; mehrere Fehler in Folge teilen sich einen Dialog, „N Buchungen fehlgeschlagen“). Bei 409 mit Rest bleibt danach der Hinweis „Nur noch X € übrig“ mit „Rest abstreichen“ / „Aufstocken“.
+- Auf der Kontingent-Seite sind die **gewählten Beträge des Kontingents** (`tasten`, siehe „Betragsliste“) große Tasten (`BetragTasten`, siehe [ui-bausteine.md](./ui-bausteine.md)). **Jeder Tipp bucht sofort** einen eigenen Verbrauchs-Eintrag wie ein Strich auf Papier (`formel` = Bezeichnung und Betrag, z. B. „Bier 1,50“). Die Tipps werden im Client nacheinander gesendet (Warteschlange, `abstreichLogik.ts`), jeder mit eigenem Idempotenz-Schlüssel.
+- Feedback: Taste leuchtet sofort beim Tipp grün auf (optimistisch, keine Drück-Animation) mit kurzer Vibration (`haptik.ts`, nur wo `navigator.vibrate` existiert, nicht iOS Safari); der Stand leuchtet erst nach der Bestätigung (bei `prefers-reduced-motion` nur Farbwechsel) und die Meldung „1,50 € abgestrichen“ mit **Rückgängig** (inline direkt unter den Tasten in einem Slot fester Höhe, damit nichts springt und nichts im Verlauf verdeckt wird; ~5 s, storniert den letzten Tipp ohne Dialog mit der Begründung „Rückgängig“; mehrere Tipps zählen hoch). Schlägt eine Buchung fehl, öffnet sich ein großer Dialog „Nicht abgestrichen“ (Betrag, Fehlertext, starke Vibration, bleibt bis **OK**; mehrere Fehler in Folge teilen sich einen Dialog, „N Buchungen fehlgeschlagen“). Bei 409 mit Rest bleibt danach der Hinweis „Nur noch X € übrig“ mit „Rest abstreichen“ / „Aufstocken“.
 - Freie Eingabe: `BetragFeld` mit `rechnen`, `rechenTasten` (Tasten + − × ÷ unter dem Feld, weil die iPhone-Zahlentastatur keine Operatoren hat) und `ergebnisAnzeigen` („= 4,50 €“) und darunter ein voller Knopf „Abstreichen“ (leuchtet ebenfalls sofort); der Ausdruck wird als `formel` gespeichert.
 - Vorauszahlung erschöpft: Tasten mit Betrag > Rest sind ausgegraut, ein Tipp darauf zeigt „Nur noch X € übrig“ mit „Nur Rest abstreichen (X €)“ und „Aufstocken“; den Rest zahlt der Gast selbst. Die API lehnt Überzug mit 409 und `restCent` ab.
 
@@ -40,9 +40,11 @@ Alles am Event (anlegen, aufstocken, abstreichen, stornieren, abschließen, Betr
 
 Unter `/finanzen/kontingente` stehen die „Per Rechnung“-Kontingente. „Rechnungsentwurf anlegen“ (`finanzen:buchen`) legt über `rechnungEntwurfAnlegen` einen Entwurf an ([finanzen.md](./finanzen.md), „Rechnungen“): Empfänger vorbelegt bei Mitglied, sonst leer; Leistungszeitraum = Event-Datum; ein Freitext-Posten „Getränkekontingent <Event> (<Datum>)“ über die Summe. Danach geht es zu `/finanzen/rechnungen/entwurf/:id`. Die Entwurfs-Id wird in `kontingent_rechnungsentwuerfe` vermerkt (je Kontingent und Abschluss einmal), ein zweiter Entwurf ist ausgeschlossen. Ein Abschluss mit Rechnungsentwurf lässt sich nicht aufheben (409).
 
-## Betragsliste
+## Betragsliste und Tasten
 
-Eine globale Liste vorgefertigter Beträge (Bezeichnung optional, Betrag, Reihenfolge, höchstens 30), gepflegt unter `/finanzen/kontingente/betraege` (Pfeile hoch/runter, Speichern ersetzt die ganze Liste). Ist sie leer, steht auf der Kontingent-Seite „Noch keine Beträge hinterlegt, frei eingeben“. Nicht vorbelegt.
+Die Finanzen pflegen unter `/finanzen/kontingente/betraege` **einen Pool** möglicher Preise (Bezeichnung optional, Betrag, Reihenfolge, höchstens 30; Pfeile hoch/runter, Speichern ersetzt die ganze Liste), z. B. „Bier Mitglied“ 1,10 € und „Bier extern“ 1,50 €. Beim **Anlegen** eines Kontingents wählt der Ersteller daraus einzeln die passenden Beträge (`BetragAuswahl`, Checkbox-Zeilen, nichts vorausgewählt, optional). Die Auswahl wird als **Kopie** (Bezeichnung + Betrag, keine Referenz) in `kontingent_tasten` gespeichert: Spätere Änderungen am Pool wirken nur auf neue Auswahlen, nicht auf bestehende Kontingente. Alte Kontingente ohne Tasten haben einfach keine.
+
+Auf der Kontingent-Seite zeigen die Tasten nur die gewählten Beträge. „Beträge anpassen“ (offenes Kontingent, `kasse:zaehlen`) öffnet dieselbe Auswahl und ersetzt sie (`PUT /kontingente/:id/tasten`). Angepasst wird nur aus den Vorgaben (eigene Beträge gibt es nur über die freie Eingabe). Server: Jede Taste muss im aktuellen Pool vorkommen (gleiche Bezeichnung und gleicher Betrag) oder schon im Kontingent sein (veraltete lassen sich behalten und entfernen), sonst 400. Abgeschlossen: 409. Ohne Tasten steht „Keine Beträge gewählt, gib den Betrag frei ein oder passe die Beträge an“. Ist der Pool leer, steht in der Auswahl „Die Finanzen haben noch keine Beträge hinterlegt.“
 
 ## Event löschen
 
@@ -50,11 +52,12 @@ Ein Event mit Kontingenten lässt sich nicht löschen (409 „Event hat Kontinge
 
 ## Datenmodell
 
-Migrationen `0337`–`0350` (Indizes `ASYNC`, je eine eigene Datei). Alle Tabellen außer `kontingent_betraege` sind **nur INSERT** (Guard `finanzenNurInsert.test.ts`).
+Migrationen `0337`–`0352` (Indizes `ASYNC`, je eine eigene Datei). Alle Tabellen außer `kontingent_betraege` und `kontingent_tasten` (beide Konfiguration, werden ersetzt) sind **nur INSERT** (Guard `finanzenNurInsert.test.ts`).
 
 | Tabelle                         | Inhalt                                                                                                         |
 | ------------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | `kontingent_betraege`           | Betragsliste (`bezeichnung`, `betrag_cent`, `position`); einzige änderbare Tabelle (Konfiguration)             |
+| `kontingent_tasten`             | gewählte Beträge je Kontingent (Kopie: `bezeichnung`, `betrag_cent`, `position`), ersetzt per delete + insert  |
 | `kontingente`                   | `event_id`, `art`, `mitglied_sub` oder `extern_name`, `notiz`, `idempotenz_schluessel`                         |
 | `kontingent_eintraege`          | `typ` (`einzahlung`/`verbrauch`), `betrag_cent` (Storno negativ), `formel`, `storno_von`, `storno_begruendung` |
 | `kontingent_abschluesse`        | `art` (`rest_ausgezahlt`/`bar_bezahlt`/`rechnung`), `betrag_cent`, `notiz`, `storno_von`, `storno_begruendung` |
@@ -68,12 +71,13 @@ Drizzle in `packages/api/src/db/schema.ts`. Rest-Prüfung und Abschluss laufen i
 | ------- | -------------------------------------------------------- | -------------------- | ---------------------------------------- |
 | GET     | `/api/kontingente?eventId=`                              | `kasse:zaehlen`      | Kontingente eines Events mit Stand       |
 | GET     | `/api/kontingente/:id`                                   | `kasse:zaehlen`      | Kontingent mit Einträgen und Abschlüssen |
-| POST    | `/api/kontingente`                                       | `kasse:zaehlen`      | anlegen                                  |
+| POST    | `/api/kontingente`                                       | `kasse:zaehlen`      | anlegen (mit `tasten`)                   |
+| PUT     | `/api/kontingente/:id/tasten`                            | `kasse:zaehlen`      | gewählte Beträge ersetzen                |
 | POST    | `/api/kontingente/:id/eintraege`                         | `kasse:zaehlen`      | Einzahlung/Verbrauch                     |
 | POST    | `/api/kontingente/eintraege/:id/storno`                  | `kasse:zaehlen`      | Eintrag stornieren                       |
 | POST    | `/api/kontingente/:id/abschluss`                         | `kasse:zaehlen`      | abschließen                              |
 | POST    | `/api/kontingente/abschluesse/:id/storno`                | `kasse:zaehlen`      | Abschluss aufheben                       |
-| GET     | `/api/kontingent-betraege`                               | `kasse:zaehlen`      | Betragsliste                             |
+| GET     | `/api/kontingent-betraege`                               | `kasse:zaehlen`      | Betragsliste (Pool)                      |
 | PUT     | `/api/kontingent-betraege`                               | `finanzen:verwalten` | Betragsliste ersetzen                    |
 | GET     | `/api/finanzen/kontingente?status=offen\|rechnung\|alle` | `finanzen:lesen`     | Übersicht über alle Events               |
 | POST    | `/api/finanzen/kontingente/:id/rechnungsentwurf`         | `finanzen:buchen`    | Rechnungsentwurf anlegen                 |
@@ -81,15 +85,15 @@ Drizzle in `packages/api/src/db/schema.ts`. Rest-Prüfung und Abschluss laufen i
 ## Seiten
 
 - Event-Seite (`/kalender/events/:id`): Abschnitt „Kontingente“ mit Karten je Kontingent und „Kontingent anlegen“ (nur mit `kasse:zaehlen`).
-- `/kalender/events/:id/kontingente/:kontingentId`: Kopf mit Stand, Tasten, freie Eingabe, Aufstocken, Abschließen, Verlauf mit Storno. Mobile first.
+- `/kalender/events/:id/kontingente/:kontingentId`: Kopf mit Stand, Tasten (gewählte Beträge, „Beträge anpassen“), freie Eingabe, Aufstocken, Abschließen, Verlauf mit Storno. Mobile first.
 - `/finanzen/kontingente`: Übersicht (Tabelle ab `md`, Karten darunter), Filter offen / per Rechnung / alle, Rechnungsentwurf. Kachel auf `/finanzen`, Hilfetext `HILFE.kontingente`.
-- `/finanzen/kontingente/betraege`: Betragsliste pflegen.
+- `/finanzen/kontingente/betraege`: Betragsliste (Pool) pflegen.
 
 ## Wichtige Dateien
 
 - Shared: `packages/shared/src/kontingente.ts` (Schemas, DTOs, `kontingentStand`, `formelAusAuswahl`).
 - API: `packages/api/src/kontingente.ts` (Store, plus `.fake.ts`), `packages/api/src/routes/kontingente.ts`; Löschsperre in `packages/api/src/kalender.ts`.
-- Web: `EventKontingente.tsx`, `BetragTasten.tsx`, `abstreichLogik.ts`, `haptik.ts`, `kontingentDaten.ts`, `pages/KontingentPage.tsx`, `pages/FinanzenKontingentePage.tsx`, `pages/FinanzenKontingentBetraegePage.tsx` (alle unter `packages/web/src/`).
+- Web: `EventKontingente.tsx`, `BetragTasten.tsx`, `BetragAuswahl.tsx`, `abstreichLogik.ts`, `haptik.ts`, `kontingentDaten.ts`, `pages/KontingentPage.tsx`, `pages/FinanzenKontingentePage.tsx`, `pages/FinanzenKontingentBetraegePage.tsx` (alle unter `packages/web/src/`).
 - E2E: Routen in `packages/e2e/routen.ts`, Id-Quelle in `packages/e2e/setup/idQuellen.ts`.
 
 ## Bekannte Grenze

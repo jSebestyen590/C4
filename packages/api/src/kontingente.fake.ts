@@ -5,6 +5,7 @@ import type {
   KontingentEintragRow,
   KontingentRechnungsentwurfRow,
   KontingentRow,
+  KontingentTasteRow,
 } from './db/schema';
 import {
   abschlussPruefen,
@@ -15,6 +16,7 @@ import {
   eintragStornoPruefen,
   eintragStornoZeile,
   eintragZeile,
+  KONTINGENT_ABGESCHLOSSEN,
   KONTINGENT_ABSCHLUSS_NICHT_RECHNUNG,
   KONTINGENT_EVENT_ABGESAGT,
   KONTINGENT_EVENT_FEHLT,
@@ -25,6 +27,8 @@ import {
   nachEventDatum,
   passtZuStatus,
   standVon,
+  tastenPruefen,
+  tastenZeilen,
   type KontingentEventInfo,
   type KontingentMitStand,
   type KontingentStore,
@@ -43,6 +47,7 @@ export function createFakeKontingentStore() {
   const events = new Map<string, FakeKontingentEvent>();
   const betraege: KontingentBetragRow[] = [];
   const kontingente: KontingentRow[] = [];
+  let tasten: KontingentTasteRow[] = [];
   const eintraege: KontingentEintragRow[] = [];
   const abschluesse: KontingentAbschlussRow[] = [];
   const entwuerfe: KontingentRechnungsentwurfRow[] = [];
@@ -84,6 +89,24 @@ export function createFakeKontingentStore() {
         })),
       );
     },
+    async tastenErsetzen(kontingentId, neu) {
+      const row = kontingente.find((k) => k.id === kontingentId);
+      if (!row) return undefined;
+      const z = zeilen(kontingentId);
+      if (standVon(z.eintraege, z.abschluesse).abschluss) {
+        throw new KontingentKonflikt(KONTINGENT_ABGESCHLOSSEN);
+      }
+      tastenPruefen(
+        betraege,
+        tasten.filter((t) => t.kontingentId === kontingentId),
+        neu,
+      );
+      tasten = [
+        ...tasten.filter((t) => t.kontingentId !== kontingentId),
+        ...tastenZeilen(kontingentId, neu),
+      ];
+      return { id: kontingentId };
+    },
     async fuerEvent(eventId) {
       return kontingente.filter((k) => k.eventId === eventId).map(mitStandVon);
     },
@@ -101,6 +124,10 @@ export function createFakeKontingentStore() {
         abschluesse: z.abschluesse.map((a) => ({ ...a })),
         entwuerfe: entwurfMap(id),
         event,
+        tasten: tasten
+          .filter((t) => t.kontingentId === id)
+          .sort((a, b) => a.position - b.position)
+          .map((t) => ({ ...t })),
       };
     },
     async anlegen(eingabe, sub) {
@@ -111,9 +138,11 @@ export function createFakeKontingentStore() {
       const event = eventInfo(eingabe.eventId);
       if (!event) throw new KontingentUngueltig(KONTINGENT_EVENT_FEHLT);
       if (event.abgesagt) throw new KontingentKonflikt(KONTINGENT_EVENT_ABGESAGT);
+      tastenPruefen(betraege, [], eingabe.tasten);
       const jetzt = new Date();
       const row = kontingentZeile(eingabe, sub, jetzt);
       kontingente.push(row);
+      tasten.push(...tastenZeilen(row.id, eingabe.tasten));
       if (eingabe.einzahlungCent !== null) {
         eintraege.push(
           eintragZeile(

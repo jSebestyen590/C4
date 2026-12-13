@@ -1,0 +1,1 @@
+DROP INDEX IF EXISTS kontingent_tasten_kontingent_idx
