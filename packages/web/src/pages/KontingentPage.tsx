@@ -42,12 +42,15 @@ import { formatDatumZeit } from '../datum';
 import {
   KONTINGENT_ABSCHLUSS_LABEL,
   KONTINGENT_ART_LABEL,
+  kontingentStandAnzeige,
   kontingentJson,
   kontingentKeys,
   KontingentKonflikt,
   useKontingent,
   useKontingentBetraege,
 } from '../kontingentDaten';
+import { useAuth } from '../auth';
+import { rechnungEntwurfPfad } from '../finanzenDaten';
 import { mitgliedLink, mitgliedName } from '../mitglied';
 import { StatusName } from '../StatusAnzeige';
 import { fehlerText } from '../warenApi';
@@ -543,6 +546,9 @@ function KontingentInhalt({ k }: Readonly<{ k: KontingentDetailDto }>) {
   const vor = k.art === 'vorauszahlung';
   const abschluss = k.stand.abschluss;
   const rest = k.stand.restCent;
+  const anzeige = kontingentStandAnzeige(k);
+  const { can } = useAuth();
+  const entwurfId = k.abschluesse.find((a) => a.rechnungsentwurfId !== null)?.rechnungsentwurfId;
   const [aufstocken, setAufstocken] = useState(false);
   const [abschliessen, setAbschliessen] = useState(false);
   const [storno, setStorno] = useState<StornoZiel | null>(null);
@@ -628,18 +634,23 @@ function KontingentInhalt({ k }: Readonly<{ k: KontingentDetailDto }>) {
         <Group justify="space-between" align="flex-end" wrap="nowrap">
           <Stack gap={0}>
             <Text size="sm" c="dimmed">
-              {vor ? 'Rest' : 'Summe'}
+              {anzeige.label}
             </Text>
             <Text
               fw={700}
               fz={36}
               lh={1.1}
-              c={vor ? (rest > 0 ? 'green' : 'red') : undefined}
+              c={vor ? (anzeige.cent > 0 ? 'green' : 'red') : undefined}
               className={standKlasse(abstreichen)}
               style={{ ...BETRAG, borderRadius: 'var(--mantine-radius-md)' }}
             >
-              {centAnzeigen(vor ? rest : k.stand.verbrauchtCent)}
+              {centAnzeigen(anzeige.cent)}
             </Text>
+            {anzeige.ausgezahltCent !== null && (
+              <Text size="sm" c="dimmed" style={BETRAG}>
+                {centAnzeigen(anzeige.ausgezahltCent)} ausgezahlt
+              </Text>
+            )}
           </Stack>
           {vor && (
             <Stack gap={0} align="flex-end">
@@ -656,8 +667,22 @@ function KontingentInhalt({ k }: Readonly<{ k: KontingentDetailDto }>) {
 
       {abgeschlossen ? (
         <Alert color="gray" title="Abgeschlossen">
-          {KONTINGENT_ABSCHLUSS_LABEL[abschluss.art]}, {centAnzeigen(abschluss.betragCent)}. Zum
-          Abstreichen oder Aufstocken hebe den Abschluss im Verlauf zuerst auf.
+          {KONTINGENT_ABSCHLUSS_LABEL[abschluss.art]}, {centAnzeigen(abschluss.betragCent)}.{' '}
+          {entwurfId ? (
+            <>
+              Der Rechnungsentwurf ist angelegt, der Abschluss lässt sich nicht mehr aufheben.
+              {can('finanzen:lesen') && (
+                <>
+                  {' '}
+                  <Anchor component={Link} to={rechnungEntwurfPfad(entwurfId)}>
+                    Zum Rechnungsentwurf
+                  </Anchor>
+                </>
+              )}
+            </>
+          ) : (
+            'Zum Abstreichen oder Aufstocken hebe den Abschluss im Verlauf zuerst auf.'
+          )}
         </Alert>
       ) : (
         <Stack gap="sm">

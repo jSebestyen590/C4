@@ -174,3 +174,69 @@ Branch: `claude/kontingente` (nicht der automatische Worktree-Name), PR gegen `m
   vorbefüllt; (c) Betragsliste pflegen. Prüfabläufe nach `## Prüfabläufe` unten (datenändernd → `Spec: ja`).
 
 ## Prüfabläufe
+
+### Betragsliste pflegen
+Route: /finanzen/kontingente/betraege · Breite: Desktop (danach Telefon 375×812 nur Layout) · Spec: ja (ändert Daten, Finanzen)
+Vorbedingung: Benutzer mit Finanzrecht (Testuser2); die Betragsliste ist leer oder wird vorher geleert.
+1. Öffne `/finanzen`, Klick auf Kachel "Kontingente"; Erwartet: URL `/finanzen/kontingente`, Filter "Offen", "Per Rechnung", "Alle" und Knopf "Beträge" sichtbar
+2. Klick Knopf "Beträge"; Erwartet: URL `/finanzen/kontingente/betraege`, Überschrift "Beträge"
+3. Klick Button "Betrag hinzufügen" viermal; Erwartet: 4 Zeilen mit Feldern "Bezeichnung" (Platzhalter "z. B. Bier") und "Betrag" (Platzhalter "0,00")
+4. Klick Button "Speichern" (alle Beträge leer); Erwartet: Meldung "Der Betrag muss größer als 0 sein.", nichts gespeichert
+5. Zeile 1: Bezeichnung = "E2E Bier", Betrag = "1,50"; Zeile 2: "E2E Wasser", "1,00"; Zeile 3: "E2E Wein", "3,50"; Zeile 4: Bezeichnung leer, Betrag = "0"
+6. Klick Button "Speichern"; Erwartet: Meldung "Der Betrag muss größer als 0 sein."
+7. Zeile 4: Betrag = "0,50"
+8. Klick Button "Nach oben" in Zeile 3 (E2E Wein); Erwartet: Reihenfolge Bier, Wein, Wasser, (leer)
+9. Klick Button "Entfernen" in Zeile 4, danach Button "Betrag hinzufügen", Zeile 4: Betrag = "0,50"
+10. Klick Button "Speichern"
+Erwartet: Meldung "Die Beträge sind gespeichert."; nach Neuladen der Seite stehen die Zeilen in der Reihenfolge "E2E Bier" 1,50 · "E2E Wein" 3,50 · "E2E Wasser" 1,00 · (ohne Bezeichnung) 0,50. Telefon 375 px: kein horizontaler Scroll, Felder und Buttons mindestens 42 px hoch, Eingabeschrift 16 px, keine Konsolenfehler.
+Hinweis für die Spec: Die Liste ist ein einziger Datensatz, Speichern überschreibt sie. Aufräumen: alle Zeilen entfernen und Speichern, oder den Zustand vor dem Test wiederherstellen. Die Zeile ohne Bezeichnung ist erlaubt.
+
+### Kontingent Vorauszahlung: anlegen, abstreichen, stornieren, abschließen
+Route: /kalender/events/:id (Abschnitt „Kontingente“) → /kalender/events/:id/kontingente/:kontingentId · Breite: Telefon · Spec: ja (ändert Daten, Finanzweg Eventkasse)
+Vorbedingung: Event ohne Kontingent (z. B. „E2E Nachweis“), Betragsliste gepflegt: „E2E Bier“ 1,50 · „E2E Wein“ 3,50 · „E2E Wasser“ 1,00 · (ohne Bezeichnung) 0,50. Beim Handy-UA ggf. zuerst Dialog „Zum Home-Bildschirm hinzufügen“ mit Button „Verstanden“ schließen.
+1. Klick Button „Kontingent anlegen“ (Abschnitt „Kontingente“)
+2. Im Dialog „Kontingent anlegen“ Art „Vorauszahlung“ (Standard), Umschalter „Extern“ wählen
+3. Feld „Externer Name“ = „E2E Gastgeberin“; Feld „0,00“ (Einzahlung) = „10,00“
+4. Klick Button „Weiter“
+5. Bestätigung „10,00 € bar in die Eventkasse erhalten?“: Klick Button „Ja, erhalten“
+6. Erwartet: Weiterleitung auf Kontingent-Seite; Überschrift „E2E Gastgeberin“, „Vorauszahlung“, Rest „10,00 €“, „Eingezahlt 10,00 €“, „Abgestrichen 0,00 €“, Verlauf: „10,00 € Einzahlung“
+7. Klick 3× Taste „E2E Bier“. Erwartet: Rest „5,50 €“, Verlauf 3 Einträge „Abgestrichen · E2E Bier 1,50“, Leiste „3 × abgestrichen, 4,50 €“ mit Button „Rückgängig“ (verschwindet nach wenigen Sekunden)
+8. Klick Taste „E2E Bier“, sofort Klick Button „Rückgängig“. Erwartet: nur der letzte Eintrag storniert (Eintrag „Storno Abgestrichen“, Begründung „Rückgängig“), Rest „5,50 €“
+9. Im Verlauf bei einem „Abgestrichen“-Eintrag Menü „Eintrag-Aktionen“ → „Stornieren“. Dialog „Eintrag stornieren“, Feld „Begründung“ = „Vertippt“ (vorbelegt) → Klick „Stornieren“. Erwartet: Eintrag durchgestrichen mit „STORNIERT“, Rest steigt um 1,50 €. Wiederholen bis Rest „7,00 €“
+10. Feld „z. B. 3 * 1,50“ = „2*1,25“. Erwartet: Anzeige „= 2,50 €“. Klick Button „Abstreichen“. Erwartet: Rest „4,50 €“, Verlaufseintrag „2,50 € Abgestrichen“ mit Text „2*1,25“
+11. Klick Taste „E2E Wein“. Erwartet: Rest „1,00 €“; Tasten „E2E Bier“ und „E2E Wein“ deaktiviert, „E2E Wasser“ und „0,50 €“ aktiv
+12. Klick (gesperrte) Taste „E2E Wein“. Erwartet: Hinweis „Nur noch 1,00 € übrig“ mit Buttons „Rest abstreichen (1,00 €)“ und „Aufstocken“
+13. Klick Button „Aufstocken“ (im Hinweis). Dialog „Aufstocken“, Feld „0,00“ = „5,00“ → „Weiter“ → Bestätigung „5,00 € bar in die Eventkasse erhalten?“ → „Ja, erhalten“. Erwartet: Rest „6,00 €“, Eingezahlt „15,00 €“
+14. Klick Button „Abschließen“. Dialog „Abschließen“ mit „Rest zurückgeben: 6,00 €“ → Klick „Weiter“ → Bestätigung „6,00 € bar aus der Eventkasse an E2E Gastgeberin zurückgeben?“ → Klick „Ja, zurückgegeben“
+15. Erwartet: Badge „REST AUSGEZAHLT“, Text „Rest ausgezahlt, 6,00 €. Zum Abstreichen oder Aufstocken hebe den Abschluss im Verlauf zuerst auf.“, Tasten (E2E Bier/Wein/Wasser, Freie Eingabe) nicht mehr sichtbar, Verlauf-Eintrag „Abschluss: Rest ausgezahlt“
+16. Menü „Abschluss-Aktionen“ → „Abschluss aufheben“. Dialog „Abschluss aufheben“ („Abschluss „Rest ausgezahlt“ über 6,00 € aufheben?“), Feld „Begründung“ = „Vertippt“ (vorbelegt) → Klick „Aufheben“. Erwartet: Kontingent wieder offen, Tasten „E2E Bier“, „E2E Wein“, „E2E Wasser“ aktiv, „Abschließen“ sichtbar
+17. Erneut „Abschließen“ → „Weiter“ → „Ja, zurückgegeben“ (Rest auszahlen)
+18. Link „Zurück zum Event“. Erwartet: Abschnitt „Kontingente“ enthält klickbare Karte „E2E Gastgeberin“, „Vorauszahlung“, Badge „REST AUSGEZAHLT“, „Rest 6,00 €“ und „Bar über die Kasse: +15,00 € / −6,00 €“; Klick auf die Karte öffnet die Kontingent-Seite
+Erwartet (durchgehend): kein horizontaler Scroll bei 375 px, Tasten 64 px hoch, Buttons/Eingaben ≥ 42 px, Eingabeschrift 16 px, keine Konsolenfehler. Hinweis für die Spec: Die Beträge hängen von der Zahl der Storno-Schritte ab. Die Leiste „Rückgängig“ verschwindet nach wenigen Sekunden. Der Test sollte zügig klicken oder die Rest-Beträge nach jedem Schritt prüfen.
+
+### Kontingent nachträglich, per Rechnung abschließen und Rechnungsentwurf anlegen
+Route: /kalender/events/:id → /kalender/events/:id/kontingente/:kontingentId → /finanzen/kontingente · Breite: Telefon, dann Desktop (ab Schritt 14) · Spec: ja (ändert Daten, Finanzen-Pfad)
+Vorbedingung: Event "E2E Nachweis" mit Betragsliste (Tasten "E2E Bier", "E2E Wein", "E2E Wasser"), Mitglied Testuser3 (ohne Adresse reicht für die Anzeige), Benutzer Testuser2 (Admin). Es dürfen schon andere Kontingente am Event existieren.
+1. Öffne die Event-Seite, Abschnitt "Kontingente"
+2. Klick Button "Kontingent anlegen"
+3. Klick Tab "Nachträglich"
+4. Klick Tab "Mitglied"
+5. Feld "Mitglied" = "Testuser3", Option "Testuser3 (Testuser Drei)" wählen
+6. Erwartet: kein Feld "Einzahlung" sichtbar. Klick Button "Weiter"
+7. Dialog "Kontingent anlegen?" ("Kontingent „Nachträglich“ für Testuser3 anlegen?"): Klick Button "Anlegen"
+8. Erwartet: Kontingent-Seite mit "Summe 0,00 €" und "Testuser3" (fett, Statusfarbe)
+9. Klick Taste "E2E Wein" zweimal, Klick Taste "E2E Wasser" einmal
+10. Erwartet: "Summe 8,00 €", keine Taste deaktiviert
+11. Klick Button "Abschließen". Tab "Bar bezahlt" ist vorgewählt: Klick Button "Weiter", Erwartet Text "8,00 € bar in die Eventkasse erhalten?", Klick Button "Zurück"
+12. Klick Tab "Per Rechnung", Feld "Notiz für die Rechnung (optional, z. B. weitere Posten)" = "E2E plus Snacks", Klick Button "Weiter", Erwartet Text "Per Rechnung über 8,00 € abschließen?", Klick Button "Abschließen"
+13. Erwartet: Badge "PER RECHNUNG", Text "Abgeschlossen" und "Per Rechnung, 8,00 €", Verlauf enthält "Abschluss: Per Rechnung" und "E2E plus Snacks"
+14. Wechsle zu Desktop-Breite, öffne /finanzen/kontingente
+15. Tab "Offen": Erwartet Text "Keine Kontingente gefunden." (das Kontingent ist nicht enthalten)
+16. Tab "Per Rechnung": Erwartet eine Zeile mit "E2E Nachweis", Datum "03.12.2026", "Testuser3", "Nachträglich", "8,00 €", Badge "PER RECHNUNG", Button "Rechnungsentwurf anlegen"
+17. Tab "Alle": Erwartet zwei Zeilen zum Event "E2E Nachweis" (Vorauszahlung und Nachträglich)
+18. Klick auf die Zeile von Testuser3, Erwartet: Kontingent-Seite des Kontingents. Zurück zur Liste, Tab "Per Rechnung"
+19. Klick Button "Rechnungsentwurf anlegen"
+20. Erwartet: Route /finanzen/rechnungen/entwurf/:id; Empfänger "Testuser3 · Testuser Drei"; Leistungsdatum "03.12.2026"; Betreff "Getränkekontingent E2E Nachweis"; Posten "Getränkekontingent E2E Nachweis (03.12.2026)" mit Anzahl 1, Einzelpreis "8,00", Steuer % 19; Summe "8,00 €"; Einleitung "E2E plus Snacks". Nicht stellen
+21. Zurück zu /finanzen/kontingente, Tab "Per Rechnung": Erwartet Link "Zum Entwurf" (Ziel /finanzen/rechnungen/entwurf/:id), kein Button "Rechnungsentwurf anlegen" mehr; Kontingent-Seite bietet "Abschluss aufheben" nicht mehr an
+22. Öffne die Event-Seite: Erwartet "Bar über die Kasse: +15,00 € / −6,00 €" (unverändert durch das Rechnungs-Kontingent)
+Erwartet (Gesamt): Das Kontingent ist per Rechnung abgeschlossen und hat genau einen Entwurf; keine Konsolenfehler. Aufräumen: Entwurf verwerfen ("Entwurf verwerfen"), Testdaten mit Präfix E2E.

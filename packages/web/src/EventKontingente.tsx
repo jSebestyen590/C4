@@ -26,6 +26,7 @@ import {
   kontingentJson,
   kontingentKeys,
   kontingentPfad,
+  kontingentStandAnzeige,
   useKontingente,
 } from './kontingentDaten';
 import { KlickKarte } from './KartenOderTabelle';
@@ -229,6 +230,7 @@ function KontingentAnlegenModal({
 function KontingentKarte({ eventId, k }: Readonly<{ eventId: string; k: KontingentDto }>) {
   const abschluss = k.stand.abschluss;
   const vor = k.art === 'vorauszahlung';
+  const anzeige = kontingentStandAnzeige(k);
   return (
     <KlickKarte to={kontingentPfad(eventId, k.id)}>
       <Group justify="space-between" wrap="nowrap" align="flex-start" gap="sm">
@@ -249,16 +251,21 @@ function KontingentKarte({ eventId, k }: Readonly<{ eventId: string; k: Kontinge
         </Stack>
         <Stack gap={0} align="flex-end" style={{ flexShrink: 0 }}>
           <Text size="xs" c="dimmed">
-            {vor ? 'Rest' : 'Summe'}
+            {anzeige.label}
           </Text>
           <Text
             fw={700}
             size="xl"
-            c={vor ? (k.stand.restCent > 0 ? 'green' : 'red') : undefined}
+            c={vor ? (anzeige.cent > 0 ? 'green' : 'red') : undefined}
             style={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}
           >
-            {centAnzeigen(vor ? k.stand.restCent : k.stand.verbrauchtCent)}
+            {centAnzeigen(anzeige.cent)}
           </Text>
+          {anzeige.ausgezahltCent !== null && (
+            <Text size="xs" c="dimmed" style={{ whiteSpace: 'nowrap' }}>
+              {centAnzeigen(anzeige.ausgezahltCent)} ausgezahlt
+            </Text>
+          )}
         </Stack>
       </Group>
     </KlickKarte>

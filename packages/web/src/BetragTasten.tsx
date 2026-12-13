@@ -248,18 +248,28 @@ export function AbstreichMeldung({ abstreichen: a }: Readonly<{ abstreichen: Abs
         aria-live="polite"
         bg={a.fehler ? 'var(--mantine-color-red-light)' : 'var(--mantine-color-body)'}
       >
-        <Group justify="space-between" wrap="nowrap" align="center">
-          <Text fw={600} c={a.fehler ? 'red' : 'green'}>
+        <Group justify="space-between" wrap="nowrap" align="center" gap="sm">
+          <Text
+            fw={600}
+            c={a.fehler ? 'red' : 'green'}
+            style={{ minWidth: 0, overflowWrap: 'anywhere' }}
+          >
             {a.fehler ? a.fehler.text : abstreichMeldung(a.serie)}
           </Text>
           {a.fehler ? (
-            <Button variant="default" size="md" onClick={a.fehlerSchliessen}>
+            <Button
+              variant="default"
+              size="md"
+              onClick={a.fehlerSchliessen}
+              style={{ flexShrink: 0 }}
+            >
               OK
             </Button>
           ) : (
             <Button
               variant="default"
               size="md"
+              style={{ flexShrink: 0 }}
               onClick={() => void a.rueckgaengig()}
               loading={a.rueckgaengigLaeuft}
             >

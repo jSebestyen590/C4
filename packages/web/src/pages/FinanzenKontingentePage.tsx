@@ -4,6 +4,7 @@ import {
   Button,
   Group,
   Loader,
+  Paper,
   SegmentedControl,
   Stack,
   Table,
@@ -15,22 +16,23 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   centAnzeigen,
-  datumAnzeigen,
   type KontingentUebersichtDto,
   type KontingentUebersichtStatus,
 } from '@c4/shared';
 import { useApi } from '../api';
+import { formatDatumZeit } from '../datum';
 import { useAuth } from '../auth';
 import { BuchInhaber } from '../buchDaten';
 import { BETRAG_STIL, rechnungEntwurfPfad } from '../finanzenDaten';
 import { HILFE } from '../finanzenHilfe';
 import { InfoHinweis } from '../InfoHinweis';
-import { KartenOderTabelle, KlickKarte } from '../KartenOderTabelle';
+import { KartenOderTabelle } from '../KartenOderTabelle';
 import {
   KONTINGENT_ABSCHLUSS_LABEL,
   KONTINGENT_ART_LABEL,
   kontingentKeys,
   kontingentPfad,
+  kontingentStandAnzeige,
   useKontingentUebersicht,
 } from '../kontingentDaten';
 import { fehlerText } from '../warenApi';
@@ -42,8 +44,22 @@ const FILTER: { value: KontingentUebersichtStatus; label: string }[] = [
   { value: 'alle', label: 'Alle' },
 ];
 
-const standCent = (k: KontingentUebersichtDto) =>
-  k.art === 'vorauszahlung' ? k.stand.restCent : k.stand.verbrauchtCent;
+const beginnAnzeigen = (k: KontingentUebersichtDto) =>
+  formatDatumZeit(k.event.beginn, 'voll').slice(0, 10);
+
+function StandText({ k }: Readonly<{ k: KontingentUebersichtDto }>) {
+  const s = kontingentStandAnzeige(k);
+  return (
+    <>
+      {centAnzeigen(s.cent)}
+      {s.ausgezahltCent !== null && (
+        <Text size="xs" c="dimmed" fw={400}>
+          {centAnzeigen(s.ausgezahltCent)} ausgezahlt
+        </Text>
+      )}
+    </>
+  );
+}
 
 function StatusMarke({ k }: Readonly<{ k: KontingentUebersichtDto }>) {
   const a = k.stand.abschluss;
@@ -61,7 +77,10 @@ function StatusMarke({ k }: Readonly<{ k: KontingentUebersichtDto }>) {
 }
 
 /** Button „Rechnungsentwurf anlegen“ or link „Zum Entwurf“ of a Per-Rechnung Kontingent. */
-function EntwurfAktion({ k }: Readonly<{ k: KontingentUebersichtDto }>) {
+function EntwurfAktion({
+  k,
+  kompakt = false,
+}: Readonly<{ k: KontingentUebersichtDto; kompakt?: boolean }>) {
   const { can } = useAuth();
   const api = useApi();
   const navigate = useNavigate();
@@ -113,7 +132,7 @@ function EntwurfAktion({ k }: Readonly<{ k: KontingentUebersichtDto }>) {
           anlegen.mutate();
         }}
       >
-        Rechnungsentwurf anlegen
+        {kompakt ? 'Entwurf anlegen' : 'Rechnungsentwurf anlegen'}
       </Button>
       {anlegen.isError && (
         <Text size="sm" c="red">
@@ -165,33 +184,40 @@ export function FinanzenKontingentePage() {
       <KartenOderTabelle
         zeilen={liste}
         zeilenKey={(k) => k.id}
-        minWidth={820}
+        minWidth={640}
         karte={(k) => (
-          <KlickKarte to={pfad(k)}>
+          <Paper withBorder p="md">
             <Stack gap={6}>
-              <Group justify="space-between" wrap="nowrap" align="flex-start">
-                <Text fw={600} style={{ overflowWrap: 'anywhere' }}>
-                  {k.event.titel}
-                </Text>
-                <Text fw={700} style={BETRAG_STIL}>
-                  {centAnzeigen(standCent(k))}
-                </Text>
-              </Group>
-              <Text size="sm" c="dimmed">
-                {datumAnzeigen(k.event.beginn)}
-              </Text>
-              <Text component="div" size="sm">
-                <BuchInhaber seite={k} verlinken={false} />
-              </Text>
-              <Group gap="xs">
-                <Text size="sm" c="dimmed">
-                  {KONTINGENT_ART_LABEL[k.art]}
-                </Text>
-                <StatusMarke k={k} />
-              </Group>
+              <Link
+                to={pfad(k)}
+                style={{ color: 'inherit', textDecoration: 'none', display: 'block' }}
+              >
+                <Stack gap={6}>
+                  <Group justify="space-between" wrap="nowrap" align="flex-start">
+                    <Text fw={600} style={{ overflowWrap: 'anywhere' }}>
+                      {k.event.titel}
+                    </Text>
+                    <Text component="div" fw={700} style={{ ...BETRAG_STIL, textAlign: 'right' }}>
+                      <StandText k={k} />
+                    </Text>
+                  </Group>
+                  <Text size="sm" c="dimmed">
+                    {beginnAnzeigen(k)}
+                  </Text>
+                  <Text component="div" size="sm">
+                    <BuchInhaber seite={k} verlinken={false} />
+                  </Text>
+                  <Group gap="xs">
+                    <Text size="sm" c="dimmed">
+                      {KONTINGENT_ART_LABEL[k.art]}
+                    </Text>
+                    <StatusMarke k={k} />
+                  </Group>
+                </Stack>
+              </Link>
               <EntwurfAktion k={k} />
             </Stack>
-          </KlickKarte>
+          </Paper>
         )}
         kopf={
           <Table.Tr>
@@ -216,17 +242,19 @@ export function FinanzenKontingentePage() {
                 {k.event.titel}
               </Link>
             </Table.Td>
-            <Table.Td style={{ whiteSpace: 'nowrap' }}>{datumAnzeigen(k.event.beginn)}</Table.Td>
+            <Table.Td style={{ whiteSpace: 'nowrap' }}>{beginnAnzeigen(k)}</Table.Td>
             <Table.Td style={{ overflowWrap: 'anywhere' }}>
               <BuchInhaber seite={k} />
             </Table.Td>
             <Table.Td>{KONTINGENT_ART_LABEL[k.art]}</Table.Td>
-            <Table.Td style={BETRAG_STIL}>{centAnzeigen(standCent(k))}</Table.Td>
+            <Table.Td style={BETRAG_STIL}>
+              <StandText k={k} />
+            </Table.Td>
             <Table.Td>
               <StatusMarke k={k} />
             </Table.Td>
             <Table.Td>
-              <EntwurfAktion k={k} />
+              <EntwurfAktion k={k} kompakt />
             </Table.Td>
           </Table.Tr>
         )}

@@ -33,6 +33,7 @@ Alles am Event (anlegen, aufstocken, abstreichen, stornieren, abschließen, Betr
 - Einträge und Abschlüsse werden nie geändert: Korrektur per Storno (Gegeneintrag mit `storno_von`, negativer Betrag, Begründung Pflicht, im Dialog mit „Vertippt“ vorbelegt). Stornierte Einträge stehen grau durchgestrichen im Verlauf.
 - Der **Abschluss** speichert seinen Betrag als Snapshot; der Client schickt den erwarteten Betrag mit, weicht der Stand ab (paralleles Abstreichen), antwortet die API mit 409 „Stand hat sich geändert“. Die Abschluss-Art muss zur Kontingent-Art passen (sonst 400).
 - Nach dem Abschluss sind Einzahlung, Abstreichen und Storno von Einträgen gesperrt (409). **Abschluss aufheben** storniert den Abschluss (Begründung), das Kontingent ist wieder offen. Gültiger Abschluss = neuester ohne Storno-Gegenzeile.
+- Stand nach „Rest ausgezahlt“: groß „Rest 0,00 €“ mit Zusatz „X € ausgezahlt“ (`kontingentStandAnzeige` in `kontingentDaten.ts`, gilt auf Kontingent-Seite, Event-Karte und Finanzen-Übersicht). Ist ein Rechnungsentwurf angelegt, lässt sich der Abschluss nicht mehr aufheben; die Seite sagt das und verlinkt den Entwurf (`finanzen:lesen`).
 - Idempotenz: derselbe Schlüssel liefert 200 mit dem vorhandenen Datensatz.
 
 ## Rechnungsentwurf

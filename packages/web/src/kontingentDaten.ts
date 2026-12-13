@@ -104,3 +104,22 @@ export function useKontingentUebersicht(status: KontingentUebersichtStatus) {
       unwrap(await api.finanzen.kontingente.$get({ query: { status } })),
   });
 }
+
+/**
+ * What the Stand of a Kontingent shows: for a Vorauszahlung the Rest, but after a valid Abschluss
+ * „Rest ausgezahlt“ the Rest is 0 and the paid-out amount is named separately.
+ */
+export function kontingentStandAnzeige(k: {
+  art: KontingentArt;
+  stand: {
+    restCent: number;
+    verbrauchtCent: number;
+    abschluss: { art: KontingentAbschlussArt; betragCent: number } | null;
+  };
+}): { label: 'Rest' | 'Summe'; cent: number; ausgezahltCent: number | null } {
+  if (k.art !== 'vorauszahlung')
+    return { label: 'Summe', cent: k.stand.verbrauchtCent, ausgezahltCent: null };
+  const a = k.stand.abschluss;
+  if (a?.art === 'rest_ausgezahlt') return { label: 'Rest', cent: 0, ausgezahltCent: a.betragCent };
+  return { label: 'Rest', cent: k.stand.restCent, ausgezahltCent: null };
+}
