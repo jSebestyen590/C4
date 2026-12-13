@@ -101,7 +101,10 @@ export function BetragFeld({
         gelesen.rechnung &&
         gelesen.cent !== null
           ? `= ${centAnzeigen(gelesen.cent)}`
-          : undefined)
+          : // Reserve the line so the field and buttons below don't jump when the result appears.
+            ergebnisAnzeigen && rechnen
+            ? ' '
+            : undefined)
       }
       error={(beruehrt && gelesen.fehler) || error}
       onChange={(e) => aendern(e.currentTarget.value)}

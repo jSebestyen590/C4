@@ -175,7 +175,20 @@ Branch: `claude/kontingente` (nicht der automatische Worktree-Name), PR gegen `m
 
 ## Stand der Umsetzung
 
-Stand 13.12.2026, Branch `claude/kontingente`, PR #150, auf dev deployt.
+Stand 13.12.2026, Branch `claude/kontingente`, PR #150, auf dev deployt (nach Feedback-Runde 1).
+
+Feedback-Runde 1 (13.12.2026):
+
+- Tasten leuchten sofort beim Tipp grün (optimistisch), ohne Drück-Animation; Stand blinkt erst nach Server-Bestätigung.
+  Fehler → großer Dialog „Nicht abgestrichen“ (schließt nur mit „OK“, mehrere Fehler in einem Dialog), Rest-Hinweis bei 409
+  bleibt danach stehen (`useAbstreichen` in `BetragTasten.tsx`).
+- ⋯-Menü im Verlauf: die feste Rückgängig-Leiste verdeckte es (Tipp traf „Rückgängig“). Meldung steht jetzt inline unter
+  den Tasten in einem reservierten Slot.
+- Preise je Kontingent: Betragsliste ist ein Pool; Auswahl beim Anlegen (`BetragAuswahl.tsx`), Anpassen nur aus dem Pool
+  („Beträge anpassen“, `PUT /kontingente/:id/tasten`), Kopie in `kontingent_tasten` (Migrationen `0351`, `0352`). Veraltete
+  Werte bleiben, bis man sie abwählt.
+- Freie Eingabe: `BetragFeld` Option `rechenTasten` (+ − × ÷ unter dem Feld, Tastatur bleibt offen); Parser kennt × ÷ − und `:`.
+  Ergebniszeile hält ihren Platz frei.
 
 - **Shared**: `packages/shared/src/kontingente.ts` (Schemas, `kontingentStand`, `kontingentAbschlussBetragCent`, `formelAusAuswahl`, DTOs).
 - **API/DB**: Migrationen `0337`–`0350` (nach Merge mit `main` umnummeriert, `0333`–`0336` belegt das Protokoll-Archiv),
@@ -192,15 +205,16 @@ Abweichungen vom Plan:
 - Route-Param des Events heißt `:id` (wie die Event-Detailroute), nicht `:eventId`.
 - Vibrations-Helfer heißt `haptik.ts` (`feedback` ist im Repo schon belegt).
 - Rechnungsentwurf-Endpunkt ohne Idempotenz-Schlüssel; doppelt → 409 mit `rechnungsentwurfId`, die Seite navigiert dorthin.
-- Rückgängig-Meldung ist eine eigene feste Leiste, keine Mantine Notification.
+- Rückgängig-Meldung ist eine eigene Inline-Meldung unter den Tasten, keine Mantine Notification.
 - Nach „Rest ausgezahlt“ zeigt der Stand „Rest 0,00 €“ und „X € ausgezahlt“.
 
 Bekannte offene Punkte:
 
 - Wird ein Rechnungsentwurf von Hand gelöscht, bleibt der Vermerk: Abschluss nicht mehr aufhebbar, kein neuer Entwurf.
 - Validierungsfehler der Betragsliste stehen unten bei „Speichern“, nicht an der betroffenen Zeile.
-- Rückgängig-Leiste verschwindet nach ~5 s (Plan); ggf. länger, falls es beim Testen zu knapp ist.
-- Flow-Specs (`Spec: ja`) für die drei Prüfabläufe stehen noch aus (letzte Feedback-Runde vor dem Merge).
+- Pool-Zeilen ohne Bezeichnung sind erlaubt (Anzeige „Ohne Bezeichnung“); ggf. Pflichtfeld machen.
+- Escape schloss im Browser-Check das ⋯-Menü nicht (evtl. Werkzeug-Artefakt), am Gerät prüfen.
+- Flow-Specs (`Spec: ja`) für die sechs Prüfabläufe stehen noch aus (letzte Feedback-Runde vor dem Merge).
 
 Getestet: Unit/API/Web-Tests, Typecheck, Lint, Build grün; `pnpm e2e` lokal grün für die Kontingent-Routen (Gesamtlauf:
 `/belege` Phone scheitert an verschachteltem `<p>` aus `main`, nicht Teil dieses Features); Browser-Checks (a)–(c) lokal
@@ -234,14 +248,14 @@ Vorbedingung: Event ohne Kontingent (z. B. „E2E Nachweis“), Betragsliste gep
 
 1. Klick Button „Kontingent anlegen“ (Abschnitt „Kontingente“)
 2. Im Dialog „Kontingent anlegen“ Art „Vorauszahlung“ (Standard), Umschalter „Extern“ wählen
-3. Feld „Externer Name“ = „E2E Gastgeberin“; Feld „0,00“ (Einzahlung) = „10,00“
+3. Feld „Externer Name“ = „E2E Gastgeberin“; Feld „0,00“ (Einzahlung) = „10,00“; im Abschnitt „Beträge (optional)“ Zeilen „E2E Bier“, „E2E Wein“, „E2E Wasser“ und „Ohne Bezeichnung 0,50 €“ antippen
 4. Klick Button „Weiter“
-5. Bestätigung „10,00 € bar in die Eventkasse erhalten?“: Klick Button „Ja, erhalten“
+5. Bestätigung „10,00 € bar in die Eventkasse erhalten?“ und „4 Beträge gewählt.“: Klick Button „Ja, erhalten“
 6. Erwartet: Weiterleitung auf Kontingent-Seite; Überschrift „E2E Gastgeberin“, „Vorauszahlung“, Rest „10,00 €“, „Eingezahlt 10,00 €“, „Abgestrichen 0,00 €“, Verlauf: „10,00 € Einzahlung“
-7. Klick 3× Taste „E2E Bier“. Erwartet: Rest „5,50 €“, Verlauf 3 Einträge „Abgestrichen · E2E Bier 1,50“, Leiste „3 × abgestrichen, 4,50 €“ mit Button „Rückgängig“ (verschwindet nach wenigen Sekunden)
+7. Klick 3× Taste „E2E Bier“. Erwartet: Rest „5,50 €“, Verlauf 3 Einträge „Abgestrichen · E2E Bier 1,50“, Meldung „3 × abgestrichen, 4,50 €“ direkt unter den Tasten mit Button „Rückgängig“ (verschwindet nach ~5 s); jede Taste leuchtet schon beim Tipp grün, vor der Antwort
 8. Klick Taste „E2E Bier“, sofort Klick Button „Rückgängig“. Erwartet: nur der letzte Eintrag storniert (Eintrag „Storno Abgestrichen“, Begründung „Rückgängig“), Rest „5,50 €“
 9. Im Verlauf bei einem „Abgestrichen“-Eintrag Menü „Eintrag-Aktionen“ → „Stornieren“. Dialog „Eintrag stornieren“, Feld „Begründung“ = „Vertippt“ (vorbelegt) → Klick „Stornieren“. Erwartet: Eintrag durchgestrichen mit „STORNIERT“, Rest steigt um 1,50 €. Wiederholen bis Rest „7,00 €“
-10. Feld „z. B. 3 * 1,50“ = „2*1,25“. Erwartet: Anzeige „= 2,50 €“. Klick Button „Abstreichen“. Erwartet: Rest „4,50 €“, Verlaufseintrag „2,50 € Abgestrichen“ mit Text „2*1,25“
+10. Feld „z. B. 3 × 1,50“: „2“ tippen, Rechentaste „×“ (Feld bleibt fokussiert), „1,25“ tippen. Erwartet: Anzeige „= 2,50 €“. Klick Button „Abstreichen“. Erwartet: Rest „4,50 €“, Verlaufseintrag „2,50 € Abgestrichen“ mit Text „2×1,25“
 11. Klick Taste „E2E Wein“. Erwartet: Rest „1,00 €“; Tasten „E2E Bier“ und „E2E Wein“ deaktiviert, „E2E Wasser“ und „0,50 €“ aktiv
 12. Klick (gesperrte) Taste „E2E Wein“. Erwartet: Hinweis „Nur noch 1,00 € übrig“ mit Buttons „Rest abstreichen (1,00 €)“ und „Aufstocken“
 13. Klick Button „Aufstocken“ (im Hinweis). Dialog „Aufstocken“, Feld „0,00“ = „5,00“ → „Weiter“ → Bestätigung „5,00 € bar in die Eventkasse erhalten?“ → „Ja, erhalten“. Erwartet: Rest „6,00 €“, Eingezahlt „15,00 €“
@@ -250,19 +264,19 @@ Vorbedingung: Event ohne Kontingent (z. B. „E2E Nachweis“), Betragsliste gep
 16. Menü „Abschluss-Aktionen“ → „Abschluss aufheben“. Dialog „Abschluss aufheben“ („Abschluss „Rest ausgezahlt“ über 6,00 € aufheben?“), Feld „Begründung“ = „Vertippt“ (vorbelegt) → Klick „Aufheben“. Erwartet: Kontingent wieder offen, Tasten „E2E Bier“, „E2E Wein“, „E2E Wasser“ aktiv, „Abschließen“ sichtbar
 17. Erneut „Abschließen“ → „Weiter“ → „Ja, zurückgegeben“ (Rest auszahlen)
 18. Link „Zurück zum Event“. Erwartet: Abschnitt „Kontingente“ enthält klickbare Karte „E2E Gastgeberin“, „Vorauszahlung“, Badge „REST AUSGEZAHLT“, „Rest 6,00 €“ und „Bar über die Kasse: +15,00 € / −6,00 €“; Klick auf die Karte öffnet die Kontingent-Seite
-    Erwartet (durchgehend): kein horizontaler Scroll bei 375 px, Tasten 64 px hoch, Buttons/Eingaben ≥ 42 px, Eingabeschrift 16 px, keine Konsolenfehler. Hinweis für die Spec: Die Beträge hängen von der Zahl der Storno-Schritte ab. Die Leiste „Rückgängig“ verschwindet nach wenigen Sekunden. Der Test sollte zügig klicken oder die Rest-Beträge nach jedem Schritt prüfen.
+    Erwartet (durchgehend): kein horizontaler Scroll bei 375 px, Tasten 64 px hoch, Buttons/Eingaben ≥ 42 px, Eingabeschrift 16 px, keine Konsolenfehler. Hinweis für die Spec: Die Beträge hängen von der Zahl der Storno-Schritte ab. Die Meldung „Rückgängig“ verschwindet nach ~5 s. Der Test sollte zügig klicken oder die Rest-Beträge nach jedem Schritt prüfen.
 
 ### Kontingent nachträglich, per Rechnung abschließen und Rechnungsentwurf anlegen
 
 Route: /kalender/events/:id → /kalender/events/:id/kontingente/:kontingentId → /finanzen/kontingente · Breite: Telefon, dann Desktop (ab Schritt 14) · Spec: ja (ändert Daten, Finanzen-Pfad)
-Vorbedingung: Event "E2E Nachweis" mit Betragsliste (Tasten "E2E Bier", "E2E Wein", "E2E Wasser"), Mitglied Testuser3 (ohne Adresse reicht für die Anzeige), Benutzer Testuser2 (Admin). Es dürfen schon andere Kontingente am Event existieren.
+Vorbedingung: Event "E2E Nachweis", Pool mit "E2E Bier", "E2E Wein", "E2E Wasser", Mitglied Testuser3 (ohne Adresse reicht für die Anzeige), Benutzer Testuser2 (Admin). Es dürfen schon andere Kontingente am Event existieren.
 
 1. Öffne die Event-Seite, Abschnitt "Kontingente"
 2. Klick Button "Kontingent anlegen"
 3. Klick Tab "Nachträglich"
 4. Klick Tab "Mitglied"
 5. Feld "Mitglied" = "Testuser3", Option "Testuser3 (Testuser Drei)" wählen
-6. Erwartet: kein Feld "Einzahlung" sichtbar. Klick Button "Weiter"
+6. Erwartet: kein Feld "Einzahlung" sichtbar. Im Abschnitt "Beträge (optional)" Zeilen "E2E Wein" und "E2E Wasser" antippen. Klick Button "Weiter"
 7. Dialog "Kontingent anlegen?" ("Kontingent „Nachträglich“ für Testuser3 anlegen?"): Klick Button "Anlegen"
 8. Erwartet: Kontingent-Seite mit "Summe 0,00 €" und "Testuser3" (fett, Statusfarbe)
 9. Klick Taste "E2E Wein" zweimal, Klick Taste "E2E Wasser" einmal
@@ -280,3 +294,42 @@ Vorbedingung: Event "E2E Nachweis" mit Betragsliste (Tasten "E2E Bier", "E2E Wei
 21. Zurück zu /finanzen/kontingente, Tab "Per Rechnung": Erwartet Link "Zum Entwurf" (Ziel /finanzen/rechnungen/entwurf/:id), kein Button "Rechnungsentwurf anlegen" mehr; Kontingent-Seite bietet "Abschluss aufheben" nicht mehr an
 22. Öffne die Event-Seite: Erwartet "Bar über die Kasse: +15,00 € / −6,00 €" (unverändert durch das Rechnungs-Kontingent)
     Erwartet (Gesamt): Das Kontingent ist per Rechnung abgeschlossen und hat genau einen Entwurf; keine Konsolenfehler. Aufräumen: Entwurf verwerfen ("Entwurf verwerfen"), Testdaten mit Präfix E2E.
+
+### Kontingent mit Preisauswahl anlegen und Beträge anpassen
+
+Route: /finanzen/kontingente/betraege, danach /kalender/events/<id> und die Kontingent-Seite · Breite: Telefon (Pool-Teil Desktop) · Spec: ja (ändert Daten, Finanzen)
+Vorbedingung: Ein Event "E2E Preis-Event" existiert. Der Pool enthält "E2E Wasser" 1,00. Angemeldet als Testuser2 (Admin).
+
+1. Route /finanzen/kontingente/betraege öffnen. Klick Button "Betrag hinzufügen". Feld "z. B. Bier" (neue Zeile) = "E2E Bier Mitglied", Feld "0,00" = "1,10".
+2. Klick Button "Betrag hinzufügen". Feld "z. B. Bier" = "E2E Bier extern", Feld "0,00" = "1,50". Klick Button "Speichern".
+3. Seite neu laden. Erwartet: Die Zeilen "E2E Bier Mitglied" 1,10 und "E2E Bier extern" 1,50 sind vorhanden.
+4. Event "E2E Preis-Event" öffnen. Klick Button "Kontingent anlegen". Klick Tab "Vorauszahlung". Klick Tab "Extern". Feld "Externer Name" = "E2E Preis". Feld "Einzahlung" = "10,00".
+5. Im Abschnitt "Beträge (optional)" ist keine Zeile angehakt (aria-checked=false). Klick auf Zeile "E2E Wasser 1,00 €", Klick auf Zeile "E2E Bier Mitglied 1,10 €". Erwartet: beide angehakt, Zeilen ≥ 42 px hoch und volle Breite, kein horizontaler Scroll.
+6. Klick Button "Weiter". Erwartet: "10,00 € bar in die Eventkasse erhalten?" und "2 Beträge gewählt.". Klick Button "Ja, erhalten".
+7. Erwartet: Kontingent-Seite "E2E Preis", "Rest 10,00 €", unter "Abstreichen" genau die Tasten "1,00 € E2E Wasser" und "1,10 € E2E Bier Mitglied".
+8. Klick Button "Beträge anpassen". "E2E Wasser" und "E2E Bier Mitglied" sind angehakt. Zeile "E2E Bier extern 1,50 €" anhaken, Zeile "E2E Wasser 1,00 €" abwählen, Klick "Speichern".
+9. Erwartet: Dialog schließt, Tasten genau "1,10 € E2E Bier Mitglied" und "1,50 € E2E Bier extern".
+10. Route /finanzen/kontingente/betraege (Desktop). Zeile "E2E Bier Mitglied" Betrag = "1,20", Klick "Speichern".
+11. Kontingent-Seite "E2E Preis" neu laden. Erwartet: Taste zeigt weiter "1,10 € E2E Bier Mitglied". Klick "Beträge anpassen". Erwartet: Zeile "E2E Bier Mitglied 1,20 €" (nicht angehakt) und Zeile "E2E Bier Mitglied 1,10 €" mit Zusatz "nicht mehr in den Vorgaben" (angehakt). Klick "Abbrechen".
+12. Aufräumen: Pool "E2E Bier Mitglied" wieder auf "1,10", "Speichern".
+    Erwartet: alle Schritte ohne Fehlermeldung, keine Konsolenfehler.
+
+### Abstreichen scheitert (Fehlerdialog)
+
+Route: /kalender/events/<Event>/kontingente/<Kontingent> · Breite: Telefon · Spec: ja (ändert Daten, Fehler per `page.route`)
+Vorbedingung: Kontingent "E2E Preis" (Vorauszahlung) mit Rest ≥ 3,00 € und Taste "E2E Bier Mitglied" 1,10; POST …/eintraege per `page.route` mit Status 500 beantworten.
+
+1. Klick Taste "E2E Bier Mitglied". Erwartet: Taste leuchtet sofort grün, danach Dialog "Nicht abgestrichen" mit "1,10 € (E2E Bier Mitglied 1,10)", Text "Das hat nicht geklappt. Bitte versuch es noch einmal.", Button "OK"; Rest unverändert; Dialog schließt nicht von selbst, nicht per Klick außerhalb, nicht per Escape.
+2. Klick "OK". Erwartet: Dialog geschlossen.
+3. Zwei Tasten kurz hintereinander tippen. Erwartet: ein Dialog "2 Buchungen fehlgeschlagen".
+4. `page.route` entfernen, Taste "E2E Bier Mitglied" tippen. Erwartet: Rest sinkt um 1,10 €, Meldung mit "Rückgängig" direkt unter den Tasten, Layout darunter springt nicht; Klick "Rückgängig" → Rest wieder wie vorher, Verlauf "Storno" mit "Begründung: Rückgängig".
+
+### Freie Eingabe mit Rechentasten
+
+Route: wie oben · Breite: Telefon · Spec: ja (ändert Daten)
+Vorbedingung: Rest ≥ 0,20 €
+
+1. Klick Feld "Freie Eingabe" (Platzhalter "z. B. 3 × 1,50"), tippe "2", Klick Button "×". Erwartet: Feld hat Fokus, Wert "2×", Cursor hinter "×".
+2. Tippe "1,25". Erwartet: "= 2,50 €"; Rechentasten und "Abstreichen" verschieben sich dabei nicht.
+3. Feld leeren, "21" tippen, Cursor vor die "1", Klick "×". Erwartet: Wert "2×1", Cursor hinter "×".
+4. Feld leeren, "2", "×", "0,1", Klick "Abstreichen". Erwartet: Verlauf "0,20 € Abgestrichen 2×0,1", Feld leer, Rückgängig-Meldung sichtbar, Rest um 0,20 € niedriger. Feld `inputMode=decimal`, 16 px Schrift; Rechentasten ≥ 42 px, kein horizontaler Scroll.
