@@ -662,7 +662,7 @@ function KontingentInhalt({ k }: Readonly<{ k: KontingentDetailDto }>) {
     <>
       <Stack gap={4}>
         <Title order={2} style={{ overflowWrap: 'anywhere' }}>
-          <BuchInhaber seite={k} />
+          <BuchInhaber seite={k} verlinken={false} />
         </Title>
         <Group gap="xs">
           <Text size="sm" c="dimmed">

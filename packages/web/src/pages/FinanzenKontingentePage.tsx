@@ -244,7 +244,7 @@ export function FinanzenKontingentePage() {
             </Table.Td>
             <Table.Td style={{ whiteSpace: 'nowrap' }}>{beginnAnzeigen(k)}</Table.Td>
             <Table.Td style={{ overflowWrap: 'anywhere' }}>
-              <BuchInhaber seite={k} />
+              <BuchInhaber seite={k} verlinken={false} />
             </Table.Td>
             <Table.Td>{KONTINGENT_ART_LABEL[k.art]}</Table.Td>
             <Table.Td style={BETRAG_STIL}>
