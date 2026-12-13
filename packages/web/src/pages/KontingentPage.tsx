@@ -624,7 +624,12 @@ function KontingentInhalt({ k }: Readonly<{ k: KontingentDetailDto }>) {
             </Badge>
           )}
         </Group>
-        <Anchor component={Link} to={eventPfad(k.event.id)} size="sm">
+        <Anchor
+          component={Link}
+          to={eventPfad(k.event.id)}
+          size="sm"
+          style={{ display: 'flex', alignItems: 'center', minHeight: 42 }}
+        >
           {k.event.titel} ({formatDatumZeit(k.event.beginn, 'voll').slice(0, 10)})
         </Anchor>
         {k.notiz && <Text size="sm">{k.notiz}</Text>}
