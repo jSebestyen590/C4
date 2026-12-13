@@ -1,6 +1,6 @@
 /*
- * Betrag buttons with feedback: the button lights up green when the booking worked, turns red and
- * shakes when it failed. Two keyframe sets per effect (A/B) are swapped per tap so the animation
+ * Betrag buttons with feedback: the button lights up green at once on the tap (optimistic, no press
+ * animation); a failed booking opens an error dialog instead. Two keyframe sets per effect (A/B) are swapped per tap so the animation
  * restarts on fast repeated taps. With `prefers-reduced-motion` only the colour changes.
  */
 .taste {
@@ -22,12 +22,11 @@
   touch-action: manipulation;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
-  transition: transform 80ms ease-out;
 }
 
-.taste:active:not([aria-disabled='true']) {
-  transform: scale(0.96);
-  background: var(--mantine-color-default-hover);
+/* The free „Abstreichen“ button: no Mantine press shift, the green flash is the feedback. */
+.freiTaste:active:not(:disabled) {
+  transform: none;
 }
 
 .gesperrt {
@@ -52,12 +51,6 @@
 }
 .erfolgB {
   animation: erfolgB 600ms ease-out;
-}
-.fehlerA {
-  animation: fehlerA 450ms ease-out;
-}
-.fehlerB {
-  animation: fehlerB 450ms ease-out;
 }
 .standA {
   animation: standA 600ms ease-out;
@@ -86,34 +79,6 @@
   100% {
     background: var(--mantine-color-body);
     transform: scale(1);
-  }
-}
-@keyframes fehlerA {
-  0%,
-  100% {
-    transform: translateX(0);
-  }
-  20%,
-  60% {
-    transform: translateX(-6px);
-  }
-  40%,
-  80% {
-    transform: translateX(6px);
-  }
-}
-@keyframes fehlerB {
-  0%,
-  100% {
-    transform: translateX(0);
-  }
-  20%,
-  60% {
-    transform: translateX(-6px);
-  }
-  40%,
-  80% {
-    transform: translateX(6px);
   }
 }
 @keyframes standA {
@@ -156,24 +121,6 @@
     background: var(--mantine-color-body);
   }
 }
-@keyframes farbeFehlerA {
-  0% {
-    background: var(--mantine-color-red-6);
-    color: #fff;
-  }
-  100% {
-    background: var(--mantine-color-body);
-  }
-}
-@keyframes farbeFehlerB {
-  0% {
-    background: var(--mantine-color-red-6);
-    color: #fff;
-  }
-  100% {
-    background: var(--mantine-color-body);
-  }
-}
 @keyframes farbeStandA {
   0% {
     background: var(--mantine-color-green-light);
@@ -193,36 +140,12 @@
   }
 }
 
-/* The error effect starts red, then shakes (colour first, shake on the same element). */
-.fehlerA {
-  animation:
-    farbeFehlerA 900ms ease-out,
-    fehlerA 450ms ease-out;
-}
-.fehlerB {
-  animation:
-    farbeFehlerB 900ms ease-out,
-    fehlerB 450ms ease-out;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .taste {
-    transition: none;
-  }
-  .taste:active:not([aria-disabled='true']) {
-    transform: none;
-  }
   .erfolgA {
     animation: farbeErfolgA 600ms ease-out;
   }
   .erfolgB {
     animation: farbeErfolgB 600ms ease-out;
-  }
-  .fehlerA {
-    animation: farbeFehlerA 900ms ease-out;
-  }
-  .fehlerB {
-    animation: farbeFehlerB 900ms ease-out;
   }
   .standA {
     animation: farbeStandA 600ms ease-out;

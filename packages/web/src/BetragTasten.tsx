@@ -1,4 +1,13 @@
-import { Button, Group, Paper, SimpleGrid, Text, UnstyledButton } from '@mantine/core';
+import {
+  Button,
+  Group,
+  Modal,
+  Paper,
+  SimpleGrid,
+  Stack,
+  Text,
+  UnstyledButton,
+} from '@mantine/core';
 import { useEffect, useRef, useState } from 'react';
 import { centAnzeigen, formelAusAuswahl } from '@c4/shared';
 import {
@@ -23,7 +32,11 @@ interface Effekt {
 }
 
 export interface AbstreichFehler extends Effekt {
+  /** What was tried, e.g. „1,50 € (Kaffee)“, for the error dialog. */
+  was: string;
   text: string;
+  /** Number of failures since the dialog was last closed (only one dialog, no stack). */
+  anzahl: number;
   /** Rest of the Vorauszahlung from a 409, when the API named it. */
   restCent?: number;
 }
@@ -44,6 +57,8 @@ export function useAbstreichen({ buchen, stornieren }: Readonly<AbstreichenOptio
   const [queue] = useState(() => new SeriellWarteschlange());
   const [serie, setSerie] = useState<Strich[]>([]);
   const [erfolg, setErfolg] = useState<Effekt | null>(null);
+  const [stand, setStand] = useState<Effekt | null>(null);
+  const [restHinweis, setRestHinweis] = useState<number | undefined>(undefined);
   const [fehler, setFehler] = useState<AbstreichFehler | null>(null);
   const [offen, setOffen] = useState(0);
   const [rueckgaengigLaeuft, setRueckgaengigLaeuft] = useState(false);
@@ -65,10 +80,7 @@ export function useAbstreichen({ buchen, stornieren }: Readonly<AbstreichenOptio
 
   const meldungStarten = () => {
     if (meldungTimer.current) clearTimeout(meldungTimer.current);
-    meldungTimer.current = setTimeout(() => {
-      setSerie([]);
-      setFehler(null);
-    }, MELDUNG_MS);
+    meldungTimer.current = setTimeout(() => setSerie([]), MELDUNG_MS);
   };
 
   const leuchten = (e: Effekt) => {
@@ -78,8 +90,11 @@ export function useAbstreichen({ buchen, stornieren }: Readonly<AbstreichenOptio
   };
 
   const tippen = (key: string, betragCent: number, formel: string): Promise<boolean> => {
+    // Light up at once (optimistic); a failure turns into the error dialog.
     vibrieren(15);
-    setFehler(null);
+    nr.current += 1;
+    leuchten({ key, nr: nr.current });
+    setRestHinweis(undefined);
     setOffen((n) => n + 1);
     const schluessel = crypto.randomUUID();
     return queue.einreihen(async () => {
@@ -87,20 +102,26 @@ export function useAbstreichen({ buchen, stornieren }: Readonly<AbstreichenOptio
         const { id } = await aktuell.current.buchen(betragCent, formel, schluessel);
         setSerie((s) => [...s, { id, betragCent }]);
         nr.current += 1;
-        leuchten({ key, nr: nr.current });
-        vibrieren(40);
+        setStand({ key, nr: nr.current });
         meldungStarten();
         return true;
       } catch (e) {
         nr.current += 1;
-        setFehler({
+        if (leuchtTimer.current) clearTimeout(leuchtTimer.current);
+        setErfolg(null);
+        if (e instanceof KontingentKonflikt && e.restCent !== undefined) setRestHinweis(e.restCent);
+        setFehler((alt) => ({
           key,
           nr: nr.current,
+          was:
+            formel === centAnzeigen(betragCent)
+              ? centAnzeigen(betragCent)
+              : `${centAnzeigen(betragCent)} (${formel})`,
           text: fehlerText(e, 'Nichts abgestrichen. Bitte versuch es noch einmal.'),
           restCent: e instanceof KontingentKonflikt ? e.restCent : undefined,
-        });
-        vibrieren([60, 40, 60]);
-        meldungStarten();
+          anzahl: (alt?.anzahl ?? 0) + 1,
+        }));
+        vibrieren([200, 80, 200, 80, 200]);
         return false;
       } finally {
         setOffen((n) => n - 1);
@@ -119,12 +140,14 @@ export function useAbstreichen({ buchen, stornieren }: Readonly<AbstreichenOptio
       vibrieren(40);
     } catch (e) {
       nr.current += 1;
-      setFehler({
+      setFehler((alt) => ({
         key: 'rueckgaengig',
         nr: nr.current,
+        was: 'Rückgängig',
         text: fehlerText(e, 'Rückgängig hat nicht geklappt.'),
-      });
-      vibrieren([60, 40, 60]);
+        anzahl: (alt?.anzahl ?? 0) + 1,
+      }));
+      vibrieren([200, 80, 200, 80, 200]);
     } finally {
       setRueckgaengigLaeuft(false);
       meldungStarten();
@@ -136,7 +159,12 @@ export function useAbstreichen({ buchen, stornieren }: Readonly<AbstreichenOptio
     rueckgaengig,
     serie,
     erfolg,
+    /** Last successful booking (the Stand flashes only after the server confirmed). */
+    stand,
     fehler,
+    /** Rest named by a 409; stays after the error dialog is closed, so „Rest abstreichen“ is offered. */
+    restHinweis,
+    restHinweisSchliessen: () => setRestHinweis(undefined),
     /** Taps that are still on their way to the server. */
     offen,
     rueckgaengigLaeuft,
@@ -146,19 +174,15 @@ export function useAbstreichen({ buchen, stornieren }: Readonly<AbstreichenOptio
 
 export type Abstreichen = ReturnType<typeof useAbstreichen>;
 
-/** CSS class that lights up the element with this `key` after a booking (`erfolg`) or failure (`fehler`). */
-export function leuchtKlasse(
-  a: Pick<Abstreichen, 'erfolg' | 'fehler'>,
-  key: string,
-): string | undefined {
-  if (a.fehler?.key === key) return a.fehler.nr % 2 ? klassen.fehlerA : klassen.fehlerB;
+/** CSS class that lights up the element with this `key` green at once on a tap (failures show in the dialog). */
+export function leuchtKlasse(a: Pick<Abstreichen, 'erfolg'>, key: string): string | undefined {
   if (a.erfolg?.key === key) return a.erfolg.nr % 2 ? klassen.erfolgA : klassen.erfolgB;
   return undefined;
 }
 
 /** CSS class for the Stand that flashes green after any successful booking. */
-export function standKlasse(a: Pick<Abstreichen, 'erfolg'>): string | undefined {
-  return a.erfolg ? (a.erfolg.nr % 2 ? klassen.standA : klassen.standB) : undefined;
+export function standKlasse(a: Pick<Abstreichen, 'stand'>): string | undefined {
+  return a.stand ? (a.stand.nr % 2 ? klassen.standA : klassen.standB) : undefined;
 }
 
 export interface TasteBetrag {
@@ -233,10 +257,46 @@ export function BetragTasten({
   );
 }
 
-/** Fixed bar above the safe area: „1,50 € abgestrichen“ with „Rückgängig“, or the error text. */
+/**
+ * Fixed bar above the safe area: „1,50 € abgestrichen“ with „Rückgängig“; failures open one big dialog
+ * that stays until „OK“ (several failures in a row share it).
+ */
 export function AbstreichMeldung({ abstreichen: a }: Readonly<{ abstreichen: Abstreichen }>) {
   const hatSerie = a.serie.length > 0;
-  if (!hatSerie && !a.fehler) return null;
+  return (
+    <>
+      <Modal
+        opened={a.fehler !== null}
+        onClose={a.fehlerSchliessen}
+        centered
+        withCloseButton={false}
+        closeOnClickOutside={false}
+        closeOnEscape={false}
+        zIndex={400}
+        title={
+          <Text fw={700} fz="xl" c="red">
+            Nicht abgestrichen
+          </Text>
+        }
+      >
+        {a.fehler && (
+          <Stack gap="md" role="alertdialog">
+            <Text fw={700} fz="lg" style={{ overflowWrap: 'anywhere' }}>
+              {a.fehler.anzahl > 1 ? `${a.fehler.anzahl} Buchungen fehlgeschlagen` : a.fehler.was}
+            </Text>
+            <Text style={{ overflowWrap: 'anywhere' }}>{a.fehler.text}</Text>
+            <Button size="lg" color="red" fullWidth onClick={a.fehlerSchliessen}>
+              OK
+            </Button>
+          </Stack>
+        )}
+      </Modal>
+      {hatSerie && <RueckgaengigLeiste abstreichen={a} />}
+    </>
+  );
+}
+
+function RueckgaengigLeiste({ abstreichen: a }: Readonly<{ abstreichen: Abstreichen }>) {
   return (
     <div className={klassen.leiste}>
       <Paper
@@ -246,36 +306,21 @@ export function AbstreichMeldung({ abstreichen: a }: Readonly<{ abstreichen: Abs
         p="sm"
         role="status"
         aria-live="polite"
-        bg={a.fehler ? 'var(--mantine-color-red-light)' : 'var(--mantine-color-body)'}
+        bg="var(--mantine-color-body)"
       >
         <Group justify="space-between" wrap="nowrap" align="center" gap="sm">
-          <Text
-            fw={600}
-            c={a.fehler ? 'red' : 'green'}
-            style={{ minWidth: 0, overflowWrap: 'anywhere' }}
-          >
-            {a.fehler ? a.fehler.text : abstreichMeldung(a.serie)}
+          <Text fw={600} c="green" style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+            {abstreichMeldung(a.serie)}
           </Text>
-          {a.fehler ? (
-            <Button
-              variant="default"
-              size="md"
-              onClick={a.fehlerSchliessen}
-              style={{ flexShrink: 0 }}
-            >
-              OK
-            </Button>
-          ) : (
-            <Button
-              variant="default"
-              size="md"
-              style={{ flexShrink: 0 }}
-              onClick={() => void a.rueckgaengig()}
-              loading={a.rueckgaengigLaeuft}
-            >
-              Rückgängig
-            </Button>
-          )}
+          <Button
+            variant="default"
+            size="md"
+            style={{ flexShrink: 0 }}
+            onClick={() => void a.rueckgaengig()}
+            loading={a.rueckgaengigLaeuft}
+          >
+            Rückgängig
+          </Button>
         </Group>
       </Paper>
     </div>

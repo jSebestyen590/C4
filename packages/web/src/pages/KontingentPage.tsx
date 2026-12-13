@@ -582,7 +582,7 @@ function KontingentInhalt({ k }: Readonly<{ k: KontingentDetailDto }>) {
   });
 
   const limit = vor ? rest : null;
-  const ueberzug = abstreichen.fehler?.restCent;
+  const ueberzug = abstreichen.restHinweis;
   const hinweisRest = ueberzug ?? (gesperrtHinweis ? rest : undefined);
   const abgeschlossen = abschluss !== null;
 
@@ -599,6 +599,7 @@ function KontingentInhalt({ k }: Readonly<{ k: KontingentDetailDto }>) {
   const restAbstreichen = async () => {
     if (hinweisRest === undefined || hinweisRest <= 0) return;
     setGesperrtHinweis(false);
+    abstreichen.restHinweisSchliessen();
     await abstreichen.tippen('rest', hinweisRest, `Rest ${centAnzeigen(hinweisRest)}`);
   };
 
@@ -714,7 +715,7 @@ function KontingentInhalt({ k }: Readonly<{ k: KontingentDetailDto }>) {
               withCloseButton
               onClose={() => {
                 setGesperrtHinweis(false);
-                abstreichen.fehlerSchliessen();
+                abstreichen.restHinweisSchliessen();
               }}
             >
               <Group grow preventGrowOverflow={false}>
@@ -727,30 +728,29 @@ function KontingentInhalt({ k }: Readonly<{ k: KontingentDetailDto }>) {
               </Group>
             </Alert>
           )}
-          <Group align="flex-end" wrap="nowrap" gap="xs">
-            <BetragFeld
-              key={freiNr}
-              style={{ flex: 1 }}
-              size="md"
-              label="Freie Eingabe"
-              rechnen
-              ergebnisAnzeigen
-              value={frei.cent}
-              formel={frei.formel}
-              onWert={(cent, _exakt, formel) => setFrei({ cent, formel: formel ?? null })}
-              placeholder="z. B. 3 * 1,50"
-            />
-            <Button
-              size="md"
-              className={leuchtKlasse(abstreichen, 'frei')}
-              disabled={
-                frei.cent === null || frei.cent <= 0 || (limit !== null && frei.cent > limit)
-              }
-              onClick={() => void freiAbstreichen()}
-            >
-              Abstreichen
-            </Button>
-          </Group>
+          <BetragFeld
+            key={freiNr}
+            size="md"
+            label="Freie Eingabe"
+            rechnen
+            rechenTasten
+            ergebnisAnzeigen
+            value={frei.cent}
+            formel={frei.formel}
+            onWert={(cent, _exakt, formel) => setFrei({ cent, formel: formel ?? null })}
+            placeholder="z. B. 3 × 1,50"
+          />
+          <Button
+            size="md"
+            fullWidth
+            className={[klassen.freiTaste, leuchtKlasse(abstreichen, 'frei')]
+              .filter(Boolean)
+              .join(' ')}
+            disabled={frei.cent === null || frei.cent <= 0 || (limit !== null && frei.cent > limit)}
+            onClick={() => void freiAbstreichen()}
+          >
+            Abstreichen
+          </Button>
           {vor && frei.cent !== null && frei.cent > rest && (
             <Text size="sm" c="red">
               Das ist mehr als der Rest ({centAnzeigen(rest)}).
