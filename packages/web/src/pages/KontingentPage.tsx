@@ -415,7 +415,7 @@ function StornoModal({ ziel, onClose }: Readonly<{ ziel: StornoZiel; onClose: ()
     <Modal
       opened
       onClose={stornieren.isPending ? () => undefined : onClose}
-      title={aufheben ? 'Abschluss aufheben' : 'Eintrag stornieren'}
+      title={aufheben ? 'Abschluss stornieren' : 'Eintrag stornieren'}
     >
       <form
         noValidate
@@ -449,7 +449,7 @@ function StornoModal({ ziel, onClose }: Readonly<{ ziel: StornoZiel; onClose: ()
               loading={stornieren.isPending}
               disabled={!begruendung.trim()}
             >
-              {aufheben ? 'Aufheben' : 'Stornieren'}
+              Stornieren
             </Button>
           </Group>
         </Stack>
@@ -578,14 +578,14 @@ function VerlaufKarte({
           label="Abschluss-Aktionen"
           aktionen={[
             {
-              text: 'Abschluss aufheben',
+              text: 'Abschluss stornieren',
               icon: <IconArrowBackUp size={18} />,
               color: 'red',
               onClick: () =>
                 onStorno({
                   art: 'abschluss',
                   id: a.id,
-                  text: `Abschluss „${KONTINGENT_ABSCHLUSS_LABEL[a.art]}“ über ${betrag} aufheben?`,
+                  text: `Abschluss „${KONTINGENT_ABSCHLUSS_LABEL[a.art]}“ über ${betrag} stornieren?`,
                 }),
               sichtbar: !istStorno && !a.storniert && !rechnungsentwurf,
             },
@@ -725,7 +725,7 @@ function KontingentInhalt({ k }: Readonly<{ k: KontingentDetailDto }>) {
           {KONTINGENT_ABSCHLUSS_LABEL[abschluss.art]}, {centAnzeigen(abschluss.betragCent)}.{' '}
           {entwurfId ? (
             <>
-              Der Rechnungsentwurf ist angelegt, der Abschluss lässt sich nicht mehr aufheben.
+              Der Rechnungsentwurf ist angelegt, der Abschluss lässt sich nicht mehr stornieren.
               {can('finanzen:lesen') && (
                 <>
                   {' '}
@@ -736,7 +736,7 @@ function KontingentInhalt({ k }: Readonly<{ k: KontingentDetailDto }>) {
               )}
             </>
           ) : (
-            'Zum Abstreichen oder Aufstocken hebe den Abschluss im Verlauf zuerst auf.'
+            'Du kannst das Kontingent wieder öffnen, indem du den Abschluss stornierst.'
           )}
         </Alert>
       ) : (

@@ -33,13 +33,13 @@ Alles am Event (anlegen, aufstocken, abstreichen, stornieren, abschließen, Betr
 
 - Einträge und Abschlüsse werden nie geändert: Korrektur per Storno (Gegeneintrag mit `storno_von`, negativer Betrag, Begründung Pflicht, im Dialog mit „Vertippt“ vorbelegt). Stornierte Einträge stehen grau durchgestrichen im Verlauf.
 - Der **Abschluss** speichert seinen Betrag als Snapshot; der Client schickt den erwarteten Betrag mit, weicht der Stand ab (paralleles Abstreichen), antwortet die API mit 409 „Stand hat sich geändert“. Die Abschluss-Art muss zur Kontingent-Art passen (sonst 400).
-- Nach dem Abschluss sind Einzahlung, Abstreichen und Storno von Einträgen gesperrt (409). **Abschluss aufheben** storniert den Abschluss (Begründung), das Kontingent ist wieder offen. Gültiger Abschluss = neuester ohne Storno-Gegenzeile.
-- Stand nach „Rest ausgezahlt“: groß „Rest 0,00 €“ mit Zusatz „X € ausgezahlt“ (`kontingentStandAnzeige` in `kontingentDaten.ts`, gilt auf Kontingent-Seite, Event-Karte und Finanzen-Übersicht). Ist ein Rechnungsentwurf angelegt, lässt sich der Abschluss nicht mehr aufheben; die Seite sagt das und verlinkt den Entwurf (`finanzen:lesen`).
+- Nach dem Abschluss sind Einzahlung, Abstreichen und Storno von Einträgen gesperrt (409). **Abschluss stornieren** storniert den Abschluss (Begründung), das Kontingent ist wieder offen. Gültiger Abschluss = neuester ohne Storno-Gegenzeile.
+- Stand nach „Rest ausgezahlt“: groß „Rest 0,00 €“ mit Zusatz „X € ausgezahlt“ (`kontingentStandAnzeige` in `kontingentDaten.ts`, gilt auf Kontingent-Seite, Event-Karte und Finanzen-Übersicht). Ist ein Rechnungsentwurf angelegt, lässt sich der Abschluss nicht mehr stornieren; die Seite sagt das und verlinkt den Entwurf (`finanzen:lesen`).
 - Idempotenz: derselbe Schlüssel liefert 200 mit dem vorhandenen Datensatz.
 
 ## Rechnungsentwurf
 
-Unter `/finanzen/kontingente` stehen die „Per Rechnung“-Kontingente. „Rechnungsentwurf anlegen“ (`finanzen:buchen`) legt über `rechnungEntwurfAnlegen` einen Entwurf an ([finanzen.md](./finanzen.md), „Rechnungen“): Empfänger vorbelegt bei Mitglied, sonst leer; Leistungszeitraum = Event-Datum; ein Freitext-Posten „Getränkekontingent <Event> (<Datum>)“ über die Summe. Danach geht es zu `/finanzen/rechnungen/entwurf/:id`. Die Entwurfs-Id wird in `kontingent_rechnungsentwuerfe` vermerkt (je Kontingent und Abschluss einmal), ein zweiter Entwurf ist ausgeschlossen. Ein Abschluss mit Rechnungsentwurf lässt sich nicht aufheben (409).
+Unter `/finanzen/kontingente` stehen die „Per Rechnung“-Kontingente. „Rechnungsentwurf anlegen“ (`finanzen:buchen`) legt über `rechnungEntwurfAnlegen` einen Entwurf an ([finanzen.md](./finanzen.md), „Rechnungen“): Empfänger vorbelegt bei Mitglied, sonst leer; Leistungszeitraum = Event-Datum; ein Freitext-Posten „Getränkekontingent <Event> (<Datum>)“ über die Summe. Danach geht es zu `/finanzen/rechnungen/entwurf/:id`. Die Entwurfs-Id wird in `kontingent_rechnungsentwuerfe` vermerkt (je Kontingent und Abschluss einmal), ein zweiter Entwurf ist ausgeschlossen. Ein Abschluss mit Rechnungsentwurf lässt sich nicht stornieren (409).
 
 ## Betragsliste und Tasten
 
@@ -77,7 +77,7 @@ Drizzle in `packages/api/src/db/schema.ts`. Rest-Prüfung und Abschluss laufen i
 | POST    | `/api/kontingente/:id/eintraege`                         | `kasse:zaehlen`      | Einzahlung/Verbrauch                     |
 | POST    | `/api/kontingente/eintraege/:id/storno`                  | `kasse:zaehlen`      | Eintrag stornieren                       |
 | POST    | `/api/kontingente/:id/abschluss`                         | `kasse:zaehlen`      | abschließen                              |
-| POST    | `/api/kontingente/abschluesse/:id/storno`                | `kasse:zaehlen`      | Abschluss aufheben                       |
+| POST    | `/api/kontingente/abschluesse/:id/storno`                | `kasse:zaehlen`      | Abschluss stornieren                     |
 | GET     | `/api/kontingent-betraege`                               | `kasse:zaehlen`      | Betragsliste (Pool)                      |
 | PUT     | `/api/kontingent-betraege`                               | `finanzen:verwalten` | Betragsliste ersetzen                    |
 | GET     | `/api/finanzen/kontingente?status=offen\|rechnung\|alle` | `finanzen:lesen`     | Übersicht über alle Events               |
@@ -99,4 +99,4 @@ Drizzle in `packages/api/src/db/schema.ts`. Rest-Prüfung und Abschluss laufen i
 
 ## Bekannte Grenze
 
-Wird ein Rechnungsentwurf von Hand gelöscht, bleibt der Vermerk in `kontingent_rechnungsentwuerfe` bestehen. Der Abschluss lässt sich dann nicht mehr aufheben, und es kann kein neuer Entwurf angelegt werden.
+Wird ein Rechnungsentwurf von Hand gelöscht, bleibt der Vermerk in `kontingent_rechnungsentwuerfe` bestehen. Der Abschluss lässt sich dann nicht mehr stornieren, und es kann kein neuer Entwurf angelegt werden.

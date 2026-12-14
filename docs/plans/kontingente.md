@@ -143,7 +143,7 @@ Kontingent-Summe holt sich der Web-Abschnitt selbst.
       „Rest abstreichen (3,00 €)“ und „Aufstocken“. Rest 0 → alle Tasten ausgegraut, Hinweis groß.
   - „Aufstocken“ (nur Vorauszahlung), „Abschließen“ (Modal je Art, Bestätigungstext wie oben).
   - Verlauf als Karten (neueste oben): Betrag, Formel, wer (`StatusName`), Uhrzeit, Storno-Menü (Begründung, vorbelegt
-    „Vertippt“); stornierte grau durchgestrichen. Abschluss mit „Abschluss aufheben“.
+    „Vertippt“); stornierte grau durchgestrichen. Abschluss mit „Abschluss stornieren“.
   - Idempotenz-Schlüssel je Erfassung wie `EventKasse.tsx` (`schluesselFuer` aus `buchungFormular`); Invalidierung
     der Kontingent-Keys (neu in `finanzenDaten` oder eigener `kontingentDaten.ts`).
 - **Finanzen** `/finanzen/kontingente` (Kachel in `FinanzenPage.tsx`, `finanzen:lesen`): Tabelle ab `md`, Karten darunter
@@ -223,7 +223,7 @@ Abweichungen vom Plan:
 
 Bekannte offene Punkte:
 
-- Wird ein Rechnungsentwurf von Hand gelöscht, bleibt der Vermerk: Abschluss nicht mehr aufhebbar, kein neuer Entwurf.
+- Wird ein Rechnungsentwurf von Hand gelöscht, bleibt der Vermerk: Abschluss nicht mehr stornierbar, kein neuer Entwurf.
 - Validierungsfehler der Betragsliste stehen unten bei „Speichern“, nicht an der betroffenen Zeile.
 - Pool-Zeilen ohne Bezeichnung sind erlaubt (Anzeige „Ohne Bezeichnung“); ggf. Pflichtfeld machen.
 - Escape schloss im Browser-Check das ⋯-Menü nicht (evtl. Werkzeug-Artefakt), am Gerät prüfen.
@@ -273,8 +273,8 @@ Vorbedingung: Event ohne Kontingent (z. B. „E2E Nachweis“), Betragsliste gep
 12. Klick (gesperrte) Taste „E2E Wein“. Erwartet: Hinweis „Nur noch 1,00 € übrig“ mit Buttons „Rest abstreichen (1,00 €)“ und „Aufstocken“
 13. Klick Button „Aufstocken“ (im Hinweis). Dialog „Aufstocken“, Feld „0,00“ = „5,00“ → „Weiter“ → Bestätigung „5,00 € bar in die Eventkasse erhalten?“ → „Ja, erhalten“. Erwartet: Rest „6,00 €“, Eingezahlt „15,00 €“
 14. Klick Button „Abschließen“. Dialog „Abschließen“ mit „Rest zurückgeben: 6,00 €“ → Klick „Weiter“ → Bestätigung „6,00 € bar aus der Eventkasse an E2E Gastgeberin zurückgeben?“ → Klick „Ja, zurückgegeben“
-15. Erwartet: Badge „REST AUSGEZAHLT“, Text „Rest ausgezahlt, 6,00 €. Zum Abstreichen oder Aufstocken hebe den Abschluss im Verlauf zuerst auf.“, Tasten (E2E Bier/Wein/Wasser, Freie Eingabe) nicht mehr sichtbar, Verlauf-Eintrag „Abschluss: Rest ausgezahlt“
-16. Menü „Abschluss-Aktionen“ → „Abschluss aufheben“. Dialog „Abschluss aufheben“ („Abschluss „Rest ausgezahlt“ über 6,00 € aufheben?“), Feld „Begründung“ = „Vertippt“ (vorbelegt) → Klick „Aufheben“. Erwartet: Kontingent wieder offen, Tasten „E2E Bier“, „E2E Wein“, „E2E Wasser“ aktiv, „Abschließen“ sichtbar
+15. Erwartet: Badge „REST AUSGEZAHLT“, Text „Rest ausgezahlt, 6,00 €. Du kannst das Kontingent wieder öffnen, indem du den Abschluss stornierst.“, Tasten (E2E Bier/Wein/Wasser, Freie Eingabe) nicht mehr sichtbar, Verlauf-Eintrag „Abschluss: Rest ausgezahlt“
+16. Menü „Abschluss-Aktionen“ → „Abschluss stornieren“. Dialog „Abschluss stornieren“ („Abschluss „Rest ausgezahlt“ über 6,00 € stornieren?“), Feld „Begründung“ = „Vertippt“ (vorbelegt) → Klick „Stornieren“. Erwartet: Kontingent wieder offen, Tasten „E2E Bier“, „E2E Wein“, „E2E Wasser“ aktiv, „Abschließen“ sichtbar
 17. Erneut „Abschließen“ → „Weiter“ → „Ja, zurückgegeben“ (Rest auszahlen)
 18. Link „Zurück zum Event“. Erwartet: Abschnitt „Kontingente“ enthält klickbare Karte „E2E Gastgeberin“, „Vorauszahlung“, Badge „REST AUSGEZAHLT“, „Rest 6,00 €“ und „Bar über die Kasse: +15,00 € / −6,00 €“; Klick auf die Karte öffnet die Kontingent-Seite
     Erwartet (durchgehend): kein horizontaler Scroll bei 375 px, Tasten 64 px hoch, Buttons/Eingaben ≥ 42 px, Eingabeschrift 16 px, keine Konsolenfehler. Hinweis für die Spec: Die Beträge hängen von der Zahl der Storno-Schritte ab. Die Rest-Beträge nach jedem Schritt prüfen.
@@ -304,7 +304,7 @@ Vorbedingung: Event "E2E Nachweis", Pool mit "E2E Bier", "E2E Wein", "E2E Wasser
 18. Klick auf die Zeile von Testuser3, Erwartet: Kontingent-Seite des Kontingents. Zurück zur Liste, Tab "Per Rechnung"
 19. Klick Button "Rechnungsentwurf anlegen"
 20. Erwartet: Route /finanzen/rechnungen/entwurf/:id; Empfänger "Testuser3 · Testuser Drei"; Leistungsdatum "03.12.2026"; Betreff "Getränkekontingent E2E Nachweis"; Posten "Getränkekontingent E2E Nachweis (03.12.2026)" mit Anzahl 1, Einzelpreis "8,00", Steuer % 19; Summe "8,00 €"; Einleitung "E2E plus Snacks". Nicht stellen
-21. Zurück zu /finanzen/kontingente, Tab "Per Rechnung": Erwartet Link "Zum Entwurf" (Ziel /finanzen/rechnungen/entwurf/:id), kein Button "Rechnungsentwurf anlegen" mehr; Kontingent-Seite bietet "Abschluss aufheben" nicht mehr an
+21. Zurück zu /finanzen/kontingente, Tab "Per Rechnung": Erwartet Link "Zum Entwurf" (Ziel /finanzen/rechnungen/entwurf/:id), kein Button "Rechnungsentwurf anlegen" mehr; Kontingent-Seite bietet "Abschluss stornieren" nicht mehr an
 22. Öffne die Event-Seite: Erwartet "Bar über die Kasse: +15,00 € / −6,00 €" (unverändert durch das Rechnungs-Kontingent)
     Erwartet (Gesamt): Das Kontingent ist per Rechnung abgeschlossen und hat genau einen Entwurf; keine Konsolenfehler. Aufräumen: Entwurf verwerfen ("Entwurf verwerfen"), Testdaten mit Präfix E2E.
 
