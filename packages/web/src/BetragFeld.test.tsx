@@ -95,6 +95,36 @@ describe('BetragFeld Rechentastatur', () => {
     expect(document.body.style.paddingBottom).toBe('');
   });
 
+  it('focuses an unfocused field on tap without the browser scroll', () => {
+    rendern(true);
+    const focus = vi.spyOn(eingabe(), 'focus');
+    const beruehren = (art: string, x: number, y: number) => {
+      const e = new Event(art, { bubbles: true, cancelable: true });
+      const punkt = [{ clientX: x, clientY: y }];
+      Object.assign(e, {
+        touches: art === 'touchend' ? [] : punkt,
+        changedTouches: punkt,
+      });
+      act(() => {
+        eingabe().dispatchEvent(e);
+      });
+      return e;
+    };
+    beruehren('touchstart', 10, 10);
+    const tipp = beruehren('touchend', 12, 11);
+    expect(tipp.defaultPrevented).toBe(true);
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    expect(tastatur()).not.toBeNull();
+
+    // A drag over the field (scrolling) is left alone.
+    act(() => eingabe().blur());
+    focus.mockClear();
+    beruehren('touchstart', 10, 10);
+    const zug = beruehren('touchend', 10, 40);
+    expect(zug.defaultPrevented).toBe(false);
+    expect(focus).not.toHaveBeenCalled();
+  });
+
   it('has no keypad without rechnen', () => {
     rendern(true, false);
     expect(eingabe().inputMode).toBe('decimal');

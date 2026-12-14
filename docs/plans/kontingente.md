@@ -180,9 +180,13 @@ hineingemergt).
 
 Feedback-Runde 7 (14.12.2026):
 
-- Feld weiter oben: Der Handy-Browser scrollte das fokussierte Feld nach unserer Prüfung selbst Richtung Mitte, „Abstreichen“
-  landete unter dem Tastenfeld. `RechenTastatur` prüft bis 1 s nach dem Öffnen nach jedem Scroll-Ende (150 ms Ruhe,
-  `window` und `visualViewport`) erneut.
+- Feld weiter oben: iOS scrollt ein angetipptes Feld selbst (auch mit `inputMode="none"`), „Abstreichen“ landete unter dem
+  Tastenfeld. Ein Nachscrollen nach dem Browser-Scroll (Commit `4e08886`) machte es am iPhone schlimmer (Tastenfeld mitten im
+  Bild) und ist zurückgenommen. Stattdessen: `BetragFeld` fokussiert ein unfokussiertes Feld bei Touch-Tipp (< 10 px
+  Bewegung) selbst (`preventDefault` in `touchend`, `focus({ preventScroll: true })`), Drags bleiben unberührt; bereits
+  fokussiert bleibt der native Tipp (Cursor). `RechenTastatur` verankert sich am `visualViewport` (`bottom` aus
+  `innerHeight - vv.height - vv.offsetTop`, bei `resize`/`scroll`) und rechnet die Sichtbarkeit mit dessen Unterkante.
+  Spec ergänzt (Tipp, Unterkante == Viewport, Feld oben). Am echten iPhone noch zu prüfen (WebKit lokal nicht verfügbar).
 
 Fehlerbehebung vor dem Merge (14.12.2026, aus den Flow-Specs):
 
@@ -416,6 +420,7 @@ Vorbedingung: offenes Kontingent mit Rest ≥ 0,20 € (z. B. Vorauszahlung „E
 5. Langer Druck auf „⌫“ (≥ 1 s). Erwartet: Feld leer
 6. Klick „(“, „1“, „+“, „2“, „)“, „×“, „2“. Erwartet: Feld „(1+2)×2“, „= 6,00 €“
 7. Klick „Fertig“. Erwartet: Tastenfeld weg, Feld behält „(1+2)×2“ und „= 6,00 €“, `body` ohne `padding-bottom`
+   7a. Seite so scrollen, dass das Feld im oberen Drittel liegt, Feld antippen (`tap`), „2“, „×“, „3“. Erwartet: Tastenfeld liegt mit der Unterkante am Viewport-Rand (auch nach Scroll), Feld, „= 6,00 €“ und „Abstreichen“ darüber; „Fertig“
 8. Klick Feld erneut, dann Klick auf leere Fläche außerhalb. Erwartet: Tastenfeld schließt, Wert bleibt
 9. Feld leeren (lang „⌫“), „2“, „×“, „0“, „,“, „1“, ein einziger Klick „Abstreichen“. Erwartet: Tastenfeld schließt und es wird gebucht (kein zweiter Klick nötig), Verlauf „0,20 € Abgestrichen 2×0,1“, Feld leer, Rest um 0,20 € niedriger; Eintrag danach stornieren
 10. Desktop ohne Touch (`(pointer: coarse)` false): Fokus auf das Feld. Erwartet: kein Tastenfeld (`[data-rechentastatur]` fehlt), `inputMode=decimal`, „2*3“ über die Tastatur ergibt „= 6,00 €“

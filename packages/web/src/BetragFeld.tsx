@@ -81,6 +81,9 @@ export function BetragFeld({
     requestAnimationFrame(() => el.setSelectionRange(r.pos, r.pos));
   };
 
+  // Where the current touch started (null: not a candidate for the focus tap).
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
+
   const feld = (
     <TextInput
       {...rest}
@@ -110,6 +113,33 @@ export function BetragFeld({
       }
       error={(beruehrt && gelesen.fehler) || error}
       onChange={(e) => aendern(e.currentTarget.value)}
+      // iOS scrolls a tapped field into view itself (even with inputMode="none"), which leaves the keypad in the
+      // middle of the screen. So focus an unfocused field ourselves, without scrolling.
+      onTouchStart={(e) => {
+        const t = e.touches[0];
+        touchStart.current =
+          tastatur && t && document.activeElement !== e.currentTarget
+            ? { x: t.clientX, y: t.clientY }
+            : null;
+        rest.onTouchStart?.(e);
+      }}
+      onTouchEnd={(e) => {
+        const start = touchStart.current;
+        touchStart.current = null;
+        const t = e.changedTouches[0];
+        const el = e.currentTarget;
+        if (
+          start &&
+          t &&
+          e.touches.length === 0 &&
+          Math.hypot(t.clientX - start.x, t.clientY - start.y) < 10
+        ) {
+          e.preventDefault();
+          el.focus({ preventScroll: true });
+          el.setSelectionRange(el.value.length, el.value.length);
+        }
+        rest.onTouchEnd?.(e);
+      }}
       onFocus={(e) => {
         setFokus(true);
         rest.onFocus?.(e);

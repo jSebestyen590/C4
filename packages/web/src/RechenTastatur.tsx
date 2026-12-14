@@ -98,33 +98,30 @@ export function RechenTastatur({
         feld;
       const rahmen = ziel.getBoundingClientRect();
       // End position: the keypad is still sliding in, its current top is not final (fixed at the bottom).
-      const kante = window.innerHeight - hoehe;
+      const vv = window.visualViewport;
+      const kante = (vv ? vv.offsetTop + vv.height : window.innerHeight) - hoehe;
       const zuTief = rahmen.bottom + 8 - kante;
       if (zuTief > 0) window.scrollBy({ top: zuTief, behavior: ruhig ? 'auto' : 'smooth' });
     };
     anpassen();
     const beobachter = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(anpassen);
     beobachter?.observe(el);
-    // Mobile browsers scroll a focused field into view themselves, after our check (iOS moves it towards the
-    // middle, the button below then ends up under the keypad). Check again once scrolling has settled, but only
-    // shortly after opening, so the user can scroll freely afterwards.
-    let ruhe: ReturnType<typeof setTimeout> | undefined;
-    const gescrollt = () => {
-      clearTimeout(ruhe);
-      ruhe = setTimeout(anpassen, 150);
+    // Anchor the keypad to the visible bottom edge: on iOS the visual viewport can move against the layout
+    // viewport (`position: fixed` hangs on the latter). No scrolling here.
+    const vv = window.visualViewport;
+    const verankern = () => {
+      el.style.setProperty(
+        'bottom',
+        vv ? `${Math.max(0, window.innerHeight - vv.height - vv.offsetTop)}px` : '',
+      );
     };
-    window.addEventListener('scroll', gescrollt, { passive: true });
-    window.visualViewport?.addEventListener('scroll', gescrollt);
-    const nachpruefenEnde = setTimeout(() => {
-      window.removeEventListener('scroll', gescrollt);
-      window.visualViewport?.removeEventListener('scroll', gescrollt);
-    }, 1000);
+    verankern();
+    vv?.addEventListener('resize', verankern);
+    vv?.addEventListener('scroll', verankern);
     return () => {
       beobachter?.disconnect();
-      clearTimeout(ruhe);
-      clearTimeout(nachpruefenEnde);
-      window.removeEventListener('scroll', gescrollt);
-      window.visualViewport?.removeEventListener('scroll', gescrollt);
+      vv?.removeEventListener('resize', verankern);
+      vv?.removeEventListener('scroll', verankern);
       document.removeEventListener('pointerdown', runter, true);
       const zuruecksetzen = () => {
         document.body.style.paddingBottom = ursprung ?? '';
