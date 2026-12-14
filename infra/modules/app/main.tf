@@ -146,12 +146,12 @@ resource "aws_cognito_user_pool_client" "web" {
   }
 }
 
-# Managed Login look. Cognito defaults for the style, our logo as form logo (colours stay default:
-# the settings JSON is large and fragile). Can be refined later via `settings`.
+# Managed Login look: Cognito's default settings (describe-managed-login-branding-by-client
+# --return-merged-resources) with the form logo enabled and the blues swapped for Mantine indigo (theme.ts).
 resource "aws_cognito_managed_login_branding" "web" {
-  client_id                   = aws_cognito_user_pool_client.web.id
-  user_pool_id                = aws_cognito_user_pool.this.id
-  use_cognito_provided_values = true
+  client_id    = aws_cognito_user_pool_client.web.id
+  user_pool_id = aws_cognito_user_pool.this.id
+  settings     = file("${path.module}/managed-login-settings.json")
 
   asset {
     category   = "FORM_LOGO"
