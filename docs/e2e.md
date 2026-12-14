@@ -118,6 +118,8 @@ als Spec geschriebene Flows prüft weiter der `browser-check`-Agent.
 Flows ohne Spec: Abläufe, die Daten ändern, aber technisch nicht als Spec machbar sind (`Spec: nein` mit Grund im Plan).
 Sie bleiben Handarbeit für den `browser-check`-Agent.
 
-| Ablauf                | Plan                    | Grund                                                           |
-| --------------------- | ----------------------- | --------------------------------------------------------------- |
-| Zurückgeben im Profil | `rechte-ueberlassen.md` | Braucht eine Überlassung an Testuser2 von einem zweiten Account |
+| Ablauf                                 | Plan                     | Grund                                                           |
+| -------------------------------------- | ------------------------ | --------------------------------------------------------------- |
+| Zurückgeben im Profil                  | `rechte-ueberlassen.md`  | Braucht eine Überlassung an Testuser2 von einem zweiten Account |
+| Einladung und erste Anmeldung per Code | `passwortloser-login.md` | Braucht ein echtes Postfach für Einladung und Code              |
+| Passkey hinzufügen                     | `passwortloser-login.md` | Braucht ein echtes Gerät mit Passkey auf der Cognito-Domain     |

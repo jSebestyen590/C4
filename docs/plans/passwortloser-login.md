@@ -140,7 +140,48 @@ ProposedPassword })`; `PreviousPassword` darf fehlen, wenn das Konto noch kein P
 
 ## Prüfabläufe
 
-(werden bei der Umsetzung von `browser-check` ergänzt)
+### Anmeldung mit Passwort über Managed Login
+
+Route: https://dev.c4-leipzig.de/app/ (Weiterleitung zum Managed Login) · Breite: Telefon · Spec: `packages/e2e/helfer/benutzer.ts` (`anmelden()`, läuft in jedem `pnpm e2e`)
+Vorbedingung: Testuser2 mit Passwort, nicht angemeldet.
+
+1. Seite öffnen, Weiterleitung nach `/login` auf `*.auth.eu-central-1.amazoncognito.com`
+2. Feld „Benutzername“ (`input[name="username"]`) = „Testuser2“, Button „Weiter“
+3. Seite „In Ihren E-Mails nachsehen“ (Cognito schickt dabei einen Code): Button „Versuchen Sie es auf eine andere Art“
+4. „Anmeldemethode wählen“: „Passwort“ wählen, Button „Weiter“
+5. Feld „Passwort“ (`input[name="password"]`) ausfüllen, Button „Weiter“
+6. Erwartet: zurück in der App unter `/app/`, Navigation sichtbar
+
+### Einladung und erste Anmeldung per Code
+
+Route: `/mitglieder` → Mitglied anlegen · Breite: Telefon · Spec: nein (braucht ein echtes Postfach für Einladung und Code)
+Vorbedingung: Admin angemeldet, Adresse eines echten Postfachs.
+
+1. Mitglied „E2E …“ mit echter E-Mail-Adresse anlegen
+2. Erwartet: Mail „Willkommen bei C4“ von `C4 <no-reply@c4-leipzig.de>` mit Link „Zur App“, ohne Passwort, Fußnote „Interne ID“
+3. Link öffnen, E-Mail-Adresse eingeben, „Weiter“
+4. Erwartet: Mail „Dein C4-Anmeldecode“ mit deutschem Text, Code eingeben, „Weiter“
+5. Erwartet: in der App, Username wählen auf `/profil`; danach gilt das Mitglied als aktiviert
+
+### Passwort festlegen oder ändern
+
+Route: `/profil`, Abschnitt „Anmeldung“ · Breite: Telefon · Spec: ja
+Vorbedingung: angemeldet.
+
+1. „Aktuelles Passwort“ leer (Konto ohne Passwort) bzw. ausgefüllt, „Neues Passwort“ und „Neues Passwort wiederholen“ gleich
+2. „Passwort speichern“
+3. Erwartet: grüne Meldung „Passwort gespeichert …“, Felder leer
+4. Fehlerfälle: abweichende Wiederholung → „Die Passwörter stimmen nicht überein“; falsches aktuelles Passwort → „Aktuelles Passwort falsch“; zu schwach → Regeltext
+5. Abmelden, mit neuem Passwort anmelden (Ablauf oben)
+
+### Passkey hinzufügen
+
+Route: `/profil` → „Passkey hinzufügen“ · Breite: Telefon · Spec: nein (braucht ein echtes Gerät mit Passkey-Unterstützung auf der Cognito-Domain)
+Vorbedingung: angemeldet.
+
+1. „Passkey hinzufügen“ öffnet `https://<cognitoDomain>/passkeys/add?…`
+2. Passkey mit dem Gerät anlegen
+3. Erwartet: Rückkehr nach `/app/profil`; nach dem Abmelden bietet die Anmeldung „Passkey“ als Methode an
 
 ## Stand der Umsetzung
 
@@ -165,9 +206,20 @@ Branch `passwortloser-login`. Dev-Deploy steht aus, bis die manuellen SES-Schrit
 
 **Abweichungen:**
 
-- Branding: `use_cognito_provided_values = true` mit C4-Logo (`FORM_LOGO`), aber ohne App-Farben, weil die
-  Settings-JSON groß und fragil ist. Die Farben lassen sich später über `settings` nachziehen. `FORM_LOGO` ist
-  erst beim Apply bestätigt.
+- Branding: Cognitos Standard-Settings (per `describe-managed-login-branding-by-client --return-merged-resources`
+  exportiert) in `infra/modules/app/managed-login-settings.json`, darin Formular-Logo eingeschaltet und das AWS-Blau
+  durch Mantine-Indigo ersetzt. Mit `use_cognito_provided_values = true` blendet Cognito das Logo aus.
+- Einladung: Der Terraform-Provider verlangt `{####}` im Template (Cognito selbst nicht). Der Platzhalter steht in
+  einem HTML-Kommentar, die SMS wird nie verschickt.
+- Recovery: `verified_phone_number` als zweiter Mechanismus, weil Cognito `email_mfa_configuration` sonst ablehnt.
+  In Cognito sind keine Telefonnummern gespeichert, die Wiederherstellung läuft also weiter per E-Mail.
+- Client: kein `ALLOW_REFRESH_TOKEN_AUTH`, weil die Refresh-Token-Rotation das verbietet.
+- `infra/bootstrap`: Service-Linked-Role `email.cognito-idp.amazonaws.com`, weil die Deploy-Rolle sie nicht anlegen darf.
+- Bestehende Pools (dev) brauchten einen zweistufigen Apply: Der Provider setzt die MFA-Konfiguration vor der
+  Recovery-Einstellung. Erst ohne `email_mfa_configuration` deployen, dann mit. Ein neuer Pool (prod) legt alles
+  in einem Schritt an.
+- Anmeldung: Cognito bietet nach dem Benutzernamen zuerst den E-Mail-Code an und verschickt ihn sofort. Das Passwort
+  gibt es über „Versuchen Sie es auf eine andere Art“. Jeder E2E-Login löst deshalb eine Code-Mail an den Testuser aus.
 - WebAuthn ohne `relying_party_id`, damit gilt der Default, also der Cognito-Domain-Host.
 - Die Deploy-Rolle hatte schon `cognito-idp:*`. Ergänzt ist nur `ses:GetEmailIdentity`/`GetIdentityVerificationAttributes`.
 - `NotAuthorizedException` beim Passwortwechsel wird über die Meldung unterschieden (falsches Passwort oder
@@ -177,9 +229,15 @@ Branch `passwortloser-login`. Dev-Deploy steht aus, bis die manuellen SES-Schrit
 `packages/api/src/admin.ts`, `packages/api/src/passwortaenderung.ts`, `packages/api/src/routes/me.ts`,
 `packages/web/src/PasswortAendern.tsx`, `packages/web/src/pages/ProfilPage.tsx`.
 
-**Offen:**
+**Stand:** PR jSebestyen590/C4#144, Branch `passwortloser-login` auf Dev deployt. SES-Identität verifiziert,
+Production access erteilt. `pnpm e2e` gegen Dev: Login über Managed Login ok, 306 bestanden, 1 Fehler in
+`themen.spec.ts:335` (eingeloggt, „1 Aktion erledigt“ fehlt, kein Login-Bezug, nicht untersucht). Login-Seite per
+`browser-check` geprüft (deutsch, Logo, Indigo, Telefon/Desktop ohne horizontales Scrollen).
 
-- Manuelle Schritte des Nutzers (Bootstrap-Apply, DKIM bei netcup, SES Production access).
-- Dev-Deploy und Prüfung auf Dev.
-- `packages/e2e/helfer/benutzer.ts` `anmelden()`: die Selektoren auf Managed Login umstellen. Das geht nur an der echten Dev-Seite.
-- `browser-check` auf Dev und die Prüfabläufe.
+**Offen (Test durch den Nutzer auf Dev):**
+
+- Einladung an eine echte Adresse und erste Anmeldung per Code (Mailtexte prüfen).
+- Passwort festlegen, abmelden, mit Passwort anmelden. Dabei auch ein falsches aktuelles Passwort probieren
+  (Unterscheidung über die Cognito-Meldung).
+- Passkey hinzufügen (`redirect_uri` nach `/app/profil`).
+- Spec für „Passwort festlegen oder ändern“ (`Spec: ja`) erst in der letzten Feedback-Runde.
