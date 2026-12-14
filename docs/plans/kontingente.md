@@ -178,6 +178,12 @@ Branch: `claude/kontingente` (nicht der automatische Worktree-Name), PR gegen `m
 Stand 14.12.2026, Branch `claude/kontingente`, PR #150, auf dev deployt (nach Feedback-Runde 6; `main` mit hono 5
 hineingemergt).
 
+Feedback-Runde 7 (14.12.2026):
+
+- Feld weiter oben: Der Handy-Browser scrollte das fokussierte Feld nach unserer Prüfung selbst Richtung Mitte, „Abstreichen“
+  landete unter dem Tastenfeld. `RechenTastatur` prüft bis 1 s nach dem Öffnen nach jedem Scroll-Ende (150 ms Ruhe,
+  `window` und `visualViewport`) erneut.
+
 Fehlerbehebung vor dem Merge (14.12.2026, aus den Flow-Specs):
 
 - Rechnungsentwurf verwerfen (`DELETE /finanzen/rechnung-entwuerfe/:id`) vermerkt insert-only in `kontingent_entwurf_verworfen`

@@ -105,8 +105,26 @@ export function RechenTastatur({
     anpassen();
     const beobachter = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(anpassen);
     beobachter?.observe(el);
+    // Mobile browsers scroll a focused field into view themselves, after our check (iOS moves it towards the
+    // middle, the button below then ends up under the keypad). Check again once scrolling has settled, but only
+    // shortly after opening, so the user can scroll freely afterwards.
+    let ruhe: ReturnType<typeof setTimeout> | undefined;
+    const gescrollt = () => {
+      clearTimeout(ruhe);
+      ruhe = setTimeout(anpassen, 150);
+    };
+    window.addEventListener('scroll', gescrollt, { passive: true });
+    window.visualViewport?.addEventListener('scroll', gescrollt);
+    const nachpruefenEnde = setTimeout(() => {
+      window.removeEventListener('scroll', gescrollt);
+      window.visualViewport?.removeEventListener('scroll', gescrollt);
+    }, 1000);
     return () => {
       beobachter?.disconnect();
+      clearTimeout(ruhe);
+      clearTimeout(nachpruefenEnde);
+      window.removeEventListener('scroll', gescrollt);
+      window.visualViewport?.removeEventListener('scroll', gescrollt);
       document.removeEventListener('pointerdown', runter, true);
       const zuruecksetzen = () => {
         document.body.style.paddingBottom = ursprung ?? '';
