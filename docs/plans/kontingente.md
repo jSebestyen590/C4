@@ -175,8 +175,15 @@ Branch: `claude/kontingente` (nicht der automatische Worktree-Name), PR gegen `m
 
 ## Stand der Umsetzung
 
-Stand 14.12.2026, Branch `claude/kontingente`, PR #150, auf dev deployt (nach Feedback-Runde 5, `main` mit hono 5
+Stand 14.12.2026, Branch `claude/kontingente`, PR #150, auf dev deployt (nach Feedback-Runde 6; `main` mit hono 5
 hineingemergt).
+
+Feedback-Runde 6 (14.12.2026):
+
+- Zwei neue Push-Arten (`kontingente.abschliessen`, `kontingente.finanzen`, siehe [kontingente.md](../kontingente.md#benachrichtigungen)).
+  (a) Empfänger: Mitglieder der letzten Schicht plus verantwortliche Person; Zeitpunkte: Event-Ende und Folgetag 12:00.
+  (b) Täglich ab 9:00 an `finanzen:buchen`, nur noch nicht gemeldete Kontingente (offen nach Event-Ende oder per Rechnung ohne
+  Entwurf). `KontingentEventInfo` trägt dafür `ende`.
 
 Feedback-Runde 5 (14.12.2026):
 

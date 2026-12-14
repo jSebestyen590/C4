@@ -226,6 +226,20 @@ export const BENACHRICHTIGUNGS_ARTEN = [
     minuten: null,
     abschaltbar: false,
   },
+  {
+    // After the end of an event (and the next day at 12:00) while a Kontingent is still open; goes to the last Schicht and the responsible member.
+    key: 'kontingente.abschliessen',
+    bereich: 'kontingente',
+    standardAktiv: true,
+    minuten: null,
+  },
+  {
+    // Daily from 09:00: new Kontingente still open after the event or paid by invoice without a Rechnungsentwurf; goes to holders of `finanzen:buchen`.
+    key: 'kontingente.finanzen',
+    bereich: 'kontingente',
+    standardAktiv: true,
+    minuten: null,
+  },
 ] as const satisfies readonly BenachrichtigungsArt[];
 
 export type BenachrichtigungsArtKey = (typeof BENACHRICHTIGUNGS_ARTEN)[number]['key'];

@@ -53,6 +53,7 @@ export interface KontingentEventInfo {
   /** The Kategorie's name when the event has no title. */
   titel: string;
   beginn: Date;
+  ende: Date;
   abgesagt: boolean;
 }
 
@@ -409,6 +410,7 @@ export function createKontingentStore(db: Db): KontingentStore {
         titel: events.titel,
         kategorie: eventKategorien.name,
         beginn: events.beginn,
+        ende: events.ende,
         abgesagt: events.abgesagt,
       })
       .from(events)
@@ -417,7 +419,13 @@ export function createKontingentStore(db: Db): KontingentStore {
     return new Map(
       rows.map((r) => [
         r.id,
-        { id: r.id, titel: r.titel || r.kategorie, beginn: r.beginn, abgesagt: r.abgesagt },
+        {
+          id: r.id,
+          titel: r.titel || r.kategorie,
+          beginn: r.beginn,
+          ende: r.ende,
+          abgesagt: r.abgesagt,
+        },
       ]),
     );
   };

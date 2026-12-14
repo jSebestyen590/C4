@@ -39,6 +39,8 @@ export interface FakeKontingentEvent {
   titel: string;
   /** ISO timestamp. */
   beginn: string;
+  /** ISO timestamp; defaults to `beginn`. */
+  ende?: string;
   abgesagt: boolean;
 }
 
@@ -54,7 +56,15 @@ export function createFakeKontingentStore() {
 
   const eventInfo = (id: string): KontingentEventInfo | undefined => {
     const e = events.get(id);
-    return e ? { id, titel: e.titel, beginn: new Date(e.beginn), abgesagt: e.abgesagt } : undefined;
+    return e
+      ? {
+          id,
+          titel: e.titel,
+          beginn: new Date(e.beginn),
+          ende: new Date(e.ende ?? e.beginn),
+          abgesagt: e.abgesagt,
+        }
+      : undefined;
   };
   const entwurfMap = (kontingentId: string) =>
     new Map(

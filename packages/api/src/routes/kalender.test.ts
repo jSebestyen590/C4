@@ -1197,6 +1197,8 @@ describe('kalender', () => {
         'schulungen.bestaetigen',
         'schulungen.unbestaetigt',
         'mitglieder.aktiviert',
+        'kontingente.abschliessen',
+        'kontingente.finanzen',
       ]);
       expect(anfang[5]).toMatchObject({ aktiv: true, abschaltbar: false });
       expect(

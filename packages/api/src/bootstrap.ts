@@ -27,6 +27,7 @@ import {
 } from './onedrive';
 import { registriereKalenderAufgaben } from './kalenderBenachrichtigungen';
 import { registriereGeburtstagAufgaben } from './geburtstagBenachrichtigungen';
+import { registriereKontingentAufgaben } from './kontingentBenachrichtigungen';
 import { registriereKalenderSerien } from './kalenderSerien';
 import { createSecretLeser } from './secrets';
 import { createPartyMail } from './partymail';
@@ -104,6 +105,26 @@ export function createProduction(optionen: { verifyToken?: TokenVerifier } = {})
   });
   const posten = createPostenStore(db);
   const rechteUeberlassungen = createRechteUeberlassungenStore(db);
+  const kontingente = createKontingentStore(db);
+  registriereKontingentAufgaben(benachrichtigungen, {
+    kalender,
+    kontingente,
+    posten,
+    rechteUeberlassungen,
+    userAdmin,
+    namen: async (subs) => {
+      const [rows, konten] = await Promise.all([mitglieder.alle(), userAdmin.konten()]);
+      return new Map(
+        subs.map((sub) => {
+          const zeile = rows.find((r) => r.sub === sub);
+          return [
+            sub,
+            konten.get(sub)?.username || `${zeile?.vorname ?? ''} ${zeile?.nachname ?? ''}`.trim(),
+          ];
+        }),
+      );
+    },
+  });
   const themen = createThemenStore(db);
   const todos = createTodosStore(db);
   registriereTodoAufgaben(benachrichtigungen, todos);
@@ -247,7 +268,7 @@ export function createProduction(optionen: { verifyToken?: TokenVerifier } = {})
     lagerAbgleich: createLagerAbgleichStore(db),
     finanzen,
     buch: createBuchStore(db),
-    kontingente: createKontingentStore(db),
+    kontingente,
     protokolle: protokolleStore,
     privatpartys,
     schulungen,

@@ -4,7 +4,7 @@
 
 Für manche Events vereinbart eine Gastgeberin vorab ein **Kontingent**: Sie zahlt die Getränke ihrer Gäste bis zu einer Summe. Die App ersetzt die Papierliste: Kontingent am Event anlegen, am Handy per Tipp abstreichen, abschließen. Es ist ein Nebenbuch wie das Buch ([buch.md](./buch.md)): keine Journalbuchungen, keine Konten. Alles Geld läuft bar über die Eventkasse. Plan: [plans/kontingente.md](./plans/kontingente.md).
 
-Abschnitte: Arten und Ablauf, Bargeld, Rechte, Abstreichen, Storno und Abschluss, Rechnungsentwurf, Betragsliste und Tasten, Event löschen, Datenmodell, API, Seiten, Wichtige Dateien, Bekannte Grenze
+Abschnitte: Arten und Ablauf, Bargeld, Rechte, Abstreichen, Storno und Abschluss, Rechnungsentwurf, Betragsliste und Tasten, Event löschen, Datenmodell, API, Seiten, Benachrichtigungen, Wichtige Dateien, Bekannte Grenze
 
 ## Arten und Ablauf
 
@@ -91,10 +91,20 @@ Drizzle in `packages/api/src/db/schema.ts`. Rest-Prüfung und Abschluss laufen i
 - `/finanzen/kontingente`: Übersicht (Tabelle ab `md`, Karten darunter), Filter offen / per Rechnung / alle, Rechnungsentwurf. Kachel auf `/finanzen`, Hilfetext `HILFE.kontingente`.
 - `/finanzen/kontingente/betraege`: Betragsliste (Pool) pflegen.
 
+## Benachrichtigungen
+
+Zwei abschaltbare Push-Arten (Bereich „Getränke-Kontingente“, Details in [benachrichtigungen.md](./benachrichtigungen.md#kontingente)):
+
+- `kontingente.abschliessen`: Erinnerung „Kontingent abschließen“ bei Event-Ende und am Folgetag um 12:00, solange ein Kontingent des Events
+  offen ist. Empfänger sind die Mitglieder der letzten Schicht und die verantwortliche Person, ohne Rechteprüfung. Ein offenes Kontingent
+  verlinkt direkt auf die Kontingent-Seite, mehrere auf das Event.
+- `kontingente.finanzen`: täglich ab 9:00 an Inhaber:innen von `finanzen:buchen`, nur über neue Fälle (nach Event-Ende offen oder per
+  Rechnung ohne Rechnungsentwurf), Link auf `/finanzen/kontingente`.
+
 ## Wichtige Dateien
 
 - Shared: `packages/shared/src/kontingente.ts` (Schemas, DTOs, `kontingentStand`, `formelAusAuswahl`).
-- API: `packages/api/src/kontingente.ts` (Store, plus `.fake.ts`), `packages/api/src/routes/kontingente.ts`; Löschsperre in `packages/api/src/kalender.ts`.
+- API: `packages/api/src/kontingente.ts` (Store, plus `.fake.ts`), `packages/api/src/routes/kontingente.ts`; Löschsperre in `packages/api/src/kalender.ts`; Push in `packages/api/src/kontingentBenachrichtigungen.ts`.
 - Web: `EventKontingente.tsx`, `BetragTasten.tsx`, `BetragAuswahl.tsx`, `abstreichLogik.ts`, `haptik.ts`, `kontingentDaten.ts`, `pages/KontingentPage.tsx`, `pages/FinanzenKontingentePage.tsx`, `pages/FinanzenKontingentBetraegePage.tsx` (alle unter `packages/web/src/`).
 - E2E: Routen in `packages/e2e/routen.ts`, Id-Quelle in `packages/e2e/setup/idQuellen.ts`.
 
