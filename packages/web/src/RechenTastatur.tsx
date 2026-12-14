@@ -42,6 +42,11 @@ const TASTEN: ReadonlyArray<readonly [string, string, 'zeichen' | 'op' | 'loesch
 
 const LANG_MS = 500;
 
+// Body padding before the keypad opened, and the pending (delayed) restore. Module-wide so that a quick
+// reopen neither takes the keypad padding as "original" nor lets the old restore cut it off.
+let ursprung: string | null = null;
+let rueckbau: (() => void) | null = null;
+
 /**
  * Calculator keypad for `BetragFeld` with `rechnen` on touch devices (native phone keypads have no
  * operators). Fixed at the bottom, gives the page bottom padding of its own height while open and
@@ -73,7 +78,13 @@ export function RechenTastatur({
   useEffect(() => {
     const el = leiste;
     if (!el) return;
-    const alt = document.body.style.paddingBottom;
+    rueckbau?.(); // abort a restore still pending from a keypad that just closed
+    ursprung ??= document.body.style.paddingBottom;
+    let zeigerUnten = false;
+    const runter = () => {
+      zeigerUnten = true;
+    };
+    document.addEventListener('pointerdown', runter, true);
     const ruhig = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     const anpassen = () => {
       const hoehe = el.getBoundingClientRect().height;
@@ -81,7 +92,8 @@ export function RechenTastatur({
       const feld = eingabe.current;
       if (!feld) return;
       const rahmen = (feld.closest('.mantine-InputWrapper-root') ?? feld).getBoundingClientRect();
-      const kante = el.getBoundingClientRect().top || window.innerHeight - hoehe;
+      // End position: the keypad is still sliding in, its current top is not final (fixed at the bottom).
+      const kante = window.innerHeight - hoehe;
       const zuTief = rahmen.bottom + 8 - kante;
       if (zuTief > 0) window.scrollBy({ top: zuTief, behavior: ruhig ? 'auto' : 'smooth' });
     };
@@ -90,7 +102,30 @@ export function RechenTastatur({
     beobachter?.observe(el);
     return () => {
       beobachter?.disconnect();
-      document.body.style.paddingBottom = alt;
+      document.removeEventListener('pointerdown', runter, true);
+      const zuruecksetzen = () => {
+        document.body.style.paddingBottom = ursprung ?? '';
+        ursprung = null;
+        rueckbau = null;
+      };
+      if (!zeigerUnten) return zuruecksetzen();
+      // The tap that closes the keypad is still running: shrinking the page now would clamp the scroll
+      // position, the content jumps and the click misses its button. Restore after the click.
+      const ende = () => {
+        clearTimeout(frist);
+        document.removeEventListener('click', ende, true);
+        document.removeEventListener('pointercancel', ende, true);
+        zuruecksetzen();
+      };
+      const frist = setTimeout(ende, 600);
+      document.addEventListener('click', ende, true);
+      document.addEventListener('pointercancel', ende, true);
+      rueckbau = () => {
+        clearTimeout(frist);
+        document.removeEventListener('click', ende, true);
+        document.removeEventListener('pointercancel', ende, true);
+        rueckbau = null;
+      };
     };
   }, [eingabe, leiste]);
 

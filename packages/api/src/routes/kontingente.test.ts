@@ -569,6 +569,52 @@ describe('kontingente', () => {
     expect((await entwurf('nix')).status).toBe(404);
   });
 
+  it('treats a discarded Rechnungsentwurf like none: new draft, Abschluss reversible', async () => {
+    const t = await setup();
+    const rechnung = await t.kontingent({ art: 'nachtraeglich', einzahlungCent: undefined });
+    await t.abstreichen(rechnung, 700);
+    await t.abschliessen(rechnung, 'rechnung', 700);
+    const entwurf = async () => {
+      const res = await t.anfrage(
+        'admin-token',
+        'POST',
+        `/finanzen/kontingente/${rechnung}/rechnungsentwurf`,
+        {},
+      );
+      expect(res.status).toBe(201);
+      return ((await res.json()) as { id: string }).id;
+    };
+    const liste = async () =>
+      (
+        await t.lesen<{ id: string; rechnungsentwurfId: string | null }[]>(
+          'vorstand-token',
+          '/finanzen/kontingente?status=rechnung',
+        )
+      )[0]?.rechnungsentwurfId;
+    const erster = await entwurf();
+    expect(await liste()).toBe(erster);
+    const verwerfen = (id: string) =>
+      t.anfrage('admin-token', 'DELETE', `/finanzen/rechnung-entwuerfe/${id}`);
+    expect((await verwerfen(erster)).status).toBe(200);
+    expect(await liste()).toBeNull();
+    const detail = await t.lesen<K>('member-token', `/kontingente/${rechnung}`);
+    expect(detail.abschluesse?.[0]).toMatchObject({ rechnungsentwurfId: null });
+    // A new draft can be created and discarded again.
+    const zweiter = await entwurf();
+    expect(zweiter).not.toBe(erster);
+    expect(await liste()).toBe(zweiter);
+    expect((await verwerfen(zweiter)).status).toBe(200);
+    expect(await liste()).toBeNull();
+    // The Abschluss can be reversed.
+    const aufheben = await t.anfrage(
+      'member-token',
+      'POST',
+      `/kontingente/abschluesse/${detail.abschluesse?.[0]?.id}/storno`,
+      { ...t.schluessel(), begruendung: 'x' },
+    );
+    expect(aufheben.status).toBe(201);
+  });
+
   it('blocks deleting an event with Kontingente', async () => {
     const t = await setup();
     t.kalender.eventLoeschen.mockResolvedValue(true);

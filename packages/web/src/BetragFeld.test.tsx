@@ -79,6 +79,22 @@ describe('BetragFeld Rechentastatur', () => {
     expect(tastatur()).toBeNull();
   });
 
+  it('keeps the body padding until the click that closed the keypad is over', () => {
+    document.body.style.paddingBottom = '';
+    rendern(true);
+    fokussieren();
+    act(() => {
+      document.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      eingabe().blur();
+    });
+    expect(tastatur()).toBeNull();
+    expect(document.body.style.paddingBottom).not.toBe('');
+    act(() => {
+      document.dispatchEvent(new Event('click', { bubbles: true }));
+    });
+    expect(document.body.style.paddingBottom).toBe('');
+  });
+
   it('has no keypad without rechnen', () => {
     rendern(true, false);
     expect(eingabe().inputMode).toBe('decimal');

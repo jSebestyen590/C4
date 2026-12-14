@@ -336,6 +336,26 @@ Vorbedingung: Event "E2E Nachweis", Pool mit "E2E Bier", "E2E Wein", "E2E Wasser
 22. Öffne die Event-Seite: Erwartet "Bar über die Kasse: +15,00 € / −6,00 €" (unverändert durch das Rechnungs-Kontingent)
     Erwartet (Gesamt): Das Kontingent ist per Rechnung abgeschlossen und hat genau einen Entwurf; keine Konsolenfehler. Aufräumen: Entwurf verwerfen ("Entwurf verwerfen"), Testdaten mit Präfix E2E.
 
+### Rechnungsentwurf verwerfen
+
+Route: /finanzen/kontingente → /finanzen/rechnungen/entwurf/:id → /kalender/events/:id/kontingente/:kontingentId · Breite: Desktop (Finanzen), dann Telefon für die Kontingent-Seite · Spec: kontingente.spec.ts (ändert Daten, Finanzen-Pfad)
+Vorbedingung: Event "E2E Verwerfen" mit Kontingent "Nachträglich" (extern "E2E Verworfen"), 7,00 € verbraucht und per Rechnung abgeschlossen (per API), Benutzer Testuser2 (Admin).
+
+1. Öffne /finanzen/kontingente, Tab "Per Rechnung"
+2. Erwartet: Zeile "E2E Verwerfen" mit Button "Rechnungsentwurf anlegen", kein Link "Zum Entwurf"
+3. Klick Button "Rechnungsentwurf anlegen"
+4. Erwartet: Route /finanzen/rechnungen/entwurf/:id
+5. Klick Button "Entwurf verwerfen", im Dialog "Entwurf verwerfen?" Klick Button "Verwerfen"
+6. Erwartet: Route /finanzen/rechnungen
+7. Öffne /finanzen/kontingente, Tab "Per Rechnung"
+8. Erwartet: Zeile "E2E Verwerfen" ohne Link "Zum Entwurf", mit Button "Rechnungsentwurf anlegen"
+9. Klick Button "Rechnungsentwurf anlegen", dann wieder "Entwurf verwerfen" und "Verwerfen"
+10. Erwartet: Route /finanzen/rechnungen
+11. Öffne die Kontingent-Seite des Kontingents: Erwartet Text "Per Rechnung, 7,00 €"
+12. Klick Button "Abschluss-Aktionen", Menüpunkt "Abschluss stornieren", Feld "Begründung" = "E2E Entwurf verworfen", Klick Button "Stornieren"
+13. Erwartet: Dialog zu, Button "Abschließen" sichtbar (Kontingent wieder offen)
+    Erwartet (Gesamt): Nach dem Verwerfen verhält sich das Kontingent wie "per Rechnung ohne Entwurf"; keine Konsolenfehler. Aufräumen: Testdaten mit Präfix E2E.
+
 ### Kontingent mit Preisauswahl anlegen und Beträge anpassen
 
 Route: /finanzen/kontingente/betraege, danach /kalender/events/<id> und die Kontingent-Seite · Breite: Telefon (Pool-Teil Desktop) · Spec: kontingente.spec.ts (ändert Daten, Finanzen)
@@ -371,14 +391,14 @@ Route: /kalender/events/:id/kontingente/:kontingentId · Breite: Telefon mit Tou
 Vorbedingung: offenes Kontingent mit Rest ≥ 0,20 € (z. B. Vorauszahlung „E2E Preis“ im Event „E2E Nachweis“)
 
 1. Kontingent-Seite öffnen. Erwartet: unter „Freie Eingabe“ keine Reihe + − × ÷
-2. Klick Feld „z. B. 3 × 1,50“. Erwartet: Feld `inputMode=none`; Tastenfeld unten mit „(“, „)“, „⌫“, „÷“, „7“…„9“, „×“, „4“…„6“, „−“, „1“…„3“, „+“, „,“, „0“, „Fertig“; jede Taste ≥ 48 px hoch; Feld und Button „Abstreichen“ über dem Tastenfeld; `body` hat `padding-bottom` in Tastenfeld-Höhe, am Seitenende liegt der letzte Verlaufseintrag über dem Tastenfeld; kein horizontaler Scroll
+2. Klick Feld „z. B. 3 × 1,50“. Erwartet: Feld `inputMode=none`; Tastenfeld unten mit „(“, „)“, „⌫“, „÷“, „7“…„9“, „×“, „4“…„6“, „−“, „1“…„3“, „+“, „,“, „0“, „Fertig“; jede Taste ≥ 48 px hoch; Feld, Ergebniszeile und Button „Abstreichen“ liegen ohne Hand-Scroll über dem Tastenfeld (die Seite scrollt selbst); `body` hat `padding-bottom` in Tastenfeld-Höhe, am Seitenende liegt der letzte Verlaufseintrag über dem Tastenfeld; kein horizontaler Scroll
 3. Klick „2“, „,“, „5“, „×“, „3“. Erwartet: Feld „2,5×3“, Ergebniszeile „= 7,50 €“
 4. Klick „⌫“ einmal. Erwartet: Feld „2,5×“
 5. Langer Druck auf „⌫“ (≥ 1 s). Erwartet: Feld leer
 6. Klick „(“, „1“, „+“, „2“, „)“, „×“, „2“. Erwartet: Feld „(1+2)×2“, „= 6,00 €“
 7. Klick „Fertig“. Erwartet: Tastenfeld weg, Feld behält „(1+2)×2“ und „= 6,00 €“, `body` ohne `padding-bottom`
 8. Klick Feld erneut, dann Klick auf leere Fläche außerhalb. Erwartet: Tastenfeld schließt, Wert bleibt
-9. Feld leeren (lang „⌫“), „2“, „×“, „0“, „,“, „1“, Klick „Abstreichen“. Erwartet: Tastenfeld schließt, Verlauf „0,20 € Abgestrichen 2×0,1“, Feld leer, Rest um 0,20 € niedriger; Eintrag danach stornieren
+9. Feld leeren (lang „⌫“), „2“, „×“, „0“, „,“, „1“, ein einziger Klick „Abstreichen“. Erwartet: Tastenfeld schließt und es wird gebucht (kein zweiter Klick nötig), Verlauf „0,20 € Abgestrichen 2×0,1“, Feld leer, Rest um 0,20 € niedriger; Eintrag danach stornieren
 10. Desktop ohne Touch (`(pointer: coarse)` false): Fokus auf das Feld. Erwartet: kein Tastenfeld (`[data-rechentastatur]` fehlt), `inputMode=decimal`, „2*3“ über die Tastatur ergibt „= 6,00 €“
 
 ### Mehrfachtipp-Zähler

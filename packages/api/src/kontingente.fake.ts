@@ -53,6 +53,7 @@ export function createFakeKontingentStore() {
   const eintraege: KontingentEintragRow[] = [];
   const abschluesse: KontingentAbschlussRow[] = [];
   const entwuerfe: KontingentRechnungsentwurfRow[] = [];
+  const verworfen = new Set<string>();
 
   const eventInfo = (id: string): KontingentEventInfo | undefined => {
     const e = events.get(id);
@@ -69,7 +70,7 @@ export function createFakeKontingentStore() {
   const entwurfMap = (kontingentId: string) =>
     new Map(
       entwuerfe
-        .filter((e) => e.kontingentId === kontingentId)
+        .filter((e) => e.kontingentId === kontingentId && !verworfen.has(e.id))
         .map((e) => [e.abschlussId, e.entwurfId]),
     );
   const zeilen = (id: string) => ({
@@ -239,7 +240,7 @@ export function createFakeKontingentStore() {
       if (!row || stand.abschluss?.id !== abschlussId || stand.abschluss.art !== 'rechnung') {
         throw new KontingentKonflikt(KONTINGENT_ABSCHLUSS_NICHT_RECHNUNG);
       }
-      if (entwuerfe.some((e) => e.abschlussId === abschlussId)) {
+      if (entwuerfe.some((e) => e.abschlussId === abschlussId && !verworfen.has(e.id))) {
         throw new KontingentKonflikt('Zu diesem Abschluss gibt es schon einen Rechnungsentwurf.');
       }
       entwuerfe.push({
@@ -251,6 +252,9 @@ export function createFakeKontingentStore() {
         erstelltAm: new Date(),
       });
     },
+    async rechnungsentwurfVerworfen(entwurfId) {
+      for (const e of entwuerfe) if (e.entwurfId === entwurfId) verworfen.add(e.id);
+    },
   };
-  return { store, events, kontingente, eintraege, abschluesse, entwuerfe, betraege };
+  return { store, events, kontingente, eintraege, abschluesse, entwuerfe, verworfen, betraege };
 }

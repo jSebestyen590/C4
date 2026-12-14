@@ -1574,7 +1574,7 @@ export const kontingentAbschluesse = pgTable('kontingent_abschluesse', {
 });
 export type KontingentAbschlussRow = typeof kontingentAbschluesse.$inferSelect;
 
-/** The Rechnungsentwurf created from a Per-Rechnung Abschluss (insert-only, unique per Abschluss). */
+/** The Rechnungsentwurf created from a Per-Rechnung Abschluss (insert-only; a discarded draft is noted in `kontingentEntwurfVerworfen`). */
 export const kontingentRechnungsentwuerfe = pgTable('kontingent_rechnungsentwuerfe', {
   id: text('id').primaryKey(),
   kontingentId: text('kontingent_id')
@@ -1589,6 +1589,17 @@ export const kontingentRechnungsentwuerfe = pgTable('kontingent_rechnungsentwuer
   erstelltAm: timestamp('erstellt_am', { withTimezone: true }).notNull(),
 });
 export type KontingentRechnungsentwurfRow = typeof kontingentRechnungsentwuerfe.$inferSelect;
+
+/** A Rechnungsentwurf Vermerk whose draft was discarded (insert-only, unique per Vermerk). */
+export const kontingentEntwurfVerworfen = pgTable('kontingent_entwurf_verworfen', {
+  id: text('id').primaryKey(),
+  vermerkId: text('vermerk_id')
+    .notNull()
+    .references(() => kontingentRechnungsentwuerfe.id),
+  verworfenVon: text('verworfen_von').notNull(),
+  verworfenAm: timestamp('verworfen_am', { withTimezone: true }).notNull(),
+});
+export type KontingentEntwurfVerworfenRow = typeof kontingentEntwurfVerworfen.$inferSelect;
 
 /** Protocol of a cash count of a Fach (insert-only). `buchungId`: the difference booking, if any. */
 export const finZaehlungen = pgTable('fin_zaehlungen', {

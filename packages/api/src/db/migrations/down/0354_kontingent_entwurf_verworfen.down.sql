@@ -1,0 +1,1 @@
+DROP TABLE IF EXISTS kontingent_entwurf_verworfen

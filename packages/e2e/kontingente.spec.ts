@@ -454,6 +454,80 @@ test('Kontingent nachträglich, per Rechnung abschließen und Rechnungsentwurf a
   }
 });
 
+test('Rechnungsentwurf verwerfen', async ({ page, request, browser, baseURL }) => {
+  const a = api(request);
+  const vorher = await holeBetraege(a);
+  await setzeBetraege(a, BETRAEGE);
+  const titel = `E2E Verwerfen ${suffix()}`;
+  const eventId = await legeEventAn(a, titel);
+  // Vorbedingung per API: Kontingent „Nachträglich“ (extern), 7,00 € verbraucht, per Rechnung abgeschlossen.
+  const kontingentId = await legeKontingentAn(a, {
+    eventId,
+    art: 'nachtraeglich',
+    externName: 'E2E Verworfen',
+  });
+  await a.post(`/api/kontingente/${kontingentId}/eintraege`, {
+    idempotenzSchluessel: crypto.randomUUID(),
+    typ: 'verbrauch',
+    betragCent: 700,
+  });
+  await a.post(`/api/kontingente/${kontingentId}/abschluss`, {
+    idempotenzSchluessel: crypto.randomUUID(),
+    art: 'rechnung',
+    erwartetCent: 700,
+  });
+  const desktop = await alsDesktop(browser, baseURL ?? '');
+  const d = desktop.page;
+  const konsole = beobachteConsole(page);
+  const konsoleD = beobachteConsole(d);
+  try {
+    const zeile = () => d.getByRole('row').filter({ hasText: titel });
+    const uebersicht = async () => {
+      await d.goto('finanzen/kontingente');
+      await expect(d.getByLabel('Kontingente werden geladen')).toHaveCount(0);
+      await d.getByText('Per Rechnung', { exact: true }).click();
+      await expect(zeile()).toHaveCount(1);
+    };
+    const entwurfAnlegenUndVerwerfen = async () => {
+      await zeile().getByRole('button', { name: 'Entwurf anlegen' }).click();
+      await expect(d).toHaveURL(/\/finanzen\/rechnungen\/entwurf\/[\w-]+$/);
+      await d.getByRole('button', { name: 'Entwurf verwerfen' }).click();
+      await d
+        .getByRole('dialog', { name: 'Entwurf verwerfen?' })
+        .getByRole('button', { name: 'Verwerfen' })
+        .click();
+      await expect(d).toHaveURL(/\/finanzen\/rechnungen/);
+    };
+
+    await uebersicht();
+    await expect(zeile().getByRole('link', { name: 'Zum Entwurf' })).toHaveCount(0);
+    await entwurfAnlegenUndVerwerfen();
+
+    // Nach dem Verwerfen: kein Link, erneut ein Entwurf anlegbar (und wieder verwerfbar).
+    await uebersicht();
+    await expect(zeile().getByRole('link', { name: 'Zum Entwurf' })).toHaveCount(0);
+    await expect(zeile().getByRole('button', { name: 'Entwurf anlegen' })).toBeVisible();
+    await entwurfAnlegenUndVerwerfen();
+
+    // Der Abschluss lässt sich stornieren.
+    await page.goto(`kalender/events/${eventId}/kontingente/${kontingentId}`);
+    await expect(page.getByText('Per Rechnung, 7,00 €')).toBeVisible();
+    await page.getByRole('button', { name: 'Abschluss-Aktionen' }).click();
+    await page.getByRole('menuitem', { name: 'Abschluss stornieren' }).click();
+    const storno = page.getByRole('dialog', { name: 'Abschluss stornieren' });
+    await storno.getByLabel('Begründung').fill('E2E Entwurf verworfen');
+    await storno.getByRole('button', { name: 'Stornieren', exact: true }).click();
+    await expect(storno).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Abschließen', exact: true })).toBeVisible();
+    expect(konsole()).toEqual([]);
+    expect(konsoleD()).toEqual([]);
+  } finally {
+    await desktop.context.close();
+    await raeumeEventAuf(a, eventId);
+    await setzeBetraege(a, vorher);
+  }
+});
+
 /** Legt Event und offene Vorauszahlung per API an (Tasten wie angegeben) und öffnet die Kontingent-Seite. */
 async function offenesKontingent(
   page: Page,
@@ -719,26 +793,20 @@ test('Freie Eingabe mit Rechentastatur (Touch)', async ({ page, request, browser
       const box = await taster(name).boundingBox();
       expect(box?.height ?? 0, name).toBeGreaterThanOrEqual(47.5);
     }
+    // Animation abwarten: das Tastenfeld sitzt am unteren Rand.
+    await expect
+      .poll(async () => {
+        const b = (await tastenfeld.boundingBox())!;
+        return Math.round(b.y + b.height - (page.viewportSize()?.height ?? 0));
+      })
+      .toBe(0);
     const tastenBox = (await tastenfeld.boundingBox())!;
     const abstreichen = page.getByRole('button', { name: 'Abstreichen', exact: true });
     const unten = async (el: typeof feld) => {
       const box = (await el.boundingBox())!;
       return box.y + box.height;
     };
-    // Erwartet: Die Seite scrollt Feld und Knopf über das Tastenfeld. Beim ersten Öffnen tut sie es nicht, weil das
-    // Tastenfeld einfährt und seine Oberkante beim Messen noch unten liegt (Mangel der App, siehe Bericht). Der Test
-    // vermerkt das und scrollt dann von Hand, damit der Rest des Ablaufs geprüft wird.
-    if ((await unten(abstreichen)) > tastenBox.y + 1) {
-      test.info().annotations.push({
-        type: 'Mangel',
-        description:
-          'Das Feld liegt nach dem Öffnen des Tastenfelds unter dem Tastenfeld (kein Scroll).',
-      });
-      await page.evaluate(
-        (dy) => window.scrollBy(0, dy),
-        (await unten(abstreichen)) - tastenBox.y + 8,
-      );
-    }
+    // Die Seite scrollt von selbst: Feld, Ergebniszeile und Abstreichen liegen über dem Tastenfeld.
     await expect.poll(() => unten(feld)).toBeLessThanOrEqual(tastenBox.y);
     await expect.poll(() => unten(abstreichen)).toBeLessThanOrEqual(tastenBox.y + 1);
     const padding = await page.evaluate(() =>
@@ -755,6 +823,7 @@ test('Freie Eingabe mit Rechentastatur (Touch)', async ({ page, request, browser
     await tippe('2', 'Komma', '5', 'Mal', '3');
     await expect(feld).toHaveValue('2,5×3');
     await expect(page.getByText('= 7,50 €')).toBeVisible();
+    await expect.poll(() => unten(page.getByText('= 7,50 €'))).toBeLessThanOrEqual(tastenBox.y);
     await tippe('Löschen');
     await expect(feld).toHaveValue('2,5×');
     await langLoeschen();
@@ -782,24 +851,10 @@ test('Freie Eingabe mit Rechentastatur (Touch)', async ({ page, request, browser
     await langLoeschen();
     await tippe('2', 'Mal', '0', 'Komma', '1');
     await expect(page.getByText('= 0,20 €')).toBeVisible();
+    await expect.poll(() => unten(abstreichen)).toBeLessThanOrEqual(tastenBox.y + 1);
     await abstreichen.click();
     await expect(tastenfeld).toHaveCount(0);
-    // Der Tipp schließt das Tastenfeld schon beim Drücken; verschiebt sich der Knopf dabei, geht der Klick verloren
-    // (Mangel der App, siehe Bericht). Dann tippt der Test noch einmal.
-    const gebucht = await expect(standFeld(page))
-      .toHaveText('9,80 €', { timeout: 2_000 })
-      .then(
-        () => true,
-        () => false,
-      );
-    if (!gebucht) {
-      test.info().annotations.push({
-        type: 'Mangel',
-        description:
-          'Abstreichen bei offenem Tastenfeld: erster Tipp schließt nur das Tastenfeld, es wird nichts gebucht.',
-      });
-      await abstreichen.click();
-    }
+    // Ein einziger Tipp schließt das Tastenfeld und bucht.
     await expect(standFeld(page)).toHaveText('9,80 €');
     await expect(page.getByText('2×0,1', { exact: true })).toBeVisible();
     await expect(feld).toHaveValue('');

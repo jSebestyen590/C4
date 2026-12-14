@@ -21,6 +21,7 @@ import {
   kontingentBetraege,
   kontingentEintraege,
   kontingentRechnungsentwuerfe,
+  kontingentEntwurfVerworfen,
   kontingentTasten,
   kontingente,
   type KontingentAbschlussRow,
@@ -146,6 +147,8 @@ export interface KontingentStore {
     entwurfId: string,
     sub: string,
   ): Promise<void>;
+  /** A Rechnungsentwurf was discarded: its Vermerk no longer counts (no-op without Vermerk). */
+  rechnungsentwurfVerworfen(entwurfId: string, sub: string): Promise<void>;
 }
 
 export const KONTINGENT_ABGESCHLOSSEN =
@@ -451,7 +454,21 @@ export function createKontingentStore(db: Db): KontingentStore {
         .from(kontingentRechnungsentwuerfe)
         .where(inArray(kontingentRechnungsentwuerfe.kontingentId, ids)),
     ]);
-    return { eintraege, abschluesse, entwuerfe };
+    // A Vermerk of a discarded draft no longer counts.
+    const verworfen =
+      entwuerfe.length === 0
+        ? []
+        : await q
+            .select({ vermerkId: kontingentEntwurfVerworfen.vermerkId })
+            .from(kontingentEntwurfVerworfen)
+            .where(
+              inArray(
+                kontingentEntwurfVerworfen.vermerkId,
+                entwuerfe.map((e) => e.id),
+              ),
+            );
+    const weg = new Set(verworfen.map((v) => v.vermerkId));
+    return { eintraege, abschluesse, entwuerfe: entwuerfe.filter((e) => !weg.has(e.id)) };
   };
 
   const zusammenbauen = async (q: Q, rows: KontingentRow[]): Promise<KontingentMitStand[]> => {
@@ -763,6 +780,34 @@ export function createKontingentStore(db: Db): KontingentStore {
               erstelltAm: new Date(),
             };
             await tx.insert(kontingentRechnungsentwuerfe).values(zeile);
+          }),
+        VERSUCHE,
+        undefined,
+        WARTEN_MS,
+      ),
+
+    rechnungsentwurfVerworfen: (entwurfId, sub) =>
+      mitWiederholung(
+        () =>
+          db.transaction(async (tx) => {
+            const vermerke = await tx
+              .select()
+              .from(kontingentRechnungsentwuerfe)
+              .where(eq(kontingentRechnungsentwuerfe.entwurfId, entwurfId));
+            const vermerk = vermerke[0];
+            if (!vermerk) return;
+            await sperreBeruehren(tx, `kontingent:${vermerk.kontingentId}`);
+            const [schon] = await tx
+              .select({ id: kontingentEntwurfVerworfen.id })
+              .from(kontingentEntwurfVerworfen)
+              .where(eq(kontingentEntwurfVerworfen.vermerkId, vermerk.id));
+            if (schon) return;
+            await tx.insert(kontingentEntwurfVerworfen).values({
+              id: randomUUID(),
+              vermerkId: vermerk.id,
+              verworfenVon: sub,
+              verworfenAm: new Date(),
+            });
           }),
         VERSUCHE,
         undefined,
