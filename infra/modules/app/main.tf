@@ -248,7 +248,7 @@ resource "aws_secretsmanager_secret" "secrets" {
 resource "aws_lambda_function" "api" {
   function_name    = "${local.name}-api"
   role             = aws_iam_role.lambda.arn
-  runtime          = "nodejs22.x"
+  runtime          = "nodejs26.x"
   architectures    = ["arm64"]
   handler          = "index.handler"
   filename         = data.archive_file.lambda.output_path
