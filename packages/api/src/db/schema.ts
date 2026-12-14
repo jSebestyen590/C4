@@ -24,6 +24,9 @@ import type {
   SteuersatzArt,
   EuerZeile,
   IfcoGrundflaeche,
+  KontingentAbschlussArt,
+  KontingentArt,
+  KontingentEintragTyp,
   LagerortArt,
   MhdArt,
   SchichtArt,
@@ -873,6 +876,40 @@ export const protokolle = pgTable('protokolle', {
 });
 export type ProtokollRow = typeof protokolle.$inferSelect;
 
+/** Archived minutes (old PDFs, imported by script); unique index `protokoll_archiv_sha_idx` on `sha256`. */
+export const protokollArchiv = pgTable('protokoll_archiv', {
+  id: text('id').primaryKey(),
+  sha256: text('sha256').notNull(),
+  datum: date('datum', { mode: 'string' }).notNull(),
+  /** `sitzung` or `mitgliederversammlung`. */
+  art: text('art').$type<'sitzung' | 'mitgliederversammlung'>().notNull(),
+  titel: text('titel').notNull(),
+  /** Original file name. */
+  dateiname: text('dateiname').notNull(),
+  s3Key: text('s3_key').notNull(),
+  groesse: integer('groesse').notNull(),
+  seiten: integer('seiten').notNull(),
+  erstelltAm: timestamp('erstellt_am', { withTimezone: true }).notNull(),
+  /** Cognito sub, null for the import. */
+  geaendertVon: text('geaendert_von'),
+  geaendertAm: timestamp('geaendert_am', { withTimezone: true }).notNull(),
+});
+export type ProtokollArchivRow = typeof protokollArchiv.$inferSelect;
+
+/** Extracted text of one page of an archived PDF (no foreign key). */
+export const protokollArchivSeiten = pgTable(
+  'protokoll_archiv_seiten',
+  {
+    archivId: text('archiv_id').notNull(),
+    seite: integer('seite').notNull(),
+    text: text('text').notNull(),
+    /** Headings of the page as JSON (`Ueberschrift[]`, `text` not `jsonb`: DSQL); null = none derived. */
+    ueberschriften: text('ueberschriften'),
+  },
+  (t) => [primaryKey({ columns: [t.archivId, t.seite] })],
+);
+export type ProtokollArchivSeiteRow = typeof protokollArchivSeiten.$inferSelect;
+
 /** Global "Dienste fehlen" reminders; `id` is `erinnerung-<minutenVorher>`. */
 export const kalenderFehltErinnerungen = pgTable('kalender_fehlt_erinnerungen', {
   id: text('id').primaryKey(),
@@ -1458,6 +1495,111 @@ export const buchEintraege = pgTable('buch_eintraege', {
   erstelltAm: timestamp('erstellt_am', { withTimezone: true }).notNull(),
 });
 export type BuchEintragRow = typeof buchEintraege.$inferSelect;
+
+/** Global list of preset amounts for the Kontingente (changeable configuration: PUT replaces the list). */
+export const kontingentBetraege = pgTable('kontingent_betraege', {
+  id: text('id').primaryKey(),
+  bezeichnung: text('bezeichnung'),
+  betragCent: bigint('betrag_cent', { mode: 'number' }).notNull(),
+  position: integer('position').notNull(),
+  erstelltAm: timestamp('erstellt_am', { withTimezone: true }).notNull(),
+});
+export type KontingentBetragRow = typeof kontingentBetraege.$inferSelect;
+
+/** Amount buttons chosen for one Kontingent: a copy of the preset list at that time (UI configuration, replaced as a whole). */
+export const kontingentTasten = pgTable('kontingent_tasten', {
+  id: text('id').primaryKey(),
+  kontingentId: text('kontingent_id')
+    .notNull()
+    .references(() => kontingente.id),
+  bezeichnung: text('bezeichnung'),
+  betragCent: bigint('betrag_cent', { mode: 'number' }).notNull(),
+  position: integer('position').notNull(),
+});
+export type KontingentTasteRow = typeof kontingentTasten.$inferSelect;
+
+/** Drinks quota of one event for one recipient (insert-only). Exactly one of `mitgliedSub`/`externName` is set. */
+export const kontingente = pgTable('kontingente', {
+  id: text('id').primaryKey(),
+  eventId: text('event_id')
+    .notNull()
+    .references(() => events.id),
+  art: text('art').$type<KontingentArt>().notNull(),
+  /** Cognito sub, deliberately without a foreign key. */
+  mitgliedSub: text('mitglied_sub'),
+  externName: text('extern_name'),
+  notiz: text('notiz'),
+  /** Unique index. */
+  idempotenzSchluessel: text('idempotenz_schluessel').notNull(),
+  erstelltVon: text('erstellt_von').notNull(),
+  erstelltAm: timestamp('erstellt_am', { withTimezone: true }).notNull(),
+});
+export type KontingentRow = typeof kontingente.$inferSelect;
+
+/** Einzahlung or Verbrauch of a Kontingent (insert-only); a Storno row carries the negated amount. */
+export const kontingentEintraege = pgTable('kontingent_eintraege', {
+  id: text('id').primaryKey(),
+  kontingentId: text('kontingent_id')
+    .notNull()
+    .references(() => kontingente.id),
+  typ: text('typ').$type<KontingentEintragTyp>().notNull(),
+  betragCent: bigint('betrag_cent', { mode: 'number' }).notNull(),
+  formel: text('formel'),
+  /** Unique index: an entry is reversed at most once. */
+  stornoVon: text('storno_von'),
+  stornoBegruendung: text('storno_begruendung'),
+  /** Unique index. */
+  idempotenzSchluessel: text('idempotenz_schluessel').notNull(),
+  erstelltVon: text('erstellt_von').notNull(),
+  erstelltAm: timestamp('erstellt_am', { withTimezone: true }).notNull(),
+});
+export type KontingentEintragRow = typeof kontingentEintraege.$inferSelect;
+
+/** Abschluss of a Kontingent (insert-only); a Storno row carries the negated amount and reopens it. */
+export const kontingentAbschluesse = pgTable('kontingent_abschluesse', {
+  id: text('id').primaryKey(),
+  kontingentId: text('kontingent_id')
+    .notNull()
+    .references(() => kontingente.id),
+  art: text('art').$type<KontingentAbschlussArt>().notNull(),
+  betragCent: bigint('betrag_cent', { mode: 'number' }).notNull(),
+  notiz: text('notiz'),
+  /** Unique index: an Abschluss is reversed at most once. */
+  stornoVon: text('storno_von'),
+  stornoBegruendung: text('storno_begruendung'),
+  /** Unique index. */
+  idempotenzSchluessel: text('idempotenz_schluessel').notNull(),
+  erstelltVon: text('erstellt_von').notNull(),
+  erstelltAm: timestamp('erstellt_am', { withTimezone: true }).notNull(),
+});
+export type KontingentAbschlussRow = typeof kontingentAbschluesse.$inferSelect;
+
+/** The Rechnungsentwurf created from a Per-Rechnung Abschluss (insert-only; a discarded draft is noted in `kontingentEntwurfVerworfen`). */
+export const kontingentRechnungsentwuerfe = pgTable('kontingent_rechnungsentwuerfe', {
+  id: text('id').primaryKey(),
+  kontingentId: text('kontingent_id')
+    .notNull()
+    .references(() => kontingente.id),
+  abschlussId: text('abschluss_id')
+    .notNull()
+    .references(() => kontingentAbschluesse.id),
+  /** No foreign key: the draft row is deleted when the Rechnung is issued. */
+  entwurfId: text('entwurf_id').notNull(),
+  erstelltVon: text('erstellt_von').notNull(),
+  erstelltAm: timestamp('erstellt_am', { withTimezone: true }).notNull(),
+});
+export type KontingentRechnungsentwurfRow = typeof kontingentRechnungsentwuerfe.$inferSelect;
+
+/** A Rechnungsentwurf Vermerk whose draft was discarded (insert-only, unique per Vermerk). */
+export const kontingentEntwurfVerworfen = pgTable('kontingent_entwurf_verworfen', {
+  id: text('id').primaryKey(),
+  vermerkId: text('vermerk_id')
+    .notNull()
+    .references(() => kontingentRechnungsentwuerfe.id),
+  verworfenVon: text('verworfen_von').notNull(),
+  verworfenAm: timestamp('verworfen_am', { withTimezone: true }).notNull(),
+});
+export type KontingentEntwurfVerworfenRow = typeof kontingentEntwurfVerworfen.$inferSelect;
 
 /** Protocol of a cash count of a Fach (insert-only). `buchungId`: the difference booking, if any. */
 export const finZaehlungen = pgTable('fin_zaehlungen', {

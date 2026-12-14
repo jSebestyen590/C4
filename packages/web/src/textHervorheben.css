@@ -1,0 +1,51 @@
+/* Search hits marked with the CSS Custom Highlight API (see textHervorheben.ts). */
+::highlight(protokoll-treffer) {
+  background-color: var(--mantine-color-yellow-3);
+  color: inherit;
+}
+
+/* The current hit (arrows "Stelle" in the preview) is stronger than the other hits. */
+::highlight(protokoll-treffer-aktiv) {
+  background-color: var(--mantine-color-orange-4);
+  color: inherit;
+}
+
+/* Minimal pdf.js text layer: transparent text over the page canvas (PdfSeiten with `begriffe`). */
+.pdfTextLayer {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  line-height: 1;
+  text-size-adjust: none;
+  -webkit-text-size-adjust: none;
+  transform-origin: 0 0;
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  --min-font-size-inv: calc(1 / var(--min-font-size));
+}
+.pdfTextLayer :is(span, br) {
+  color: transparent;
+  position: absolute;
+  white-space: pre;
+  transform-origin: 0 0;
+}
+.pdfTextLayer > :not(.markedContent),
+.pdfTextLayer .markedContent span:not(.markedContent) {
+  --font-height: 0;
+  font-size: calc(var(--text-scale-factor) * var(--font-height));
+  --scale-x: 1;
+  --rotate: 0deg;
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+}
+.pdfTextLayer .markedContent {
+  display: contents;
+}
+
+/* The text layer lies over the canvas: translucent so the canvas text stays readable. */
+.pdfTextLayer ::highlight(protokoll-treffer) {
+  background-color: rgba(255, 224, 51, 0.38);
+}
+
+.pdfTextLayer ::highlight(protokoll-treffer-aktiv) {
+  background-color: rgba(255, 146, 43, 0.5);
+}

@@ -220,10 +220,10 @@ export const finanzenRechnungenRoutes = (ctx: RoutenKontext) => {
         },
       )
       .delete('/finanzen/rechnung-entwuerfe/:id', auth, finanzenBuchen, async (c) => {
-        gefunden(
-          await deps.finanzen.rechnungEntwurfLoeschen(c.req.param('id')),
-          'Entwurf nicht gefunden',
-        );
+        const id = c.req.param('id');
+        gefunden(await deps.finanzen.rechnungEntwurfLoeschen(id), 'Entwurf nicht gefunden');
+        // A Kontingent Vermerk of this draft no longer counts.
+        await deps.kontingente.rechnungsentwurfVerworfen(id, c.get('user').sub);
         return c.json({ ok: true });
       })
       .post(

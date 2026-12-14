@@ -62,7 +62,34 @@ Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und 
 
 - `ZahlFeld` (`ZahlFeld.tsx`): statt `NumberInput`; große -/+ Buttons, die die Tastatur nicht öffnen.
 - `BetragFeld` (`BetragFeld.tsx`): Eurobetrag in ganzen Cent (`value: number | null`), `onWert(cent, exaktCent?, formel?)`,
-  `negativ`, `rechnen` (Rechnen im Feld), `formel`.
+  `negativ`, `rechnen` (Rechnen im Feld), `formel`, `ergebnisAnzeigen` (mit `rechnen`: Ergebnis einer Rechnung als „= 4,50 €“
+  unter dem Feld). Mit `rechnen` liest der Parser auch × ÷ − `:` und Klammern; auf Touch-Geräten erscheint die `RechenTastatur`.
+- `RechenTastatur` (`RechenTastatur.tsx` + `.module.css`): Rechentastatur für `BetragFeld` mit `rechnen`, nur bei `(pointer: coarse)`
+  (Handy/Tablet) und nicht disabled/readOnly; am Desktop bleibt `inputMode="decimal"`. Das Feld bekommt `inputMode="none"`
+  (keine System-Tastatur), solange es fokussiert ist, liegt unten ein fixiertes Tastenfeld (Portal, z-index 300, fährt von unten ein,
+  Safe-Area, Raster max. 480 px): `( ) ⌫ ÷ / 7 8 9 × / 4 5 6 − / 1 2 3 + / , 0 Fertig`, Tasten 52 px, Operatoren `light`,
+  „Fertig“ gefüllt. Fügt an der Cursorposition ein (`zeichenEinfuegen`/`zeichenLoeschen`), Tasten halten den Fokus im Feld. ⌫ löscht
+  Auswahl bzw. ein Zeichen, lang (500 ms) das ganze Feld (mit Vibration). „Fertig“ und Tipp außerhalb blurren das Feld (Wert
+  wird wie sonst übernommen). Solange offen: `body`-Padding unten in Höhe des Tastenfelds und das Feld samt Ergebniszeile wird
+  sichtbar gescrollt (gerechnet mit der Endhöhe `innerHeight - Höhe`, nicht mit der noch einfahrenden Oberkante). Ein Container mit `data-rechentastatur-ziel` um das Feld
+  erweitert den sichtbar gehaltenen Bereich, z. B. um den zugehörigen Absende-Knopf (Kontingent-Seite). Das Tastenfeld hängt am `visualViewport`
+  (`bottom` nach `resize`/`scroll`, Sichtbarkeit gerechnet mit dessen Unterkante); `BetragFeld` fokussiert das Feld bei einem
+  Touch-Tipp selbst ohne Browser-Scroll (`focus({ preventScroll: true })`, sonst scrollt iOS es Richtung Mitte). Das Padding
+  bleibt nach dem Schließen bis zum Ende des Tipps (`click`, Fallback 600 ms) stehen, sonst springt die gescrollte Seite und der
+  Knopf, der das Tastenfeld geschlossen hat, löst nicht aus; ein Tipp genügt.
+- `BetragTasten` (`BetragTasten.tsx` + `BetragTasten.module.css`): Raster großer Betrags-Tasten (`SimpleGrid` 3/4 Spalten,
+  mind. 64 px) mit sofortigem Buchen pro Tipp. `useAbstreichen({ buchen, stornieren })` hält die Logik: serielle Warteschlange
+  (`SeriellWarteschlange` aus `abstreichLogik.ts`), eigener Idempotenz-Schlüssel je Tipp, Vibration (`haptik.ts`:
+  `vibrieren(muster)`, abgesichert, iOS ohne), grünes Aufleuchten sofort beim Tipp (optimistisch, ohne Drück-Animation; `leuchtKlasse(a, key)`, `standKlasse(a)` erst nach
+  Bestätigung; bei `prefers-reduced-motion` nur Farbwechsel), bei Fehler ein großer Dialog „Nicht abgestrichen“ (bleibt bis OK,
+  mehrere Fehler teilen sich einen Dialog). `<BetragTasten betraege restCent abstreichen onGesperrt>`
+  graut Tasten über dem Rest aus und zählt schnelles Mehrfachtippen auf dieselbe Taste (Pause ≤ 1,5 s, optimistisch): ab dem 2. Tipp eine Blase „2×“, „3×“ … auf der Oberkante der Taste (absolut, `pointer-events: none`, kein Layout-Sprung), poppt je
+  Tipp, blendet nach der Pause aus (`prefers-reduced-motion`: nur Ein-/Ausblenden); `<AbstreichMeldung>` rendert den Fehlerdialog (keine Rückgängig-Leiste, Fehltipps
+  werden per Storno im Verlauf zurückgenommen). Genutzt auf der Kontingent-Seite (`pages/KontingentPage.tsx`).
+- `BetragAuswahl` (`BetragAuswahl.tsx`): antippbare Checkbox-Zeilen (`Checkbox.Card`, ganze Zeile, ≥ 42 px, Bezeichnung links, Betrag
+  rechts, tabular-nums) zur Auswahl aus einer Betragsliste. `<BetragAuswahl pool value onChange kannVerwalten laedt>`;
+  Reihenfolge = Pool, Werte, die nicht mehr im Pool stehen, mit „nicht mehr in den Vorgaben“ (nur abwählbar); leerer Pool: Hinweis
+  mit Link zur Pflege. Genutzt beim Anlegen und „Beträge anpassen“ eines Kontingents.
 - `StueckelungFeld` (`StueckelungFeld.tsx`): Bargeld-Stückelung.
 
 ## Datum und Zeit
@@ -115,9 +142,11 @@ Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und 
   (`protokoll/SitzungsthemaBaustein.tsx`, beide Buttons stehen auch auf dem Handy in einer Zeile) und über `OffeneThemen`
   (`protokoll/OffeneThemen.tsx`: Liste offener Themen unter der Gliederung mit „Einfügen“ bzw. Badge „Im Protokoll“). `MitgliedName`
   (`themen/ThemaAnzeige.tsx`): Name als `StatusName` ohne Link (Einreicher:in, Schließer:in). Siehe [themen.md](./themen.md).
-- Ausklappbarer Navigationseintrag (`NavGruppe` in `AppLayout.tsx`, Logik `navigation.ts`: `navSichtbar`, `pfadAktiv`, `kindAktiv`): Eintrag mit
+- Ausklappbarer Navigationseintrag (`NavGruppe` in `AppLayout.tsx`, Logik `navigation.ts`: `navSichtbar`, `pfadAktiv`, `aktivesKind`, `kindAktiv`): Eintrag mit
   `kinder` (z. B. „Sitzungen“ > Protokolle, Themen, Todos, Umfragen). Gruppe mit eigener Seite (`to`, z. B. „Kalender“ > Privatpartys,
-  „Lager“ > Inventar, Waren, „Finanzen“ > Buch, Meine Belege): `show` gilt nur für diese Seite, Klick auf den Namen führt dorthin; ohne
+  „Lager“ > Inventar, Verleih, Waren, „Finanzen“ > Buch, Meine Belege): `show` gilt nur für diese Seite, Klick auf den Namen führt dorthin; ohne
+  Das `to` eines Kindes darf eine Query tragen (z. B. „Lager“ > Verleih → `/inventar?ansicht=verliehen`); `aktivesKind(kinder, pathname, search)`
+  liefert höchstens ein aktives Kind, ein Query-Treffer gewinnt vor Pfad-Treffern. Ohne
   sichtbare Kinder ist sie ein normaler Link ohne Pfeil. Gruppe ohne eigene Seite: Klick navigiert zum ersten sichtbaren Kind, ohne sichtbare
   Kinder verschwindet sie. Klick auf den Namen klappt auf, der Pfeil klappt nur auf/zu (42px Touch-Ziel); offen und aktiv, solange die eigene
   Seite oder ein Kind die aktuelle Seite ist.
@@ -137,12 +166,13 @@ Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und 
   (`schulungDaten.ts`) im Event- und im Umfrage-Formular.
 - Kopieren-Knopf: Mantine `CopyButton` mit `ActionIcon size={42}`, `IconCopy`/`IconCheck` (`timeout={1500}`; der Icon-Wechsel zum Haken ist die Rückmeldung, ein Tooltip erscheint auf dem iPhone nicht). Vorbild `HashAnzeige.tsx` (dort mit Tooltip), genutzt auch in den Status-Kacheln auf `/mitglieder` (E-Mail-Adressen für Admins) und als Monitor-Link (`MonitorLink`: readOnly-`TextInput` mit dem Knopf als `rightSection`; in der Monitor-Liste als eigener Knopf, der die Klick-Karte nicht öffnet).
 - `LoeschenDialog` (`LoeschenDialog.tsx`): Löschen mit Angebot „stattdessen archivieren“ bei 409.
-- `InfoHinweis` / `FeldLabel` (`InfoHinweis.tsx`): Hilfetext per Info-Icon an einem Feld bzw. Label mit Hilfe. Breite nach Inhalt, höchstens `min(36rem, 100vw - 2rem)`; `\n` im Text wird als Zeilenumbruch gezeigt.
+- `InfoHinweis` / `FeldLabel` (`InfoHinweis.tsx`): Hilfetext per Info-Icon an einem Feld bzw. Label mit Hilfe (Popover, antippbar; auch für die Such-Syntax der Protokoll-Suche). Breite nach Inhalt, höchstens `min(36rem, 100vw - 2rem)`; `\n` im Text wird als Zeilenumbruch gezeigt.
 - Fehlertexte: `fehlerText(e, standard)` und `fehlerAnzeigen(e)` aus `warenApi.ts`; Feldfehler aus zod über
   `zodFeldFehler(...ergebnisse)` (`zodFehler.ts`, erste Meldung je Feld für `error={fehler.feld}`).
 - Bild-Upload: `bildSkalieren` (verkleinert auf 2000 px, immer JPEG) und `bildPut` (PUT auf die presigned URL mit Fortschritt) aus `bildLogik.ts` (`packages/web/src/bildLogik.ts`, allgemein nutzbar); im Protokoll-Editor, im Feedback-Formular (`feedbackBildHochladen` in `feedbackDaten.ts`) und im Anleitungen-Formular.
 - Fokus im Modal: `data-autofocus` am ersten Feld.
 - `NeuerTabLink` (`NeuerTabLink.tsx`) / `BereichLink` (mit Icon): interner Link, der die Zielseite im `TabDrawer` (`TabDrawer.tsx`, Drawer von rechts) öffnet, damit die aktuelle Seite bleibt. Normaler Linksklick = Drawer; Mittelklick, Cmd/Ctrl/Shift-Klick = Browser-Standard (neuer Tab, `href` bleibt). „Hier öffnen“ navigiert das Hauptfenster; Ein `NeuerTabLink`/`BereichLink` im Drawer öffnet einen zweiten Drawer über dem ersten (Stapel); X, Escape und Overlay schließen nur die oberste Ebene. Jede Navigation des Hauptfensters (auch „Hier öffnen“ jeder Ebene, normale Links im Drawer, Browser-Zurück) schließt den ganzen Stapel. `ZurueckLink` ist im Drawer ausgeblendet (`useImTabDrawer()`). Interne Links „daneben öffnen“ immer darüber, nie rohes `target="_blank"` mit `Link`.
+- Kopfleiste rechts (`AppLayout.tsx`): Feedback-Icon (Link auf `/feedback/neu`, siehe [feedback.md](./feedback.md)), Teilen, Profilbild; alle als `ActionIcon size={42} radius="xl"`.
 - Teilen: `TeilenKnopf` (`AppLayout.tsx`) in der Kopfleiste neben dem Profilbild teilt die aktuelle Seite über den Teilen-Dialog des Systems (`navigator.share`, wichtig in der Homescreen-App ohne Browserleiste); ohne Web Share API wird der Link in die Zwischenablage kopiert. Das Icon oben im iOS-Teilen-Dialog ist nicht steuerbar (Kompass); die Link-Vorschau beim Empfänger kommt aus den `og:`-Tags in `index.html` (Logo `icon-512.png`; der Deploy macht den Bildpfad absolut, sonst zeigt Telegram kein Bild).
 
 ## Rich-Text und Vollbild-Overlays
@@ -150,6 +180,13 @@ Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und 
 - `RichTextEditor` / `RichTextAnzeige` (`RichTextEditor.tsx`): schlanker TipTap-Editor (StarterKit + Link; Toolbar Fett, Kursiv, Listen, Link, Knöpfe 42px) und schreibgeschützte Anzeige desselben JSON. Unabhängig vom Protokoll-Editor; genutzt für Anleitungen ([anleitungen.md](./anleitungen.md)).
 - Lesemodus-Overlay (`pages/AnleitungLesenPage.tsx`, Logik `lesemodusLogik.ts`): Muster für ein Vollbild-Overlay innerhalb von `AppLayout` (Login bleibt nötig): `position: fixed`, `zIndex` 150 über Kopfleiste und Navigation, Body-Scroll gesperrt, `role="dialog"` (damit `PullToRefresh` es ignoriert), Safe-Area-Abstände, Schritt per `replace` in der URL (`?schritt=`, kein History-Eintrag; Schließen per `navigate(-1)`, wenn die Übersicht mit `state.vonUebersicht` eingestiegen ist), Wischen/Pfeiltasten/Escape, Wake Lock, Bild-Vollansicht per `Modal fullScreen`.
 - `ZoomBild` (`ZoomBild.tsx`, `react-zoom-pan-pinch`): Bild mit Zoom und Verschieben, begrenzt auf seinen Rahmen (`overflow: hidden`). `modus="rahmen"`: nur Pinch, bei Zoom 1 bleibt Seiten-Scrollen/Wischen (`touch-action: pan-y`), `onGezoomt` meldet Zoom > 1 (dann Schritt-Wischen aus), `onTap` nicht direkt nach einer Geste. `modus="vollbild"`: füllt den Platz, Mausrad, Doppeltipp, Pan, `touch-action: none`.
+- `BonScanner` (`belegScan/BonScanner.tsx`): Vollbild-Modal (`100dvh`, Safe-Area) zum Scannen langer Kassenbons: Kamera mit Führungsrahmen und eingeblendeter Überlappung, Auslöser, Miniaturen (neu aufnehmen/löschen), Vorschau mit Pflicht-Checkbox, Ergebnis ein mehrseitiges PDF (`onFertig(file)`). Abschnitte lassen sich auf der unbearbeiteten Basis zuschneiden: `ZuschnittEditor` (`belegScan/ZuschnittEditor.tsx`, `react-image-crop`, freies Rechteck, 42-px-Griffe, aktueller Zuschnitt vorbelegt, Abbrechen/Zurücksetzen/Übernehmen) steht im Vollbild-`ZuschnittDialog` (Aufnahme-Ansicht) und inline in der Übersicht unter jedem Abschnitt („Zuschneiden“, nur ein Bild gleichzeitig; Übernehmen setzt die Bestätigung zurück). `ZuschnittDialog` mit eigenem `hinweis` dient auch in `BelegDateiFeld` für jedes einzelne Bild aus Kamera, Mediathek/Datei-Auswahl oder Drag & Drop (ohne Zuschnitt bleibt das Original; PDFs und nicht dekodierbare Bilder wie HEIC ohne Zuschnitt). Eingebunden in `BelegDateiFeld`.
+- `PdfSeiten` (`PdfSeiten.tsx`, `pdfjs-dist`): alle Seiten eines PDFs als Canvas untereinander (Breite = Containerbreite, `devicePixelRatio`-scharf; Prop `seite` scrollt nach dem Rendern zu dieser Seite, genutzt auf `ProtokollArchivPage`), weil Handys im iframe nur Seite 1 zeigen. Genutzt von `BelegVorschau` (Zoom-Buttons gelten auch für PDFs; Erfassung, Beleg-Detail, Mein Beleg, Rechnung).
+- `Fundstelle` (`Fundstelle.tsx`, Logik `fundstelleLogik.ts`): Ausschnitt eines Suchtreffers mit Ortszeile und den `markierungen` als Mantine `Mark`; Props `fundstelle` (`ProtokollFundstelleDto`). Genutzt in den Treffer-Karten der Protokoll-Suche (`ProtokollSuchePage`), allgemein für Volltext-Treffer nutzbar.; zeigt `ort · Pfad → …`, wenn `pfad` gesetzt ist (`ortZeile`).
+- `TrefferVorschau` (`protokoll/TrefferVorschau.tsx`): Overlay (Mantine `Drawer.Root`, rechts, `size="min(52rem, 100%)"`, `zIndex` 300) mit Kopf (Titel, Datum · Art, zwei beschriftete Pfeilpaare „Protokoll ◀ n / m ▶“ und „Stelle im Protokoll ▲ k / n ▼“, „Protokoll öffnen“, X; Knöpfe 42 px; darunter klein und gedimmt die Fundstelle als `ortZeile`, bei Archiv mit „Seite n“) und dem Dokument eines Suchtreffers; Muster für „Treffer in der Liste ansehen, ohne die Liste zu verlassen“ (Zustand in der URL, Öffnen per Push, siehe [protokolle.md](./protokolle.md#suche-und-archiv)). Der Kopf liegt über dem Scroll-Container; seine gemessene Höhe (ResizeObserver) steht als `scroll-padding-top` am Container, damit Sprünge das Ziel nicht verdecken. Die PDF-Markierung ist halbtransparent (Textebene über dem Canvas). Die aktuelle Stelle ist orange (`aktiveStelleMarkieren`, `::highlight(protokoll-treffer-aktiv)`), Inhalte melden ihre Ranges per `onStellen` (`PdfSeiten`, `AppInhalt`); Logik in `protokoll/sucheLogik.ts`, Markieren in `protokoll/useStellenMarkierung.ts`; die Ortszeile im Kopf folgt der aktuellen Stelle.
+- `textHervorheben.ts` (`textHervorheben(container, begriffe)`, `trefferRanges`, `zuRangeScrollen`): markiert Suchbegriffe in gerendertem Text per CSS Custom Highlight API (`::highlight(protokoll-treffer)` in `textHervorheben.css`, gelb); TreeWalker über die Textknoten, Treffererkennung `trefferBereiche` aus `@c4/shared` (Umlaute, Groß-/Kleinschreibung, Wortanfang, Phrase). Gibt die Ranges und `aufraeumen()` zurück; ohne Highlight-API wird nichts markiert.
+- `PdfSeiten` Prop `begriffe`: rendert je Seite die pdf.js-`TextLayer` (transparent über dem Canvas, minimales CSS in `textHervorheben.css`), markiert die Treffer mit `textHervorheben` und scrollt zum ersten Treffer auf Seite `seite`.
+- `useDokumentEingabe(dto, inhalt, kopf, bilder)` (`protokoll/useDokumentEingabe.ts`): baut die `DokumentEingabe` für `ProtokollDokumentAnsicht` (Mitglieder, Betrachter:in, Kategorien, Bilder); genutzt von `ProtokollPage` (Live-Daten) und `TrefferVorschau` (gespeicherter Stand).
 
 ## Sortieren
 

@@ -98,7 +98,7 @@ they only carry the tools they need, so each call starts with a much smaller con
   (migrations, secrets and infra are shared by dev and every local stack). Before deploying, check
   `gh run list --workflow deploy.yml --limit 5`: deploy only if the latest dev deploy is `main` (or your
   own branch); if it is another branch, another session is using dev, so ask the user first. After
-  testing, merging to `main` redeploys dev from `main`.
+  testing, merging to `main` redeploys dev from `main` (not for merges that only touch `docs/` or `*.md`).
 - Deploy with `gh workflow run deploy.yml --ref <branch> -f env=dev` (a push to `main` deploys dev
   automatically, tags `v*` deploy prod after the repo owner approves it in the `prod` environment).
   Commit and push first; the workflow deploys the pushed ref.

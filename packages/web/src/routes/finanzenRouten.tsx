@@ -10,6 +10,8 @@ import { FinanzenRechnungsstellerPage } from '../pages/FinanzenRechnungsstellerP
 import { FinanzenRechnungDetailPage } from '../pages/FinanzenRechnungDetailPage';
 import { FinanzenRechnungEinstellungenPage } from '../pages/FinanzenRechnungEinstellungenPage';
 import { FinanzenSumupPage } from '../pages/FinanzenSumupPage';
+import { FinanzenKontingentBetraegePage } from '../pages/FinanzenKontingentBetraegePage';
+import { FinanzenKontingentePage } from '../pages/FinanzenKontingentePage';
 import { FinanzenRechnungenPage } from '../pages/FinanzenRechnungenPage';
 import { FinanzenRechnungPage } from '../pages/FinanzenRechnungPage';
 import { FinanzenRechnungsempfaengerPage } from '../pages/FinanzenRechnungsempfaengerPage';
@@ -298,6 +300,26 @@ export function finanzenRouten() {
           <Protected permission="finanzen:lesen">
             <RequireUsername>
               <FinanzenSumupPage />
+            </RequireUsername>
+          </Protected>
+        }
+      />
+      <Route
+        path="/finanzen/kontingente"
+        element={
+          <Protected permission="finanzen:lesen">
+            <RequireUsername>
+              <FinanzenKontingentePage />
+            </RequireUsername>
+          </Protected>
+        }
+      />
+      <Route
+        path="/finanzen/kontingente/betraege"
+        element={
+          <Protected permission="finanzen:verwalten">
+            <RequireUsername>
+              <FinanzenKontingentBetraegePage />
             </RequireUsername>
           </Protected>
         }

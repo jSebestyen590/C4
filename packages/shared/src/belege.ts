@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { Anrede } from './anrede';
 import { heuteBerlin, monateVerschieben } from './datum';
 import {
   finanzDatumSchema,
@@ -801,6 +802,10 @@ export interface EinreichungDto {
   /** Number of the booked Beleg, once booked. */
   belegNummer: string | null;
   eingereichtAm: string | null;
+  /** Booked sum, once booked (may differ from the submitted `betragCent` after a correction). */
+  gebuchtCent: number | null;
+  /** Anrede of the Finanzer:in who booked it; null while not booked or without a profile. */
+  gebuchtVonAnrede: Anrede | null;
 }
 
 /** `GET /api/finanzen/einreichungen/auswahl`: slim choices for the submission form of a member. */

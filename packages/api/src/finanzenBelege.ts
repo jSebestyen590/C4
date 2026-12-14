@@ -380,7 +380,9 @@ export function planeErstattung(
 export type EinreichungAktion = 'ok' | 'fehlt' | 'nicht_eingereicht';
 
 /** An own submission: the DTO plus the file reference (the route adds the presigned URL). */
-export interface EinreichungEintrag extends EinreichungDto {
+export interface EinreichungEintrag extends Omit<EinreichungDto, 'gebuchtVonAnrede'> {
+  /** Sub of the Finanzer:in who booked it. */
+  gebuchtVon: string | null;
   datei: BelegDatei | null;
   posten: {
     kategorieId: string | null;
@@ -1013,6 +1015,8 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
         verworfenGrund: e.verworfenGrund,
         belegNummer: null,
         eingereichtAm: e.eingereichtAm?.toISOString() ?? null,
+        gebuchtCent: null,
+        gebuchtVon: null,
         datei: d.datei,
         posten: d.posten.map((p) => ({
           kategorieId: 'kategorieId' in p ? (p.kategorieId ?? null) : null,
@@ -1074,6 +1078,8 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
           verworfenGrund: null,
           belegNummer: b.nummer,
           eingereichtAm: b.eingereichtAm?.toISOString() ?? null,
+          gebuchtCent: b.summeCent,
+          gebuchtVon: b.erstelltVon,
           datei: dateiAus(b),
           posten: postenRows
             .filter((p) => p.belegId === b.id)

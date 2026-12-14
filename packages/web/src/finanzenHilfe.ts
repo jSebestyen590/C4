@@ -183,6 +183,8 @@ export const HILFE = {
       'Die Rangliste sortiert nach Umsatz in Euro: Striche mal Strichwert plus Bar. Abzahlungen zählen nicht. Stornierte Einträge zählen nicht mit.',
   },
   belege: {
+    einreichungStatus:
+      'Eingereicht: Die Finanzer:innen haben den Beleg noch nicht geprüft. Verworfen: Er wird nicht gebucht, der Grund steht am Beleg. Gebucht: Er ist geprüft und als Auslage gebucht, die Erstattung steht noch aus. Erstattet: Du hast das Geld zurückbekommen. Storniert: Die Buchung wurde rückgängig gemacht. „Gebucht“ zählt den gebuchten Betrag; weicht er von deinem ab, steht er rot am Beleg. „Eingereicht“ zählt die noch nicht geprüften Belege mit deinem Betrag.',
     nummer:
       'Die Belegnummer (B-Jahr-Nummer, z. B. B-2027-0001) wird beim Buchen vergeben, lückenlos je Jahr. Das Jahr ist das des Buchens, nicht das Belegdatum. Entwürfe haben noch keine Nummer.',
     datei:
@@ -192,7 +194,7 @@ export const HILFE = {
     kategorie:
       'Kategorien sind die Aufwandskonten im Kontenplan, auf die die Ausgabe gebucht wird.',
     preisRechnen:
-      'Im Preisfeld darfst du rechnen mit + - * / und Klammern, z. B. (7,99 + 4,50)/12. Meist teilst du den Gesamtpreis durch die Anzahl. Das Feld zeigt das Ergebnis auf Cent gerundet; der Betrag der Zeile wird mit dem exakten Preis gerechnet (Preis mal Anzahl, gerundet).',
+      'Im Preisfeld darfst du rechnen mit + - * / und Klammern, z. B. (7,99 + 4,50)/12. Meist teilst du den Gesamtpreis durch die Anzahl. Am Handy erscheint dafür ein Tastenfeld mit den Rechenzeichen. Das Feld zeigt das Ergebnis auf Cent gerundet; der Betrag der Zeile wird mit dem exakten Preis gerechnet (Preis mal Anzahl, gerundet).',
     serienerfassung:
       'Neuer Beleg: Nach dem Buchen öffnet sich gleich ein leerer Beleg. Eingereichter Beleg: Nach dem Buchen oder Verwerfen geht es mit der nächsten Einreichung weiter (älteste zuerst). Ausgeschaltet kommst du zur Beleg-Seite.',
     modus:
@@ -254,6 +256,14 @@ export const HILFE = {
       'Ein Artikel ist ein Name, der auf gebuchten Posten vorkommt (Kategorie-Posten). Seine Steuersatz-Vorgabe wird beim Erfassen eines Postens mit diesem Namen vorausgewählt; im Beleg kannst du sie weiter ändern. Gebuchte Belege bleiben unverändert.',
     steuersatz:
       'Standard-Steuersatz des Artikels: wird bei einem neuen Posten mit diesem Namen vorausgewählt.',
+  },
+  kontingente: {
+    erklaerung:
+      'Ein Kontingent ist ein Getränke-Konto eines Events für eine Person: Bei einer Vorauszahlung zahlt sie vorab bar in die Eventkasse ein und es wird davon abgestrichen, bis der Rest zurückgezahlt wird. Bei „Nachträglich“ wird abgestrichen und am Ende bar bezahlt oder per Rechnung abgerechnet. Das Bargeld läuft über die Zählung der Eventkasse.',
+    rechnung:
+      'Kontingente, die per Rechnung abgeschlossen wurden. Der Rechnungsentwurf wird mit dem Abschlussbetrag vorbelegt und kann vor dem Stellen noch geändert werden. Pro Abschluss gibt es nur einen Entwurf.',
+    betraege:
+      'Diese Beträge erscheinen als große Tasten beim Abstreichen, in der hier gezeigten Reihenfolge. Die Bezeichnung ist optional. Speichern ersetzt die ganze Liste; bereits abgestrichene Einträge ändern sich nicht.',
   },
   rechnungen: {
     istVersteuerung:

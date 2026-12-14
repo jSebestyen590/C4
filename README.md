@@ -121,6 +121,11 @@ Browser E2E tests (Playwright, against dev or the local stack, not part of CI): 
    the OneDrive account. The full procedure is in [docs/bilder.md](docs/bilder.md#einrichtung-einmalig); it is done per
    environment in the app, nothing for it lives in Terraform.
 
+10. **Import the Protokoll archive** (old minutes as PDF; optional): `pnpm dev:env <env>` points
+    `packages/api/.env.local` at the environment, then `AWS_PROFILE=C4 pnpm protokolle:archiv lesen ...` and
+    `... importieren ...`; dev first, check, then prod, and `pnpm dev:env` afterwards. The full procedure (manifest CSV,
+    scans without text, pitfalls) is in [docs/protokolle.md](docs/protokolle.md#archiv-import).
+
 ### GitHub setup
 
 The deploy roles trust the repository's OIDC `sub` claim, which uses immutable ids
@@ -196,7 +201,7 @@ deploys **dev**; pushing a tag `v*` (e.g. `git tag v1.0.0 && git push origin v1.
 (after the `prod` environment approval). `workflow_dispatch` can deploy either env manually. The
 deploy roles come from `infra/bootstrap`.
 
-Deploy order (`deploy-env.yml`): lint, typecheck, test, build, `terraform init`, read the current outputs,
+Deploy order (`deploy-env.yml`): build (lint, typecheck and tests run in `ci.yml`; prod deploys only commits with a green CI `check`), `terraform init`, read the current outputs,
 **migrate the database first** (only if the environment already has a database), `terraform plan`, then
 `terraform apply` of that plan, publish the web build, smoke test (`curl /api/health` for reachability, then `aws lambda invoke` with `{"c4":"health"}` for the database check; the step fails on `FunctionError`). A first-ever deploy has no database yet
 and migrates after the apply. Because the old Lambda keeps running against the new schema for a moment,
@@ -227,6 +232,8 @@ run `pnpm dev:env` once, then `pnpm dev`. It copies the env vars of the `c4-dev-
 deploy; only new migrations or secrets do. `pnpm db:migrate` would now migrate the dev database, so
 deploy the branch instead when it adds migrations. Migrations, secrets and infra are shared by dev and
 every local stack, so only one branch with such changes should be deployed to dev at a time.
+`pnpm dev:env prod` writes prod's env vars into `packages/api/.env.local` only (no `config.json`), for one-off scripts
+against prod such as the archive import; switch back with `pnpm dev:env` right after.
 
 Several sessions can run side by side: set `WEB_PORT` (5173-5182, allowed as Cognito callback and CORS
 origin on dev) and `API_PORT`, e.g. `WEB_PORT=5174 API_PORT=3001 pnpm dev`. `.claude/launch.json` has

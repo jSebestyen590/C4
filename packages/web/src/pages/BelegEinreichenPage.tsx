@@ -21,6 +21,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   BELEG_POSTEN_ANZAHL_MAX,
+  BELEG_POSTEN_MAX_CENT,
   centAnzeigen,
   heuteBerlin,
   steuersaetzeAm,
@@ -190,6 +191,9 @@ const heute = () => new Date().toLocaleDateString('sv-SE');
  * Members submit a Beleg: photo/file, date, amount, Rechnungssteller (free text; the list needs
  * `finanzen:lesen`), note. The Finanzer:in adds Kategorien and books it.
  */
+const ZU_GROSS = `Höchstens ${centAnzeigen(BELEG_POSTEN_MAX_CENT)} je Beleg.`;
+const zuGross = (cent: number | null) => cent !== null && Math.abs(cent) > BELEG_POSTEN_MAX_CENT;
+
 export function BelegEinreichenPage() {
   const api = useApi();
   const qc = useQueryClient();
@@ -348,6 +352,7 @@ export function BelegEinreichenPage() {
     datum: datum === '',
     datumZukunft: datum !== '' && datum > heuteBerlin(),
     betrag: betrag === null,
+    betragZuGross: zuGross(betrag),
   };
   const postenFehlt = (p: PostenZeile) =>
     (p.art === 'ware'
@@ -356,9 +361,16 @@ export function BelegEinreichenPage() {
         ? p.text.trim() === '' || !(Number(p.anzahl) >= 1)
         : p.kategorieId === null || p.text.trim() === '') ||
     p.betragCent === null ||
+    zuGross(p.betragCent) ||
     (p.art !== 'kategorie' && p.betragCent < 0);
   const postenOk = !posten.some(postenFehlt);
-  const gueltig = !fehlt.datei && !fehlt.datum && !fehlt.datumZukunft && !fehlt.betrag && postenOk;
+  const gueltig =
+    !fehlt.datei &&
+    !fehlt.datum &&
+    !fehlt.datumZukunft &&
+    !fehlt.betrag &&
+    !fehlt.betragZuGross &&
+    postenOk;
 
   return (
     <Stack gap="md" key={neustart}>
@@ -411,7 +423,13 @@ export function BelegEinreichenPage() {
         onWert={setBetrag}
         negativ
         description="Auch 0 € oder ein negativer Betrag ist möglich, zum Beispiel bei einer Pfandrückgabe."
-        error={versucht && fehlt.betrag ? 'Bitte gib den Betrag an.' : undefined}
+        error={
+          fehlt.betragZuGross
+            ? ZU_GROSS
+            : versucht && fehlt.betrag
+              ? 'Bitte gib den Betrag an.'
+              : undefined
+        }
       />
       {betrag !== null && betrag < 0 && (
         <Alert color="blue" variant="light">
@@ -653,12 +671,14 @@ export function BelegEinreichenPage() {
                       })
                     }
                     error={
-                      versucht &&
-                      (p.betragCent === null || (p.art !== 'kategorie' && p.betragCent < 0))
-                        ? p.art === 'leergut'
-                          ? 'Bitte gib den Pfand an (0 € oder mehr).'
-                          : 'Bitte gib den Betrag an.'
-                        : undefined
+                      zuGross(p.betragCent)
+                        ? ZU_GROSS
+                        : versucht &&
+                            (p.betragCent === null || (p.art !== 'kategorie' && p.betragCent < 0))
+                          ? p.art === 'leergut'
+                            ? 'Bitte gib den Pfand an (0 € oder mehr).'
+                            : 'Bitte gib den Betrag an.'
+                          : undefined
                     }
                   />
                   {p.art === 'ware' && (
