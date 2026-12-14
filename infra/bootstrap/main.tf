@@ -662,3 +662,9 @@ output "ses_dkim_records" {
     value = "${t}.dkim.amazonses.com"
   }]
 }
+
+# Cognito sends through SES with this service-linked role. It is created on the first UpdateUserPool with
+# email_configuration DEVELOPER, which the deploy role may not do (iam:CreateServiceLinkedRole), so it lives here.
+resource "aws_iam_service_linked_role" "cognito_email" {
+  aws_service_name = "email.cognito-idp.amazonaws.com"
+}
