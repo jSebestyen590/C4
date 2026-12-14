@@ -122,7 +122,7 @@ resource "aws_cognito_user_pool_client" "web" {
   allowed_oauth_flows                  = ["code"]
   allowed_oauth_scopes                 = ["openid", "email", "aws.cognito.signin.user.admin"]
   supported_identity_providers         = ["COGNITO"]
-  explicit_auth_flows                  = ["ALLOW_USER_AUTH", "ALLOW_USER_SRP_AUTH", "ALLOW_REFRESH_TOKEN_AUTH"]
+  explicit_auth_flows                  = ["ALLOW_USER_AUTH", "ALLOW_USER_SRP_AUTH"] # refresh runs via token rotation
   callback_urls                        = concat(local.callback, local.local_cb, local.passkey_cb)
   logout_urls                          = concat(local.logout, local.local_out)
   prevent_user_existence_errors        = "ENABLED"
