@@ -805,9 +805,6 @@ test('Freie Eingabe mit Rechentastatur (Touch)', async ({ page, request, browser
       const b = (await tastenfeld.boundingBox())!;
       return Math.abs(b.y + b.height - (page.viewportSize()?.height ?? 0));
     };
-    // Auch nach einem Scroll der Seite bleibt das Tastenfeld am unteren Rand.
-    await page.evaluate(() => window.scrollBy(0, -80));
-    await expect.poll(amRand).toBeLessThanOrEqual(1);
     const abstreichen = page.getByRole('button', { name: 'Abstreichen', exact: true });
     const unten = async (el: typeof feld) => {
       const box = (await el.boundingBox())!;
@@ -826,6 +823,10 @@ test('Freie Eingabe mit Rechentastatur (Touch)', async ({ page, request, browser
       .poll(async () => (await letzter.boundingBox())!.y + (await letzter.boundingBox())!.height)
       .toBeLessThanOrEqual(tastenBox.y);
     await keinHorizontalScroll(page);
+    // Auch nach einem Scroll der Seite bleibt das Tastenfeld am unteren Rand.
+    await page.evaluate(() => window.scrollBy(0, -80));
+    await expect.poll(amRand).toBeLessThanOrEqual(1);
+    await page.evaluate(() => window.scrollBy(0, 80));
 
     await tippe('2', 'Komma', '5', 'Mal', '3');
     await expect(feld).toHaveValue('2,5×3');
@@ -847,7 +848,9 @@ test('Freie Eingabe mit Rechentastatur (Touch)', async ({ page, request, browser
       .toBe(paddingVorher);
 
     // Feld weiter oben (oberes Drittel): Der Browser darf nicht selbst scrollen, das Tastenfeld bleibt unten.
+    // Die Seite ist kurz: Platz unten schaffen, damit sich das Feld nach oben scrollen lässt.
     await feld.evaluate((el) => {
+      document.body.style.paddingBottom = '700px';
       window.scrollBy(0, el.getBoundingClientRect().top - window.innerHeight / 4);
     });
     await expect
@@ -856,22 +859,25 @@ test('Freie Eingabe mit Rechentastatur (Touch)', async ({ page, request, browser
     await feld.tap();
     await expect(tastenfeld).toBeVisible();
     await expect.poll(amRand).toBeLessThanOrEqual(1);
-    await tippe('2', 'Mal', '3');
-    await expect(page.getByText('= 6,00 €')).toBeVisible();
+    await tippe('Plus', '1');
+    await expect(page.getByText('= 7,00 €')).toBeVisible();
     const tastenOben = (await tastenfeld.boundingBox())!;
     await expect.poll(() => unten(feld)).toBeLessThanOrEqual(tastenOben.y);
-    await expect.poll(() => unten(page.getByText('= 6,00 €'))).toBeLessThanOrEqual(tastenOben.y);
+    await expect.poll(() => unten(page.getByText('= 7,00 €'))).toBeLessThanOrEqual(tastenOben.y);
     await expect.poll(() => unten(abstreichen)).toBeLessThanOrEqual(tastenOben.y + 1);
     await expect.poll(amRand).toBeLessThanOrEqual(1);
     await tippe('Fertig');
     await expect(tastenfeld).toHaveCount(0);
+    await page.evaluate(() => {
+      document.body.style.paddingBottom = '';
+    });
 
     // Tipp daneben schließt das Tastenfeld, der Wert bleibt.
     await feld.click();
     await expect(tastenfeld).toBeVisible();
     await page.getByRole('heading', { name: 'Verlauf' }).click();
     await expect(tastenfeld).toHaveCount(0);
-    await expect(feld).toHaveValue('(1+2)×2');
+    await expect(feld).toHaveValue('(1+2)×2+1');
 
     // Abstreichen mit 2 × 0,1: schließt das Tastenfeld.
     await feld.click();
