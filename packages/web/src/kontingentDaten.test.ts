@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { kontingentStandAnzeige } from './kontingentDaten';
+import {
+  KONTINGENT_NEULADEN_MS,
+  kontingentNeuladenIntervall,
+  kontingentStandAnzeige,
+} from './kontingentDaten';
 
 const stand = { restCent: 600, verbrauchtCent: 400, abschluss: null };
 
@@ -27,5 +31,25 @@ describe('kontingentStandAnzeige', () => {
       cent: 400,
       ausgezahltCent: null,
     });
+  });
+});
+
+describe('kontingentNeuladenIntervall', () => {
+  const offen = { stand: { restCent: 600, verbrauchtCent: 400, abschluss: null } };
+  it('reloads every 10 s while open', () => {
+    expect(kontingentNeuladenIntervall(offen, false)).toBe(KONTINGENT_NEULADEN_MS);
+    expect(KONTINGENT_NEULADEN_MS).toBe(10_000);
+  });
+  it('pauses while own taps are queued', () => {
+    expect(kontingentNeuladenIntervall(offen, true)).toBe(false);
+  });
+  it('stops after a valid Abschluss', () => {
+    const abgeschlossen = {
+      stand: { ...offen.stand, abschluss: { art: 'bar_bezahlt' as const, betragCent: 400 } },
+    };
+    expect(kontingentNeuladenIntervall(abgeschlossen, false)).toBe(false);
+  });
+  it('reloads before the first data arrived', () => {
+    expect(kontingentNeuladenIntervall(undefined, false)).toBe(KONTINGENT_NEULADEN_MS);
   });
 });

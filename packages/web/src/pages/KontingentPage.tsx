@@ -16,7 +16,7 @@ import {
 import { useMediaQuery } from '@mantine/hooks';
 import { IconArrowBackUp } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   centAnzeigen,
@@ -596,8 +596,12 @@ function VerlaufKarte({
   );
 }
 
-function KontingentInhalt({ k }: Readonly<{ k: KontingentDetailDto }>) {
+function KontingentInhalt({
+  k,
+  onOffen,
+}: Readonly<{ k: KontingentDetailDto; onOffen: (offen: number) => void }>) {
   const api = useApi();
+  const qc = useQueryClient();
   const invalidieren = useKontingentInvalidieren();
   const vor = k.art === 'vorauszahlung';
   const abschluss = k.stand.abschluss;
@@ -625,10 +629,14 @@ function KontingentInhalt({ k }: Readonly<{ k: KontingentDetailDto }>) {
           json: { idempotenzSchluessel: schluessel, typ: 'verbrauch', betragCent, formel },
         }),
       );
+      // Drop a running reload first, so the Stand doesn't jump back to an older value.
+      await qc.cancelQueries({ queryKey: kontingentKeys.detail(k.id) });
       void invalidieren();
       return res;
     },
   });
+  // The page pauses its periodic reload while taps are queued.
+  useEffect(() => onOffen(abstreichen.offen), [abstreichen.offen, onOffen]);
 
   const limit = vor ? rest : null;
   const ueberzug = abstreichen.restHinweis;
@@ -861,14 +869,15 @@ function KontingentInhalt({ k }: Readonly<{ k: KontingentDetailDto }>) {
 /** `/kalender/events/:id/kontingente/:kontingentId`: Stand, Abstreichen, Aufstocken, Abschluss, Verlauf. */
 export function KontingentPage() {
   const { id: eventId, kontingentId } = useParams();
-  const daten = useKontingent(kontingentId);
+  const [offen, setOffen] = useState(0);
+  const daten = useKontingent(kontingentId, offen > 0);
   const k = daten.data;
   return (
     <Stack maw={800} gap="md">
       <ZurueckLink to={eventPfad(eventId ?? '')}>Zurück zum Event</ZurueckLink>
       {daten.isLoading && <Loader />}
       {daten.isError && <Alert color="red">Das Kontingent konnte nicht geladen werden.</Alert>}
-      {k && <KontingentInhalt k={k} />}
+      {k && <KontingentInhalt k={k} onOffen={setOffen} />}
     </Stack>
   );
 }

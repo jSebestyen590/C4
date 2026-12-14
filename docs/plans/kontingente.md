@@ -175,7 +175,18 @@ Branch: `claude/kontingente` (nicht der automatische Worktree-Name), PR gegen `m
 
 ## Stand der Umsetzung
 
-Stand 14.12.2026, Branch `claude/kontingente`, PR #150, auf dev deployt (nach Feedback-Runde 4).
+Stand 14.12.2026, Branch `claude/kontingente`, PR #150. Auf dev ist Runde 4; Runde 5 ist gepusht, aber noch nicht
+deployt (Deploy wartet auf den Merge von #154, hono 5).
+
+Feedback-Runde 5 (14.12.2026):
+
+- Kontingent-Seite lädt den Stand selbst neu, damit ein zweites Gerät den aktuellen Rest sieht: `useKontingent(id, pausiert)`
+  mit `refetchInterval` 10 s (nur sichtbare Seite) und `refetchOnWindowFocus: 'always'` (wegen globaler `staleTime` 30 s;
+  nur diese Query, global unverändert, Event-Liste nicht). Kein Intervall nach gültigem Abschluss und solange eigene Tipps
+  offen sind (`kontingentNeuladenIntervall`, Test in `kontingentDaten.test.ts`; `KontingentInhalt` meldet
+  `abstreichen.offen` per `onOffen` an `KontingentPage`). `buchen` ruft `cancelQueries` auf den Detail-Key vor dem Invalidieren.
+- Getestet: Unit/Typecheck/Lint/Build grün, `pnpm e2e --grep kontingent` lokal grün; Prüfablauf „Zwei Geräte“ lokal mit zwei
+  Playwright-Kontexten grün (Temp-Spec, nicht eingecheckt).
 
 Feedback-Runde 4 (14.12.2026):
 
@@ -237,7 +248,7 @@ Bekannte offene Punkte:
 - Validierungsfehler der Betragsliste stehen unten bei „Speichern“, nicht an der betroffenen Zeile.
 - Pool-Zeilen ohne Bezeichnung sind erlaubt (Anzeige „Ohne Bezeichnung“); ggf. Pflichtfeld machen.
 - Escape schloss im Browser-Check das ⋯-Menü nicht (evtl. Werkzeug-Artefakt), am Gerät prüfen.
-- Flow-Specs (`Spec: ja`) für die sieben Prüfabläufe stehen noch aus (letzte Feedback-Runde vor dem Merge).
+- Flow-Specs (`Spec: ja`) für die acht Prüfabläufe stehen noch aus (letzte Feedback-Runde vor dem Merge).
 
 Getestet: Unit/API/Web-Tests, Typecheck, Lint, Build grün; `pnpm e2e` lokal grün für die Kontingent-Routen (Gesamtlauf:
 `/belege` Phone scheitert an verschachteltem `<p>` aus `main`, nicht Teil dieses Features); Browser-Checks (a)–(c) lokal

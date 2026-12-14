@@ -76,11 +76,33 @@ export function useKontingente(eventId: string | undefined, enabled = true) {
   });
 }
 
-export function useKontingent(id: string | undefined) {
+/** Reload interval of the Kontingent page, so a second device sees the current Rest. */
+export const KONTINGENT_NEULADEN_MS = 10_000;
+
+/**
+ * Interval for `useKontingent`: none while own taps are still on their way (`pausiert`, the reload
+ * would overwrite the Stand with an older value) and none after a valid Abschluss.
+ */
+export function kontingentNeuladenIntervall(
+  daten: { stand: { abschluss: unknown } } | undefined,
+  pausiert: boolean,
+): number | false {
+  if (pausiert || daten?.stand.abschluss) return false;
+  return KONTINGENT_NEULADEN_MS;
+}
+
+/**
+ * One Kontingent with its Stand. Reloads itself every 10 s while the page is visible and on window
+ * focus (only this query; global default is off), paused while `pausiert` (own taps queued).
+ */
+export function useKontingent(id: string | undefined, pausiert = false) {
   const api = useApi();
   return useQuery({
     queryKey: kontingentKeys.detail(id),
     enabled: !!id,
+    refetchInterval: (query) => kontingentNeuladenIntervall(query.state.data, pausiert),
+    // 'always': the global staleTime (30 s) would otherwise skip the reload on return.
+    refetchOnWindowFocus: pausiert ? false : 'always',
     queryFn: async (): Promise<KontingentDetailDto> =>
       unwrap(await api.kontingente[':id'].$get({ param: { id: id ?? '' } })),
   });
