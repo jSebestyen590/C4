@@ -59,6 +59,11 @@ resource "aws_cognito_user_pool" "this" {
 
   # The email code mail uses the "MFA message" template, which is only customisable while MFA is
   # OPTIONAL or ON. The app does not offer MFA, so nobody enrols it.
+  mfa_configuration = "OPTIONAL"
+  email_mfa_configuration {
+    subject = "Dein C4-Anmeldecode"
+    message = "Dein Anmeldecode für C4 lautet {####}. Er ist nur kurz gültig. Gib ihn niemandem weiter."
+  }
 
   admin_create_user_config {
     allow_admin_create_user_only = true
