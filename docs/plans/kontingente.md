@@ -175,8 +175,8 @@ Branch: `claude/kontingente` (nicht der automatische Worktree-Name), PR gegen `m
 
 ## Stand der Umsetzung
 
-Stand 14.12.2026, Branch `claude/kontingente`, PR #150. Auf dev ist Runde 4; Runde 5 ist gepusht, aber noch nicht
-deployt (Deploy wartet auf den Merge von #154, hono 5).
+Stand 14.12.2026, Branch `claude/kontingente`, PR #150, auf dev deployt (nach Feedback-Runde 5, `main` mit hono 5
+hineingemergt).
 
 Feedback-Runde 5 (14.12.2026):
 
