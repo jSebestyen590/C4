@@ -171,7 +171,7 @@ Branch: `claude/kontingente` (nicht der automatische Worktree-Name), PR gegen `m
 - `tester`: Unit/API-Tests, Typecheck, Lint, Build; `pnpm e2e` lokal (Layout-Smoke inkl. neuer Routen, 375 px).
 - `browser-check` nacheinander: (a) Kontingent Vorauszahlung anlegen, abstreichen mit Tasten + Formel, Überzug-Sperre,
   Aufstocken, Rest auszahlen, am Handy; (b) Nachträglich, per Rechnung, Finanzen-Übersicht, Rechnungsentwurf öffnet
-  vorbefüllt; (c) Betragsliste pflegen. Prüfabläufe nach `## Prüfabläufe` unten (datenändernd → `Spec: ja`).
+  vorbefüllt; (c) Betragsliste pflegen. Prüfabläufe nach `## Prüfabläufe` unten (datenändernd → Flow-Spec).
 
 ## Stand der Umsetzung
 
@@ -255,7 +255,7 @@ Bekannte offene Punkte:
 - Validierungsfehler der Betragsliste stehen unten bei „Speichern“, nicht an der betroffenen Zeile.
 - Pool-Zeilen ohne Bezeichnung sind erlaubt (Anzeige „Ohne Bezeichnung“); ggf. Pflichtfeld machen.
 - Escape schloss im Browser-Check das ⋯-Menü nicht (evtl. Werkzeug-Artefakt), am Gerät prüfen.
-- Flow-Specs (`Spec: ja`) für die acht Prüfabläufe stehen noch aus (letzte Feedback-Runde vor dem Merge).
+- Flow-Specs: geschrieben in `packages/e2e/kontingente.spec.ts` (acht Abläufe, inkl. Zwei Geräte); Hinweise zu Abweichungen und Mängeln stehen in `docs/e2e.md`.
 
 Getestet: Unit/API/Web-Tests, Typecheck, Lint, Build grün; `pnpm e2e` lokal grün für die Kontingent-Routen (Gesamtlauf:
 `/belege` Phone scheitert an verschachteltem `<p>` aus `main`, nicht Teil dieses Features); Browser-Checks (a)–(c) lokal
@@ -266,7 +266,7 @@ Rechnungsentwurf, Betragsliste mit „E2E“-Beträgen.
 
 ### Betragsliste pflegen
 
-Route: /finanzen/kontingente/betraege · Breite: Desktop (danach Telefon 375×812 nur Layout) · Spec: ja (ändert Daten, Finanzen)
+Route: /finanzen/kontingente/betraege · Breite: Desktop (danach Telefon 375×812 nur Layout) · Spec: kontingente.spec.ts (ändert Daten, Finanzen)
 Vorbedingung: Benutzer mit Finanzrecht (Testuser2); die Betragsliste ist leer oder wird vorher geleert.
 
 1. Öffne `/finanzen`, Klick auf Kachel "Kontingente"; Erwartet: URL `/finanzen/kontingente`, Filter "Offen", "Per Rechnung", "Alle" und Knopf "Beträge" sichtbar
@@ -284,7 +284,7 @@ Vorbedingung: Benutzer mit Finanzrecht (Testuser2); die Betragsliste ist leer od
 
 ### Kontingent Vorauszahlung: anlegen, abstreichen, stornieren, abschließen
 
-Route: /kalender/events/:id (Abschnitt „Kontingente“) → /kalender/events/:id/kontingente/:kontingentId · Breite: Telefon · Spec: ja (ändert Daten, Finanzweg Eventkasse)
+Route: /kalender/events/:id (Abschnitt „Kontingente“) → /kalender/events/:id/kontingente/:kontingentId · Breite: Telefon · Spec: kontingente.spec.ts (ändert Daten, Finanzweg Eventkasse)
 Vorbedingung: Event ohne Kontingent (z. B. „E2E Nachweis“), Betragsliste gepflegt: „E2E Bier“ 1,50 · „E2E Wein“ 3,50 · „E2E Wasser“ 1,00 · (ohne Bezeichnung) 0,50. Beim Handy-UA ggf. zuerst Dialog „Zum Home-Bildschirm hinzufügen“ mit Button „Verstanden“ schließen.
 
 1. Klick Button „Kontingent anlegen“ (Abschnitt „Kontingente“)
@@ -309,7 +309,7 @@ Vorbedingung: Event ohne Kontingent (z. B. „E2E Nachweis“), Betragsliste gep
 
 ### Kontingent nachträglich, per Rechnung abschließen und Rechnungsentwurf anlegen
 
-Route: /kalender/events/:id → /kalender/events/:id/kontingente/:kontingentId → /finanzen/kontingente · Breite: Telefon, dann Desktop (ab Schritt 14) · Spec: ja (ändert Daten, Finanzen-Pfad)
+Route: /kalender/events/:id → /kalender/events/:id/kontingente/:kontingentId → /finanzen/kontingente · Breite: Telefon, dann Desktop (ab Schritt 14) · Spec: kontingente.spec.ts (ändert Daten, Finanzen-Pfad)
 Vorbedingung: Event "E2E Nachweis", Pool mit "E2E Bier", "E2E Wein", "E2E Wasser", Mitglied Testuser3 (ohne Adresse reicht für die Anzeige), Benutzer Testuser2 (Admin). Es dürfen schon andere Kontingente am Event existieren.
 
 1. Öffne die Event-Seite, Abschnitt "Kontingente"
@@ -338,7 +338,7 @@ Vorbedingung: Event "E2E Nachweis", Pool mit "E2E Bier", "E2E Wein", "E2E Wasser
 
 ### Kontingent mit Preisauswahl anlegen und Beträge anpassen
 
-Route: /finanzen/kontingente/betraege, danach /kalender/events/<id> und die Kontingent-Seite · Breite: Telefon (Pool-Teil Desktop) · Spec: ja (ändert Daten, Finanzen)
+Route: /finanzen/kontingente/betraege, danach /kalender/events/<id> und die Kontingent-Seite · Breite: Telefon (Pool-Teil Desktop) · Spec: kontingente.spec.ts (ändert Daten, Finanzen)
 Vorbedingung: Ein Event "E2E Preis-Event" existiert. Der Pool enthält "E2E Wasser" 1,00. Angemeldet als Testuser2 (Admin).
 
 1. Route /finanzen/kontingente/betraege öffnen. Klick Button "Betrag hinzufügen". Feld "z. B. Bier" (neue Zeile) = "E2E Bier Mitglied", Feld "0,00" = "1,10".
@@ -357,7 +357,7 @@ Vorbedingung: Ein Event "E2E Preis-Event" existiert. Der Pool enthält "E2E Wass
 
 ### Abstreichen scheitert (Fehlerdialog)
 
-Route: /kalender/events/<Event>/kontingente/<Kontingent> · Breite: Telefon · Spec: ja (ändert Daten, Fehler per `page.route`)
+Route: /kalender/events/<Event>/kontingente/<Kontingent> · Breite: Telefon · Spec: kontingente.spec.ts (ändert Daten, Fehler per `page.route`)
 Vorbedingung: Kontingent "E2E Preis" (Vorauszahlung) mit Rest ≥ 3,00 € und Taste "E2E Bier Mitglied" 1,10; POST …/eintraege per `page.route` mit Status 500 beantworten.
 
 1. Klick Taste "E2E Bier Mitglied". Erwartet: Taste leuchtet sofort grün, danach Dialog "Nicht abgestrichen" mit "1,10 € (E2E Bier Mitglied 1,10)", Text "Das hat nicht geklappt. Bitte versuch es noch einmal.", Button "OK"; Rest unverändert; Dialog schließt nicht von selbst, nicht per Klick außerhalb, nicht per Escape.
@@ -367,7 +367,7 @@ Vorbedingung: Kontingent "E2E Preis" (Vorauszahlung) mit Rest ≥ 3,00 € und T
 
 ### Freie Eingabe mit Rechentastatur (Touch)
 
-Route: /kalender/events/:id/kontingente/:kontingentId · Breite: Telefon mit Touch-Emulation (`hasTouch`, `isMobile`, `(pointer: coarse)`) · Spec: ja (ändert Daten in Schritt 9)
+Route: /kalender/events/:id/kontingente/:kontingentId · Breite: Telefon mit Touch-Emulation (`hasTouch`, `isMobile`, `(pointer: coarse)`) · Spec: kontingente.spec.ts (ändert Daten in Schritt 9)
 Vorbedingung: offenes Kontingent mit Rest ≥ 0,20 € (z. B. Vorauszahlung „E2E Preis“ im Event „E2E Nachweis“)
 
 1. Kontingent-Seite öffnen. Erwartet: unter „Freie Eingabe“ keine Reihe + − × ÷
@@ -383,7 +383,7 @@ Vorbedingung: offenes Kontingent mit Rest ≥ 0,20 € (z. B. Vorauszahlung „E
 
 ### Mehrfachtipp-Zähler
 
-Route: /kalender/events/<id>/kontingente/<kontingentId> · Breite: Telefon · Spec: ja (ändert Daten: Abstreichen und Storno)
+Route: /kalender/events/<id>/kontingente/<kontingentId> · Breite: Telefon · Spec: kontingente.spec.ts (ändert Daten: Abstreichen und Storno)
 Vorbedingung: Ein Event (z. B. „E2E Nachweis“) mit einem offenen Kontingent der Art Vorauszahlung, das mindestens zwei Betrags-Tasten in der obersten Reihe hat (hier „1,10 € E2E Bier Mitglied“ und „1,50 € E2E Bier extern“) und mindestens 3,70 € Rest. Der Rest wird bei jedem Abstreichen kleiner, deshalb zwischen den Teilen stornieren.
 
 1. Klick Button „1,10 € E2E Bier Mitglied“ dreimal direkt nacheinander (je unter 1,5 s Abstand)
@@ -397,3 +397,13 @@ Vorbedingung: Ein Event (z. B. „E2E Nachweis“) mit einem offenen Kontingent 
 9. Prüfen: Es gibt keine Blase mehr (weder „2×“ noch „1×“)
 10. Wie in Schritt 5 alle 3 neuen Einträge stornieren
     Erwartet: Zu keinem Zeitpunkt eine Blase mit „1×“. Keine neue Meldung unter den Tasten, keine Konsolenfehler, kein horizontaler Scroll. Am Ende sind Rest und „Abgestrichen“ wieder auf dem Stand vor dem Test.
+
+### Zwei Geräte, ein Kontingent
+
+Route: /kalender/events/:id/kontingente/:kontingentId · Breite: Telefon, zwei Browser-Kontexte · Spec: kontingente.spec.ts (ändert Daten: Abstreichen)
+Vorbedingung: offene Vorauszahlung mit der Taste „E2E Bier Mitglied“ 1,10 € und 5,00 € Rest; dasselbe Kontingent auf Gerät A und Gerät B geöffnet.
+
+1. Gerät A: Taste „E2E Bier Mitglied“ viermal tippen. Erwartet auf A: Rest „0,60 €“
+2. Gerät B (ohne Eingabe): Erwartet: Rest wird nach höchstens einem Reload-Intervall (10 s) „0,60 €“, die Taste „E2E Bier Mitglied“ ist gesperrt (`aria-disabled`)
+3. Gerät A: Erwartet: der angezeigte Rest springt beim Neuladen nie wieder auf einen höheren Stand zurück
+4. Gerät B lädt das Kontingent in kurzer Zeit mindestens zweimal selbst nach (Abruf `GET /api/kontingente/:id`)
