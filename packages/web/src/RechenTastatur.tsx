@@ -91,7 +91,12 @@ export function RechenTastatur({
       document.body.style.paddingBottom = `${hoehe}px`;
       const feld = eingabe.current;
       if (!feld) return;
-      const rahmen = (feld.closest('.mantine-InputWrapper-root') ?? feld).getBoundingClientRect();
+      // A caller may widen the visible area (e.g. field plus its submit button) with `data-rechentastatur-ziel`.
+      const ziel =
+        feld.closest('[data-rechentastatur-ziel]') ??
+        feld.closest('.mantine-InputWrapper-root') ??
+        feld;
+      const rahmen = ziel.getBoundingClientRect();
       // End position: the keypad is still sliding in, its current top is not final (fixed at the bottom).
       const kante = window.innerHeight - hoehe;
       const zuTief = rahmen.bottom + 8 - kante;

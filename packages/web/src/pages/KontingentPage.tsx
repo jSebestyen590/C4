@@ -797,28 +797,32 @@ function KontingentInhalt({
               </Group>
             </Alert>
           )}
-          <BetragFeld
-            key={freiNr}
-            size="md"
-            label="Freie Eingabe"
-            rechnen
-            ergebnisAnzeigen
-            value={frei.cent}
-            formel={frei.formel}
-            onWert={(cent, _exakt, formel) => setFrei({ cent, formel: formel ?? null })}
-            placeholder="z. B. 3 × 1,50"
-          />
-          <Button
-            size="md"
-            fullWidth
-            className={[klassen.freiTaste, leuchtKlasse(abstreichen, 'frei')]
-              .filter(Boolean)
-              .join(' ')}
-            disabled={frei.cent === null || frei.cent <= 0 || (limit !== null && frei.cent > limit)}
-            onClick={() => void freiAbstreichen()}
-          >
-            Abstreichen
-          </Button>
+          <Stack gap="sm" data-rechentastatur-ziel>
+            <BetragFeld
+              key={freiNr}
+              size="md"
+              label="Freie Eingabe"
+              rechnen
+              ergebnisAnzeigen
+              value={frei.cent}
+              formel={frei.formel}
+              onWert={(cent, _exakt, formel) => setFrei({ cent, formel: formel ?? null })}
+              placeholder="z. B. 3 × 1,50"
+            />
+            <Button
+              size="md"
+              fullWidth
+              className={[klassen.freiTaste, leuchtKlasse(abstreichen, 'frei')]
+                .filter(Boolean)
+                .join(' ')}
+              disabled={
+                frei.cent === null || frei.cent <= 0 || (limit !== null && frei.cent > limit)
+              }
+              onClick={() => void freiAbstreichen()}
+            >
+              Abstreichen
+            </Button>
+          </Stack>
           {vor && frei.cent !== null && frei.cent > rest && (
             <Text size="sm" c="red">
               Das ist mehr als der Rest ({centAnzeigen(rest)}).

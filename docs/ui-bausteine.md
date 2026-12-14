@@ -71,7 +71,8 @@ Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und 
   „Fertig“ gefüllt. Fügt an der Cursorposition ein (`zeichenEinfuegen`/`zeichenLoeschen`), Tasten halten den Fokus im Feld. ⌫ löscht
   Auswahl bzw. ein Zeichen, lang (500 ms) das ganze Feld (mit Vibration). „Fertig“ und Tipp außerhalb blurren das Feld (Wert
   wird wie sonst übernommen). Solange offen: `body`-Padding unten in Höhe des Tastenfelds und das Feld samt Ergebniszeile wird
-  sichtbar gescrollt (gerechnet mit der Endhöhe `innerHeight - Höhe`, nicht mit der noch einfahrenden Oberkante). Das Padding
+  sichtbar gescrollt (gerechnet mit der Endhöhe `innerHeight - Höhe`, nicht mit der noch einfahrenden Oberkante). Ein Container mit `data-rechentastatur-ziel` um das Feld
+  erweitert den sichtbar gehaltenen Bereich, z. B. um den zugehörigen Absende-Knopf (Kontingent-Seite). Das Padding
   bleibt nach dem Schließen bis zum Ende des Tipps (`click`, Fallback 600 ms) stehen, sonst springt die gescrollte Seite und der
   Knopf, der das Tastenfeld geschlossen hat, löst nicht aus; ein Tipp genügt.
 - `BetragTasten` (`BetragTasten.tsx` + `BetragTasten.module.css`): Raster großer Betrags-Tasten (`SimpleGrid` 3/4 Spalten,

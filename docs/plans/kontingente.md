@@ -178,6 +178,19 @@ Branch: `claude/kontingente` (nicht der automatische Worktree-Name), PR gegen `m
 Stand 14.12.2026, Branch `claude/kontingente`, PR #150, auf dev deployt (nach Feedback-Runde 6; `main` mit hono 5
 hineingemergt).
 
+Fehlerbehebung vor dem Merge (14.12.2026, aus den Flow-Specs):
+
+- Rechnungsentwurf verwerfen (`DELETE /finanzen/rechnung-entwuerfe/:id`) vermerkt insert-only in `kontingent_entwurf_verworfen`
+  (Migrationen `0353`–`0355`, Unique-Index auf `abschluss_id` entfällt); `zeilenLaden` blendet verworfene Vermerke aus → neuer
+  Entwurf anlegbar, Abschluss stornierbar, kein toter Link. Gestellte Entwürfe zählen weiter. Ein direkt in der DB gelöschter
+  Entwurf ist nicht abgedeckt (nur der API-Weg).
+- `RechenTastatur`: Scroll rechnet mit der Endlage (`innerHeight - Höhe`) statt der einfahrenden Oberkante; Container
+  `data-rechentastatur-ziel` erweitert den sichtbaren Bereich (Kontingent-Seite: Feld + „Abstreichen“). `body`-Padding bleibt
+  nach dem Schließen bis zum `click` (Fallback 600 ms) → ein Tipp auf einen Knopf außerhalb löst aus.
+- Specs: beide Rechentastatur-Punkte streng geprüft, neuer Ablauf „Rechnungsentwurf verwerfen“; `kontingente.spec.ts` lokal
+  13/13 grün. Handy-Check (375 px) Kontingent-Seite und Beleg einreichen ok. Bei „Beleg einreichen“ gibt es (wie bisher) keine
+  Ergebniszeile, weil dort `ergebnisAnzeigen` nicht gesetzt ist.
+
 Feedback-Runde 6 (14.12.2026):
 
 - Zwei neue Push-Arten (`kontingente.abschliessen`, `kontingente.finanzen`, siehe [kontingente.md](../kontingente.md#benachrichtigungen)).
@@ -427,3 +440,16 @@ Vorbedingung: offene Vorauszahlung mit der Taste „E2E Bier Mitglied“ 1,10 �
 2. Gerät B (ohne Eingabe): Erwartet: Rest wird nach höchstens einem Reload-Intervall (10 s) „0,60 €“, die Taste „E2E Bier Mitglied“ ist gesperrt (`aria-disabled`)
 3. Gerät A: Erwartet: der angezeigte Rest springt beim Neuladen nie wieder auf einen höheren Stand zurück
 4. Gerät B lädt das Kontingent in kurzer Zeit mindestens zweimal selbst nach (Abruf `GET /api/kontingente/:id`)
+
+### Beleg einreichen: Rechentastatur
+
+Route: /belege/einreichen · Breite: Telefon mit Touch (`pointer: coarse`) · Spec: nein (liest nur, es wird nichts eingereicht; Tastatur-Geometrie deckt der Kontingent-Ablauf „Freie Eingabe mit Rechentastatur“ ab)
+Vorbedingung: Mitglied angemeldet (Testuser2)
+
+1. Klick Link "Beleg einreichen" auf der Seite "Meine Belege"
+2. Klick Feld "Preis je Gebinde (brutto)" in "Posten 1"
+3. Erwartet: Rechentastatur erscheint; Feld liegt vollständig über dem Tastenfeld (ohne Hand-Scroll)
+4. Taste "3", Taste "Mal", Taste "1", Taste "Komma", Taste "5" tippen
+5. Erwartet: Feld zeigt "3×1,5" (keine Ergebniszeile, `ergebnisAnzeigen` ist hier nicht gesetzt)
+6. Klick Button "+" bei "Anzahl Gebinde" (ein Tipp)
+   Erwartet: Tastenfeld schließt sich und "Anzahl Gebinde" steht auf 1 (ein Tipp genügt); nicht einreichen
