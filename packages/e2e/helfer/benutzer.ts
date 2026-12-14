@@ -16,15 +16,19 @@ export function passwort(): string {
   return wert;
 }
 
-/** Meldet `page` über die Cognito-Hosted-UI an und wartet, bis die App gerendert ist. */
+/** Meldet `page` über den Cognito Managed Login mit Passwort an und wartet, bis die App gerendert ist. */
 export async function anmelden(page: Page, benutzer: string, baseURL: string): Promise<void> {
-  // `Protected` leitet ohne Anmeldung selbst zur Cognito-Hosted-UI weiter (kein Login-Button in der App).
+  // `Protected` leitet ohne Anmeldung selbst zum Managed Login weiter (kein Login-Button in der App).
   await page.goto(baseURL);
   await page.waitForURL(/amazoncognito\.com/);
-  // Die klassische Hosted UI enthält das Formular doppelt (Desktop und Mobil), nur eines ist sichtbar.
-  await page.locator('input[name="username"]:visible').fill(benutzer);
-  await page.locator('input[name="password"]:visible').fill(passwort());
-  await page.locator('input[name="signInSubmitButton"]:visible').click();
+  await page.locator('input[name="username"]').fill(benutzer);
+  await page.getByRole('button', { name: 'Weiter' }).click();
+  // Cognito bietet zuerst den E-Mail-Code an (und verschickt ihn); das Passwort gibt es über die Methodenauswahl.
+  await page.getByRole('button', { name: 'Versuchen Sie es auf eine andere Art' }).click();
+  await page.getByText('Passwort', { exact: true }).click();
+  await page.getByRole('button', { name: 'Weiter' }).click();
+  await page.locator('input[name="password"]').fill(passwort());
+  await page.getByRole('button', { name: 'Weiter' }).click();
 
   // Zurück in der App und erste Seite gerendert (Rückweg über `/auth/callback`).
   await page.waitForURL(
