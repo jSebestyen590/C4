@@ -69,7 +69,9 @@ resource "aws_cognito_user_pool" "this" {
     allow_admin_create_user_only = true
 
     # No temporary password: the account is created CONFIRMED and signs in with an email code, so
-    # {####} is not required. {username} is an internal id; people sign in with their email address.
+    # Cognito itself does not need {####} then, but the Terraform provider still validates it: it sits in an
+    # HTML comment (stays empty, invisible). SMS is never sent (DesiredDeliveryMediums EMAIL).
+    # {username} is an internal id; people sign in with their email address.
     invite_message_template {
       email_subject = "Willkommen bei C4"
       email_message = <<-HTML
@@ -80,8 +82,9 @@ resource "aws_cognito_user_pool" "this" {
         <p>Gib dort deine E-Mail-Adresse ein, du bekommst einen Anmeldecode per Mail.
         Ein Passwort oder einen Passkey kannst du danach im Profil festlegen.</p>
         <p style="color:#666">Interne ID: {username}</p>
+        <!-- {####} -->
       HTML
-      sms_message   = "C4: Melde dich unter ${local.app_origin}/app/ an (ID {username})"
+      sms_message   = "C4: Melde dich unter ${local.app_origin}/app/ an (ID {username}) {####}"
     }
   }
 
