@@ -1,0 +1,49 @@
+/*
+ * Calculator keypad fixed at the bottom of the screen (touch devices, `BetragFeld` with `rechnen`).
+ * Slides in from below; with `prefers-reduced-motion` it just appears.
+ */
+.leiste {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 300;
+  background: var(--mantine-color-body);
+  border-top: 1px solid var(--mantine-color-default-border);
+  box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.12);
+  padding: var(--mantine-spacing-xs) var(--mantine-spacing-xs)
+    calc(var(--mantine-spacing-xs) + env(safe-area-inset-bottom));
+  animation: einfahren 160ms ease-out;
+  /* Long press on ⌫ must not select text or open the iOS callout. */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+}
+
+.raster {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--mantine-spacing-xs);
+  max-width: 480px;
+  margin: 0 auto;
+}
+
+.fertig {
+  grid-column: span 2;
+}
+
+@keyframes einfahren {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .leiste {
+    animation: none;
+  }
+}

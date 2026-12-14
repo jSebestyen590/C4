@@ -479,7 +479,7 @@ Entwürfe, Buchen, Erstattung und Rechnungssteller `finanzen:buchen`, Einreichen
   - **Anzahl** ist nirgends vorbelegt (auch nicht bei Karten und Mitglied); leer = Fehler „Bitte angeben.“ an der Zelle.
   - **Rechnen im Preisfeld:** Die Preisfelder der Posten (Waren, Kategorien, Leergut; nicht die Belegsumme) nehmen einen Rechenausdruck
     mit `+ - * /`, Klammern und Dezimalkomma, z. B. `(7,99 + 4,50)/12` (`BetragFeld` mit `rechnen`, Parser `betragRechnen` in
-    `betragEingabe.ts`, kein `eval`; Fehler „Ungültige Rechnung“, Division durch 0 ist ein Fehler). Beim Verlassen bleibt die getippte Formel im
+    `betragEingabe.ts`, kein `eval`; Fehler „Ungültige Rechnung“, Division durch 0 ist ein Fehler). Auf Handy/Tablet ersetzt die `RechenTastatur` die System-Tastatur (siehe `docs/ui-bausteine.md`). Beim Verlassen bleibt die getippte Formel im
     Feld stehen (zum schnellen Korrigieren; ein einfacher Betrag wird wie sonst formatiert); sie liegt als `preisFormel` in der Zeile und im Entwurf
     (`belegPostenSchema`, max. 200 Zeichen, nicht in `fin_belegposten`) und erscheint nach dem Neuladen wieder. Das Ergebnis steht im „≈ X €“-Hinweis. Die Zeile hält den ungerundeten Preis (`preisExaktCent`); ist er kein ganzer Cent, wird beim Speichern
     `gesamtCent = round(preisExakt × Anzahl)` gesetzt (`fin_belegposten.gesamt_cent`, Betrag exakt, der gerundete Einzelpreis

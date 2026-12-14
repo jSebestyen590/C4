@@ -1,7 +1,9 @@
-import { Button, SimpleGrid, Stack, TextInput, type TextInputProps } from '@mantine/core';
+import { TextInput, type TextInputProps } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
 import { useRef, useState } from 'react';
 import { centAnzeigen } from '@c4/shared';
 import { betragFormatieren, betragLesen, betragRechnen } from './betragEingabe';
+import { RechenTastatur, zeichenEinfuegen, zeichenLoeschen } from './RechenTastatur';
 
 /**
  * Amount field for the Finanzen work pages: the amount is typed in German notation (`1,10`,
@@ -18,7 +20,6 @@ export function BetragFeld({
   rechnen = false,
   formel = null,
   ergebnisAnzeigen = false,
-  rechenTasten = false,
   ...rest
 }: Readonly<
   Omit<TextInputProps, 'value' | 'onChange' | 'type' | 'inputMode' | 'rightSection' | 'styles'> & {
@@ -27,14 +28,12 @@ export function BetragFeld({
     onWert: (cent: number | null, exaktCent?: number | null, formel?: string | null) => void;
     /** Negative amounts may be typed (corrections, refunds). */
     negativ?: boolean;
-    /** The text may be a calculation with `+ - * /` and parentheses, e.g. `(7,99 + 4,50)/12`. */
+    /** The text may be a calculation with `+ - * /` and parentheses, e.g. `(7,99 + 4,50)/12`. On touch devices a calculator keypad (`RechenTastatur`) replaces the system keyboard. */
     rechnen?: boolean;
     /** With `rechnen`: the typed calculation, shown instead of the result (also after leaving the field). */
     formel?: string | null;
     /** With `rechnen`: shows the result of a calculation as `= 4,50 €` under the field. */
     ergebnisAnzeigen?: boolean;
-    /** With `rechnen`: a row of + − × ÷ buttons under the field (the iPhone number keyboard has no operators). */
-    rechenTasten?: boolean;
   }
 >) {
   const [text, setText] = useState(formel ?? (value === null ? '' : betragFormatieren(value)));
@@ -65,26 +64,29 @@ export function BetragFeld({
     );
   };
 
-  /** Inserts an operator at the cursor, keeping focus (and the keyboard) in the field. */
-  const zeichenEinfuegen = (z: string) => {
+  const touch = useMediaQuery('(pointer: coarse)') ?? false;
+  const tastatur = rechnen && touch && !rest.disabled && !rest.readOnly;
+
+  /** Applies an edit at the cursor, keeping the focus (and the keypad) in the field. */
+  const bearbeiten = (
+    f: (t: string, von: number, bis: number) => { text: string; pos: number },
+  ) => {
     const el = eingabe.current;
     if (!el) return;
     const von = el.selectionStart ?? text.length;
     const bis = el.selectionEnd ?? von;
-    aendern(text.slice(0, von) + z + text.slice(bis));
+    const r = f(text, von, bis);
+    aendern(r.text);
     el.focus();
-    const pos = von + z.length;
-    requestAnimationFrame(() => el.setSelectionRange(pos, pos));
+    requestAnimationFrame(() => el.setSelectionRange(r.pos, r.pos));
   };
 
   const feld = (
     <TextInput
       {...rest}
       ref={eingabe}
-      style={rechenTasten && rechnen ? undefined : rest.style}
-      className={rechenTasten && rechnen ? undefined : rest.className}
       value={text}
-      inputMode="decimal"
+      inputMode={tastatur ? 'none' : 'decimal'}
       autoComplete="off"
       placeholder={rest.placeholder ?? '0,00'}
       rightSection={
@@ -131,36 +133,18 @@ export function BetragFeld({
     />
   );
 
-  if (!rechenTasten || !rechnen) return feld;
   return (
-    <Stack gap="xs" style={{ ...rest.style, minWidth: 0 }} className={rest.className}>
+    <>
       {feld}
-      <SimpleGrid cols={4} spacing="xs">
-        {RECHENZEICHEN.map(([zeichen, name]) => (
-          <Button
-            key={zeichen}
-            type="button"
-            variant="default"
-            size="md"
-            fz="lg"
-            px={0}
-            aria-label={name}
-            // Keep the focus in the field so the keyboard stays open.
-            onPointerDown={(e) => e.preventDefault()}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => zeichenEinfuegen(zeichen)}
-          >
-            {zeichen}
-          </Button>
-        ))}
-      </SimpleGrid>
-    </Stack>
+      {tastatur && fokus && (
+        <RechenTastatur
+          eingabe={eingabe}
+          onZeichen={(z) => bearbeiten((t, von, bis) => zeichenEinfuegen(t, von, bis, z))}
+          onLoeschen={() => bearbeiten(zeichenLoeschen)}
+          onAllesLoeschen={() => bearbeiten(() => ({ text: '', pos: 0 }))}
+          onFertig={() => eingabe.current?.blur()}
+        />
+      )}
+    </>
   );
 }
-
-const RECHENZEICHEN = [
-  ['+', 'Plus'],
-  ['−', 'Minus'],
-  ['×', 'Mal'],
-  ['÷', 'Geteilt'],
-] as const;

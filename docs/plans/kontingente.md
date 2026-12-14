@@ -175,7 +175,17 @@ Branch: `claude/kontingente` (nicht der automatische Worktree-Name), PR gegen `m
 
 ## Stand der Umsetzung
 
-Stand 13.12.2026, Branch `claude/kontingente`, PR #150, auf dev deployt (nach Feedback-Runde 3).
+Stand 14.12.2026, Branch `claude/kontingente`, PR #150, auf dev deployt (nach Feedback-Runde 4).
+
+Feedback-Runde 4 (14.12.2026):
+
+- Hinweis bei abgeschlossenem Kontingent: „Du kannst das Kontingent wieder öffnen, indem du den Abschluss stornierst.“;
+  Menüpunkt, Dialog und Button heißen jetzt „Abschluss stornieren“ / „Stornieren“ (vorher „aufheben“).
+- Eigene Rechentastatur `RechenTastatur.tsx` (+ `.module.css`) in `BetragFeld` mit `rechnen`, nur bei `(pointer: coarse)`:
+  Feld `inputMode="none"`, festes Tastenfeld unten per `Portal` (z-index 300, Safe-Area), `body` bekommt unten Padding in
+  Tastenfeld-Höhe, Feld wird darüber gescrollt; „Fertig“/Tipp außerhalb = Blur. Gilt für alle Aufrufer (Kontingent,
+  Beleg einreichen, Beleg- und Rechnungsposten der Finanzen; dort am Desktop unverändert). Option `rechenTasten` entfällt.
+  Test `BetragFeld.test.tsx`.
 
 Feedback-Runde 3 (13.12.2026):
 
@@ -188,7 +198,7 @@ Feedback-Runde 2 (13.12.2026):
 - Rückgängig-Meldung unter den Tasten entfernt (verwirrend); Korrektur nur über Storno im ⋯-Menü des Verlaufs.
   Aufleuchten, Vibration, Fehlerdialog und Rest-Hinweis bleiben.
 - Mitglieder auf den Kontingent-Seiten nicht mehr verlinkt (`StatusName` ohne `mitgliedLink`).
-- Rechentasten der freien Eingabe bleiben (native Handy-Tastaturen haben keine Rechenzeichen).
+- Rechentasten der freien Eingabe: jetzt eigene Rechentastatur auf Touch-Geräten (native Handy-Tastaturen haben keine Rechenzeichen).
 
 Feedback-Runde 1 (13.12.2026):
 
@@ -200,7 +210,7 @@ Feedback-Runde 1 (13.12.2026):
 - Preise je Kontingent: Betragsliste ist ein Pool; Auswahl beim Anlegen (`BetragAuswahl.tsx`), Anpassen nur aus dem Pool
   („Beträge anpassen“, `PUT /kontingente/:id/tasten`), Kopie in `kontingent_tasten` (Migrationen `0351`, `0352`). Veraltete
   Werte bleiben, bis man sie abwählt.
-- Freie Eingabe: `BetragFeld` Option `rechenTasten` (+ − × ÷ unter dem Feld, Tastatur bleibt offen); Parser kennt × ÷ − und `:`.
+- Freie Eingabe: `BetragFeld` mit `rechnen` zeigt auf Touch-Geräten die `RechenTastatur` (statt Option `rechenTasten`); Parser kennt × ÷ − und `:`.
   Ergebniszeile hält ihren Platz frei.
 
 - **Shared**: `packages/shared/src/kontingente.ts` (Schemas, `kontingentStand`, `kontingentAbschlussBetragCent`, `formelAusAuswahl`, DTOs).
@@ -268,7 +278,7 @@ Vorbedingung: Event ohne Kontingent (z. B. „E2E Nachweis“), Betragsliste gep
 7. Klick 3× Taste „E2E Bier“. Erwartet: Rest „5,50 €“, Verlauf 3 Einträge „Abgestrichen · E2E Bier 1,50“, keine Meldung unter den Tasten; jede Taste leuchtet schon beim Tipp grün, vor der Antwort
 8. Klick Taste „E2E Bier“, dann im ⋯-Menü des neuesten Verlaufseintrags „Stornieren“ mit Begründung. Erwartet: nur dieser Eintrag storniert (Eintrag „Storno Abgestrichen“), Rest „5,50 €“
 9. Im Verlauf bei einem „Abgestrichen“-Eintrag Menü „Eintrag-Aktionen“ → „Stornieren“. Dialog „Eintrag stornieren“, Feld „Begründung“ = „Vertippt“ (vorbelegt) → Klick „Stornieren“. Erwartet: Eintrag durchgestrichen mit „STORNIERT“, Rest steigt um 1,50 €. Wiederholen bis Rest „7,00 €“
-10. Feld „z. B. 3 × 1,50“: „2“ tippen, Rechentaste „×“ (Feld bleibt fokussiert), „1,25“ tippen. Erwartet: Anzeige „= 2,50 €“. Klick Button „Abstreichen“. Erwartet: Rest „4,50 €“, Verlaufseintrag „2,50 € Abgestrichen“ mit Text „2×1,25“
+10. Feld „z. B. 3 × 1,50“: „2“ tippen, „×“ tippen (am Desktop über die Tastatur, auf Touch-Geräten über das Tastenfeld; Feld bleibt fokussiert), „1,25“ tippen. Erwartet: Anzeige „= 2,50 €“. Klick Button „Abstreichen“. Erwartet: Rest „4,50 €“, Verlaufseintrag „2,50 € Abgestrichen“ mit Text „2×1,25“
 11. Klick Taste „E2E Wein“. Erwartet: Rest „1,00 €“; Tasten „E2E Bier“ und „E2E Wein“ deaktiviert, „E2E Wasser“ und „0,50 €“ aktiv
 12. Klick (gesperrte) Taste „E2E Wein“. Erwartet: Hinweis „Nur noch 1,00 € übrig“ mit Buttons „Rest abstreichen (1,00 €)“ und „Aufstocken“
 13. Klick Button „Aufstocken“ (im Hinweis). Dialog „Aufstocken“, Feld „0,00“ = „5,00“ → „Weiter“ → Bestätigung „5,00 € bar in die Eventkasse erhalten?“ → „Ja, erhalten“. Erwartet: Rest „6,00 €“, Eingezahlt „15,00 €“
@@ -337,15 +347,21 @@ Vorbedingung: Kontingent "E2E Preis" (Vorauszahlung) mit Rest ≥ 3,00 € und T
 3. Zwei Tasten kurz hintereinander tippen. Erwartet: ein Dialog "2 Buchungen fehlgeschlagen".
 4. `page.route` entfernen, Taste "E2E Bier Mitglied" tippen. Erwartet: Rest sinkt um 1,10 €, keine Meldung unter den Tasten, Layout darunter springt nicht; Storno über das ⋯-Menü des Eintrags (mit Begründung) → Rest wieder wie vorher, Verlauf "Storno".
 
-### Freie Eingabe mit Rechentasten
+### Freie Eingabe mit Rechentastatur (Touch)
 
-Route: wie oben · Breite: Telefon · Spec: ja (ändert Daten)
-Vorbedingung: Rest ≥ 0,20 €
+Route: /kalender/events/:id/kontingente/:kontingentId · Breite: Telefon mit Touch-Emulation (`hasTouch`, `isMobile`, `(pointer: coarse)`) · Spec: ja (ändert Daten in Schritt 9)
+Vorbedingung: offenes Kontingent mit Rest ≥ 0,20 € (z. B. Vorauszahlung „E2E Preis“ im Event „E2E Nachweis“)
 
-1. Klick Feld "Freie Eingabe" (Platzhalter "z. B. 3 × 1,50"), tippe "2", Klick Button "×". Erwartet: Feld hat Fokus, Wert "2×", Cursor hinter "×".
-2. Tippe "1,25". Erwartet: "= 2,50 €"; Rechentasten und "Abstreichen" verschieben sich dabei nicht.
-3. Feld leeren, "21" tippen, Cursor vor die "1", Klick "×". Erwartet: Wert "2×1", Cursor hinter "×".
-4. Feld leeren, "2", "×", "0,1", Klick "Abstreichen". Erwartet: Verlauf "0,20 € Abgestrichen 2×0,1", Feld leer, Rest um 0,20 € niedriger. Feld `inputMode=decimal`, 16 px Schrift; Rechentasten ≥ 42 px, kein horizontaler Scroll.
+1. Kontingent-Seite öffnen. Erwartet: unter „Freie Eingabe“ keine Reihe + − × ÷
+2. Klick Feld „z. B. 3 × 1,50“. Erwartet: Feld `inputMode=none`; Tastenfeld unten mit „(“, „)“, „⌫“, „÷“, „7“…„9“, „×“, „4“…„6“, „−“, „1“…„3“, „+“, „,“, „0“, „Fertig“; jede Taste ≥ 48 px hoch; Feld und Button „Abstreichen“ über dem Tastenfeld; `body` hat `padding-bottom` in Tastenfeld-Höhe, am Seitenende liegt der letzte Verlaufseintrag über dem Tastenfeld; kein horizontaler Scroll
+3. Klick „2“, „,“, „5“, „×“, „3“. Erwartet: Feld „2,5×3“, Ergebniszeile „= 7,50 €“
+4. Klick „⌫“ einmal. Erwartet: Feld „2,5×“
+5. Langer Druck auf „⌫“ (≥ 1 s). Erwartet: Feld leer
+6. Klick „(“, „1“, „+“, „2“, „)“, „×“, „2“. Erwartet: Feld „(1+2)×2“, „= 6,00 €“
+7. Klick „Fertig“. Erwartet: Tastenfeld weg, Feld behält „(1+2)×2“ und „= 6,00 €“, `body` ohne `padding-bottom`
+8. Klick Feld erneut, dann Klick auf leere Fläche außerhalb. Erwartet: Tastenfeld schließt, Wert bleibt
+9. Feld leeren (lang „⌫“), „2“, „×“, „0“, „,“, „1“, Klick „Abstreichen“. Erwartet: Tastenfeld schließt, Verlauf „0,20 € Abgestrichen 2×0,1“, Feld leer, Rest um 0,20 € niedriger; Eintrag danach stornieren
+10. Desktop ohne Touch (`(pointer: coarse)` false): Fokus auf das Feld. Erwartet: kein Tastenfeld (`[data-rechentastatur]` fehlt), `inputMode=decimal`, „2*3“ über die Tastatur ergibt „= 6,00 €“
 
 ### Mehrfachtipp-Zähler
 

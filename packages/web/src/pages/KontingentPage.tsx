@@ -794,7 +794,6 @@ function KontingentInhalt({ k }: Readonly<{ k: KontingentDetailDto }>) {
             size="md"
             label="Freie Eingabe"
             rechnen
-            rechenTasten
             ergebnisAnzeigen
             value={frei.cent}
             formel={frei.formel}

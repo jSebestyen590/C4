@@ -63,8 +63,15 @@ Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und 
 - `ZahlFeld` (`ZahlFeld.tsx`): statt `NumberInput`; große -/+ Buttons, die die Tastatur nicht öffnen.
 - `BetragFeld` (`BetragFeld.tsx`): Eurobetrag in ganzen Cent (`value: number | null`), `onWert(cent, exaktCent?, formel?)`,
   `negativ`, `rechnen` (Rechnen im Feld), `formel`, `ergebnisAnzeigen` (mit `rechnen`: Ergebnis einer Rechnung als „= 4,50 €“
-  unter dem Feld), `rechenTasten` (mit `rechnen`: Reihe + − × ÷ unter dem Feld, fügt an der Cursorposition ein und lässt die
-  Tastatur offen; für iPhone, dessen Zahlentastatur keine Operatoren hat; der Parser liest auch × ÷ − und `:`).
+  unter dem Feld). Mit `rechnen` liest der Parser auch × ÷ − `:` und Klammern; auf Touch-Geräten erscheint die `RechenTastatur`.
+- `RechenTastatur` (`RechenTastatur.tsx` + `.module.css`): Rechentastatur für `BetragFeld` mit `rechnen`, nur bei `(pointer: coarse)`
+  (Handy/Tablet) und nicht disabled/readOnly; am Desktop bleibt `inputMode="decimal"`. Das Feld bekommt `inputMode="none"`
+  (keine System-Tastatur), solange es fokussiert ist, liegt unten ein fixiertes Tastenfeld (Portal, z-index 300, fährt von unten ein,
+  Safe-Area, Raster max. 480 px): `( ) ⌫ ÷ / 7 8 9 × / 4 5 6 − / 1 2 3 + / , 0 Fertig`, Tasten 52 px, Operatoren `light`,
+  „Fertig“ gefüllt. Fügt an der Cursorposition ein (`zeichenEinfuegen`/`zeichenLoeschen`), Tasten halten den Fokus im Feld. ⌫ löscht
+  Auswahl bzw. ein Zeichen, lang (500 ms) das ganze Feld (mit Vibration). „Fertig“ und Tipp außerhalb blurren das Feld (Wert
+  wird wie sonst übernommen). Solange offen: `body`-Padding unten in Höhe des Tastenfelds und das Feld samt Ergebniszeile wird
+  sichtbar gescrollt.
 - `BetragTasten` (`BetragTasten.tsx` + `BetragTasten.module.css`): Raster großer Betrags-Tasten (`SimpleGrid` 3/4 Spalten,
   mind. 64 px) mit sofortigem Buchen pro Tipp. `useAbstreichen({ buchen, stornieren })` hält die Logik: serielle Warteschlange
   (`SeriellWarteschlange` aus `abstreichLogik.ts`), eigener Idempotenz-Schlüssel je Tipp, Vibration (`haptik.ts`:
