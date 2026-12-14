@@ -58,7 +58,7 @@ Der Smoke-Test liest nur und legt nichts an.
 `routen.ts` listet alle Routen der App. `routen-vollstaendig.spec.ts` vergleicht sie mit dem Router von `packages/web`
 und schlägt fehl, wenn eine Route fehlt oder überzählig ist. Eine neue Route braucht deshalb einen Eintrag in
 `routen.ts`; hat sie einen Parameter (z. B. `:id`), zusätzlich einen Eintrag in `setup/idQuellen.ts`, der die ID per
-API ermittelt.
+API ermittelt. Braucht eine Route mehrere Parameter (z. B. `/kalender/events/:id/kontingente/:kontingentId`), füllt `IdQuelle.zusatz` die weiteren Parameter aus Feldern desselben Listenelements (`zusatz: { id: 'eventId' }`).
 
 Nicht erfasst ist die öffentliche Kiosk-Seite `/monitor/anzeige/:token`: Sie steht in `main.tsx` (nicht in `App.tsx` oder
 `routes/*Routen.tsx`), braucht keinen Login, das Token steht im Bearbeiten-Modal eines Monitors, und sie hat keine
@@ -84,7 +84,8 @@ Fachliche Abläufe werden erst zur Spec, wenn das Feature stabil ist (letzte Fee
 - Wiederkehrende Bedienung (z. B. `ZahlFeld`, Mitglied wählen, Bestätigungsdialog) als Helfer in `packages/e2e/helfer/`;
   vor einer neuen Spec dort nachsehen, neue Helfer dort ablegen. Bisher: `bedienung.ts` (`zahlFeld`, `waehle` für
   Mantine-Selects, `waehleMitglied`/`leereMehrfachauswahl` für Mitglieder-Mehrfachauswahlen, `dialog`, `berlinZeit`, `mitgliedWaehlen` für `MitgliedSelect`, `bestaetigen`, `meldungenSchliessen`, `keinHorizontalScroll`, `alsDesktop` für einen 1440x900-Kontext als Testuser2, `schreibeNotiz` für die Notizen eines Protokoll-Bausteins) und
-  `api.ts` (`api(request, zustandsDatei?)` mit dem Login-Token aus `.auth/state.json` bzw. dem eines weiteren Testusers, Schulungs-Fabriken, Themen-Fabriken `legeThemaAn`/`raeumeThemenAuf`, `legeSitzungAn`/`raeumeSitzungAuf` (Sitzung samt Protokoll), `suffix()`, `datumIso()`).
+  `api.ts` (`api(request, zustandsDatei?)` mit dem Login-Token aus `.auth/state.json` bzw. dem eines weiteren Testusers, Schulungs-Fabriken, Themen-Fabriken `legeThemaAn`/`raeumeThemenAuf`, `legeSitzungAn`/`raeumeSitzungAuf` (Sitzung samt Protokoll), `suffix()`, `datumIso()`) und
+  `kontingente.ts` (Kontingente: `holeBetraege`/`setzeBetraege`, `legeEventAn`, `legeKontingentAn`, `raeumeEventAuf`, `standFeld`, `taste`, `storniereNeuestenEintrag`).
   Optionen und Pillen einer Mehrfachauswahl unterscheidet nur die Sichtbarkeit (`getByText(...).filter({ visible: true })`).
 - Vorbedingungen möglichst per API anlegen statt über die Oberfläche (schneller, weniger anfällig).
 - Fehler aus der Playwright-Ausgabe und `test-results/**/error-context.md` (Seitenbaum zum Fehlerzeitpunkt) beheben,
@@ -106,6 +107,8 @@ Prod-Release darf der dev-Bestand gelöscht werden.
 `anleitungen.spec.ts`: Anleitungen tragen Präfix `E2E` und Suffix; Bilder sind im Browser erzeugte JPEGs (`jpegDatei` in `helfer/testbild.ts`). Aufgeräumt wird per API in `finally` (`DELETE /api/anleitungen/:id`).
 
 `bon-scan.spec.ts`: Belege-Datei-Upload (Bon-Scan, Foto, PDF) auf `/belege/einreichen`; Testbilder sind im Browser erzeugte JPEGs (`jpegDatei`), das PDF ein Minimal-Buffer. Es wird nichts eingereicht, jede Datei wird mit „Entfernen" wieder gelöst (die hochgeladenen Dateien liegen im Archiv). Ohne Kamera: `getUserMedia` wird per `addInitScript` entfernt, damit der Scanner auf den Datei-Input zurückfällt. Der Zuschnitt-Rahmen wird über die Griffe von `react-image-crop` (CSS-Klasse, keine Rolle) gezogen.
+
+`kontingente.spec.ts`: Events und Kontingente tragen Präfix `E2E` und Suffix; Vorbedingungen (Event, Kontingent, Betragsliste) legt die Spec per API an. Die Betragsliste ist ein einziger Datensatz: jede Spec merkt sich den Stand, setzt die Liste, die sie braucht, und stellt den alten Stand in `finally` wieder her. Ein Event mit Kontingenten lässt sich nicht löschen (die Buchungen bleiben), deshalb schließt `raeumeEventAuf` offene Kontingente ab (Rest ausgezahlt bzw. bar bezahlt), verwirft Rechnungsentwürfe und sagt das Event ab. Die abgeschlossenen E2E-Kontingente bleiben stehen. Das Chromium dieser Umgebung meldet auch ohne Touch `(pointer: coarse)`; für den Desktop-Teil der Rechentastatur überschreibt die Spec `matchMedia` im Kontext. Nicht geprüft: das grüne Aufleuchten der Taste vor der Serverantwort (CSS-Klasse mit Hash) und Web-Push (Erinnerungen, Tageshinweis). Bekannte Mängel der App, die die Spec nur vermerkt (Annotation „Mangel“) statt zu scheitern: das Tastenfeld scrollt das Feld beim ersten Öffnen nicht über sich, und ein Tipp auf „Abstreichen“ bei offenem Tastenfeld schließt zunächst nur das Tastenfeld.
 
 ## Grenzen
 

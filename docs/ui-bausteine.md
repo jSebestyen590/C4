@@ -62,7 +62,34 @@ Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und 
 
 - `ZahlFeld` (`ZahlFeld.tsx`): statt `NumberInput`; große -/+ Buttons, die die Tastatur nicht öffnen.
 - `BetragFeld` (`BetragFeld.tsx`): Eurobetrag in ganzen Cent (`value: number | null`), `onWert(cent, exaktCent?, formel?)`,
-  `negativ`, `rechnen` (Rechnen im Feld), `formel`.
+  `negativ`, `rechnen` (Rechnen im Feld), `formel`, `ergebnisAnzeigen` (mit `rechnen`: Ergebnis einer Rechnung als „= 4,50 €“
+  unter dem Feld). Mit `rechnen` liest der Parser auch × ÷ − `:` und Klammern; auf Touch-Geräten erscheint die `RechenTastatur`.
+- `RechenTastatur` (`RechenTastatur.tsx` + `.module.css`): Rechentastatur für `BetragFeld` mit `rechnen`, nur bei `(pointer: coarse)`
+  (Handy/Tablet) und nicht disabled/readOnly; am Desktop bleibt `inputMode="decimal"`. Das Feld bekommt `inputMode="none"`
+  (keine System-Tastatur), solange es fokussiert ist, liegt unten ein fixiertes Tastenfeld (Portal, z-index 300, fährt von unten ein,
+  Safe-Area, Raster max. 480 px): `( ) ⌫ ÷ / 7 8 9 × / 4 5 6 − / 1 2 3 + / , 0 Fertig`, Tasten 52 px, Operatoren `light`,
+  „Fertig“ gefüllt. Fügt an der Cursorposition ein (`zeichenEinfuegen`/`zeichenLoeschen`), Tasten halten den Fokus im Feld. ⌫ löscht
+  Auswahl bzw. ein Zeichen, lang (500 ms) das ganze Feld (mit Vibration). „Fertig“ und Tipp außerhalb blurren das Feld (Wert
+  wird wie sonst übernommen). Solange offen: `body`-Padding unten in Höhe des Tastenfelds und das Feld samt Ergebniszeile wird
+  sichtbar gescrollt (gerechnet mit der Endhöhe `innerHeight - Höhe`, nicht mit der noch einfahrenden Oberkante). Ein Container mit `data-rechentastatur-ziel` um das Feld
+  erweitert den sichtbar gehaltenen Bereich, z. B. um den zugehörigen Absende-Knopf (Kontingent-Seite). Das Tastenfeld hängt am `visualViewport`
+  (`bottom` nach `resize`/`scroll`, Sichtbarkeit gerechnet mit dessen Unterkante); `BetragFeld` fokussiert das Feld bei einem
+  Touch-Tipp selbst ohne Browser-Scroll (`focus({ preventScroll: true })`, sonst scrollt iOS es Richtung Mitte). Das Padding
+  bleibt nach dem Schließen bis zum Ende des Tipps (`click`, Fallback 600 ms) stehen, sonst springt die gescrollte Seite und der
+  Knopf, der das Tastenfeld geschlossen hat, löst nicht aus; ein Tipp genügt.
+- `BetragTasten` (`BetragTasten.tsx` + `BetragTasten.module.css`): Raster großer Betrags-Tasten (`SimpleGrid` 3/4 Spalten,
+  mind. 64 px) mit sofortigem Buchen pro Tipp. `useAbstreichen({ buchen, stornieren })` hält die Logik: serielle Warteschlange
+  (`SeriellWarteschlange` aus `abstreichLogik.ts`), eigener Idempotenz-Schlüssel je Tipp, Vibration (`haptik.ts`:
+  `vibrieren(muster)`, abgesichert, iOS ohne), grünes Aufleuchten sofort beim Tipp (optimistisch, ohne Drück-Animation; `leuchtKlasse(a, key)`, `standKlasse(a)` erst nach
+  Bestätigung; bei `prefers-reduced-motion` nur Farbwechsel), bei Fehler ein großer Dialog „Nicht abgestrichen“ (bleibt bis OK,
+  mehrere Fehler teilen sich einen Dialog). `<BetragTasten betraege restCent abstreichen onGesperrt>`
+  graut Tasten über dem Rest aus und zählt schnelles Mehrfachtippen auf dieselbe Taste (Pause ≤ 1,5 s, optimistisch): ab dem 2. Tipp eine Blase „2×“, „3×“ … auf der Oberkante der Taste (absolut, `pointer-events: none`, kein Layout-Sprung), poppt je
+  Tipp, blendet nach der Pause aus (`prefers-reduced-motion`: nur Ein-/Ausblenden); `<AbstreichMeldung>` rendert den Fehlerdialog (keine Rückgängig-Leiste, Fehltipps
+  werden per Storno im Verlauf zurückgenommen). Genutzt auf der Kontingent-Seite (`pages/KontingentPage.tsx`).
+- `BetragAuswahl` (`BetragAuswahl.tsx`): antippbare Checkbox-Zeilen (`Checkbox.Card`, ganze Zeile, ≥ 42 px, Bezeichnung links, Betrag
+  rechts, tabular-nums) zur Auswahl aus einer Betragsliste. `<BetragAuswahl pool value onChange kannVerwalten laedt>`;
+  Reihenfolge = Pool, Werte, die nicht mehr im Pool stehen, mit „nicht mehr in den Vorgaben“ (nur abwählbar); leerer Pool: Hinweis
+  mit Link zur Pflege. Genutzt beim Anlegen und „Beträge anpassen“ eines Kontingents.
 - `StueckelungFeld` (`StueckelungFeld.tsx`): Bargeld-Stückelung.
 
 ## Datum und Zeit

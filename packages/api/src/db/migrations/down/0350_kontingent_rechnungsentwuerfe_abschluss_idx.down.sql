@@ -1,0 +1,1 @@
+DROP INDEX IF EXISTS kontingent_rechnungsentwuerfe_abschluss_idx

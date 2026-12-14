@@ -1,0 +1,294 @@
+import { Button, Modal, SimpleGrid, Stack, Text, UnstyledButton } from '@mantine/core';
+import { useEffect, useRef, useState } from 'react';
+import { centAnzeigen, formelAusAuswahl } from '@c4/shared';
+import { SeriellWarteschlange, tasteGesperrt } from './abstreichLogik';
+import klassen from './BetragTasten.module.css';
+import { vibrieren } from './haptik';
+import { KontingentKonflikt } from './kontingentDaten';
+import { fehlerText } from './warenApi';
+
+/** How long a button stays highlighted. */
+const LEUCHTEN_MS = 700;
+/** Taps on the same button within this pause count as one series („2×“, „3×“, …). */
+const SERIE_PAUSE_MS = 1500;
+/** Fade-out of the series bubble after the pause (matches `.serieAus` in the CSS). */
+const SERIE_AUS_MS = 300;
+
+interface Serie {
+  key: string;
+  anzahl: number;
+  /** false while the bubble fades out after the pause. */
+  aktiv: boolean;
+}
+
+/**
+ * Counts fast repeated taps on the same button (optimistic, like the green highlight). Another button or
+ * a pause of `SERIE_PAUSE_MS` starts again at 1.
+ */
+function useTippSerie() {
+  const [serie, setSerie] = useState<Serie | null>(null);
+  const letzte = useRef<{ key: string; zeit: number; anzahl: number } | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
+  const zaehlen = (key: string) => {
+    const jetzt = Date.now();
+    const l = letzte.current;
+    const anzahl = l && l.key === key && jetzt - l.zeit <= SERIE_PAUSE_MS ? l.anzahl + 1 : 1;
+    letzte.current = { key, zeit: jetzt, anzahl };
+    setSerie({ key, anzahl, aktiv: true });
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      setSerie((s) => (s ? { ...s, aktiv: false } : s));
+      timer.current = setTimeout(() => setSerie(null), SERIE_AUS_MS);
+    }, SERIE_PAUSE_MS);
+  };
+  return { serie, zaehlen };
+}
+
+interface Effekt {
+  key: string;
+  nr: number;
+}
+
+export interface AbstreichFehler extends Effekt {
+  /** What was tried, e.g. „1,50 € (Kaffee)“, for the error dialog. */
+  was: string;
+  text: string;
+  /** Number of failures since the dialog was last closed (only one dialog, no stack). */
+  anzahl: number;
+  /** Rest of the Vorauszahlung from a 409, when the API named it. */
+  restCent?: number;
+}
+
+export interface AbstreichenOptionen {
+  /** Books one Strich; `schluessel` is a new idempotency key per tap. */
+  buchen: (betragCent: number, formel: string, schluessel: string) => Promise<{ id: string }>;
+}
+
+/**
+ * State of „Abstreichen“: every tap is booked at once as its own entry, the taps run one after another
+ * in a client queue (order and Rest check stay right on fast tapping). Gives the feedback (vibration,
+ * green highlight keyed by `key`, error dialog).
+ */
+export function useAbstreichen({ buchen }: Readonly<AbstreichenOptionen>) {
+  const [queue] = useState(() => new SeriellWarteschlange());
+  const [erfolg, setErfolg] = useState<Effekt | null>(null);
+  const [stand, setStand] = useState<Effekt | null>(null);
+  const [restHinweis, setRestHinweis] = useState<number | undefined>(undefined);
+  const [fehler, setFehler] = useState<AbstreichFehler | null>(null);
+  const [offen, setOffen] = useState(0);
+  const nr = useRef(0);
+  const leuchtTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const aktuell = useRef({ buchen });
+  useEffect(() => {
+    aktuell.current = { buchen };
+  });
+
+  useEffect(
+    () => () => {
+      if (leuchtTimer.current) clearTimeout(leuchtTimer.current);
+    },
+    [],
+  );
+
+  const leuchten = (e: Effekt) => {
+    setErfolg(e);
+    if (leuchtTimer.current) clearTimeout(leuchtTimer.current);
+    leuchtTimer.current = setTimeout(() => setErfolg(null), LEUCHTEN_MS);
+  };
+
+  const tippen = (key: string, betragCent: number, formel: string): Promise<boolean> => {
+    // Light up at once (optimistic); a failure turns into the error dialog.
+    vibrieren(15);
+    nr.current += 1;
+    leuchten({ key, nr: nr.current });
+    setRestHinweis(undefined);
+    setOffen((n) => n + 1);
+    const schluessel = crypto.randomUUID();
+    return queue.einreihen(async () => {
+      try {
+        await aktuell.current.buchen(betragCent, formel, schluessel);
+        nr.current += 1;
+        setStand({ key, nr: nr.current });
+        return true;
+      } catch (e) {
+        nr.current += 1;
+        if (leuchtTimer.current) clearTimeout(leuchtTimer.current);
+        setErfolg(null);
+        if (e instanceof KontingentKonflikt && e.restCent !== undefined) setRestHinweis(e.restCent);
+        setFehler((alt) => ({
+          key,
+          nr: nr.current,
+          was:
+            formel === centAnzeigen(betragCent)
+              ? centAnzeigen(betragCent)
+              : `${centAnzeigen(betragCent)} (${formel})`,
+          text: fehlerText(e, 'Nichts abgestrichen. Bitte versuch es noch einmal.'),
+          restCent: e instanceof KontingentKonflikt ? e.restCent : undefined,
+          anzahl: (alt?.anzahl ?? 0) + 1,
+        }));
+        vibrieren([200, 80, 200, 80, 200]);
+        return false;
+      } finally {
+        setOffen((n) => n - 1);
+      }
+    });
+  };
+
+  return {
+    tippen,
+    erfolg,
+    /** Last successful booking (the Stand flashes only after the server confirmed). */
+    stand,
+    fehler,
+    /** Rest named by a 409; stays after the error dialog is closed, so „Rest abstreichen“ is offered. */
+    restHinweis,
+    restHinweisSchliessen: () => setRestHinweis(undefined),
+    /** Taps that are still on their way to the server. */
+    offen,
+    fehlerSchliessen: () => setFehler(null),
+  };
+}
+
+export type Abstreichen = ReturnType<typeof useAbstreichen>;
+
+/** CSS class that lights up the element with this `key` green at once on a tap (failures show in the dialog). */
+export function leuchtKlasse(a: Pick<Abstreichen, 'erfolg'>, key: string): string | undefined {
+  if (a.erfolg?.key === key) return a.erfolg.nr % 2 ? klassen.erfolgA : klassen.erfolgB;
+  return undefined;
+}
+
+/** CSS class for the Stand that flashes green after any successful booking. */
+export function standKlasse(a: Pick<Abstreichen, 'stand'>): string | undefined {
+  return a.stand ? (a.stand.nr % 2 ? klassen.standA : klassen.standB) : undefined;
+}
+
+export interface TasteBetrag {
+  id: string;
+  bezeichnung: string | null;
+  betragCent: number;
+}
+
+/**
+ * Grid of the vorgefertigte Beträge (Betragsliste). A tap books at once through `abstreichen`. With
+ * `restCent` (Vorauszahlung) buttons above the Rest are greyed out; tapping one calls `onGesperrt`.
+ */
+export function BetragTasten({
+  betraege,
+  restCent,
+  abstreichen,
+  onGesperrt,
+  disabled = false,
+}: Readonly<{
+  betraege: readonly TasteBetrag[];
+  /** Rest of a Vorauszahlung; null = no limit (Nachträglich). */
+  restCent: number | null;
+  abstreichen: Abstreichen;
+  onGesperrt?: (betragCent: number) => void;
+  disabled?: boolean;
+}>) {
+  const { serie, zaehlen } = useTippSerie();
+  if (betraege.length === 0) {
+    return (
+      <Text size="sm" c="dimmed">
+        Noch keine Beträge hinterlegt, frei eingeben.
+      </Text>
+    );
+  }
+  return (
+    <SimpleGrid cols={{ base: 3, sm: 4 }} spacing="xs">
+      {betraege.map((b) => {
+        const gesperrt = disabled || tasteGesperrt(b.betragCent, restCent);
+        return (
+          <UnstyledButton
+            key={b.id}
+            type="button"
+            aria-disabled={gesperrt}
+            className={[
+              klassen.taste,
+              gesperrt ? klassen.gesperrt : '',
+              leuchtKlasse(abstreichen, b.id),
+            ]
+              .filter(Boolean)
+              .join(' ')}
+            onClick={() => {
+              if (disabled) return;
+              if (gesperrt) {
+                vibrieren([60, 40, 60]);
+                onGesperrt?.(b.betragCent);
+                return;
+              }
+              zaehlen(b.id);
+              void abstreichen.tippen(
+                b.id,
+                b.betragCent,
+                formelAusAuswahl([
+                  { bezeichnung: b.bezeichnung, betragCent: b.betragCent, anzahl: 1 },
+                ]).formel,
+              );
+            }}
+          >
+            <span className={klassen.betrag}>{centAnzeigen(b.betragCent)}</span>
+            {b.bezeichnung && <span className={klassen.name}>{b.bezeichnung}</span>}
+            {serie?.key === b.id && serie.anzahl >= 2 && (
+              <span
+                aria-hidden
+                className={[
+                  klassen.serie,
+                  serie.aktiv
+                    ? serie.anzahl % 2
+                      ? klassen.serieA
+                      : klassen.serieB
+                    : klassen.serieAus,
+                ].join(' ')}
+              >
+                {serie.anzahl}×
+              </span>
+            )}
+          </UnstyledButton>
+        );
+      })}
+    </SimpleGrid>
+  );
+}
+
+/**
+ * Error dialog for failed bookings: stays until „OK“ (several failures in a row share it).
+ */
+export function AbstreichMeldung({ abstreichen: a }: Readonly<{ abstreichen: Abstreichen }>) {
+  return (
+    <>
+      <Modal
+        opened={a.fehler !== null}
+        onClose={a.fehlerSchliessen}
+        centered
+        withCloseButton={false}
+        closeOnClickOutside={false}
+        closeOnEscape={false}
+        zIndex={400}
+        title={
+          <Text fw={700} fz="xl" c="red">
+            Nicht abgestrichen
+          </Text>
+        }
+      >
+        {a.fehler && (
+          <Stack gap="md" role="alertdialog">
+            <Text fw={700} fz="lg" style={{ overflowWrap: 'anywhere' }}>
+              {a.fehler.anzahl > 1 ? `${a.fehler.anzahl} Buchungen fehlgeschlagen` : a.fehler.was}
+            </Text>
+            <Text style={{ overflowWrap: 'anywhere' }}>{a.fehler.text}</Text>
+            <Button size="lg" color="red" fullWidth onClick={a.fehlerSchliessen}>
+              OK
+            </Button>
+          </Stack>
+        )}
+      </Modal>
+    </>
+  );
+}

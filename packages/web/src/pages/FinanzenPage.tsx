@@ -12,6 +12,7 @@ import {
   IconReceiptRefund,
   IconListDetails,
   IconNotebook,
+  IconGlassFull,
   IconPencilPlus,
   IconReportMoney,
   IconShieldCheck,
@@ -95,6 +96,12 @@ export function FinanzenPage() {
           icon={<IconCash size={28} />}
           titel="Kassen"
           text="Barkassen: Grundbestand, Dienst-Zählungen der Events und Abrechnung."
+        />
+        <Kachel
+          to="/finanzen/kontingente"
+          icon={<IconGlassFull size={28} />}
+          titel="Kontingente"
+          text="Getränke-Kontingente der Events: offene, per Rechnung und Rechnungsentwürfe."
         />
         <Kachel
           to="/finanzen/bargeld/zaehlungen"

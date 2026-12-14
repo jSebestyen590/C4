@@ -127,7 +127,9 @@ function auswerten(tok: Token[]): { wert: number } | { fehler: string } {
  * Like `betragLesen`, but the text may be a calculation (`(7,99 + 4,50)/12`). `cent` is the result
  * rounded to whole cent, `exaktCent` the unrounded value.
  */
-export function betragRechnen(text: string, negativ = false): RechenErgebnis {
+export function betragRechnen(rohText: string, negativ = false): RechenErgebnis {
+  // Display signs of the operator keys (× ÷ −) and `:` as division read like their ASCII twins.
+  const text = rohText.replaceAll('×', '*').replaceAll(/[÷:]/g, '/').replaceAll('−', '-');
   const einfach = betragLesen(text, negativ);
   const istRechnung = /[+*/()]|.\s*-/.test(text.trim()) || /^\s*-\s*[(]/.test(text);
   if (!istRechnung) return { ...einfach, exaktCent: einfach.cent, rechnung: false };

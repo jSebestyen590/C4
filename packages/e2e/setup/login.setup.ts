@@ -33,7 +33,7 @@ setup('Anmeldung und IDs auflösen', async ({ page, request, baseURL }) => {
   expect(token, 'Kein Access-Token im localStorage gefunden').toBeTruthy();
   await page.context().storageState({ path: STATE });
 
-  async function ersterWert(quelle: IdQuelle): Promise<string | null> {
+  async function ersterWert(quelle: IdQuelle): Promise<Record<string, string> | null> {
     for (const abfrage of quelle.abfragen) {
       const antwort = await request.get(abfrage.api, {
         params: abfrage.query,
@@ -49,7 +49,14 @@ setup('Anmeldung und IDs auflösen', async ({ page, request, baseURL }) => {
       const element = (liste as Eintrag[]).find((e) => !quelle.filter || quelle.filter(e));
       if (!element) continue;
       const wert = typeof quelle.feld === 'function' ? quelle.feld(element) : element[quelle.feld];
-      if (typeof wert === 'string' && wert) return wert;
+      if (typeof wert !== 'string' || !wert) continue;
+      const werte: Record<string, string> = { [quelle.param]: wert };
+      for (const [param, feld] of Object.entries(quelle.zusatz ?? {})) {
+        const extra = element[feld];
+        if (typeof extra !== 'string' || !extra) return null;
+        werte[param] = extra;
+      }
+      return werte;
     }
     return null;
   }
@@ -59,7 +66,7 @@ setup('Anmeldung und IDs auflösen', async ({ page, request, baseURL }) => {
   for (const quelle of idQuellen()) {
     const wert = await ersterWert(quelle);
     for (const route of quelle.routen) {
-      ids[route] = wert === null ? null : { [quelle.param]: wert };
+      ids[route] = wert;
     }
   }
   writeFileSync(IDS, `${JSON.stringify(ids, null, 2)}\n`);

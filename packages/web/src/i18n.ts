@@ -108,6 +108,7 @@ export const BENACHRICHTIGUNG_BEREICH_LABELS: Record<string, string> = {
   finanzen: 'Finanzen',
   rechte: 'Rechte',
   schulungen: 'Schulungen',
+  kontingente: 'Getränke-Kontingente',
   mitglieder: 'Mitglieder',
 };
 
@@ -152,6 +153,16 @@ export const BENACHRICHTIGUNG_ART_LABELS: Record<string, { titel: string; beschr
     'kalender.teilnahme_erinnerung': {
       titel: 'Erinnerung vor einem Event, an dem ich teilnehme',
       beschreibung: 'Eine Nachricht kurz vor dem Beginn eines Events, bei dem du dabei bist.',
+    },
+    'kontingente.abschliessen': {
+      titel: 'Kontingent abschließen',
+      beschreibung:
+        'Eine Erinnerung nach dem Ende eines Events und am Tag danach um 12:00, solange ein Kontingent noch offen ist. Nur für die letzte Schicht und die Verantwortlichen des Events.',
+    },
+    'kontingente.finanzen': {
+      titel: 'Offene Kontingente (Finanzen)',
+      beschreibung:
+        'Täglich ab 9:00, wenn neue Kontingente nach einem Event noch offen sind oder per Rechnung ohne Rechnungsentwurf. Nur mit dem Recht „Buchen“.',
     },
     'geburtstag.erinnerung': {
       titel: 'Geburtstage von Mitgliedern',

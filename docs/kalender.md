@@ -231,6 +231,8 @@ bekommt kein Feld, der Hinweis kommt aus `GET /api/kassen/zaehlungen?eventId=`).
 Buchung aus. Die Liste zeigt Kasse, Summe, wer (`StatusName`) und wann; bei mehreren Zählungen einer Kasse gilt die neueste, ältere
 stehen grau als „ersetzt“. Komponente: `packages/web/src/EventKasse.tsx`.
 
+Darunter steht für alle mit `kasse:zaehlen` der Abschnitt „Kontingente“ (`EventKontingente.tsx`): Getränke-Kontingente der Gäste, deren Bargeld über die Eventkasse läuft; Details in [kontingente.md](./kontingente.md). Ein Event mit Kontingenten lässt sich nicht löschen (409), nur absagen.
+
 ## Schulungs-Termine
 
 Ein Event kann der Termin einer Schulung sein ([schulungen.md](./schulungen.md)): Verknüpfung in `schulung_termine` (kein FK auf `events`).

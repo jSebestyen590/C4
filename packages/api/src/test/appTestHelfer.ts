@@ -87,6 +87,7 @@ import { sumupAbrufen } from '../finanzenSumupJob';
 import { createFakeSumup } from '../sumup.fake';
 import type { SumupSecret } from '../sumup';
 import { createFakeBuchStore } from '../buch.fake';
+import { createFakeKontingentStore } from '../kontingente.fake';
 import { createFakeUmfragenStore } from '../umfragen.fake';
 
 /** Map-backed fake of the key store with the same conflict and history rules as the real one. */
@@ -909,6 +910,8 @@ export function makeApp(pingDb = async () => {}, appUrl?: string, authCacheTtlMs
   const finanzen = finanzenFake.store;
   const buchFake = createFakeBuchStore();
   const buch = buchFake.store;
+  const kontingenteFake = createFakeKontingentStore();
+  const kontingente = kontingenteFake.store;
   const { store: protokolle, liste: protokollListe } = createFakeProtokolleStore();
   const protokollArchiv = createFakeProtokollArchivStore();
   const protokollArchivDateien = createFakeProtokollArchivDateien();
@@ -1126,6 +1129,7 @@ export function makeApp(pingDb = async () => {}, appUrl?: string, authCacheTtlMs
     lagerAbgleich,
     finanzen,
     buch,
+    kontingente,
     protokolle,
     privatpartys,
     schulungen: schulungenFake.store,
@@ -1202,6 +1206,7 @@ export function makeApp(pingDb = async () => {}, appUrl?: string, authCacheTtlMs
     lagerAbgleichFake,
     finanzenFake,
     buchFake,
+    kontingenteFake,
     protokolle,
     protokollListe,
     privatpartys,
