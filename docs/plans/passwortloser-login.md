@@ -165,14 +165,14 @@ Vorbedingung: Admin angemeldet, Adresse eines echten Postfachs.
 
 ### Passwort festlegen oder ändern
 
-Route: `/profil`, Abschnitt „Anmeldung“ · Breite: Telefon · Spec: ja
+Route: `/profil`, Abschnitt „Anmeldung“ · Breite: Telefon · Spec: `packages/e2e/passwort.spec.ts` (ohne den Fall „Konto ohne Passwort“, der braucht ein neues Konto mit echtem Postfach)
 Vorbedingung: angemeldet.
 
 1. „Aktuelles Passwort“ leer (Konto ohne Passwort) bzw. ausgefüllt, „Neues Passwort“ und „Neues Passwort wiederholen“ gleich
 2. „Passwort speichern“
 3. Erwartet: grüne Meldung „Passwort gespeichert …“, Felder leer
 4. Fehlerfälle: abweichende Wiederholung → „Die Passwörter stimmen nicht überein“; falsches aktuelles Passwort → „Aktuelles Passwort falsch“; zu schwach → Regeltext
-5. Abmelden, mit neuem Passwort anmelden (Ablauf oben)
+5. Passwort zurücksetzen: „Aktuelles Passwort“ = das neue → „Passwort gespeichert …“ (beweist, dass das neue gilt; manuell zusätzlich abmelden und mit dem Passwort anmelden, Ablauf oben)
 
 ### Passkey hinzufügen
 
@@ -230,14 +230,20 @@ Branch `passwortloser-login`. Dev-Deploy steht aus, bis die manuellen SES-Schrit
 `packages/web/src/PasswortAendern.tsx`, `packages/web/src/pages/ProfilPage.tsx`.
 
 **Stand:** PR jSebestyen590/C4#144, Branch `passwortloser-login` auf Dev deployt. SES-Identität verifiziert,
-Production access erteilt. `pnpm e2e` gegen Dev: Login über Managed Login ok, 306 bestanden, 1 Fehler in
-`themen.spec.ts:335` (eingeloggt, „1 Aktion erledigt“ fehlt, kein Login-Bezug, nicht untersucht). Login-Seite per
-`browser-check` geprüft (deutsch, Logo, Indigo, Telefon/Desktop ohne horizontales Scrollen).
+Production access erteilt.
 
-**Offen (Test durch den Nutzer auf Dev):**
+**Feedback-Runde 1 (Nutzer auf Dev):** Einladung, Code-Anmeldung, Passwort und Passkey funktionieren.
 
-- Einladung an eine echte Adresse und erste Anmeldung per Code (Mailtexte prüfen).
-- Passwort festlegen, abmelden, mit Passwort anmelden. Dabei auch ein falsches aktuelles Passwort probieren
-  (Unterscheidung über die Cognito-Meldung).
-- Passkey hinzufügen (`redirect_uri` nach `/app/profil`).
-- Spec für „Passwort festlegen oder ändern“ (`Spec: ja`) erst in der letzten Feedback-Runde.
+- Wünsche: Code-Mail nur auf Anfrage statt sofort nach dem Benutzernamen; Passkey ohne zusätzliche Bestätigung;
+  Anmeldung ohne Benutzernamen. Managed Login bietet dafür keine Einstellung (Reihenfolge der Erstfaktoren nicht
+  steuerbar), und Cognito braucht für Passkeys immer den Benutzernamen. Ginge nur mit einer eigenen Login-Seite
+  (`USER_AUTH` ohne `PREFERRED_CHALLENGE`, RP-ID auf `c4-leipzig.de`). Entscheidung: Managed Login bleibt.
+- Fix: `PasswortAendern.tsx` las `message` statt `error` aus der API-Antwort, dadurch kam bei „Aktuelles Passwort
+  falsch“ und beim Regeltext immer die allgemeine Meldung. Gegen echtes Cognito geprüft: falsches Passwort liefert
+  `NotAuthorizedException` „Incorrect username or password.“, zu schwach `InvalidPasswordException`.
+- `passwortaenderung.ts` loggt fehlgeschlagene `ChangePassword`-Aufrufe (Fehlername und -text, kein Passwort).
+- E2E: Jede Managed-Login-Anmeldung verschickt eine Code-Mail, viele Läufe führten zu Cognito-Drosselung („Zu viele
+  Anforderungen“). Das Setup verwendet gespeicherte Anmeldungen jetzt wieder und hat keine Retries (`docs/e2e.md`).
+- Spec `packages/e2e/passwort.spec.ts` (Testuser4) grün gegen den lokalen Stack.
+
+**Offen:** Nutzer-OK auf Dev, dann Merge.

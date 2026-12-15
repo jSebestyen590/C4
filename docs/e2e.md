@@ -4,7 +4,7 @@
 
 Das Paket `packages/e2e` (`@c4/e2e`) prüft die App automatisiert im Browser (Playwright, nur Chromium) gegen
 `https://dev.c4-leipzig.de/app/` oder gegen den lokalen Stack mit dev-Ressourcen (siehe Einrichtung). Der Lauf ist deutlich billiger als ein `browser-check` im eingebauten Browser und
-wird vom `tester`-Agenten ausgeführt. Es gibt einen **Layout-Smoke-Test über alle Routen** und **Flow-Specs** (`schulungen.spec.ts`, `rechte-ueberlassen.spec.ts`, `feedback.spec.ts`, `themen.spec.ts`). Die Tests laufen **nicht in CI**.
+wird vom `tester`-Agenten ausgeführt. Es gibt einen **Layout-Smoke-Test über alle Routen** und **Flow-Specs** (`schulungen.spec.ts`, `rechte-ueberlassen.spec.ts`, `feedback.spec.ts`, `themen.spec.ts`, `passwort.spec.ts`). Die Tests laufen **nicht in CI**.
 
 Abschnitte: Einrichtung, Aufruf, Projekte und Prüfungen, Routen pflegen, Ausnahmen, Flow-Specs, Testdaten, Grenzen.
 
@@ -21,8 +21,11 @@ Passwort steht nie im Repo, im Chat oder in Testausgaben. Optional
 dev-Datenbank, -Buckets, -Secrets und -Cognito. Ein Deploy ist nur nötig, wenn der Branch Migrationen oder Secrets
 ändert.
 
-Das Setup-Projekt meldet sich bei jedem Lauf neu über die Managed Login an (`setup/login.setup.ts`) und schreibt
-`.auth/state.json`. Außerdem löst es per API-Aufruf IDs für Routen mit Parametern auf (`setup/idQuellen.ts`) und legt
+Das Setup-Projekt meldet sich über die Managed Login an (`setup/login.setup.ts`) und schreibt `.auth/state.json`.
+Gespeicherte Anmeldungen (auch `.auth/benutzer/`) verwendet es wieder, weil jede Managed-Login-Anmeldung eine Code-Mail
+verschickt und Cognito dabei drosselt. Neu angemeldet wird, wenn die Datei fehlt, das Access-Token (60 Minuten) in
+weniger als 20 Minuten abläuft oder die `baseURL` einen anderen Origin hat (lokal ↔ dev); `E2E_NEU_ANMELDEN=1`
+erzwingt es. Das Setup hat keine Retries. Außerdem löst es per API-Aufruf IDs für Routen mit Parametern auf (`setup/idQuellen.ts`) und legt
 sie in `.auth/ids.json` ab, Schlüssel ist der Router-Pfad. Ist eine Liste leer, wird die Route mit Begründung
 übersprungen.
 
@@ -109,6 +112,8 @@ Prod-Release darf der dev-Bestand gelöscht werden.
 `bon-scan.spec.ts`: Belege-Datei-Upload (Bon-Scan, Foto, PDF) auf `/belege/einreichen`; Testbilder sind im Browser erzeugte JPEGs (`jpegDatei`), das PDF ein Minimal-Buffer. Es wird nichts eingereicht, jede Datei wird mit „Entfernen" wieder gelöst (die hochgeladenen Dateien liegen im Archiv). Ohne Kamera: `getUserMedia` wird per `addInitScript` entfernt, damit der Scanner auf den Datei-Input zurückfällt. Der Zuschnitt-Rahmen wird über die Griffe von `react-image-crop` (CSS-Klasse, keine Rolle) gezogen.
 
 `kontingente.spec.ts`: Events und Kontingente tragen Präfix `E2E` und Suffix; Vorbedingungen (Event, Kontingent, Betragsliste) legt die Spec per API an. Die Betragsliste ist ein einziger Datensatz: jede Spec merkt sich den Stand, setzt die Liste, die sie braucht, und stellt den alten Stand in `finally` wieder her. Ein Event mit Kontingenten lässt sich nicht löschen (die Buchungen bleiben), deshalb schließt `raeumeEventAuf` offene Kontingente ab (Rest ausgezahlt bzw. bar bezahlt), verwirft Rechnungsentwürfe und sagt das Event ab. Die abgeschlossenen E2E-Kontingente bleiben stehen. Das Chromium dieser Umgebung meldet auch ohne Touch `(pointer: coarse)`; für den Desktop-Teil der Rechentastatur überschreibt die Spec `matchMedia` im Kontext. Nicht geprüft: das grüne Aufleuchten der Taste vor der Serverantwort (CSS-Klasse mit Hash) und Web-Push (Erinnerungen, Tageshinweis). Bekannte Mängel der App, die die Spec nur vermerkt (Annotation „Mangel“) statt zu scheitern: das Tastenfeld scrollt das Feld beim ersten Öffnen nicht über sich, und ein Tipp auf „Abstreichen“ bei offenem Tastenfeld schließt zunächst nur das Tastenfeld.
+
+`passwort.spec.ts`: ändert kurz das Passwort von `Testuser4` (Zufallspasswort nur im Speicher, Trace und Screenshots aus) und setzt es sofort wieder auf `E2E_PASSWORD` zurück, mit dem neuen als „aktuellem“ Passwort; das ersetzt eine Anmeldung mit dem neuen Passwort (keine Code-Mail). Der Pool hat keine Passwort-Historie. Der Fall „falsches aktuelles Passwort“ zählt als Fehlversuch: Nach etwa 5 Fehlversuchen sperrt Cognito das Konto zeitweise ("Zu viele Versuche", bis ca. 15 Minuten), deshalb nicht oft kurz hintereinander laufen lassen. Bricht ein Lauf nach dem Ändern ab, setzt ein Admin das Passwort mit `aws cognito-idp admin-set-user-password --permanent` zurück.
 
 ## Grenzen
 

@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from 'node:fs';
 import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 
 // Weitere Testkonten auf dev (Testuser3 … Testuser5), alle mit demselben Passwort wie `E2E_USER`.
@@ -57,4 +58,47 @@ export async function alsBenutzer(
 ): Promise<{ context: BrowserContext; page: Page }> {
   const context = await browser.newContext({ baseURL, storageState: zustandsDatei(benutzer) });
   return { context, page: await context.newPage() };
+}
+
+type StorageState = {
+  origins?: { origin: string; localStorage: { name: string; value: string }[] }[];
+};
+
+function oidcUser(
+  datei: string,
+  baseURL?: string,
+): { access_token?: string; expires_at?: number } | null {
+  if (!existsSync(datei)) return null;
+  try {
+    const state = JSON.parse(readFileSync(datei, 'utf8')) as StorageState;
+    const origin = baseURL ? new URL(baseURL).origin : null;
+    for (const o of state.origins ?? []) {
+      if (origin && o.origin !== origin) continue;
+      const eintrag = o.localStorage.find((e) => e.name.startsWith('oidc.user:'));
+      if (eintrag)
+        return JSON.parse(eintrag.value) as { access_token?: string; expires_at?: number };
+    }
+  } catch {
+    // Kaputte Datei: wie "keine Anmeldung" behandeln.
+  }
+  return null;
+}
+
+/** Access-Token aus einer gespeicherten Anmeldung (Playwright-storageState), sonst `null`. */
+export function tokenAusZustand(datei: string, baseURL?: string): string | null {
+  return oidcUser(datei, baseURL)?.access_token ?? null;
+}
+
+/**
+ * Ob eine gespeicherte Anmeldung wiederverwendet werden kann. Die Specs laufen auf dem gespeicherten Token, ohne den
+ * rotierten Refresh-Token zurückzuschreiben; deshalb nur, solange das Access-Token (60 Minuten) noch mehr als
+ * 20 Minuten gilt, also für einen ganzen Lauf reicht. Der Origin muss zur aktuellen `baseURL` passen (Wechsel lokal ↔ dev
+ * meldet neu an). Grund: Jede Managed-Login-Anmeldung verschickt eine Code-Mail, Cognito drosselt dabei.
+ * `E2E_NEU_ANMELDEN=1` schaltet die Wiederverwendung ab.
+ */
+export function gespeicherteAnmeldungGueltig(datei: string, baseURL: string): boolean {
+  if (process.env.E2E_NEU_ANMELDEN === '1') return false;
+  const user = oidcUser(datei, baseURL);
+  if (!user?.access_token || typeof user.expires_at !== 'number') return false;
+  return user.expires_at * 1000 - Date.now() > 20 * 60 * 1000;
 }

@@ -28,7 +28,13 @@ export default defineConfig({
   },
   projects: [
     // Das Passwort würde im Trace mitgeschrieben (`fill`), deshalb hier kein Trace.
-    { name: 'setup', testMatch: /.*\.setup\.ts/, use: { trace: 'off', screenshot: 'off' } },
+    // Kein Retry: Bei Drosselung erzeugt jeder weitere Versuch nur eine weitere Code-Mail.
+    {
+      name: 'setup',
+      testMatch: /.*\.setup\.ts/,
+      retries: 0,
+      use: { trace: 'off', screenshot: 'off' },
+    },
     {
       name: 'phone',
       testMatch: /smoke\.spec\.ts/,
