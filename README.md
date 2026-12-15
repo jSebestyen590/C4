@@ -33,6 +33,10 @@ Browser E2E tests (Playwright, against dev or the local stack, not part of CI): 
 2. **Bootstrap** (once): `cd infra/bootstrap`, comment out the `backend "s3"` block (the bucket doesn't
    exist yet), `terraform init && terraform apply`, restore the block, then `terraform init -migrate-state`.
    From then on the bootstrap state lives in the state bucket under `bootstrap/` (versioned).
+   Bootstrap also creates the account-wide SES identity `c4-leipzig.de`; Cognito sends its mails (invitation, sign-in
+   code) through it. Right after the apply: `terraform output ses_dkim_records`, create the three DKIM CNAMEs at netcup,
+   and request production access in the SES console (eu-central-1). Deploy the app environments only afterwards
+   (the user pool references the SES identity).
 3. **Build the Lambda**: `pnpm build`
 4. **Dev without custom domain first** (avoids waiting for DNS):
    `cd infra/envs/dev && terraform init && terraform apply -var 'domain_name='`

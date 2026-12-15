@@ -4,7 +4,7 @@
 
 Das Paket `packages/e2e` (`@c4/e2e`) prüft die App automatisiert im Browser (Playwright, nur Chromium) gegen
 `https://dev.c4-leipzig.de/app/` oder gegen den lokalen Stack mit dev-Ressourcen (siehe Einrichtung). Der Lauf ist deutlich billiger als ein `browser-check` im eingebauten Browser und
-wird vom `tester`-Agenten ausgeführt. Es gibt einen **Layout-Smoke-Test über alle Routen** und **Flow-Specs** (`schulungen.spec.ts`, `rechte-ueberlassen.spec.ts`, `feedback.spec.ts`, `themen.spec.ts`). Die Tests laufen **nicht in CI**.
+wird vom `tester`-Agenten ausgeführt. Es gibt einen **Layout-Smoke-Test über alle Routen** und **Flow-Specs** (`schulungen.spec.ts`, `rechte-ueberlassen.spec.ts`, `feedback.spec.ts`, `themen.spec.ts`, `passwort.spec.ts`, `passkey-abfrage.spec.ts`). Die Tests laufen **nicht in CI**.
 
 Abschnitte: Einrichtung, Aufruf, Projekte und Prüfungen, Routen pflegen, Ausnahmen, Flow-Specs, Testdaten, Grenzen.
 
@@ -21,8 +21,11 @@ Passwort steht nie im Repo, im Chat oder in Testausgaben. Optional
 dev-Datenbank, -Buckets, -Secrets und -Cognito. Ein Deploy ist nur nötig, wenn der Branch Migrationen oder Secrets
 ändert.
 
-Das Setup-Projekt meldet sich bei jedem Lauf neu über die Cognito-Hosted-UI an (`setup/login.setup.ts`) und schreibt
-`.auth/state.json`. Außerdem löst es per API-Aufruf IDs für Routen mit Parametern auf (`setup/idQuellen.ts`) und legt
+Das Setup-Projekt meldet sich über die Managed Login an (`setup/login.setup.ts`) und schreibt `.auth/state.json`.
+Gespeicherte Anmeldungen (auch `.auth/benutzer/`) verwendet es wieder, weil jede Managed-Login-Anmeldung eine Code-Mail
+verschickt und Cognito dabei drosselt. Neu angemeldet wird, wenn die Datei fehlt, das Access-Token (60 Minuten) in
+weniger als 20 Minuten abläuft oder die `baseURL` einen anderen Origin hat (lokal ↔ dev); `E2E_NEU_ANMELDEN=1`
+erzwingt es. Das Setup hat keine Retries. Außerdem löst es per API-Aufruf IDs für Routen mit Parametern auf (`setup/idQuellen.ts`) und legt
 sie in `.auth/ids.json` ab, Schlüssel ist der Router-Pfad. Ist eine Liste leer, wird die Route mit Begründung
 übersprungen.
 
@@ -110,6 +113,8 @@ Prod-Release darf der dev-Bestand gelöscht werden.
 
 `kontingente.spec.ts`: Events und Kontingente tragen Präfix `E2E` und Suffix; Vorbedingungen (Event, Kontingent, Betragsliste) legt die Spec per API an. Die Betragsliste ist ein einziger Datensatz: jede Spec merkt sich den Stand, setzt die Liste, die sie braucht, und stellt den alten Stand in `finally` wieder her. Ein Event mit Kontingenten lässt sich nicht löschen (die Buchungen bleiben), deshalb schließt `raeumeEventAuf` offene Kontingente ab (Rest ausgezahlt bzw. bar bezahlt), verwirft Rechnungsentwürfe und sagt das Event ab. Die abgeschlossenen E2E-Kontingente bleiben stehen. Das Chromium dieser Umgebung meldet auch ohne Touch `(pointer: coarse)`; für den Desktop-Teil der Rechentastatur überschreibt die Spec `matchMedia` im Kontext. Nicht geprüft: das grüne Aufleuchten der Taste vor der Serverantwort (CSS-Klasse mit Hash) und Web-Push (Erinnerungen, Tageshinweis). Bekannte Mängel der App, die die Spec nur vermerkt (Annotation „Mangel“) statt zu scheitern: das Tastenfeld scrollt das Feld beim ersten Öffnen nicht über sich, und ein Tipp auf „Abstreichen“ bei offenem Tastenfeld schließt zunächst nur das Tastenfeld.
 
+`passwort.spec.ts`: ändert kurz das Passwort von `Testuser4` (Zufallspasswort nur im Speicher, Trace und Screenshots aus) und setzt es sofort wieder auf `E2E_PASSWORD` zurück, mit dem neuen als „aktuellem“ Passwort; das ersetzt eine Anmeldung mit dem neuen Passwort (keine Code-Mail). Der Pool hat keine Passwort-Historie. Den Fall „falsches aktuelles Passwort“ prüft sie nicht: Jeder Fehlversuch erhöht Cognitos Sperrzähler, nach einigen Läufen drosselt Cognito das Konto ("Zu viele Versuche", bis ca. 15 Minuten). Kurze Drosselungen beim Speichern überbrückt die Spec mit Pausen. Bricht ein Lauf nach dem Ändern ab, setzt ein Admin das Passwort mit `aws cognito-idp admin-set-user-password --permanent` zurück.
+
 ## Grenzen
 
 Nur dev, nur Chromium (kein WebKit/iOS-Safari), nicht in CI. Visuelle Urteile (Überlappung, Farben) und neue, noch nicht
@@ -118,6 +123,9 @@ als Spec geschriebene Flows prüft weiter der `browser-check`-Agent.
 Flows ohne Spec: Abläufe, die Daten ändern, aber technisch nicht als Spec machbar sind (`Spec: nein` mit Grund im Plan).
 Sie bleiben Handarbeit für den `browser-check`-Agent.
 
-| Ablauf                | Plan                    | Grund                                                           |
-| --------------------- | ----------------------- | --------------------------------------------------------------- |
-| Zurückgeben im Profil | `rechte-ueberlassen.md` | Braucht eine Überlassung an Testuser2 von einem zweiten Account |
+| Ablauf                                 | Plan                     | Grund                                                           |
+| -------------------------------------- | ------------------------ | --------------------------------------------------------------- |
+| Zurückgeben im Profil                  | `rechte-ueberlassen.md`  | Braucht eine Überlassung an Testuser2 von einem zweiten Account |
+| Einladung und erste Anmeldung per Code | `passwortloser-login.md` | Braucht ein echtes Postfach für Einladung und Code              |
+| Passkey hinzufügen                     | `passwortloser-login.md` | Braucht ein echtes Gerät mit Passkey auf der Cognito-Domain     |
+| Passwort ändern: falsches aktuelles    | `passwortloser-login.md` | Jeder Fehlversuch erhöht Cognitos Sperrzähler (Drosselung)      |

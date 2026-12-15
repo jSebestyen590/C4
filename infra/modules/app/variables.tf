@@ -86,3 +86,8 @@ variable "cloudtrail_verwaltungsereignisse" {
   default     = false
   description = "Log management events (write) in the CloudTrail trail. Only prod: dev and prod share the account and only the first trail with management events is free."
 }
+
+variable "ses_identity_arn" {
+  type        = string
+  description = "ARN of the SES identity (infra/bootstrap) the Cognito pool sends mail with (invitation, email codes)."
+}

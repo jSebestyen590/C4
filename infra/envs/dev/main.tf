@@ -47,6 +47,7 @@ module "app" {
   lambda_source_dir        = "${path.root}/../../../packages/api/dist/lambda"
   allow_localhost_callback = true
   deletion_protection      = false
+  ses_identity_arn         = "arn:aws:ses:eu-central-1:189575358537:identity/c4-leipzig.de"
   budget_email             = "aws@c4-leipzig.de"
 }
 

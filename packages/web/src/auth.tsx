@@ -12,6 +12,8 @@ export interface AuthState {
   can: (permission: Permission) => boolean;
   login: () => Promise<void>;
   logout: () => void;
+  /** Managed Login page that registers a passkey for the signed-in user and returns to `/app/profil`. */
+  passkeyHinzufuegenUrl: string;
   getAccessToken: () => string | null;
   /** Exchanges the refresh token for a new access token; null if that is not possible. */
   refreshAccessToken: () => Promise<string | null>;
@@ -139,6 +141,7 @@ export function AuthProvider({
           `https://${config.cognitoDomain}/logout?client_id=${config.clientId}&logout_uri=${encodeURIComponent(logoutUri)}`,
         );
       },
+      passkeyHinzufuegenUrl: `https://${config.cognitoDomain}/passkeys/add?client_id=${config.clientId}&redirect_uri=${encodeURIComponent(`${window.location.origin}${import.meta.env.BASE_URL}profil`)}&lang=de`,
       getAccessToken: () => user?.access_token ?? null,
       refreshAccessToken: async () => {
         if (!user?.refresh_token) {

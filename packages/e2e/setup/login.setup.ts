@@ -1,8 +1,11 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { expect, test as setup } from '@playwright/test';
 import {
+  abfragenUnterdruecken,
   anmelden,
   BENUTZER_VERZEICHNIS,
+  gespeicherteAnmeldungGueltig,
+  tokenAusZustand,
   WEITERE_BENUTZER,
   zustandsDatei,
 } from '../helfer/benutzer';
@@ -17,21 +20,16 @@ setup('Anmeldung und IDs auflösen', async ({ page, request, baseURL }) => {
   const benutzer = process.env.E2E_USER || 'Testuser2';
   mkdirSync('.auth', { recursive: true });
 
-  await anmelden(page, benutzer, baseURL!);
-  const token = await page.evaluate(() => {
-    for (let i = 0; i < localStorage.length; i++) {
-      const schluessel = localStorage.key(i);
-      if (schluessel?.startsWith('oidc.user:')) {
-        const user = JSON.parse(localStorage.getItem(schluessel) ?? '{}') as {
-          access_token?: string;
-        };
-        return user.access_token ?? null;
-      }
-    }
-    return null;
-  });
-  expect(token, 'Kein Access-Token im localStorage gefunden').toBeTruthy();
-  await page.context().storageState({ path: STATE });
+  if (gespeicherteAnmeldungGueltig(STATE, baseURL!)) {
+    console.log(`Anmeldung ${benutzer}: gespeicherte Anmeldung wiederverwendet`);
+  } else {
+    console.log(`Anmeldung ${benutzer}: neu angemeldet`);
+    await anmelden(page, benutzer, baseURL!);
+    await page.context().storageState({ path: STATE });
+  }
+  abfragenUnterdruecken(STATE, baseURL!);
+  const token = tokenAusZustand(STATE, baseURL!);
+  expect(token, 'Kein Access-Token im gespeicherten Zustand gefunden').toBeTruthy();
 
   async function ersterWert(quelle: IdQuelle): Promise<Record<string, string> | null> {
     for (const abfrage of quelle.abfragen) {
@@ -76,7 +74,14 @@ setup('Anmeldung und IDs auflösen', async ({ page, request, baseURL }) => {
 for (const benutzer of WEITERE_BENUTZER) {
   setup(`Anmeldung ${benutzer}`, async ({ page, baseURL }) => {
     mkdirSync(BENUTZER_VERZEICHNIS, { recursive: true });
+    if (gespeicherteAnmeldungGueltig(zustandsDatei(benutzer), baseURL!)) {
+      console.log(`Anmeldung ${benutzer}: gespeicherte Anmeldung wiederverwendet`);
+      abfragenUnterdruecken(zustandsDatei(benutzer), baseURL!);
+      return;
+    }
+    console.log(`Anmeldung ${benutzer}: neu angemeldet`);
     await anmelden(page, benutzer, baseURL!);
     await page.context().storageState({ path: zustandsDatei(benutzer) });
+    abfragenUnterdruecken(zustandsDatei(benutzer), baseURL!);
   });
 }

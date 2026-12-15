@@ -165,6 +165,17 @@ export type EmailAendernInput = z.infer<typeof emailAendernSchema>;
 export const emailBestaetigenSchema = z.object({ code: z.string().trim().min(1).max(20) });
 export type EmailBestaetigenInput = z.infer<typeof emailBestaetigenSchema>;
 
+/** Sets or changes the own password; `aktuellesPasswort` may be omitted while none is set. */
+export const passwortAendernSchema = z.object({
+  aktuellesPasswort: z.string().min(1).max(256).optional(),
+  neuesPasswort: z.string().min(1, 'Bitte gib ein neues Passwort ein.').max(256),
+});
+export type PasswortAendernInput = z.infer<typeof passwortAendernSchema>;
+
+/** Number of passkeys the caller registered (first page only; `0` or more is what matters). */
+export const passkeysAnzahlSchema = z.object({ anzahl: z.number().int().min(0) });
+export type PasskeysAnzahl = z.infer<typeof passkeysAnzahlSchema>;
+
 export const mitgliedSchema = z.object({
   sub: z.string(),
   vorname: z.string(),
@@ -178,7 +189,7 @@ export const mitgliedSchema = z.object({
   username: z.string().nullable(),
   status: mitgliedStatusSchema,
   email: z.string().nullable(),
-  /** False while the member has not finished the first login (no password set yet). */
+  /** False until the member chose a username on the first login (preferred_username unset). */
   aktiviert: z.boolean(),
   adresse: z.string().nullable(),
   telefon: z.string().nullable(),

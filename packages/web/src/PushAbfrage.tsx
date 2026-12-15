@@ -5,25 +5,11 @@ import { useLocation } from 'react-router-dom';
 import { unwrap, useApi } from './api';
 import { useAuth } from './auth';
 import { usePushAbgleichBeimStart, usePushGeraet } from './usePushGeraet';
+import { lesen, schreiben, usePasskeyAbfrageOffen } from './erstAbfragen';
 import { mitgliederKeys } from './queryKeys';
 
 const NEIN_KEY = 'c4.push.nein';
 const SPAETER_KEY = 'c4.push.spaeter';
-
-const lesen = (storage: () => Storage, key: string): boolean => {
-  try {
-    return storage().getItem(key) === '1';
-  } catch {
-    return false;
-  }
-};
-const schreiben = (storage: () => Storage, key: string) => {
-  try {
-    storage().setItem(key, '1');
-  } catch {
-    // Storage blocked: the dialog may come back, which is acceptable.
-  }
-};
 
 /**
  * Asks once per device (until decided) whether to switch push on. Mounted once in the app shell;
@@ -49,6 +35,7 @@ export function PushAbfrage() {
       return res.json();
     },
   });
+  const passkeyOffen = usePasskeyAbfrageOffen();
   const push = usePushGeraet();
   const [ausgeblendet, setAusgeblendet] = useState(false);
 
@@ -58,6 +45,8 @@ export function PushAbfrage() {
   const entschieden =
     lesen(() => localStorage, NEIN_KEY) || lesen(() => sessionStorage, SPAETER_KEY);
   if (!darf || !profilVorhanden || ausgeblendet || entschieden) return null;
+  // The passkey question goes first; stay quiet while it is loading or open.
+  if (passkeyOffen !== false) return null;
   if (pathname === '/benachrichtigungen' || pathname.startsWith('/auth/')) return null;
 
   const hinweisIos = push.status === 'ios-installieren';
