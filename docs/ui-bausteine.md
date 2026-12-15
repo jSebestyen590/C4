@@ -125,6 +125,8 @@ Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und 
   `ERechnungPruefungAnzeige` (farbiger Hinweis ok/Hinweise/Formatfehler, englische Schematron-Meldungen eingeklappt) und `BelegERechnung`
   (`BelegERechnung.tsx`: Block im Beleg-Entwurf mit Dublettenwarnung, „Rechnungssteller anlegen“, „Aus E-Rechnung übernehmen“, Ansicht
   und Privatanteil). `BelegVorschau` zeigt für XML nur den Hinweis „E-Rechnung (XML)“ mit Download.
+- `PruefstufeBadge` (in `PosteingangReiter.tsx`, Farben/Texte aus `pruefstufeAnzeige` in `posteingangLogik.ts`): kleines Badge für das Prüfergebnis einer
+  E-Rechnung (Geprüft grün, Hinweise gelb, Formatfehler rot; ohne E-Rechnung nichts). Prop `stufe`; in Posteingang-Liste und -Detailseite, überall nutzbar, wo ein Eintrag eine E-Rechnung trägt.
 - `FeldZeile` (`FeldZeile.tsx`): Felder einer Zeile gleich hoch, unten ausgerichtet, Platz für Fehlertexte (`platz`).
 - `BereichLink` (`BereichLink.tsx`): Link von einer Finanzen-Seite in einen anderen Bereich (Event, Ware, Mitglied), öffnet
   in neuem Tab mit kleinem Pfeil-Symbol; `to` plus Anchor-Props (`inherit`, `fw`, `underline`). Links innerhalb der

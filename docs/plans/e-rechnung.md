@@ -134,6 +134,71 @@ bis auf einen fremden Themen-Spec.
 - **Push** an Finanzer:innen bei neuem Posteingang (neue Art in `benachrichtigungen`, gesammelt je Abruf).
 - Doku: `docs/finanzen.md` Abschnitt Belege + Verfahrensdokumentation (Eingangsweg, Prüfung, Verwerfen).
 
+### E2: Umsetzungsentscheidungen (12/2026)
+
+- **Branch** `e-rechnung-postfach`, gestapelt auf `e-rechnung-eingang` (PR #162). Migrationen: siehe „Stand der Umsetzung (E2)“ (0366–0372).
+- **DB:** `fin_beleg_entwuerfe` bekommt `mail` (JSON-Text: messageId, von, vonName, betreff, eingang, text gekürzt auf
+  20.000 Zeichen, anhaenge) und `mail_schluessel` (`belege/eingang/<sha256>.eml`, Dublettenprüfung je Mail), dazu ein
+  Index auf `datei_sha256` (Dublette gegen Entwürfe aller Status). Neue Tabelle `fin_beleg_eingang_entscheidungen`
+  (id, entwurf_id, entscheidung `uebernommen|verworfen|wieder_geoeffnet`, grund, von, am, datei_sha256,
+  mail_schluessel), nur INSERT (in `finanzenNurInsert.test.ts`), Index auf `entwurf_id`. Mail-Entwürfe haben
+  `erstellt_von = 'system:rechnungsmail'`. Der UID-Stand nutzt die vorhandene Tabelle `mail_abruf` mit eigener Zeile
+  `id = 'rechnungsmail'` (Lease wie Party-Mail).
+- **Status:** `ENTWURF_STATUS` + `eingegangen`. Übernehmen → `entwurf`; Verwerfen → `verworfen` (Grund, von, am wie bei
+  Einreichungen); Wieder öffnen (nur verworfene Mail-Eingänge, Begründung Pflicht) → `eingegangen`. Jede Aktion schreibt
+  einen Entscheidungs-Eintrag. Mails ohne verwertbaren Anhang: Entwurf ohne Datei, nur Verwerfen möglich.
+  `GET /finanzen/belege` zeigt keine `eingegangen`-Entwürfe.
+- **Anhänge:** Typ über `belegDateiTypNormalisieren`, sonst über die Endung (`application/octet-stream`); ≤ 20 MB; Bilder
+  nur mit `Content-Disposition: attachment` (Logos in Signaturen nicht). Gleicher Hash schon als Entwurf (jeder Status)
+  oder gebuchter Beleg → kein Entwurf, Log. E-Rechnung wie E1 (`eRechnungAusBytes`), gespeichert in `e_rechnung`/
+  `e_rechnung_pruefung`; die Vorbelegung übernimmt die Entwurf-Seite beim Öffnen (wie nach einem Upload).
+- **Archiv:** neue Methode `dateiSchreiben(schluessel, bytes, contentType)` mit SHA-256-Checksum; Anhänge unter
+  `belege/<sha256>.<ext>`, Roh-Mail unter `belege/eingang/<sha256>.eml`.
+- **Job:** höchstens 5 Mails je Lauf, Zeitbudget ~10 s (API-Lambda 15 s), danach Rest beim nächsten Lauf. Nach dem
+  Anlegen Mail per IMAP in `ordnerVerarbeitet` (Standard `Verarbeitet`, wird angelegt) verschieben; Fehler beim
+  Verschieben nur loggen (UID-Stand verhindert Doppelverarbeitung). Erste/neue `uidValidity` → wie Party-Mail nur
+  Stand setzen, **aber** ungelesene Altbestände im Posteingang werden so nicht importiert; deshalb beim ersten Lauf
+  alle Mails im Eingangsordner verarbeiten (der Ordner wird ja geleert).
+- **API:** `GET /finanzen/posteingang?ansicht=offen|verworfen` (`finanzen:lesen`), `GET /finanzen/posteingang/:id`
+  (Eintrag, Mail, Datei- und Mail-URL, Entscheidungen), `POST .../:id/uebernehmen|verwerfen|wieder-oeffnen`
+  (`finanzen:buchen`, Body `{grund}` bei den beiden letzten), `GET /finanzen/posteingang-status`,
+  `POST /finanzen/posteingang/abrufen` (manuell, `finanzen:buchen`).
+- **Push** `belege.posteingang` (Bereich `belege`) an `finanzen:buchen`, ein Push je Lauf mit Anzahl.
+- **Festschreibung:** neuer Hinweis `posteingang_offen` (offene Eingänge mit Mail-Eingang bis Monatsende).
+- **Datenexport:** `beleg_eingang.csv` (Entscheidungen im Zeitraum mit Mail-Kopf und Dateien) + `index.xml`.
+- **Web:** `FinanzenBelegePage` mit Reitern „Belege“ / „Posteingang“ (`?reiter=posteingang`, Zähler), Posteingang mit
+  Ansicht Offen/Verworfen, Status des Postfachs und „Jetzt abrufen“; Detailseite `/finanzen/posteingang/:id`.
+  Desktop first (Finanzen-Arbeitsseite), Karten auf dem Telefon.
+
+## Stand der Umsetzung (E2, 12/2026)
+
+Branch `e-rechnung-postfach`, gestapelt auf `e-rechnung-eingang` (PR #162). **Nicht auf dev deployt, nicht im Browser geprüft**: nur Unit-
+und Fake-Tests; die echten DB-Store-Methoden (`finanzenBelege.ts`) und der DB-Zweig von `posteingang_offen` (`finanzen.ts`) sind ungetestet.
+
+- **shared:** `belege.ts` (Status `eingegangen`, `BelegMail`, Posteingang-DTOs), `finanzenDatenexport.ts` (`beleg_eingang.csv`),
+  `finanzenAbschluss.ts` (`posteingang_offen`), `benachrichtigungen.ts` (`belege.posteingang`).
+- **API:** `rechnungsmail.ts` (Konfig-Schema, IMAP), `rechnungsmailParsen.ts` (Parsen, Anhang-Filter), `rechnungsmailJob.ts` (Lauf),
+  `mailAbrufStand.ts` (Lease/Status in `mail_abruf`), `finanzenBelege.ts` (`eingangAnlegen`, Posteingang, Entscheidungen), `finanzarchiv.ts`
+  (`dateiSchreiben`), Routen unter `posteingang` in `routes/finanzen.ts`, Schedule in `lambda.ts`/`bootstrap.ts`, Datenexport in
+  `finanzenDatenexportJob.ts`; Infra `infra/modules/app/main.tf` (Schedule `rechnungsmail_job`, 5 min).
+- **Web:** `PosteingangReiter.tsx`, `PosteingangGrundDialog.tsx`, `posteingangLogik.ts`, `pages/FinanzenPosteingangPage.tsx`,
+  `FinanzenBelegePage.tsx` (Reiter), `FinanzenBelegPage.tsx` (Verwerfen statt Löschen), Daten-Hooks in `finanzenDaten.ts`.
+- **DB:** Migrationen **0366–0372**. Der Migrationstest verlangt lückenlose Nummern; E1 (#162) wird zuerst gemergt. Bringt das E1-Feedback
+  eigene Migrationen ab 0366 mit, werden die E2-Migrationen beim Nachziehen von `origin/e-rechnung-eingang` lückenlos dahinter umnummeriert
+  (inklusive `down/`).
+- **Abweichungen von den Umsetzungsentscheidungen:**
+  - Kein UID-Stand: Der Job verarbeitet alle Mails im Eingangsordner; `mail_abruf` hält nur Lease, Status und Fehler (Store `mailAbrufStand.ts`).
+  - Verschieben nach `Verarbeitet` gebündelt am Ende des Laufs; der Ordner liegt auf oberster Ebene, Fallback `INBOX<Trenner>Verarbeitet`.
+  - `fin_beleg_eingang_entscheidungen` hat zusätzlich `datei_schluessel`, `absender`, `betreff`, `eingang`; `beleg_eingang.csv` hat `datei_pfad`.
+  - Mail-Eingänge werden nie gelöscht, auch nicht nach dem Übernehmen (Löschen: 409); Verwerfen geht auch aus `entwurf`.
+  - Entwurf-DTO mit `posteingang: boolean`.
+  - Mails, deren Anhänge alle Dubletten sind, ergeben keinen Eintrag (nur Log).
+- **Offen:**
+  - Postfach und Secret fehlen. Der Vorstand legt an: Postfach `rechnung@c4-leipzig.de`; im Secret `c4-<env>-secrets` den Abschnitt
+    `rechnungsmail` (`adresse`, `benutzer`, `passwort`, `imapHost`; optional `imapPort`, `imapTls`, `ordnerEingang`, `ordnerVerarbeitet`).
+  - Browser-Check und Prüfabläufe (unten) auf dev; danach die Flow-Specs. Für Specs braucht es einen Test-Weg, der Eingänge ohne echtes Postfach
+    anlegt (z. B. Test-Route oder Seed); bis dahin entstehen Eingänge nur per Mail.
+
 ## A1: Stammdaten für den Ausgang
 
 - **Verein** (`fin_rechnung_einstellungen`, neue Spalten, Einstellungsseite): `strasse`, `plz`, `ort`, `land`
@@ -346,3 +411,61 @@ Vorbedingung: Rechnungssteller „Großhandel Muster GmbH“ mit USt-IdNr. DE123
 
 Route: /finanzen/belege/<id von B-2026-0026> · Breite: Desktop · Spec: nein (reine Anzeige)
 Erwartet: „Summe (Vereinsanteil)“ 163,39 €, „Privatanteil“ 36,07 €, „Rechnungsbetrag“ 199,46 €
+
+### Posteingang: Eingang übernehmen und buchen
+
+Hinweis: aus dem Code abgeleitet, noch nicht im Browser geprüft.
+Route: /finanzen/belege?reiter=posteingang · Breite: Desktop · Spec: ja (ändert Daten, Finanzen-Pfad; braucht einen Test-Weg, der einen Eingang anlegt, siehe „Stand der Umsetzung (E2)“)
+Vorbedingung: Testuser2 (Admin) angemeldet; Postfach eingerichtet; ein offener Eingang „E2E Rechnung“ mit PDF-Anhang (Mail-Betreff mit Präfix `E2E`), Datei noch kein Entwurf und kein Beleg.
+
+1. /finanzen/belege?reiter=posteingang öffnen, Umschalter „Offen“
+2. Eintrag „E2E Rechnung“ öffnen (Detailseite /finanzen/posteingang/<id>)
+3. Mail-Kopf, Anhänge und Dateivorschau prüfen
+4. Klick Button „Übernehmen“
+5. Auf dem Entwurf Kategorie, Zahlweg und Beträge setzen, „Prüfen und buchen“, im Dialog „Buchen“
+   Erwartet:
+
+- Nach 1: Der Eintrag steht in der Liste, der Reiter „Posteingang“ trägt den Zähler der offenen Eingänge.
+- Nach 3: Absender, Betreff und Mailtext stehen da; der PDF-Anhang ist als „verwertet“ markiert; „Original-Mail (.eml)“ ist ladbar.
+- Nach 4: Weiterleitung auf /finanzen/belege/entwurf/<id>; der Eintrag fehlt in „Offen“, der Zähler sinkt um 1.
+- Nach 5: Beleg gebucht; „Im Posteingang verwerfen“ statt „Entwurf löschen“ war auf der Entwurf-Seite sichtbar; der Mail-Eingang bleibt erhalten (nicht löschbar).
+- Festschreibung: Der Hinweis „Rechnung im Posteingang … noch nicht geprüft“ erscheint nur, solange offene Eingänge im Monat liegen.
+
+### Posteingang: Eingang verwerfen (Privateinkauf) und wieder öffnen
+
+Hinweis: aus dem Code abgeleitet, noch nicht im Browser geprüft.
+Route: /finanzen/posteingang/<id> · Breite: Desktop · Spec: ja (ändert Daten; braucht einen Test-Weg, der einen Eingang anlegt)
+Vorbedingung: Testuser2 (Admin) angemeldet; ein offener Eingang „E2E Privat“.
+
+1. Eingang auf /finanzen/posteingang/<id> öffnen, Klick Button „Verwerfen“
+2. Im Dialog Button „Privateinkauf“ (Schnellwahl) klicken; das Textfeld enthält den Grund; Klick „Verwerfen“
+3. Reiter „Posteingang“, Umschalter „Verworfen“
+4. Eintrag öffnen, Klick Button „Wieder öffnen“; Dialog ohne Begründung bestätigen, dann Begründung „E2E Irrtum“ eintragen und bestätigen
+   Erwartet:
+
+- Nach 1: Dialog mit Pflicht-Begründung und Schnellwahl „Privateinkauf“, „Doppelt“, „Keine Rechnung“; ohne Grund ist der Bestätigen-Button gesperrt.
+- Nach 2: Weiterleitung zurück; der Eintrag fehlt in „Offen“.
+- Nach 3: Der Eintrag steht mit dem Grund „Privateinkauf“ in der Liste.
+- Nach 4: Ohne Begründung keine Aktion; mit Begründung steht der Eintrag wieder in „Offen“; der Verlauf der Detailseite zeigt „verworfen“ und „wieder geöffnet“ mit Person, Zeit und Grund.
+
+### Posteingang: Postfach nicht eingerichtet / Jetzt abrufen
+
+Hinweis: aus dem Code abgeleitet, noch nicht im Browser geprüft.
+Route: /finanzen/belege?reiter=posteingang · Breite: Desktop · Spec: nein (braucht ein echtes Postfach bzw. das Secret; ohne Postfach nur der Hinweis, sonst Abruf mit externem IMAP-Server)
+Vorbedingung: Testuser2 (Admin) angemeldet.
+
+1. Reiter „Posteingang“ öffnen
+2. Falls eingerichtet: Klick Button „Jetzt abrufen“
+   Erwartet:
+
+- Nach 1 ohne Postfach: Hinweis, dass das Postfach nicht eingerichtet ist; „Jetzt abrufen“ meldet 409 bzw. ist nicht nutzbar.
+- Nach 1 mit Postfach: Zeitpunkt des letzten Abrufs; ein Abruffehler steht als Alert.
+- Nach 2: Der Abruf läuft, danach aktualisiert sich der Stand; neue Eingänge erscheinen in „Offen“.
+
+### Posteingang am Telefon (Layout)
+
+Hinweis: aus dem Code abgeleitet, noch nicht im Browser geprüft.
+Route: /finanzen/belege?reiter=posteingang und /finanzen/posteingang/<id> · Breite: Telefon 375 · Spec: nein (reine Anzeige, vom Layout-Smoke-Test abgedeckt)
+
+1. Reiter „Posteingang“ öffnen, dann einen Eintrag öffnen
+   Erwartet: Liste als Karten (ganze Karte klickbar), kein horizontales Scrollen (scrollWidth 375), Buttons und Reiter ≥42 px hoch; auf der Detailseite stehen Aktionen und Dateivorschau untereinander.

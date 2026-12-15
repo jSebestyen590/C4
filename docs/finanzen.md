@@ -266,7 +266,8 @@ Je Monat schließt `finanzen:verwalten` das Journal ab (Seite `/finanzen/festsch
   `festschreibung/<JJJJ-MM>.jsonl` (alle Buchungen bis `bis_seq`) und `festschreibung/<JJJJ-MM>.json` (Monat,
   `bis_seq`, `kopf_hash`) ab. Wiederholung für denselben Monat: 200 mit `wiederholt`. „Kette prüfen“ gleicht diese Objekte ab.
 - **Hinweise** vor dem Festschreiben (blockieren nicht, Bestätigung nötig): Beleg-Entwürfe und Einreichungen mit
-  Belegdatum im Monat, Events im Monat mit Kassenzählung ohne Abrechnung.
+  Belegdatum im Monat, Events im Monat mit Kassenzählung ohne Abrechnung, offene Eingänge im Posteingang (`posteingang_offen`,
+  Mail-Eingang bis Monatsende, noch nicht übernommen oder verworfen).
 - **Benachrichtigung:** Push `finanzen.festgeschrieben` (Kopf-Hash) an alle mit `finanzen:pruefen`; der Kopf-Hash steht
   auch auf der Seite. Der Tagesjob erinnert ab dem 10. des Folgemonats mit `finanzen.festschreibung_faellig`
   (höchstens einmal pro Woche, an `finanzen:verwalten`); die Übersicht zeigt zusätzlich einen Hinweis. Mail gibt es
@@ -279,7 +280,7 @@ Für das Finanzamt (Betriebsprüfung, Z3-Zugriff) erzeugt `POST /api/finanzen/da
 
 - `konten.csv`, `buchungen.csv` (mit `seq`, Hashes, Storno-Bezug, Quelle; nach Buchungsdatum im Zeitraum),
   `buchungszeilen.csv`, `stueckelung.csv`, `belege.csv` (mit `sha256` und Archivschlüssel; die Belegdateien selbst
-  liegen nicht im ZIP; dazu `rechnungsnummer`, `privatanteil` einer Teilübernahme und `e_rechnung_pruefung`), `belegposten.csv`, `rechnungssteller.csv` (mit `ust_id`, `steuernummer`), `rechnungen.csv` (mit `sha256` und Archivschlüssel des PDFs, Storno-Bezug und Begründung), `rechnungsposten.csv`, `rechnungszahlungen.csv`, `festschreibungen.csv`
+  liegen nicht im ZIP; dazu `rechnungsnummer`, `privatanteil` einer Teilübernahme und `e_rechnung_pruefung`), `belegposten.csv`, `rechnungssteller.csv` (mit `ust_id`, `steuernummer`), `rechnungen.csv` (mit `sha256` und Archivschlüssel des PDFs, Storno-Bezug und Begründung), `rechnungsposten.csv`, `rechnungszahlungen.csv`, `festschreibungen.csv`, `beleg_eingang.csv` (Entscheidungen des Posteingangs im Zeitraum mit Mail-Kopf, `datei_sha256` und Archivschlüssel, Spalte `datei_pfad` beim Export mit Belegdateien)
 - `index.xml`: Beschreibungsstandard GDPdU Version 1.6 vom 01.03.2019, die DTD `gdpdu-01-03-2019.dtd` liegt im ZIP neben der `index.xml`: je Tabelle Datei, Name, Spalten mit Typ, Schlüssel
 - `beschreibung.txt`: Zeitraum, Ersteller, Spaltenbedeutung, Hinweis auf die Hash-Kette
 
@@ -299,7 +300,7 @@ selbst auf (`InvocationType: Event`, Ereignis `{ c4: 'datenexport', id, von, bis
 (`finanzenDatenexportJob.ts`) schreibt das ZIP als Strom (fflate `Zip`: CSV/XML/TXT komprimiert, Belegdateien
 unkomprimiert) direkt in einen Multipart-Upload ins Archiv (`@aws-sdk/lib-storage`); der Speicherbedarf bleibt klein,
 egal wie groß das ZIP wird. Die Belegdateien liegen als `belege/<sha256>.<Endung>` im ZIP (jede Datei einmal), ihr
-Pfad steht in `belege.csv` (Spalte `datei_pfad`, leer beim Export ohne Dateien), `beschreibung.txt` nennt den Ordner. Die Rechnungs-PDFs liegen entsprechend als `rechnungen/<sha256>.pdf` im ZIP (Pfad in `rechnungen.csv`).
+Pfad steht in `belege.csv` (Spalte `datei_pfad`, leer beim Export ohne Dateien), `beschreibung.txt` nennt den Ordner. Die Dateien der Posteingang-Einträge (auch verworfener, es sind empfangene Geschäftsbriefe) liegen ebenfalls dort; ihr Pfad steht in `beleg_eingang.csv`. Die Rechnungs-PDFs liegen entsprechend als `rechnungen/<sha256>.pdf` im ZIP (Pfad in `rechnungen.csv`).
 Der Job prüft den SHA-256 jeder Datei. Fehlt oder stimmt eine Datei nicht, scheitert der ganze Export (kein
 unvollständiges ZIP, keine Zeile) und die Meldung nennt die Belegnummer. Ein ZIP über 4 GB wird abgelehnt (fflate
 schreibt kein Zip64): dann den Zeitraum verkürzen. Am Ende steht eine Zeile in `fin_datenexporte`
@@ -662,6 +663,31 @@ Entwürfe, Buchen, Erstattung und Rechnungssteller `finanzen:buchen`, Einreichen
   „Privateinkauf“, „Doppelt“, „Keine Rechnung“; auch aus dem übernommenen Entwurf) und **Wieder öffnen** (nur Verworfene, Begründung Pflicht). Auf
   der Entwurf-Seite eines Mail-Eingangs (`posteingang: true` im Entwurf-DTO) ersetzt „Im Posteingang verwerfen“ das Löschen (die API lehnt es mit 409 ab).
   Code: `PosteingangReiter.tsx`, `PosteingangGrundDialog.tsx`, `posteingangLogik.ts`, `pages/FinanzenPosteingangPage.tsx`.
+- **Postfach (Rechnungs-Mail):** Das Postfach `rechnung@c4-leipzig.de` wird per IMAP abgerufen. Zugang: Secret `c4-<env>-secrets`, Abschnitt
+  `rechnungsmail` (JSON `{ "rechnungsmail": { adresse, benutzer, passwort, imapHost, imapPort?, imapTls?, ordnerEingang?, ordnerVerarbeitet? } }`;
+  Pflicht sind `adresse`, `benutzer`, `passwort`, `imapHost`; Standard `imapPort` 993, `imapTls` true, `ordnerEingang` `INBOX`,
+  `ordnerVerarbeitet` `Verarbeitet`). Fehlt der Abschnitt oder ist er unbrauchbar, gilt das Postfach als **nicht eingerichtet**: Der Job
+  überspringt den Lauf, der Reiter zeigt einen Hinweis, „Jetzt abrufen“ antwortet mit 409. Der EventBridge-Job
+  `{ "c4": "rechnungsmail-job" }` (Schedule `rechnungsmail_job`, Variable `rechnungsmail_job_rate`) läuft alle 5 Minuten; „Jetzt abrufen“ startet
+  denselben Lauf. Ein Lauf hält eine Lease (60 s, Tabelle `mail_abruf`, Zeile `rechnungsmail`; ein zweiter Lauf meldet „läuft schon“),
+  verarbeitet **höchstens 5 Mails** und beginnt nach ca. 10 s keine neue Mail mehr (Rest beim nächsten Lauf). Mails über 30 MB werden übersprungen.
+  Er liest alle Mails im Eingangsordner (kein UID-Stand) und verschiebt die erledigten gebündelt am Ende in den Ordner `Verarbeitet`
+  (oberste Ebene, wird angelegt; Fallback `INBOX<Trenner>Verarbeitet`). Scheitert das Verschieben, bleiben die Mails liegen und werden beim
+  nächsten Lauf als bekannt erkannt. Der Lauf schreibt Zeitpunkt und Fehler in `mail_abruf`; ein Push `belege.posteingang` geht je Lauf mit neuen
+  Eingängen an alle mit `finanzen:buchen` (siehe [benachrichtigungen.md](./benachrichtigungen.md)). Code: `rechnungsmail.ts` (Konfig, IMAP),
+  `rechnungsmailParsen.ts`, `rechnungsmailJob.ts`, `mailAbrufStand.ts`.
+- **Anhänge und Dubletten:** Pro Mail wird die Roh-Mail unter `belege/eingang/<sha256>.eml` archiviert, dazu jeder verwertbare Anhang unter
+  `belege/<sha256>.<Endung>`. Verwertbar sind PDF und XML sowie Bilder (JPEG, PNG, HEIC) nur als echte Anhänge (`Content-Disposition: attachment`,
+  keine Signatur-Logos), 1 Byte bis 20 MB; der Typ kommt vom Content-Type, bei `application/octet-stream` von der Endung (ZIP, DOCX u. a. bleiben
+  draußen). Je verwertbarem Anhang entsteht ein Entwurf mit Status `eingegangen` (`erstellt_von = system:rechnungsmail`), bei einer E-Rechnung mit
+  gelesenem Modell und Prüfergebnis wie beim Upload. Eine Mail ohne verwertbaren Anhang ergibt einen Eintrag ohne Datei (nur Verwerfen). Ist die
+  Datei (gleicher SHA-256) schon Entwurf in einem beliebigen Status oder gebuchter Beleg, entsteht **kein** Eintrag, nur eine Logzeile; sind alle
+  Anhänge einer Mail Dubletten, bleibt sie ohne Eintrag.
+- **Spam und Fälschungen:** Der Absender ist ungeprüft (die Anzeige ist nur der Mail-Kopf); ein Eingang ist nur ein Vorschlag. Es wird nichts
+  automatisch gebucht oder bezahlt; jede Rechnung prüft und bucht die Finanzer:in selbst, Unerwünschtes wird mit Grund verworfen.
+- **Unveränderlich:** Mail-Eingänge werden nie gelöscht (§ 147 AO), auch nicht nach dem Übernehmen (die API lehnt das Löschen mit 409 ab). Jede
+  Entscheidung (übernommen, verworfen, wieder geöffnet) mit Grund, Person und Zeit steht als Zeile in `fin_beleg_eingang_entscheidungen` (nur INSERT)
+  mit Datei-Hash, Archivschlüssel der Mail, Absender, Betreff und Eingangszeit.
 
 ## Lager-Beleg-Abgleich
 
@@ -889,7 +915,7 @@ Der Ersteller einer Buchung erscheint als Mitglied (`StatusName`) mit Username u
 Es gibt bewusst **keine eigene DB-Rolle** für die Journaltabellen (Entscheidung 11.11.2026, Begründung
 in [plans/finanzen-spike-dsql-rolle.md](./plans/finanzen-spike-dsql-rolle.md)). Es schützen: die API
 hat keine Update-/Delete-Routen, der Test `packages/api/src/finanzenNurInsert.test.ts` schlägt an,
-sobald Code `fin_buchungen`, `fin_buchungszeilen`, `fin_stueckelung` oder die Protokolltabellen (Zählungen, Kassenzählungen, Kassenabrechnungen, Belege, Posten, Korrekturen, Erstattungen, Exporte, Festschreibungen, Datenexporte) ändert oder löscht, dazu
+sobald Code `fin_buchungen`, `fin_buchungszeilen`, `fin_stueckelung` oder die Protokolltabellen (Zählungen, Kassenzählungen, Kassenabrechnungen, Belege, Posten, Korrekturen, Erstattungen, Exporte, Festschreibungen, Datenexporte, Posteingang-Entscheidungen `fin_beleg_eingang_entscheidungen`) ändert oder löscht, dazu
 Hash-Kette und Anker.
 
 ## Verfahrensdokumentation
@@ -920,6 +946,12 @@ Gliederung nach GoBD; die Abschnitte dieser Seite sind die Verfahrensdokumentati
   nicht, die Meldung bleibt am Beleg (Übergangszeit, das Vorsteuer-Risiko trägt die Finanzer:in). Private Positionen einer
   gemischten Rechnung (Teilübernahme) sind am Beleg vermerkt und laufen bei Zahlung vom Verein über das Konto „Forderungen an
   Mitglieder“.
+- **Rechnungs-Mail (Eingang per Mail):** Rechnungen, die an `rechnung@c4-leipzig.de` gehen, ruft ein Job alle 5 Minuten ab. Die
+  Roh-Mail (`belege/eingang/<sha256>.eml`) und jeder verwertbare Anhang (`belege/<sha256>.<Endung>`) landen unverändert im Object-Lock-Archiv; die
+  App legt je Anhang einen Eintrag im Posteingang an, bucht aber nichts. Die Finanzer:in prüft Mail, Datei und ggf. E-Rechnung und **übernimmt** den
+  Eintrag in einen Beleg-Entwurf oder **verwirft** ihn mit Grund (z. B. Privateinkauf, doppelt, keine Rechnung); ein Verworfener lässt sich nur mit
+  Begründung **wieder öffnen**. Jede Entscheidung ist ein unveränderlicher Eintrag (Person, Zeit, Grund) und steht im Datenexport
+  (`beleg_eingang.csv`). Mail-Eingänge werden nie gelöscht, auch verworfene nicht (Aufbewahrung nach § 147 AO). Der Absender wird nicht geprüft.
 - **Prüfung durch das Finanzamt:** Datenexport (GDPdU-Index) für Z3; „Kette prüfen“ weist nach, dass Datenbank und
   Archiv übereinstimmen.
 
