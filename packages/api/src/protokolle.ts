@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { and, eq, isNull, lte, or, sql } from 'drizzle-orm';
 import type { ProtokollStatus } from '@c4/shared';
 import type { Db } from './db/client';
+import { mitWiederholung } from './db/wiederholung';
 import { protokolle, type ProtokollRow } from './db/schema';
 import { istEindeutigVerletzt } from './kalender';
 
@@ -323,12 +324,22 @@ export function createProtokolleStore(db: Db): ProtokollStore {
     },
 
     async sperreLoesen(id, sub, tab) {
-      await db
-        .update(protokolle)
-        .set({ sperreSub: null, sperreTab: null, sperreBis: null })
-        .where(
-          and(eq(protokolle.id, id), eq(protokolle.sperreSub, sub), eq(protokolle.sperreTab, tab)),
-        );
+      // Leaving the editor often races the last autosave of the same row, which DSQL rejects as a
+      // conflict; repeat so the lock does not stay until it expires.
+      await mitWiederholung(
+        () =>
+          db
+            .update(protokolle)
+            .set({ sperreSub: null, sperreTab: null, sperreBis: null })
+            .where(
+              and(
+                eq(protokolle.id, id),
+                eq(protokolle.sperreSub, sub),
+                eq(protokolle.sperreTab, tab),
+              ),
+            ),
+        3,
+      );
     },
 
     async loeschen(id) {
