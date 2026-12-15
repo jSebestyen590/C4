@@ -35,6 +35,7 @@ export function createCognitoPasswortaenderung(region: string): Passwortaenderun
           }),
         );
       } catch (err) {
+        console.warn('ChangePassword failed', (err as Error).name, (err as Error).message);
         if (err instanceof NotAuthorizedException) {
           // Cognito uses this error for a wrong old password and for a bad token alike.
           if (/incorrect username or password/i.test(err.message))

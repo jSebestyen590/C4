@@ -39,8 +39,8 @@ export function PasswortAendern() {
           'Bitte melde dich einmal ab und wieder an, dann kannst du dein Passwort ändern.',
         );
       }
-      const body = (await res.json().catch(() => null)) as { message?: string } | null;
-      setFehler(body?.message ?? 'Das Passwort konnte nicht gespeichert werden.');
+      const body = (await res.json().catch(() => null)) as { error?: string } | null;
+      setFehler(body?.error ?? 'Das Passwort konnte nicht gespeichert werden.');
     },
     onError: () => setFehler('Das Passwort konnte nicht gespeichert werden.'),
   });
