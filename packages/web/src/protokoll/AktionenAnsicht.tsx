@@ -34,9 +34,7 @@ function AktionBezug({ aktion }: Readonly<{ aktion: ProtokollAktionDto }>) {
         <NeuerTabLink
           to={`/kalender/events/${encodeURIComponent(aktion.eventId)}`}
           size="sm"
-          // Touch target: at least 42px high.
-          mih={42}
-          style={{ display: 'inline-flex', alignItems: 'center' }}
+          touch
         >
           Im Kalender öffnen
         </NeuerTabLink>
