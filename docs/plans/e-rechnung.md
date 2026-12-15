@@ -33,16 +33,16 @@ Antworten auf die offenen Fragen: siehe „Geklärt“.
 
 ## Entscheidungen
 
-| Thema             | Entscheidung                                                                                                                                                                                      |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Eingangskanal     | Erst Upload in Belegen (E1), dann eigenes Postfach `rechnung@c4-leipzig.de` bei netcup, per IMAP abgeholt (E2), Muster Party-Mail. Keine DNS-Änderung, kein SES.                                     |
-| Prüfung Eingang   | **Nichts wird automatisch gebucht.** Jede eingegangene Rechnung wird ein Beleg-Entwurf im Status `eingegangen`; die Finanzer:in prüft, bucht oder verwirft mit Grund (z. B. „Privateinkauf“).      |
-| Ausgangsformat    | **Nur ZUGFeRD** (PDF/A-3 mit eingebettetem `factur-x.xml`, Profil EN16931), für **alle** Ausgangsrechnungen, auch B2C (schadet nicht, ein Weg). Kein reines XRechnung-XML, kein Fallback.          |
-| Behörden          | Selten: Leitweg-ID nur als optionales Feld am Empfänger (→ BT-10). Portal-Upload von Hand. Kein XRechnung-CIUS-Profil.                                                                              |
-| Versand           | Per SMTP aus der App, aber nur über einen Dialog: Finanzer:in prüft Empfänger, Betreff und Nachricht (Vorlage, frei änderbar) und sendet bewusst. Download bleibt immer möglich. Versand protokolliert. |
-| PDF-Erzeugung     | Bleibt im Browser (react-pdf). Danach bettet `pdf-lib` XML + PDF/A-3-Metadaten ein (shared Code). Die API prüft beim Registrieren, dass das eingebettete XML dem aus dem Snapshot erzeugten gleicht. |
-| XML-Bibliothek    | `fast-xml-parser` (pure JS) zum Lesen (CII und UBL) und Schreiben (CII). Kein `@e-invoice-eu/core` (nur Erzeugung, großes Datenmodell, wir brauchen eine kleine Teilmenge).                        |
-| Validierung       | Spike V: EN16931-Schematron (CEN, XSLT) mit `saxon-js` in Node, vorab mit `xslt3` zu SEF kompiliert. Klappt das nicht: eigene Pflichtfeld- und Summenprüfung, Schematron nur im Test per KoSIT-Validator. |
+| Thema           | Entscheidung                                                                                                                                                                                              |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Eingangskanal   | Erst Upload in Belegen (E1), dann eigenes Postfach `rechnung@c4-leipzig.de` bei netcup, per IMAP abgeholt (E2), Muster Party-Mail. Keine DNS-Änderung, kein SES.                                          |
+| Prüfung Eingang | **Nichts wird automatisch gebucht.** Jede eingegangene Rechnung wird ein Beleg-Entwurf im Status `eingegangen`; die Finanzer:in prüft, bucht oder verwirft mit Grund (z. B. „Privateinkauf“).             |
+| Ausgangsformat  | **Nur ZUGFeRD** (PDF/A-3 mit eingebettetem `factur-x.xml`, Profil EN16931), für **alle** Ausgangsrechnungen, auch B2C (schadet nicht, ein Weg). Kein reines XRechnung-XML, kein Fallback.                 |
+| Behörden        | Selten: Leitweg-ID nur als optionales Feld am Empfänger (→ BT-10). Portal-Upload von Hand. Kein XRechnung-CIUS-Profil.                                                                                    |
+| Versand         | Per SMTP aus der App, aber nur über einen Dialog: Finanzer:in prüft Empfänger, Betreff und Nachricht (Vorlage, frei änderbar) und sendet bewusst. Download bleibt immer möglich. Versand protokolliert.   |
+| PDF-Erzeugung   | Bleibt im Browser (react-pdf). Danach bettet `pdf-lib` XML + PDF/A-3-Metadaten ein (shared Code). Die API prüft beim Registrieren, dass das eingebettete XML dem aus dem Snapshot erzeugten gleicht.      |
+| XML-Bibliothek  | `fast-xml-parser` (pure JS) zum Lesen (CII und UBL) und Schreiben (CII). Kein `@e-invoice-eu/core` (nur Erzeugung, großes Datenmodell, wir brauchen eine kleine Teilmenge).                               |
+| Validierung     | Spike V: EN16931-Schematron (CEN, XSLT) mit `saxon-js` in Node, vorab mit `xslt3` zu SEF kompiliert. Klappt das nicht: eigene Pflichtfeld- und Summenprüfung, Schematron nur im Test per KoSIT-Validator. |
 
 ## Gemeinsame Technik (`packages/shared/src/eRechnung/`)
 
