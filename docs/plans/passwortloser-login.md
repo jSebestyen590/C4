@@ -256,4 +256,16 @@ Production access erteilt.
   Anforderungen“). Das Setup verwendet gespeicherte Anmeldungen jetzt wieder und hat keine Retries (`docs/e2e.md`).
 - Spec `packages/e2e/passwort.spec.ts` (Testuser4) grün gegen den lokalen Stack.
 
-**Offen:** Nutzer-OK auf Dev, dann Merge.
+**Feedback-Runde 2:** Passkey stärker in den Fokus.
+
+- `PasskeyAbfrage.tsx` fragt nach der Anmeldung „Passkey einrichten?“, solange das Mitglied keinen Passkey hat
+  (`GET /api/me/passkeys`, `ListWebAuthnCredentials` mit dem Access-Token). „Später“ gilt bis zum Browserende, „Nein
+  danke“ dauerhaft je Gerät. Die Push-Abfrage wartet, bis die Passkey-Abfrage erledigt ist (`erstAbfragen.ts`).
+- Profil: Abschnitt „Passkey“ steht vor dem Passwort und zeigt die Anzahl.
+- Cognito sperrt `ChangePassword` nach falschen aktuellen Passwörtern deutlich länger als die Anmeldung
+  (`LimitExceededException` „Attempt limit exceeded“, über 20 Minuten nach dem letzten Fehlversuch). Der Fall ist
+  deshalb aus der Spec genommen und bleibt manuell.
+- Specs `passwort.spec.ts` und `passkey-abfrage.spec.ts` grün gegen Dev; `pnpm e2e` gegen Dev 306 grün (Fehler in
+  `smoke` `/protokolle/:id` Touch-Ziele und `themen.spec.ts:335` gehören nicht zu diesem Branch).
+
+**Offen:** Merge nach Nutzer-OK und grünem CI.
