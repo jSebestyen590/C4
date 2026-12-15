@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { STEUERSATZ_ZEITRAEUME_SEED } from '@c4/shared';
+import { STEUERSATZ_ZEITRAEUME_SEED, eRechnungVorbelegung, type ERechnung } from '@c4/shared';
 import {
   anzahlLesen,
   anzahlText,
@@ -25,6 +25,11 @@ import {
   neuerPosten,
   postenHinzufuegen,
   postenSortieren,
+  privatCentVon,
+  privatHinweis,
+  privatUmschalten,
+  vorschlagUebernehmen,
+  ohneERechnung,
   satzText,
   steuersatzVorschlag,
   stueckelungAus,
@@ -572,5 +577,157 @@ describe('Gesamtpreis, Eigenbeleg und Sätze nach Belegdatum', () => {
     expect(Object.keys(r.form.korrekturen)).toEqual(['1600']);
     expect(r.geaendert).toBe(2);
     expect(saetzeUmstellen(f, alt, alt).form).toBe(f);
+  });
+});
+
+// ----- E-invoice: prefill and Teilübernahme
+
+const partei = {
+  name: 'Metro',
+  ustIdNr: null,
+  steuernummer: null,
+  anschrift: { zeile1: null, zeile2: null, plz: null, ort: null, land: null },
+  kontaktName: null,
+  telefon: null,
+  email: null,
+};
+const position = (text: string, nettoCent: number, steuersatz: number) => ({
+  nummer: null,
+  text,
+  beschreibung: null,
+  artikelnummer: null,
+  gtin: null,
+  mengeMilli: 1000,
+  einheit: 'C62',
+  nettopreisCent: nettoCent,
+  nettoCent,
+  steuerKategorie: 'S',
+  steuersatz,
+});
+const modell: ERechnung = {
+  syntax: 'cii',
+  profil: 'EN16931',
+  profilId: null,
+  nummer: 'R-77',
+  datum: '2027-01-05',
+  typ: '380',
+  waehrung: 'EUR',
+  leistungsdatum: null,
+  leistungVon: null,
+  leistungBis: null,
+  faelligkeit: null,
+  zahlungsbedingungen: null,
+  kaeuferReferenz: null,
+  bestellnummer: null,
+  verkaeufer: partei,
+  kaeufer: partei,
+  zahlung: [],
+  positionen: [position('Cola', 1000, 1900), position('Brot', 500, 700)],
+  nachlaesse: [],
+  steuern: [
+    {
+      kategorie: 'S',
+      steuersatz: 1900,
+      grundlageCent: 1000,
+      steuerCent: 190,
+      befreiungsgrund: null,
+    },
+    { kategorie: 'S', steuersatz: 700, grundlageCent: 500, steuerCent: 35, befreiungsgrund: null },
+  ],
+  summen: {
+    positionenNettoCent: 1500,
+    nachlaesseCent: null,
+    zuschlaegeCent: null,
+    nettoCent: 1500,
+    steuerCent: 225,
+    bruttoCent: 1725,
+    anzahlungCent: null,
+    rundungCent: null,
+    zahlbetragCent: 1725,
+  },
+  freitexte: [],
+};
+
+describe('E-Rechnung im Formular', () => {
+  const vorschlag = eRechnungVorbelegung(modell, null);
+
+  it('übernimmt den Vorschlag in ein leeres Formular', () => {
+    const f = vorschlagUebernehmen(leeresFormular(), vorschlag, 'k1', 'r1');
+    expect(f).toMatchObject({
+      rechnungsstellerId: 'r1',
+      belegdatum: '2027-01-05',
+      fremdNummer: 'R-77',
+      modus: 'netto',
+      belegsummeCent: 1725,
+    });
+    expect(f.posten.map((p) => [p.text, p.kategorieId, p.eRechnungPosition])).toEqual([
+      ['Cola', 'k1', 0],
+      ['Brot', 'k1', 1],
+    ]);
+    const daten = formularZuDaten(f);
+    expect(daten.fremdNummer).toBe('R-77');
+    expect(daten.posten[1]).toMatchObject({ eRechnungPosition: 1, steuersatz: 700 });
+    expect(daten.privat).toBeNull();
+  });
+
+  it('ersetzt vorhandene Posten und behält den Rechnungssteller ohne Treffer', () => {
+    const alt = { ...voll(), rechnungsstellerId: 'x' };
+    const f = vorschlagUebernehmen(alt, vorschlag, null, null);
+    expect(f.rechnungsstellerId).toBe('x');
+    expect(f.posten).toHaveLength(2);
+    expect(f.eigenbeleg).toBe(true);
+  });
+
+  it('markiert eine Position als privat und nimmt sie zurück', () => {
+    const start = vorschlagUebernehmen(leeresFormular(), vorschlag, 'k1', null);
+    const privat = privatUmschalten(start, modell, 1, 'k1');
+    expect(privat.privatPositionen).toEqual([1]);
+    expect(privat.posten.map((p) => p.text)).toEqual(['Cola']);
+    expect(privatCentVon(privat, modell)).toBe(535);
+    expect(formularZuDaten(privat).privat).toEqual({ positionen: [1], mitgliedId: null });
+
+    const zurueck = privatUmschalten({ ...privat, privatMitgliedId: 'm1' }, modell, 1, 'k1');
+    expect(zurueck.privatPositionen).toEqual([]);
+    expect(zurueck.privatMitgliedId).toBeNull();
+    expect(zurueck.posten.map((p) => [p.text, p.kategorieId, p.eRechnungPosition])).toEqual([
+      ['Cola', 'k1', 0],
+      ['Brot', 'k1', 1],
+    ]);
+    expect(formularZuDaten(zurueck).privat).toBeNull();
+  });
+
+  it('lässt beim Übernehmen private Positionen weg', () => {
+    const f = vorschlagUebernehmen(
+      { ...leeresFormular(), privatPositionen: [0] },
+      vorschlag,
+      'k1',
+      null,
+    );
+    expect(f.posten.map((p) => p.text)).toEqual(['Brot']);
+  });
+
+  it('die Summenprüfung zählt den Privatanteil mit', () => {
+    const start = vorschlagUebernehmen(leeresFormular(), vorschlag, 'k1', 'r1');
+    const privat = privatUmschalten(start, modell, 1, 'k1');
+    const summe = (f: BelegFormular, m: ERechnung | null) =>
+      formularFehler(f, ZEITRAEUME, m).filter((x) => x.feld === 'belegsumme');
+    expect(summe(start, modell)).toHaveLength(0);
+    expect(summe(privat, null)).toHaveLength(1);
+    expect(summe(privat, modell)).toHaveLength(0);
+  });
+
+  it('ohneERechnung löst die Bezüge zur Datei', () => {
+    const start = vorschlagUebernehmen(leeresFormular(), vorschlag, 'k1', null);
+    const f = ohneERechnung(privatUmschalten(start, modell, 1, 'k1'));
+    expect(f.privatPositionen).toEqual([]);
+    expect(f.posten.every((p) => p.eRechnungPosition === null)).toBe(true);
+  });
+
+  it('erkennt XML als Dateityp und nennt den Zahlweg-Hinweis', () => {
+    expect(dateiTypVon({ type: 'text/xml', name: 'a.xml' })).toBe('application/xml');
+    expect(dateiTypVon({ type: '', name: 'Rechnung.XML' })).toBe('application/xml');
+    expect(privatHinweis('auslage', 1190)).toContain('Vereinsanteil (11,90');
+    expect(privatHinweis('bank', 1190)).toContain('Forderungen an Mitglieder');
+    expect(privatHinweis(null, 1190)).toBeNull();
   });
 });

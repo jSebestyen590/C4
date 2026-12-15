@@ -100,6 +100,14 @@ Antworten auf die offenen Fragen: siehe „Geklärt“.
   der Rechnungsbetrag; der Privatanteil einer Gutschrift ist negativ. Der Web-Client muss `text/xml` mit
   `belegDateiTypNormalisieren` auf `application/xml` abbilden, bevor er den Upload anfordert.
 
+### Stand Phase 3 (Web, Doku)
+
+- Web: `ERechnungAnsicht.tsx`, `BelegERechnung.tsx`, Logik (`vorschlagUebernehmen`, `privatUmschalten`, `privatCentVon`, `privatHinweis`,
+  `ohneERechnung`) in `belegFormular.ts` (+ Test), Einbau in `FinanzenBelegPage` (Block zwischen Kopfdaten und Posten, Feld
+  „Rechnungsnummer“), `BelegBuchenDialog` (Privatanteil), `FinanzenBelegDetailPage` (Teilbeleg, Ansicht), `FinanzenRechnungsstellerPage`
+  (USt-IdNr./Steuernummer), `BelegDatei.tsx` (XML). Beschreibung in `docs/finanzen.md` (Abschnitt Belege).
+- Keine neue Route. Offen: Browser-Check, Prüfabläufe.
+
 ## E2: Postfach-Abruf und Prüfliste
 
 - **Postfach:** `rechnung@c4-leipzig.de` bei netcup (legt der Vorstand an). Secret-Abschnitt `rechnungsmail` in

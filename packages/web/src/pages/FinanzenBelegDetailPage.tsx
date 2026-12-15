@@ -26,7 +26,8 @@ import {
 } from '@c4/shared';
 import { useApi } from '../api';
 import { useAuth } from '../auth';
-import { anzahlText, pfandJeSatz, satzText } from '../belegFormular';
+import { anzahlText, pfandJeSatz, privatHinweis, satzText } from '../belegFormular';
+import { ERechnungAnsicht } from '../ERechnungAnsicht';
 import { BelegVorschau } from '../BelegDatei';
 import { BelegSummen } from '../BelegSummen';
 import {
@@ -172,6 +173,7 @@ export function FinanzenBelegDetailPage() {
             <Stack gap="xs">
               <Zeile label="Rechnungssteller">{b.rechnungssteller}</Zeile>
               <Zeile label="Belegdatum">{datumAnzeigen(b.belegdatum)}</Zeile>
+              {b.fremdNummer && <Zeile label="Rechnungsnummer">{b.fremdNummer}</Zeile>}
               <Zeile label="Preise">{BELEG_MODUS_LABELS[b.modus]}</Zeile>
               <Zeile label="Zahlweg">
                 {ZAHLWEG_LABELS[b.zahlweg]}
@@ -232,6 +234,43 @@ export function FinanzenBelegDetailPage() {
               )}
             </Stack>
           </Paper>
+
+          {b.privat && (
+            <Alert
+              color="yellow"
+              title={`Teilbeleg, Privatanteil ${centAnzeigen(b.privat.privatCent)}`}
+            >
+              <Stack gap={4}>
+                <Text size="sm">
+                  Diese Positionen der E-Rechnung sind privat und nicht als Posten gebucht:
+                </Text>
+                <Stack gap={0} component="ul" pl="md" m={0}>
+                  {b.privat.positionen.map((i) => {
+                    const p = b.eRechnung?.positionen[i];
+                    return (
+                      <li key={i}>
+                        <Text size="sm" style={{ overflowWrap: 'anywhere' }}>
+                          {i + 1}. {p?.text || 'Position'}
+                          {p ? `, ${centAnzeigen(p.nettoCent)} netto` : ''}
+                        </Text>
+                      </li>
+                    );
+                  })}
+                </Stack>
+                {b.privat.mitglied && (
+                  <Text size="sm">
+                    Privatanteil für{' '}
+                    <BereichLink to={mitgliedLink(b.privat.mitglied)}>
+                      <StatusName status={b.privat.mitglied.status}>
+                        {mitgliedName(b.privat.mitglied)}
+                      </StatusName>
+                    </BereichLink>
+                  </Text>
+                )}
+                <Text size="sm">{privatHinweis(b.zahlweg, b.summeCent)}</Text>
+              </Stack>
+            </Alert>
+          )}
 
           <Title order={4}>Posten</Title>
           <KartenOderTabelle<BelegPostenDto>
@@ -316,6 +355,15 @@ export function FinanzenBelegDetailPage() {
               </Text>
               <BelegVorschau url={b.datei.url} typ={b.datei.typ} name={b.datei.name} />
             </Stack>
+          )}
+          {(b.eRechnung || b.eRechnungPruefung) && (
+            <ERechnungAnsicht
+              modell={b.eRechnung}
+              pruefung={b.eRechnungPruefung}
+              dateiUrl={b.datei?.url ?? null}
+              dateiName={b.datei?.name}
+              privatPositionen={b.privat?.positionen}
+            />
           )}
         </>
       )}

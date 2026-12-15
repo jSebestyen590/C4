@@ -61,6 +61,27 @@ export function BelegVorschau({
   const [zoom, setZoom] = useState(1);
   const [bildFehler, setBildFehler] = useState(false);
   const istPdf = typ === 'application/pdf';
+  if (typ === 'application/xml') {
+    return (
+      <Stack gap="xs">
+        <Alert color="blue">
+          E-Rechnung (XML): Für diese Datei gibt es keine Bildvorschau. Die Inhalte stehen in der
+          Ansicht der E-Rechnung.
+        </Alert>
+        <Anchor
+          href={url}
+          target="_blank"
+          rel="noreferrer"
+          download={name}
+          size="sm"
+          display="inline-block"
+          py={{ base: 11, md: 0 }}
+        >
+          Original herunterladen
+        </Anchor>
+      </Stack>
+    );
+  }
   const oeffnen = (
     <Anchor
       href={url}
@@ -207,7 +228,7 @@ export function BelegDateiFeld({
     setMeldung(null);
     setDoppelt(null);
     const typ = dateiTypVon(gewaehlt);
-    if (!typ) return setMeldung('Erlaubt sind PDF, JPEG, PNG und HEIC.');
+    if (!typ) return setMeldung('Erlaubt sind PDF, JPEG, PNG, HEIC und XML (E-Rechnung).');
     if (gewaehlt.size > BELEG_DATEI_MAX_BYTES) return setMeldung('Die Datei ist größer als 20 MB.');
     if (gewaehlt.size === 0) return setMeldung('Die Datei ist leer.');
     try {
@@ -249,7 +270,7 @@ export function BelegDateiFeld({
       <input
         ref={waehlen}
         type="file"
-        accept="image/*,application/pdf,.heic,.heif"
+        accept="image/*,application/pdf,application/xml,text/xml,.xml,.heic,.heif"
         hidden
         aria-label="Datei wählen"
         onChange={(e) => void fotoGewaehlt(e.currentTarget.files?.[0])}

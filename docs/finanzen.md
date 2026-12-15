@@ -560,7 +560,7 @@ Entwürfe, Buchen, Erstattung und Rechnungssteller `finanzen:buchen`, Einreichen
   `BelegSummen` erscheint ab `sm`, das Belegformular scrollt am Handy nicht seitlich.
 - **Pushes:** `belege.eingereicht` an alle mit `finanzen:buchen` (außer dem Einreicher), `belege.status` an das Mitglied bei Buchen,
   Verwerfen und Erstattung (siehe [benachrichtigungen.md](./benachrichtigungen.md)).
-- **Datei:** Pflicht, außer **Eigenbeleg** (dann Begründung Pflicht). PDF, JPEG, PNG oder HEIC, höchstens 20 MB, das Original wird
+- **Datei:** Pflicht, außer **Eigenbeleg** (dann Begründung Pflicht). PDF, JPEG, PNG, HEIC oder XML (E-Rechnung), höchstens 20 MB, das Original wird
   unverändert archiviert. Ein Beleg hat Datei, Hash und Typ; dieselbe Datei hat denselben Schlüssel (Dublettenhinweis). Verworfene
   Entwürfe und gelöschte Einreichungen hinterlassen ihre Datei im Archiv: Object Lock erlaubt kein Löschen, eine Ansicht gibt es
   nicht, das ist gewollt (GoBD).
@@ -590,6 +590,28 @@ Entwürfe, Buchen, Erstattung und Rechnungssteller `finanzen:buchen`, Einreichen
   Zahlweg Auslage: nur der Vereinsanteil, keine Extrazeile. `summe_cent` ist der Betrag der Gegenzeile (Rechnungsbetrag, bei
   Auslage mit Teilübernahme nur der Vereinsanteil), damit Auslagen, Erstattung und Auswertung den Erstattungsbetrag treffen.
   Ohne E-Rechnung oder mit unbekanntem Index lehnt das Buchen ab.
+- **E-Rechnung in der Oberfläche** (Beleg-Entwurf `FinanzenBelegPage`, Bausteine `BelegERechnung`, `ERechnungAnsicht`, Logik in
+  `belegFormular.ts`): Der Upload nimmt XML an (`text/xml` wird vor dem Upload zu `application/xml`); die Dateivorschau zeigt für
+  XML nur den Hinweis „E-Rechnung (XML)“ mit Download. Nach Upload bzw. beim Öffnen eines Entwurfs mit Datei ruft die Seite
+  `POST /finanzen/belege/e-rechnung-lesen` auf. Erkannt und noch keine Posten: der Vorschlag wird übernommen (Rechnungssteller,
+  Belegdatum, Rechnungsnummer, Modus netto, je Position ein Posten mit der vorgeschlagenen Kategorie, Korrekturen, Belegsumme),
+  Hinweis „Aus E-Rechnung übernommen.“. Sonst bietet „Aus E-Rechnung übernehmen“ das mit Rückfrage an (überschreibt die Posten).
+  Ohne Treffer beim Rechnungssteller gibt es „Rechnungssteller „<Name>“ anlegen“ (mit USt-IdNr./Steuernummer), bei einer Dublette
+  einen Link auf den Beleg. Feld „Rechnungsnummer“ (`fremdNummer`) im Formular; `nummer_doppelt` erscheint wie die anderen
+  Warnungen im Buchen-Dialog. `ERechnungAnsicht` (Kopf, Parteien, Positionen, Nachlässe/Zuschläge, Steuer, Summen, Zahlung,
+  Prüfergebnis, „Original herunterladen“) steht im Entwurf als Block zwischen Kopfdaten und Posten (volle Breite) und auf der
+  Belegseite unter der Datei. Prüfergebnis als farbiger Hinweis: grün ok, gelb Hinweise, rot Formatfehler („Keine gültige
+  E-Rechnung, beim Lieferanten neu anfordern. Buchen bleibt möglich, das Vorsteuer-Risiko trägst du.“); die englischen
+  Schematron-Meldungen stehen eingeklappt unter „Details der Prüfung“.
+- **Teilübernahme in der Oberfläche:** In der Ansicht hat jede Position den Schalter „privat“. Markiert: die Position steht in
+  `privat.positionen`, ihr Posten verschwindet aus dem Formular; zurückgenommen: der Posten aus dem Vorschlag kommt zurück (Kategorie
+  der übrigen E-Rechnungs-Posten). Darunter „Privatanteil x €“ (`privatanteilBerechnen`), optional das Mitglied, und je Zahlweg
+  der Hinweis (Auslage: „Erstattet wird nur der Vereinsanteil (y €).“, Bank/Bar: „Der Privatanteil wird auf „Forderungen an
+  Mitglieder“ gebucht.“). Die Summenprüfung (`belegPruefen` mit `privatCent`) vergleicht die Belegsumme mit Posten plus Privatanteil;
+  Buchen-Dialog und Belegseite zeigen „Teilbeleg, Privatanteil x €“ (Belegseite mit Positionsliste und Mitglied). Wechselt oder
+  entfällt die Datei, werden die privaten Markierungen verworfen. Beim Übernehmen eines Vorschlags rechnet die Seite die Korrekturen
+  der vollen Rechnung mit, bei privaten Positionen kann eine Rundungsdifferenz bleiben, die die Finanzer:in in den Korrekturfeldern
+  ausgleicht. Die Seite „Rechnungssteller“ zeigt und bearbeitet USt-IdNr. und Steuernummer.
 - **Brutto/Netto:** Brutto: Steuer je Steuersatz aus der Summe der Gruppe (wie Kassenbons), nicht je Posten. Netto: Steuer =
   gerundet Netto × Satz; stimmen die Summen nicht mit dem Beleg überein, korrigiert man je Steuersatz Netto und Steuer um höchstens
   ±10 ct (`fin_beleg_korrekturen`). Die Vorsteuer ist ein **Merkmal der Aufwandszeile** (`steuer_art = vorsteuer`, Netto, Steuer und
@@ -877,6 +899,12 @@ Gliederung nach GoBD; die Abschnitte dieser Seite sind die Verfahrensdokumentati
   an der Infrastruktur laufen über Terraform im Repo, das Bootstrap wendet der Owner von Hand an.
 - **Datensicherung:** Aurora DSQL mit AWS-Backups (siehe README, „Bootstrap: Rechte der Deploy-Rolle und Backups“); das
   Archiv ist durch Object Lock und Versionierung geschützt und gleichzeitig Gegenstück zur Datenbank für „Kette prüfen“.
+- **E-Rechnung (Eingang):** Das Original (XML bzw. ZUGFeRD-PDF) bleibt das Archivstück im Object-Lock-Archiv; die App liest es
+  nur, ändert es nie. Das gelesene Modell und das Prüfergebnis (eigene Regeln und Schematron) liegen am Beleg und stehen im
+  Datenexport. Es wird nichts automatisch gebucht: Die Finanzer:in prüft den Vorschlag und bucht selbst. Formatfehler blockieren
+  nicht, die Meldung bleibt am Beleg (Übergangszeit, das Vorsteuer-Risiko trägt die Finanzer:in). Private Positionen einer
+  gemischten Rechnung (Teilübernahme) sind am Beleg vermerkt und laufen bei Zahlung vom Verein über das Konto „Forderungen an
+  Mitglieder“.
 - **Prüfung durch das Finanzamt:** Datenexport (GDPdU-Index) für Z3; „Kette prüfen“ weist nach, dass Datenbank und
   Archiv übereinstimmen.
 

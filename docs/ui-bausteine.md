@@ -118,6 +118,13 @@ Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und 
 - `RechteUeberlassungListe` (`RechteUeberlassungListe.tsx`): Überlassungen als Karten (Handy) bzw. Tabelle ab `sm` über
   `KartenOderTabelle`; nicht wirksame Rechte grau mit Hinweis, ganze Karte/Zeile öffnet den Dialog bei `darfBearbeiten`.
   Props `eintraege`, `empfaengerZeigen`, `zurueckgeben` (Knopf „Zurückgeben“ statt Bearbeiten, für die eigene Liste).
+- `ERechnungAnsicht` (`ERechnungAnsicht.tsx`): schreibgeschützte Ansicht einer E-Rechnung (Modell `ERechnung` aus `@c4/shared`): Kopf mit
+  Typ-/Profil-Badge, Parteien, Positionen (Karten unter `sm`, Tabelle darüber; `schmal` = immer Karten), Nachlässe/Zuschläge, Steuer,
+  Summen, Zahlung, Prüfergebnis und „Original herunterladen“. Props `modell` (null = nur Prüfergebnis), `pruefung`, `dateiUrl`,
+  `dateiName`, `privatPositionen`, `onPrivat` (zeigt je Position den Schalter „privat“ für die Teilübernahme). Daneben
+  `ERechnungPruefungAnzeige` (farbiger Hinweis ok/Hinweise/Formatfehler, englische Schematron-Meldungen eingeklappt) und `BelegERechnung`
+  (`BelegERechnung.tsx`: Block im Beleg-Entwurf mit Dublettenwarnung, „Rechnungssteller anlegen“, „Aus E-Rechnung übernehmen“, Ansicht
+  und Privatanteil). `BelegVorschau` zeigt für XML nur den Hinweis „E-Rechnung (XML)“ mit Download.
 - `FeldZeile` (`FeldZeile.tsx`): Felder einer Zeile gleich hoch, unten ausgerichtet, Platz für Fehlertexte (`platz`).
 - `BereichLink` (`BereichLink.tsx`): Link von einer Finanzen-Seite in einen anderen Bereich (Event, Ware, Mitglied), öffnet
   in neuem Tab mit kleinem Pfeil-Symbol; `to` plus Anchor-Props (`inherit`, `fw`, `underline`). Links innerhalb der
