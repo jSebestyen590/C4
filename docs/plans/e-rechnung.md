@@ -158,6 +158,18 @@ Antworten auf die offenen Fragen: siehe „Geklärt“.
 - **Spike V (Validierung, vor E1-Ende):** CEN-EN16931-Schematron (CII und UBL) mit `xslt3` zu SEF kompilieren
   (Build-Schritt, SEF ins Repo), in der Lambda mit `saxon-js` ausführen. Messen: Laufzeit, Bundle-Größe, Kaltstart.
   Erfolg → `eRechnungPruefen` ruft zusätzlich Schematron, Meldungen mit Regel-ID. Misserfolg → nur eigene Prüfung.
+
+  ### Ergebnis Spike V (12/2026)
+
+  **Erfolg, Schematron läuft in Node.** Getestet mit Release `validation-1.3.17` (CII/UBL-XSLT), `xslt3` 2.7.0, `saxon-js` 2.7.0, Node 26 (lokal, Mac).
+  - Kompilieren (`xslt3 -nogo -relocate:on -ns:##html5`) klappt ohne Fehler. SEF roh/gzip: CII 5,0 MB / 143 KB, UBL 6,8 MB / 161 KB.
+  - Beispiele (CII 1/3, UBL tc434-1/guide-1) liefern 0 `failed-assert`. Kaputte Summen (GrandTotal bzw. PayableAmount) liefern `fatal BR-CO-15`/`BR-CO-16` mit `svrl:text`. `@id`, `@flag`, `svrl:text` reichen für die Meldungen.
+  - Laufzeit: `require('saxon-js')` ~100 ms, SEF `JSON.parse` ~26 ms, erster Lauf ~130 ms (UBL) bzw. ~130 ms (CII), Folgeläufe 10-70 ms, 111-KB-Rechnung ~19 ms. Kaltstart gesamt ca. 0,25 s je Syntax. RSS nach beiden SEF ca. 290 MB (Heap ~90 MB): Lambda hat 512 MB (`infra/modules/app/main.tf`), das trägt, wegen RSS-Grenze aber SEF nur bei Bedarf laden (je Syntax lazy) und evtl. auf 1024 MB erhöhen.
+  - Größe: `saxon-js` 2,3 MB (eine Datei `SaxonJS2N.js`). Zip-Beitrag insgesamt unter 2 MB, weit unter 50/250 MB.
+  - **Bündeln:** `saxon-js` darf NICHT in das esbuild-Bundle (`packages/api/scripts/build.mjs`, `minify: true`): minifiziert und unminifiziert ergibt `ReferenceError: abstractNode is not defined`. Mit `external: ['saxon-js']` läuft es. Dann muss `saxon-js` als `node_modules/saxon-js` neben `dist/lambda/index.mjs` liegen (Build-Skript kopiert die eine Datei samt `package.json`, Terraform zippt `dist/lambda` bereits). Die SEF als JSON-Import (`with {type:'json'}`) lassen sich dagegen mitbündeln (+~0,6 MB gzip).
+  - **Lizenzen:** Regeln/XSLT: EUPL 1.2 (Repo-LICENSE), Weitergabe der kompilierten SEF zulässig, Lizenzhinweis und Quelle (Release-Tag) in einer `README`/`NOTICE` neben den SEF. `saxon-js`/`xslt3`: Saxonica-Binärlizenz (Weitergabe in Binärform als Teil einer Anwendung erlaubt, wenn Copyright-Hinweis und Disclaimer beiliegen; kein Reverse Engineering; kein Bereitstellen der Software selbst auf einer Seite zum Download). Für unsere Nutzung (Lambda führt aus) unkritisch, `LICENSE.txt` von saxon-js im Lambda-Zip mitliefern. Kein Copyleft.
+  - **Vorschlag Integration:** SEF unter `packages/api/src/eRechnung/schematron/{cii,ubl}.sef.json` (eingecheckt, ~12 MB roh, im Git evtl. Diff-Rauschen, daher selten neu) plus `NOTICE.md`. Skript `packages/api/scripts/schematron.mjs` (`pnpm --filter @c4/api schematron:build -- <release-tag>`): lädt Release-ZIPs, ruft `xslt3` (devDependency) auf, schreibt SEF. Lambda: `import cii from './schematron/cii.sef.json' with {type:'json'}` per dynamischem `import()` (lazy, je Syntax), `SaxonJS.transform({stylesheetInternal, sourceText, destination:'serialized'}, 'async')`, SVRL per XML-Parser auswerten (`failed-assert`: id, flag, text). Modulweit cachen. `fatal` = Fehler, `warning` = Hinweis.
+  - Offen: Ergebnis im echten Lambda-Kaltstart (arm64, 512 MB) einmalig messen; Verhalten bei Preprocessing von KoSIT-Zusatzregeln (XRechnung-Schematron) ist nicht Teil des Spikes.
 - **Spike Z (PDF/A-3, Anfang A2):** react-pdf-Ausgabe + `pdf-lib`-Nachbearbeitung gegen veraPDF und einen
   ZUGFeRD-Validator (z. B. Mustang-CLI lokal). Scheitert PDF/A-3: PDF serverseitig mit react-pdf in Node erzeugen und
   dort nachbearbeiten (Komponente dann nach `shared`). Ein Fallback auf reines XML ist laut Entscheidung nicht gewollt.

@@ -47,6 +47,8 @@ export const ZAHLWEG_LABELS: Record<Zahlweg, string> = {
 export const AUSLAGEN_KONTO_ID = 'auslagen';
 /** Durchlauf Konto for deposit (Pfand) and returned empties (Leergut); its balance is the open Leergut. */
 export const PFAND_KONTO_ID = 'pfand';
+/** Neutral Konto (no USt) for the private part of a mixed e-invoice the club paid; settled by the Finanzer:in. */
+export const FORDERUNGEN_MITGLIEDER_KONTO_ID = 'forderungen_mitglieder';
 
 /** Allowed file types of a Beleg and the file extension of the archive key. */
 export const BELEG_DATEI_TYPEN = [
@@ -54,6 +56,7 @@ export const BELEG_DATEI_TYPEN = [
   'image/jpeg',
   'image/png',
   'image/heic',
+  'application/xml',
 ] as const;
 export type BelegDateiTyp = (typeof BELEG_DATEI_TYPEN)[number];
 export const BELEG_DATEI_ENDUNGEN: Record<BelegDateiTyp, string> = {
@@ -61,7 +64,11 @@ export const BELEG_DATEI_ENDUNGEN: Record<BelegDateiTyp, string> = {
   'image/jpeg': 'jpg',
   'image/png': 'png',
   'image/heic': 'heic',
+  'application/xml': 'xml',
 };
+/** `text/xml` is stored as `application/xml`, so the archive key of an XML file is unambiguous. */
+export const belegDateiTypNormalisieren = (typ: string): string =>
+  typ === 'text/xml' ? 'application/xml' : typ;
 export const BELEG_DATEI_MAX_BYTES = 20 * 1024 * 1024;
 /** Key of a Beleg file in the archive bucket: the same file always has the same key. */
 export const belegDateiSchluessel = (sha256: string, typ: BelegDateiTyp) =>
@@ -85,7 +92,7 @@ export const nullish = <T extends z.ZodType>(schema: T) =>
 const sha256Feld = z
   .string('Der Datei-Hash fehlt.')
   .regex(/^[0-9a-f]{64}$/, 'Ungültiger Datei-Hash.');
-const dateiTypFeld = z.enum(BELEG_DATEI_TYPEN, 'Erlaubt sind PDF, JPEG, PNG und HEIC.');
+const dateiTypFeld = z.enum(BELEG_DATEI_TYPEN, 'Erlaubt sind PDF, JPEG, PNG, HEIC und XML.');
 const dateiNameFeld = z
   .string('Der Dateiname fehlt.')
   .trim()
@@ -169,6 +176,8 @@ export const belegPostenKategorieSchema = z.object({
   kategorieId: nullish(z.string().min(1)),
   /** The Artikel (required). */
   text: artikelFeld,
+  /** Index of the position in the stored e-invoice this item comes from (`ERechnung.positionen`). */
+  eRechnungPosition: z.number().int().min(0).max(9999).optional(),
   anzahlMilli: anzahlMilliFeld,
   einzelpreisCent: centFeld,
   gesamtCent: gesamtFeld,
@@ -235,6 +244,8 @@ export type BelegKorrektur = z.output<typeof belegKorrekturSchema>;
 export const belegEntwurfDatenSchema = z.object({
   rechnungsstellerId: nullish(z.string().min(1)),
   belegdatum: nullish(finanzDatumSchema),
+  /** Invoice number of the Rechnungssteller (BT-1 of an e-invoice, or typed). */
+  fremdNummer: nullish(z.string().trim().max(100, 'Höchstens 100 Zeichen erlaubt.')),
   modus: z.enum(BELEG_MODI, 'Bitte wähle Brutto oder Netto.').default('brutto'),
   posten: z
     .array(belegPostenSchema)
@@ -258,6 +269,19 @@ export const belegEntwurfDatenSchema = z.object({
    * it and requires it to equal the sum of the Posten.
    */
   belegsummeCent: nullish(centFeld),
+  /**
+   * Teilübernahme of an e-invoice: positions (indices into `ERechnung.positionen`) that are private. Items
+   * with such an `eRechnungPosition` are not booked (`belegVereinsPosten`); the API computes the private
+   * amount from the stored e-invoice. Only meaningful with an e-invoice.
+   */
+  privat: z
+    .object({
+      positionen: z.array(z.number().int().min(0).max(9999)).max(1000),
+      /** Member the private part is for (info only). */
+      mitgliedId: nullish(z.string().min(1)),
+    })
+    .nullish()
+    .transform((v) => v ?? null),
   /** Submitted by a member: the amount they stated (cent). */
   eingereichtBetragCent: nullish(centFeld),
   /** Submitted by a member: free name of the Rechnungssteller, a suggestion only. */
@@ -536,7 +560,10 @@ const OHNE_STEUER = {
  * The journal lines of a Beleg: one line (gross, with the Vorsteuer fields) per Konto and tax rate;
  * net and tax of a rate are calculated per Konto from its own signed amount, the rounding cent goes to the largest one. A Ware
  * item goes to its category, its deposit and every Leergut item to the Pfand Konto. The counter line
- * takes the whole amount. The lines add up to 0. An Eigenbeleg has no Vorsteuer: the lines carry the
+ * takes the whole amount. The lines add up to 0. `privatCent` is the private part of a Teilübernahme (gross,
+ * `privatanteilBerechnen`; `beleg.posten` already excludes the private items, see `belegVereinsPosten`): with
+ * Zahlweg bar/bank an extra Soll line on `FORDERUNGEN_MITGLIEDER_KONTO_ID` and the counter line covers club part
+ * plus private part; with the Auslagen counter Konto it is ignored. An Eigenbeleg has no Vorsteuer: the lines carry the
  * gross amount with `steuerArt` `keine`.
  */
 export function belegBuchungszeilen(
@@ -548,6 +575,7 @@ export function belegBuchungszeilen(
     })[];
   },
   gegenkonto: BelegGegenkonto,
+  privatCent = 0,
 ): BelegZeile[] {
   const b = belegBerechnen(beleg);
   const modus = beleg.modus;
@@ -603,11 +631,21 @@ export function belegBuchungszeilen(
       });
     });
   }
+  // Teilübernahme: the club paid everything, the private part is a claim on the member (neutral, no USt).
+  // Paid by a member (Auslage) only the club part is owed to them, so no extra line.
+  const privat = gegenkonto.kontoId === AUSLAGEN_KONTO_ID ? 0 : privatCent;
+  if (privat !== 0)
+    zeilen.push({
+      kontoId: FORDERUNGEN_MITGLIEDER_KONTO_ID,
+      betragCent: privat,
+      stueckelung: [],
+      ...OHNE_STEUER,
+    });
   // A Beleg that adds up to 0 (e.g. Ware and Leergut cancelling out) has no counter line: nothing is paid.
-  if (b.summe !== 0)
+  if (b.summe + privat !== 0)
     zeilen.push({
       kontoId: gegenkonto.kontoId,
-      betragCent: 0 - b.summe,
+      betragCent: 0 - b.summe - privat,
       stueckelung: (gegenkonto.stueckelung ?? []).map((s) => ({ ...s })),
       ...OHNE_STEUER,
     });
@@ -648,6 +686,8 @@ export interface BelegFehler {
 
 /** What `belegPruefen` needs besides the draft: today (Berlin) and the tax rate periods. */
 export interface BelegPruefKontext {
+  /** Private part of a Teilübernahme (gross cent), computed by the API from the stored e-invoice; default 0. */
+  privatCent?: number;
   heute: string;
   zeitraeume: readonly Pick<SteuersatzZeitraum, 'ab' | 'regel' | 'ermaessigt'>[];
 }
@@ -656,10 +696,38 @@ export interface BelegPruefKontext {
 const satzText = (satz: number): string => `${(satz / 100).toLocaleString('de-DE')} %`;
 
 /**
+ * The draft without the private items of a Teilübernahme (items whose `eRechnungPosition` is in
+ * `privat.positionen`): what is booked as Beleg items. Without `privat` the draft is returned as is.
+ */
+export function belegVereinsPosten<T extends Pick<BelegEntwurfDaten, 'posten' | 'privat'>>(
+  daten: T,
+): T {
+  const privat = daten.privat?.positionen;
+  if (!privat?.length) return daten;
+  const set = new Set(privat);
+  return {
+    ...daten,
+    posten: daten.posten.filter(
+      (p) =>
+        !(
+          p.art === 'kategorie' &&
+          p.eRechnungPosition !== undefined &&
+          set.has(p.eRechnungPosition)
+        ),
+    ),
+  };
+}
+
+/**
  * Whether the draft is complete enough to book: required fields, items, file or reason, Zahlweg
  * fields. The Belegdatum must not lie in the future and every tax rate must be valid on it.
  */
-export function belegPruefen(daten: BelegEntwurfDaten, kontext: BelegPruefKontext): BelegFehler[] {
+export function belegPruefen(
+  eingabe: BelegEntwurfDaten,
+  kontext: BelegPruefKontext,
+): BelegFehler[] {
+  const daten = belegVereinsPosten(eingabe);
+  const privatCent = kontext.privatCent ?? 0;
   const fehler: BelegFehler[] = [];
   const f = (feld: string, meldung: string) => fehler.push({ feld, meldung });
   if (!daten.rechnungsstellerId) f('rechnungssteller', 'Bitte wähle einen Rechnungssteller.');
@@ -695,11 +763,11 @@ export function belegPruefen(daten: BelegEntwurfDaten, kontext: BelegPruefKontex
   else if (
     daten.posten.length > 0 &&
     rechnung.fehler.length === 0 &&
-    daten.belegsummeCent !== rechnung.summe
+    daten.belegsummeCent !== rechnung.summe + privatCent
   )
     f(
       'belegsumme',
-      `Die Posten ergeben ${formatEuro(rechnung.summe)}, die Belegsumme ist ${formatEuro(daten.belegsummeCent)}.`,
+      `Die Posten ${privatCent !== 0 ? 'und der Privatanteil ' : ''}ergeben ${formatEuro(rechnung.summe + privatCent)}, die Belegsumme ist ${formatEuro(daten.belegsummeCent)}.`,
     );
   if (!daten.datei && !daten.eigenbelegBegruendung)
     f('datei', 'Bitte lade den Beleg hoch oder begründe, warum es keinen gibt (Eigenbeleg).');
@@ -712,16 +780,17 @@ export function belegPruefen(daten: BelegEntwurfDaten, kontext: BelegPruefKontex
   if (daten.zahlweg === 'auslage' && !daten.mitgliedId)
     f('mitglied', 'Bitte wähle das Mitglied, das bezahlt hat.');
   if (daten.zahlweg === 'bar') {
-    if (!daten.fachId && rechnung.summe !== 0)
+    const bezahlt = rechnung.summe + privatCent;
+    if (!daten.fachId && bezahlt !== 0)
       f('fach', 'Bitte wähle das Fach, aus dem bar gezahlt wurde.');
     const wert = daten.stueckelung.reduce((s, x) => s + x.nennwertCent * x.anzahl, 0);
-    if (daten.stueckelung.length === 0 && rechnung.summe === 0) {
+    if (daten.stueckelung.length === 0 && bezahlt === 0) {
       // Nothing is paid: no Stückelung needed.
     } else if (daten.stueckelung.length === 0) f('stueckelung', 'Bitte gib die Stückelung an.');
-    else if (rechnung.fehler.length === 0 && wert !== -rechnung.summe)
+    else if (rechnung.fehler.length === 0 && wert !== -bezahlt)
       f(
         'stueckelung',
-        `Die Stückelung (${wert > 0 ? `${formatEuro(wert)} Eingang` : `${formatEuro(-wert)} Abgang`}) passt nicht zur Summe (${formatEuro(rechnung.summe)}).`,
+        `Die Stückelung (${wert > 0 ? `${formatEuro(wert)} Eingang` : `${formatEuro(-wert)} Abgang`}) passt nicht zur Summe (${formatEuro(bezahlt)}).`,
       );
   }
   return fehler;

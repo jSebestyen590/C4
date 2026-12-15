@@ -13,6 +13,7 @@ export * from './finanzenAuslagenAuswertung';
 export * from './finanzenEuer';
 export * from './finanzenSumup';
 export * from './belege';
+export * from './eRechnung';
 export * from './rechnungen';
 export * from './geburtstag';
 export * from './ifco';

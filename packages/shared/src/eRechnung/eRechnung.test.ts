@@ -1,0 +1,466 @@
+import { describe, expect, it } from 'vitest';
+import {
+  AUSLAGEN_KONTO_ID,
+  FORDERUNGEN_MITGLIEDER_KONTO_ID,
+  belegBerechnen,
+  belegBuchungszeilen,
+  belegDateiSchluessel,
+  belegDateiTypNormalisieren,
+  belegEntwurfDatenSchema,
+  belegPruefen,
+  belegVereinsPosten,
+  type BelegPruefKontext,
+} from '../belege';
+import { pruefeBuchung } from '../finanzen';
+import {
+  dezimalSkaliert,
+  eRechnungLesen,
+  eRechnungPruefen,
+  eRechnungSchema,
+  eRechnungVorbelegung,
+  istERechnungAnhangsname,
+  privatanteilBerechnen,
+  pruefungZusammenfuehren,
+  type ERechnung,
+} from './index';
+import ciiEn16931Grosshandel from './fixtures/cii-en16931-grosshandel';
+import ciiFalscheSumme from './fixtures/cii-falsche-summe';
+import ciiBasicWl from './fixtures/cii-basic-wl';
+import ublXrechnungRechnung from './fixtures/ubl-xrechnung-rechnung';
+import ublCreditnote from './fixtures/ubl-creditnote';
+
+const FIXTURES: Record<string, string> = {
+  'cii-en16931-grosshandel.xml': ciiEn16931Grosshandel,
+  'cii-falsche-summe.xml': ciiFalscheSumme,
+  'cii-basic-wl.xml': ciiBasicWl,
+  'ubl-xrechnung-rechnung.xml': ublXrechnungRechnung,
+  'ubl-creditnote.xml': ublCreditnote,
+};
+const lade = (name: string): string => FIXTURES[name]!;
+const modellVon = (name: string): ERechnung => {
+  const r = eRechnungLesen(lade(name));
+  if (!r.ok) throw new Error(r.fehler);
+  return r.modell;
+};
+
+const KONTEXT: BelegPruefKontext = {
+  heute: '2026-12-15',
+  zeitraeume: [{ ab: '2000-01-01', regel: 1900, ermaessigt: 700 }],
+};
+
+describe('dezimalSkaliert', () => {
+  it('rounds by digits without float error', () => {
+    expect(dezimalSkaliert('8.1225', 2)).toBe(812);
+    expect(dezimalSkaliert('1.005', 2)).toBe(101);
+    expect(dezimalSkaliert('-2.505', 2)).toBe(-251);
+    expect(dezimalSkaliert('19', 2)).toBe(1900);
+    expect(dezimalSkaliert('2.500', 3)).toBe(2500);
+    expect(dezimalSkaliert('0.29', 2)).toBe(29);
+    expect(dezimalSkaliert('abc', 2)).toBeNull();
+    expect(dezimalSkaliert('1e3', 2)).toBeNull();
+    expect(dezimalSkaliert(null, 2)).toBeNull();
+  });
+});
+
+describe('eRechnungLesen', () => {
+  it('reads CII EN 16931', () => {
+    const r = eRechnungLesen(lade('cii-en16931-grosshandel.xml'));
+    expect(r.ok && r.syntax).toBe('cii');
+    expect(r.ok && r.profil).toBe('EN16931');
+    const m = modellVon('cii-en16931-grosshandel.xml');
+    expect(eRechnungSchema.parse(m)).toEqual(m);
+    expect(m.nummer).toBe('RE-2026-04711');
+    expect(m.datum).toBe('2026-12-03');
+    expect(m.typ).toBe('380');
+    expect(m.leistungsdatum).toBe('2026-12-02');
+    expect(m.faelligkeit).toBe('2026-12-17');
+    expect(m.verkaeufer.name).toBe('Großhandel Muster GmbH');
+    expect(m.verkaeufer.ustIdNr).toBe('DE123456789');
+    expect(m.verkaeufer.anschrift).toMatchObject({ plz: '04109', ort: 'Leipzig' });
+    expect(m.verkaeufer.email).toBe('kasse@grosshandel-muster.example');
+    expect(m.kaeufer.name).toBe('Beispiel-Verein e. V.');
+    expect(m.kaeuferReferenz).toBe('04011000-12345-34');
+    expect(m.zahlung[0]?.iban).toBe('DE02120300000000202051');
+    expect(m.freitexte).toEqual(['Vielen Dank für Ihren Einkauf & bis bald.']);
+    expect(m.positionen).toHaveLength(4);
+    expect(m.positionen[0]).toMatchObject({
+      text: 'Salatgurken',
+      gtin: '4012345000011',
+      artikelnummer: '1001',
+      mengeMilli: 2500,
+      einheit: 'KGM',
+      nettopreisCent: 325,
+      nettoCent: 812,
+      steuersatz: 700,
+      steuerKategorie: 'S',
+    });
+    expect(m.nachlaesse).toEqual([
+      {
+        art: 'nachlass',
+        betragCent: 500,
+        grund: 'Treuerabatt',
+        steuerKategorie: 'S',
+        steuersatz: 1900,
+      },
+    ]);
+    expect(m.steuern).toHaveLength(2);
+    expect(m.summen).toMatchObject({
+      positionenNettoCent: 17683,
+      nachlaesseCent: 500,
+      nettoCent: 17183,
+      steuerCent: 2763,
+      bruttoCent: 19946,
+      zahlbetragCent: 19946,
+    });
+  });
+
+  it('reads a UBL XRechnung', () => {
+    const r = eRechnungLesen(lade('ubl-xrechnung-rechnung.xml'));
+    expect(r.ok && r.syntax).toBe('ubl');
+    expect(r.ok && r.profil).toBe('XRECHNUNG');
+    const m = modellVon('ubl-xrechnung-rechnung.xml');
+    expect(m.nummer).toBe('2026-1188');
+    expect(m.datum).toBe('2026-12-05');
+    expect(m.faelligkeit).toBe('2026-12-19');
+    expect(m.leistungVon).toBe('2026-11-01');
+    expect(m.verkaeufer).toMatchObject({
+      name: 'Druckerei Muster GmbH',
+      ustIdNr: 'DE987654321',
+      steuernummer: '232/123/45678',
+    });
+    expect(m.kaeufer.name).toBe('Beispiel-Verein e. V.');
+    expect(m.zahlung[0]).toMatchObject({ iban: 'DE89370400440532013000', mittelCode: '58' });
+    expect(m.positionen.map((p) => [p.mengeMilli, p.nettoCent, p.steuersatz])).toEqual([
+      [250000, 6250, 1900],
+      [5000, 4950, 1900],
+    ]);
+    expect(m.summen.bruttoCent).toBe(13328);
+    expect(m.steuern).toEqual([
+      {
+        kategorie: 'S',
+        steuersatz: 1900,
+        grundlageCent: 11200,
+        steuerCent: 2128,
+        befreiungsgrund: null,
+      },
+    ]);
+  });
+
+  it('recognises a UBL CreditNote as Gutschrift', () => {
+    const m = modellVon('ubl-creditnote.xml');
+    expect(m.typ).toBe('381');
+    expect(m.positionen[0]?.mengeMilli).toBe(100000);
+    expect(m.summen.bruttoCent).toBe(2975);
+  });
+
+  it('reads CII BASIC-WL as profile without lines', () => {
+    const r = eRechnungLesen(lade('cii-basic-wl.xml'));
+    expect(r.ok && r.profil).toBe('BASIC-WL');
+    expect(r.ok && r.modell.positionen).toEqual([]);
+  });
+
+  it('gives German errors', () => {
+    expect(eRechnungLesen('<html><body/></html>')).toEqual({
+      ok: false,
+      fehler: 'Die Datei ist keine E-Rechnung (weder CII noch UBL).',
+    });
+    expect(eRechnungLesen('<a><b></a>')).toEqual({
+      ok: false,
+      fehler: 'Die Datei ist kein gültiges XML.',
+    });
+    expect(eRechnungLesen('')).toMatchObject({ ok: false });
+  });
+
+  it('handles other namespace prefixes', () => {
+    const xml = lade('cii-en16931-grosshandel.xml')
+      .replaceAll('rsm:', 'a:')
+      .replaceAll('xmlns:rsm', 'xmlns:a')
+      .replaceAll('ram:', 'b:')
+      .replaceAll('xmlns:ram', 'xmlns:b');
+    const r = eRechnungLesen(xml);
+    expect(r.ok && r.modell.nummer).toBe('RE-2026-04711');
+  });
+});
+
+describe('eRechnungPruefen', () => {
+  it('accepts a correct invoice', () => {
+    const p = eRechnungPruefen(modellVon('cii-en16931-grosshandel.xml'));
+    expect(p).toEqual({ stufe: 'ok', meldungen: [] });
+    expect(eRechnungPruefen(modellVon('ubl-xrechnung-rechnung.xml')).stufe).toBe('ok');
+    // A Gutschrift without Leistungsdatum only gets the warning.
+    expect(eRechnungPruefen(modellVon('ubl-creditnote.xml')).meldungen.map((x) => x.code)).toEqual([
+      'C4-UStG-6',
+    ]);
+  });
+
+  it('rejects BASIC-WL as incomplete', () => {
+    const p = eRechnungPruefen(modellVon('cii-basic-wl.xml'));
+    expect(p.stufe).toBe('formatfehler');
+    expect(p.meldungen[0]?.text).toContain('Keine vollständige E-Rechnung (Profil BASIC-WL)');
+  });
+
+  it('finds a wrong total', () => {
+    const p = eRechnungPruefen(modellVon('cii-falsche-summe.xml'));
+    expect(p.stufe).toBe('formatfehler');
+    expect(p.meldungen.map((m) => m.code)).toContain('C4-SUMME-5');
+  });
+
+  it('warns only for a missing Leistungszeitpunkt', () => {
+    const m = { ...modellVon('cii-en16931-grosshandel.xml'), leistungsdatum: null };
+    const p = eRechnungPruefen(m);
+    expect(p.stufe).toBe('warnung');
+    expect(p.meldungen).toHaveLength(1);
+    expect(p.meldungen[0]?.text).toContain('Leistungszeitpunkt');
+  });
+
+  it('requires the mandatory details', () => {
+    const m = modellVon('cii-en16931-grosshandel.xml');
+    const p = eRechnungPruefen({
+      ...m,
+      nummer: null,
+      verkaeufer: { ...m.verkaeufer, ustIdNr: null, steuernummer: null },
+      kaeufer: { ...m.kaeufer, name: null },
+    });
+    expect(p.stufe).toBe('formatfehler');
+    expect(p.meldungen.map((x) => x.code)).toEqual(
+      expect.arrayContaining(['C4-UStG-1', 'C4-UStG-2', 'C4-UStG-4']),
+    );
+  });
+
+  it('tolerates 1 ct tax difference per rate but not more', () => {
+    const m = modellVon('cii-en16931-grosshandel.xml');
+    const mit = (cent: number): ERechnung => ({
+      ...m,
+      steuern: m.steuern.map((s) =>
+        s.steuersatz === 700 ? { ...s, steuerCent: s.steuerCent + cent } : s,
+      ),
+      summen: {
+        ...m.summen,
+        steuerCent: 2763 + cent,
+        bruttoCent: 19946 + cent,
+        zahlbetragCent: 19946 + cent,
+      },
+    });
+    expect(eRechnungPruefen(mit(1)).stufe).toBe('ok');
+    expect(eRechnungPruefen(mit(2)).meldungen.map((x) => x.code)).toContain('C4-STEUER-2');
+  });
+
+  it('warns when the payable amount does not fit', () => {
+    const m = modellVon('cii-en16931-grosshandel.xml');
+    const p = eRechnungPruefen({ ...m, summen: { ...m.summen, zahlbetragCent: 100 } });
+    expect(p.stufe).toBe('warnung');
+  });
+
+  it('merges further findings', () => {
+    const p = pruefungZusammenfuehren({ stufe: 'ok', meldungen: [] }, [
+      { code: 'BR-DE-1', text: 'x', stufe: 'warnung', quelle: 'schematron' },
+    ]);
+    expect(p.stufe).toBe('warnung');
+  });
+});
+
+describe('eRechnungVorbelegung', () => {
+  const entwurf = (name: string, privat: number[] = []) => {
+    const m = modellVon(name);
+    const v = eRechnungVorbelegung(m, 'wareneinkauf');
+    const daten = belegEntwurfDatenSchema.parse({
+      rechnungsstellerId: 'r1',
+      belegdatum: v.belegdatum,
+      fremdNummer: v.fremdNummer,
+      modus: v.modus,
+      posten: v.posten,
+      korrekturen: v.korrekturen,
+      belegsummeCent: v.belegsummeCent,
+      privat: privat.length ? { positionen: privat, mitgliedId: null } : null,
+      zahlweg: 'auslage',
+      mitgliedId: 'm1',
+      datei: null,
+      eigenbelegBegruendung: 'Testdatei',
+    });
+    return { m, v, daten };
+  };
+
+  it('prefills a draft that passes belegPruefen', () => {
+    const { v, daten } = entwurf('cii-en16931-grosshandel.xml');
+    expect(v.belegdatum).toBe('2026-12-03');
+    expect(v.fremdNummer).toBe('RE-2026-04711');
+    expect(v.posten).toHaveLength(5);
+    expect(v.posten[0]).toMatchObject({
+      text: 'Salatgurken',
+      anzahlMilli: 2500,
+      gesamtCent: 812,
+      einzelpreisCent: 325,
+      steuersatz: 700,
+      eRechnungPosition: 0,
+    });
+    expect(v.posten[4]).toMatchObject({ text: 'Treuerabatt', gesamtCent: -500, steuersatz: 1900 });
+    expect(v.posten[4]?.eRechnungPosition).toBeUndefined();
+    expect(v.belegsummeCent).toBe(19946);
+    expect(v.korrekturen).toEqual([]);
+    expect(belegBerechnen(daten).summe).toBe(19946);
+    expect(belegPruefen(daten, KONTEXT)).toEqual([]);
+  });
+
+  it('balances rounding with Korrekturen', () => {
+    const m = modellVon('cii-en16931-grosshandel.xml');
+    const schief: ERechnung = {
+      ...m,
+      steuern: m.steuern.map((s) => (s.steuersatz === 700 ? { ...s, steuerCent: 294 } : s)),
+      summen: { ...m.summen, steuerCent: 2764, bruttoCent: 19947, zahlbetragCent: 19947 },
+    };
+    const v = eRechnungVorbelegung(schief);
+    expect(v.korrekturen).toEqual([{ steuersatz: 700, nettoCent: 0, steuerCent: 1 }]);
+    const daten = belegEntwurfDatenSchema.parse({
+      rechnungsstellerId: 'r1',
+      belegdatum: v.belegdatum,
+      posten: v.posten.map((p) => ({ ...p, kategorieId: 'k' })),
+      korrekturen: v.korrekturen,
+      modus: 'netto',
+      belegsummeCent: v.belegsummeCent,
+      zahlweg: 'auslage',
+      mitgliedId: 'm',
+      eigenbelegBegruendung: 'x',
+    });
+    expect(belegPruefen(daten, KONTEXT)).toEqual([]);
+  });
+
+  it('keeps a long text within 100 characters', () => {
+    const m = modellVon('cii-en16931-grosshandel.xml');
+    const lang = {
+      ...m,
+      positionen: [{ ...m.positionen[0]!, text: 'x'.repeat(250) }],
+      nachlaesse: [],
+    };
+    expect(eRechnungVorbelegung(lang).posten[0]?.text).toHaveLength(100);
+  });
+
+  it('turns a Gutschrift into negative amounts that still pass', () => {
+    const { v, daten } = entwurf('ubl-creditnote.xml');
+    expect(v.posten[0]?.gesamtCent).toBe(-2500);
+    expect(v.belegsummeCent).toBe(-2975);
+    expect(v.hinweise[0]).toContain('Gutschrift');
+    expect(belegPruefen(daten, KONTEXT)).toEqual([]);
+  });
+
+  it('prefills the XRechnung', () => {
+    const { v, daten } = entwurf('ubl-xrechnung-rechnung.xml');
+    expect(v.belegsummeCent).toBe(13328);
+    expect(belegPruefen(daten, KONTEXT)).toEqual([]);
+  });
+});
+
+describe('privatanteilBerechnen', () => {
+  const m = modellVon('cii-en16931-grosshandel.xml');
+
+  it('sums net per rate and rounds the tax per rate', () => {
+    expect(privatanteilBerechnen(m, [0, 2])).toEqual({
+      nettoCent: 4183,
+      steuerCent: 293,
+      bruttoCent: 4476,
+      jeSteuersatz: [{ satz: 700, nettoCent: 4183, steuerCent: 293 }],
+    });
+    const gemischt = privatanteilBerechnen(m, [1, 3, 0]);
+    expect(gemischt.jeSteuersatz.map((x) => x.satz)).toEqual([1900, 700]);
+    expect(gemischt.nettoCent).toBe(1000 + 12500 + 812);
+    expect(gemischt.steuerCent).toBe(2565 + 57);
+  });
+
+  it('ignores unknown and duplicate indices', () => {
+    expect(privatanteilBerechnen(m, [99, 0, 0]).nettoCent).toBe(812);
+    expect(privatanteilBerechnen(m, []).bruttoCent).toBe(0);
+  });
+});
+
+describe('Teilübernahme in belege.ts', () => {
+  const privat = [0, 2];
+  const aufbau = (zahlweg: 'auslage' | 'bank') => {
+    const m = modellVon('cii-en16931-grosshandel.xml');
+    const v = eRechnungVorbelegung(m, 'wareneinkauf');
+    const anteil = privatanteilBerechnen(m, privat);
+    const daten = belegEntwurfDatenSchema.parse({
+      rechnungsstellerId: 'r1',
+      belegdatum: v.belegdatum,
+      modus: 'netto',
+      posten: v.posten,
+      korrekturen: [],
+      belegsummeCent: v.belegsummeCent,
+      privat: { positionen: privat, mitgliedId: 'm9' },
+      zahlweg,
+      bezahldatum: zahlweg === 'bank' ? '2026-12-04' : null,
+      mitgliedId: zahlweg === 'auslage' ? 'm1' : null,
+      eigenbelegBegruendung: 'Testdatei',
+    });
+    return { daten, anteil };
+  };
+
+  it('removes the private items', () => {
+    const { daten } = aufbau('bank');
+    const verein = belegVereinsPosten(daten);
+    expect(verein.posten.map((p) => (p.art === 'kategorie' ? p.text : ''))).toEqual([
+      'Mineralwasser 1,5 l',
+      'Einwegbecher 0,3 l (Karton à 1000 Stück)',
+      'Treuerabatt',
+    ]);
+    expect(belegBerechnen(verein).summe).toBe(19946 - 4476);
+  });
+
+  it('checks the Belegsumme against club part plus private part', () => {
+    const { daten, anteil } = aufbau('bank');
+    expect(belegPruefen(daten, { ...KONTEXT, privatCent: anteil.bruttoCent })).toEqual([]);
+    expect(belegPruefen(daten, KONTEXT).map((f) => f.feld)).toEqual(['belegsumme']);
+  });
+
+  it('Auslage: only the club part is owed, no extra line', () => {
+    const { daten, anteil } = aufbau('auslage');
+    const zeilen = belegBuchungszeilen(
+      belegVereinsPosten(daten),
+      { kontoId: AUSLAGEN_KONTO_ID },
+      anteil.bruttoCent,
+    );
+    expect(zeilen.some((z) => z.kontoId === FORDERUNGEN_MITGLIEDER_KONTO_ID)).toBe(false);
+    expect(zeilen.reduce((t, z) => t + z.betragCent, 0)).toBe(0);
+    expect(zeilen.find((z) => z.kontoId === AUSLAGEN_KONTO_ID)?.betragCent).toBe(-(19946 - 4476));
+  });
+
+  it('Bank: private part as Forderung, counter line is the whole payment', () => {
+    const { daten, anteil } = aufbau('bank');
+    const zeilen = belegBuchungszeilen(
+      belegVereinsPosten(daten),
+      { kontoId: 'bank' },
+      anteil.bruttoCent,
+    );
+    const forderung = zeilen.find((z) => z.kontoId === FORDERUNGEN_MITGLIEDER_KONTO_ID);
+    expect(forderung).toMatchObject({ betragCent: 4476, steuerArt: 'keine', steuerCent: null });
+    expect(zeilen.find((z) => z.kontoId === 'bank')?.betragCent).toBe(-19946);
+    expect(zeilen.reduce((t, z) => t + z.betragCent, 0)).toBe(0);
+    expect(pruefeBuchung).toBeDefined();
+  });
+
+  it('without private part nothing changes', () => {
+    const m = modellVon('cii-en16931-grosshandel.xml');
+    const v = eRechnungVorbelegung(m, 'k');
+    const zeilen = belegBuchungszeilen(
+      { modus: 'netto', posten: v.posten, korrekturen: [] },
+      { kontoId: 'bank' },
+    );
+    expect(zeilen.some((z) => z.kontoId === FORDERUNGEN_MITGLIEDER_KONTO_ID)).toBe(false);
+    expect(zeilen.reduce((t, z) => t + z.betragCent, 0)).toBe(0);
+  });
+});
+
+describe('Dateitypen', () => {
+  it('stores XML under one key', () => {
+    expect(belegDateiTypNormalisieren('text/xml')).toBe('application/xml');
+    expect(belegDateiTypNormalisieren('application/pdf')).toBe('application/pdf');
+    expect(belegDateiSchluessel('a'.repeat(64), 'application/xml')).toBe(
+      `belege/${'a'.repeat(64)}.xml`,
+    );
+  });
+
+  it('knows the attachment names', () => {
+    expect(istERechnungAnhangsname('factur-x.xml')).toBe(true);
+    expect(istERechnungAnhangsname('ZUGFeRD-invoice.xml')).toBe(true);
+    expect(istERechnungAnhangsname('zugferd-INVOICE.xml')).toBe(true);
+    expect(istERechnungAnhangsname('foto.xml')).toBe(false);
+  });
+});
