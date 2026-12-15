@@ -6,6 +6,8 @@ import ciiFalscheSumme from '../../../shared/src/eRechnung/fixtures/cii-falsche-
 import { strFromU8, unzipSync } from 'fflate';
 import { kanonisch, kanonischJson } from '@c4/shared';
 import { makeApp, bearer } from '../test/appTestHelfer';
+import { rechnungsmailParsen } from '../rechnungsmailParsen';
+import { rohMail } from '../test/rechnungsmailHelfer';
 
 describe('finanzen', () => {
   const json = (token: string, method: string, body?: unknown) => ({
@@ -4014,6 +4016,243 @@ describe('finanzen', () => {
     });
   });
 
+  describe('Posteingang', () => {
+    type Dto = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    afterEach(() => vi.useRealTimers());
+    const PDF = Buffer.from('%PDF-1.7 posteingang');
+
+    /** Setup plus a helper that drops a mail into the fake inbox and runs the manual fetch. */
+    async function posteingangSetup() {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2027-03-01T10:00:00Z'));
+      const t = await setup();
+      let uid = 0;
+      const eingang = async (opts: Parameters<typeof rohMail>[0] = {}) => {
+        t.rechnungsmail.eingang.push(await rechnungsmailParsen(await rohMail(opts), ++uid));
+      };
+      const abrufen = () => t.roh('admin-token', 'POST', '/posteingang/abrufen');
+      /** One mail with a PDF, fetched; returns the id of the entry. */
+      const mitPdf = async (inhalt = PDF) => {
+        await eingang({
+          betreff: 'Rechnung 42',
+          anhaenge: [{ filename: 'RE-42.pdf', content: inhalt, contentType: 'application/pdf' }],
+        });
+        expect((await abrufen()).status).toBe(200);
+        return (await t.lesen<Dto>('admin-token', '/posteingang?ansicht=offen')).eintraege[0]
+          .id as string;
+      };
+      return { ...t, eingang, abrufen, mitPdf };
+    }
+
+    it('requires finanzen:lesen to read and finanzen:buchen to decide', async () => {
+      const t = await posteingangSetup();
+      const id = await t.mitPdf();
+      for (const pfad of ['/posteingang', `/posteingang/${id}`, '/posteingang-status'])
+        expect((await t.roh('member-token', 'GET', pfad)).status, pfad).toBe(403);
+      for (const pfad of ['/posteingang', `/posteingang/${id}`, '/posteingang-status'])
+        expect((await t.roh('vorstand-token', 'GET', pfad)).status, pfad).toBe(200);
+      for (const pfad of [
+        '/posteingang/abrufen',
+        `/posteingang/${id}/uebernehmen`,
+        `/posteingang/${id}/verwerfen`,
+        `/posteingang/${id}/wieder-oeffnen`,
+      ])
+        for (const token of ['member-token', 'vorstand-token'])
+          expect((await t.roh(token, 'POST', pfad, { grund: 'x' })).status, pfad).toBe(403);
+    });
+
+    it('reports the status and refuses to fetch while the mailbox is not set up', async () => {
+      const t = await posteingangSetup();
+      t.rechnungsmail.eingerichtet = false;
+      expect(await t.lesen<Dto>('vorstand-token', '/posteingang-status')).toEqual({
+        eingerichtet: false,
+        letzterAbruf: null,
+        fehler: null,
+        offen: 0,
+      });
+      expect((await t.abrufen()).status).toBe(409);
+      t.rechnungsmail.eingerichtet = true;
+      await t.mitPdf();
+      expect(await t.lesen<Dto>('vorstand-token', '/posteingang-status')).toMatchObject({
+        eingerichtet: true,
+        letzterAbruf: '2027-03-01T10:00:00.000Z',
+        fehler: null,
+        offen: 1,
+      });
+    });
+
+    it('fetches manually, answers 409 while a run holds the lease and 502 on a mailbox error', async () => {
+      const t = await posteingangSetup();
+      await t.eingang({
+        anhaenge: [{ filename: 'a.pdf', content: PDF, contentType: 'application/pdf' }],
+      });
+      t.rechnungsmailStand.belegtBis = new Date('2027-03-01T10:00:30Z');
+      expect((await t.abrufen()).status).toBe(409);
+      t.rechnungsmailStand.belegtBis = null;
+      const res = await t.abrufen();
+      expect(await res.json()).toEqual({ neu: 1, doppelt: 0, fehler: null });
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      t.rechnungsmail.fehler = 'Anmeldung am Postfach fehlgeschlagen.';
+      expect((await t.abrufen()).status).toBe(502);
+      expect(await t.lesen<Dto>('vorstand-token', '/posteingang-status')).toMatchObject({
+        fehler: 'Anmeldung am Postfach fehlgeschlagen.',
+      });
+    });
+
+    it('lists open entries with sender, e-invoice data and check level, not in the Belege list', async () => {
+      const t = await posteingangSetup();
+      await t.eingang({
+        betreff: 'Rechnung',
+        anhaenge: [{ filename: 'RE.xml', content: ciiGrosshandel, contentType: 'text/xml' }],
+      });
+      await t.eingang({ betreff: 'Nur Text' });
+      await t.abrufen();
+      const liste = (await t.lesen<Dto>('vorstand-token', '/posteingang')).eintraege as Dto[];
+      expect(liste).toHaveLength(2);
+      const mitXml = liste.find((e) => e.betreff === 'Rechnung')!;
+      expect(mitXml).toMatchObject({
+        status: 'eingegangen',
+        absender: 'Lieferant GmbH',
+        absenderAdresse: 'rechnung@lieferant.example',
+        hatDatei: true,
+        dateiName: 'RE.xml',
+        pruefstufe: expect.stringMatching(/ok|warnung|formatfehler/),
+      });
+      expect(mitXml.lieferant).toEqual(expect.any(String));
+      expect(mitXml.betragCent).toEqual(expect.any(Number));
+      expect(liste.find((e) => e.betreff === 'Nur Text')).toMatchObject({
+        hatDatei: false,
+        lieferant: null,
+        betragCent: null,
+        pruefstufe: null,
+      });
+      expect((await t.lesen<Dto>('admin-token', '/belege')).belege).toEqual([]);
+      expect(
+        (await t.lesen<Dto>('vorstand-token', '/posteingang?ansicht=verworfen')).eintraege,
+      ).toEqual([]);
+      expect((await t.roh('vorstand-token', 'GET', '/posteingang?ansicht=x')).status).toBe(400);
+    });
+
+    it('shows the detail with mail, file URL, raw mail URL and the decisions', async () => {
+      const t = await posteingangSetup();
+      const id = await t.mitPdf();
+      const d = await t.lesen<Dto>('vorstand-token', `/posteingang/${id}`);
+      expect(d).toMatchObject({
+        id,
+        status: 'eingegangen',
+        mail: { betreff: 'Rechnung 42', anhaenge: [{ name: 'RE-42.pdf', verwertet: true }] },
+        entscheidungen: [],
+      });
+      expect(d.datei.url).toContain('belege/');
+      expect(d.mailUrl).toContain('belege/eingang/');
+      expect((await t.roh('vorstand-token', 'GET', '/posteingang/nope')).status).toBe(404);
+    });
+
+    it('takes over an entry into a normal draft, once', async () => {
+      const t = await posteingangSetup();
+      const id = await t.mitPdf();
+      const res = await t.roh('admin-token', 'POST', `/posteingang/${id}/uebernehmen`);
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ id });
+      expect((await t.lesen<Dto>('admin-token', `/beleg-entwuerfe/${id}`)).status).toBe('entwurf');
+      expect((await t.lesen<Dto>('admin-token', '/belege')).belege).toMatchObject([
+        { id, status: 'entwurf', entwurfStatus: 'entwurf', hatDatei: true },
+      ]);
+      expect((await t.lesen<Dto>('admin-token', '/posteingang')).eintraege).toEqual([]);
+      expect((await t.roh('admin-token', 'POST', `/posteingang/${id}/uebernehmen`)).status).toBe(
+        409,
+      );
+      const d = await t.lesen<Dto>('admin-token', `/posteingang/${id}`);
+      expect(d.entscheidungen).toMatchObject([
+        { entscheidung: 'uebernommen', grund: null, von: { username: 'user-a' } },
+      ]);
+      expect((await t.roh('admin-token', 'POST', '/posteingang/nope/uebernehmen')).status).toBe(
+        404,
+      );
+    });
+
+    it('can only discard a mail without attachment', async () => {
+      const t = await posteingangSetup();
+      await t.eingang({ betreff: 'Frage' });
+      await t.abrufen();
+      const id = (await t.lesen<Dto>('admin-token', '/posteingang')).eintraege[0].id as string;
+      const res = await t.roh('admin-token', 'POST', `/posteingang/${id}/uebernehmen`);
+      expect(res.status).toBe(409);
+      expect(((await res.json()) as Dto).error).toBe(
+        'Eine Mail ohne Anhang kannst du nur verwerfen.',
+      );
+      expect(
+        (
+          await t.roh('admin-token', 'POST', `/posteingang/${id}/verwerfen`, {
+            grund: 'Keine Rechnung',
+          })
+        ).status,
+      ).toBe(200);
+    });
+
+    it('discards with a mandatory reason and reopens only discarded entries, with a reason', async () => {
+      const t = await posteingangSetup();
+      const id = await t.mitPdf();
+      const verwerfen = (body: unknown) =>
+        t.roh('admin-token', 'POST', `/posteingang/${id}/verwerfen`, body);
+      const oeffnen = (body: unknown) =>
+        t.roh('admin-token', 'POST', `/posteingang/${id}/wieder-oeffnen`, body);
+      // Not discarded yet: cannot be reopened.
+      expect((await oeffnen({ grund: 'Irrtum' })).status).toBe(409);
+      expect((await verwerfen({})).status).toBe(400);
+      expect((await verwerfen({ grund: '   ' })).status).toBe(400);
+      expect((await verwerfen({ grund: 'Privateinkauf' })).status).toBe(200);
+      expect((await verwerfen({ grund: 'Doppelt' })).status).toBe(409);
+      expect((await t.lesen<Dto>('admin-token', '/posteingang')).eintraege).toEqual([]);
+      expect(
+        (await t.lesen<Dto>('admin-token', '/posteingang?ansicht=verworfen')).eintraege,
+      ).toMatchObject([{ id, status: 'verworfen', verworfenGrund: 'Privateinkauf' }]);
+      // The file stays in the archive and the discarded entry cannot be deleted as a draft.
+      expect((await t.roh('admin-token', 'DELETE', `/beleg-entwuerfe/${id}`)).status).toBe(404);
+      expect((await oeffnen({})).status).toBe(400);
+      expect((await oeffnen({ grund: 'Doch eine Rechnung' })).status).toBe(200);
+      expect((await t.lesen<Dto>('admin-token', '/posteingang')).eintraege).toMatchObject([
+        { id, status: 'eingegangen', verworfenGrund: null },
+      ]);
+      expect((await oeffnen({ grund: 'nochmal' })).status).toBe(409);
+      const d = await t.lesen<Dto>('admin-token', `/posteingang/${id}`);
+      expect(d.entscheidungen.map((e: Dto) => [e.entscheidung, e.grund])).toEqual([
+        ['verworfen', 'Privateinkauf'],
+        ['wieder_geoeffnet', 'Doch eine Rechnung'],
+      ]);
+    });
+
+    it('does not book an entry that is not taken over', async () => {
+      const t = await posteingangSetup();
+      const id = await t.mitPdf();
+      const res = await t.roh('admin-token', 'POST', `/beleg-entwuerfe/${id}/buchen`, {
+        idempotenzSchluessel: crypto.randomUUID(),
+        bestaetigt: [],
+      });
+      expect(res.status).toBe(400);
+    });
+
+    it('writes the decisions into the Datenexport (beleg_eingang.csv)', async () => {
+      const t = await posteingangSetup();
+      const id = await t.mitPdf();
+      await t.roh('admin-token', 'POST', `/posteingang/${id}/verwerfen`, {
+        grund: 'Privateinkauf',
+      });
+      const res = await t.roh('admin-token', 'POST', '/datenexporte', {
+        von: '2027-03-01',
+        bis: '2027-03-31',
+      });
+      expect(res.status).toBe(201);
+      const [, inhalt] = t.finanzarchiv.exportSchreiben.mock.calls.at(-1)!;
+      const dateien = unzipSync(inhalt as Uint8Array);
+      const csv = strFromU8(dateien['beleg_eingang.csv']!);
+      expect(csv).toContain(`${id};verworfen;Privateinkauf;a;2027-03-01T10:00:00.000Z;`);
+      expect(csv).toContain('rechnung@lieferant.example');
+      expect(csv).toContain('Rechnung 42');
+      expect(strFromU8(dateien['index.xml']!)).toContain('beleg_eingang.csv');
+    });
+  });
+
   describe('Datenexport', () => {
     type Dto = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
     const exportieren = (
@@ -4061,6 +4300,7 @@ describe('finanzen', () => {
       expect(Object.keys(dateien).sort()).toEqual(
         [
           'beschreibung.txt',
+          'beleg_eingang.csv',
           'belege.csv',
           'belegposten.csv',
           'buchungen.csv',

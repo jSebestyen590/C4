@@ -12,6 +12,9 @@ import { rechteUeberlassungenRoutes } from './routes/rechteUeberlassungen';
 import { type KalenderStore } from './kalender';
 import { type Benachrichtigungen } from './benachrichtigungen';
 import { type PartyMail } from './partymailTypen';
+import type { MailAbrufStore } from './mailAbrufStand';
+import type { RechnungsMail } from './rechnungsmailTypen';
+import type { RechnungsmailJobErgebnis } from './rechnungsmailJob';
 import { type PrivatpartysStore } from './privatpartys';
 import { type AbschlussErgebnis, type SchulungenStore } from './schulungen';
 import { type FreigabenStore, type OneDrive, type OrdnerCacheStore } from './onedrive';
@@ -112,6 +115,12 @@ export interface AppDeps {
   schulungNachAbschluss?: (ergebnis: AbschlussErgebnis) => Promise<void>;
   /** The Party-Mail mailbox (IMAP/SMTP); `eingerichtet()` is false without the secret. */
   partymail: PartyMail;
+  /** The Rechnungs-Mail mailbox (IMAP); `eingerichtet()` is false without the secret. */
+  rechnungsmail: RechnungsMail;
+  /** Status and lease of the Rechnungs-Mail job (table `mail_abruf`, row `rechnungsmail`). */
+  rechnungsmailStand: MailAbrufStore;
+  /** Fetches the Rechnungs-Mail inbox now (the same job the schedule runs). */
+  rechnungsmailAbrufen: (jetzt: Date) => Promise<RechnungsmailJobErgebnis>;
   benachrichtigungen: Benachrichtigungen;
   onedrive: OneDrive;
   /** Cache of the anonymous sharing links of the photo folders. */

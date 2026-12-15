@@ -42,6 +42,11 @@ import {
   type BelegDetailEintrag,
   type BelegEntwurfDaten,
   type BelegEntwurfEintrag,
+  type BelegMail,
+  type EntwurfStatus,
+  type PosteingangEntscheidung,
+  type PosteingangAnsicht,
+  RECHNUNGSMAIL_SYSTEM_SUB,
   type BelegeAbfrage,
   type BelegGebuchtDto,
   type BelegWareDto,
@@ -84,6 +89,7 @@ import type { Db } from './db/client';
 import {
   finBelege,
   finBelegEntwuerfe,
+  finBelegEingangEntscheidungen,
   finBelegKorrekturen,
   finArtikel,
   finBelegposten,
@@ -517,6 +523,39 @@ export interface EinreichungEintrag extends Omit<EinreichungDto, 'gebuchtVonAnre
   }[];
 }
 
+export type PosteingangAktion = 'ok' | 'fehlt' | 'falscher_status' | 'ohne_datei';
+
+/** An entry of the Posteingang: a draft that came from a mail. */
+export interface PosteingangEintrag {
+  id: string;
+  status: EntwurfStatus;
+  daten: BelegEntwurfDaten;
+  mail: BelegMail | null;
+  mailSchluessel: string | null;
+  eRechnung: ERechnung | null;
+  eRechnungPruefung: ERechnungPruefung | null;
+  erstelltAm: string;
+  verworfenGrund: string | null;
+  verworfenAm: string | null;
+}
+
+/** One decision as stored; `von` is a Cognito sub. */
+export interface PosteingangEntscheidungEintrag {
+  id: string;
+  entscheidung: PosteingangEntscheidung;
+  grund: string | null;
+  von: string;
+  am: string;
+}
+
+/** What the mail job hands over for one file (or a mail without file). */
+export interface EingangNeu {
+  daten: BelegEntwurfDaten;
+  mail: BelegMail;
+  mailSchluessel: string;
+  eRechnung: ERechnungAnhang | null;
+}
+
 /** Belege part of `FinanzenStore`. Subs are Cognito subs; the routes turn them into member DTOs. */
 export interface BelegeStore {
   /** Belege (with items) of the bookings dated in [von, bis] and all Rechnungssteller, for the Datenexport. */
@@ -524,7 +563,9 @@ export interface BelegeStore {
     von: string,
     bis: string,
     tx?: Tx,
-  ): Promise<Pick<DatenexportDaten, 'belege' | 'belegposten' | 'rechnungssteller'>>;
+  ): Promise<
+    Pick<DatenexportDaten, 'belege' | 'belegposten' | 'rechnungssteller' | 'belegEingaenge'>
+  >;
   /** By name; archived ones only on request. */
   rechnungssteller(mitArchiv: boolean): Promise<RechnungsstellerDto[]>;
   /** Throws BuchungUngueltig when the name exists already (case-insensitive). Returns the id. */
@@ -585,6 +626,38 @@ export interface BelegeStore {
   ): Promise<BelegGebuchtDto | undefined>;
   /** New draft with the data and the file of a booked Beleg; undefined when it does not exist. */
   entwurfKopieren(belegId: string, sub: string): Promise<string | undefined>;
+  /** Creates a draft with status `eingegangen` from a mail (created by `system:rechnungsmail`); returns its id. */
+  eingangAnlegen(eingabe: EingangNeu): Promise<string>;
+  /** Drafts from mails: `offen` = `eingegangen`, `verworfen` = discarded mail entries; newest first. */
+  posteingang(ansicht: PosteingangAnsicht): Promise<PosteingangEintrag[]>;
+  /** One entry (any status) with its decisions, oldest first; undefined when the draft is no mail entry. */
+  posteingangEintrag(
+    id: string,
+  ): Promise<
+    (PosteingangEintrag & { entscheidungen: PosteingangEntscheidungEintrag[] }) | undefined
+  >;
+  /** Number of entries with status `eingegangen`. */
+  posteingangOffen(): Promise<number>;
+  /** `eingegangen` -> `entwurf`; 'ohne_datei' for a mail without file (it can only be discarded). */
+  posteingangUebernehmen(id: string, sub: string, jetzt: Date): Promise<PosteingangAktion>;
+  /** `eingegangen` -> `verworfen` with a reason. */
+  posteingangVerwerfen(
+    id: string,
+    grund: string,
+    sub: string,
+    jetzt: Date,
+  ): Promise<PosteingangAktion>;
+  /** `verworfen` (mail entry) -> `eingegangen` with a reason. */
+  posteingangWiederOeffnen(
+    id: string,
+    grund: string,
+    sub: string,
+    jetzt: Date,
+  ): Promise<PosteingangAktion>;
+  /** A draft of any status with this file (SHA-256), for the duplicate check of the mail job. */
+  dateiAlsEntwurfVorhanden(sha256: string): Promise<{ id: string } | null>;
+  /** Whether a draft or a decision exists for this raw mail (archive key). */
+  mailVerarbeitet(mailSchluessel: string): Promise<boolean>;
   /** A booked, not reversed Beleg with this file. */
   dateiGebucht(sha256: string): Promise<{ id: string; nummer: string } | null>;
   /** The open Auslagen per member. */
@@ -637,6 +710,22 @@ const gleicherName = (a: string, b: string) => a.trim().toLowerCase() === b.trim
 
 const datenAusRow = (json: string): BelegEntwurfDaten =>
   belegEntwurfDatenSchema.parse(JSON.parse(json));
+
+const mailAusJson = (json: string | null): BelegMail | null => {
+  if (!json) return null;
+  try {
+    return JSON.parse(json) as BelegMail;
+  } catch {
+    return null;
+  }
+};
+
+/** The sender as shown in the protocol: `Name <adresse>`, else the address. */
+const absenderText = (m: BelegMail | null): string | null =>
+  m ? (m.vonName && m.von ? `${m.vonName} <${m.von}>` : (m.vonName ?? m.von)) : null;
+
+/** Whether this draft came from a mail (Rechnungs-Mail inbox). */
+const istMailEintrag = (r: { mailSchluessel: string | null }) => r.mailSchluessel !== null;
 
 export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
   const istDoppelt = (err: unknown): boolean => {
@@ -875,6 +964,10 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
         if (!entwurf) return undefined;
         if (entwurf.status === 'verworfen')
           throw new BuchungUngueltig(['Die Einreichung wurde verworfen.']);
+        if (entwurf.status === 'eingegangen')
+          throw new BuchungUngueltig([
+            'Der Eingang ist noch nicht aus dem Posteingang übernommen.',
+          ]);
         const eingabeDaten = datenAusRow(entwurf.daten);
         const eRechnung = eRechnungAusJson(entwurf.eRechnung);
         const plan = planeBeleg(eingabeDaten, await planKontext(tx, eingabeDaten, eRechnung));
@@ -1272,11 +1365,76 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
     return eintraege.sort((a, b) => (b.eingereichtAm ?? '').localeCompare(a.eingereichtAm ?? ''));
   };
 
+  const posteingangEintrag = (r: typeof finBelegEntwuerfe.$inferSelect): PosteingangEintrag => ({
+    id: r.id,
+    status: r.status ?? 'entwurf',
+    daten: datenAusRow(r.daten),
+    mail: mailAusJson(r.mail),
+    mailSchluessel: r.mailSchluessel,
+    eRechnung: eRechnungAusJson(r.eRechnung),
+    eRechnungPruefung: pruefungAusJson(r.eRechnungPruefung),
+    erstelltAm: r.erstelltAm.toISOString(),
+    verworfenGrund: r.verworfenGrund,
+    verworfenAm: r.verworfenAm?.toISOString() ?? null,
+  });
+
+  /**
+   * Status change of a mail entry plus its protocol line in one transaction. The update is conditional on the
+   * previous status, so two people deciding at the same time cannot both win.
+   */
+  const posteingangWechsel = (
+    id: string,
+    sub: string,
+    jetzt: Date,
+    von: EntwurfStatus,
+    nach: EntwurfStatus,
+    entscheidung: PosteingangEntscheidung,
+    grund: string | null,
+  ): Promise<PosteingangAktion> =>
+    kern.wiederholen(() =>
+      db.transaction(async (tx) => {
+        const [row] = await tx.select().from(finBelegEntwuerfe).where(eq(finBelegEntwuerfe.id, id));
+        if (!row || !istMailEintrag(row)) return 'fehlt';
+        if ((row.status ?? 'entwurf') !== von) return 'falscher_status';
+        if (entscheidung === 'uebernommen' && !row.dateiSchluessel) return 'ohne_datei';
+        const verwerfen = nach === 'verworfen';
+        const rows = await tx
+          .update(finBelegEntwuerfe)
+          .set({
+            status: nach,
+            geaendertAm: jetzt,
+            // A reopened entry shows no stale reason; the protocol keeps all of them.
+            verworfenGrund: verwerfen ? grund : null,
+            verworfenVon: verwerfen ? sub : null,
+            verworfenAm: verwerfen ? jetzt : null,
+          })
+          .where(and(eq(finBelegEntwuerfe.id, id), eq(finBelegEntwuerfe.status, von)))
+          .returning({ id: finBelegEntwuerfe.id });
+        if (rows.length === 0) return 'falscher_status';
+        const mail = mailAusJson(row.mail);
+        await tx.insert(finBelegEingangEntscheidungen).values({
+          id: randomUUID(),
+          entwurfId: id,
+          entscheidung,
+          grund,
+          von: sub,
+          am: jetzt,
+          dateiSha256: row.dateiSha256,
+          dateiSchluessel: row.dateiSchluessel,
+          mailSchluessel: row.mailSchluessel,
+          absender: absenderText(mail),
+          betreff: mail?.betreff ?? null,
+          eingang: mail ? new Date(mail.eingang) : null,
+        });
+        return 'ok';
+      }),
+    );
+
   const store: BelegeStore = {
     async datenexportBelege(von, bis, tx) {
       const q: Q = tx ?? db;
       const imZeitraum = and(gte(finBuchungen.datum, von), lte(finBuchungen.datum, bis));
-      const [belege, posten, steller] = await Promise.all([
+      const [belege, posten, steller, eingaenge] = await Promise.all([
         q
           .select({ b: finBelege })
           .from(finBelege)
@@ -1291,8 +1449,28 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
           .where(imZeitraum)
           .orderBy(asc(finBelege.nummer), asc(finBelegposten.pos)),
         q.select().from(finRechnungssteller).orderBy(asc(finRechnungssteller.name)),
+        q
+          .select()
+          .from(finBelegEingangEntscheidungen)
+          .orderBy(asc(finBelegEingangEntscheidungen.am)),
       ]);
       return {
+        belegEingaenge: eingaenge
+          .filter((e) => datumBerlin(e.am) >= von && datumBerlin(e.am) <= bis)
+          .map((e) => ({
+            id: e.id,
+            entwurfId: e.entwurfId,
+            entscheidung: e.entscheidung,
+            grund: e.grund,
+            von: e.von,
+            am: e.am.toISOString(),
+            dateiSha256: e.dateiSha256,
+            dateiSchluessel: e.dateiSchluessel,
+            mailSchluessel: e.mailSchluessel,
+            absender: e.absender,
+            betreff: e.betreff,
+            eingang: e.eingang?.toISOString() ?? null,
+          })),
         belege: belege.map(({ b }) => ({
           id: b.id,
           nummer: b.nummer,
@@ -1453,7 +1631,7 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
           .from(finBelegEntwuerfe)
           .orderBy(desc(finBelegEntwuerfe.geaendertAm));
         for (const e of entwuerfe) {
-          if (e.status === 'verworfen') continue;
+          if (e.status === 'verworfen' || e.status === 'eingegangen') continue;
           const d = datenAusRow(e.daten);
           const eintrag: BelegListeEintrag = {
             id: e.id,
@@ -1660,6 +1838,97 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
       return row ? entwurfEintrag(row) : undefined;
     },
 
+    async eingangAnlegen(eingabe) {
+      const id = randomUUID();
+      const jetzt = new Date();
+      await db.insert(finBelegEntwuerfe).values({
+        id,
+        daten: JSON.stringify(eingabe.daten),
+        ...dateiSpalten(eingabe.daten),
+        ...(eingabe.eRechnung && anhangSpalten(eingabe.eRechnung)),
+        status: 'eingegangen',
+        mail: JSON.stringify(eingabe.mail),
+        mailSchluessel: eingabe.mailSchluessel,
+        erstelltVon: RECHNUNGSMAIL_SYSTEM_SUB,
+        erstelltAm: jetzt,
+        geaendertAm: jetzt,
+      });
+      return id;
+    },
+
+    async posteingang(ansicht) {
+      const rows = await db
+        .select()
+        .from(finBelegEntwuerfe)
+        .where(
+          and(
+            isNotNull(finBelegEntwuerfe.mailSchluessel),
+            eq(finBelegEntwuerfe.status, ansicht === 'offen' ? 'eingegangen' : 'verworfen'),
+          ),
+        )
+        .orderBy(desc(finBelegEntwuerfe.erstelltAm));
+      return rows.map(posteingangEintrag);
+    },
+
+    async posteingangEintrag(id) {
+      const [row] = await db.select().from(finBelegEntwuerfe).where(eq(finBelegEntwuerfe.id, id));
+      if (!row || !istMailEintrag(row)) return undefined;
+      const entscheidungen = await db
+        .select()
+        .from(finBelegEingangEntscheidungen)
+        .where(eq(finBelegEingangEntscheidungen.entwurfId, id))
+        .orderBy(asc(finBelegEingangEntscheidungen.am));
+      return {
+        ...posteingangEintrag(row),
+        entscheidungen: entscheidungen.map((e) => ({
+          id: e.id,
+          entscheidung: e.entscheidung as PosteingangEntscheidung,
+          grund: e.grund,
+          von: e.von,
+          am: e.am.toISOString(),
+        })),
+      };
+    },
+
+    async posteingangOffen() {
+      const rows = await db
+        .select({ id: finBelegEntwuerfe.id })
+        .from(finBelegEntwuerfe)
+        .where(eq(finBelegEntwuerfe.status, 'eingegangen'));
+      return rows.length;
+    },
+
+    posteingangUebernehmen: (id, sub, jetzt) =>
+      posteingangWechsel(id, sub, jetzt, 'eingegangen', 'entwurf', 'uebernommen', null),
+    posteingangVerwerfen: (id, grund, sub, jetzt) =>
+      posteingangWechsel(id, sub, jetzt, 'eingegangen', 'verworfen', 'verworfen', grund),
+    posteingangWiederOeffnen: (id, grund, sub, jetzt) =>
+      posteingangWechsel(id, sub, jetzt, 'verworfen', 'eingegangen', 'wieder_geoeffnet', grund),
+
+    async dateiAlsEntwurfVorhanden(sha256) {
+      const [row] = await db
+        .select({ id: finBelegEntwuerfe.id })
+        .from(finBelegEntwuerfe)
+        .where(eq(finBelegEntwuerfe.dateiSha256, sha256))
+        .limit(1);
+      return row ?? null;
+    },
+
+    async mailVerarbeitet(mailSchluessel) {
+      const [entwurf] = await db
+        .select({ id: finBelegEntwuerfe.id })
+        .from(finBelegEntwuerfe)
+        .where(eq(finBelegEntwuerfe.mailSchluessel, mailSchluessel))
+        .limit(1);
+      if (entwurf) return true;
+      const [entscheidung] = await db
+        .select({ id: finBelegEingangEntscheidungen.id })
+        .from(finBelegEingangEntscheidungen)
+        .where(eq(finBelegEingangEntscheidungen.mailSchluessel, mailSchluessel))
+        .limit(1);
+      return !!entscheidung;
+    },
+
     async entwurfSpeichern(id, daten, eRechnung) {
       const rows = await db
         .update(finBelegEntwuerfe)
@@ -1675,9 +1944,15 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
     },
 
     async entwurfLoeschen(id) {
+      // Entries of the Posteingang that are not taken over stay (they are received business letters).
       const rows = await db
         .delete(finBelegEntwuerfe)
-        .where(eq(finBelegEntwuerfe.id, id))
+        .where(
+          and(
+            eq(finBelegEntwuerfe.id, id),
+            sql`${finBelegEntwuerfe.status} IS NULL OR ${finBelegEntwuerfe.status} NOT IN ('eingegangen', 'verworfen') OR ${finBelegEntwuerfe.mailSchluessel} IS NULL`,
+          ),
+        )
         .returning({ id: finBelegEntwuerfe.id });
       return rows.length > 0;
     },

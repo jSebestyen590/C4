@@ -39,6 +39,7 @@ const leer: DatenexportDaten = {
   stueckelung: [],
   belege: [],
   belegposten: [],
+  belegEingaenge: [],
   rechnungssteller: [],
   rechnungen: [],
   rechnungsposten: [],

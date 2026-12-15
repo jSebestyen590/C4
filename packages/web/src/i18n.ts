@@ -241,6 +241,11 @@ export const BENACHRICHTIGUNG_ART_LABELS: Record<string, { titel: string; beschr
       titel: 'Neuer eingereichter Beleg',
       beschreibung: 'Wenn ein Mitglied einen Beleg einreicht. Nur mit dem Recht „Finanzen buchen“.',
     },
+    'belege.posteingang': {
+      titel: 'Neue Rechnungen im Posteingang',
+      beschreibung:
+        'Wenn neue Rechnungen per Mail im Rechnungs-Postfach eingegangen sind. Nur mit dem Recht „Finanzen buchen“.',
+    },
     'belege.status': {
       titel: 'Status deines Belegs',
       beschreibung: 'Wenn ein von dir eingereichter Beleg gebucht, verworfen oder erstattet wurde.',

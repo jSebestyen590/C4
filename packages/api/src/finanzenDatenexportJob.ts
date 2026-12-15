@@ -94,6 +94,7 @@ async function zipSchreiben(
     ...rohdaten,
     belege: rohdaten.belege.map((b) => ({ ...b, dateiPfad: b.dateiSchluessel })),
     rechnungen: rohdaten.rechnungen.map((r) => ({ ...r, dateiPfad: r.dateiSchluessel })),
+    belegEingaenge: rohdaten.belegEingaenge.map((e) => ({ ...e, dateiPfad: e.dateiSchluessel })),
   };
   // Every file once, even when several Belege share it (same content = same SHA-256).
   const dateien = new Map<string, { sha256: string; bezeichnung: string }>();
@@ -106,6 +107,10 @@ async function zipSchreiben(
         sha256: r.dateiSha256,
         bezeichnung: `Rechnung ${r.nummer}`,
       });
+  // Files of the Rechnungs-Mail inbox (also discarded ones, they are received business letters).
+  for (const e of daten.belegEingaenge)
+    if (e.dateiSchluessel && e.dateiSha256 && !dateien.has(e.dateiSchluessel))
+      dateien.set(e.dateiSchluessel, { sha256: e.dateiSha256, bezeichnung: 'Posteingang-Eintrag' });
 
   const out = new PassThrough();
   const hash = createHash('sha256');

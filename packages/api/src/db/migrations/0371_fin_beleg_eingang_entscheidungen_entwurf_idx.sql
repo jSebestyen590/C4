@@ -1,0 +1,1 @@
+CREATE INDEX ASYNC IF NOT EXISTS fin_beleg_eingang_entscheidungen_entwurf_idx ON fin_beleg_eingang_entscheidungen (entwurf_id)

@@ -13,6 +13,13 @@ import {
   type SteuersatzZeitraumDto,
   belegEntwurfDatenSchema,
   belegVerwerfenSchema,
+  posteingangAbfrageSchema,
+  posteingangGrundSchema,
+  type PosteingangAbrufDto,
+  type PosteingangDetailDto,
+  type PosteingangDto,
+  type PosteingangEintragDto,
+  type PosteingangStatusDto,
   formatEuro,
   type EinreichungDetailDto,
   type EinreichungAuswahlDto,
@@ -112,6 +119,8 @@ import {
   BelegWarnungenOffen,
   type EinreichungEintrag,
   type ERechnungAnhang,
+  type PosteingangAktion,
+  type PosteingangEintrag,
 } from '../finanzenBelege';
 import { eRechnungAusArchiv } from '../eRechnung/datei';
 import { rechnungsstellerFinden } from '../eRechnung/rechnungssteller';
@@ -167,6 +176,34 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
 
   const anzeigeName = (m: FinanzMitgliedDto | null) =>
     m ? (m.username ?? `${m.vorname} ${m.nachname}`) : 'Jemand';
+
+  /** A row of the Posteingang list: mail head plus what the e-invoice says. */
+  const posteingangZeile = (e: PosteingangEintrag): PosteingangEintragDto => ({
+    id: e.id,
+    status: e.status,
+    absender: e.mail?.vonName || e.mail?.von || null,
+    absenderAdresse: e.mail?.von ?? null,
+    betreff: e.mail?.betreff ?? null,
+    eingang: e.mail?.eingang ?? e.erstelltAm,
+    lieferant: e.eRechnung?.verkaeufer.name?.trim() || null,
+    betragCent: e.eRechnung?.summen.bruttoCent ?? null,
+    rechnungsdatum: e.eRechnung?.datum || null,
+    pruefstufe: e.eRechnungPruefung?.stufe ?? null,
+    hatDatei: e.daten.datei !== null,
+    dateiName: e.daten.datei?.name ?? null,
+    verworfenGrund: e.verworfenGrund,
+    verworfenAm: e.verworfenAm,
+  });
+
+  /** Turns the result of a status change of a Posteingang entry into an error; `falsch` is the 409 text. */
+  const posteingangErgebnis = (aktion: PosteingangAktion, falsch: string) => {
+    if (aktion === 'fehlt') throw new HTTPException(404, { message: 'Eintrag nicht gefunden' });
+    if (aktion === 'falscher_status') throw new HTTPException(409, { message: falsch });
+    if (aktion === 'ohne_datei')
+      throw new HTTPException(409, {
+        message: 'Eine Mail ohne Anhang kannst du nur verwerfen.',
+      });
+  };
 
   /** Sends a push after the request's work is done; a failure never fails the request. */
   const pushSenden = (sendung: () => Promise<Sendung | null>) =>
@@ -796,6 +833,118 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
               'Dein Beleg wurde verworfen',
               `Dein Beleg wurde verworfen: ${grund}`,
             );
+          return c.json({ ok: true });
+        },
+      )
+      // ----- Posteingang (mails of the Rechnungs-Mail inbox, see docs/finanzen.md)
+      .get('/finanzen/posteingang-status', auth, finanzenLesen, async (c) => {
+        const [eingerichtet, stand, offen] = await Promise.all([
+          deps.rechnungsmail.eingerichtet(),
+          deps.rechnungsmailStand.status(),
+          deps.finanzen.posteingangOffen(),
+        ]);
+        const dto: PosteingangStatusDto = {
+          eingerichtet,
+          letzterAbruf: stand.letzterAbruf?.toISOString() ?? null,
+          fehler: stand.fehler,
+          offen,
+        };
+        return c.json(dto);
+      })
+      .post('/finanzen/posteingang/abrufen', auth, finanzenBuchen, async (c) => {
+        if (!(await deps.rechnungsmail.eingerichtet()))
+          throw new HTTPException(409, {
+            message: 'Das Rechnungs-Postfach ist noch nicht eingerichtet.',
+          });
+        const ergebnis = await deps.rechnungsmailAbrufen(new Date());
+        if (ergebnis.laeuftSchon)
+          throw new HTTPException(409, { message: 'Der Abruf läuft gerade schon.' });
+        if (ergebnis.fehler)
+          throw new HTTPException(502, { message: 'Der Abruf ist fehlgeschlagen.' });
+        const dto: PosteingangAbrufDto = {
+          neu: ergebnis.neu,
+          doppelt: ergebnis.doppelt,
+          fehler: null,
+        };
+        return c.json(dto);
+      })
+      .get(
+        '/finanzen/posteingang',
+        auth,
+        finanzenLesen,
+        zValidator('query', posteingangAbfrageSchema),
+        async (c) => {
+          const liste = await deps.finanzen.posteingang(c.req.valid('query').ansicht);
+          const dto: PosteingangDto = { eintraege: liste.map(posteingangZeile) };
+          return c.json(dto);
+        },
+      )
+      .get('/finanzen/posteingang/:id', auth, finanzenLesen, async (c) => {
+        const [e, mitglied] = await Promise.all([
+          deps.finanzen.posteingangEintrag(c.req.param('id')),
+          finanzenMitglieder(),
+        ]);
+        const eintrag = gefunden(e, 'Eintrag nicht gefunden');
+        const datei = eintrag.daten.datei;
+        const dto: PosteingangDetailDto = {
+          ...posteingangZeile(eintrag),
+          mail: eintrag.mail,
+          datei: datei && { ...datei, url: await deps.finanzarchiv.anzeigeUrl(datei.schluessel) },
+          mailUrl: eintrag.mailSchluessel
+            ? await deps.finanzarchiv.anzeigeUrl(eintrag.mailSchluessel)
+            : null,
+          eRechnung: eintrag.eRechnung,
+          entscheidungen: eintrag.entscheidungen.map((x) => ({
+            id: x.id,
+            entscheidung: x.entscheidung,
+            grund: x.grund,
+            von: mitglied(x.von),
+            am: x.am,
+          })),
+        };
+        return c.json(dto);
+      })
+      .post('/finanzen/posteingang/:id/uebernehmen', auth, finanzenBuchen, async (c) => {
+        const id = c.req.param('id');
+        posteingangErgebnis(
+          await deps.finanzen.posteingangUebernehmen(id, c.get('user').sub, new Date()),
+          'Der Eingang wurde schon bearbeitet.',
+        );
+        return c.json({ id });
+      })
+      .post(
+        '/finanzen/posteingang/:id/verwerfen',
+        auth,
+        finanzenBuchen,
+        zValidator('json', posteingangGrundSchema),
+        async (c) => {
+          posteingangErgebnis(
+            await deps.finanzen.posteingangVerwerfen(
+              c.req.param('id'),
+              c.req.valid('json').grund,
+              c.get('user').sub,
+              new Date(),
+            ),
+            'Der Eingang wurde schon bearbeitet.',
+          );
+          return c.json({ ok: true });
+        },
+      )
+      .post(
+        '/finanzen/posteingang/:id/wieder-oeffnen',
+        auth,
+        finanzenBuchen,
+        zValidator('json', posteingangGrundSchema),
+        async (c) => {
+          posteingangErgebnis(
+            await deps.finanzen.posteingangWiederOeffnen(
+              c.req.param('id'),
+              c.req.valid('json').grund,
+              c.get('user').sub,
+              new Date(),
+            ),
+            'Nur verworfene Eingänge kannst du wieder öffnen.',
+          );
           return c.json({ ok: true });
         },
       )

@@ -844,7 +844,11 @@ export function warengruppeKategorie(
 
 // ----- Einreichung (a member submits a Beleg)
 
-export const ENTWURF_STATUS = ['entwurf', 'eingereicht', 'verworfen'] as const;
+/**
+ * `eingegangen`: arrived by mail in the Rechnungs-Mail inbox and is waiting in the Posteingang; taking it over
+ * makes it an `entwurf`, discarding it a `verworfen`.
+ */
+export const ENTWURF_STATUS = ['entwurf', 'eingereicht', 'eingegangen', 'verworfen'] as const;
 export type EntwurfStatus = (typeof ENTWURF_STATUS)[number];
 
 export const EINREICHUNG_STATUS = [
@@ -1397,4 +1401,108 @@ export interface ErstattungErgebnisDto {
   buchungSeq: number;
   summeCent: number;
   wiederholt?: boolean;
+}
+
+// ----- Posteingang (Rechnungs-Mail inbox, see docs/finanzen.md)
+
+/** Draft `erstellt_von` of everything the mail job creates. */
+export const RECHNUNGSMAIL_SYSTEM_SUB = 'system:rechnungsmail';
+
+export const POSTEINGANG_ANSICHTEN = ['offen', 'verworfen'] as const;
+export type PosteingangAnsicht = (typeof POSTEINGANG_ANSICHTEN)[number];
+/** Query of `GET /api/finanzen/posteingang`. */
+export const posteingangAbfrageSchema = z.object({
+  ansicht: z.enum(POSTEINGANG_ANSICHTEN).default('offen'),
+});
+
+export const POSTEINGANG_ENTSCHEIDUNGEN = ['uebernommen', 'verworfen', 'wieder_geoeffnet'] as const;
+export type PosteingangEntscheidung = (typeof POSTEINGANG_ENTSCHEIDUNGEN)[number];
+
+/** Body of `POST /api/finanzen/posteingang/:id/verwerfen` and `.../wieder-oeffnen`: the reason is required. */
+export const posteingangGrundSchema = belegVerwerfenSchema;
+export type PosteingangGrund = BelegVerwerfen;
+
+/** One attachment of a mail; `verwertet`: a Beleg file was made from it. */
+export interface BelegMailAnhang {
+  name: string;
+  typ: string;
+  groesse: number;
+  verwertet: boolean;
+}
+
+/** Header and text of the mail a draft came from (stored with the draft as JSON). */
+export interface BelegMail {
+  messageId: string;
+  /** Sender address and name. */
+  von: string | null;
+  vonName: string | null;
+  betreff: string | null;
+  /** When the mail was received (ISO); the Date header, not later than the fetch time. */
+  eingang: string;
+  /** Text of the mail, cut to 20,000 characters. */
+  text: string;
+  anhaenge: BelegMailAnhang[];
+}
+
+/** Row of the Posteingang list. */
+export interface PosteingangEintragDto {
+  id: string;
+  status: EntwurfStatus;
+  /** Name of the sender, else the address. */
+  absender: string | null;
+  absenderAdresse: string | null;
+  betreff: string | null;
+  eingang: string;
+  /** From the e-invoice (seller name), when there is one. */
+  lieferant: string | null;
+  /** Gross total of the e-invoice (cent). */
+  betragCent: number | null;
+  rechnungsdatum: string | null;
+  /** Result of the e-invoice check; null without an e-invoice. */
+  pruefstufe: ERechnungPruefung['stufe'] | null;
+  hatDatei: boolean;
+  dateiName: string | null;
+  verworfenGrund: string | null;
+  verworfenAm: string | null;
+}
+
+/** Entry of the decision protocol of one Posteingang entry. */
+export interface PosteingangEntscheidungDto {
+  id: string;
+  entscheidung: PosteingangEntscheidung;
+  grund: string | null;
+  von: FinanzMitgliedDto | null;
+  am: string;
+}
+
+/** `GET /api/finanzen/posteingang`. */
+export interface PosteingangDto {
+  eintraege: PosteingangEintragDto[];
+}
+
+/** `GET /api/finanzen/posteingang/:id`. */
+export interface PosteingangDetailDto extends PosteingangEintragDto {
+  mail: BelegMail | null;
+  datei: (BelegDatei & { url: string }) | null;
+  /** Presigned URL of the raw mail (.eml). */
+  mailUrl: string | null;
+  eRechnung: ERechnung | null;
+  entscheidungen: PosteingangEntscheidungDto[];
+}
+
+/** `GET /api/finanzen/posteingang-status`. */
+export interface PosteingangStatusDto {
+  eingerichtet: boolean;
+  letzterAbruf: string | null;
+  /** Error text of the last run (German), null when it went well. */
+  fehler: string | null;
+  /** Open entries (status `eingegangen`). */
+  offen: number;
+}
+
+/** `POST /api/finanzen/posteingang/abrufen`. */
+export interface PosteingangAbrufDto {
+  neu: number;
+  doppelt: number;
+  fehler: string | null;
 }

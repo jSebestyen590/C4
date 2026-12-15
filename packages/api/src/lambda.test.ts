@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const pingDb = vi.fn<() => Promise<void>>();
+const rechnungsmailJob = vi.fn(async () => ({
+  eingerichtet: true,
+  neu: 2,
+  doppelt: 0,
+  fehler: null,
+}));
 const finanzExportJob = vi.fn(async () => ({
   ok: true,
   finanzen: { neu: 2, bisSeq: 5 },
@@ -16,6 +22,7 @@ vi.mock('./bootstrap', () => ({
     app: {},
     pingDb,
     mailJob: vi.fn(),
+    rechnungsmailJob,
     finanzExportJob,
     datenexportJob,
     pushJob: vi.fn(),
@@ -56,6 +63,18 @@ describe('lambda handler', () => {
       schulungen: { neu: 1, bisSeq: 3 },
     });
     expect(finanzExportJob).toHaveBeenCalledTimes(1);
+  });
+
+  it('rechnungsmail-job event runs the Rechnungs-Mail job', async () => {
+    const { handler } = await import('./lambda');
+    expect(await handler({ c4: 'rechnungsmail-job' }, {})).toEqual({
+      ok: true,
+      eingerichtet: true,
+      neu: 2,
+      doppelt: 0,
+      fehler: null,
+    });
+    expect(rechnungsmailJob).toHaveBeenCalledTimes(1);
   });
 
   it('other events go to the HTTP handler', async () => {

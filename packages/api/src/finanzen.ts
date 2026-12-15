@@ -2204,6 +2204,21 @@ export function createFinanzenStore(db: Db): FinanzenStore {
               ? `Für eine Veranstaltung im Monat ${monatAnzeigen(von)} gibt es eine Kassenzählung ohne Kassenabrechnung.`
               : `Für ${offen} Veranstaltungen im Monat ${monatAnzeigen(von)} gibt es Kassenzählungen ohne Kassenabrechnung.`,
         });
+      // Mails in the Rechnungs-Mail inbox that arrived by the end of the month and are not decided yet.
+      const eingaenge = await db
+        .select({ erstelltAm: finBelegEntwuerfe.erstelltAm })
+        .from(finBelegEntwuerfe)
+        .where(eq(finBelegEntwuerfe.status, 'eingegangen'));
+      const eingegangen = eingaenge.filter((e) => datumBerlin(e.erstelltAm) <= bis).length;
+      if (eingegangen > 0)
+        hinweise.push({
+          art: 'posteingang_offen',
+          anzahl: eingegangen,
+          text:
+            eingegangen === 1
+              ? `Eine Rechnung im Posteingang ist bis Ende ${monatAnzeigen(von)} eingegangen und noch nicht geprüft.`
+              : `${eingegangen} Rechnungen im Posteingang sind bis Ende ${monatAnzeigen(von)} eingegangen und noch nicht geprüft.`,
+        });
       return hinweise;
     },
 

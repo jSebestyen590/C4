@@ -1838,7 +1838,7 @@ export const finBelegEntwuerfe = pgTable('fin_beleg_entwuerfe', {
   erstelltVon: text('erstellt_von').notNull(),
   erstelltAm: timestamp('erstellt_am', { withTimezone: true }).notNull(),
   geaendertAm: timestamp('geaendert_am', { withTimezone: true }).notNull(),
-  /** `entwurf` | `eingereicht` | `verworfen`; null counts as `entwurf`. */
+  /** `entwurf` | `eingereicht` | `eingegangen` | `verworfen`; null counts as `entwurf`. */
   status: text('status').$type<EntwurfStatus>(),
   /** Cognito sub of the member who submitted the draft. */
   eingereichtVon: text('eingereicht_von'),
@@ -1849,8 +1849,33 @@ export const finBelegEntwuerfe = pgTable('fin_beleg_entwuerfe', {
   /** JSON text: the e-invoice (`ERechnung`) read server-side from the file, and its check result. */
   eRechnung: text('e_rechnung'),
   eRechnungPruefung: text('e_rechnung_pruefung'),
+  /** JSON text: header of the mail the draft came from (Rechnungs-Mail inbox); null = not from a mail. */
+  mail: text('mail'),
+  /** Archive key of the raw mail (`belege/eingang/<sha256>.eml`). */
+  mailSchluessel: text('mail_schluessel'),
 });
 export type FinBelegEntwurfRow = typeof finBelegEntwuerfe.$inferSelect;
+
+/**
+ * Decision about a draft from the Rechnungs-Mail inbox (insert-only): taken over, discarded or reopened.
+ * No foreign key: the draft row is deleted when it is booked. The mail head is copied so the entry stands alone.
+ */
+export const finBelegEingangEntscheidungen = pgTable('fin_beleg_eingang_entscheidungen', {
+  id: text('id').primaryKey(),
+  entwurfId: text('entwurf_id').notNull(),
+  /** `uebernommen` | `verworfen` | `wieder_geoeffnet`. */
+  entscheidung: text('entscheidung').notNull(),
+  grund: text('grund'),
+  von: text('von').notNull(),
+  am: timestamp('am', { withTimezone: true }).notNull(),
+  dateiSha256: text('datei_sha256'),
+  dateiSchluessel: text('datei_schluessel'),
+  mailSchluessel: text('mail_schluessel'),
+  absender: text('absender'),
+  betreff: text('betreff'),
+  eingang: timestamp('eingang', { withTimezone: true }),
+});
+export type FinBelegEingangEntscheidungRow = typeof finBelegEingangEntscheidungen.$inferSelect;
 
 /** Booked Beleg (insert-only); `nummer` (B-YYYY-NNNN) and `idempotenz_schluessel` have unique indexes. */
 export const finBelege = pgTable('fin_belege', {
