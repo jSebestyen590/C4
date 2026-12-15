@@ -37,11 +37,7 @@ export async function anmelden(page: Page, benutzer: string, baseURL: string): P
   );
   await expect(page.getByText('Weiterleitung zur Anmeldung')).toHaveCount(0);
   await expect(page.locator('main, [role="main"], nav').first()).toBeVisible();
-
-  // Push- und Passkey-Abfrage würden die Seiten verdecken (Schlüssel wie in `erstAbfragen.ts`).
-  await page.evaluate(() => {
-    for (const key of ABFRAGE_SCHLUESSEL) localStorage.setItem(key, '1');
-  });
+  // Push- und Passkey-Abfrage blendet das Setup danach in der gespeicherten Datei aus (`abfragenUnterdruecken`).
 }
 
 /** Gespeicherter Anmeldestatus eines weiteren Testusers, geschrieben vom Setup-Projekt. */
