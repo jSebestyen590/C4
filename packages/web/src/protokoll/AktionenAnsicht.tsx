@@ -31,11 +31,7 @@ function AktionBezug({ aktion }: Readonly<{ aktion: ProtokollAktionDto }>) {
         </Anchor>
       ))}
       {aktion.eventId && (
-        <NeuerTabLink
-          to={`/kalender/events/${encodeURIComponent(aktion.eventId)}`}
-          size="sm"
-          touch
-        >
+        <NeuerTabLink to={`/kalender/events/${encodeURIComponent(aktion.eventId)}`} size="sm" touch>
           Im Kalender öffnen
         </NeuerTabLink>
       )}
