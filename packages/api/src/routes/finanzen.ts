@@ -749,6 +749,7 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
           geaendertAm: entwurf.geaendertAm,
           eRechnung: entwurf.eRechnung,
           eRechnungPruefung: entwurf.eRechnungPruefung,
+          posteingang: entwurf.posteingang,
         };
         return c.json(dto);
       })
@@ -899,6 +900,7 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
             ? await deps.finanzarchiv.anzeigeUrl(eintrag.mailSchluessel)
             : null,
           eRechnung: eintrag.eRechnung,
+          eRechnungPruefung: eintrag.eRechnungPruefung,
           entscheidungen: eintrag.entscheidungen.map((x) => ({
             id: x.id,
             entscheidung: x.entscheidung,

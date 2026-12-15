@@ -630,6 +630,7 @@ export function createFakeBelegeStore(
         erstelltVon: sub,
         erstelltAm: jetzt,
         geaendertAm: jetzt,
+        posteingang: false,
       });
       return id;
     },
@@ -668,6 +669,7 @@ export function createFakeBelegeStore(
         erstelltVon: RECHNUNGSMAIL_SYSTEM_SUB,
         erstelltAm: jetzt,
         geaendertAm: jetzt,
+        posteingang: true,
       });
       mailInfo.set(id, {
         mail: structuredClone(eingabe.mail),

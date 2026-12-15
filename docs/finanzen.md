@@ -657,10 +657,10 @@ Entwürfe, Buchen, Erstattung und Rechnungssteller `finanzen:buchen`, Einreichen
   Zähler der offenen Eingänge am Reiter). Der Reiter zeigt den Stand des Postfachs (nicht eingerichtet → Hinweis; sonst letzter Abruf, Fehler als
   Alert, „Jetzt abrufen“ mit `finanzen:buchen`), den Umschalter Offen/Verworfen und die Liste (Karten unter `sm`, Tabelle darüber; bei
   Verworfenen mit Grund). Die Detailseite `/finanzen/posteingang/:id` zeigt Mail-Kopf, Text, Anhänge (verwertet/nicht), Original-Mail (.eml),
-  Dateivorschau, bei E-Rechnung die schreibgeschützte Ansicht (nur die Prüfstufe, die Meldungen stehen erst im Entwurf) und den Verlauf der
+  Dateivorschau, bei E-Rechnung die schreibgeschützte Ansicht mit den Prüfmeldungen und den Verlauf der
   Entscheidungen. Aktionen: **Übernehmen** (nur mit Datei und Status „eingegangen“, danach der Entwurf), **Verwerfen** (Grund Pflicht, Schnellwahl
   „Privateinkauf“, „Doppelt“, „Keine Rechnung“; auch aus dem übernommenen Entwurf) und **Wieder öffnen** (nur Verworfene, Begründung Pflicht). Auf
-  der Entwurf-Seite eines Mail-Eingangs (`erstelltVon: null`) ersetzt „Im Posteingang verwerfen“ das Löschen (die API lehnt es mit 409 ab).
+  der Entwurf-Seite eines Mail-Eingangs (`posteingang: true` im Entwurf-DTO) ersetzt „Im Posteingang verwerfen“ das Löschen (die API lehnt es mit 409 ab).
   Code: `PosteingangReiter.tsx`, `PosteingangGrundDialog.tsx`, `posteingangLogik.ts`, `pages/FinanzenPosteingangPage.tsx`.
 
 ## Lager-Beleg-Abgleich

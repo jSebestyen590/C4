@@ -4180,7 +4180,12 @@ describe('finanzen', () => {
       expect(((await res.json()) as Dto).error).toBe(
         'Ein Eingang aus dem Posteingang kann nicht gelöscht werden, verwirf ihn mit Grund.',
       );
-      expect((await t.lesen<Dto>('admin-token', `/beleg-entwuerfe/${id}`)).status).toBe('entwurf');
+      const entwurf = await t.lesen<Dto>('admin-token', `/beleg-entwuerfe/${id}`);
+      expect(entwurf.status).toBe('entwurf');
+      expect(entwurf.posteingang).toBe(true);
+      expect(
+        (await t.lesen<Dto>('admin-token', `/posteingang/${id}`)).eRechnungPruefung,
+      ).toBeNull();
       // A normal draft is still deletable.
       expect((await t.roh('admin-token', 'DELETE', '/beleg-entwuerfe/nope')).status).toBe(404);
       expect(

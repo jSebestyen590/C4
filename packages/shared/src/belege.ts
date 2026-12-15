@@ -1156,6 +1156,8 @@ export interface BelegEntwurfEintrag {
   /** The e-invoice the API read from the file (null: no e-invoice) and its check result. */
   eRechnung: ERechnung | null;
   eRechnungPruefung: ERechnungPruefung | null;
+  /** The draft came from the Rechnungs-Mail inbox (has a mail key); such drafts are discarded in the Posteingang. */
+  posteingang: boolean;
 }
 
 /** `GET /api/finanzen/beleg-entwuerfe/:id`. */
@@ -1175,6 +1177,8 @@ export interface BelegEntwurfDto {
   /** The e-invoice the API read from the file (null: no e-invoice) and its check result. */
   eRechnung: ERechnung | null;
   eRechnungPruefung: ERechnungPruefung | null;
+  /** The draft came from the Rechnungs-Mail inbox; discard it via the Posteingang, not by deleting. */
+  posteingang: boolean;
 }
 
 /**
@@ -1487,6 +1491,8 @@ export interface PosteingangDetailDto extends PosteingangEintragDto {
   /** Presigned URL of the raw mail (.eml). */
   mailUrl: string | null;
   eRechnung: ERechnung | null;
+  /** Check result with the findings (the list rows only carry `pruefstufe`). */
+  eRechnungPruefung: ERechnungPruefung | null;
   entscheidungen: PosteingangEntscheidungDto[];
 }
 

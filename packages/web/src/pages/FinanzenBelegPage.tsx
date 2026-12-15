@@ -558,8 +558,8 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
   const stueckHinweis = stueckelungHinweis(berechnung.summe, form.gegeben, form.wechselgeld);
   const zahler = (mitglieder.data ?? []).find((m) => m.sub === form.mitgliedId);
   const eingereicht = entwurf.data?.status === 'eingereicht';
-  // Drafts from the Rechnungs-Mail inbox have no creator (system); they cannot be deleted, only discarded there.
-  const mailEingang = !!entwurf.data && entwurf.data.erstelltVon === null;
+  // Drafts from the Rechnungs-Mail inbox cannot be deleted, only discarded in the Posteingang.
+  const mailEingang = entwurf.data?.posteingang === true;
   const dateiUrl = lokaleUrl ?? entwurf.data?.dateiUrl ?? null;
   const vorschauAn = vorschauWahl ?? eingereicht;
   const eigenbeleg = formularEigenbeleg(form);

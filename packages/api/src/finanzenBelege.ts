@@ -1124,6 +1124,7 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
     geaendertAm: r.geaendertAm.toISOString(),
     eRechnung: eRechnungAusJson(r.eRechnung),
     eRechnungPruefung: pruefungAusJson(r.eRechnungPruefung),
+    posteingang: r.mailSchluessel !== null,
   });
 
   const dateiSpalten = (daten: BelegEntwurfDaten) => ({

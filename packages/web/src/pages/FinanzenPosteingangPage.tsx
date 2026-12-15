@@ -250,13 +250,13 @@ export function FinanzenPosteingangPage() {
               )}
             </Stack>
           </Paper>
-          {(e.eRechnung || e.pruefstufe) && (
+          {(e.eRechnung || e.eRechnungPruefung) && (
             <Paper withBorder p="md">
               <Stack gap="xs">
                 <Title order={4}>E-Rechnung</Title>
                 <ERechnungAnsicht
                   modell={e.eRechnung}
-                  pruefung={e.pruefstufe ? { stufe: e.pruefstufe, meldungen: [] } : null}
+                  pruefung={e.eRechnungPruefung}
                   dateiUrl={e.datei?.url ?? null}
                   dateiName={e.datei?.name}
                   schmal
