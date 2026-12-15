@@ -311,7 +311,7 @@ resource "aws_lambda_function" "api" {
   handler          = "index.handler"
   filename         = data.archive_file.lambda.output_path
   source_code_hash = data.archive_file.lambda.output_base64sha256
-  memory_size      = 512
+  memory_size      = 1024
   # 15 minutes for the asynchronous Datenexport with Beleg files (self-invoke, see docs/finanzen.md).
   # HTTP requests stay capped at 29 s by API Gateway whatever this is; the schedules do not depend on it.
   timeout = 900

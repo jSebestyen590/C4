@@ -279,7 +279,7 @@ Für das Finanzamt (Betriebsprüfung, Z3-Zugriff) erzeugt `POST /api/finanzen/da
 
 - `konten.csv`, `buchungen.csv` (mit `seq`, Hashes, Storno-Bezug, Quelle; nach Buchungsdatum im Zeitraum),
   `buchungszeilen.csv`, `stueckelung.csv`, `belege.csv` (mit `sha256` und Archivschlüssel; die Belegdateien selbst
-  liegen nicht im ZIP), `belegposten.csv`, `rechnungssteller.csv`, `rechnungen.csv` (mit `sha256` und Archivschlüssel des PDFs, Storno-Bezug und Begründung), `rechnungsposten.csv`, `rechnungszahlungen.csv`, `festschreibungen.csv`
+  liegen nicht im ZIP; dazu `rechnungsnummer`, `privatanteil` einer Teilübernahme und `e_rechnung_pruefung`), `belegposten.csv`, `rechnungssteller.csv` (mit `ust_id`, `steuernummer`), `rechnungen.csv` (mit `sha256` und Archivschlüssel des PDFs, Storno-Bezug und Begründung), `rechnungsposten.csv`, `rechnungszahlungen.csv`, `festschreibungen.csv`
 - `index.xml`: Beschreibungsstandard GDPdU Version 1.6 vom 01.03.2019, die DTD `gdpdu-01-03-2019.dtd` liegt im ZIP neben der `index.xml`: je Tabelle Datei, Name, Spalten mit Typ, Schlüssel
 - `beschreibung.txt`: Zeitraum, Ersteller, Spaltenbedeutung, Hinweis auf die Hash-Kette
 
@@ -564,8 +564,32 @@ Entwürfe, Buchen, Erstattung und Rechnungssteller `finanzen:buchen`, Einreichen
   unverändert archiviert. Ein Beleg hat Datei, Hash und Typ; dieselbe Datei hat denselben Schlüssel (Dublettenhinweis). Verworfene
   Entwürfe und gelöschte Einreichungen hinterlassen ihre Datei im Archiv: Object Lock erlaubt kein Löschen, eine Ansicht gibt es
   nicht, das ist gewollt (GoBD).
-- **Rechnungssteller** (`fin_rechnungssteller`): nur Name (eindeutig ohne Rücksicht auf Groß-/Kleinschreibung) und archiviert; im
-  Formular der Finanzer:in ist keiner vorbelegt; angelegt wird er dort als Option im Dropdown.
+- **Rechnungssteller** (`fin_rechnungssteller`): Name (eindeutig ohne Rücksicht auf Groß-/Kleinschreibung), archiviert und optional
+  `ust_id`/`steuernummer` (ordnen eingehende E-Rechnungen zu); im Formular der Finanzer:in ist keiner vorbelegt; angelegt wird er
+  dort als Option im Dropdown.
+- **E-Rechnung im Beleg** (Plan [plans/e-rechnung.md](./plans/e-rechnung.md), E1): Erlaubt sind auch XML-Dateien (`application/xml`,
+  `text/xml` wird so abgelegt, Archivschlüssel `belege/<sha256>.xml`). Beim Speichern eines Entwurfs (Anlegen, `PUT`, Einreichung)
+  liest die API die Datei aus dem Archiv (`packages/api/src/eRechnung/datei.ts`): XML direkt, bei einer PDF der erste Anhang namens
+  `factur-x.xml`, `zugferd-invoice.xml` oder `xrechnung.xml` (pdf.js). XML mit `<!DOCTYPE`/`<!ENTITY` wird nicht gelesen
+  (Formatfehler). Modell (`ERechnung`) und Prüfergebnis stehen als JSON in `fin_beleg_entwuerfe.e_rechnung`/`e_rechnung_pruefung`
+  (nur bei geänderter Datei neu gelesen; nie vom Client übernommen) und werden beim Buchen unverändert in `fin_belege` kopiert.
+  Die Prüfung besteht aus den eigenen Regeln (`eRechnungPruefen`, Code `C4-…`) und dem EN-16931-**Schematron**
+  (`eRechnung/schematron.ts`, Meldungen mit Regel-ID wie `BR-CO-15`, `quelle: 'schematron'`; fatal = Formatfehler, warning =
+  Warnung). Die Regeln liegen kompiliert als `eRechnung/schematron/{cii,ubl}.sef.json` im Repo (Quelle und EUPL-Hinweis in
+  `NOTICE.md`, Neubau mit `node packages/api/scripts/schematron.mjs`); `saxon-js` läuft nur zur Laufzeit, wird nicht gebündelt,
+  sondern vom Build mit den SEF-Dateien neben `dist/lambda/index.mjs` gelegt (`scripts/build.mjs`, die API-Lambda hat 1024 MB).
+  Schlägt der Lauf selbst fehl, steht nur die Warnung „Schematron-Prüfung nicht möglich.“ da. **Formatfehler blockieren das
+  Buchen nicht**, die Meldung bleibt am Beleg. `POST /finanzen/belege/e-rechnung-lesen` liefert zu einer Datei Modell, Prüfung,
+  Vorschlag (`eRechnungVorbelegung`), den Rechnungssteller (Treffer per USt-IdNr., sonst Steuernummer, sonst Name; sonst
+  `neuerRechnungssteller`), die Dublette (gebuchter Beleg mit gleichem Steller und Rechnungsnummer) und die Kategorie des
+  zuletzt gebuchten Belegs des Stellers. `fremd_nummer` (Rechnungsnummer des Stellers) gibt die Warnung `nummer_doppelt`.
+- **Teilübernahme:** `privat: {positionen, mitgliedId}` im Entwurf markiert Positionen der E-Rechnung als privat. Die API rechnet
+  den Privatanteil (brutto, bei Gutschrift negativ) aus dem gespeicherten Modell (`privatanteilBerechnen`), bucht die privaten
+  Posten nicht (`belegVereinsPosten`) und speichert `privat` mit `privatCent` am Beleg. Zahlweg Bank/Bar: zusätzliche Zeile auf das
+  Konto `forderungen_mitglieder` („Forderungen an Mitglieder“, Durchlauf, ohne USt), die Gegenzeile deckt Vereins- und Privatanteil.
+  Zahlweg Auslage: nur der Vereinsanteil, keine Extrazeile. `summe_cent` ist der Betrag der Gegenzeile (Rechnungsbetrag, bei
+  Auslage mit Teilübernahme nur der Vereinsanteil), damit Auslagen, Erstattung und Auswertung den Erstattungsbetrag treffen.
+  Ohne E-Rechnung oder mit unbekanntem Index lehnt das Buchen ab.
 - **Brutto/Netto:** Brutto: Steuer je Steuersatz aus der Summe der Gruppe (wie Kassenbons), nicht je Posten. Netto: Steuer =
   gerundet Netto × Satz; stimmen die Summen nicht mit dem Beleg überein, korrigiert man je Steuersatz Netto und Steuer um höchstens
   ±10 ct (`fin_beleg_korrekturen`). Die Vorsteuer ist ein **Merkmal der Aufwandszeile** (`steuer_art = vorsteuer`, Netto, Steuer und
@@ -791,7 +815,8 @@ eine geglückte Buchung erzeugt einen neuen.
 | `POST /api/finanzen/rechnung-dateien/upload`         | `finanzen:buchen`                        | `rechnungId`, `sha256`, Größe; Presigned PUT nach `rechnungen/<sha256>.pdf`; ohne `FINANZARCHIV_BUCKET` 503                                                                                                                                              |
 | `POST /api/finanzen/rechnungen/:id/datei`            | `finanzen:buchen`                        | `{ sha256, groesse }` registriert das PDF; 409, wenn schon eines da ist                                                                                                                                                                                  |
 | `GET /api/finanzen/belege`                           | `finanzen:lesen`                         | Filter Status (entwurf/gebucht/storniert), Rechnungssteller, Zeitraum, Zahlweg, Mitglied; Entwürfe zuerst, gebuchte höchstens 500 (`gekappt`)                                                                                                            |
-| `GET /api/finanzen/belege/:id`                       | `finanzen:lesen`                         | gebuchter Beleg mit Posten, Korrekturen, Datei-URL, Buchung, Erstattung                                                                                                                                                                                  |
+| `POST /api/finanzen/belege/e-rechnung-lesen`         | `finanzen:buchen`                        | `{ datei }` (wie im Entwurf): `{ erkannt: false }` oder `{ erkannt: true, modell, pruefung, vorschlag, rechnungsstellerId, neuerRechnungssteller, dublette, kategorieId }`; 404, wenn die Datei nicht im Archiv liegt                                    |
+| `GET /api/finanzen/belege/:id`                       | `finanzen:lesen`                         | gebuchter Beleg mit Posten, Korrekturen, Datei-URL, Buchung, Erstattung, `fremdNummer`, `eRechnung`, `eRechnungPruefung`, `privat`                                                                                                                       |
 | `POST /api/finanzen/belege/:id/kopieren`             | `finanzen:buchen`                        | neuer Entwurf mit denselben Daten und Datei                                                                                                                                                                                                              |
 | `POST /api/finanzen/beleg-entwuerfe`                 | `finanzen:buchen`                        | Entwurf anlegen; `GET`/`PUT`/`DELETE /api/finanzen/beleg-entwuerfe/:id` lesen, speichern, verwerfen (Lesen `finanzen:lesen`)                                                                                                                             |
 | `POST /api/finanzen/beleg-entwuerfe/:id/buchen`      | `finanzen:buchen`                        | `idempotenzSchluessel`, `bestaetigt` (Warnungscodes); 409 mit Warnungen, solange nicht bestätigt; 201 mit Nummer und Buchung, bei bekanntem Schlüssel 200                                                                                                |

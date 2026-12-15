@@ -10,6 +10,8 @@ import {
   type HashZeile,
   type StueckelungDto,
 } from './finanzen';
+import type { ERechnung, ERechnungPruefung } from './eRechnung/eRechnungTypen';
+import type { ERechnungVorschlag } from './eRechnung/eRechnungVorbelegung';
 import {
   steuersaetzeAm,
   steuersatzArtSchema,
@@ -341,10 +343,36 @@ const rechnungsstellerName = z
   .trim()
   .min(1, 'Bitte gib einen Namen ein.')
   .max(120, 'Höchstens 120 Zeichen erlaubt.');
-export const rechnungsstellerEingabeSchema = z.object({ name: rechnungsstellerName });
+/** USt-IdNr. / Steuernummer of a Rechnungssteller: free text, empty = none. */
+const rechnungsstellerKennung = (was: string) =>
+  z
+    .string()
+    .trim()
+    .max(40, `${was} ist zu lang.`)
+    .nullish()
+    .transform((v): string | null => (v ? v : null));
+export const rechnungsstellerEingabeSchema = z.object({
+  name: rechnungsstellerName,
+  ustId: rechnungsstellerKennung('Die USt-IdNr.'),
+  steuernummer: rechnungsstellerKennung('Die Steuernummer'),
+});
 export const rechnungsstellerAendernSchema = z
-  .object({ name: rechnungsstellerName.optional(), archiviert: z.boolean().optional() })
-  .refine((v) => v.name !== undefined || v.archiviert !== undefined, 'Bitte gib eine Änderung an.');
+  .object({
+    name: rechnungsstellerName.optional(),
+    archiviert: z.boolean().optional(),
+    ustId: rechnungsstellerKennung('Die USt-IdNr.').optional(),
+    steuernummer: rechnungsstellerKennung('Die Steuernummer').optional(),
+  })
+  .refine(
+    (v) =>
+      v.name !== undefined ||
+      v.archiviert !== undefined ||
+      v.ustId !== undefined ||
+      v.steuernummer !== undefined,
+    'Bitte gib eine Änderung an.',
+  );
+export type RechnungsstellerEingabe = z.output<typeof rechnungsstellerEingabeSchema>;
+export type RechnungsstellerAenderung = z.output<typeof rechnungsstellerAendernSchema>;
 
 export const BELEG_STATUS = ['entwurf', 'gebucht', 'storniert'] as const;
 export type BelegStatus = (typeof BELEG_STATUS)[number];
@@ -1099,6 +1127,9 @@ export interface RechnungsstellerDto {
   archiviert: boolean;
   /** When a Beleg of it was booked last (ISO), for pre-selecting the last used. */
   zuletztAm: string | null;
+  /** Matches incoming e-invoices (USt-IdNr. first, then Steuernummer, then the name). */
+  ustId: string | null;
+  steuernummer: string | null;
 }
 
 export interface BelegWarnungDto {
@@ -1118,6 +1149,9 @@ export interface BelegEntwurfEintrag {
   erstelltVon: string;
   erstelltAm: string;
   geaendertAm: string;
+  /** The e-invoice the API read from the file (null: no e-invoice) and its check result. */
+  eRechnung: ERechnung | null;
+  eRechnungPruefung: ERechnungPruefung | null;
 }
 
 /** `GET /api/finanzen/beleg-entwuerfe/:id`. */
@@ -1134,6 +1168,9 @@ export interface BelegEntwurfDto {
   erstelltVon: FinanzMitgliedDto | null;
   erstelltAm: string;
   geaendertAm: string;
+  /** The e-invoice the API read from the file (null: no e-invoice) and its check result. */
+  eRechnung: ERechnung | null;
+  eRechnungPruefung: ERechnungPruefung | null;
 }
 
 /**
@@ -1214,6 +1251,16 @@ export interface BelegDateiInfo {
   name: string;
 }
 
+/** Teilübernahme stored with a Beleg. */
+export interface BelegPrivat {
+  /** Indices into `ERechnung.positionen`. */
+  positionen: number[];
+  /** Sub of the member the private part is for (info only). */
+  mitgliedId: string | null;
+  /** Gross amount of the private positions. */
+  privatCent: number;
+}
+
 export interface BelegErstattungVerweis {
   id: string;
   datum: string;
@@ -1233,9 +1280,17 @@ export interface BelegDetailEintrag {
   mitgliedId: string | null;
   eigenbelegBegruendung: string | null;
   datei: BelegDateiInfo | null;
+  /** Invoice number of the Rechnungssteller. */
+  fremdNummer: string | null;
+  /** The e-invoice as read when booking and its check result (formatfehler do not block booking). */
+  eRechnung: ERechnung | null;
+  eRechnungPruefung: ERechnungPruefung | null;
+  /** Teilübernahme: the private positions of the e-invoice (not booked as Posten) and their gross amount. */
+  privat: BelegPrivat | null;
   posten: BelegPostenDto[];
   korrekturen: BelegKorrektur[];
   jeSteuersatz: SteuersatzSumme[];
+  /** What the Gegenkonto was booked with: the whole invoice amount, with Zahlweg Auslage only the club part. */
   summeCent: number;
   buchung: { id: string; seq: number };
   /** The date of the booking of the Beleg. */
@@ -1255,13 +1310,49 @@ export interface BelegDetailEintrag {
 /** `GET /api/finanzen/belege/:id`. */
 export interface BelegDetailDto extends Omit<
   BelegDetailEintrag,
-  'mitgliedId' | 'erstelltVon' | 'datei' | 'eingereichtVon'
+  'mitgliedId' | 'erstelltVon' | 'datei' | 'eingereichtVon' | 'privat'
 > {
+  privat: (Omit<BelegPrivat, 'mitgliedId'> & { mitglied: FinanzMitgliedDto | null }) | null;
   mitglied: FinanzMitgliedDto | null;
   eingereichtVon: FinanzMitgliedDto | null;
   erstelltVon: FinanzMitgliedDto | null;
   datei: (BelegDateiInfo & { url: string }) | null;
 }
+
+/** Body of `POST /api/finanzen/belege/e-rechnung-lesen`: a file of the Finanzarchiv (as in a draft). */
+export const eRechnungLesenSchema = z.object({ datei: belegDateiSchema });
+
+/** The Rechnungssteller of an e-invoice that does not exist yet: the data to create it with. */
+export interface NeuerRechnungssteller {
+  name: string;
+  ustId: string | null;
+  steuernummer: string | null;
+}
+
+/** A booked Beleg of the same Rechnungssteller with the same invoice number. */
+export interface BelegDubletteDto {
+  belegId: string;
+  nummer: string;
+}
+
+/** `POST /api/finanzen/belege/e-rechnung-lesen`. */
+export type ERechnungLesenDto =
+  | { erkannt: false }
+  | {
+      erkannt: true;
+      /** Null when the file is declared an e-invoice but cannot be read (see `pruefung`, a formatfehler). */
+      modell: ERechnung | null;
+      pruefung: ERechnungPruefung;
+      /** Prefill for the draft; null without a model. */
+      vorschlag: ERechnungVorschlag | null;
+      /** Existing Rechnungssteller matched by USt-IdNr., Steuernummer or name. */
+      rechnungsstellerId: string | null;
+      /** Without a match: the seller of the invoice, to offer creating it. */
+      neuerRechnungssteller: NeuerRechnungssteller | null;
+      dublette: BelegDubletteDto | null;
+      /** Kategorie of the first Kategorie item of the last Beleg of the Rechnungssteller. */
+      kategorieId: string | null;
+    };
 
 /** Result of booking a draft. */
 export interface BelegGebuchtDto {

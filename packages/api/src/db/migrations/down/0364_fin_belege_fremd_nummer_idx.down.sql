@@ -1,0 +1,1 @@
+DROP INDEX IF EXISTS fin_belege_fremd_nummer_idx

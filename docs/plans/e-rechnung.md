@@ -89,6 +89,17 @@ Antworten auf die offenen Fragen: siehe „Geklärt“.
   (Übergangszeit, Vorsteuer-Risiko trägt die Finanzer:in), die Meldung steht am Beleg.
 - Validierung per Schematron erst nach Spike V (siehe unten).
 
+### Stand Phase 2 (API, DB, Schematron)
+
+- Migrationen 0356-0365 (Spalten `ust_id`, `steuernummer`, `e_rechnung`, `e_rechnung_pruefung`, `fremd_nummer`, `privat`, Index,
+  Konto `forderungen_mitglieder`). Nächste freie Nummer: 0366.
+- Code: `packages/api/src/eRechnung/` (`datei.ts` Lesen aus XML/PDF, `schematron.ts`, `rechnungssteller.ts` Zuordnung, SEF
+  unter `schematron/`), Planung/Buchen in `finanzenBelege.ts` (`belegTeilung`), Route `POST /finanzen/belege/e-rechnung-lesen`
+  in `routes/finanzen.ts`. Beschreibung in `docs/finanzen.md` (Abschnitt Belege).
+- Abweichungen: `summe_cent` ist der Betrag der Gegenzeile (bei Auslage mit Teilübernahme nur der Vereinsanteil), nicht immer
+  der Rechnungsbetrag; der Privatanteil einer Gutschrift ist negativ. Der Web-Client muss `text/xml` mit
+  `belegDateiTypNormalisieren` auf `application/xml` abbilden, bevor er den Upload anfordert.
+
 ## E2: Postfach-Abruf und Prüfliste
 
 - **Postfach:** `rechnung@c4-leipzig.de` bei netcup (legt der Vorstand an). Secret-Abschnitt `rechnungsmail` in
@@ -170,6 +181,7 @@ Antworten auf die offenen Fragen: siehe „Geklärt“.
   - **Lizenzen:** Regeln/XSLT: EUPL 1.2 (Repo-LICENSE), Weitergabe der kompilierten SEF zulässig, Lizenzhinweis und Quelle (Release-Tag) in einer `README`/`NOTICE` neben den SEF. `saxon-js`/`xslt3`: Saxonica-Binärlizenz (Weitergabe in Binärform als Teil einer Anwendung erlaubt, wenn Copyright-Hinweis und Disclaimer beiliegen; kein Reverse Engineering; kein Bereitstellen der Software selbst auf einer Seite zum Download). Für unsere Nutzung (Lambda führt aus) unkritisch, `LICENSE.txt` von saxon-js im Lambda-Zip mitliefern. Kein Copyleft.
   - **Vorschlag Integration:** SEF unter `packages/api/src/eRechnung/schematron/{cii,ubl}.sef.json` (eingecheckt, ~12 MB roh, im Git evtl. Diff-Rauschen, daher selten neu) plus `NOTICE.md`. Skript `packages/api/scripts/schematron.mjs` (`pnpm --filter @c4/api schematron:build -- <release-tag>`): lädt Release-ZIPs, ruft `xslt3` (devDependency) auf, schreibt SEF. Lambda: `import cii from './schematron/cii.sef.json' with {type:'json'}` per dynamischem `import()` (lazy, je Syntax), `SaxonJS.transform({stylesheetInternal, sourceText, destination:'serialized'}, 'async')`, SVRL per XML-Parser auswerten (`failed-assert`: id, flag, text). Modulweit cachen. `fatal` = Fehler, `warning` = Hinweis.
   - Offen: Ergebnis im echten Lambda-Kaltstart (arm64, 512 MB) einmalig messen; Verhalten bei Preprocessing von KoSIT-Zusatzregeln (XRechnung-Schematron) ist nicht Teil des Spikes.
+
 - **Spike Z (PDF/A-3, Anfang A2):** react-pdf-Ausgabe + `pdf-lib`-Nachbearbeitung gegen veraPDF und einen
   ZUGFeRD-Validator (z. B. Mustang-CLI lokal). Scheitert PDF/A-3: PDF serverseitig mit react-pdf in Node erzeugen und
   dort nachbearbeiten (Komponente dann nach `shared`). Ein Fallback auf reines XML ist laut Entscheidung nicht gewollt.

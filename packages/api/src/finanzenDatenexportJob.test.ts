@@ -27,6 +27,9 @@ const beleg = (nummer: string, inhalt: Uint8Array): ExportBeleg => ({
   buchungId: 'bu1',
   erstelltVon: 'a',
   erstelltAm: '2025-03-01T10:00:00.000Z',
+  fremdNummer: null,
+  privatCent: null,
+  eRechnungPruefung: null,
 });
 
 const leer: DatenexportDaten = {

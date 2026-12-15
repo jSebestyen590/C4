@@ -1822,6 +1822,9 @@ export const finRechnungssteller = pgTable('fin_rechnungssteller', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
   archiviert: boolean('archiviert').notNull().default(false),
+  /** USt-IdNr. and Steuernummer: match an incoming e-invoice to the Rechnungssteller. */
+  ustId: text('ust_id'),
+  steuernummer: text('steuernummer'),
 });
 
 /** Draft of a Beleg (editable, deleted when booked or discarded); `daten` is the form state as JSON text. */
@@ -1843,6 +1846,9 @@ export const finBelegEntwuerfe = pgTable('fin_beleg_entwuerfe', {
   verworfenGrund: text('verworfen_grund'),
   verworfenVon: text('verworfen_von'),
   verworfenAm: timestamp('verworfen_am', { withTimezone: true }),
+  /** JSON text: the e-invoice (`ERechnung`) read server-side from the file, and its check result. */
+  eRechnung: text('e_rechnung'),
+  eRechnungPruefung: text('e_rechnung_pruefung'),
 });
 export type FinBelegEntwurfRow = typeof finBelegEntwuerfe.$inferSelect;
 
@@ -1875,6 +1881,12 @@ export const finBelege = pgTable('fin_belege', {
   eingereichtVon: text('eingereicht_von'),
   eingereichtAm: timestamp('eingereicht_am', { withTimezone: true }),
   eingereichtBetragCent: bigint('eingereicht_betrag_cent', { mode: 'number' }),
+  /** Invoice number of the Rechnungssteller. */
+  fremdNummer: text('fremd_nummer'),
+  /** JSON text: the e-invoice as read when booking, its check result and the Teilübernahme `{positionen, mitgliedId, privatCent}`. */
+  eRechnung: text('e_rechnung'),
+  eRechnungPruefung: text('e_rechnung_pruefung'),
+  privat: text('privat'),
 });
 export type FinBelegRow = typeof finBelege.$inferSelect;
 

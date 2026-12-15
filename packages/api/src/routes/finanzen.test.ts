@@ -1,4 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createHash } from 'node:crypto';
+import { PDFDocument } from 'pdf-lib';
+import ciiGrosshandel from '../../../shared/src/eRechnung/fixtures/cii-en16931-grosshandel';
+import ciiFalscheSumme from '../../../shared/src/eRechnung/fixtures/cii-falsche-summe';
 import { strFromU8, unzipSync } from 'fflate';
 import { kanonisch, kanonischJson } from '@c4/shared';
 import { makeApp, bearer } from '../test/appTestHelfer';
@@ -147,6 +151,7 @@ describe('finanzen', () => {
       'erloese_offen',
       'eroeffnung',
       'forderungen',
+      'forderungen_mitglieder',
       'geldtransit',
       'kartenerloese',
       'kassendifferenz',
@@ -2082,6 +2087,256 @@ describe('finanzen', () => {
       };
       return { ...t, kat, steller, daten, entwurf, buchenE, gebucht };
     }
+
+    describe('E-Rechnung', () => {
+      const bytes = (text: string) => new TextEncoder().encode(text);
+      const xmlDatei = (xml: string) => {
+        const roh = bytes(xml);
+        const hash = createHash('sha256').update(roh).digest('hex');
+        return {
+          roh,
+          datei: {
+            sha256: hash,
+            schluessel: `belege/${hash}.xml`,
+            typ: 'application/xml',
+            name: 'rechnung.xml',
+          },
+        };
+      };
+
+      /** The Belege setup plus an uploaded e-invoice and its Rechnungssteller (matched by USt-IdNr.). */
+      async function eSetup(xml = ciiGrosshandel) {
+        const t = await belegSetup();
+        const e = xmlDatei(xml);
+        t.archivBytes.set(e.datei.schluessel, e.roh);
+        const steller = (await (
+          await t.roh('admin-token', 'POST', '/rechnungssteller', {
+            name: 'Großhandel Muster',
+            ustId: 'DE 123 456 789',
+          })
+        ).json()) as Dto;
+        const eLesen = async () =>
+          (await (
+            await t.roh('admin-token', 'POST', '/belege/e-rechnung-lesen', { datei: e.datei })
+          ).json()) as Dto;
+        /** Draft data for the whole invoice (net mode, from the suggestion); `privat` marks positions. */
+        const eDaten = async (extra: Dto = {}) => {
+          const l = await eLesen();
+          return t.daten({
+            rechnungsstellerId: steller.id,
+            belegdatum: l.vorschlag.belegdatum,
+            fremdNummer: l.vorschlag.fremdNummer,
+            modus: 'netto',
+            posten: l.vorschlag.posten.map((p: Dto) => ({ ...p, kategorieId: t.kat })),
+            korrekturen: l.vorschlag.korrekturen,
+            belegsummeCent: l.vorschlag.belegsummeCent,
+            datei: e.datei,
+            ...extra,
+          });
+        };
+        const eEntwurf = async (extra: Dto = {}) => {
+          const res = await t.roh('admin-token', 'POST', '/beleg-entwuerfe', {
+            daten: await eDaten(extra),
+          });
+          expect(res.status, await res.clone().text()).toBe(201);
+          return ((await res.json()) as Dto).id as string;
+        };
+        const eBuchen = async (extra: Dto = {}, zahlung: Dto = {}) => {
+          const id = await eEntwurf({ ...extra, ...zahlung });
+          const w = (await t.lesen<Dto>('admin-token', `/beleg-entwuerfe/${id}`))
+            .warnungen as Dto[];
+          const res = await t.buchenE(id, { bestaetigt: w.map((x) => x.code) });
+          expect(res.status, await res.clone().text()).toBe(201);
+          return (await res.json()) as Dto;
+        };
+        return { ...t, e, steller, eLesen, eDaten, eEntwurf, eBuchen };
+      }
+
+      it('reads an XML file: model, check, suggestion and the matched Rechnungssteller', async () => {
+        const t = await eSetup();
+        const l = await t.eLesen();
+        expect(l).toMatchObject({
+          erkannt: true,
+          rechnungsstellerId: t.steller.id,
+          neuerRechnungssteller: null,
+          dublette: null,
+          kategorieId: null,
+          modell: { nummer: 'RE-2026-04711' },
+          vorschlag: { fremdNummer: 'RE-2026-04711', modus: 'netto', belegsummeCent: 19946 },
+        });
+        expect(l.pruefung.stufe).not.toBe('formatfehler');
+        expect(l.vorschlag.posten).toHaveLength(5);
+      });
+
+      it('suggests creating the Rechnungssteller when none matches', async () => {
+        const t = await eSetup();
+        await t.roh('admin-token', 'PATCH', `/rechnungssteller/${t.steller.id}`, {
+          archiviert: true,
+        });
+        expect((await t.eLesen()).neuerRechnungssteller).toEqual({
+          name: 'Großhandel Muster GmbH',
+          ustId: 'DE123456789',
+          steuernummer: null,
+        });
+      });
+
+      it('says "not recognised" for a PDF without e-invoice and an image', async () => {
+        const t = await belegSetup();
+        const lesen = (datei: Dto) =>
+          t.roh('admin-token', 'POST', '/belege/e-rechnung-lesen', { datei });
+        t.archivBytes.set(`belege/${sha}.pdf`, bytes('%PDF-1.4 kaputt'));
+        expect(await (await lesen(datei())).json()).toEqual({ erkannt: false });
+        const png = {
+          ...datei('b'.repeat(64)),
+          typ: 'image/png',
+          schluessel: `belege/${'b'.repeat(64)}.png`,
+        };
+        expect(await (await lesen(png)).json()).toEqual({ erkannt: false });
+        // Not uploaded (yet).
+        const fehlt = {
+          ...datei('c'.repeat(64)),
+          typ: 'application/xml',
+          schluessel: `belege/${'c'.repeat(64)}.xml`,
+        };
+        expect((await lesen(fehlt)).status).toBe(404);
+      });
+
+      it('reads a PDF with an embedded factur-x.xml', async () => {
+        const t = await belegSetup();
+        const pdf = await PDFDocument.create();
+        pdf.addPage([200, 200]);
+        await pdf.attach(bytes(ciiGrosshandel), 'factur-x.xml', { mimeType: 'text/xml' });
+        const roh = await pdf.save();
+        const hash = createHash('sha256').update(roh).digest('hex');
+        t.archivBytes.set(`belege/${hash}.pdf`, roh);
+        const res = await t.roh('admin-token', 'POST', '/belege/e-rechnung-lesen', {
+          datei: datei(hash),
+        });
+        expect(await res.json()).toMatchObject({
+          erkannt: true,
+          modell: { nummer: 'RE-2026-04711' },
+        });
+      });
+
+      it('needs the right to book', async () => {
+        const t = await eSetup();
+        const res = await t.roh('vorstand-token', 'POST', '/belege/e-rechnung-lesen', {
+          datei: t.e.datei,
+        });
+        expect(res.status).toBe(403);
+      });
+
+      it('stores the e-invoice the API reads from the file, not what the client sends', async () => {
+        const t = await eSetup();
+        const id = await t.eEntwurf({ eRechnung: { nummer: 'GEFAELSCHT' } });
+        const e = await t.lesen<Dto>('admin-token', `/beleg-entwuerfe/${id}`);
+        expect(e.eRechnung.nummer).toBe('RE-2026-04711');
+        expect(e.eRechnungPruefung.stufe).not.toBe('formatfehler');
+        // A new file replaces it, no file removes it.
+        const put = (daten: Dto) =>
+          t.roh('admin-token', 'PUT', `/beleg-entwuerfe/${id}`, { daten });
+        t.archivBytes.set(`belege/${sha}.pdf`, bytes('%PDF-1.4 kein Anhang'));
+        await put({ ...(await t.eDaten()), datei: datei() });
+        expect((await t.lesen<Dto>('admin-token', `/beleg-entwuerfe/${id}`)).eRechnung).toBeNull();
+        await put({ ...(await t.eDaten()) });
+        expect((await t.lesen<Dto>('admin-token', `/beleg-entwuerfe/${id}`)).eRechnung.nummer).toBe(
+          'RE-2026-04711',
+        );
+        await put({ ...(await t.eDaten()), datei: null, eigenbelegBegruendung: 'weg' });
+        const ohne = await t.lesen<Dto>('admin-token', `/beleg-entwuerfe/${id}`);
+        expect(ohne.eRechnung).toBeNull();
+        expect(ohne.eRechnungPruefung).toBeNull();
+      });
+
+      it('books the whole invoice, stores number, model and check, and blocks nothing on a format error', async () => {
+        const t = await eSetup(ciiFalscheSumme);
+        const res = await t.eBuchen({ belegsummeCent: 19946 });
+        const b = await t.lesen<Dto>('admin-token', `/belege/${res.id}`);
+        expect(b).toMatchObject({
+          fremdNummer: 'RE-2026-04711',
+          privat: null,
+          eRechnung: { nummer: 'RE-2026-04711' },
+          eRechnungPruefung: { stufe: 'formatfehler' },
+        });
+      });
+
+      it('Teilübernahme with Zahlweg bank books the private part on Forderungen an Mitglieder', async () => {
+        const t = await eSetup();
+        const res = await t.eBuchen({ privat: { positionen: [0], mitgliedId: 'm2' } });
+        const b = await t.lesen<Dto>('admin-token', `/belege/${res.id}`);
+        // Salatgurken 8,12 EUR net at 7 %: private gross 8,69 EUR.
+        expect(b.privat).toMatchObject({ positionen: [0], privatCent: 869 });
+        expect(b.summeCent).toBe(19946);
+        expect(b.posten).toHaveLength(4);
+        const buchung = await t.lesen<Dto>('admin-token', `/buchungen/${res.buchungId}`);
+        const jeKonto = (id: string) =>
+          buchung.zeilen
+            .filter((z: Dto) => z.kontoId === id)
+            .reduce((n: number, z: Dto) => n + z.betragCent, 0);
+        expect(jeKonto('forderungen_mitglieder')).toBe(869);
+        expect(jeKonto('bank')).toBe(-19946);
+        expect(jeKonto(t.kat)).toBe(19946 - 869);
+        expect(buchung.zeilen.reduce((n: number, z: Dto) => n + z.betragCent, 0)).toBe(0);
+        expect(
+          buchung.zeilen.find((z: Dto) => z.kontoId === 'forderungen_mitglieder'),
+        ).toMatchObject({ steuerArt: 'keine' });
+      });
+
+      it('Teilübernahme with Zahlweg Auslage reimburses only the club part', async () => {
+        const t = await eSetup();
+        const res = await t.eBuchen(
+          { privat: { positionen: [0], mitgliedId: null } },
+          { zahlweg: 'auslage', bezahldatum: null, mitgliedId: 'm2' },
+        );
+        const buchung = await t.lesen<Dto>('admin-token', `/buchungen/${res.buchungId}`);
+        expect(buchung.zeilen.map((z: Dto) => z.kontoId)).not.toContain('forderungen_mitglieder');
+        expect(buchung.zeilen.find((z: Dto) => z.kontoId === 'auslagen').betragCent).toBe(
+          -(19946 - 869),
+        );
+        // The open Auslage of the member is the club part, so is the Beleg `summeCent`.
+        const b = await t.lesen<Dto>('admin-token', `/belege/${res.id}`);
+        expect(b.summeCent).toBe(19946 - 869);
+        const auslagen = await t.lesen<Dto>('admin-token', '/auslagen');
+        expect(auslagen.mitglieder[0].summeCent).toBe(19946 - 869);
+      });
+
+      it('rejects a Teilübernahme without e-invoice or with a missing position', async () => {
+        const t = await eSetup();
+        const ohne = await t.entwurf({ privat: { positionen: [0], mitgliedId: null } });
+        const r1 = await t.buchenE(ohne);
+        expect(r1.status).toBe(400);
+        expect(JSON.stringify(await r1.json())).toContain('Teilübernahme geht nur mit E-Rechnung.');
+        const id = await t.eEntwurf({ privat: { positionen: [99], mitgliedId: null } });
+        const r2 = await t.buchenE(id);
+        expect(r2.status).toBe(400);
+        expect(JSON.stringify(await r2.json())).toContain('gibt es in der E-Rechnung nicht');
+      });
+
+      it('warns about a second Beleg with the same invoice number of the Rechnungssteller', async () => {
+        const t = await eSetup();
+        await t.eBuchen();
+        const l = await t.eLesen();
+        expect(l.dublette).toMatchObject({ nummer: 'B-2027-0001' });
+        expect(l.kategorieId).toBe(t.kat);
+        const id = await t.eEntwurf();
+        const w = (await t.lesen<Dto>('admin-token', `/beleg-entwuerfe/${id}`)).warnungen as Dto[];
+        expect(w.map((x) => x.code)).toContain('nummer_doppelt');
+        expect(w.find((x) => x.code === 'nummer_doppelt')!.text).toContain('RE-2026-04711');
+      });
+
+      it('stores and changes USt-IdNr. and Steuernummer of a Rechnungssteller', async () => {
+        const t = await eSetup();
+        await t.roh('admin-token', 'PATCH', `/rechnungssteller/${t.steller.id}`, {
+          steuernummer: '231/123/45678',
+          ustId: '',
+        });
+        const liste = await t.lesen<Dto[]>('admin-token', '/rechnungssteller');
+        expect(liste.find((r) => r.id === t.steller.id)).toMatchObject({
+          ustId: null,
+          steuernummer: '231/123/45678',
+        });
+      });
+    });
 
     it('creates, reads, changes and deletes drafts', async () => {
       const t = await belegSetup();
