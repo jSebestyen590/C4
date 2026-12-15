@@ -132,7 +132,13 @@ function Mitglied({ sub }: Readonly<{ sub: string }>) {
 /** Opens in a new tab, so writing the protocol isn't interrupted. */
 function KalenderLink({ eventId }: Readonly<{ eventId: string }>) {
   return (
-    <NeuerTabLink to={`/kalender/events/${encodeURIComponent(eventId)}`} size="sm">
+    <NeuerTabLink
+      to={`/kalender/events/${encodeURIComponent(eventId)}`}
+      size="sm"
+      // Touch target: at least 42px high.
+      mih={42}
+      style={{ display: 'inline-flex', alignItems: 'center' }}
+    >
       Im Kalender öffnen
     </NeuerTabLink>
   );
