@@ -1,5 +1,18 @@
 import { randomUUID } from 'node:crypto';
-import { and, asc, desc, eq, gte, inArray, isNotNull, lt, lte, sql, type SQL } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  lt,
+  lte,
+  sql,
+  isNull,
+  type SQL,
+} from 'drizzle-orm';
 import {
   type DatenexportDaten,
   AUSLAGEN_KONTO_ID,
@@ -640,7 +653,7 @@ export interface BelegeStore {
   posteingangOffen(): Promise<number>;
   /** `eingegangen` -> `entwurf`; 'ohne_datei' for a mail without file (it can only be discarded). */
   posteingangUebernehmen(id: string, sub: string, jetzt: Date): Promise<PosteingangAktion>;
-  /** `eingegangen` -> `verworfen` with a reason. */
+  /** `eingegangen` or an already taken over `entwurf` -> `verworfen` with a reason (a mail entry is never deleted). */
   posteingangVerwerfen(
     id: string,
     grund: string,
@@ -1386,7 +1399,7 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
     id: string,
     sub: string,
     jetzt: Date,
-    von: EntwurfStatus,
+    von: EntwurfStatus[],
     nach: EntwurfStatus,
     entscheidung: PosteingangEntscheidung,
     grund: string | null,
@@ -1395,7 +1408,7 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
       db.transaction(async (tx) => {
         const [row] = await tx.select().from(finBelegEntwuerfe).where(eq(finBelegEntwuerfe.id, id));
         if (!row || !istMailEintrag(row)) return 'fehlt';
-        if ((row.status ?? 'entwurf') !== von) return 'falscher_status';
+        if (!von.includes(row.status ?? 'entwurf')) return 'falscher_status';
         if (entscheidung === 'uebernommen' && !row.dateiSchluessel) return 'ohne_datei';
         const verwerfen = nach === 'verworfen';
         const rows = await tx
@@ -1408,7 +1421,7 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
             verworfenVon: verwerfen ? sub : null,
             verworfenAm: verwerfen ? jetzt : null,
           })
-          .where(and(eq(finBelegEntwuerfe.id, id), eq(finBelegEntwuerfe.status, von)))
+          .where(and(eq(finBelegEntwuerfe.id, id), inArray(finBelegEntwuerfe.status, von)))
           .returning({ id: finBelegEntwuerfe.id });
         if (rows.length === 0) return 'falscher_status';
         const mail = mailAusJson(row.mail);
@@ -1899,11 +1912,19 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
     },
 
     posteingangUebernehmen: (id, sub, jetzt) =>
-      posteingangWechsel(id, sub, jetzt, 'eingegangen', 'entwurf', 'uebernommen', null),
+      posteingangWechsel(id, sub, jetzt, ['eingegangen'], 'entwurf', 'uebernommen', null),
     posteingangVerwerfen: (id, grund, sub, jetzt) =>
-      posteingangWechsel(id, sub, jetzt, 'eingegangen', 'verworfen', 'verworfen', grund),
+      posteingangWechsel(
+        id,
+        sub,
+        jetzt,
+        ['eingegangen', 'entwurf'],
+        'verworfen',
+        'verworfen',
+        grund,
+      ),
     posteingangWiederOeffnen: (id, grund, sub, jetzt) =>
-      posteingangWechsel(id, sub, jetzt, 'verworfen', 'eingegangen', 'wieder_geoeffnet', grund),
+      posteingangWechsel(id, sub, jetzt, ['verworfen'], 'eingegangen', 'wieder_geoeffnet', grund),
 
     async dateiAlsEntwurfVorhanden(sha256) {
       const [row] = await db
@@ -1944,15 +1965,10 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
     },
 
     async entwurfLoeschen(id) {
-      // Entries of the Posteingang that are not taken over stay (they are received business letters).
+      // An entry that came from a mail is never deleted (a received business letter): it is discarded with a reason.
       const rows = await db
         .delete(finBelegEntwuerfe)
-        .where(
-          and(
-            eq(finBelegEntwuerfe.id, id),
-            sql`${finBelegEntwuerfe.status} IS NULL OR ${finBelegEntwuerfe.status} NOT IN ('eingegangen', 'verworfen') OR ${finBelegEntwuerfe.mailSchluessel} IS NULL`,
-          ),
-        )
+        .where(and(eq(finBelegEntwuerfe.id, id), isNull(finBelegEntwuerfe.mailSchluessel)))
         .returning({ id: finBelegEntwuerfe.id });
       return rows.length > 0;
     },

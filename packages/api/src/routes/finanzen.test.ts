@@ -4171,6 +4171,38 @@ describe('finanzen', () => {
       );
     });
 
+    it('never deletes a mail entry, but discards a taken-over one with a reason', async () => {
+      const t = await posteingangSetup();
+      const id = await t.mitPdf();
+      await t.roh('admin-token', 'POST', `/posteingang/${id}/uebernehmen`);
+      const res = await t.roh('admin-token', 'DELETE', `/beleg-entwuerfe/${id}`);
+      expect(res.status).toBe(409);
+      expect(((await res.json()) as Dto).error).toBe(
+        'Ein Eingang aus dem Posteingang kann nicht gelöscht werden, verwirf ihn mit Grund.',
+      );
+      expect((await t.lesen<Dto>('admin-token', `/beleg-entwuerfe/${id}`)).status).toBe('entwurf');
+      // A normal draft is still deletable.
+      expect((await t.roh('admin-token', 'DELETE', '/beleg-entwuerfe/nope')).status).toBe(404);
+      expect(
+        (
+          await t.roh('admin-token', 'POST', `/posteingang/${id}/verwerfen`, {
+            grund: 'Doch privat',
+          })
+        ).status,
+      ).toBe(200);
+      expect((await t.lesen<Dto>('admin-token', '/posteingang')).eintraege).toEqual([]);
+      expect(
+        (await t.lesen<Dto>('admin-token', '/posteingang?ansicht=verworfen')).eintraege,
+      ).toMatchObject([{ id, status: 'verworfen', verworfenGrund: 'Doch privat' }]);
+      expect((await t.lesen<Dto>('admin-token', '/posteingang-status')).offen).toBe(0);
+      expect((await t.lesen<Dto>('admin-token', '/belege')).belege).toEqual([]);
+      expect(
+        (await t.lesen<Dto>('admin-token', `/posteingang/${id}`)).entscheidungen.map(
+          (e: Dto) => e.entscheidung,
+        ),
+      ).toEqual(['uebernommen', 'verworfen']);
+    });
+
     it('can only discard a mail without attachment', async () => {
       const t = await posteingangSetup();
       await t.eingang({ betreff: 'Frage' });
@@ -4208,7 +4240,7 @@ describe('finanzen', () => {
         (await t.lesen<Dto>('admin-token', '/posteingang?ansicht=verworfen')).eintraege,
       ).toMatchObject([{ id, status: 'verworfen', verworfenGrund: 'Privateinkauf' }]);
       // The file stays in the archive and the discarded entry cannot be deleted as a draft.
-      expect((await t.roh('admin-token', 'DELETE', `/beleg-entwuerfe/${id}`)).status).toBe(404);
+      expect((await t.roh('admin-token', 'DELETE', `/beleg-entwuerfe/${id}`)).status).toBe(409);
       expect((await oeffnen({})).status).toBe(400);
       expect((await oeffnen({ grund: 'Doch eine Rechnung' })).status).toBe(200);
       expect((await t.lesen<Dto>('admin-token', '/posteingang')).eintraege).toMatchObject([

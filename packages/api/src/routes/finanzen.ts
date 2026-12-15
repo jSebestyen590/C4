@@ -773,6 +773,11 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
         },
       )
       .delete('/finanzen/beleg-entwuerfe/:id', auth, finanzenBuchen, async (c) => {
+        if (await deps.finanzen.posteingangEintrag(c.req.param('id')))
+          throw new HTTPException(409, {
+            message:
+              'Ein Eingang aus dem Posteingang kann nicht gelöscht werden, verwirf ihn mit Grund.',
+          });
         gefunden(await deps.finanzen.entwurfLoeschen(c.req.param('id')), 'Entwurf nicht gefunden');
         return c.json({ ok: true });
       })

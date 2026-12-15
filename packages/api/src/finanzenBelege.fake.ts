@@ -320,7 +320,7 @@ export function createFakeBelegeStore(
     id: string,
     sub: string,
     jetzt: Date,
-    von: EntwurfStatus,
+    von: EntwurfStatus[],
     nach: EntwurfStatus,
     entscheidung: PosteingangEntscheidung,
     grund: string | null,
@@ -328,7 +328,7 @@ export function createFakeBelegeStore(
     const e = entwuerfe.get(id);
     const info = mailInfo.get(id);
     if (!e || !info) return 'fehlt';
-    if (e.status !== von) return 'falscher_status';
+    if (!von.includes(e.status)) return 'falscher_status';
     if (entscheidung === 'uebernommen' && !e.daten.datei) return 'ohne_datei';
     const verwerfen = nach === 'verworfen';
     entwuerfe.set(id, {
@@ -650,8 +650,7 @@ export function createFakeBelegeStore(
     },
     async entwurfLoeschen(id) {
       const e = entwuerfe.get(id);
-      if (e && mailInfo.has(id) && (e.status === 'eingegangen' || e.status === 'verworfen'))
-        return false;
+      if (e && mailInfo.has(id)) return false;
       return entwuerfe.delete(id);
     },
     async eingangAnlegen(eingabe) {
@@ -706,13 +705,13 @@ export function createFakeBelegeStore(
       return [...entwuerfe.values()].filter((e) => e.status === 'eingegangen').length;
     },
     async posteingangUebernehmen(id, sub, jetzt) {
-      return wechsel(id, sub, jetzt, 'eingegangen', 'entwurf', 'uebernommen', null);
+      return wechsel(id, sub, jetzt, ['eingegangen'], 'entwurf', 'uebernommen', null);
     },
     async posteingangVerwerfen(id, grund, sub, jetzt) {
-      return wechsel(id, sub, jetzt, 'eingegangen', 'verworfen', 'verworfen', grund);
+      return wechsel(id, sub, jetzt, ['eingegangen', 'entwurf'], 'verworfen', 'verworfen', grund);
     },
     async posteingangWiederOeffnen(id, grund, sub, jetzt) {
-      return wechsel(id, sub, jetzt, 'verworfen', 'eingegangen', 'wieder_geoeffnet', grund);
+      return wechsel(id, sub, jetzt, ['verworfen'], 'eingegangen', 'wieder_geoeffnet', grund);
     },
     async dateiAlsEntwurfVorhanden(sha256) {
       const e = [...entwuerfe.values()].find((x) => x.daten.datei?.sha256 === sha256);
