@@ -89,24 +89,31 @@ Antworten auf die offenen Fragen: siehe „Geklärt“.
   (Übergangszeit, Vorsteuer-Risiko trägt die Finanzer:in), die Meldung steht am Beleg.
 - Validierung per Schematron erst nach Spike V (siehe unten).
 
-### Stand Phase 2 (API, DB, Schematron)
+## Stand der Umsetzung (E1, 12/2026)
 
-- Migrationen 0356-0365 (Spalten `ust_id`, `steuernummer`, `e_rechnung`, `e_rechnung_pruefung`, `fremd_nummer`, `privat`, Index,
-  Konto `forderungen_mitglieder`). Nächste freie Nummer: 0366.
-- Code: `packages/api/src/eRechnung/` (`datei.ts` Lesen aus XML/PDF, `schematron.ts`, `rechnungssteller.ts` Zuordnung, SEF
-  unter `schematron/`), Planung/Buchen in `finanzenBelege.ts` (`belegTeilung`), Route `POST /finanzen/belege/e-rechnung-lesen`
-  in `routes/finanzen.ts`. Beschreibung in `docs/finanzen.md` (Abschnitt Belege).
-- Abweichungen: `summe_cent` ist der Betrag der Gegenzeile (bei Auslage mit Teilübernahme nur der Vereinsanteil), nicht immer
-  der Rechnungsbetrag; der Privatanteil einer Gutschrift ist negativ. Der Web-Client muss `text/xml` mit
-  `belegDateiTypNormalisieren` auf `application/xml` abbilden, bevor er den Upload anfordert.
+Branch `e-rechnung-eingang`, PR #162, auf dev deployt und dort im Browser geprüft (XML CII/UBL, ZUGFeRD-PDF, Formatfehler
+mit Schematron, Teilübernahme mit Bank gebucht als B-2026-0026, Dublette, Rechnungssteller-Kennungen). `pnpm e2e` gegen dev grün
+bis auf einen fremden Themen-Spec.
 
-### Stand Phase 3 (Web, Doku)
-
-- Web: `ERechnungAnsicht.tsx`, `BelegERechnung.tsx`, Logik (`vorschlagUebernehmen`, `privatUmschalten`, `privatCentVon`, `privatHinweis`,
-  `ohneERechnung`) in `belegFormular.ts` (+ Test), Einbau in `FinanzenBelegPage` (Block zwischen Kopfdaten und Posten, Feld
-  „Rechnungsnummer“), `BelegBuchenDialog` (Privatanteil), `FinanzenBelegDetailPage` (Teilbeleg, Ansicht), `FinanzenRechnungsstellerPage`
-  (USt-IdNr./Steuernummer), `BelegDatei.tsx` (XML). Beschreibung in `docs/finanzen.md` (Abschnitt Belege).
-- Keine neue Route. Offen: Browser-Check, Prüfabläufe.
+- **shared:** `packages/shared/src/eRechnung/` (Lesen, Prüfen, Vorbelegung, Privatanteil, Fixtures als TS-Strings); `belege.ts`
+  (XML-Typ, `fremdNummer`, `privat`, `eRechnungPosition`, `belegVereinsPosten`, `privatCent` in `belegPruefen`/`belegBuchungszeilen`).
+- **API:** `packages/api/src/eRechnung/` (`datei.ts` XML/PDF, `schematron.ts`, `rechnungssteller.ts`, SEF unter `schematron/`,
+  Neu-Kompilieren mit `scripts/schematron.mjs`), `pdfjs.ts` (pdf.js-Worker im Bundle, sonst liest die Lambda keine PDFs; betraf auch
+  `pdfLesen.ts`), Planung/Buchen in `finanzenBelege.ts` (`belegTeilung`), Route `POST /finanzen/belege/e-rechnung-lesen`.
+  `scripts/build.mjs` legt `saxon-js` (external, mit axios-Stub) und die SEF neben das Bundle.
+- **DB:** Migrationen 0356-0365, nächste freie Nummer 0366.
+- **Web:** `ERechnungAnsicht.tsx`, `BelegERechnung.tsx`, Logik in `belegFormular.ts` (`vorschlagUebernehmen`, `privatUmschalten`,
+  `privatCentVon`, `privatHinweis`, `ohneERechnung`), Einbau in `FinanzenBelegPage`, `BelegBuchenDialog`, `FinanzenBelegDetailPage`
+  (Summe Vereinsanteil, Privatanteil, Rechnungsbetrag), `FinanzenRechnungsstellerPage`, `BelegDatei.tsx`.
+- **Abweichungen vom Plan:** `summe_cent` ist der Betrag der Gegenzeile (bei Auslage mit Teilübernahme nur der Vereinsanteil);
+  Privatanteil einer Gutschrift negativ; Nachlässe/Zuschläge bleiben voll beim Verein; Rundungskorrekturen des Vorschlags gelten für
+  die volle Rechnung (bei Teilübernahme ggf. 1 ct von Hand ausgleichen); der E-Rechnung-Block steht zwischen Kopfdaten und Posten, nicht
+  neben der Vorschau; das Mitglied des Privatanteils wird geleert, wenn keine Position mehr privat ist.
+- **Lambda-Speicher:** bleibt bei 512 MB. Auf dev nach Uploads von CII, UBL und ZUGFeRD-PDF höchstens 428 MB genutzt (ohne
+  E-Rechnung 400 MB), kein Out-of-Memory. Treten OOMs auf, auf 768 MB erhöhen.
+- **Offen:** Flow-Specs (`Spec: ja` unten) vor dem Merge; Schematron-Meldungen sind englisch; Mitglieder-Seiten zeigen bei XML nur Hinweis
+  und Download; `entwurfKopieren` übernimmt keine E-Rechnung-Daten; Testdaten auf dev (B-2026-0026, „Großhandel Muster GmbH“) ohne
+  E2E-Präfix.
 
 ## E2: Postfach-Abruf und Prüfliste
 
@@ -291,3 +298,51 @@ Vorbedingung: Testuser2 (Admin) angemeldet; Testuser3 und Testuser4 existieren; 
 Route: /finanzen/belege/entwurf/<id> (mit hochgeladener E-Rechnung) · Breite: Telefon 375 · Spec: nein (reine Anzeige, vom Layout-Smoke-Test abgedeckt)
 
 1. Auf dem Entwurf mit E-Rechnung: je Position ein Schalter „Position n ist privat“ (Karte). Erwartet: kein horizontales Scrollen (scrollWidth 375), Zeile ≥42 px hoch.
+
+### E-Rechnung hochladen (ZUGFeRD-PDF)
+
+Route: /finanzen/belege/neu · Breite: Desktop · Spec: ja (ändert Daten, Entwurf anlegen/verwerfen)
+Vorbedingung: Beleg B-2026-0026 (RE-2026-04711, Großhandel Muster GmbH) existiert; Datei `zugferd-grosshandel.pdf` (mit pdf-lib aus `cii-en16931-grosshandel` erzeugt, Anhang `factur-x.xml`)
+
+1. Datei „zugferd-grosshandel.pdf“ in das Datei-Input von „Datei wählen“ laden
+2. Warten, bis die URL /finanzen/belege/entwurf/<id> lautet
+   Erwartet: „Vorschau einblenden“ zeigt die PDF; Block „E-Rechnung“ mit Rechnungsnummer RE-2026-04711 und „E-Rechnung geprüft: keine Auffälligkeiten“; Belegdatum 03.12.2026, Netto, Belegsumme 199,46, „Differenz 0,00 €“; Rechnungssteller „Großhandel Muster GmbH“ gewählt; Kategorie „Einkauf“ an den Posten (aus dem letzten Beleg); Alert „Mögliche Dublette“ mit Link B-2026-0026
+3. Klick „Entwurf verwerfen“, dann Klick „Verwerfen“ im Dialog „Entwurf verwerfen?“
+   Erwartet: zurück auf /finanzen/belege
+
+### E-Rechnung mit Formatfehler (CII)
+
+Route: /finanzen/belege/neu · Breite: Desktop · Spec: ja (ändert Daten; die XML-Datei braucht die Gesamtsumme 205,46 statt 199,46 in GrandTotalAmount und DuePayableAmount)
+Vorbedingung: Beleg B-2026-0026 existiert; Datei cii-falsche-summe.xml
+
+1. Datei „cii-falsche-summe.xml“ in das Datei-Input laden
+   Erwartet: Alert „Mögliche Dublette“; Alert „Keine gültige E-Rechnung, beim Lieferanten neu anfordern. Buchen bleibt möglich, das Vorsteuer-Risiko trägst du.“; Text „Netto plus USt ergibt 199,46 €, die Rechnung nennt 205,46 € als Gesamtbetrag mit USt.“; Button „Prüfen und buchen“ aktiv
+2. Klick „Details der Prüfung (1)“
+   Erwartet: Text „Regelverstoß BR-CO-15“
+3. Klick „Entwurf verwerfen“, Klick „Verwerfen“
+
+### E-Rechnung XRechnung (UBL) mit neuem Rechnungssteller
+
+Route: /finanzen/belege/neu · Breite: Desktop · Spec: ja (ändert Daten)
+Vorbedingung: Datei ubl-xrechnung-rechnung.xml; „Druckerei Muster GmbH“ (DE987654321) nicht angelegt
+
+1. Datei „ubl-xrechnung-rechnung.xml“ in das Datei-Input laden
+   Erwartet: Alert „E-Rechnung geprüft: keine Auffälligkeiten“; Hinweis „Rechnungssteller nicht gefunden“ mit Button „Rechnungssteller „Druckerei Muster GmbH“ anlegen“; Feld „Rechnungsnummer“ = 2026-1188; Feld „Belegsumme (brutto)“ = 133,28; „Posten: 133,28 € · Belegsumme: 133,28 € · Differenz: 0,00 €“; Ansicht zeigt „XRECHNUNG“, „USt-IdNr.: DE987654321“, „Steuernummer: 232/123/45678“
+2. Klick „Entwurf verwerfen“, Klick „Verwerfen“
+
+### Rechnungssteller Steuernummer bearbeiten
+
+Route: /finanzen/rechnungssteller · Breite: Desktop · Spec: ja (ändert Daten)
+Vorbedingung: Rechnungssteller „Großhandel Muster GmbH“ mit USt-IdNr. DE123456789, ohne Steuernummer
+
+1. Klick Button „Großhandel Muster GmbH bearbeiten“ (Inline-Formular mit „Name“, „USt-IdNr.“, „Steuernummer“)
+2. Feld „Steuernummer“ = „E2E 123/456/78901“
+3. Klick Button „Speichern“
+   Erwartet: Zeile zeigt „USt-IdNr. DE123456789 · Steuernr. E2E 123/456/78901“
+4. Klick „Großhandel Muster GmbH bearbeiten“, Feld „Steuernummer“ leeren, Klick „Speichern“
+   Erwartet: Zeile zeigt nur noch „USt-IdNr. DE123456789“
+
+### Beleg-Ansicht Teilbeleg (nur Anzeige)
+
+Route: /finanzen/belege/<id von B-2026-0026> · Breite: Desktop · Spec: nein (reine Anzeige)
+Erwartet: „Summe (Vereinsanteil)“ 163,39 €, „Privatanteil“ 36,07 €, „Rechnungsbetrag“ 199,46 €
