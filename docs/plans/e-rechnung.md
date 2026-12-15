@@ -252,3 +252,37 @@ Docs je Phase: `docs/finanzen.md` (Belege, Rechnungen, Verfahrensdokumentation),
 - [VIBSS FAQ Vereine](https://bsb.vibss.de/vereinsmanagement/steuern/elektronische-rechnung/faq?type=123)
 - [Lexware: Ausnahmen (Kleinbetrag 250 €)](https://www.lexware.de/wissen/faktura-warenwirtschaft/e-rechnung-ausnahmen/)
 - [XRechnung 4.0 Pre-Release](https://www.vatupdate.com/2026/10/04/kosit-releases-xrechnung-4-0-pre-release-with-major-billing-updates/)
+
+## Prüfabläufe
+
+### E-Rechnung hochladen, Teilübernahme (privat) und buchen
+Route: /finanzen/belege/neu · Breite: Desktop (Telefon nur für Layout) · Spec: ja (Flow ändert Daten, Finanzen-Pfad; der Upload geht per Datei-Input, im Spec `setInputFiles`)
+Vorbedingung: Testuser2 (Admin) angemeldet; Testuser3 und Testuser4 existieren; Rechnungssteller „Großhandel Muster GmbH“ existiert noch nicht (sonst entfällt Schritt 3 und er ist vorgewählt); keine gebuchte Rechnung RE-2026-04711 (sonst Dublettenwarnung); Bank-Kontostand ggf. negativ, dann Bestätigungs-Checkbox im Dialog; Testdatei `cii-en16931-grosshandel.xml` (CII, 4 Positionen, Treuerabatt 5,00).
+1. Seite /finanzen/belege/neu öffnen; Datei-Input (Button „Datei wählen“) = `cii-en16931-grosshandel.xml`
+2. Warten bis Weiterleitung auf /finanzen/belege/entwurf/<id>
+3. Klick Button „Rechnungssteller „Großhandel Muster GmbH“ anlegen“
+4. Kombobox „Kategorie, Kategorien, Zeile 1“ = „Einkauf“; Zeile 2 = „Getränke“; Zeile 3 und 4 = „Einkauf“ (Zeile 4 ist „Treuerabatt“)
+5. Schalter „Position 3 ist privat“ einschalten
+6. Kombobox „Zahlweg wählen“ = „Auslage eines Mitglieds“; Kombobox „Mitglied suchen“ = „Testuser3 (Testuser Drei)“
+7. Kombobox „Zahlweg wählen“ = „Bank“
+8. Kombobox „Mitglied suchen (optional)“ (Label „Mitglied (Privatanteil)“) = „Testuser4 (Testuser Vierr)“
+9. Schalter „Position 3 ist privat“ ausschalten, dann wieder einschalten; Kombobox „Mitglied suchen (optional)“ erneut = „Testuser4 (Testuser Vierr)“
+10. Klick Button „Prüfen und buchen“
+11. Im Dialog „Beleg prüfen und buchen“ falls vorhanden Checkbox „Der Kontostand von „Bank (Fyrst)“ wäre danach negativ (…)“ anhaken; Checkbox „Weiteren Beleg erfassen“ abwählen; Klick Button „Buchen“
+12. Auf der Belegseite prüfen; Link „Nr. <n>“ (Buchung) öffnen
+13. /finanzen/belege/neu erneut, gleiche Datei hochladen
+Erwartet:
+- Nach 1/2: Block „E-Rechnung“ mit Meldung „E-Rechnung geprüft: keine Auffälligkeiten“, Rechnungsnummer „RE-2026-04711“, Belegdatum 03.12.2026, Modus „Netto“, „Posten: 199,46 € · Belegsumme: 199,46 € · Differenz: 0,00 €“, Hinweis „Rechnungssteller nicht gefunden“ mit Button.
+- Nach 3: Feld „Rechnungssteller“ = „Großhandel Muster GmbH“, Hinweis weg.
+- Nach 5: Zeile „Wiener Würstchen“ aus den Posten verschwunden, Text „Privatanteil 36,07 €“ und „Teilbeleg: 1 Position ist privat und wird nicht als Posten gebucht (netto 33,71 €, Steuer 2,36 €)“, „Posten: 163,39 € · Privatanteil: 36,07 € · Belegsumme: 199,46 € · Differenz: 0,00 €“.
+- Nach 6: Hinweis „Erstattet wird nur der Vereinsanteil (163,39 €).“
+- Nach 7: Hinweis „Der Privatanteil wird auf „Forderungen an Mitglieder“ gebucht.“
+- Nach 9: Zeile „Wiener Würstchen“ wieder da (ausgeschaltet), beim Einschalten wieder weg; Mitglied (Privatanteil) nach Wiedereinschalten leer.
+- Dialog: „Rechnungsnummer: RE-2026-04711“, „Zahlweg: Bank, bezahlt am 03.12.2026“, „Teilbeleg, Privatanteil 36,07 €“, „Für Testuser4“, Summe 163,39 €.
+- Belegseite: Beleg „B-2026-0026“ (Nummer fortlaufend), „Teilbeleg, Privatanteil 36,07 €“, „3. Wiener Würstchen, 33,71 € netto“, „Privatanteil für Testuser4“ (Testuser4 fett, Statusfarbe, Link auf /mitglieder/Testuser4), Block „E-Rechnung“, Meldung „E-Rechnung geprüft: keine Auffälligkeiten“; Steuertabelle „Summe (Vereinsanteil)“ 163,39 €, „Privatanteil“ 36,07 €, „Rechnungsbetrag“ 199,46 €.
+- Buchung: Zeile „Forderungen an Mitglieder – Zugang – 36,07 €“, „Bank (Fyrst) – Abgang – 199,46 €“, Volumen 199,46 €.
+- Nach 13: Warnungen „Diese Datei gibt es schon“ und „Mögliche Dublette“ mit Link „B-2026-0026“ auf den gebuchten Beleg; danach Entwurf per „Entwurf verwerfen“ (Dialog „Entwurf verwerfen?“, Button „Verwerfen“) löschen, Rücksprung auf /finanzen/belege.
+
+### Privat-Schalter am Telefon (Layout)
+Route: /finanzen/belege/entwurf/<id> (mit hochgeladener E-Rechnung) · Breite: Telefon 375 · Spec: nein (reine Anzeige, vom Layout-Smoke-Test abgedeckt)
+1. Auf dem Entwurf mit E-Rechnung: je Position ein Schalter „Position n ist privat“ (Karte). Erwartet: kein horizontales Scrollen (scrollWidth 375), Zeile ≥42 px hoch.

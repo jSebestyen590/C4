@@ -79,6 +79,10 @@ function WareAngabe({
 }
 
 /** Amount of an item with the deposit shown as "(davon Pfand 31,00 €)". */
+/** The club's part: the sum of the booked items (without a private part of a Teilbeleg). */
+const vereinsCentVon = (b: { jeSteuersatz: readonly { brutto: number }[] }) =>
+  b.jeSteuersatz.reduce((t, x) => t + x.brutto, 0);
+
 function PostenBetrag({ p }: Readonly<{ p: BelegPostenDto }>) {
   return (
     <>
@@ -267,7 +271,7 @@ export function FinanzenBelegDetailPage() {
                     </BereichLink>
                   </Text>
                 )}
-                <Text size="sm">{privatHinweis(b.zahlweg, b.summeCent)}</Text>
+                <Text size="sm">{privatHinweis(b.zahlweg, vereinsCentVon(b))}</Text>
               </Stack>
             </Alert>
           )}
@@ -330,12 +334,32 @@ export function FinanzenBelegDetailPage() {
           />
           <BelegSummen
             jeSteuersatz={b.jeSteuersatz}
-            summeCent={b.summeCent}
+            summeCent={vereinsCentVon(b)}
             pfand={pfandJeSatz(
               b.posten,
               b.posten.map((p) => p.pfandBetragCent ?? 0),
             )}
           />
+          {b.privat && (
+            <Stack gap={2} data-testid="teilbeleg-summen">
+              <Group justify="space-between" wrap="nowrap">
+                <Text size="sm">Summe (Vereinsanteil)</Text>
+                <Text size="sm">{centAnzeigen(vereinsCentVon(b))}</Text>
+              </Group>
+              <Group justify="space-between" wrap="nowrap">
+                <Text size="sm">Privatanteil</Text>
+                <Text size="sm">{centAnzeigen(b.privat.privatCent)}</Text>
+              </Group>
+              <Group justify="space-between" wrap="nowrap">
+                <Text size="sm" fw={600}>
+                  Rechnungsbetrag
+                </Text>
+                <Text size="sm" fw={600}>
+                  {centAnzeigen(vereinsCentVon(b) + b.privat.privatCent)}
+                </Text>
+              </Group>
+            </Stack>
+          )}
           {b.korrekturen.length > 0 && (
             <Text size="sm" c="dimmed">
               Korrektur:{' '}
