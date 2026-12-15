@@ -17,6 +17,23 @@ async function passwortSetzen(page: Page, aktuell: string, neu: string, wiederho
   await page.getByRole('button', { name: 'Passwort speichern' }).click();
 }
 
+/** Drosselt Cognito kurz („Zu viele Versuche“, z. B. nach manuellen Fehlversuchen), nach einer Pause erneut abschicken. */
+async function mitDrosselung(page: Page, abschicken: () => Promise<void>) {
+  const gedrosselt = page.getByText('Zu viele Versuche', { exact: false });
+  for (let versuch = 0; ; versuch++) {
+    await abschicken();
+    const ergebnis = await Promise.race([
+      gedrosselt.waitFor().then(() => 'gedrosselt' as const),
+      page
+        .getByText('Passwort gespeichert.', { exact: false })
+        .waitFor()
+        .then(() => 'ok' as const),
+    ]);
+    if (ergebnis === 'ok' || versuch === 3) return;
+    await page.waitForTimeout(5_000 * (versuch + 1));
+  }
+}
+
 test('Passwort festlegen oder ändern', async ({ browser, baseURL }) => {
   const original = passwort();
   // Zufällig, nur im Speicher; erfüllt die Regeln (12+ Zeichen, Groß-/Kleinbuchstaben, Ziffer).
@@ -30,12 +47,10 @@ test('Passwort festlegen oder ändern', async ({ browser, baseURL }) => {
     ).toBeVisible();
     const speichern = page.getByRole('button', { name: 'Passwort speichern' });
 
-    // Fehlerfälle (der falsche aktuelle Wert zählt bei Cognito als Fehlversuch, deshalb nur einmal je Lauf)
+    // Fehlerfälle. „Falsches aktuelles Passwort“ fehlt absichtlich: Jeder Fehlversuch erhöht Cognitos Sperrzähler, bei
+    // regelmäßigen Läufen wird Testuser4 dann gedrosselt. Der Fall bleibt manuell (Prüfablauf).
     await passwortSetzen(page, original, neu, `${neu}x`);
     await expect(page.getByText('Die Passwörter stimmen nicht überein')).toBeVisible();
-
-    await passwortSetzen(page, `${original}-falsch`, neu, neu);
-    await expect(page.getByText('Aktuelles Passwort falsch')).toBeVisible();
 
     await passwortSetzen(page, original, 'zuschwach', 'zuschwach');
     await expect(
@@ -43,8 +58,9 @@ test('Passwort festlegen oder ändern', async ({ browser, baseURL }) => {
     ).toBeVisible();
 
     // Erfolg
-    await passwortSetzen(page, original, neu, neu);
+    // Vorher setzen: Eine gedrosselte Wiederholung kann schon gespeichert haben.
     geaendert = true;
+    await mitDrosselung(page, () => passwortSetzen(page, original, neu, neu));
     await expect(page.getByText('Passwort gespeichert.', { exact: false })).toBeVisible();
     await expect(page.getByLabel('Aktuelles Passwort')).toHaveValue('');
     await expect(page.getByLabel(NEU)).toHaveValue('');
@@ -54,7 +70,7 @@ test('Passwort festlegen oder ändern', async ({ browser, baseURL }) => {
     // Zurück auf E2E_PASSWORD. Klappt nur, wenn Cognito das neue Passwort als aktuelles akzeptiert, und ersetzt
     // damit eine Anmeldung mit dem neuen Passwort (jede Managed-Login-Anmeldung verschickt eine Code-Mail).
     await meldungenSchliessen(page).catch(() => undefined);
-    await passwortSetzen(page, neu, original, original);
+    await mitDrosselung(page, () => passwortSetzen(page, neu, original, original));
     await expect(page.getByText('Passwort gespeichert.', { exact: false })).toBeVisible();
     geaendert = false;
   } finally {
