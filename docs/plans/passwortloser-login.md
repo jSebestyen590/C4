@@ -185,13 +185,13 @@ Vorbedingung: angemeldet.
 
 ### Passkey-Abfrage ablehnen
 
-Route: `/` · Breite: Telefon · Spec: ja
+Route: `/` · Breite: Telefon · Spec: `packages/e2e/passkey-abfrage.spec.ts`
 Vorbedingung: angemeldet, kein Passkey, `c4.passkey.nein`/`c4.passkey.spaeter` nicht gesetzt (die E2E-Anmeldung setzt `nein`; im Spec vorher entfernen).
 
-1. Nach dem Laden erscheint „Passkey einrichten?“ (Push-Abfrage noch nicht)
-2. „Später“: Dialog weg, bis zum nächsten Browserstart (Neuladen im selben Tab: bleibt weg)
-3. Neuer Kontext, „Nein danke“: dauerhaft weg (auch nach neuem Kontext mit demselben localStorage)
-4. Erwartet: danach erscheint ggf. die Push-Abfrage „Benachrichtigungen aktivieren?“
+1. Nach dem Laden erscheint „Passkey einrichten?“ (Push-Abfrage noch nicht); der Link zeigt auf `/passkeys/add`
+2. „Später“: Dialog weg; Neuladen im selben Tab: bleibt weg
+3. Neuer Tab im selben Kontext (leerer sessionStorage): Dialog kommt wieder; „Nein danke“: dauerhaft weg (auch in weiterem neuen Tab)
+4. Erwartet: danach erscheint ggf. die Push-Abfrage „Benachrichtigungen aktivieren?“ (im headless Chromium der Spec erscheint sie nicht; die Spec schließt sie mit „Nein danke“, falls doch)
 
 ## Stand der Umsetzung
 
