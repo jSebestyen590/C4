@@ -1,5 +1,5 @@
 import type { Readable } from 'node:stream';
-import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { getDocument } from '../pdfjs';
 import {
   eRechnungLesen,
   eRechnungPruefen,
@@ -30,7 +30,7 @@ const formatfehler = (code: string, text: string): ERechnungGelesen => ({
 /** The XML of a PDF attachment named like an e-invoice (ZUGFeRD, Factur-X, XRechnung); null without one. */
 async function xmlAusPdf(bytes: Uint8Array): Promise<Uint8Array | null> {
   // pdf.js takes over the buffer, the caller keeps its own.
-  const aufgabe = getDocument({ data: bytes.slice(), verbosity: 0, useSystemFonts: true });
+  const aufgabe = getDocument({ data: new Uint8Array(bytes), verbosity: 0, useSystemFonts: true });
   try {
     const doc = await aufgabe.promise;
     // pdf.js 6: a Map of attachment id -> { filename, ... }; the bytes come from `getAttachmentContent`.
@@ -41,8 +41,9 @@ async function xmlAusPdf(bytes: Uint8Array): Promise<Uint8Array | null> {
       if (inhalt) return inhalt;
     }
     return null;
-  } catch {
-    // Not a readable PDF: no e-invoice.
+  } catch (fehler) {
+    // Not a readable PDF: no e-invoice. Logged, so a broken pdf.js setup does not pass as "no e-invoice".
+    console.warn('PDF-Anhang der E-Rechnung nicht lesbar', fehler);
     return null;
   } finally {
     await aufgabe.destroy().catch(() => undefined);
