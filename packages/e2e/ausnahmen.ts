@@ -28,7 +28,7 @@ export const touchAusnahmeSelektoren: { selektor: string; grund: string }[] = [
     grund: 'Entfernen-Knopf eines Pills in einer Mehrfachauswahl (Feld selbst ist 42 px hoch).',
   },
   {
-    selektor: '.mantine-InputClearButton',
+    selektor: '.mantine-InputClearButton-root',
     grund: 'Leeren-X im 42 px hohen Feld, 40 px groß, damit es den Feldrahmen nicht überdeckt.',
   },
 ];
