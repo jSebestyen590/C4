@@ -695,6 +695,9 @@ export function makeApp(pingDb = async () => {}, appUrl?: string, authCacheTtlMs
       async () => {},
     ),
   };
+  const passkeys = {
+    anzahl: vi.fn<(token: string) => Promise<number>>(async () => 0),
+  };
   const zeilen = new Map<string, MitgliedRow>();
   const verlauf = new Map<string, StatusEintrag[]>();
   let eintragNr = 0;
@@ -1114,6 +1117,7 @@ export function makeApp(pingDb = async () => {}, appUrl?: string, authCacheTtlMs
     userAdmin,
     emailAenderung,
     passwortaenderung,
+    passkeys,
     mitglieder,
     posten,
     rechteUeberlassungen,
@@ -1160,6 +1164,7 @@ export function makeApp(pingDb = async () => {}, appUrl?: string, authCacheTtlMs
     userAdmin,
     emailAenderung,
     passwortaenderung,
+    passkeys,
     mitglieder,
     posten,
     postenListe,

@@ -410,8 +410,8 @@ export function ProfilFormular({
       <Stack gap="lg">
         <Title order={2}>Anmeldung</Title>
         {mitglied?.email && <EmailAendern email={mitglied.email} />}
-        <PasswortAendern />
         <PasskeyHinzufuegen />
+        <PasswortAendern />
       </Stack>
       <MirUeberlasseneRechte />
       <Modal

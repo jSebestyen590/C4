@@ -9,6 +9,7 @@ import {
   profilbildAnfrageSchema,
   setUsernameSchema,
   type Me,
+  type PasskeysAnzahl,
 } from '@c4/shared';
 import { UsernameTakenError } from '../admin';
 import { CodeUngueltig, EmailVergeben, NeuAnmeldungNoetig } from '../emailaenderung';
@@ -139,6 +140,16 @@ export const meRoutes = (ctx: RoutenKontext) => {
         return c.json({ ok: true });
       },
     )
+    .get('/me/passkeys', auth, async (c) => {
+      try {
+        const anzahl: PasskeysAnzahl = { anzahl: await deps.passkeys.anzahl(c.get('accessToken')) };
+        return c.json(anzahl);
+      } catch (err) {
+        if (err instanceof NeuAnmeldungNoetig)
+          throw new HTTPException(403, { message: 'Erneute Anmeldung erforderlich' });
+        throw err;
+      }
+    })
     .get('/me/mitglied', auth, profilBearbeiten, async (c) => {
       const row = await deps.mitglieder.holen(c.get('user').sub);
       if (!row) throw new HTTPException(404, { message: 'Mitglied nicht gefunden' });

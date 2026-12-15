@@ -2,6 +2,7 @@ import { createCognitoUserAdmin } from './admin';
 import { createApp } from './app';
 import { createCognitoEmailAenderung } from './emailaenderung';
 import { createCognitoPasswortaenderung } from './passwortaenderung';
+import { createCognitoPasskeys } from './passkeys';
 import { createCognitoVerifier, type TokenVerifier } from './auth';
 import { loadConfig } from './config';
 import { createDb, createPool } from './db/client';
@@ -249,6 +250,7 @@ export function createProduction(optionen: { verifyToken?: TokenVerifier } = {})
     userAdmin,
     emailAenderung: createCognitoEmailAenderung(config.region),
     passwortaenderung: createCognitoPasswortaenderung(config.region),
+    passkeys: createCognitoPasskeys(config.region),
     mitglieder,
     posten,
     rechteUeberlassungen,

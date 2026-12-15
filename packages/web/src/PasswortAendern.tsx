@@ -5,6 +5,7 @@ import { useState, type SubmitEvent } from 'react';
 import { passwortAendernSchema } from '@c4/shared';
 import { useApi } from './api';
 import { useAuth } from './auth';
+import { usePasskeyAnzahl } from './erstAbfragen';
 
 /** Sets or changes the own password; the current one is only needed if a password already exists. */
 export function PasswortAendern() {
@@ -104,6 +105,7 @@ export function PasswortAendern() {
 /** Registers a passkey on the Cognito Managed Login page; it returns to the profile afterwards. */
 export function PasskeyHinzufuegen() {
   const { passkeyHinzufuegenUrl } = useAuth();
+  const { anzahl } = usePasskeyAnzahl();
   return (
     <Stack maw={520} gap="sm">
       <Title order={3}>Passkey</Title>
@@ -111,8 +113,19 @@ export function PasskeyHinzufuegen() {
         Mit einem Passkey meldest du dich per Fingerabdruck, Gesicht oder Geräte-PIN an, ohne Code
         und Passwort.
       </Text>
-      <Button component="a" href={passkeyHinzufuegenUrl} variant="default">
-        Passkey hinzufügen
+      {anzahl !== undefined && (
+        <Text fw={600}>
+          {anzahl === 0
+            ? 'Du hast noch keinen Passkey.'
+            : `Du hast ${anzahl} ${anzahl === 1 ? 'Passkey' : 'Passkeys'}.`}
+        </Text>
+      )}
+      <Button
+        component="a"
+        href={passkeyHinzufuegenUrl}
+        variant={anzahl === 0 ? 'filled' : 'default'}
+      >
+        {anzahl ? 'Weiteren Passkey hinzufügen' : 'Passkey hinzufügen'}
       </Button>
     </Stack>
   );

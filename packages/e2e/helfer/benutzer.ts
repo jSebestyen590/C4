@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 
 // Weitere Testkonten auf dev (Testuser3 … Testuser5), alle mit demselben Passwort wie `E2E_USER`.
@@ -38,8 +38,10 @@ export async function anmelden(page: Page, benutzer: string, baseURL: string): P
   await expect(page.getByText('Weiterleitung zur Anmeldung')).toHaveCount(0);
   await expect(page.locator('main, [role="main"], nav').first()).toBeVisible();
 
-  // Push-Dialog würde die Seiten verdecken (Schlüssel wie in `PushAbfrage.tsx`).
-  await page.evaluate(() => localStorage.setItem('c4.push.nein', '1'));
+  // Push- und Passkey-Abfrage würden die Seiten verdecken (Schlüssel wie in `erstAbfragen.ts`).
+  await page.evaluate(() => {
+    for (const key of ABFRAGE_SCHLUESSEL) localStorage.setItem(key, '1');
+  });
 }
 
 /** Gespeicherter Anmeldestatus eines weiteren Testusers, geschrieben vom Setup-Projekt. */
@@ -58,6 +60,36 @@ export async function alsBenutzer(
 ): Promise<{ context: BrowserContext; page: Page }> {
   const context = await browser.newContext({ baseURL, storageState: zustandsDatei(benutzer) });
   return { context, page: await context.newPage() };
+}
+
+const ABFRAGE_SCHLUESSEL = ['c4.push.nein', 'c4.passkey.nein'];
+
+/**
+ * Stellt in einer gespeicherten Anmeldung (storageState) sicher, dass die Erst-Abfragen nach der Anmeldung
+ * (Push, Passkey) als abgelehnt gelten. Nötig auch bei wiederverwendeten Dateien aus älteren Läufen.
+ */
+export function abfragenUnterdruecken(datei: string, baseURL: string): void {
+  if (!existsSync(datei)) return;
+  try {
+    const state = JSON.parse(readFileSync(datei, 'utf8')) as StorageState;
+    const origin = new URL(baseURL).origin;
+    let eintrag = state.origins?.find((o) => o.origin === origin);
+    if (!eintrag) {
+      eintrag = { origin, localStorage: [] };
+      (state.origins ??= []).push(eintrag);
+    }
+    let geaendert = false;
+    for (const name of ABFRAGE_SCHLUESSEL) {
+      const vorhanden = eintrag.localStorage.find((e) => e.name === name);
+      if (vorhanden?.value === '1') continue;
+      if (vorhanden) vorhanden.value = '1';
+      else eintrag.localStorage.push({ name, value: '1' });
+      geaendert = true;
+    }
+    if (geaendert) writeFileSync(datei, JSON.stringify(state, null, 2));
+  } catch {
+    // Kaputte Datei: wie "keine Anmeldung" behandeln.
+  }
 }
 
 type StorageState = {

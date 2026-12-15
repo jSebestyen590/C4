@@ -8,6 +8,7 @@
 export const mitgliederKeys = {
   me: ['me'] as const,
   mitglied: ['mitglied'] as const,
+  passkeys: ['me', 'passkeys'] as const,
   alle: ['mitglieder'] as const,
   /** The member list; with deactivated members it is a separate cache entry below `alle`. */
   liste: (mitDeaktivierten: boolean) =>

@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { expect, test as setup } from '@playwright/test';
 import {
+  abfragenUnterdruecken,
   anmelden,
   BENUTZER_VERZEICHNIS,
   gespeicherteAnmeldungGueltig,
@@ -26,6 +27,7 @@ setup('Anmeldung und IDs auflösen', async ({ page, request, baseURL }) => {
     await anmelden(page, benutzer, baseURL!);
     await page.context().storageState({ path: STATE });
   }
+  abfragenUnterdruecken(STATE, baseURL!);
   const token = tokenAusZustand(STATE, baseURL!);
   expect(token, 'Kein Access-Token im gespeicherten Zustand gefunden').toBeTruthy();
 
@@ -74,10 +76,12 @@ for (const benutzer of WEITERE_BENUTZER) {
     mkdirSync(BENUTZER_VERZEICHNIS, { recursive: true });
     if (gespeicherteAnmeldungGueltig(zustandsDatei(benutzer), baseURL!)) {
       console.log(`Anmeldung ${benutzer}: gespeicherte Anmeldung wiederverwendet`);
+      abfragenUnterdruecken(zustandsDatei(benutzer), baseURL!);
       return;
     }
     console.log(`Anmeldung ${benutzer}: neu angemeldet`);
     await anmelden(page, benutzer, baseURL!);
     await page.context().storageState({ path: zustandsDatei(benutzer) });
+    abfragenUnterdruecken(zustandsDatei(benutzer), baseURL!);
   });
 }

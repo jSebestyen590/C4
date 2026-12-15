@@ -514,6 +514,20 @@ describe('api', () => {
       expect((await app.request('/api/me/passwort', json('', 'PUT', {}))).status).toBe(401);
     });
 
+    it('returns the number of own passkeys and maps a bad token', async () => {
+      const { app, passkeys } = makeApp();
+      const get = () => app.request('/api/me/passkeys', json('reader-token', 'GET'));
+      const keine = await get();
+      expect(keine.status).toBe(200);
+      expect(await keine.json()).toEqual({ anzahl: 0 });
+      passkeys.anzahl.mockResolvedValueOnce(2);
+      expect(await (await get()).json()).toEqual({ anzahl: 2 });
+      expect(passkeys.anzahl).toHaveBeenLastCalledWith('reader-token');
+      passkeys.anzahl.mockRejectedValueOnce(new NeuAnmeldungNoetig());
+      expect((await get()).status).toBe(403);
+      expect((await app.request('/api/me/passkeys', json('', 'GET'))).status).toBe(401);
+    });
+
     it('confirms an email change with the code', async () => {
       const { app, emailAenderung } = makeApp();
       const post = (body: unknown) =>

@@ -278,6 +278,9 @@ Im Profil (`/profil`, Abschnitt „Anmeldung“): E-Mail ändern (s. o.), „Pas
 Passwort bleibt leer, solange noch keins existiert. Fehler: 400 falsches Passwort oder Regelverstoß, 403 erneute Anmeldung nötig,
 429 zu viele Versuche. „Passkey hinzufügen“ ist ein Link auf die Managed-Login-Seite
 `https://<cognitoDomain>/passkeys/add?client_id=…&redirect_uri=<origin>/app/profil` (nur angemeldet; `/app/profil` steht deshalb in den Callback-URLs).
+Der Passkey steht im Profil vor dem Passwort und zeigt „Du hast N Passkeys“. `GET /api/me/passkeys` (`passkeys.ts`, `ListWebAuthnCredentials` mit dem
+Access-Token) liefert `{ anzahl }` (nur die erste Seite). Hat ein Mitglied keinen Passkey, fragt `PasskeyAbfrage.tsx` nach der Anmeldung einmal
+„Passkey einrichten?“ (Details: `docs/ui-bausteine.md`, „Erst-Abfragen nach der Anmeldung“).
 
 ## Seiten und API
 

@@ -188,6 +188,15 @@ Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und 
 - `PdfSeiten` Prop `begriffe`: rendert je Seite die pdf.js-`TextLayer` (transparent über dem Canvas, minimales CSS in `textHervorheben.css`), markiert die Treffer mit `textHervorheben` und scrollt zum ersten Treffer auf Seite `seite`.
 - `useDokumentEingabe(dto, inhalt, kopf, bilder)` (`protokoll/useDokumentEingabe.ts`): baut die `DokumentEingabe` für `ProtokollDokumentAnsicht` (Mitglieder, Betrachter:in, Kategorien, Bilder); genutzt von `ProtokollPage` (Live-Daten) und `TrefferVorschau` (gespeicherter Stand).
 
+### Erst-Abfragen nach der Anmeldung
+
+`PasskeyAbfrage.tsx` und `PushAbfrage.tsx` (beide in `App.tsx`, in dieser Reihenfolge) fragen einmalig per Modal („Später“ / „Nein danke“).
+Gemeinsame Helfer in `erstAbfragen.ts`: `lesen`/`schreiben` (`c4.passkey.nein`, `c4.push.nein` in localStorage = dauerhaft;
+`c4.passkey.spaeter`, `c4.push.spaeter` in sessionStorage = bis zum nächsten Browserstart). Bedingungen beider: angemeldet mit
+`profil:bearbeiten`, Profil vollständig (Username, Vorname), nicht `/auth/*`. Passkey zusätzlich: Browser kennt WebAuthn und
+`GET /api/me/passkeys` meldet `anzahl === 0`. Die Passkey-Abfrage hat Vorrang: `PushAbfrage` zeigt nichts, solange
+`usePasskeyAbfrageOffen()` nicht `false` ist (lädt oder offen). Die E2E-Anmeldung setzt beide `nein`-Schlüssel (`abfragenUnterdruecken`).
+
 ## Sortieren
 
 - `sortierung.tsx`: `useSortierung`, `SortierKopf` (Tabellenkopf), `SortierAuswahl` (Auswahl am Handy), `sortiere`.

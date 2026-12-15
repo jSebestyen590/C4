@@ -172,6 +172,10 @@ export const passwortAendernSchema = z.object({
 });
 export type PasswortAendernInput = z.infer<typeof passwortAendernSchema>;
 
+/** Number of passkeys the caller registered (first page only; `0` or more is what matters). */
+export const passkeysAnzahlSchema = z.object({ anzahl: z.number().int().min(0) });
+export type PasskeysAnzahl = z.infer<typeof passkeysAnzahlSchema>;
+
 export const mitgliedSchema = z.object({
   sub: z.string(),
   vorname: z.string(),

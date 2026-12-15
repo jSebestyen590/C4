@@ -179,9 +179,19 @@ Vorbedingung: angemeldet.
 Route: `/profil` → „Passkey hinzufügen“ · Breite: Telefon · Spec: nein (braucht ein echtes Gerät mit Passkey-Unterstützung auf der Cognito-Domain)
 Vorbedingung: angemeldet.
 
-1. „Passkey hinzufügen“ öffnet `https://<cognitoDomain>/passkeys/add?…`
-2. Passkey mit dem Gerät anlegen
-3. Erwartet: Rückkehr nach `/app/profil`; nach dem Abmelden bietet die Anmeldung „Passkey“ als Methode an
+1. Nach der Anmeldung ohne Passkey erscheint die Abfrage „Passkey einrichten?“; „Passkey einrichten“ führt zur Cognito-Seite (alternativ im Profil: „Passkey hinzufügen“, dort steht „Du hast noch keinen Passkey.“)
+2. `https://<cognitoDomain>/passkeys/add?…`: Passkey mit dem Gerät anlegen
+3. Erwartet: Rückkehr nach `/app/profil`, es steht „Du hast 1 Passkey.“ (Button „Weiteren Passkey hinzufügen“); die Abfrage kommt nicht mehr; nach dem Abmelden bietet die Anmeldung „Passkey“ als Methode an
+
+### Passkey-Abfrage ablehnen
+
+Route: `/` · Breite: Telefon · Spec: ja
+Vorbedingung: angemeldet, kein Passkey, `c4.passkey.nein`/`c4.passkey.spaeter` nicht gesetzt (die E2E-Anmeldung setzt `nein`; im Spec vorher entfernen).
+
+1. Nach dem Laden erscheint „Passkey einrichten?“ (Push-Abfrage noch nicht)
+2. „Später“: Dialog weg, bis zum nächsten Browserstart (Neuladen im selben Tab: bleibt weg)
+3. Neuer Kontext, „Nein danke“: dauerhaft weg (auch nach neuem Kontext mit demselben localStorage)
+4. Erwartet: danach erscheint ggf. die Push-Abfrage „Benachrichtigungen aktivieren?“
 
 ## Stand der Umsetzung
 
