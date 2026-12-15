@@ -1,0 +1,222 @@
+# E-Rechnung: Empfang und Versand
+
+## Überblick
+
+Plan für E-Rechnungen in beide Richtungen: **Eingang** (Lieferanten wie die Metro schicken XRechnung/ZUGFeRD, ab
+01.01.2027 entfällt für große Lieferanten die Übergangsfrist) und **Ausgang** (der Verein muss ab 01.01.2028 an
+Unternehmen E-Rechnungen stellen). Baut auf Belegen (Scheibe 4) und Rechnungen (Scheibe 8) auf, siehe
+[finanzen.md](../finanzen.md) und [finanzen-rechnungen.md](./finanzen-rechnungen.md).
+
+Abschnitte: Rechtslage · Entscheidungen · Gemeinsame Technik · E1 Eingang per Upload · E2 Postfach-Abruf ·
+A1 Stammdaten · A2 ZUGFeRD erzeugen · A3 Versand per Mail · Reihenfolge und Sessions · Geklärt · Quellen
+
+## Rechtslage (Stand 12/2026)
+
+- **Empfang:** Seit 01.01.2025 muss jedes inländische Unternehmen E-Rechnungen annehmen können. Ein E-Mail-Postfach
+  reicht. Der Verein ist nicht gemeinnützig und regelbesteuert, also voll betroffen. Lieferanten mit mehr als 800.000 €
+  Vorjahresumsatz dürfen ab 01.01.2027 keine Papier-/PDF-Rechnungen mehr schicken, alle anderen ab 01.01.2028.
+- **Was zählt:** Eine E-Rechnung ist strukturiert nach EN 16931: XRechnung (UBL oder CII) oder ZUGFeRD/Factur-X ab
+  Profil EN16931 (MINIMUM und BASIC-WL sind keine E-Rechnung). Bei ZUGFeRD gilt das **XML**, nicht das PDF-Bild.
+  Laut zweitem BMF-Schreiben (15.10.2025): Formatfehler (XML nicht EN-16931-lesbar) → keine E-Rechnung, also beim
+  Lieferanten neu anfordern; Fehler in Feldern, die § 14 UStG nicht verlangt, sind unschädlich.
+- **Aufbewahrung (GoBD):** Das empfangene Original (XML bzw. ZUGFeRD-PDF) unverändert und maschinell auswertbar
+  aufbewahren. Eine eigene Anzeige ist nur Ansicht.
+- **Ausstellen:** Ab 01.01.2028 für Umsätze an andere inländische Unternehmen (B2B). 2027 darf der Verein (Umsatz
+  2026 ≤ 800.000 €) noch PDF schicken. Dauerhaft ausgenommen: **Kleinbetragsrechnungen bis 250 € brutto**,
+  Rechnungen an Privatpersonen (B2C, also Mitglieder) und Fahrausweise. Behörden verlangen XRechnung mit Leitweg-ID
+  über ihr Portal; kommt beim Verein selten vor.
+- **Formate:** XRechnung 3.0.x ist aktuell (4.0 als Pre-Release zu EN 16931-1:2026 angekündigt, final voraussichtlich
+  2027); ZUGFeRD 2.x (2.5 seit 05/2026), Profil EN16931 bleibt stabil. Die Version steckt nur in der
+  Specification-ID und den Validierungsregeln, also austauschbar halten.
+
+Antworten auf die offenen Fragen: siehe „Geklärt“.
+
+## Entscheidungen
+
+| Thema             | Entscheidung                                                                                                                                                                                      |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Eingangskanal     | Erst Upload in Belegen (E1), dann eigenes Postfach `rechnung@c4-leipzig.de` bei netcup, per IMAP abgeholt (E2), Muster Party-Mail. Keine DNS-Änderung, kein SES.                                     |
+| Prüfung Eingang   | **Nichts wird automatisch gebucht.** Jede eingegangene Rechnung wird ein Beleg-Entwurf im Status `eingegangen`; die Finanzer:in prüft, bucht oder verwirft mit Grund (z. B. „Privateinkauf“).      |
+| Ausgangsformat    | **Nur ZUGFeRD** (PDF/A-3 mit eingebettetem `factur-x.xml`, Profil EN16931), für **alle** Ausgangsrechnungen, auch B2C (schadet nicht, ein Weg). Kein reines XRechnung-XML, kein Fallback.          |
+| Behörden          | Selten: Leitweg-ID nur als optionales Feld am Empfänger (→ BT-10). Portal-Upload von Hand. Kein XRechnung-CIUS-Profil.                                                                              |
+| Versand           | Per SMTP aus der App, aber nur über einen Dialog: Finanzer:in prüft Empfänger, Betreff und Nachricht (Vorlage, frei änderbar) und sendet bewusst. Download bleibt immer möglich. Versand protokolliert. |
+| PDF-Erzeugung     | Bleibt im Browser (react-pdf). Danach bettet `pdf-lib` XML + PDF/A-3-Metadaten ein (shared Code). Die API prüft beim Registrieren, dass das eingebettete XML dem aus dem Snapshot erzeugten gleicht. |
+| XML-Bibliothek    | `fast-xml-parser` (pure JS) zum Lesen (CII und UBL) und Schreiben (CII). Kein `@e-invoice-eu/core` (nur Erzeugung, großes Datenmodell, wir brauchen eine kleine Teilmenge).                        |
+| Validierung       | Spike V: EN16931-Schematron (CEN, XSLT) mit `saxon-js` in Node, vorab mit `xslt3` zu SEF kompiliert. Klappt das nicht: eigene Pflichtfeld- und Summenprüfung, Schematron nur im Test per KoSIT-Validator. |
+
+## Gemeinsame Technik (`packages/shared/src/eRechnung/`)
+
+- `eRechnungTypen.ts`: kleines Modell der genutzten EN-16931-Felder (BT-Nummern als Kommentar): Nummer (BT-1),
+  Datum (BT-2), Typ (BT-3: 380 Rechnung, 381 Gutschrift, 384 Korrektur), Währung, Leistungsdatum/-zeitraum,
+  Verkäufer (Name, USt-IdNr./Steuernummer, Anschrift, Kontakt, E-Mail), Käufer (dito, Käuferreferenz/Leitweg-ID),
+  Zahlung (IBAN, Fälligkeit, Zahlungsbedingungen), Positionen (Text, Artikelnr., GTIN, Menge, Einheit, Nettopreis,
+  Netto, Steuerkategorie, Satz), Steueraufschlüsselung je Kategorie/Satz, Summen (BT-106..115), Freitexte (BT-22).
+- `eRechnungLesen.ts`: XML → Modell, erkennt CII (`rsm:CrossIndustryInvoice`) und UBL (`Invoice`/`CreditNote`),
+  liefert Profil (GuidelineSpecifiedDocumentContextParameter / CustomizationID) und Lesefehler.
+- `eRechnungPruefen.ts`: eigene Prüfung ohne Schematron: Pflichtfelder für § 14 UStG, Summen (Positionen = Netto,
+  Netto + USt = Brutto, USt je Satz ±1 ct), Profil MINIMUM/BASIC-WL → „keine E-Rechnung“. Ergebnis
+  `{stufe: 'ok'|'warnung'|'formatfehler', meldungen: string[]}` mit deutschen Texten.
+- `eRechnungSchreiben.ts`: Modell → CII-XML (ZUGFeRD EN16931, `urn:cen.eu:en16931:2017`), deterministisch
+  (gleicher Snapshot → gleiche Bytes), damit die API den Abgleich machen kann.
+- `zugferdPdf.ts`: `zugferdEinbetten(pdf: Uint8Array, xml: string): Promise<Uint8Array>` mit `pdf-lib`: Anhang
+  `factur-x.xml` (AFRelationship `Alternative`, MIME `text/xml`), `AF`-Eintrag im Katalog, XMP mit `pdfaid:part=3`,
+  `conformance=B` und Factur-X-Extension-Schema (DocumentType INVOICE, Version, ConformanceLevel EN 16931),
+  OutputIntent sRGB-ICC, Dokument-ID. `zugferdXmlAuslesen(pdf)` für Eingang und Abgleich; für den Eingang alternativ
+  `pdfjs-dist` `getAttachments()` (in der API schon da, `pdfLesen.ts`).
+- Tests mit Beispieldateien aus dem KoSIT-Testsuite- bzw. ZUGFeRD-Paket (Lizenz prüfen, sonst selbst erzeugte
+  Fixtures) unter `packages/shared/src/eRechnung/fixtures/`.
+
+## E1: Eingang per Upload (Ziel: Januar 2027)
+
+- **Upload:** `BELEG_DATEI_TYPEN` (`shared/src/belege.ts:52`) um `application/xml`/`text/xml` erweitern
+  (Endung `.xml`). Archiv wie bisher `belege/<sha256>.<ext>`; das Original bleibt das Archivstück.
+- **Erkennen:** Nach dem Upload liest die API die Datei aus dem Archiv (`finanzarchiv.lesen`): XML direkt, PDF über
+  eingebettetes `factur-x.xml`/`zugferd-invoice.xml`/`xrechnung.xml`. Ist es eine E-Rechnung, speichert sie das
+  Modell als JSON am Entwurf (`e_rechnung` Text-Spalte) plus Prüfergebnis (`e_rechnung_pruefung`). Neue Route
+  `POST /finanzen/belege/e-rechnung-lesen` (Schlüssel rein, Modell + Prüfung + Vorschlag raus).
+- **Vorbelegung des Entwurfs:** Rechnungssteller über USt-IdNr. bzw. Name (neue Spalten `ust_id`, `steuernummer`
+  an `fin_rechnungssteller`; ohne Treffer Vorschlag „neu anlegen“ mit den Daten), Belegdatum = BT-2,
+  Lieferanten-Rechnungsnummer (neue Spalte `fremd_nummer` am Entwurf/Beleg, Dublettenwarnung bei gleichem
+  Rechnungssteller + Nummer), Modus **netto**, je Position ein Kategorie-Posten (Text, Menge, Nettopreis, Satz),
+  Kategorie je Rechnungssteller aus dem zuletzt gebuchten Beleg vorgeschlagen. Die bestehende Netto-Korrektur
+  (±10 ct je Satz) gleicht Rundungen aus. Lager-Waren werden von Hand zugeordnet (Abgleich per GTIN → „Später“).
+- **Ansicht:** `ERechnungAnsicht` (neuer Baustein, in `docs/ui-bausteine.md` eintragen): Kopf, Parteien,
+  Positionen (Karten unter `sm`, Tabelle darüber), Steuer, Summen, Zahlung (IBAN, fällig), Prüfmeldungen. Neben der
+  Dateivorschau im Beleg-Entwurf und auf der Belegseite; „Original herunterladen“ (XML bzw. PDF).
+- **Teilübernahme:** Positionen als „privat“ markierbar (siehe „Geklärt“, gemischte Metro-Rechnung), neues Konto
+  „Forderungen an Mitglieder“ im Kontenplan.
+- **Formatfehler:** Hinweis „Keine gültige E-Rechnung, beim Lieferanten neu anfordern“; Buchen bleibt möglich
+  (Übergangszeit, Vorsteuer-Risiko trägt die Finanzer:in), die Meldung steht am Beleg.
+- Validierung per Schematron erst nach Spike V (siehe unten).
+
+## E2: Postfach-Abruf und Prüfliste
+
+- **Postfach:** `rechnung@c4-leipzig.de` bei netcup (legt der Vorstand an). Secret-Abschnitt `rechnungsmail` in
+  `c4-<env>-secrets`, gleiches Schema wie `partymail` (Adresse, Benutzer, Passwort, IMAP/SMTP, Ordner), Leser über
+  `createSecretLeser`. Nicht eingerichtet → Job tut nichts, Seite zeigt Hinweis (wie Party-Mail).
+- **Abruf-Job:** Zweig `{c4:"rechnungsmail-job"}` in `lambda.ts`, eigener Schedule alle 5 Minuten, Lease und UID-Stand
+  wie `privatpartyMail.ts`. Je Mail: Roh-Mail als `belege/eingang/<sha256>.eml` ins Archiv (Nachvollziehbarkeit),
+  dann **je Anhang** (PDF, XML, JPG/PNG/HEIC) ein Beleg-Entwurf im neuen Status `eingegangen` mit Quelle `mail`,
+  Absender, Betreff, Eingang, Mail-Schlüssel. E-Rechnungen wie in E1 erkannt und vorbelegt. Gleicher Datei-Hash
+  schon vorhanden → kein neuer Entwurf, Vermerk im Protokoll. Mails ohne verwertbaren Anhang → Eintrag „ohne Anhang“
+  in der Prüfliste (Mail lesbar, verwerfen). Verarbeitete Mails per IMAP in Ordner `Verarbeitet` verschieben.
+- **Prüfliste „Posteingang“** (Belege, Recht `belege:buchen` bzw. das Recht, das heute Einreichungen prüft):
+  neben „Eingereicht“ ein Reiter „Posteingang“ mit Absender, Lieferant, Datum, Betrag, Prüfstufe. Aktionen:
+  **Übernehmen** (öffnet den Entwurf zum Bearbeiten/Buchen wie heute) und **Verwerfen mit Grund** (Schnellwahl
+  „Privateinkauf“, „Doppelt“, „Keine Rechnung“, Freitext). Verworfene bleiben mit Grund sichtbar (Filter), das Archiv
+  behält die Datei. `ENTWURF_STATUS` (`shared/src/belege.ts:750`) um `eingegangen` erweitern.
+- **Push** an Finanzer:innen bei neuem Posteingang (neue Art in `benachrichtigungen`, gesammelt je Abruf).
+- Doku: `docs/finanzen.md` Abschnitt Belege + Verfahrensdokumentation (Eingangsweg, Prüfung, Verwerfen).
+
+## A1: Stammdaten für den Ausgang
+
+- **Verein** (`fin_rechnung_einstellungen`, neue Spalten, Einstellungsseite): `strasse`, `plz`, `ort`, `land`
+  (Standard `DE`), `kontakt_name`, `kontakt_telefon`, `kontakt_email` (BT-41..43), `rechnung_email` (BT-34,
+  Absender), plus Mail-Vorlage `versand_betreff`, `versand_text` (Platzhalter wie `fusstext`). `anschrift` wird aus
+  den Feldern gebildet; kein Altdaten-Sonderfall (dev-Daten neu anlegen).
+- **Externe Empfänger** (`fin_rechnungsempfaenger`): `strasse`, `plz`, `ort`, `land`, `kaeuferreferenz`
+  (Leitweg-ID/Bestellzeichen, optional), E-Mail bleibt. Snapshot in `fin_rechnungen` um die Felder erweitern.
+- **Mitglieder:** Profil-Adresse ist Freitext → Zeilen in BT-50/51/163, Land `DE`; EN 16931 verlangt beim Käufer nur
+  das Land.
+- **Posten:** `einheit` (Freitext) bekommt `einheit_code` (UN/ECE Rec 20): Auswahl Stück `C62` (Standard), Liter
+  `LTR`, Kilogramm `KGM`, Stunde `HUR`, Tag `DAY`, Pauschale `LS`, Kasten `XCS`; Anzeige-Label deutsch in `i18n.ts`.
+- **Steuerkategorie:** nur 19 %/7 % → `S` (keine steuerfreien Ausgangsposten). Pfand wird als eigene Position mit dem
+  Satz des Postens ausgegeben.
+- **Brutto-Rechnungen:** EN 16931 rechnet netto. `rechnungBerechnen` liefert je Satz Netto und USt; die Netto-Beträge
+  der Positionen werden per Restverteilung so gerundet, dass ihre Summe dem Satz-Netto entspricht. Durch Schematron
+  (BR-CO-10, BR-CO-17, BR-S-08) absichern; Testfälle mit krummen Brutto-Preisen.
+
+## A2: ZUGFeRD erzeugen
+
+- Beim Stellen (und für Stornorechnungen, Typ 381 bzw. 384 mit Bezug BT-25 auf das Original) erzeugt der Browser wie
+  heute das PDF, dazu `eRechnungSchreiben(snapshot)` und `zugferdEinbetten`. Hochladen wie bisher
+  (`rechnungen/<sha256>.pdf`); zusätzlich das XML als `rechnungen/<sha256>.xml` ins Archiv (Datenexport und GoBD).
+- **PDF/A-3:** Schrift ist schon eingebettet (Noto Sans, `protokoll/pdf/schriften.ts`). Zu prüfen im Spike Z:
+  Logo-PNG mit Transparenz (in PDF/A-3 erlaubt), Farbräume (OutputIntent), XMP. Prüfung mit veraPDF (lokal/Test,
+  Profil PDF/A-3b) und dem XML gegen Schematron.
+- **API beim Registrieren** (`POST /finanzen/rechnungen/:id/datei`): liest das PDF, zieht das XML heraus und
+  vergleicht es byte-genau mit `eRechnungSchreiben` aus dem gespeicherten Snapshot; Abweichung → 422, PDF wird nicht
+  registriert. Damit kann der Browser keine abweichende Rechnung archivieren.
+- Bestehende PDFs (vor A2) bleiben, wie sie sind; „PDF erzeugen“ auf der Detailseite erzeugt nur für Rechnungen ohne
+  Datei. Kein Nachrüsten alter Rechnungen.
+- Detailseite: Kennzeichen „E-Rechnung (ZUGFeRD)“, Download PDF, Download XML.
+
+## A3: Versand per Mail
+
+- Absenderpostfach = `rechnungsmail` (E2), SMTP via `nodemailer`, nach dem Senden per IMAP APPEND in „Gesendet“.
+- **Dialog „Rechnung senden“** auf der Rechnungsseite (Recht wie Stellen): An (vorbelegt mit der E-Mail des
+  Empfängers bzw. Mitglieds, änderbar, mehrere erlaubt), CC (optional), Betreff und Nachricht aus der Vorlage mit
+  Platzhaltern (`{nummer}`, `{betrag}`, `{faellig}`, `{name}`), frei änderbar, Anhang (fester ZUGFeRD-PDF, Name
+  `Rechnung-<nummer>.pdf`), Vorschau, dann „Senden“. Nichts geht ohne diesen Dialog raus, kein automatischer Versand.
+- **Protokoll** `fin_rechnung_versand` (nur INSERT): Rechnung, an, cc, betreff, text, gesendet_von, gesendet_am,
+  Message-ID, Fehler. Detailseite zeigt den Verlauf; erneutes Senden erlaubt (neuer Eintrag).
+- Download bleibt wie heute; „Als versendet markieren“ für den Fall, dass die Finanzer:in selbst verschickt.
+- Hinweis im Dialog bei B2B-Empfänger ab 2028 ohne E-Mail: „E-Mail-Adresse fehlt“.
+
+## Spikes (vor bzw. am Anfang der jeweiligen Phase)
+
+- **Spike V (Validierung, vor E1-Ende):** CEN-EN16931-Schematron (CII und UBL) mit `xslt3` zu SEF kompilieren
+  (Build-Schritt, SEF ins Repo), in der Lambda mit `saxon-js` ausführen. Messen: Laufzeit, Bundle-Größe, Kaltstart.
+  Erfolg → `eRechnungPruefen` ruft zusätzlich Schematron, Meldungen mit Regel-ID. Misserfolg → nur eigene Prüfung.
+- **Spike Z (PDF/A-3, Anfang A2):** react-pdf-Ausgabe + `pdf-lib`-Nachbearbeitung gegen veraPDF und einen
+  ZUGFeRD-Validator (z. B. Mustang-CLI lokal). Scheitert PDF/A-3: PDF serverseitig mit react-pdf in Node erzeugen und
+  dort nachbearbeiten (Komponente dann nach `shared`). Ein Fallback auf reines XML ist laut Entscheidung nicht gewollt.
+
+## Reihenfolge und Sessions
+
+1. **E1 + Spike V** (eine Session, Januar 2027): Shared-Modul lesen/prüfen, Upload, Vorbelegung, Ansicht.
+2. **E2** (eine Session, Q1 2027): Postfach, Job, Prüfliste, Push. Voraussetzung: Postfach + Secret eingerichtet.
+3. **A1 + A2 + Spike Z** (eine Session, Q2 2027): Stammdaten, XML, ZUGFeRD, Abgleich.
+4. **A3** (eine Session, Q2/Q3 2027): Versand-Dialog und Protokoll.
+5. Ab Herbst 2027 Probelauf: echte ZUGFeRD-Rechnungen an zwei, drei Geschäftspartner, Rückmeldung einholen, bevor es
+   ab 01.01.2028 Pflicht wird.
+
+Je Session: Phasen-`implementer`, danach `tester` (`pnpm e2e`), `browser-check` für neue Flows mit `Prüfablauf`
+(Upload E-Rechnung, Posteingang verwerfen/übernehmen, Rechnung senden: alle `Spec: ja`). Migrationen ab der dann
+nächsten freien Nummer (heute 0356), je Statement eine Datei plus `down/`.
+
+Docs je Phase: `docs/finanzen.md` (Belege, Rechnungen, Verfahrensdokumentation), `docs/ui-bausteine.md`
+(`ERechnungAnsicht`, Versand-Dialog), `docs/benachrichtigungen.md` (neue Push-Art), `docs/plans/finanzen.md`
+(Tabelle „Stand“: neue Zeile E-Rechnung), `docs/README.md` unverändert (Teil von Finanzen).
+
+## Geklärt (12/2026)
+
+- Umsatz 2026 unter 800.000 €: 2027 sind Ausgangsrechnungen als PDF noch erlaubt, Pflicht ab 01.01.2028.
+- Keine steuerfreien Ausgangsposten: Steuerkategorie nur `S` (19 %/7 %), 0 % wird beim Stellen abgelehnt.
+- Privateinkäufe: vorerst nur Verwerfen mit Grund; eine Forderung an das Mitglied kann später dazukommen.
+- **Verworfene Eingänge festhalten:** Eine an den Verein adressierte Rechnung ist ein empfangener Geschäftsbrief
+  (§ 147 AO), auch wenn sie privat ist. Daher: Datei und Roh-Mail liegen im Object-Lock-Archiv; das Verwerfen ist ein
+  unveränderlicher Eintrag (`fin_beleg_eingang_entscheidungen`, nur INSERT: Entwurf, Entscheidung, Grund, von, am,
+  Datei-Hash) und steht im Datenexport. Ein verworfener Eingang lässt sich nicht still zurückholen, nur über einen
+  neuen Eintrag „wieder geöffnet“ mit Begründung. Die Monats-Festschreibung warnt, solange der Posteingang des Monats
+  offene Einträge hat.
+- **Gemischte Metro-Rechnung** (privat und Verein in einem Einkauf): Eine E-Rechnung bildet genau einen Kassenvorgang
+  ab, ZUGFeRD trennt nichts. Empfehlung: an der Kasse **getrennt bezahlen**, dann kommen zwei Rechnungen und die private
+  wird verworfen. Für den Fall, dass es doch gemischt ankommt, gibt es eine **Teilübernahme** (E1): Im Entwurf aus einer
+  E-Rechnung lässt sich jede Position als „privat“ markieren (optional mit Mitglied). Private Positionen werden nicht
+  zu Belegposten (keine Vorsteuer, kein Aufwand); der Beleg trägt den Vermerk „Teilbeleg, Privatanteil x €“ mit der
+  Liste der Positionen, das Original hängt unverändert dran. Bezahlweg:
+  Beide Wege gehören zu E1 (heute legen immer Mitglieder aus, künftig zahlt evtl. das Vereinskonto):
+  - Mitglied hat an der Kasse alles bezahlt → Zahlweg Auslage, erstattet wird nur der Vereinsanteil.
+  - Verein hat alles bezahlt (Bank/Bar) → der Privatanteil wird als Posten auf das neue Konto „Forderungen an
+    Mitglieder“ (neutral, ohne USt) gebucht, damit die Summe dem Zahlbetrag entspricht. Ausgleich bucht die
+    Finanzer:in vorerst frei; eine Forderungsverwaltung kommt später.
+
+## Später
+
+- Forderungen an Mitglieder verwalten (Privatanteile, Ausgleich, Mahnung).
+- Lager-Abgleich per GTIN/Lieferanten-Artikelnummer (Metro-Positionen automatisch der Ware zuordnen).
+- IBAN/Fälligkeit aus Eingangsrechnungen für Überweisungen (mit Scheibe 6, Konto).
+- XRechnung-CIUS und Portal-Versand an Behörden, falls das häufiger wird.
+- Umstellung auf XRechnung 4.0 / EN 16931-1:2026, sobald final.
+
+## Quellen
+
+- [BMF-FAQ E-Rechnung](https://www.bundesfinanzministerium.de/Content/DE/FAQ/e-rechnung.html)
+- [IHK Köln: BMF-Schreiben vom 15.10.2025](https://www.ihk.de/koeln/hauptnavigation/recht-steuern/steuern/bmf-schreiben-zur-e-rechnung-vom-15-10-2025-6774012)
+- [KPMG: zweites BMF-Schreiben](https://kpmg.com/de/de/home/themen/2025/10/bmf-ust-e-rechnung-neu.html)
+- [DIHK: 2027 endet die Übergangsfrist für größere Betriebe](https://www.dihk.de/de/serviceportal/fuer-gewerbetreibende-unternehmer/recht-regeln-und-sicherheit/e-rechnung-2027-endet-fuer-groessere-betriebe-die-allgemeine-uebergangsfrist--194590)
+- [IWW: E-Rechnung im Verein](https://www.iww.de/vb/vereinsmanagement/rechnungslegung-die-e-rechnung-im-verein-faq-der-finanzverwaltung-geht-auf-besonderheiten-ein-f164126)
+- [VIBSS FAQ Vereine](https://bsb.vibss.de/vereinsmanagement/steuern/elektronische-rechnung/faq?type=123)
+- [Lexware: Ausnahmen (Kleinbetrag 250 €)](https://www.lexware.de/wissen/faktura-warenwirtschaft/e-rechnung-ausnahmen/)
+- [XRechnung 4.0 Pre-Release](https://www.vatupdate.com/2026/10/04/kosit-releases-xrechnung-4-0-pre-release-with-major-billing-updates/)

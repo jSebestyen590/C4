@@ -376,6 +376,7 @@ FinTS-Überweisungen, E-Rechnung.
 | 10 Unentgeltliche Abgaben | offen                                                                                                                                                                                                               |
 | 11 Navigation             | offen (Untermenü; Idee „zwei Seiten nebeneinander" noch zu durchdenken)                                                                                                                                             |
 | 12 Auslagen-Auswertung    | umgesetzt, Plan [finanzen-auslagen.md](./finanzen-auslagen.md)                                                                                                                                                      |
+| E-Rechnung                | geplant, Plan [e-rechnung.md](./e-rechnung.md) (Eingang 2027, Ausgang ZUGFeRD bis 2028)                                                                                                                             |
 
 ## Verifikation (je Scheibe)
 
