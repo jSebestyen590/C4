@@ -22,7 +22,7 @@ import { notifications } from '@mantine/notifications';
 import { IconPlus } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { SteuersaetzeKontext, satzProzent } from '../steuersaetze';
 import {
   BELEG_MODI,
@@ -47,6 +47,7 @@ import {
 } from '@c4/shared';
 import { useApi, unwrap } from '../api';
 import { BelegEinreichungKopf, BelegVerwerfenDialog } from '../BelegEinreichungKopf';
+import { posteingangPfad } from '../posteingangLogik';
 import { BelegPostenTabellen, type PostenBetraege } from '../BelegPostenTabellen';
 import { BelegNeueWare } from '../BelegNeueWare';
 import { FeldZeile } from '../FeldZeile';
@@ -557,6 +558,8 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
   const stueckHinweis = stueckelungHinweis(berechnung.summe, form.gegeben, form.wechselgeld);
   const zahler = (mitglieder.data ?? []).find((m) => m.sub === form.mitgliedId);
   const eingereicht = entwurf.data?.status === 'eingereicht';
+  // Drafts from the Rechnungs-Mail inbox have no creator (system); they cannot be deleted, only discarded there.
+  const mailEingang = !!entwurf.data && entwurf.data.erstelltVon === null;
   const dateiUrl = lokaleUrl ?? entwurf.data?.dateiUrl ?? null;
   const vorschauAn = vorschauWahl ?? eingereicht;
   const eigenbeleg = formularEigenbeleg(form);
@@ -1223,6 +1226,15 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
                     onClick={() => setEinreichungVerwerfen(true)}
                   >
                     Verwerfen
+                  </Button>
+                ) : mailEingang && entwurf.data ? (
+                  <Button
+                    component={Link}
+                    to={posteingangPfad(entwurf.data.id)}
+                    variant="subtle"
+                    color="red"
+                  >
+                    Im Posteingang verwerfen
                   </Button>
                 ) : (
                   <Button

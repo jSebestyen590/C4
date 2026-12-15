@@ -161,6 +161,9 @@ Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und 
 
 ## Dialoge und Hinweise
 
+- `PosteingangGrundDialog` (`PosteingangGrundDialog.tsx`): `BestaetigenDialog` mit Pflicht-Begründung (`Textarea`, höchstens 500 Zeichen); mit `schnellwahl`
+  zusätzlich Buttons für häufige Gründe (`VERWERF_SCHNELLWAHL` in `posteingangLogik.ts`), die das Textfeld füllen. Props `titel`, `bestaetigenText`, `hinweis`,
+  `onBestaetigt(grund)`. Genutzt für Verwerfen und Wieder öffnen eines Posteingang-Eintrags.
 - `BestaetigenDialog` (`BestaetigenDialog.tsx`): Bestätigung vor destruktiven Aktionen, zeigt den API-Fehlertext;
   `titel`, `bestaetigenText`, `color`, `gesperrt`, `groesse`, `onBestaetigt` (async). Kein `window.confirm`.
 - `SchulungZustandBadge` (`schulungAnzeige.tsx`): Badge für den Fälligkeitszustand (`nie`, `abgelaufen`, `laeuft_ab`, `gueltig`) in Farbe

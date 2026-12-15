@@ -233,6 +233,16 @@ export function idQuellen(): IdQuelle[] {
       filter: entwurf,
     },
     {
+      // Offene Mail-Eingänge zuerst, sonst verworfene; ohne Eingänge wird die Route übersprungen.
+      routen: ['/finanzen/posteingang/:id'],
+      param: 'id',
+      abfragen: [
+        { api: '/api/finanzen/posteingang', query: { ansicht: 'offen' }, liste: 'eintraege' },
+        { api: '/api/finanzen/posteingang', query: { ansicht: 'verworfen' }, liste: 'eintraege' },
+      ],
+      feld: 'id',
+    },
+    {
       routen: ['/belege/:id'],
       param: 'id',
       abfragen: [{ api: '/api/finanzen/einreichungen' }],
