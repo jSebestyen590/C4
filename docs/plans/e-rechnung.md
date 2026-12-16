@@ -115,6 +115,9 @@ bis auf einen fremden Themen-Spec.
   Anzahl und `eRechnungPosition` haben (`belegVereinsPosten` filtert beide Arten). Fixture `cii-pfand-leergut`.
 - **Lambda-Speicher:** bleibt bei 512 MB. Auf dev nach Uploads von CII, UBL und ZUGFeRD-PDF höchstens 428 MB genutzt (ohne
   E-Rechnung 400 MB), kein Out-of-Memory. Treten OOMs auf, auf 768 MB erhöhen.
+- **Feedback 1 (12/2026):** Upload-Hinweis nennt XML, Vorschau-Knopf bei XML deaktiviert (Vorschau nie eingeblendet),
+  Positionstabelle der `ERechnungAnsicht` so kompakt wie die Posten-Tabellen. Waren-Zuordnung je Rechnungssteller und
+  Artikelnummer/GTIN (gelernt, nicht per KI) bleibt ein eigenes Paket nach dem Merge (siehe „Später“).
 - **Offen:** Flow-Specs (`Spec: ja` unten) vor dem Merge; Schematron-Meldungen sind englisch; Mitglieder-Seiten zeigen bei XML nur Hinweis
   und Download; `entwurfKopieren` übernimmt keine E-Rechnung-Daten; Testdaten auf dev (B-2026-0026, „Großhandel Muster GmbH“) ohne
   E2E-Präfix.
