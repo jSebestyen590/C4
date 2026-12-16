@@ -266,14 +266,14 @@ export function ERechnungAnsicht({
   const privat = new Set(privatPositionen);
   const m = modell;
   const posten = m.positionen.map((p, i) => ({ p, i }));
-  const privatSchalter = (i: number) =>
+  const privatSchalter = (i: number, mitLabel = true) =>
     onPrivat && (
       <Switch
         size="md"
-        label="privat"
+        label={mitLabel ? 'privat' : undefined}
         checked={privat.has(i)}
         onChange={() => onPrivat(i)}
-        py={6}
+        py={mitLabel ? 6 : 0}
         aria-label={`Position ${i + 1} ist privat`}
       />
     );
@@ -378,7 +378,7 @@ export function ERechnungAnsicht({
                 <Table.Th ta="right">Nettopreis</Table.Th>
                 <Table.Th ta="right">Netto</Table.Th>
                 <Table.Th ta="right">Satz</Table.Th>
-                {onPrivat && <Table.Th>Privat</Table.Th>}
+                {onPrivat && <Table.Th>privat</Table.Th>}
               </Table.Tr>
             }
             zeile={({ p, i }) => (
@@ -391,7 +391,7 @@ export function ERechnungAnsicht({
                 <Table.Td ta="right">{formatEuro(p.nettopreisCent)}</Table.Td>
                 <Table.Td ta="right">{formatEuro(p.nettoCent)}</Table.Td>
                 <Table.Td ta="right">{satzProzent(p.steuersatz)}</Table.Td>
-                {onPrivat && <Table.Td>{privatSchalter(i)}</Table.Td>}
+                {onPrivat && <Table.Td>{privatSchalter(i, false)}</Table.Td>}
               </Table.Tr>
             )}
           />
