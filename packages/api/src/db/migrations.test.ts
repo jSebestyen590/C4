@@ -8,6 +8,11 @@ const dir = path.join(import.meta.dirname, 'migrations');
  * merged before the first release; 0010 and higher all satisfy the checks, so they are guarded here.
  */
 const ERSTE_GEPRUEFTE = 10;
+/**
+ * Numbers reserved for the branch e-rechnung-postfach (0366-0373, plus buffer up to 0379) while it is not merged;
+ * the Angebote migrations start at 0380. Remove this and renumber the Angebote migrations once it is in main.
+ */
+const RESERVIERT = (n: number): boolean => n >= 366 && n <= 379;
 const ups = readdirSync(dir)
   .filter((f) => f.endsWith('.sql') && Number(f.slice(0, 4)) >= ERSTE_GEPRUEFTE)
   .sort();
@@ -39,6 +44,10 @@ describe('migration files', () => {
 
   it('are numbered without gaps or duplicates', () => {
     const nummern = ups.map((f) => Number(f.slice(0, 4)));
-    expect(nummern).toEqual(nummern.map((_, i) => ERSTE_GEPRUEFTE + i));
+    const erwartet: number[] = [];
+    for (let n = ERSTE_GEPRUEFTE; erwartet.length < nummern.length; n++) {
+      if (!RESERVIERT(n) || nummern.includes(n)) erwartet.push(n);
+    }
+    expect(nummern).toEqual(erwartet);
   });
 });

@@ -311,11 +311,11 @@ function zahlZuCent(zahl: string): number | undefined {
   return Number.isFinite(n) ? Math.round(n * 100) : undefined;
 }
 
-const ZAHL = /\d+(?:[.,]\d+)*/g;
+const ZAHL = /\d{1,7}(?:[.,]\d{1,3}){0,2}/g;
 
 /** The first amount of a price text ("0,45 €", "1.79", "1.99*") in cents. */
 export function parsePreisCent(text: string): number | undefined {
-  const m = text.match(/\d+(?:[.,]\d+)*/);
+  const m = text.match(/\d{1,7}(?:[.,]\d{1,3}){0,2}/);
   return m ? zahlZuCent(m[0]) : undefined;
 }
 
@@ -340,7 +340,7 @@ const EINHEIT_FAKTOR: Record<string, { einheit: GrundpreisEinheit; faktor: numbe
  */
 export function parseGrundpreis(text: string): Grundpreis | undefined {
   const m = text.match(
-    /(\d+(?:[.,]\d+)?)\s*(kg|ml|g|l|stück|stk|st)(?![a-zäöüß])\.?\s*=\s*([^)]*)/i,
+    /(\d{1,5}(?:[.,]\d{1,3})?)\s{0,3}(kg|ml|g|l|stück|stk|st)(?![a-zäöüß])\.?\s{0,3}=\s{0,3}([^)]{0,40})/i,
   );
   if (!m) return undefined;
   const menge = Number(m[1]!.replace(',', '.'));
