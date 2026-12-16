@@ -1419,14 +1419,23 @@ export interface ErstattungErgebnisDto {
 /** Draft `erstellt_von` of everything the mail job creates. */
 export const RECHNUNGSMAIL_SYSTEM_SUB = 'system:rechnungsmail';
 
-export const POSTEINGANG_ANSICHTEN = ['offen', 'verworfen'] as const;
+/**
+ * `offen`: status `eingegangen`; `uebernommen`: taken over (draft, not booked yet); `gebucht`: booked (read from the
+ * decision protocol, the draft is gone); `verworfen`: discarded.
+ */
+export const POSTEINGANG_ANSICHTEN = ['offen', 'uebernommen', 'gebucht', 'verworfen'] as const;
 export type PosteingangAnsicht = (typeof POSTEINGANG_ANSICHTEN)[number];
 /** Query of `GET /api/finanzen/posteingang`. */
 export const posteingangAbfrageSchema = z.object({
   ansicht: z.enum(POSTEINGANG_ANSICHTEN).default('offen'),
 });
 
-export const POSTEINGANG_ENTSCHEIDUNGEN = ['uebernommen', 'verworfen', 'wieder_geoeffnet'] as const;
+export const POSTEINGANG_ENTSCHEIDUNGEN = [
+  'uebernommen',
+  'verworfen',
+  'wieder_geoeffnet',
+  'gebucht',
+] as const;
 export type PosteingangEntscheidung = (typeof POSTEINGANG_ENTSCHEIDUNGEN)[number];
 
 /** Body of `POST /api/finanzen/posteingang/:id/verwerfen` and `.../wieder-oeffnen`: the reason is required. */
@@ -1439,6 +1448,8 @@ export interface BelegMailAnhang {
   typ: string;
   groesse: number;
   verwertet: boolean;
+  /** Set when the file is the same e-invoice as this other attachment of the mail (no entry made from it). */
+  gleicheERechnungWie?: string;
 }
 
 /** Header and text of the mail a draft came from (stored with the draft as JSON). */
@@ -1455,10 +1466,34 @@ export interface BelegMail {
   anhaenge: BelegMailAnhang[];
 }
 
+/** Status of a Posteingang entry: the draft status, or `gebucht` (the draft became a Beleg). */
+export type PosteingangStatus = EntwurfStatus | 'gebucht';
+
+/** The same invoice number is already known: as a booked Beleg or as another Posteingang entry. */
+export type PosteingangDoppelteNummerDto =
+  { art: 'beleg'; belegId: string; nummer: string } | { art: 'eingang'; id: string };
+
+/** Booked Beleg of a Posteingang entry (view `gebucht`). */
+export interface PosteingangBelegDto {
+  id: string;
+  /** Belegnummer `B-YYYY-NNNN`. */
+  nummer: string;
+}
+
+/** Another entry of the same mail (several attachments). */
+export interface PosteingangGeschwisterDto {
+  /** Id of the entry (of the former draft for a booked one). */
+  id: string;
+  dateiName: string | null;
+  status: PosteingangStatus;
+  /** Set for a booked entry. */
+  belegId: string | null;
+}
+
 /** Row of the Posteingang list. */
 export interface PosteingangEintragDto {
   id: string;
-  status: EntwurfStatus;
+  status: PosteingangStatus;
   /** Name of the sender, else the address. */
   absender: string | null;
   absenderAdresse: string | null;
@@ -1475,6 +1510,16 @@ export interface PosteingangEintragDto {
   dateiName: string | null;
   verworfenGrund: string | null;
   verworfenAm: string | null;
+  /** Position (from 1) and number of the entries of the same mail; null in the view `gebucht`. */
+  anhangNr: number | null;
+  anhaengeGesamt: number | null;
+  /** The invoice number of the e-invoice is known already; null without e-invoice or without a hit. */
+  doppelteNummer: PosteingangDoppelteNummerDto | null;
+  /** Booked Beleg (view `gebucht`), else null. */
+  beleg: PosteingangBelegDto | null;
+  /** When and by whom the entry was booked (view `gebucht`), else null. */
+  gebuchtAm: string | null;
+  gebuchtVon: FinanzMitgliedDto | null;
 }
 
 /** Entry of the decision protocol of one Posteingang entry. */
@@ -1501,6 +1546,8 @@ export interface PosteingangDetailDto extends PosteingangEintragDto {
   /** Check result with the findings (the list rows only carry `pruefstufe`). */
   eRechnungPruefung: ERechnungPruefung | null;
   entscheidungen: PosteingangEntscheidungDto[];
+  /** The other entries of the same mail (several attachments), also the booked ones. */
+  geschwister: PosteingangGeschwisterDto[];
 }
 
 /** `GET /api/finanzen/posteingang-status`. */

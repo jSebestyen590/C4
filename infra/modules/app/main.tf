@@ -566,11 +566,13 @@ resource "aws_scheduler_schedule" "mail_job" {
 }
 
 # Rechnungs-Mail job: files the mails of the invoice mailbox (rechnung@...) into the Posteingang of the
-# Belege every 5 minutes. Does nothing while the secret section `rechnungsmail` is missing.
+# Belege (dev: every 5 minutes, prod: hourly from 7 to 22 o'clock). Does nothing while the secret section `rechnungsmail` is missing.
 resource "aws_scheduler_schedule" "rechnungsmail_job" {
   name                = "${local.name}-rechnungsmail-job"
   description         = "Fetches new mails of the Rechnungs-Mail into the Posteingang of the Belege"
   schedule_expression = var.rechnungsmail_job_rate
+  # Cron expressions (prod: hourly during the day) run in local time.
+  schedule_expression_timezone = "Europe/Berlin"
 
   flexible_time_window {
     mode = "OFF"

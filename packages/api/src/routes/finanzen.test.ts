@@ -4335,6 +4335,218 @@ describe('finanzen', () => {
       expect(csv).toContain('Rechnung 42');
       expect(strFromU8(dateien['index.xml']!)).toContain('beleg_eingang.csv');
     });
+
+    /** Aufwand category, Rechnungssteller and 1000 EUR on the Bank, to book taken-over entries. */
+    async function buchungsSetup(t: Awaited<ReturnType<typeof posteingangSetup>>) {
+      const post = async (pfad: string, body: unknown) =>
+        (await (await t.roh('admin-token', 'POST', pfad, body)).json()) as Dto;
+      const kat = (await post('/konten', { name: 'Material', art: 'aufwand' })).id as string;
+      const steller = (
+        await post('/rechnungssteller', { name: 'Großhandel Muster', ustId: 'DE 123 456 789' })
+      ).id as string;
+      await t.buchen({
+        datum: '2027-01-02',
+        text: 'Startguthaben',
+        quelleTyp: 'umbuchung',
+        zeilen: [
+          { kontoId: 'eroeffnung', betragCent: -100000 },
+          { kontoId: 'bank', betragCent: 100000 },
+        ],
+      });
+      const daten = (extra: Dto = {}) => ({
+        rechnungsstellerId: steller,
+        belegdatum: '2027-01-05',
+        belegsummeCent: 1190,
+        posten: [
+          {
+            kategorieId: kat,
+            text: 'Cola',
+            anzahlMilli: 1000,
+            einzelpreisCent: 1190,
+            steuersatz: 1900,
+          },
+        ],
+        zahlweg: 'bank',
+        bezahldatum: '2027-01-06',
+        ...extra,
+      });
+      /** Takes the entry over, completes it (same file) and books it. */
+      const buchen = async (id: string, extra: Dto = {}, uebernommen = false) => {
+        if (!uebernommen)
+          expect(
+            (await t.roh('admin-token', 'POST', `/posteingang/${id}/uebernehmen`)).status,
+          ).toBe(200);
+        const e = await t.lesen<Dto>('admin-token', `/beleg-entwuerfe/${id}`);
+        const put = await t.roh('admin-token', 'PUT', `/beleg-entwuerfe/${id}`, {
+          daten: daten({ datei: e.daten.datei, ...extra }),
+        });
+        expect(put.status, await put.clone().text()).toBe(200);
+        const w = (await t.lesen<Dto>('admin-token', `/beleg-entwuerfe/${id}`)).warnungen as Dto[];
+        const res = await t.roh('admin-token', 'POST', `/beleg-entwuerfe/${id}/buchen`, {
+          idempotenzSchluessel: crypto.randomUUID(),
+          bestaetigt: w.map((x) => x.code),
+        });
+        expect(res.status, await res.clone().text()).toBe(201);
+        return (await res.json()) as Dto;
+      };
+      return { daten, buchen, steller };
+    }
+
+    it('locks the file of a taken-over entry', async () => {
+      const t = await posteingangSetup();
+      const s = await buchungsSetup(t);
+      const id = await t.mitPdf();
+      await t.roh('admin-token', 'POST', `/posteingang/${id}/uebernehmen`);
+      const e = await t.lesen<Dto>('admin-token', `/beleg-entwuerfe/${id}`);
+      const put = (datei: unknown, notiz?: string) =>
+        t.roh('admin-token', 'PUT', `/beleg-entwuerfe/${id}`, {
+          daten: s.daten({ datei, ...(notiz && { notiz }) }),
+        });
+      const entfernt = await put(null);
+      expect(entfernt.status).toBe(409);
+      expect(JSON.stringify(await entfernt.json())).toContain('kann nicht geändert werden');
+      expect(
+        (
+          await put({
+            ...e.daten.datei,
+            sha256: 'f'.repeat(64),
+            schluessel: `belege/${'f'.repeat(64)}.pdf`,
+          })
+        ).status,
+      ).toBe(409);
+      expect((await put(e.daten.datei, 'Notiz')).status).toBe(200);
+    });
+
+    it('moves an entry through the views offen, uebernommen and gebucht', async () => {
+      const t = await posteingangSetup();
+      const s = await buchungsSetup(t);
+      const id = await t.mitPdf();
+      const ansicht = async (a: string) =>
+        (await t.lesen<Dto>('vorstand-token', `/posteingang?ansicht=${a}`)).eintraege as Dto[];
+      expect(await ansicht('uebernommen')).toEqual([]);
+      await t.roh('admin-token', 'POST', `/posteingang/${id}/uebernehmen`);
+      expect(await ansicht('offen')).toEqual([]);
+      expect((await ansicht('uebernommen')).map((e) => e.id)).toEqual([id]);
+      expect(await ansicht('gebucht')).toEqual([]);
+
+      const beleg = await s.buchen(id, {}, true);
+      expect(await ansicht('uebernommen')).toEqual([]);
+      expect(await ansicht('verworfen')).toEqual([]);
+      expect(await ansicht('gebucht')).toMatchObject([
+        {
+          id,
+          status: 'gebucht',
+          betreff: 'Rechnung 42',
+          dateiName: 'RE-42.pdf',
+          lieferant: 'Großhandel Muster',
+          betragCent: 1190,
+          rechnungsdatum: '2027-01-05',
+          beleg: { id: beleg.id, nummer: beleg.nummer },
+          gebuchtAm: '2027-03-01T10:00:00.000Z',
+          gebuchtVon: { username: 'user-a' },
+          anhangNr: null,
+        },
+      ]);
+      // The draft is gone; the file stays blocked for new mails.
+      expect((await t.roh('vorstand-token', 'GET', `/posteingang/${id}`)).status).toBe(404);
+      const res = await t.roh('admin-token', 'POST', '/datenexporte', {
+        von: '2027-03-01',
+        bis: '2027-03-31',
+      });
+      const [, inhalt] = t.finanzarchiv.exportSchreiben.mock.calls.at(-1)!;
+      const csv = strFromU8(unzipSync(inhalt as Uint8Array)['beleg_eingang.csv']!);
+      expect(res.status).toBe(201);
+      expect(csv).toContain(`${id};gebucht;`);
+      expect(csv).toContain(`${beleg.id};${beleg.nummer}`);
+    });
+
+    it('numbers the attachments of one mail and lists the siblings, also booked ones', async () => {
+      const t = await posteingangSetup();
+      const s = await buchungsSetup(t);
+      await t.eingang({
+        betreff: 'Zwei Rechnungen',
+        anhaenge: [
+          { filename: 'a.pdf', content: Buffer.from('%PDF-1.7 a'), contentType: 'application/pdf' },
+          { filename: 'b.pdf', content: Buffer.from('%PDF-1.7 b'), contentType: 'application/pdf' },
+        ],
+      });
+      await t.abrufen();
+      const liste = (await t.lesen<Dto>('vorstand-token', '/posteingang')).eintraege as Dto[];
+      expect(liste.map((e) => e.anhaengeGesamt)).toEqual([2, 2]);
+      expect(liste.map((e) => e.anhangNr).sort()).toEqual([1, 2]);
+      const a = liste.find((e) => e.dateiName === 'a.pdf')!;
+      const b = liste.find((e) => e.dateiName === 'b.pdf')!;
+      expect((await t.lesen<Dto>('vorstand-token', `/posteingang/${a.id}`)).geschwister).toEqual([
+        { id: b.id, dateiName: 'b.pdf', status: 'eingegangen', belegId: null },
+      ]);
+      const beleg = await s.buchen(b.id);
+      const d = await t.lesen<Dto>('vorstand-token', `/posteingang/${a.id}`);
+      expect(d.geschwister).toEqual([
+        { id: b.id, dateiName: 'b.pdf', status: 'gebucht', belegId: beleg.id },
+      ]);
+      expect(d.anhaengeGesamt).toBe(2);
+    });
+
+    describe('doppelte Rechnungsnummer', () => {
+      const xmlMail = (xml: string, name = 'RE.xml') => ({
+        betreff: 'E-Rechnung',
+        anhaenge: [{ filename: name, content: Buffer.from(xml), contentType: 'text/xml' }],
+      });
+
+      it('points at a booked Beleg with the same seller and number, and books it with the warning', async () => {
+        const t = await posteingangSetup();
+        const s = await buchungsSetup(t);
+        // Another file (the XML) was booked before: the number is known, the file is not.
+        await t.eingang({
+          anhaenge: [{ filename: 'alt.pdf', content: PDF, contentType: 'application/pdf' }],
+        });
+        await t.abrufen();
+        const alt = (await t.lesen<Dto>('vorstand-token', '/posteingang')).eintraege[0].id;
+        const beleg = await s.buchen(alt, { fremdNummer: 'RE-2026-04711' });
+        await t.eingang(xmlMail(ciiGrosshandel));
+        await t.abrufen();
+        const neu = (await t.lesen<Dto>('vorstand-token', '/posteingang')).eintraege[0] as Dto;
+        expect(neu.doppelteNummer).toEqual({
+          art: 'beleg',
+          belegId: beleg.id,
+          nummer: beleg.nummer,
+        });
+        const d = await t.lesen<Dto>('vorstand-token', `/posteingang/${neu.id}`);
+        expect(d.doppelteNummer).toMatchObject({ art: 'beleg', belegId: beleg.id });
+        // Booking warns for a mail draft too (Rechnungssteller and number come from the draft data).
+        await t.roh('admin-token', 'POST', `/posteingang/${neu.id}/uebernehmen`);
+        const e = await t.lesen<Dto>('admin-token', `/beleg-entwuerfe/${neu.id}`);
+        await t.roh('admin-token', 'PUT', `/beleg-entwuerfe/${neu.id}`, {
+          daten: s.daten({ datei: e.daten.datei, fremdNummer: 'RE-2026-04711' }),
+        });
+        const w = (await t.lesen<Dto>('admin-token', `/beleg-entwuerfe/${neu.id}`))
+          .warnungen as Dto[];
+        expect(w.map((x) => x.code)).toContain('nummer_doppelt');
+      });
+
+      it('points two open entries with the same seller and number at each other', async () => {
+        const t = await posteingangSetup();
+        await t.eingang(xmlMail(ciiGrosshandel));
+        await t.eingang(xmlMail(`${ciiGrosshandel}\n`, 'RE-nochmal.xml'));
+        await t.abrufen();
+        const liste = (await t.lesen<Dto>('vorstand-token', '/posteingang')).eintraege as Dto[];
+        expect(liste).toHaveLength(2);
+        const [x, y] = liste;
+        expect(x!.doppelteNummer).toEqual({ art: 'eingang', id: y!.id });
+        expect(y!.doppelteNummer).toEqual({ art: 'eingang', id: x!.id });
+        // A discarded one no longer counts.
+        await t.roh('admin-token', 'POST', `/posteingang/${y!.id}/verwerfen`, { grund: 'doppelt' });
+        const [rest] = (await t.lesen<Dto>('vorstand-token', '/posteingang')).eintraege as Dto[];
+        expect(rest!.doppelteNummer).toBeNull();
+      });
+
+      it('has no hint for an entry without e-invoice', async () => {
+        const t = await posteingangSetup();
+        await t.mitPdf();
+        const [e] = (await t.lesen<Dto>('vorstand-token', '/posteingang')).eintraege as Dto[];
+        expect(e!.doppelteNummer).toBeNull();
+      });
+    });
   });
 
   describe('Datenexport', () => {

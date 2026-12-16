@@ -127,6 +127,10 @@ Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und 
   und Privatanteil). `BelegVorschau` zeigt für XML nur den Hinweis „E-Rechnung (XML)“ mit Download.
 - `PruefstufeBadge` (in `PosteingangReiter.tsx`, Farben/Texte aus `pruefstufeAnzeige` in `posteingangLogik.ts`): kleines Badge für das Prüfergebnis einer
   E-Rechnung (Geprüft grün, Hinweise gelb, Formatfehler rot; ohne E-Rechnung nichts). Prop `stufe`; in Posteingang-Liste und -Detailseite, überall nutzbar, wo ein Eintrag eine E-Rechnung trägt.
+- `PosteingangMailKopf` (`PosteingangMailKopf.tsx`, Props `eintrag` (`PosteingangDetailDto`), `zumEintrag`): Block „Mail“ eines Posteingang-Eintrags
+  (Von, Eingang, Betreff, Rechnungszusammenfassung, Original-Mail herunterladen); mit `zumEintrag` zusätzlich „Zum Posteingang-Eintrag“. Auf
+  der Posteingang-Detailseite und auf der Entwurf-Seite eines Mail-Eingangs. Dazu in `posteingangLogik.ts`: `STATUS_BADGE`, `eintragZiel`
+  (gebuchte Einträge verlinken den Beleg), `anhangText` („Anhang n von m“), `doppelteNummerText`.
 - `FeldZeile` (`FeldZeile.tsx`): Felder einer Zeile gleich hoch, unten ausgerichtet, Platz für Fehlertexte (`platz`).
 - `BereichLink` (`BereichLink.tsx`): Link von einer Finanzen-Seite in einen anderen Bereich (Event, Ware, Mitglied), öffnet
   in neuem Tab mit kleinem Pfeil-Symbol; `to` plus Anchor-Props (`inherit`, `fw`, `underline`). Links innerhalb der

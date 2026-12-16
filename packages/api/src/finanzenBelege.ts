@@ -60,6 +60,8 @@ import {
   type EntwurfStatus,
   type PosteingangEntscheidung,
   type PosteingangAnsicht,
+  type PosteingangDoppelteNummerDto,
+  type PosteingangStatus,
   RECHNUNGSMAIL_SYSTEM_SUB,
   type BelegeAbfrage,
   type BelegGebuchtDto,
@@ -99,6 +101,7 @@ import {
   type ArtikelDto,
   type ArtikelKategorieVorschlaege,
 } from '@c4/shared';
+import { rechnungsnummerNormalisieren, verkaeuferGleich } from './eRechnung/rechnungssteller';
 import type { Db } from './db/client';
 import {
   finBelege,
@@ -555,7 +558,7 @@ export type PosteingangAktion = 'ok' | 'fehlt' | 'falscher_status' | 'ohne_datei
 /** An entry of the Posteingang: a draft that came from a mail. */
 export interface PosteingangEintrag {
   id: string;
-  status: EntwurfStatus;
+  status: PosteingangStatus;
   daten: BelegEntwurfDaten;
   mail: BelegMail | null;
   mailSchluessel: string | null;
@@ -564,6 +567,37 @@ export interface PosteingangEintrag {
   erstelltAm: string;
   verworfenGrund: string | null;
   verworfenAm: string | null;
+  /** Position and number of the entries of the same mail (null for a booked one). */
+  anhangNr: number | null;
+  anhaengeGesamt: number | null;
+  doppelteNummer: PosteingangDoppelteNummerDto | null;
+  /** Set for a booked entry (`status` `gebucht`): what the decision protocol and the Beleg say. */
+  gebucht: PosteingangGebucht | null;
+}
+
+/** A booked entry of the Posteingang: the draft is gone, the `gebucht` decision and the Beleg remain. */
+export interface PosteingangGebucht {
+  belegId: string;
+  belegNummer: string;
+  /** When and by whom (Cognito sub) it was booked. */
+  am: string;
+  von: string;
+  absender: string | null;
+  betreff: string | null;
+  eingang: string | null;
+  dateiName: string | null;
+  lieferant: string | null;
+  betragCent: number;
+  rechnungsdatum: string;
+  pruefstufe: ERechnungPruefung['stufe'] | null;
+}
+
+/** Another entry of the same mail. */
+export interface PosteingangGeschwister {
+  id: string;
+  dateiName: string | null;
+  status: PosteingangStatus;
+  belegId: string | null;
 }
 
 /** One decision as stored; `von` is a Cognito sub. */
@@ -655,13 +689,18 @@ export interface BelegeStore {
   entwurfKopieren(belegId: string, sub: string): Promise<string | undefined>;
   /** Creates a draft with status `eingegangen` from a mail (created by `system:rechnungsmail`); returns its id. */
   eingangAnlegen(eingabe: EingangNeu): Promise<string>;
-  /** Drafts from mails: `offen` = `eingegangen`, `verworfen` = discarded mail entries; newest first. */
+  /**
+   * Drafts from mails: `offen` = `eingegangen`, `uebernommen` = taken over (`entwurf`), `verworfen` = discarded;
+   * `gebucht` = the `gebucht` decisions (the draft is gone). Newest first.
+   */
   posteingang(ansicht: PosteingangAnsicht): Promise<PosteingangEintrag[]>;
   /** One entry (any status) with its decisions, oldest first; undefined when the draft is no mail entry. */
-  posteingangEintrag(
-    id: string,
-  ): Promise<
-    (PosteingangEintrag & { entscheidungen: PosteingangEntscheidungEintrag[] }) | undefined
+  posteingangEintrag(id: string): Promise<
+    | (PosteingangEintrag & {
+        entscheidungen: PosteingangEntscheidungEintrag[];
+        geschwister: PosteingangGeschwister[];
+      })
+    | undefined
   >;
   /** Number of entries with status `eingegangen`. */
   posteingangOffen(): Promise<number>;
@@ -1122,6 +1161,25 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
               .onConflictDoNothing();
         }
         await tx.delete(finBelegEntwuerfe).where(eq(finBelegEntwuerfe.id, id));
+        // A draft from the Rechnungs-Mail inbox leaves its trace: the protocol says which Beleg it became.
+        if (istMailEintrag(entwurf)) {
+          const mail = mailAusJson(entwurf.mail);
+          await tx.insert(finBelegEingangEntscheidungen).values({
+            id: randomUUID(),
+            entwurfId: id,
+            entscheidung: 'gebucht',
+            grund: null,
+            von: sub,
+            am: jetzt,
+            dateiSha256: entwurf.dateiSha256,
+            dateiSchluessel: entwurf.dateiSchluessel,
+            mailSchluessel: entwurf.mailSchluessel,
+            absender: absenderText(mail),
+            betreff: mail?.betreff ?? null,
+            eingang: mail ? new Date(mail.eingang) : null,
+            belegId,
+          });
+        }
         // The route sends the push `belege.status` (gebucht) to `eingereichtVon` after this returns.
         return { id: belegId, nummer, buchungId: gebucht.id, buchungSeq: gebucht.seq };
       }),
@@ -1394,7 +1452,10 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
     return eintraege.sort((a, b) => (b.eingereichtAm ?? '').localeCompare(a.eingereichtAm ?? ''));
   };
 
-  const posteingangEintrag = (r: typeof finBelegEntwuerfe.$inferSelect): PosteingangEintrag => ({
+  const posteingangEintrag = (
+    r: typeof finBelegEntwuerfe.$inferSelect,
+    zusatz: Pick<PosteingangEintrag, 'anhangNr' | 'anhaengeGesamt' | 'doppelteNummer'>,
+  ): PosteingangEintrag => ({
     id: r.id,
     status: r.status ?? 'entwurf',
     daten: datenAusRow(r.daten),
@@ -1405,6 +1466,132 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
     erstelltAm: r.erstelltAm.toISOString(),
     verworfenGrund: r.verworfenGrund,
     verworfenAm: r.verworfenAm?.toISOString() ?? null,
+    gebucht: null,
+    ...zusatz,
+  });
+
+  /** All drafts from mails and the `gebucht` decisions: the base of the Posteingang views. */
+  const posteingangBasis = async () => {
+    const [entwuerfe, gebucht] = await Promise.all([
+      db.select().from(finBelegEntwuerfe).where(isNotNull(finBelegEntwuerfe.mailSchluessel)),
+      db
+        .select()
+        .from(finBelegEingangEntscheidungen)
+        .where(eq(finBelegEingangEntscheidungen.entscheidung, 'gebucht')),
+    ]);
+    return { entwuerfe, gebucht };
+  };
+  type PosteingangBasis = Awaited<ReturnType<typeof posteingangBasis>>;
+
+  /** Position and number of the entries of one mail, sorted by id (booked ones count, they are siblings too). */
+  const anhangZaehlung = (basis: PosteingangBasis, mailSchluessel: string | null, id: string) => {
+    if (!mailSchluessel) return { anhangNr: null, anhaengeGesamt: null };
+    const ids = [
+      ...basis.entwuerfe.filter((e) => e.mailSchluessel === mailSchluessel).map((e) => e.id),
+      ...basis.gebucht.filter((e) => e.mailSchluessel === mailSchluessel).map((e) => e.entwurfId),
+    ].sort();
+    const i = ids.indexOf(id);
+    return { anhangNr: i < 0 ? null : i + 1, anhaengeGesamt: ids.length };
+  };
+
+  /**
+   * Known invoice numbers of the entries with an e-invoice: a booked, not reversed Beleg of the same seller with
+   * that `fremd_nummer`, else another open entry (`eingegangen`/`entwurf`) with the same seller and number.
+   */
+  const doppelteNummern = async (
+    basis: PosteingangBasis,
+    ziele: (typeof finBelegEntwuerfe.$inferSelect)[],
+  ): Promise<Map<string, PosteingangDoppelteNummerDto>> => {
+    const treffer = new Map<string, PosteingangDoppelteNummerDto>();
+    const mitNummer = ziele.flatMap((z) => {
+      const m = eRechnungAusJson(z.eRechnung);
+      return m && rechnungsnummerNormalisieren(m.nummer) ? [{ z, m }] : [];
+    });
+    if (mitNummer.length === 0) return treffer;
+    const [steller, belegRows] = await Promise.all([
+      db.select().from(finRechnungssteller),
+      db
+        .select({
+          id: finBelege.id,
+          nummer: finBelege.nummer,
+          fremdNummer: finBelege.fremdNummer,
+          rechnungsstellerId: finBelege.rechnungsstellerId,
+          buchungId: finBelege.buchungId,
+        })
+        .from(finBelege)
+        .where(isNotNull(finBelege.fremdNummer)),
+    ]);
+    const storno = await stornierte(
+      db,
+      belegRows.map((b) => b.buchungId),
+    );
+    const belege = belegRows.filter((b) => !storno.has(b.buchungId));
+    const offen = basis.entwuerfe.flatMap((e) => {
+      const m = eRechnungAusJson(e.eRechnung);
+      return m && ['eingegangen', 'entwurf', null].includes(e.status) ? [{ e, m }] : [];
+    });
+    for (const { z, m } of mitNummer) {
+      const nummer = rechnungsnummerNormalisieren(m.nummer);
+      const beleg = belege.find((b) => {
+        if (rechnungsnummerNormalisieren(b.fremdNummer) !== nummer) return false;
+        const rs = steller.find((x) => x.id === b.rechnungsstellerId);
+        return (
+          !!rs &&
+          verkaeuferGleich(m.verkaeufer, {
+            name: rs.name,
+            ustIdNr: rs.ustId,
+            steuernummer: rs.steuernummer,
+          })
+        );
+      });
+      if (beleg) {
+        treffer.set(z.id, { art: 'beleg', belegId: beleg.id, nummer: beleg.nummer });
+        continue;
+      }
+      const anderer = offen.find(
+        (o) =>
+          o.e.id !== z.id &&
+          rechnungsnummerNormalisieren(o.m.nummer) === nummer &&
+          verkaeuferGleich(m.verkaeufer, o.m.verkaeufer),
+      );
+      if (anderer) treffer.set(z.id, { art: 'eingang', id: anderer.e.id });
+    }
+    return treffer;
+  };
+
+  /** A booked entry of the Posteingang from its `gebucht` decision and the Beleg. */
+  const gebuchterEintrag = (
+    e: typeof finBelegEingangEntscheidungen.$inferSelect,
+    b: FinBelegRow,
+    lieferant: string,
+  ): PosteingangEintrag => ({
+    id: e.entwurfId,
+    status: 'gebucht',
+    daten: belegEntwurfDatenSchema.parse({}),
+    mail: null,
+    mailSchluessel: e.mailSchluessel,
+    eRechnung: null,
+    eRechnungPruefung: null,
+    erstelltAm: (e.eingang ?? e.am).toISOString(),
+    verworfenGrund: null,
+    verworfenAm: null,
+    anhangNr: null,
+    anhaengeGesamt: null,
+    doppelteNummer: null,
+    gebucht: {
+      belegId: b.id,
+      belegNummer: b.nummer,
+      am: e.am.toISOString(),
+      von: e.von,
+      absender: e.absender,
+      betreff: e.betreff,
+      eingang: e.eingang?.toISOString() ?? null,
+      dateiName: b.dateiName,
+      lieferant,
+      betragCent: b.summeCent,
+      rechnungsdatum: b.belegdatum,
+      pruefstufe: pruefungAusJson(b.eRechnungPruefung)?.stufe ?? null,
+    },
   });
 
   /**
@@ -1483,6 +1670,17 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
           .from(finBelegEingangEntscheidungen)
           .orderBy(asc(finBelegEingangEntscheidungen.am)),
       ]);
+      const belegIds = [...new Set(eingaenge.flatMap((e) => (e.belegId ? [e.belegId] : [])))];
+      const nummern = new Map(
+        belegIds.length === 0
+          ? []
+          : (
+              await q
+                .select({ id: finBelege.id, nummer: finBelege.nummer })
+                .from(finBelege)
+                .where(inArray(finBelege.id, belegIds))
+            ).map((b) => [b.id, b.nummer] as const),
+      );
       return {
         belegEingaenge: eingaenge
           .filter((e) => datumBerlin(e.am) >= von && datumBerlin(e.am) <= bis)
@@ -1499,6 +1697,8 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
             absender: e.absender,
             betreff: e.betreff,
             eingang: e.eingang?.toISOString() ?? null,
+            belegId: e.belegId,
+            belegNummer: e.belegId ? (nummern.get(e.belegId) ?? null) : null,
           })),
         belege: belege.map(({ b }) => ({
           id: b.id,
@@ -1886,29 +2086,94 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
     },
 
     async posteingang(ansicht) {
-      const rows = await db
-        .select()
-        .from(finBelegEntwuerfe)
-        .where(
-          and(
-            isNotNull(finBelegEntwuerfe.mailSchluessel),
-            eq(finBelegEntwuerfe.status, ansicht === 'offen' ? 'eingegangen' : 'verworfen'),
-          ),
-        )
-        .orderBy(desc(finBelegEntwuerfe.erstelltAm));
-      return rows.map(posteingangEintrag);
+      const basis = await posteingangBasis();
+      if (ansicht === 'gebucht') {
+        const entscheidungen = basis.gebucht
+          .filter((e) => e.belegId)
+          .sort((a, b) => b.am.getTime() - a.am.getTime());
+        const belegIds = [...new Set(entscheidungen.map((e) => e.belegId!))];
+        if (belegIds.length === 0) return [];
+        const belegRows = await db
+          .select({ b: finBelege, rechnungssteller: finRechnungssteller.name })
+          .from(finBelege)
+          .innerJoin(finRechnungssteller, eq(finRechnungssteller.id, finBelege.rechnungsstellerId))
+          .where(inArray(finBelege.id, belegIds));
+        const belege = new Map(belegRows.map((x) => [x.b.id, x]));
+        return entscheidungen.flatMap((e) => {
+          const x = belege.get(e.belegId!);
+          return x ? [gebuchterEintrag(e, x.b, x.rechnungssteller)] : [];
+        });
+      }
+      const rows = basis.entwuerfe
+        .filter((r) => {
+          const status = r.status ?? 'entwurf';
+          return ansicht === 'offen'
+            ? status === 'eingegangen'
+            : ansicht === 'uebernommen'
+              ? status === 'entwurf'
+              : status === 'verworfen';
+        })
+        .sort((a, b) => b.erstelltAm.getTime() - a.erstelltAm.getTime());
+      const doppelt = await doppelteNummern(basis, rows);
+      return rows.map((r) =>
+        posteingangEintrag(r, {
+          ...anhangZaehlung(basis, r.mailSchluessel, r.id),
+          doppelteNummer: doppelt.get(r.id) ?? null,
+        }),
+      );
     },
 
     async posteingangEintrag(id) {
       const [row] = await db.select().from(finBelegEntwuerfe).where(eq(finBelegEntwuerfe.id, id));
       if (!row || !istMailEintrag(row)) return undefined;
-      const entscheidungen = await db
-        .select()
-        .from(finBelegEingangEntscheidungen)
-        .where(eq(finBelegEingangEntscheidungen.entwurfId, id))
-        .orderBy(asc(finBelegEingangEntscheidungen.am));
+      const [entscheidungen, basis] = await Promise.all([
+        db
+          .select()
+          .from(finBelegEingangEntscheidungen)
+          .where(eq(finBelegEingangEntscheidungen.entwurfId, id))
+          .orderBy(asc(finBelegEingangEntscheidungen.am)),
+        posteingangBasis(),
+      ]);
+      const doppelt = await doppelteNummern(basis, [row]);
+      const gebuchteGeschwister = basis.gebucht.filter(
+        (e) => e.mailSchluessel === row.mailSchluessel && e.entwurfId !== id && e.belegId,
+      );
+      const belegNamen = new Map(
+        gebuchteGeschwister.length === 0
+          ? []
+          : (
+              await db
+                .select({ id: finBelege.id, dateiName: finBelege.dateiName })
+                .from(finBelege)
+                .where(
+                  inArray(
+                    finBelege.id,
+                    gebuchteGeschwister.map((e) => e.belegId!),
+                  ),
+                )
+            ).map((b) => [b.id, b.dateiName] as const),
+      );
+      const geschwister: PosteingangGeschwister[] = [
+        ...basis.entwuerfe
+          .filter((e) => e.mailSchluessel === row.mailSchluessel && e.id !== id)
+          .map((e) => ({
+            id: e.id,
+            dateiName: datenAusRow(e.daten).datei?.name ?? null,
+            status: e.status ?? 'entwurf',
+            belegId: null,
+          })),
+        ...gebuchteGeschwister.map((e) => ({
+          id: e.entwurfId,
+          dateiName: belegNamen.get(e.belegId!) ?? null,
+          status: 'gebucht' as const,
+          belegId: e.belegId,
+        })),
+      ].sort((a, b) => a.id.localeCompare(b.id));
       return {
-        ...posteingangEintrag(row),
+        ...posteingangEintrag(row, {
+          ...anhangZaehlung(basis, row.mailSchluessel, row.id),
+          doppelteNummer: doppelt.get(row.id) ?? null,
+        }),
         entscheidungen: entscheidungen.map((e) => ({
           id: e.id,
           entscheidung: e.entscheidung as PosteingangEntscheidung,
@@ -1916,6 +2181,7 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
           von: e.von,
           am: e.am.toISOString(),
         })),
+        geschwister,
       };
     },
 

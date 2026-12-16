@@ -229,6 +229,9 @@ export interface ExportBelegEingang {
   absender: string | null;
   betreff: string | null;
   eingang: string | null;
+  /** `gebucht` only: the Beleg made from the entry. */
+  belegId: string | null;
+  belegNummer: string | null;
   /** Path of the file in the ZIP; set by the export job when the files are included. */
   dateiPfad?: string | null;
 }
@@ -770,7 +773,7 @@ export const DATENEXPORT_TABELLEN: readonly ExportTabelle[] = [
     datei: 'beleg_eingang.csv',
     name: 'BelegEingang',
     beschreibung:
-      'Rechnungs-Postfach: Entscheidungen im Zeitraum (übernommen, verworfen, wieder geöffnet) mit Mail-Kopf und Dateien',
+      'Rechnungs-Postfach: Entscheidungen im Zeitraum (übernommen, verworfen, wieder geöffnet, gebucht) mit Mail-Kopf und Dateien',
     daten: 'belegEingaenge',
     primaer: ['id'],
     fremd: [],
@@ -785,7 +788,7 @@ export const DATENEXPORT_TABELLEN: readonly ExportTabelle[] = [
       sp<ExportBelegEingang>(
         'entscheidung',
         'text',
-        'Entscheidung (uebernommen, verworfen, wieder_geoeffnet)',
+        'Entscheidung (uebernommen, verworfen, wieder_geoeffnet, gebucht)',
         (r) => r.entscheidung,
       ),
       sp<ExportBelegEingang>(
@@ -832,6 +835,18 @@ export const DATENEXPORT_TABELLEN: readonly ExportTabelle[] = [
         'text',
         'Zeitpunkt des Mail-Eingangs (UTC, ISO 8601)',
         (r) => r.eingang,
+      ),
+      sp<ExportBelegEingang>(
+        'beleg_id',
+        'text',
+        'Kennung des gebuchten Belegs (nur bei der Entscheidung gebucht)',
+        (r) => r.belegId,
+      ),
+      sp<ExportBelegEingang>(
+        'beleg_nummer',
+        'text',
+        'Belegnummer des gebuchten Belegs (nur bei der Entscheidung gebucht)',
+        (r) => r.belegNummer,
       ),
     ],
   }),

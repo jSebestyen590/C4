@@ -66,7 +66,7 @@ variable "mail_job_rate" {
 variable "rechnungsmail_job_rate" {
   type        = string
   default     = "rate(5 minutes)"
-  description = "How often EventBridge Scheduler runs the Rechnungs-Mail job (fetching mails of the invoice mailbox)."
+  description = "How often EventBridge Scheduler runs the Rechnungs-Mail job (fetching mails of the invoice mailbox); cron expressions run in Europe/Berlin time."
 }
 
 variable "sumup_job_rate" {

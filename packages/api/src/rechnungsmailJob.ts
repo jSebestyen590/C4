@@ -9,6 +9,7 @@ import type { UserAdmin } from './admin';
 import type { Benachrichtigungen } from './benachrichtigungen';
 import { bestEffort } from './benachrichtigungen';
 import { eRechnungAusBytes } from './eRechnung/datei';
+import { rechnungsnummerNormalisieren, verkaeuferGleich } from './eRechnung/rechnungssteller';
 import type { Finanzarchiv } from './finanzarchiv';
 import type { BelegeStore, ERechnungAnhang } from './finanzenBelege';
 import type { MailAbrufStore } from './mailAbrufStand';
@@ -176,8 +177,14 @@ async function mailVerarbeiten(
     return { neu: 1, doppelt: 0 };
   }
 
-  let neu = 0;
   let doppelt = 0;
+  // First pass: skip known files and read the e-invoices.
+  const kandidaten: {
+    d: (typeof dateien)[number];
+    hash: string;
+    eRechnung: ERechnungAnhang | null;
+    infoIndex: number;
+  }[] = [];
   for (const d of dateien) {
     const hash = sha256(d.inhalt);
     const vorhanden =
@@ -189,8 +196,6 @@ async function mailVerarbeiten(
       doppelt++;
       continue;
     }
-    const schluessel = belegDateiSchluessel(hash, d.typ);
-    await deps.finanzarchiv.dateiSchreiben(schluessel, d.inhalt, d.typ);
     let eRechnung: ERechnungAnhang | null = null;
     try {
       const gelesen = await eRechnungAusBytes(d.inhalt, d.typ);
@@ -199,6 +204,48 @@ async function mailVerarbeiten(
       // Like an upload: a file that cannot be read counts as no e-invoice, the entry is made anyway.
       console.error('Rechnungs-Mail: e-invoice could not be read', mail.messageId, err);
     }
+    kandidaten.push({
+      d,
+      hash,
+      eRechnung,
+      infoIndex: mail.anhaenge.findIndex((a) => a.inhalt === d.inhalt),
+    });
+  }
+  // The same e-invoice twice in one mail (ZUGFeRD PDF plus XML): one draft, the PDF preferred.
+  const weglassen = new Set<(typeof kandidaten)[number]>();
+  for (const k of kandidaten) {
+    const m = k.eRechnung?.modell;
+    if (!m || weglassen.has(k)) continue;
+    const nummer = rechnungsnummerNormalisieren(m.nummer);
+    if (!nummer) continue;
+    const gruppe = kandidaten.filter((x) => {
+      const xm = x.eRechnung?.modell;
+      return (
+        !!xm &&
+        !weglassen.has(x) &&
+        rechnungsnummerNormalisieren(xm.nummer) === nummer &&
+        verkaeuferGleich(m.verkaeufer, xm.verkaeufer)
+      );
+    });
+    if (gruppe.length < 2) continue;
+    const behalten = gruppe.find((x) => x.d.typ === 'application/pdf') ?? gruppe[0]!;
+    for (const x of gruppe) {
+      if (x === behalten) continue;
+      weglassen.add(x);
+      const info = anhangInfos[x.infoIndex];
+      if (info) {
+        info.verwertet = false;
+        info.gleicheERechnungWie = behalten.d.name;
+      }
+      console.log(
+        `Rechnungs-Mail: ${x.d.name} of ${mail.messageId} is the same e-invoice as ${behalten.d.name}, skipped`,
+      );
+    }
+  }
+  let neu = 0;
+  for (const { d, hash, eRechnung } of kandidaten.filter((k) => !weglassen.has(k))) {
+    const schluessel = belegDateiSchluessel(hash, d.typ);
+    await deps.finanzarchiv.dateiSchreiben(schluessel, d.inhalt, d.typ);
     await deps.belege.eingangAnlegen({
       daten: belegEntwurfDatenSchema.parse({
         datei: { sha256: hash, schluessel, typ: d.typ, name: d.name.slice(0, 200) },

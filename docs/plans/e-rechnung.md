@@ -154,34 +154,34 @@ bis auf einen fremden Themen-Spec.
 - **DB:** `fin_beleg_entwuerfe` bekommt `mail` (JSON-Text: messageId, von, vonName, betreff, eingang, text gekürzt auf
   20.000 Zeichen, anhaenge) und `mail_schluessel` (`belege/eingang/<sha256>.eml`, Dublettenprüfung je Mail), dazu ein
   Index auf `datei_sha256` (Dublette gegen Entwürfe aller Status). Neue Tabelle `fin_beleg_eingang_entscheidungen`
-  (id, entwurf_id, entscheidung `uebernommen|verworfen|wieder_geoeffnet`, grund, von, am, datei_sha256,
+  (id, entwurf_id, entscheidung `uebernommen|verworfen|wieder_geoeffnet|gebucht`, grund, von, am, datei_sha256,
   mail_schluessel), nur INSERT (in `finanzenNurInsert.test.ts`), Index auf `entwurf_id`. Mail-Entwürfe haben
   `erstellt_von = 'system:rechnungsmail'`. Der UID-Stand nutzt die vorhandene Tabelle `mail_abruf` mit eigener Zeile
   `id = 'rechnungsmail'` (Lease wie Party-Mail).
-- **Status:** `ENTWURF_STATUS` + `eingegangen`. Übernehmen → `entwurf`; Verwerfen → `verworfen` (Grund, von, am wie bei
+- **Status:** `ENTWURF_STATUS` + `eingegangen`; `PosteingangStatus` = Entwurf-Status + `gebucht` (Ansicht „Gebucht“ liest das Entscheidungsprotokoll, der Entwurf ist dann weg; Entscheidung `gebucht` entsteht beim Buchen, mit `beleg_id`, Migration 0373). Übernehmen → `entwurf`; Verwerfen → `verworfen` (Grund, von, am wie bei
   Einreichungen); Wieder öffnen (nur verworfene Mail-Eingänge, Begründung Pflicht) → `eingegangen`. Jede Aktion schreibt
-  einen Entscheidungs-Eintrag. Mails ohne verwertbaren Anhang: Entwurf ohne Datei, nur Verwerfen möglich.
+  einen Entscheidungs-Eintrag. Mails ohne verwertbaren Anhang: Entwurf ohne Datei, nur Verwerfen möglich. Verwerfen löscht nie; Schnellwahl „Geschäftsbrief (kein Beleg)“ für Mahnungen, Angebote u. ä.
   `GET /finanzen/belege` zeigt keine `eingegangen`-Entwürfe.
 - **Anhänge:** Typ über `belegDateiTypNormalisieren`, sonst über die Endung (`application/octet-stream`); ≤ 20 MB; Bilder
   nur mit `Content-Disposition: attachment` (Logos in Signaturen nicht). Gleicher Hash schon als Entwurf (jeder Status)
-  oder gebuchter Beleg → kein Entwurf, Log. E-Rechnung wie E1 (`eRechnungAusBytes`), gespeichert in `e_rechnung`/
+  oder gebuchter Beleg → kein Entwurf, Log. Dieselbe E-Rechnung mehrfach in einer Mail (PDF mit eingebettetem XML + XML) → ein Eintrag, PDF bevorzugt, der andere Anhang bekommt `gleicheERechnungWie`. E-Rechnung wie E1 (`eRechnungAusBytes`), gespeichert in `e_rechnung`/
   `e_rechnung_pruefung`; die Vorbelegung übernimmt die Entwurf-Seite beim Öffnen (wie nach einem Upload).
 - **Archiv:** neue Methode `dateiSchreiben(schluessel, bytes, contentType)` mit SHA-256-Checksum; Anhänge unter
   `belege/<sha256>.<ext>`, Roh-Mail unter `belege/eingang/<sha256>.eml`.
-- **Job:** höchstens 5 Mails je Lauf, Zeitbudget ~10 s (API-Lambda 15 s), danach Rest beim nächsten Lauf. Nach dem
+- **Job:** dev alle 5 Min, prod stündlich 7–22 Uhr Europe/Berlin; höchstens 5 Mails je Lauf, Zeitbudget ~10 s (API-Lambda 15 s), danach Rest beim nächsten Lauf. Nach dem
   Anlegen Mail per IMAP in `ordnerVerarbeitet` (Standard `Verarbeitet`, wird angelegt) verschieben; Fehler beim
   Verschieben nur loggen (UID-Stand verhindert Doppelverarbeitung). Erste/neue `uidValidity` → wie Party-Mail nur
   Stand setzen, **aber** ungelesene Altbestände im Posteingang werden so nicht importiert; deshalb beim ersten Lauf
   alle Mails im Eingangsordner verarbeiten (der Ordner wird ja geleert).
-- **API:** `GET /finanzen/posteingang?ansicht=offen|verworfen` (`finanzen:lesen`), `GET /finanzen/posteingang/:id`
-  (Eintrag, Mail, Datei- und Mail-URL, Entscheidungen), `POST .../:id/uebernehmen|verwerfen|wieder-oeffnen`
+- **API:** `GET /finanzen/posteingang?ansicht=offen|uebernommen|gebucht|verworfen` (`finanzen:lesen`; Einträge mit `anhangNr`/`anhaengeGesamt`, `doppelteNummer`, bei `gebucht` `beleg`/`gebuchtAm`/`gebuchtVon`), `GET /finanzen/posteingang/:id`
+  (Eintrag, Mail, Datei- und Mail-URL, Entscheidungen, `geschwister`), `POST .../:id/uebernehmen|verwerfen|wieder-oeffnen`
   (`finanzen:buchen`, Body `{grund}` bei den beiden letzten), `GET /finanzen/posteingang-status`,
   `POST /finanzen/posteingang/abrufen` (manuell, `finanzen:buchen`).
 - **Push** `belege.posteingang` (Bereich `belege`) an `finanzen:buchen`, ein Push je Lauf mit Anzahl.
 - **Festschreibung:** neuer Hinweis `posteingang_offen` (offene Eingänge mit Mail-Eingang bis Monatsende).
 - **Datenexport:** `beleg_eingang.csv` (Entscheidungen im Zeitraum mit Mail-Kopf und Dateien) + `index.xml`.
 - **Web:** `FinanzenBelegePage` mit Reitern „Belege“ / „Posteingang“ (`?reiter=posteingang`, Zähler), Posteingang mit
-  Ansicht Offen/Verworfen, Status des Postfachs und „Jetzt abrufen“; Detailseite `/finanzen/posteingang/:id`.
+  Ansicht Offen/Übernommen/Gebucht/Verworfen (Select unter `sm`), Status des Postfachs und „Jetzt abrufen“; Detailseite `/finanzen/posteingang/:id`.
   Desktop first (Finanzen-Arbeitsseite), Karten auf dem Telefon.
 
 ## Stand der Umsetzung (E2, 12/2026)
@@ -207,6 +207,18 @@ Branch `e-rechnung-postfach`, PR #163 gegen `main` (E1/#162 ist gemergt, `main` 
   - Mail-Eingänge werden nie gelöscht, auch nicht nach dem Übernehmen (Löschen: 409); Verwerfen geht auch aus `entwurf`.
   - Entwurf-DTO mit `posteingang: boolean`.
   - Mails, deren Anhänge alle Dubletten sind, ergeben keinen Eintrag (nur Log).
+- **Feedback-Runde 1 (16.12.2026):**
+  - Schnellwahl „Geschäftsbrief (kein Beleg)“ beim Verwerfen; Entscheidung und Status `gebucht` mit Label.
+  - Umschalter mit vier Ansichten Offen / Übernommen / Gebucht / Verworfen (ab `sm` Segmente, am Telefon `Select`); Gebucht-Zeilen mit Belegnummer, gebucht am/von
+    und Link auf den Beleg (die Posteingang-Seite des gebuchten Eintrags gibt 404).
+  - Mehrere Anhänge: Badge „Anhang n von m“, Abschnitt „Weitere Einträge aus dieser Mail“ (Geschwister), Vermerk „gleiche E-Rechnung wie <Datei>“.
+  - `doppelteNummer`: gelbes Badge „Rechnungsnr. doppelt“ in der Liste, gelber Alert mit Link auf der Detailseite.
+  - Entwurf-Seite eines Mail-Eingangs: Datei gesperrt (`BelegDateiFeld disabled`, Hinweis), Mail-Kopf (neue Komponente `PosteingangMailKopf.tsx`, auch auf der
+    Detailseite genutzt) mit „Zum Posteingang-Eintrag“.
+  - API: `PUT /finanzen/beleg-entwuerfe/:id` lehnt bei Mail-Entwürfen Dateiänderung mit 409 ab; beim Buchen schreibt die API die Entscheidung `gebucht`; Job
+    dedupliziert gleiche E-Rechnungen einer Mail; Migration **0373** (`fin_beleg_eingang_entscheidungen.beleg_id`, noch nicht auf dev); Export `beleg_eingang.csv`
+    mit `beleg_id`/`beleg_nummer`; Infra: Schedule dev alle 5 Min, prod stündlich 7–22 Uhr Europe/Berlin.
+  - Web-Dateien: `posteingangLogik.ts` (+Test), `PosteingangReiter.tsx`, `PosteingangMailKopf.tsx`, `pages/FinanzenPosteingangPage.tsx`, `pages/FinanzenBelegPage.tsx`.
 - **Offen:**
   - Postfach und Secret fehlen. Der Vorstand legt an: Postfach `rechnung@c4-leipzig.de`; im Secret `c4-<env>-secrets` den Abschnitt
     `rechnungsmail` (`adresse`, `benutzer`, `passwort`, `imapHost`; optional `imapPort`, `imapTls`, `ordnerEingang`, `ordnerVerarbeitet`).
@@ -476,7 +488,7 @@ Hinweis: aus dem Code abgeleitet, noch nicht im Browser geprüft.
 Route: /finanzen/belege?reiter=posteingang · Breite: Desktop · Spec: ja (ändert Daten, Finanzen-Pfad; braucht einen Test-Weg, der einen Eingang anlegt, siehe „Stand der Umsetzung (E2)“)
 Vorbedingung: Testuser2 (Admin) angemeldet; Postfach eingerichtet; ein offener Eingang „E2E Rechnung“ mit PDF-Anhang (Mail-Betreff mit Präfix `E2E`), Datei noch kein Entwurf und kein Beleg.
 
-1. /finanzen/belege?reiter=posteingang öffnen, Umschalter „Offen“
+1. /finanzen/belege?reiter=posteingang öffnen, Umschalter „Offen“ (Umschalter: Offen / Übernommen / Gebucht / Verworfen)
 2. Eintrag „E2E Rechnung“ öffnen (Detailseite /finanzen/posteingang/<id>)
 3. Mail-Kopf, Anhänge und Dateivorschau prüfen
 4. Klick Button „Übernehmen“
@@ -501,10 +513,54 @@ Vorbedingung: Testuser2 (Admin) angemeldet; ein offener Eingang „E2E Privat“
 4. Eintrag öffnen, Klick Button „Wieder öffnen“; Dialog ohne Begründung bestätigen, dann Begründung „E2E Irrtum“ eintragen und bestätigen
    Erwartet:
 
-- Nach 1: Dialog mit Pflicht-Begründung und Schnellwahl „Privateinkauf“, „Doppelt“, „Keine Rechnung“; ohne Grund ist der Bestätigen-Button gesperrt.
+- Nach 1: Dialog mit Pflicht-Begründung und Schnellwahl „Privateinkauf“, „Doppelt“, „Keine Rechnung“, „Geschäftsbrief (kein Beleg)“; ohne Grund ist der Bestätigen-Button gesperrt.
 - Nach 2: Weiterleitung zurück; der Eintrag fehlt in „Offen“.
 - Nach 3: Der Eintrag steht mit dem Grund „Privateinkauf“ in der Liste.
 - Nach 4: Ohne Begründung keine Aktion; mit Begründung steht der Eintrag wieder in „Offen“; der Verlauf der Detailseite zeigt „verworfen“ und „wieder geöffnet“ mit Person, Zeit und Grund.
+
+### Posteingang: Datei im übernommenen Entwurf gesperrt
+
+Hinweis: aus dem Code abgeleitet, noch nicht im Browser geprüft.
+Route: /finanzen/belege/entwurf/<id> · Breite: Desktop · Spec: ja (ändert Daten; braucht einen Test-Weg, der einen Eingang anlegt)
+Vorbedingung: Testuser2 (Admin) angemeldet; ein offener Eingang „E2E Sperre“ mit Datei.
+
+1. Eingang übernehmen (Button „Übernehmen“ auf /finanzen/posteingang/<id>), Entwurf-Seite öffnet sich
+2. Dateibereich ansehen
+3. Button „Zum Posteingang-Eintrag“ klicken
+   Erwartet:
+
+- Nach 2: Die Datei ist sichtbar, aber „Andere Datei“ und „Entfernen“ fehlen; Hinweis „Datei kommt aus dem Posteingang und ist nicht änderbar.“; darunter der Mail-Kopf (Von, Eingang, Betreff).
+- Nach 3: Detailseite des Eintrags mit Button „Zum Beleg-Entwurf“.
+
+### Posteingang: Ansichten Übernommen/Gebucht
+
+Hinweis: aus dem Code abgeleitet, noch nicht im Browser geprüft.
+Route: /finanzen/belege?reiter=posteingang · Breite: Desktop · Spec: ja (ändert Daten; braucht einen Test-Weg, der einen Eingang anlegt)
+Vorbedingung: Testuser2 (Admin) angemeldet; ein offener Eingang „E2E Ansichten“ mit Datei.
+
+1. Eingang übernehmen, Umschalter „Übernommen“ wählen
+2. Entwurf ausfüllen und buchen, Reiter „Posteingang“, Umschalter „Gebucht“
+3. Zeile anklicken
+   Erwartet:
+
+- Nach 1: Der Eintrag steht unter „Übernommen“ und fehlt in „Offen“; Klick öffnet die Detailseite.
+- Nach 2: Der Eintrag fehlt in „Übernommen“ und steht unter „Gebucht“ mit Belegnummer, gebucht am und von (Name in Statusfarbe).
+- Nach 3: Der Beleg öffnet sich (nicht die Posteingang-Seite).
+
+### Posteingang: Mail mit mehreren Anhängen
+
+Hinweis: aus dem Code abgeleitet, noch nicht im Browser geprüft.
+Route: /finanzen/posteingang/<id> · Breite: Desktop · Spec: ja (ändert Daten; braucht einen Test-Weg, der einen Eingang mit mehreren Anhängen anlegt)
+Vorbedingung: Testuser2 (Admin) angemeldet; eine Mail „E2E Mehrere Anhänge“ mit zwei Rechnungs-PDFs und einer E-Rechnung als PDF und XML.
+
+1. Reiter „Posteingang“, Umschalter „Offen“: Zeilen der Mail ansehen
+2. Einen Eintrag öffnen, „Weitere Einträge aus dieser Mail“ und die Anhangsliste ansehen
+3. Einen Geschwister-Eintrag, der gebucht ist, anklicken
+   Erwartet:
+
+- Nach 1: Jede Zeile trägt ein Badge „Anhang n von m“; eine bereits bekannte Rechnungsnummer zeigt „Rechnungsnr. doppelt“.
+- Nach 2: Die Geschwister stehen mit Dateiname und Status-Badge; das XML mit gleicher E-Rechnung steht als „Nicht verwertet“ mit „gleiche E-Rechnung wie <Datei>“; bei doppelter Nummer ein gelber Alert mit Link.
+- Nach 3: Der Beleg öffnet sich.
 
 ### Posteingang: Postfach nicht eingerichtet / Jetzt abrufen
 

@@ -178,23 +178,35 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
   const anzeigeName = (m: FinanzMitgliedDto | null) =>
     m ? (m.username ?? `${m.vorname} ${m.nachname}`) : 'Jemand';
 
-  /** A row of the Posteingang list: mail head plus what the e-invoice says. */
-  const posteingangZeile = (e: PosteingangEintrag): PosteingangEintragDto => ({
-    id: e.id,
-    status: e.status,
-    absender: e.mail?.vonName || e.mail?.von || null,
-    absenderAdresse: e.mail?.von ?? null,
-    betreff: e.mail?.betreff ?? null,
-    eingang: e.mail?.eingang ?? e.erstelltAm,
-    lieferant: e.eRechnung?.verkaeufer.name?.trim() || null,
-    betragCent: e.eRechnung?.summen.bruttoCent ?? null,
-    rechnungsdatum: e.eRechnung?.datum || null,
-    pruefstufe: e.eRechnungPruefung?.stufe ?? null,
-    hatDatei: e.daten.datei !== null,
-    dateiName: e.daten.datei?.name ?? null,
-    verworfenGrund: e.verworfenGrund,
-    verworfenAm: e.verworfenAm,
-  });
+  /** A row of the Posteingang list: mail head plus what the e-invoice says (booked entries: what the Beleg says). */
+  const posteingangZeile = (
+    e: PosteingangEintrag,
+    mitglied: (sub: string) => FinanzMitgliedDto | null,
+  ): PosteingangEintragDto => {
+    const g = e.gebucht;
+    return {
+      id: e.id,
+      status: e.status,
+      absender: g ? g.absender : e.mail?.vonName || e.mail?.von || null,
+      absenderAdresse: g ? null : (e.mail?.von ?? null),
+      betreff: g ? g.betreff : (e.mail?.betreff ?? null),
+      eingang: g ? (g.eingang ?? g.am) : (e.mail?.eingang ?? e.erstelltAm),
+      lieferant: g ? g.lieferant : e.eRechnung?.verkaeufer.name?.trim() || null,
+      betragCent: g ? g.betragCent : (e.eRechnung?.summen.bruttoCent ?? null),
+      rechnungsdatum: g ? g.rechnungsdatum : e.eRechnung?.datum || null,
+      pruefstufe: g ? g.pruefstufe : (e.eRechnungPruefung?.stufe ?? null),
+      hatDatei: g ? g.dateiName !== null : e.daten.datei !== null,
+      dateiName: g ? g.dateiName : (e.daten.datei?.name ?? null),
+      verworfenGrund: e.verworfenGrund,
+      verworfenAm: e.verworfenAm,
+      anhangNr: e.anhangNr,
+      anhaengeGesamt: e.anhaengeGesamt,
+      doppelteNummer: e.doppelteNummer,
+      beleg: g ? { id: g.belegId, nummer: g.belegNummer } : null,
+      gebuchtAm: g?.am ?? null,
+      gebuchtVon: g ? mitglied(g.von) : null,
+    };
+  };
 
   /** Turns the result of a status change of a Posteingang entry into an error; `falsch` is the 409 text. */
   const posteingangErgebnis = (aktion: PosteingangAktion, falsch: string) => {
@@ -774,6 +786,11 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
           const id = c.req.param('id');
           const daten = c.req.valid('json').daten;
           const vorher = gefunden(await deps.finanzen.entwurf(id), 'Entwurf nicht gefunden');
+          // The file of an entry from the Rechnungs-Mail inbox is the received business letter: it stays as it is.
+          if (vorher.posteingang && daten.datei?.sha256 !== vorher.daten.datei?.sha256)
+            throw new HTTPException(409, {
+              message: 'Die Datei eines Posteingang-Eintrags kann nicht geändert werden.',
+            });
           gefunden(
             await deps.finanzen.entwurfSpeichern(
               id,
@@ -892,8 +909,13 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
         finanzenLesen,
         zValidator('query', posteingangAbfrageSchema),
         async (c) => {
-          const liste = await deps.finanzen.posteingang(c.req.valid('query').ansicht);
-          const dto: PosteingangDto = { eintraege: liste.map(posteingangZeile) };
+          const [liste, mitglied] = await Promise.all([
+            deps.finanzen.posteingang(c.req.valid('query').ansicht),
+            finanzenMitglieder(),
+          ]);
+          const dto: PosteingangDto = {
+            eintraege: liste.map((e) => posteingangZeile(e, mitglied)),
+          };
           return c.json(dto);
         },
       )
@@ -905,7 +927,7 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
         const eintrag = gefunden(e, 'Eintrag nicht gefunden');
         const datei = eintrag.daten.datei;
         const dto: PosteingangDetailDto = {
-          ...posteingangZeile(eintrag),
+          ...posteingangZeile(eintrag, mitglied),
           mail: eintrag.mail,
           datei: datei && { ...datei, url: await deps.finanzarchiv.anzeigeUrl(datei.schluessel) },
           mailUrl: eintrag.mailSchluessel
@@ -920,6 +942,7 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
             von: mitglied(x.von),
             am: x.am,
           })),
+          geschwister: eintrag.geschwister,
         };
         return c.json(dto);
       })

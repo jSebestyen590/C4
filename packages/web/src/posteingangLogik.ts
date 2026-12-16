@@ -1,7 +1,19 @@
-import type { PosteingangEintragDto, PosteingangEntscheidung, ERechnungPruefung } from '@c4/shared';
+import type {
+  ERechnungPruefung,
+  PosteingangAnsicht,
+  PosteingangDoppelteNummerDto,
+  PosteingangEintragDto,
+  PosteingangEntscheidung,
+  PosteingangStatus,
+} from '@c4/shared';
 
 /** Quick reasons for discarding a mail entry; a tap fills the free text field. */
-export const VERWERF_SCHNELLWAHL = ['Privateinkauf', 'Doppelt', 'Keine Rechnung'] as const;
+export const VERWERF_SCHNELLWAHL = [
+  'Privateinkauf',
+  'Doppelt',
+  'Keine Rechnung',
+  'Geschäftsbrief (kein Beleg)',
+] as const;
 
 export const GRUND_MAX = 500;
 
@@ -15,7 +27,51 @@ export const ENTSCHEIDUNG_LABELS: Record<PosteingangEntscheidung, string> = {
   uebernommen: 'Übernommen',
   verworfen: 'Verworfen',
   wieder_geoeffnet: 'Wieder geöffnet',
+  gebucht: 'Gebucht',
 };
+
+/** Badge text and color of the status of an entry. */
+export const STATUS_BADGE: Record<PosteingangStatus, { label: string; color: string }> = {
+  eingegangen: { label: 'Offen', color: 'orange' },
+  entwurf: { label: 'Übernommen', color: 'blue' },
+  eingereicht: { label: 'Eingereicht', color: 'blue' },
+  gebucht: { label: 'Gebucht', color: 'green' },
+  verworfen: { label: 'Verworfen', color: 'gray' },
+};
+
+export const ANSICHT_LABELS: Record<PosteingangAnsicht, string> = {
+  offen: 'Offen',
+  uebernommen: 'Übernommen',
+  gebucht: 'Gebucht',
+  verworfen: 'Verworfen',
+};
+
+export const ANSICHT_LEERTEXT: Record<PosteingangAnsicht, string> = {
+  offen: 'Keine offenen Eingänge. Neue Rechnungs-Mails erscheinen hier, sobald sie abgerufen sind.',
+  uebernommen: 'Keine übernommenen Eingänge, die noch nicht gebucht sind.',
+  gebucht: 'Noch keine gebuchten Eingänge.',
+  verworfen: 'Keine verworfenen Eingänge.',
+};
+
+/** Booked entries have no Posteingang detail page any more: link to the Beleg instead. */
+export const eintragZiel = (
+  e: Pick<PosteingangEintragDto, 'id' | 'status' | 'beleg'>,
+  belegPfad: (id: string) => string,
+): string => (e.status === 'gebucht' && e.beleg ? belegPfad(e.beleg.id) : posteingangPfad(e.id));
+
+/** Text of the warning about an invoice number that is known already. */
+export const doppelteNummerText = (d: PosteingangDoppelteNummerDto): string =>
+  d.art === 'beleg'
+    ? `Diese Rechnungsnummer gibt es schon als Beleg ${d.nummer}.`
+    : 'Diese Rechnungsnummer gibt es schon als anderer Eingang.';
+
+/** "Anhang 2 von 3" for a mail with several entries, else null. */
+export const anhangText = (
+  e: Pick<PosteingangEintragDto, 'anhangNr' | 'anhaengeGesamt'>,
+): string | null =>
+  e.anhangNr !== null && e.anhaengeGesamt !== null && e.anhaengeGesamt > 1
+    ? `Anhang ${e.anhangNr} von ${e.anhaengeGesamt}`
+    : null;
 
 export const POSTEINGANG_LISTE_PFAD = '/finanzen/belege?reiter=posteingang';
 export const posteingangPfad = (id: string) => `/finanzen/posteingang/${encodeURIComponent(id)}`;

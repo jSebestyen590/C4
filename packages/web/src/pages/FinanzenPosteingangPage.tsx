@@ -12,42 +12,38 @@ import {
   Title,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { IconDownload } from '@tabler/icons-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { centAnzeigen, datumAnzeigen } from '@c4/shared';
 import { BelegVorschau } from '../BelegDatei';
 import { BereichLink } from '../BereichLink';
 import { useAuth } from '../auth';
 import { formatDatumZeit } from '../datum';
 import { ERechnungAnsicht } from '../ERechnungAnsicht';
-import { belegEntwurfPfad, usePosteingangAktion, usePosteingangEintrag } from '../finanzenDaten';
+import {
+  belegEntwurfPfad,
+  belegPfad,
+  usePosteingangAktion,
+  usePosteingangEintrag,
+} from '../finanzenDaten';
 import { mitgliedLink, mitgliedName } from '../mitglied';
 import { PosteingangGrundDialog } from '../PosteingangGrundDialog';
 import {
+  anhangText,
+  doppelteNummerText,
   ENTSCHEIDUNG_LABELS,
   groesseText,
   kannUebernehmen,
   kannVerwerfen,
   kannWiederOeffnen,
   POSTEINGANG_LISTE_PFAD,
+  posteingangPfad,
+  STATUS_BADGE,
 } from '../posteingangLogik';
+import { PosteingangMailKopf } from '../PosteingangMailKopf';
 import { PruefstufeBadge } from '../PosteingangReiter';
 import { StatusName } from '../StatusAnzeige';
 import { fehlerAnzeigen } from '../warenApi';
 import { ZurueckLink } from '../ZurueckLink';
-
-/** `Name <adresse>`, just the address or name when one is missing. */
-const absenderZeile = (mail: { von: string | null; vonName: string | null } | null): string => {
-  if (mail?.vonName && mail.von) return `${mail.vonName} <${mail.von}>`;
-  return mail?.vonName ?? mail?.von ?? 'unbekannt';
-};
-
-const STATUS_BADGE: Record<string, { label: string; color: string }> = {
-  eingegangen: { label: 'Offen', color: 'orange' },
-  entwurf: { label: 'Übernommen', color: 'blue' },
-  verworfen: { label: 'Verworfen', color: 'gray' },
-};
 
 /** One mail of the Rechnungs-Postfach: mail, file, e-invoice, decision history and the actions. */
 export function FinanzenPosteingangPage() {
@@ -78,6 +74,7 @@ export function FinanzenPosteingangPage() {
   const mail = e.mail;
   const darfBuchen = can('finanzen:buchen');
   const status = STATUS_BADGE[e.status];
+  const doppelt = e.doppelteNummer;
   const uebernehmen = () =>
     aktion.mutate(
       { art: 'uebernehmen', id: e.id },
@@ -107,6 +104,11 @@ export function FinanzenPosteingangPage() {
           {status && (
             <Badge color={status.color} variant="light">
               {status.label}
+            </Badge>
+          )}
+          {anhangText(e) && (
+            <Badge color="gray" variant="outline">
+              {anhangText(e)}
             </Badge>
           )}
           <PruefstufeBadge stufe={e.pruefstufe} />
@@ -141,6 +143,17 @@ export function FinanzenPosteingangPage() {
           Die Mail hat keinen verwertbaren Anhang. Du kannst sie nur verwerfen.
         </Alert>
       )}
+      {doppelt && (
+        <Alert color="yellow" title="Rechnungsnummer doppelt">
+          {doppelteNummerText(doppelt)}{' '}
+          <Anchor
+            component={Link}
+            to={doppelt.art === 'beleg' ? belegPfad(doppelt.belegId) : posteingangPfad(doppelt.id)}
+          >
+            {doppelt.art === 'beleg' ? `Beleg ${doppelt.nummer} öffnen` : 'Eingang öffnen'}
+          </Anchor>
+        </Alert>
+      )}
       {e.status === 'verworfen' && e.verworfenGrund && (
         <Alert color="gray" title="Verworfen">
           {e.verworfenGrund}
@@ -148,53 +161,7 @@ export function FinanzenPosteingangPage() {
       )}
       <SimpleGrid cols={{ base: 1, lg: 2 }} spacing="md" style={{ alignItems: 'start' }}>
         <Stack>
-          <Paper withBorder p="md">
-            <Stack gap="xs">
-              <Title order={4}>Mail</Title>
-              <Text size="sm" style={{ overflowWrap: 'anywhere' }}>
-                <Text span fw={600}>
-                  Von:
-                </Text>{' '}
-                {absenderZeile(mail)}
-              </Text>
-              <Text size="sm">
-                <Text span fw={600}>
-                  Eingang:
-                </Text>{' '}
-                {formatDatumZeit(mail?.eingang ?? e.eingang)}
-              </Text>
-              <Text size="sm" style={{ overflowWrap: 'anywhere' }}>
-                <Text span fw={600}>
-                  Betreff:
-                </Text>{' '}
-                {mail?.betreff || '–'}
-              </Text>
-              {e.lieferant && (
-                <Text size="sm">
-                  <Text span fw={600}>
-                    Rechnung:
-                  </Text>{' '}
-                  {e.lieferant}
-                  {e.rechnungsdatum ? `, ${datumAnzeigen(e.rechnungsdatum)}` : ''}
-                  {e.betragCent !== null ? `, ${centAnzeigen(e.betragCent)}` : ''}
-                </Text>
-              )}
-              {e.mailUrl && (
-                <Button
-                  component="a"
-                  href={e.mailUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  download="mail.eml"
-                  variant="default"
-                  leftSection={<IconDownload size={18} />}
-                  style={{ alignSelf: 'flex-start' }}
-                >
-                  Original-Mail (.eml) herunterladen
-                </Button>
-              )}
-            </Stack>
-          </Paper>
+          <PosteingangMailKopf eintrag={e} />
           <Paper withBorder p="md">
             <Stack gap="xs">
               <Title order={4}>Text der Mail</Title>
@@ -217,6 +184,35 @@ export function FinanzenPosteingangPage() {
               )}
             </Stack>
           </Paper>
+          {e.geschwister.length > 0 && (
+            <Paper withBorder p="md">
+              <Stack gap="xs">
+                <Title order={4}>Weitere Einträge aus dieser Mail</Title>
+                {e.geschwister.map((g) => {
+                  const badge = STATUS_BADGE[g.status];
+                  const ziel =
+                    g.status === 'gebucht' && g.belegId
+                      ? belegPfad(g.belegId)
+                      : posteingangPfad(g.id);
+                  return (
+                    <Group key={g.id} justify="space-between" wrap="nowrap" align="flex-start">
+                      <Anchor
+                        component={Link}
+                        to={ziel}
+                        size="sm"
+                        style={{ overflowWrap: 'anywhere' }}
+                      >
+                        {g.dateiName ?? 'Eintrag ohne Datei'}
+                      </Anchor>
+                      <Badge color={badge.color} variant="light" style={{ flexShrink: 0 }}>
+                        {badge.label}
+                      </Badge>
+                    </Group>
+                  );
+                })}
+              </Stack>
+            </Paper>
+          )}
           <Paper withBorder p="md">
             <Stack gap="xs">
               <Title order={4}>Anhänge</Title>
@@ -233,6 +229,11 @@ export function FinanzenPosteingangPage() {
                       <Text span c="dimmed">
                         ({groesseText(a.groesse)})
                       </Text>
+                      {a.gleicheERechnungWie && (
+                        <Text size="xs" c="dimmed">
+                          gleiche E-Rechnung wie {a.gleicheERechnungWie}
+                        </Text>
+                      )}
                     </Text>
                     <Badge
                       color={a.verwertet ? 'green' : 'gray'}

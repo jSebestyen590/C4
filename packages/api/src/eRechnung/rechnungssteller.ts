@@ -30,3 +30,23 @@ export function rechnungsstellerFinden(
   if (name) return offen.find((r) => r.name.trim().toLowerCase() === name) ?? null;
   return null;
 }
+
+const nameNormalisieren = (n: string | null | undefined): string =>
+  (n ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+
+/** Whether two sellers are the same: same USt-IdNr., else same Steuernummer, else same name (normalised). */
+export function verkaeuferGleich(
+  a: Pick<ERechnungPartei, 'name' | 'ustIdNr' | 'steuernummer'>,
+  b: Pick<ERechnungPartei, 'name' | 'ustIdNr' | 'steuernummer'>,
+): boolean {
+  const ust = kennungNormalisieren(a.ustIdNr);
+  if (ust && ust === kennungNormalisieren(b.ustIdNr)) return true;
+  const steuer = kennungNormalisieren(a.steuernummer);
+  if (steuer && steuer === kennungNormalisieren(b.steuernummer)) return true;
+  const name = nameNormalisieren(a.name);
+  return name !== '' && name === nameNormalisieren(b.name);
+}
+
+/** Invoice numbers for comparing: trimmed, case-insensitive. */
+export const rechnungsnummerNormalisieren = (n: string | null | undefined): string =>
+  (n ?? '').trim().toLowerCase();

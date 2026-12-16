@@ -1863,7 +1863,7 @@ export type FinBelegEntwurfRow = typeof finBelegEntwuerfe.$inferSelect;
 export const finBelegEingangEntscheidungen = pgTable('fin_beleg_eingang_entscheidungen', {
   id: text('id').primaryKey(),
   entwurfId: text('entwurf_id').notNull(),
-  /** `uebernommen` | `verworfen` | `wieder_geoeffnet`. */
+  /** `uebernommen` | `verworfen` | `wieder_geoeffnet` | `gebucht`. */
   entscheidung: text('entscheidung').notNull(),
   grund: text('grund'),
   von: text('von').notNull(),
@@ -1874,6 +1874,8 @@ export const finBelegEingangEntscheidungen = pgTable('fin_beleg_eingang_entschei
   absender: text('absender'),
   betreff: text('betreff'),
   eingang: timestamp('eingang', { withTimezone: true }),
+  /** `gebucht` only: the Beleg made from the draft (no foreign key, like `entwurf_id`). */
+  belegId: text('beleg_id'),
 });
 export type FinBelegEingangEntscheidungRow = typeof finBelegEingangEntscheidungen.$inferSelect;
 

@@ -300,7 +300,7 @@ selbst auf (`InvocationType: Event`, Ereignis `{ c4: 'datenexport', id, von, bis
 (`finanzenDatenexportJob.ts`) schreibt das ZIP als Strom (fflate `Zip`: CSV/XML/TXT komprimiert, Belegdateien
 unkomprimiert) direkt in einen Multipart-Upload ins Archiv (`@aws-sdk/lib-storage`); der Speicherbedarf bleibt klein,
 egal wie groß das ZIP wird. Die Belegdateien liegen als `belege/<sha256>.<Endung>` im ZIP (jede Datei einmal), ihr
-Pfad steht in `belege.csv` (Spalte `datei_pfad`, leer beim Export ohne Dateien), `beschreibung.txt` nennt den Ordner. Die Dateien der Posteingang-Einträge (auch verworfener, es sind empfangene Geschäftsbriefe) liegen ebenfalls dort; ihr Pfad steht in `beleg_eingang.csv`. Die Rechnungs-PDFs liegen entsprechend als `rechnungen/<sha256>.pdf` im ZIP (Pfad in `rechnungen.csv`).
+Pfad steht in `belege.csv` (Spalte `datei_pfad`, leer beim Export ohne Dateien), `beschreibung.txt` nennt den Ordner. Die Dateien der Posteingang-Einträge (auch verworfener, es sind empfangene Geschäftsbriefe) liegen ebenfalls dort; ihr Pfad steht in `beleg_eingang.csv` (mit `beleg_id`/`beleg_nummer` bei der Entscheidung `gebucht`). Die Rechnungs-PDFs liegen entsprechend als `rechnungen/<sha256>.pdf` im ZIP (Pfad in `rechnungen.csv`).
 Der Job prüft den SHA-256 jeder Datei. Fehlt oder stimmt eine Datei nicht, scheitert der ganze Export (kein
 unvollständiges ZIP, keine Zeile) und die Meldung nennt die Belegnummer. Ein ZIP über 4 GB wird abgelehnt (fflate
 schreibt kein Zip64): dann den Zeitraum verkürzen. Am Ende steht eine Zeile in `fin_datenexporte`
@@ -644,7 +644,7 @@ Entwürfe, Buchen, Erstattung und Rechnungssteller `finanzen:buchen`, Einreichen
 | Bank    | gegen das Konto `bank` (Scheibe 6 ordnet den Umsatz später zu, ohne neue Buchung)   | Bezahldatum                                                 |
 | Auslage | gegen das Durchlaufkonto `auslagen` („Auslagen Mitglieder“), Mitglied am Beleg      | Belegdatum; Bezahldatum = Datum der Erstattung (abgeleitet) |
 
-- **Warnungen** (serverseitig mit Codes `zukunft`, `belegdatum_alt`, `datei_doppelt`, `beleg_doppelt`, `hoher_betrag` ab 500 €, `preis_null` für Posten mit Preis 0 (listet Zeilen wie „Waren 2, Kategorien 1 (Deko)“), `saldo:<n>`): Die
+- **Warnungen** (serverseitig mit Codes `zukunft`, `belegdatum_alt`, `datei_doppelt`, `beleg_doppelt`, `nummer_doppelt`, `hoher_betrag` ab 500 €, `preis_null` für Posten mit Preis 0 (listet Zeilen wie „Waren 2, Kategorien 1 (Deko)“), `saldo:<n>`): Die
   Buchungsroute liefert sie in einer 409-Antwort, solange der Client sie nicht in `bestaetigt` zurückschickt.
 - **Korrektur:** Ein gebuchter Beleg ist unveränderlich. Storno läuft über die Buchung im Journal; „Als Entwurf kopieren“ legt einen
   neuen Entwurf mit denselben Daten und derselben Datei an. Der Status „storniert“ wird aus `fin_buchungen.storno_von` abgeleitet.
@@ -671,19 +671,22 @@ Entwürfe, Buchen, Erstattung und Rechnungssteller `finanzen:buchen`, Einreichen
 - **Journal:** Das Buchungsdetail verlinkt bei `quelle_typ` `beleg` auf den Beleg, bei `erstattung` auf „Offene Auslagen“.
 - **Posteingang (Rechnungs-Mail):** Auf `/finanzen/belege` trennt `Tabs` die Reiter „Belege“ und „Posteingang“ (Query `reiter=posteingang`,
   Zähler der offenen Eingänge am Reiter). Der Reiter zeigt den Stand des Postfachs (nicht eingerichtet → Hinweis; sonst letzter Abruf, Fehler als
-  Alert, „Jetzt abrufen“ mit `finanzen:buchen`), den Umschalter Offen/Verworfen und die Liste (Karten unter `sm`, Tabelle darüber; bei
-  Verworfenen mit Grund). Die Detailseite `/finanzen/posteingang/:id` zeigt Mail-Kopf, Text, Anhänge (verwertet/nicht), Original-Mail (.eml),
+  Alert, „Jetzt abrufen“ mit `finanzen:buchen`), den Umschalter **Offen / Übernommen / Gebucht / Verworfen** (Query `ansicht`; Segmente ab `sm`, darunter ein `Select`) und die Liste (Karten unter `sm`, Tabelle darüber).
+  Verworfene zeigen den Grund, Gebuchte Belegnummer, gebucht am/von (`StatusName`); eine Gebucht-Zeile öffnet den Beleg (die frühere Posteingang-Seite
+  gibt 404), Übernommen-Zeilen die Detailseite mit „Zum Beleg-Entwurf“. Hat eine Mail mehrere Einträge, zeigt die Zeile „Anhang n von m“; eine bekannte
+  Rechnungsnummer (`doppelteNummer`) ein gelbes Badge „Rechnungsnr. doppelt“, auf der Detailseite ein gelber Alert mit Link auf den Beleg bzw. den anderen Eingang.
+  Die Detailseite `/finanzen/posteingang/:id` zeigt Mail-Kopf (`PosteingangMailKopf`), „Weitere Einträge aus dieser Mail“ (Geschwister, Gebuchte verlinken den Beleg), Text, Anhänge (verwertet/nicht; „gleiche E-Rechnung wie <Datei>“), Original-Mail (.eml),
   Dateivorschau, bei E-Rechnung die schreibgeschützte Ansicht mit den Prüfmeldungen und den Verlauf der
   Entscheidungen. Aktionen: **Übernehmen** (nur mit Datei und Status „eingegangen“, danach der Entwurf), **Verwerfen** (Grund Pflicht, Schnellwahl
-  „Privateinkauf“, „Doppelt“, „Keine Rechnung“; auch aus dem übernommenen Entwurf) und **Wieder öffnen** (nur Verworfene, Begründung Pflicht). Auf
-  der Entwurf-Seite eines Mail-Eingangs (`posteingang: true` im Entwurf-DTO) ersetzt „Im Posteingang verwerfen“ das Löschen (die API lehnt es mit 409 ab).
-  Code: `PosteingangReiter.tsx`, `PosteingangGrundDialog.tsx`, `posteingangLogik.ts`, `pages/FinanzenPosteingangPage.tsx`.
+  „Privateinkauf“, „Doppelt“, „Keine Rechnung“, „Geschäftsbrief (kein Beleg)“ für Korrespondenz ohne Belegfunktion wie Mahnungen oder Angebote, bleibt archiviert; auch aus dem übernommenen Entwurf) und **Wieder öffnen** (nur Verworfene, Begründung Pflicht). Auf
+  der Entwurf-Seite eines Mail-Eingangs (`posteingang: true` im Entwurf-DTO) ersetzt „Im Posteingang verwerfen“ das Löschen (die API lehnt es mit 409 ab). Die Datei ist dort gesperrt (`BelegDateiFeld` mit `disabled`, Hinweis „Datei kommt aus dem Posteingang und ist nicht änderbar“; die API lehnt die Dateiänderung mit 409 ab) und der Mail-Kopf mit „Zum Posteingang-Eintrag“ steht neben der Datei.
+  Code: `PosteingangReiter.tsx`, `PosteingangGrundDialog.tsx`, `posteingangLogik.ts`, `PosteingangMailKopf.tsx`, `pages/FinanzenPosteingangPage.tsx`.
 - **Postfach (Rechnungs-Mail):** Das Postfach `rechnung@c4-leipzig.de` wird per IMAP abgerufen. Zugang: Secret `c4-<env>-secrets`, Abschnitt
   `rechnungsmail` (JSON `{ "rechnungsmail": { adresse, benutzer, passwort, imapHost, imapPort?, imapTls?, ordnerEingang?, ordnerVerarbeitet? } }`;
   Pflicht sind `adresse`, `benutzer`, `passwort`, `imapHost`; Standard `imapPort` 993, `imapTls` true, `ordnerEingang` `INBOX`,
   `ordnerVerarbeitet` `Verarbeitet`). Fehlt der Abschnitt oder ist er unbrauchbar, gilt das Postfach als **nicht eingerichtet**: Der Job
   überspringt den Lauf, der Reiter zeigt einen Hinweis, „Jetzt abrufen“ antwortet mit 409. Der EventBridge-Job
-  `{ "c4": "rechnungsmail-job" }` (Schedule `rechnungsmail_job`, Variable `rechnungsmail_job_rate`) läuft alle 5 Minuten; „Jetzt abrufen“ startet
+  `{ "c4": "rechnungsmail-job" }` (Schedule `rechnungsmail_job`, Variable `rechnungsmail_job_rate`) läuft in dev alle 5 Minuten, in prod stündlich von 7 bis 22 Uhr (Europe/Berlin); „Jetzt abrufen“ startet
   denselben Lauf. Ein Lauf hält eine Lease (60 s, Tabelle `mail_abruf`, Zeile `rechnungsmail`; ein zweiter Lauf meldet „läuft schon“),
   verarbeitet **höchstens 5 Mails** und beginnt nach ca. 10 s keine neue Mail mehr (Rest beim nächsten Lauf). Mails über 30 MB werden übersprungen.
   Er liest alle Mails im Eingangsordner (kein UID-Stand) und verschiebt die erledigten gebündelt am Ende in den Ordner `Verarbeitet`
@@ -697,11 +700,12 @@ Entwürfe, Buchen, Erstattung und Rechnungssteller `finanzen:buchen`, Einreichen
   draußen). Je verwertbarem Anhang entsteht ein Entwurf mit Status `eingegangen` (`erstellt_von = system:rechnungsmail`), bei einer E-Rechnung mit
   gelesenem Modell und Prüfergebnis wie beim Upload. Eine Mail ohne verwertbaren Anhang ergibt einen Eintrag ohne Datei (nur Verwerfen). Ist die
   Datei (gleicher SHA-256) schon Entwurf in einem beliebigen Status oder gebuchter Beleg, entsteht **kein** Eintrag, nur eine Logzeile; sind alle
-  Anhänge einer Mail Dubletten, bleibt sie ohne Eintrag.
+  Anhänge einer Mail Dubletten, bleibt sie ohne Eintrag. Enthält eine Mail dieselbe E-Rechnung mehrfach (z. B. als PDF mit eingebettetem XML und als
+  separates XML), entsteht nur **ein** Eintrag, bevorzugt aus dem PDF; der andere Anhang bleibt unverwertet und trägt den Vermerk `gleicheERechnungWie`.
 - **Spam und Fälschungen:** Der Absender ist ungeprüft (die Anzeige ist nur der Mail-Kopf); ein Eingang ist nur ein Vorschlag. Es wird nichts
   automatisch gebucht oder bezahlt; jede Rechnung prüft und bucht die Finanzer:in selbst, Unerwünschtes wird mit Grund verworfen.
 - **Unveränderlich:** Mail-Eingänge werden nie gelöscht (§ 147 AO), auch nicht nach dem Übernehmen (die API lehnt das Löschen mit 409 ab). Jede
-  Entscheidung (übernommen, verworfen, wieder geöffnet) mit Grund, Person und Zeit steht als Zeile in `fin_beleg_eingang_entscheidungen` (nur INSERT)
+  Entscheidung (übernommen, verworfen, wieder geöffnet, gebucht; `gebucht` entsteht beim Buchen des Belegs) mit Grund, Person und Zeit steht als Zeile in `fin_beleg_eingang_entscheidungen` (nur INSERT)
   mit Datei-Hash, Archivschlüssel der Mail, Absender, Betreff und Eingangszeit.
 
 ## Lager-Beleg-Abgleich
@@ -895,7 +899,7 @@ eine geglückte Buchung erzeugt einen neuen.
 | `POST /api/finanzen/beleg-entwuerfe/:id/buchen`                                   | `finanzen:buchen`                        | `idempotenzSchluessel`, `bestaetigt` (Warnungscodes); 409 mit Warnungen, solange nicht bestätigt; 201 mit Nummer und Buchung, bei bekanntem Schlüssel 200                                                                                                |
 | `POST /api/finanzen/beleg-dateien/upload`                                         | `finanzen:buchen`                        | `sha256`, Größe, Typ, Name; Presigned PUT mit `ChecksumSHA256` nach `belege/<sha256>.<ext>`, `schonGebucht` als Dublettenhinweis; ohne `FINANZARCHIV_BUCKET` abgelehnt                                                                                   |
 | `POST /api/finanzen/beleg-entwuerfe/:id/verwerfen`                                | `finanzen:buchen`                        | `{ grund }`; nur eingereichte Entwürfe (sonst 409); Push `belege.status`                                                                                                                                                                                 |
-| `GET /api/finanzen/posteingang?ansicht=offen                                      | verworfen`                               | `finanzen:lesen`                                                                                                                                                                                                                                         | Einträge des Posteingangs (Mail-Kopf, Lieferant, Betrag, Prüfstufe) |
+| `GET /api/finanzen/posteingang?ansicht=…`                                         | `finanzen:lesen`                         | `ansicht` = `offen` (Standard), `uebernommen`, `gebucht`, `verworfen`; Einträge des Posteingangs (Mail-Kopf, Lieferant, Betrag, Prüfstufe, `anhangNr`/`anhaengeGesamt`, `doppelteNummer`, bei `gebucht` `beleg`, `gebuchtAm`, `gebuchtVon`)              |
 | `GET /api/finanzen/posteingang/:id`                                               | `finanzen:lesen`                         | Eintrag mit Mail, Datei- und Mail-URL (.eml), E-Rechnung, Entscheidungen                                                                                                                                                                                 |
 | `POST /api/finanzen/posteingang/:id/uebernehmen`, `/verwerfen`, `/wieder-oeffnen` | `finanzen:buchen`                        | Übernehmen → Entwurf (`{ id }`); Verwerfen und Wieder öffnen mit `{ grund }` (Pflicht)                                                                                                                                                                   |
 | `GET /api/finanzen/posteingang-status`                                            | `finanzen:lesen`                         | `eingerichtet`, `letzterAbruf`, `fehler`, `offen`                                                                                                                                                                                                        |
@@ -961,12 +965,12 @@ Gliederung nach GoBD; die Abschnitte dieser Seite sind die Verfahrensdokumentati
   nicht, die Meldung bleibt am Beleg (Übergangszeit, das Vorsteuer-Risiko trägt die Finanzer:in). Private Positionen einer
   gemischten Rechnung (Teilübernahme) sind am Beleg vermerkt und laufen bei Zahlung vom Verein über das Konto „Forderungen an
   Mitglieder“.
-- **Rechnungs-Mail (Eingang per Mail):** Rechnungen, die an `rechnung@c4-leipzig.de` gehen, ruft ein Job alle 5 Minuten ab. Die
+- **Rechnungs-Mail (Eingang per Mail):** Rechnungen, die an `rechnung@c4-leipzig.de` gehen, ruft ein Job ab (dev alle 5 Minuten, prod stündlich 7–22 Uhr). Die
   Roh-Mail (`belege/eingang/<sha256>.eml`) und jeder verwertbare Anhang (`belege/<sha256>.<Endung>`) landen unverändert im Object-Lock-Archiv; die
   App legt je Anhang einen Eintrag im Posteingang an, bucht aber nichts. Die Finanzer:in prüft Mail, Datei und ggf. E-Rechnung und **übernimmt** den
   Eintrag in einen Beleg-Entwurf oder **verwirft** ihn mit Grund (z. B. Privateinkauf, doppelt, keine Rechnung); ein Verworfener lässt sich nur mit
   Begründung **wieder öffnen**. Jede Entscheidung ist ein unveränderlicher Eintrag (Person, Zeit, Grund) und steht im Datenexport
-  (`beleg_eingang.csv`). Mail-Eingänge werden nie gelöscht, auch verworfene nicht (Aufbewahrung nach § 147 AO). Der Absender wird nicht geprüft.
+  (`beleg_eingang.csv`). Mail-Eingänge werden nie gelöscht, auch verworfene nicht (Aufbewahrung nach § 147 AO); Verwerfen löscht nichts. Korrespondenz ohne Belegfunktion (Mahnung, Angebot, Auftragsbestätigung) wird mit dem Grund „Geschäftsbrief (kein Beleg)“ verworfen und bleibt archiviert. Der Absender wird nicht geprüft.
 - **Prüfung durch das Finanzamt:** Datenexport (GDPdU-Index) für Z3; „Kette prüfen“ weist nach, dass Datenbank und
   Archiv übereinstimmen.
 

@@ -5,12 +5,13 @@ import {
   Group,
   Loader,
   SegmentedControl,
+  Select,
   Stack,
   Table,
   Text,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { IconRefresh } from '@tabler/icons-react';
+import { IconAlertTriangle, IconRefresh } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -28,7 +29,18 @@ import {
   usePosteingangStatus,
 } from './finanzenDaten';
 import { KartenOderTabelle, KlickKarte } from './KartenOderTabelle';
-import { abrufText, posteingangPfad, pruefstufeAnzeige } from './posteingangLogik';
+import {
+  abrufText,
+  ANSICHT_LABELS,
+  ANSICHT_LEERTEXT,
+  anhangText,
+  eintragZiel,
+  pruefstufeAnzeige,
+} from './posteingangLogik';
+import { belegPfad } from './finanzenDaten';
+import { mitgliedLink, mitgliedName } from './mitglied';
+import { BereichLink } from './BereichLink';
+import { StatusName } from './StatusAnzeige';
 import { fehlerAnzeigen } from './warenApi';
 
 /** Badge for the e-invoice check result; nothing without an e-invoice. */
@@ -41,6 +53,51 @@ export function PruefstufeBadge({
     <Badge color={color} variant="light">
       {label}
     </Badge>
+  );
+}
+
+/** Yellow badge when the invoice number is known already. */
+function DoppeltBadge({ e }: Readonly<{ e: PosteingangEintragDto }>) {
+  if (!e.doppelteNummer) return null;
+  return (
+    <Badge color="yellow" variant="light" leftSection={<IconAlertTriangle size={12} />}>
+      Rechnungsnr. doppelt
+    </Badge>
+  );
+}
+
+/** Badges of a row: "Anhang n von m", duplicate number, check result. */
+function ZeilenBadges({ e }: Readonly<{ e: PosteingangEintragDto }>) {
+  const anhang = anhangText(e);
+  return (
+    <>
+      {anhang && (
+        <Badge color="gray" variant="outline">
+          {anhang}
+        </Badge>
+      )}
+      <DoppeltBadge e={e} />
+      <PruefstufeBadge stufe={e.pruefstufe} />
+    </>
+  );
+}
+
+/** Beleg number and who/when booked (view `gebucht`). */
+function GebuchtText({ e }: Readonly<{ e: PosteingangEintragDto }>) {
+  if (!e.beleg) return null;
+  return (
+    <Text size="sm" style={{ overflowWrap: 'anywhere' }}>
+      Beleg {e.beleg.nummer}
+      {e.gebuchtAm ? `, gebucht am ${formatDatumZeit(e.gebuchtAm)}` : ''}
+      {e.gebuchtVon && (
+        <>
+          {' von '}
+          <BereichLink to={mitgliedLink(e.gebuchtVon)}>
+            <StatusName status={e.gebuchtVon.status}>{mitgliedName(e.gebuchtVon)}</StatusName>
+          </BereichLink>
+        </>
+      )}
+    </Text>
   );
 }
 
@@ -96,16 +153,18 @@ function PostfachStatus() {
 /** Cards on phones, table from `sm`: the entries of the Posteingang. */
 function PosteingangTabelle({
   eintraege,
-  verworfen,
-}: Readonly<{ eintraege: readonly PosteingangEintragDto[]; verworfen: boolean }>) {
+  ansicht,
+}: Readonly<{ eintraege: readonly PosteingangEintragDto[]; ansicht: PosteingangAnsicht }>) {
   const navigate = useNavigate();
+  const verworfen = ansicht === 'verworfen';
+  const gebucht = ansicht === 'gebucht';
   return (
     <KartenOderTabelle
       zeilen={eintraege}
       zeilenKey={(e) => e.id}
       minWidth={900}
       karte={(e) => (
-        <KlickKarte to={posteingangPfad(e.id)}>
+        <KlickKarte to={eintragZiel(e, belegPfad)}>
           <Stack gap={4}>
             <Group justify="space-between" wrap="nowrap" align="flex-start">
               <Text fw={600} style={{ overflowWrap: 'anywhere' }}>
@@ -120,12 +179,13 @@ function PosteingangTabelle({
               {formatDatumZeit(e.eingang)}
             </Text>
             <Group gap="xs">
-              <PruefstufeBadge stufe={e.pruefstufe} />
+              <ZeilenBadges e={e} />
               <Text size="sm" c="dimmed" style={{ overflowWrap: 'anywhere' }}>
                 {dateiText(e)}
                 {e.rechnungsdatum ? ` · Rechnung vom ${datumAnzeigen(e.rechnungsdatum)}` : ''}
               </Text>
             </Group>
+            {gebucht && <GebuchtText e={e} />}
             {verworfen && e.verworfenGrund && (
               <Text size="sm" style={{ overflowWrap: 'anywhere' }}>
                 Grund: {e.verworfenGrund}
@@ -143,12 +203,13 @@ function PosteingangTabelle({
           <Table.Th style={BETRAG_STIL}>Betrag</Table.Th>
           <Table.Th>Prüfung</Table.Th>
           <Table.Th>{verworfen ? 'Datei / Grund' : 'Datei'}</Table.Th>
+          {gebucht && <Table.Th>Gebucht</Table.Th>}
         </Table.Tr>
       }
       zeile={(e) => (
         <Table.Tr
           style={{ cursor: 'pointer' }}
-          onClick={() => void navigate(posteingangPfad(e.id))}
+          onClick={() => void navigate(eintragZiel(e, belegPfad))}
         >
           <Table.Td style={{ whiteSpace: 'nowrap' }}>{formatDatumZeit(e.eingang)}</Table.Td>
           <Table.Td style={{ overflowWrap: 'anywhere' }}>{absenderText(e)}</Table.Td>
@@ -160,7 +221,9 @@ function PosteingangTabelle({
             {e.betragCent === null ? '–' : centAnzeigen(e.betragCent)}
           </Table.Td>
           <Table.Td>
-            <PruefstufeBadge stufe={e.pruefstufe} />
+            <Group gap="xs">
+              <ZeilenBadges e={e} />
+            </Group>
           </Table.Td>
           <Table.Td style={{ overflowWrap: 'anywhere' }}>
             {dateiText(e)}
@@ -170,11 +233,21 @@ function PosteingangTabelle({
               </Text>
             )}
           </Table.Td>
+          {gebucht && (
+            <Table.Td onClick={(ev) => ev.stopPropagation()}>
+              <GebuchtText e={e} />
+            </Table.Td>
+          )}
         </Table.Tr>
       )}
     />
   );
 }
+
+const ANSICHTEN = (Object.keys(ANSICHT_LABELS) as PosteingangAnsicht[]).map((value) => ({
+  value,
+  label: ANSICHT_LABELS[value],
+}));
 
 /** Tab "Posteingang" of the Belege page: Postfach state, open/discarded switch, list. */
 export function PosteingangReiter() {
@@ -188,23 +261,24 @@ export function PosteingangReiter() {
         size="md"
         value={ansicht}
         onChange={(v) => setAnsicht(v as PosteingangAnsicht)}
-        data={[
-          { value: 'offen', label: 'Offen' },
-          { value: 'verworfen', label: 'Verworfen' },
-        ]}
+        data={ANSICHTEN}
         aria-label="Ansicht"
+        visibleFrom="sm"
         style={{ alignSelf: 'flex-start' }}
+      />
+      <Select
+        size="md"
+        hiddenFrom="sm"
+        value={ansicht}
+        onChange={(v) => v && setAnsicht(v as PosteingangAnsicht)}
+        data={ANSICHTEN}
+        allowDeselect={false}
+        aria-label="Ansicht"
       />
       {liste.isPending && <Loader m="md" aria-label="Posteingang wird geladen" />}
       {liste.isError && <Alert color="red">Der Posteingang konnte nicht geladen werden.</Alert>}
-      {liste.data && eintraege.length === 0 && (
-        <Text c="dimmed">
-          {ansicht === 'offen'
-            ? 'Keine offenen Eingänge. Neue Rechnungs-Mails erscheinen hier, sobald sie abgerufen sind.'
-            : 'Keine verworfenen Eingänge.'}
-        </Text>
-      )}
-      <PosteingangTabelle eintraege={eintraege} verworfen={ansicht === 'verworfen'} />
+      {liste.data && eintraege.length === 0 && <Text c="dimmed">{ANSICHT_LEERTEXT[ansicht]}</Text>}
+      <PosteingangTabelle eintraege={eintraege} ansicht={ansicht} />
     </Stack>
   );
 }

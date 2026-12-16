@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   abrufText,
+  anhangText,
+  doppelteNummerText,
+  eintragZiel,
+  VERWERF_SCHNELLWAHL,
   grundGueltig,
   groesseText,
   kannUebernehmen,
@@ -37,5 +41,32 @@ describe('posteingangLogik', () => {
     expect(groesseText(1.5 * 1024 * 1024)).toBe('1,5 MB');
     expect(abrufText(1, 0)).toBe('1 neuer Eingang');
     expect(abrufText(0, 2)).toBe('0 neue Eingänge, 2 Dubletten übersprungen');
+  });
+
+  it('offers the Geschäftsbrief quick reason', () => {
+    expect(VERWERF_SCHNELLWAHL).toContain('Geschäftsbrief (kein Beleg)');
+  });
+
+  it('links booked entries to the Beleg and others to the detail page', () => {
+    const pfad = (id: string) => `/b/${id}`;
+    expect(
+      eintragZiel(
+        { id: 'e1', status: 'gebucht', beleg: { id: 'b1', nummer: 'B-2026-0001' } },
+        pfad,
+      ),
+    ).toBe('/b/b1');
+    expect(eintragZiel({ id: 'e1', status: 'entwurf', beleg: null }, pfad)).toBe(
+      '/finanzen/posteingang/e1',
+    );
+  });
+
+  it('describes attachments and duplicate numbers', () => {
+    expect(anhangText({ anhangNr: 2, anhaengeGesamt: 3 })).toBe('Anhang 2 von 3');
+    expect(anhangText({ anhangNr: 1, anhaengeGesamt: 1 })).toBeNull();
+    expect(anhangText({ anhangNr: null, anhaengeGesamt: null })).toBeNull();
+    expect(doppelteNummerText({ art: 'beleg', belegId: 'b', nummer: 'B-2026-0001' })).toContain(
+      'B-2026-0001',
+    );
+    expect(doppelteNummerText({ art: 'eingang', id: 'x' })).toContain('anderer Eingang');
   });
 });

@@ -47,6 +47,7 @@ import {
 } from '@c4/shared';
 import { useApi, unwrap } from '../api';
 import { BelegEinreichungKopf, BelegVerwerfenDialog } from '../BelegEinreichungKopf';
+import { PosteingangMailKopf } from '../PosteingangMailKopf';
 import { posteingangPfad } from '../posteingangLogik';
 import { BelegPostenTabellen, type PostenBetraege } from '../BelegPostenTabellen';
 import { BelegNeueWare } from '../BelegNeueWare';
@@ -113,6 +114,7 @@ import {
   useBelege,
   useSteuersatzZeitraeume,
   useKonten,
+  usePosteingangEintrag,
   useRechnungssteller,
 } from '../finanzenDaten';
 import { schluesselFuer } from '../buchungFormular';
@@ -207,6 +209,10 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
     queryFn: async () =>
       unwrap(await api.finanzen['beleg-entwuerfe'][':id'].$get({ param: { id: id! } })),
   });
+
+  const mailKopf = usePosteingangEintrag(
+    entwurf.data?.posteingang === true ? entwurf.data.id : undefined,
+  );
 
   const [form, setForm] = useState<BelegFormular | null>(() =>
     id ? null : (lokalesFormular(NEU)?.wert ?? leeresFormular()),
@@ -741,6 +747,7 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
                   }
                   fehler={fz('datei') && !form.eigenbeleg ? fz('datei') : undefined}
                   vorschauSichtbar={vorschauAn}
+                  disabled={mailEingang}
                   onVorschau={setVorschauWahl}
                   onDatei={(datei: BelegDateiDaten, url) => {
                     setLokaleUrl(url);
@@ -752,6 +759,14 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
                     aendern((f) => ({ ...ohneERechnung(f), datei: null }));
                   }}
                 />
+                {mailEingang && (
+                  <>
+                    <Text size="sm" c="dimmed">
+                      Datei kommt aus dem Posteingang und ist nicht änderbar.
+                    </Text>
+                    {mailKopf.data && <PosteingangMailKopf eintrag={mailKopf.data} zumEintrag />}
+                  </>
+                )}
                 {!form.datei && (
                   <Stack gap="xs">
                     <Group gap={2}>

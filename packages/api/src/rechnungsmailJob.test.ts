@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
+import { PDFDocument } from 'pdf-lib';
 import ciiGrosshandel from '../../shared/src/eRechnung/fixtures/cii-en16931-grosshandel';
 import { rechnungsmailParsen } from './rechnungsmailParsen';
 import { makeApp } from './test/appTestHelfer';
@@ -123,6 +124,48 @@ describe('rechnungsmailJob', () => {
     // The duplicate mail leaves the inbox, too.
     expect(t.rechnungsmail.verschoben).toEqual([1, 2]);
     log.mockRestore();
+  });
+
+  it('makes one entry for the same e-invoice twice in a mail (ZUGFeRD PDF plus XML), the PDF preferred', async () => {
+    const t = makeApp();
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const doc = await PDFDocument.create();
+    doc.addPage();
+    await doc.attach(Buffer.from(ciiGrosshandel), 'factur-x.xml', { mimeType: 'text/xml' });
+    const zugferd = Buffer.from(await doc.save());
+    await einwerfen(t, 1, {
+      anhaenge: [
+        { filename: 'RE.xml', content: ciiGrosshandel, contentType: 'text/xml' },
+        { filename: 'RE.pdf', content: zugferd, contentType: 'application/pdf' },
+      ],
+    });
+    const r = await t.rechnungsmailAbrufen(JETZT);
+    expect(r).toMatchObject({ neu: 1, doppelt: 0 });
+    const [e] = await t.finanzenFake.store.posteingang('offen');
+    expect(e!.daten.datei).toMatchObject({ name: 'RE.pdf', typ: 'application/pdf' });
+    expect(e!.mail!.anhaenge.map((a) => [a.name, a.verwertet, a.gleicheERechnungWie])).toEqual([
+      ['RE.xml', false, 'RE.pdf'],
+      ['RE.pdf', true, undefined],
+    ]);
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('same e-invoice'));
+    // Only the kept file is archived.
+    expect(t.archivBytes.has(`belege/${sha(Buffer.from(ciiGrosshandel))}.xml`)).toBe(false);
+    log.mockRestore();
+  });
+
+  it('keeps two e-invoices with different numbers of one mail apart', async () => {
+    const t = makeApp();
+    await einwerfen(t, 1, {
+      anhaenge: [
+        { filename: 'a.xml', content: ciiGrosshandel, contentType: 'text/xml' },
+        {
+          filename: 'b.xml',
+          content: ciiGrosshandel.replaceAll('RE-2026-04711', 'RE-2026-04712'),
+          contentType: 'text/xml',
+        },
+      ],
+    });
+    expect((await t.rechnungsmailAbrufen(JETZT)).neu).toBe(2);
   });
 
   it('makes one entry without file for a mail without usable attachment, once', async () => {
