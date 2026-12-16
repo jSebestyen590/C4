@@ -110,6 +110,9 @@ bis auf einen fremden Themen-Spec.
   Privatanteil einer Gutschrift negativ; Nachlässe/Zuschläge bleiben voll beim Verein; Rundungskorrekturen des Vorschlags gelten für
   die volle Rechnung (bei Teilübernahme ggf. 1 ct von Hand ausgleichen); der E-Rechnung-Block steht zwischen Kopfdaten und Posten, nicht
   neben der Vorschau; das Mitglied des Privatanteils wird geleert, wenn keine Position mehr privat ist.
+- **Pfand/Leergut:** Die Vorbelegung (`eRechnungVorbelegung`) macht Positionen mit „Pfand“ oder „Leergut“ im Text zu Leergut-Posten
+  (Konto `pfand`), nicht zu Aufwand: bezahltes Pfand = negative Anzahl, Rückgabe = positive Anzahl. Dafür darf `leergut` eine negative
+  Anzahl und `eRechnungPosition` haben (`belegVereinsPosten` filtert beide Arten). Fixture `cii-pfand-leergut`.
 - **Lambda-Speicher:** bleibt bei 512 MB. Auf dev nach Uploads von CII, UBL und ZUGFeRD-PDF höchstens 428 MB genutzt (ohne
   E-Rechnung 400 MB), kein Out-of-Memory. Treten OOMs auf, auf 768 MB erhöhen.
 - **Offen:** Flow-Specs (`Spec: ja` unten) vor dem Merge; Schematron-Meldungen sind englisch; Mitglieder-Seiten zeigen bei XML nur Hinweis
@@ -356,3 +359,16 @@ Vorbedingung: Rechnungssteller „Großhandel Muster GmbH“ mit USt-IdNr. DE123
 
 Route: /finanzen/belege/<id von B-2026-0026> · Breite: Desktop · Spec: nein (reine Anzeige)
 Erwartet: „Summe (Vereinsanteil)“ 163,39 €, „Privatanteil“ 36,07 €, „Rechnungsbetrag“ 199,46 €
+
+### E-Rechnung mit Pfand und Leergut
+
+Route: /finanzen/belege/neu · Breite: Desktop · Spec: ja (ändert Daten, Finanzen-Pfad)
+Vorbedingung: Datei 15-grosshandel-pfand-leergut.xml aus den Beispieldateien (`e-rechnung-beispiele`, als Fixture `cii-pfand-leergut`)
+
+1. Datei „15-grosshandel-pfand-leergut.xml“ in das Datei-Input laden
+   Erwartet: Entwurf mit Hinweis „4 Positionen als Pfand/Leergut erkannt …“; Tabelle Leergut mit 4 Zeilen (zwei mit negativer Anzahl: „Pfand Kasten …“ −4, „Pfand Milchflasche“ −10), Tabelle Kategorien mit 3 Zeilen; Differenz 0,00 €
+2. Schalter „Position 2 ist privat“ einschalten
+   Erwartet: Leergut-Zeile „Pfand Kasten …“ verschwindet
+3. Schalter „Position 2 ist privat“ ausschalten
+   Erwartet: die Zeile „Pfand Kasten …“ kommt zurück
+4. Klick „Entwurf verwerfen“, Klick „Verwerfen“

@@ -28,6 +28,7 @@ import ciiFalscheSumme from './fixtures/cii-falsche-summe';
 import ciiBasicWl from './fixtures/cii-basic-wl';
 import ublXrechnungRechnung from './fixtures/ubl-xrechnung-rechnung';
 import ublCreditnote from './fixtures/ubl-creditnote';
+import ciiPfandLeergut from './fixtures/cii-pfand-leergut';
 
 const FIXTURES: Record<string, string> = {
   'cii-en16931-grosshandel.xml': ciiEn16931Grosshandel,
@@ -35,6 +36,7 @@ const FIXTURES: Record<string, string> = {
   'cii-basic-wl.xml': ciiBasicWl,
   'ubl-xrechnung-rechnung.xml': ublXrechnungRechnung,
   'ubl-creditnote.xml': ublCreditnote,
+  'cii-pfand-leergut.xml': ciiPfandLeergut,
 };
 const lade = (name: string): string => FIXTURES[name]!;
 const modellVon = (name: string): ERechnung => {
@@ -336,10 +338,57 @@ describe('eRechnungVorbelegung', () => {
 
   it('turns a Gutschrift into negative amounts that still pass', () => {
     const { v, daten } = entwurf('ubl-creditnote.xml');
-    expect(v.posten[0]?.gesamtCent).toBe(-2500);
+    expect(v.posten[0]).toMatchObject({ art: 'kategorie', gesamtCent: -2500 });
     expect(v.belegsummeCent).toBe(-2975);
     expect(v.hinweise[0]).toContain('Gutschrift');
     expect(belegPruefen(daten, KONTEXT)).toEqual([]);
+  });
+
+  it('puts deposit and returned empties on Leergut items', () => {
+    const { v, daten } = entwurf('cii-pfand-leergut.xml');
+    const leergut = v.posten.filter((p) => p.art === 'leergut');
+    expect(leergut).toHaveLength(4);
+    expect(leergut.map((p) => [p.text.split(' ')[0], p.anzahlMilli, p.einzelpreisCent])).toEqual([
+      ['Pfand', -4000, 310],
+      ['Pfand', -10000, 15],
+      ['Leergut', 6000, 310],
+      ['Leergut', 10000, 15],
+    ]);
+    expect(v.posten.filter((p) => p.art === 'kategorie')).toHaveLength(3);
+    expect(v.hinweise.some((h) => h.startsWith('4 Positionen als Pfand/Leergut erkannt'))).toBe(
+      true,
+    );
+    expect(v.belegsummeCent).toBe(8146);
+    expect(belegBerechnen(daten).summe).toBe(8146);
+    expect(belegPruefen(daten, KONTEXT)).toEqual([]);
+  });
+
+  it('mirrors the Leergut sign for a Gutschrift and says Position in the singular', () => {
+    const m = modellVon('cii-pfand-leergut.xml');
+    const gutschrift = {
+      ...m,
+      typ: '381',
+      positionen: [m.positionen.find((p) => p.text.startsWith('Pfand Kasten'))!],
+      nachlaesse: [],
+    };
+    const v = eRechnungVorbelegung(gutschrift);
+    expect(v.posten[0]).toMatchObject({ art: 'leergut', anzahlMilli: 4000, einzelpreisCent: 310 });
+    expect(v.hinweise.some((h) => h.startsWith('1 Position als Pfand/Leergut erkannt'))).toBe(true);
+  });
+
+  it('balances the rounding of a Leergut price through Korrekturen', () => {
+    const m = modellVon('cii-pfand-leergut.xml');
+    const pfand = m.positionen.find((p) => p.text.startsWith('Pfand Milchflasche'))!;
+    // 3 pieces for 1,00 EUR: the price rounds to 33 ct, the booked amount is 0,99 EUR.
+    const schief: ERechnung = {
+      ...m,
+      positionen: [{ ...pfand, mengeMilli: 3000, nettoCent: 100 }],
+      nachlaesse: [],
+      steuern: [{ steuersatz: 700, grundlageCent: 100, steuerCent: 7 } as ERechnung['steuern'][0]],
+    };
+    const v = eRechnungVorbelegung(schief);
+    expect(v.posten[0]).toMatchObject({ art: 'leergut', anzahlMilli: -3000, einzelpreisCent: 33 });
+    expect(v.korrekturen).toEqual([{ steuersatz: 700, nettoCent: 1, steuerCent: 0 }]);
   });
 
   it('prefills the XRechnung', () => {

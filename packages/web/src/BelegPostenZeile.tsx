@@ -251,13 +251,13 @@ export function BelegPostenZeile({
                   p.art === 'ware'
                     ? 'Anzahl Gebinde'
                     : p.art === 'leergut'
-                      ? 'Anzahl zurück'
+                      ? 'Anzahl zurück (− = Pfand bezahlt)'
                       : 'Anzahl'
                 }
-                hilfe={HILFE.belege.anzahl}
+                hilfe={p.art === 'leergut' ? HILFE.belege.leergutAnzahl : HILFE.belege.anzahl}
               />
             }
-            inputMode="decimal"
+            inputMode={p.art === 'leergut' ? 'text' : 'decimal'}
             autoComplete="off"
             value={p.anzahl}
             onChange={(e) => onAendern({ anzahl: e.currentTarget.value })}

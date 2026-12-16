@@ -5,6 +5,7 @@ import {
   belegBerechnen,
   belegBuchungVerschoben,
   belegBuchungszeilen,
+  belegVereinsPosten,
   belegDateiSchluessel,
   belegEntwurfDatenSchema,
   belegNummer,
@@ -574,12 +575,13 @@ describe('belegPruefen mit Ware', () => {
       'Leergut, Zeile 1: Bitte beschreibe das Leergut.',
       'Leergut, Zeile 2: Bitte gib die Anzahl an.',
     ]);
+    // A negative quantity is deposit paid (positive amount).
     expect(
       belegEntwurfDatenSchema.safeParse({
         ...basis,
         posten: [{ art: 'leergut', anzahlMilli: -1000, einzelpreisCent: 150, steuersatz: 0 }],
       }).success,
-    ).toBe(false);
+    ).toBe(true);
     expect(
       belegEntwurfDatenSchema.safeParse({
         ...basis,
@@ -651,6 +653,15 @@ describe('belegBuchungszeilen mit Leergut (vorzeichenrichtig)', () => {
     expect(z[1]!.nettoCent! + z[1]!.steuerCent!).toBe(-310);
     expect(z[0]!.nettoCent! + z[0]!.steuerCent!).toBe(1000);
     expect(z[2]).toMatchObject({ kontoId: 'bank', betragCent: -690 });
+    expect(summe(z)).toBe(0);
+  });
+
+  it('books deposit paid (negative quantity) as a positive amount on the Pfand Konto', () => {
+    const bezahlt = { ...leergut(310), anzahlMilli: -4000 };
+    expect(postenBetrag({ art: 'leergut', anzahlMilli: -4000, einzelpreisCent: 310 })).toBe(1240);
+    const z = brutto0([bezahlt]);
+    expect(z[0]).toMatchObject({ kontoId: PFAND_KONTO_ID, betragCent: 1240 });
+    expect(z[1]).toMatchObject({ kontoId: 'bank', betragCent: -1240 });
     expect(summe(z)).toBe(0);
   });
 
@@ -757,5 +768,19 @@ describe('belegBuchungVerschoben', () => {
     expect(belegBuchungVerschoben({ ...b, zahlweg: 'bar', buchungsdatum: '2026-10-01' })).toBe(
       true,
     );
+  });
+});
+
+describe('belegVereinsPosten', () => {
+  it('drops private Kategorie and Leergut items, keeps the rest', () => {
+    const posten = [
+      { art: 'kategorie' as const, text: 'A', eRechnungPosition: 0 },
+      { art: 'leergut' as const, text: 'Pfand', eRechnungPosition: 1 },
+      { art: 'leergut' as const, text: 'Pfand 2', eRechnungPosition: 2 },
+      { art: 'leergut' as const, text: 'Ohne Bezug' },
+    ] as unknown as Parameters<typeof belegVereinsPosten>[0]['posten'];
+    const r = belegVereinsPosten({ posten, privat: { positionen: [1, 0], mitgliedId: null } });
+    expect(r.posten.map((p) => (p as { text: string }).text)).toEqual(['Pfand 2', 'Ohne Bezug']);
+    expect(belegVereinsPosten({ posten, privat: null })).toEqual({ posten, privat: null });
   });
 });

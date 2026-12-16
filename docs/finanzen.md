@@ -452,9 +452,11 @@ Entwürfe, Buchen, Erstattung und Rechnungssteller `finanzen:buchen`, Einreichen
     `pfandGesamtCent` der Ware vorbelegt, überschreibbar, leer = kein Pfand); netto/brutto wie der Beleg. Die Kategorie kommt aus der
     Warengruppe (siehe unten), ist überschreibbar und Pflicht („Kategorie fehlt“ am Posten). Der Warenanteil bucht auf die Kategorie,
     das Pfand auf `pfand`.
-  - `leergut`: Pfandrückgabe mit Beschreibung, Anzahl, Pfand je Stück (≥ 0) und wählbarem Steuersatz; Anzahl > 0 ist die
-    **Rückgabe**, der Betrag ist negativ (−Anzahl × Preis, `postenBetrag`); bucht gegen `pfand` (Zeilen speichern
-    `kategorie_id = 'pfand'`). Ein eigener Pfand-Kauf kommt nicht vor.
+  - `leergut`: Pfand und Leergut mit Beschreibung, Anzahl, Pfand je Stück (≥ 0) und wählbarem Steuersatz; Anzahl > 0 ist die
+    **Rückgabe**, der Betrag ist negativ (−Anzahl × Preis, `postenBetrag`); Anzahl < 0 ist **bezahltes Pfand** (Pfand-Kauf), der Betrag
+    ist positiv (Zugang auf `pfand`); 0 ist nicht erlaubt. Bucht gegen `pfand` (Zeilen speichern `kategorie_id = 'pfand'`). Ein
+    Leergut-Posten kann `eRechnungPosition` tragen (Teilübernahme, siehe „E-Rechnung im Beleg“). Im Formular heißt das Feld
+    „Anzahl zurück (− = Pfand bezahlt)“, die Beleg-Ansicht zeigt negative Anzahl als „Pfand bezahlt“ ohne Minus.
 - **Posten-Erfassung (Finanzer:in):** Ein neuer Posten ist immer Art Ware. Ab `md` (`BelegPostenTabellen.tsx`) stehen drei Tabellen
   untereinander, je mit Löschen je gefüllter Zeile: **Waren** (Ware, Gebinde, Anzahl, Preis je Gebinde, Pfand je Gebinde, Steuer %,
   Kategorie, Betrag), **Kategorien** (Artikel, Kategorie, Anzahl, Einzelpreis, Steuer %, Betrag) und **Leergut** (Beschreibung,
@@ -593,7 +595,10 @@ Entwürfe, Buchen, Erstattung und Rechnungssteller `finanzen:buchen`, Einreichen
   `belegFormular.ts`): Der Upload nimmt XML an (`text/xml` wird vor dem Upload zu `application/xml`); die Dateivorschau zeigt für
   XML nur den Hinweis „E-Rechnung (XML)“ mit Download. Nach Upload bzw. beim Öffnen eines Entwurfs mit Datei ruft die Seite
   `POST /finanzen/belege/e-rechnung-lesen` auf. Erkannt und noch keine Posten: der Vorschlag wird übernommen (Rechnungssteller,
-  Belegdatum, Rechnungsnummer, Modus netto, je Position ein Posten mit der vorgeschlagenen Kategorie, Korrekturen, Belegsumme),
+  Belegdatum, Rechnungsnummer, Modus netto, je Position ein Posten mit der vorgeschlagenen Kategorie, Korrekturen, Belegsumme;
+  Positionen, deren Text „Pfand“ oder „Leergut“ enthält, werden Leergut-Posten statt Kategorie-Posten: bezahltes Pfand mit negativer
+  Anzahl, eine Rückgabe (negative Rechnungszeile) mit positiver Anzahl; Hinweis „n Positionen als Pfand/Leergut erkannt …“;
+  Nachlässe bleiben Kategorie-Posten),
   Hinweis „Aus E-Rechnung übernommen.“. Sonst bietet „Aus E-Rechnung übernehmen“ das mit Rückfrage an (überschreibt die Posten).
   Ohne Treffer beim Rechnungssteller gibt es „Rechnungssteller „<Name>“ anlegen“ (mit USt-IdNr./Steuernummer), bei einer Dublette
   einen Link auf den Beleg. Feld „Rechnungsnummer“ (`fremdNummer`) im Formular; `nummer_doppelt` erscheint wie die anderen

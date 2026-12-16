@@ -222,6 +222,8 @@ export const HILFE = {
       'Das ist eine Einlage: Bar zählst du die erhaltenen Münzen und Scheine ins Fach, per Bank erwartest du eine Überweisung an den Verein.',
     betragNegativ:
       'Ein negativer Betrag bedeutet, dass du Geld zurückbekommen hast (z. B. reine Pfandrückgabe). Die Finanzer:innen buchen das als Einlage, bis das Geld beim Verein ist.',
+    leergutAnzahl:
+      'Eine positive Anzahl ist eine Rückgabe (negativer Betrag), eine negative Anzahl ist bezahltes Pfand (positiver Betrag, Zugang auf „Pfand/Leergut“).',
     leergutMitglied:
       'Leergut ist eine Rückgabe: „Anzahl zurück“ mal Pfand je Stück ergibt einen negativen Betrag.',
     kopieren:

@@ -300,7 +300,7 @@ export function postenFeldFehler(p: PostenZeile, versucht: boolean): PostenFeldF
   if (p.anzahl.trim() !== '' && anzahlLesen(p.anzahl) === null) f.anzahl = 'Ungültig, z. B. 1,5';
   if (p.art === 'leergut') {
     const anzahl = anzahlLesen(p.anzahl);
-    if (anzahl !== null && anzahl <= 0) f.anzahl = 'Muss größer als 0 sein.';
+    if (anzahl === 0) f.anzahl = 'Darf nicht 0 sein.';
   }
   if (!versucht) return f;
   if (!f.anzahl && !anzahlLesen(p.anzahl)) f.anzahl = 'Bitte angeben.';

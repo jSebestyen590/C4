@@ -48,6 +48,13 @@ import { formatDatumZeit } from '../datum';
 import { fehlerText } from '../warenApi';
 import { ZurueckLink } from '../ZurueckLink';
 
+/** Leergut with a negative quantity is deposit paid (positive amount), with a positive one a return. */
+const leergutName = (p: BelegPostenDto): string =>
+  p.anzahlMilli < 0 ? 'Pfand bezahlt' : 'Leergut';
+/** The quantity as shown: deposit paid is shown without the minus. */
+const anzahlAnzeige = (p: BelegPostenDto): string =>
+  anzahlText(p.art === 'leergut' ? Math.abs(p.anzahlMilli) : p.anzahlMilli);
+
 /** "Gesamtpreis, ≈ 1,00 € je Stück" for a Gesamtpreis line, else the price per unit. */
 const preisText = (p: BelegPostenDto): string =>
   p.gesamtCent === null || p.art === 'leergut'
@@ -286,7 +293,7 @@ export function FinanzenBelegDetailPage() {
                 <Group justify="space-between" wrap="nowrap" align="flex-start">
                   <Stack gap={0}>
                     <Text fw={600} style={{ overflowWrap: 'anywhere' }}>
-                      {p.art === 'leergut' ? 'Leergut' : p.kategorieName}
+                      {p.art === 'leergut' ? leergutName(p) : p.kategorieName}
                     </Text>
                     <WareAngabe p={p} gebindeName={gebindeName(p)} kurz />
                     {p.text && p.art !== 'ware' && (
@@ -297,7 +304,7 @@ export function FinanzenBelegDetailPage() {
                     <Text size="sm" c="dimmed">
                       {p.art === 'ware'
                         ? satzOderKeine(p.steuersatz)
-                        : `${anzahlText(p.anzahlMilli)} × ${preisText(p)} · ${satzOderKeine(p.steuersatz)}`}
+                        : `${anzahlAnzeige(p)} × ${preisText(p)} · ${satzOderKeine(p.steuersatz)}`}
                     </Text>
                   </Stack>
                   <Text fw={600} style={BETRAG_STIL} component="div">
@@ -318,12 +325,12 @@ export function FinanzenBelegDetailPage() {
             }
             zeile={(p) => (
               <Table.Tr>
-                <Table.Td>{p.art === 'leergut' ? 'Leergut' : p.kategorieName}</Table.Td>
+                <Table.Td>{p.art === 'leergut' ? leergutName(p) : p.kategorieName}</Table.Td>
                 <Table.Td style={{ overflowWrap: 'anywhere' }}>
                   {p.art === 'ware' ? null : p.text}
                   <WareAngabe p={p} gebindeName={gebindeName(p)} />
                 </Table.Td>
-                <Table.Td style={BETRAG_STIL}>{anzahlText(p.anzahlMilli)}</Table.Td>
+                <Table.Td style={BETRAG_STIL}>{anzahlAnzeige(p)}</Table.Td>
                 <Table.Td style={BETRAG_STIL}>{preisText(p)}</Table.Td>
                 <Table.Td style={BETRAG_STIL}>{satzOderKeine(p.steuersatz)}</Table.Td>
                 <Table.Td style={BETRAG_STIL}>
