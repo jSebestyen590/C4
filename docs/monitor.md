@@ -88,16 +88,17 @@ Klasse A1/A2. Für den Dauerbetrieb am besten eine „High Endurance“-Karte.
    if [ -z "$WAYLAND_DISPLAY" ] && [ "$(tty)" = "/dev/tty1" ]; then
      exec cage -s -- chromium --kiosk --incognito --noerrdialogs --disable-infobars \
        --ozone-platform=wayland --password-store=basic --check-for-update-interval=31536000 \
-       --lang=de --disable-features=Translate \
        "<Link>"
    fi
    ```
 
-5. An die einzige Zeile von `/boot/firmware/cmdline.txt` `consoleblank=0` anhängen. Bei 4K-Fernsehern zusätzlich
+5. Übersetzungsangebot abschalten (Chromium läuft auf Englisch, die Seite ist deutsch; `--lang` wirkt unter Linux nicht):
+   `sudo mkdir -p /etc/chromium/policies/managed && echo '{"TranslateEnabled": false}' | sudo tee /etc/chromium/policies/managed/kiosk.json`.
+6. An die einzige Zeile von `/boot/firmware/cmdline.txt` `consoleblank=0` anhängen. Bei 4K-Fernsehern zusätzlich
    `video=HDMI-A-1:1920x1080@60`, sonst ist vor allem der Zero 2 W überfordert. `cage` schaltet den Bildschirm nicht ab,
    den Cursor blendet die Kiosk-Seite aus.
-6. Optional nächtlicher Neustart gegen Speicherprobleme im Dauerbetrieb: `0 5 * * * /sbin/reboot` in `sudo crontab -e`.
-7. `sudo reboot`. In der App muss der Monitor danach „Online“ zeigen.
+7. Optional nächtlicher Neustart gegen Speicherprobleme im Dauerbetrieb: `0 5 * * * /sbin/reboot` in `sudo crontab -e`.
+8. `sudo reboot`. In der App muss der Monitor danach „Online“ zeigen.
 
 - In der App das Seitenverhältnis des Monitors passend eintragen (z. B. 16:9 für Full HD), damit Zuschnitt, Vorschau und QR-Layout stimmen.
 - Bei neuem Link (Erneuern) den Link in `~/.bash_profile` ersetzen.
