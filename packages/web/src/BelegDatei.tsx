@@ -306,7 +306,8 @@ export function BelegDateiFeld({
         >
           <Stack align="center" gap="sm">
             <Text ta="center" c="dimmed" size="sm">
-              Datei hierher ziehen oder wählen (PDF, JPEG, PNG, HEIC; höchstens 20 MB).
+              Datei hierher ziehen oder wählen (PDF, JPEG, PNG, HEIC, XML-E-Rechnung; höchstens 20
+              MB).
             </Text>
             <Group justify="center">
               <Button
@@ -394,7 +395,16 @@ export function BelegDateiFeld({
             {!disabled && (
               <Group gap="xs">
                 {onVorschau && (
-                  <Button variant="default" onClick={() => onVorschau(!vorschauSichtbar)}>
+                  <Button
+                    variant="default"
+                    disabled={datei.typ === 'application/xml'}
+                    title={
+                      datei.typ === 'application/xml'
+                        ? 'Für E-Rechnungen (XML) gibt es keine Vorschau'
+                        : undefined
+                    }
+                    onClick={() => onVorschau(!vorschauSichtbar)}
+                  >
                     {vorschauSichtbar ? 'Vorschau ausblenden' : 'Vorschau einblenden'}
                   </Button>
                 )}

@@ -7,7 +7,7 @@ Plan für E-Rechnungen in beide Richtungen: **Eingang** (Lieferanten wie die Met
 Unternehmen E-Rechnungen stellen). Baut auf Belegen (Scheibe 4) und Rechnungen (Scheibe 8) auf, siehe
 [finanzen.md](../finanzen.md) und [finanzen-rechnungen.md](./finanzen-rechnungen.md).
 
-Abschnitte: Rechtslage · Entscheidungen · Gemeinsame Technik · E1 Eingang per Upload · E2 Postfach-Abruf ·
+Abschnitte: Rechtslage · Entscheidungen · Gemeinsame Technik · E1 Eingang per Upload · E2 Postfach-Abruf · E3 Waren-Zuordnung ·
 A1 Stammdaten · A2 ZUGFeRD erzeugen · A3 Versand per Mail · Reihenfolge und Sessions · Geklärt · Quellen
 
 ## Rechtslage (Stand 12/2026)
@@ -115,6 +115,10 @@ bis auf einen fremden Themen-Spec.
   Anzahl und `eRechnungPosition` haben (`belegVereinsPosten` filtert beide Arten). Fixture `cii-pfand-leergut`.
 - **Lambda-Speicher:** bleibt bei 512 MB. Auf dev nach Uploads von CII, UBL und ZUGFeRD-PDF höchstens 428 MB genutzt (ohne
   E-Rechnung 400 MB), kein Out-of-Memory. Treten OOMs auf, auf 768 MB erhöhen.
+- **Feedback 1 (12/2026):** Upload-Hinweis nennt XML, Vorschau-Knopf bei XML deaktiviert (Vorschau nie eingeblendet),
+  Positionstabelle der `ERechnungAnsicht` so kompakt wie die Posten-Tabellen. Waren-Zuordnung je Rechnungssteller und
+  Artikelnummer/GTIN (gelernt, nicht per KI) wird E3 (eigene Session nach dem Merge).
+  Feedback 2: Übernahme-Dialog nennt den Rechnungssteller.
 - **Offen:** Flow-Specs (`Spec: ja` unten) vor dem Merge; Schematron-Meldungen sind englisch; Mitglieder-Seiten zeigen bei XML nur Hinweis
   und Download; `entwurfKopieren` übernimmt keine E-Rechnung-Daten; Testdaten auf dev (B-2026-0026, „Großhandel Muster GmbH“) ohne
   E2E-Präfix.
@@ -203,6 +207,23 @@ und Fake-Tests; die echten DB-Store-Methoden (`finanzenBelege.ts`) und der DB-Zw
   - Browser-Check und Prüfabläufe (unten) auf dev; danach die Flow-Specs. Für Specs braucht es einen Test-Weg, der Eingänge ohne echtes Postfach
     anlegt (z. B. Test-Route oder Seed); bis dahin entstehen Eingänge nur per Mail.
 
+## E3: Waren-Zuordnung je Rechnungssteller
+
+Ziel: Lager-Waren aus E-Rechnungen (v. a. Metro) nicht mehr als Kategorie-Posten, sondern als Waren-Posten vorbelegen.
+Gelernte Zuordnung, keine KI und kein Abgleich über den Namen.
+
+- **Zuordnung:** neue Tabelle (Rechnungssteller, Schlüssel, Ware, Gebinde, Faktor). Schlüssel: Artikelnummer (BT-155),
+  sonst GTIN (BT-157), sonst normalisierter Positionstext. Faktor = Gebinde je Rechnungsmenge (Standard 1, z. B. Flaschen
+  statt Kästen).
+- **Vorbelegung:** Position mit bekannter Zuordnung → Waren-Posten (Ware, Gebinde, Anzahl = Menge × Faktor, Preis je
+  Gebinde); übrige Positionen bleiben Kategorie-Posten.
+- **Lernen:** Aktion „Ware zuordnen“ an einem Kategorie-Posten aus der E-Rechnung wandelt ihn in einen Waren-Posten um und
+  speichert die Zuordnung (beim Buchen, nicht schon im Entwurf). Zuordnungen am Rechnungssteller einsehbar und löschbar.
+- **Zu beachten:** Waren-Posten brauchen `eRechnungPosition` (Teilübernahme „privat“, `belegVereinsPosten`). Pfand: Waren-Posten
+  ziehen `pfandCent` je Gebinde ab; weist die Rechnung den Pfand als eigene Position aus (Leergut-Posten), darf er nicht doppelt
+  zählen.
+- Docs: `docs/finanzen.md` (Belege), `docs/waren.md` (Zugang über Beleg).
+
 ## A1: Stammdaten für den Ausgang
 
 - **Verein** (`fin_rechnung_einstellungen`, neue Spalten, Einstellungsseite): `strasse`, `plz`, `ort`, `land`
@@ -274,6 +295,7 @@ und Fake-Tests; die echten DB-Store-Methoden (`finanzenBelege.ts`) und der DB-Zw
 
 1. **E1 + Spike V** (eine Session, Januar 2027): Shared-Modul lesen/prüfen, Upload, Vorbelegung, Ansicht.
 2. **E2** (eine Session, Q1 2027): Postfach, Job, Prüfliste, Push. Voraussetzung: Postfach + Secret eingerichtet.
+   **E3** (eigene Session nach dem Merge von E1): Waren-Zuordnung.
 3. **A1 + A2 + Spike Z** (eine Session, Q2 2027): Stammdaten, XML, ZUGFeRD, Abgleich.
 4. **A3** (eine Session, Q2/Q3 2027): Versand-Dialog und Protokoll.
 5. Ab Herbst 2027 Probelauf: echte ZUGFeRD-Rechnungen an zwei, drei Geschäftspartner, Rückmeldung einholen, bevor es
@@ -313,7 +335,6 @@ Docs je Phase: `docs/finanzen.md` (Belege, Rechnungen, Verfahrensdokumentation),
 ## Später
 
 - Forderungen an Mitglieder verwalten (Privatanteile, Ausgleich, Mahnung).
-- Lager-Abgleich per GTIN/Lieferanten-Artikelnummer (Metro-Positionen automatisch der Ware zuordnen).
 - IBAN/Fälligkeit aus Eingangsrechnungen für Überweisungen (mit Scheibe 6, Konto).
 - XRechnung-CIUS und Portal-Versand an Behörden, falls das häufiger wird.
 - Umstellung auf XRechnung 4.0 / EN 16931-1:2026, sobald final.
@@ -385,7 +406,7 @@ Route: /finanzen/belege/neu · Breite: Desktop · Spec: ja (ändert Daten; die X
 Vorbedingung: Beleg B-2026-0026 existiert; Datei cii-falsche-summe.xml
 
 1. Datei „cii-falsche-summe.xml“ in das Datei-Input laden
-   Erwartet: Alert „Mögliche Dublette“; gelber Alert „E-Rechnung geprüft: Hinweise“ mit der Zeile „Gültige E-Rechnung. Die Abweichungen unten verhindern den Vorsteuerabzug nicht; Rechenfehler am besten beim Lieferanten korrigieren lassen.“ (statt „Keine gültige E-Rechnung…“); Text „Netto plus USt ergibt 199,46 €, die Rechnung nennt 205,46 € als Gesamtbetrag mit USt.“; Button „Prüfen und buchen“ aktiv
+   Erwartet: Alert „Mögliche Dublette“; gelber Alert „E-Rechnung geprüft: Hinweise“ mit der Zeile „Gültige E-Rechnung. Die Abweichungen unten verhindern den Vorsteuerabzug nicht; Rechenfehler am besten beim Lieferanten korrigieren lassen.“ (statt „Keine gültige E-Rechnung…“); Text „Netto plus USt ergibt 199,46 €, die Rechnung nennt 205,46 € als Gesamtbetrag mit USt.“; Button „Prüfen und buchen“ aktiv; Button „Vorschau einblenden“ deaktiviert, keine Vorschau eingeblendet
 2. Klick „Details der Prüfung (1)“
    Erwartet: Text „Regelverstoß BR-CO-15“
 3. Klick „Entwurf verwerfen“, Klick „Verwerfen“

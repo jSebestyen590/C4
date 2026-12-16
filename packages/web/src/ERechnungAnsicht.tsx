@@ -368,6 +368,7 @@ export function ERechnungAnsicht({
             zeilen={posten}
             zeilenKey={(x) => String(x.i)}
             kartenAlsStapel
+            tabelle={{ verticalSpacing: 4, horizontalSpacing: 4 }}
             karte={positionKarte}
             kopf={
               <Table.Tr>

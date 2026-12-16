@@ -561,7 +561,7 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
   // Drafts from the Rechnungs-Mail inbox cannot be deleted, only discarded in the Posteingang.
   const mailEingang = entwurf.data?.posteingang === true;
   const dateiUrl = lokaleUrl ?? entwurf.data?.dateiUrl ?? null;
-  const vorschauAn = vorschauWahl ?? eingereicht;
+  const vorschauAn = form?.datei?.typ !== 'application/xml' && (vorschauWahl ?? eingereicht);
   const eigenbeleg = formularEigenbeleg(form);
   const heute = heuteBerlin();
   const datumZukunft =
