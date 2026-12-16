@@ -1,0 +1,1 @@
+DROP INDEX IF EXISTS angebot_zuordnungen_artikel_idx

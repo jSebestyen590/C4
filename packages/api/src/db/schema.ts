@@ -12,7 +12,11 @@ import {
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 import type {
+  AbrufStatus,
   AbgleichGrund,
+  GrundpreisEinheit,
+  MarktId,
+  ZuordnungArt,
   Anrede,
   BelegPostenArt,
   EntwurfStatus,
@@ -2405,3 +2409,67 @@ export const monitore = pgTable('monitore', {
   erstelltAm: timestamp('erstellt_am', { withTimezone: true }).notNull().defaultNow(),
 });
 export type MonitorRow = typeof monitore.$inferSelect;
+
+// ----- Angebote (docs/plans/angebote.md)
+
+/** One fetch of the offers of one market; the newest `ok` fetch per market is the data shown. */
+export const angebotAbrufe = pgTable('angebot_abrufe', {
+  id: text('id').primaryKey(),
+  markt: text('markt').$type<MarktId>().notNull(),
+  gestartetAm: timestamp('gestartet_am', { withTimezone: true }).notNull(),
+  beendetAm: timestamp('beendet_am', { withTimezone: true }),
+  status: text('status').$type<AbrufStatus>().notNull(),
+  anzahl: integer('anzahl'),
+  fehler: text('fehler'),
+});
+export type AngebotAbrufRow = typeof angebotAbrufe.$inferSelect;
+
+/** One offer of one fetch. Prices gross in cents; `gebindePreise` is a JSON list (`text`, not `jsonb`: DSQL). */
+export const angebote = pgTable('angebote', {
+  id: text('id').primaryKey(),
+  abrufId: text('abruf_id')
+    .notNull()
+    .references(() => angebotAbrufe.id),
+  markt: text('markt').$type<MarktId>().notNull(),
+  marktArtikelId: text('markt_artikel_id').notNull(),
+  titel: text('titel').notNull(),
+  titelNorm: text('titel_norm').notNull(),
+  marke: text('marke'),
+  mengeText: text('menge_text'),
+  preisCent: bigint('preis_cent', { mode: 'number' }).notNull(),
+  stattPreisCent: bigint('statt_preis_cent', { mode: 'number' }),
+  grundpreisCent: bigint('grundpreis_cent', { mode: 'number' }),
+  grundpreisEinheit: text('grundpreis_einheit').$type<GrundpreisEinheit>(),
+  gebindePreise: text('gebinde_preise').notNull().default('[]'),
+  gueltigVon: date('gueltig_von'),
+  gueltigBis: date('gueltig_bis'),
+  bildUrl: text('bild_url'),
+  ean: text('ean'),
+});
+export type AngebotRow = typeof angebote.$inferSelect;
+
+/** A Ware on the Merkliste; `suchbegriffe` is a JSON list (`text`); empty = name and aliases of the Ware. */
+export const angebotMerkliste = pgTable('angebot_merkliste', {
+  wareId: text('ware_id')
+    .primaryKey()
+    .references(() => waren.id),
+  suchbegriffe: text('suchbegriffe').notNull().default('[]'),
+  angelegtAm: timestamp('angelegt_am', { withTimezone: true }).notNull(),
+  angelegtVon: text('angelegt_von').notNull(),
+});
+export type AngebotMerklisteRow = typeof angebotMerkliste.$inferSelect;
+
+/** A fixed or excluded market article for a Ware of the Merkliste. */
+export const angebotZuordnungen = pgTable('angebot_zuordnungen', {
+  id: text('id').primaryKey(),
+  wareId: text('ware_id')
+    .notNull()
+    .references(() => waren.id),
+  markt: text('markt').$type<MarktId>().notNull(),
+  marktArtikelId: text('markt_artikel_id').notNull(),
+  art: text('art').$type<ZuordnungArt>().notNull(),
+  titel: text('titel').notNull(),
+  angelegtAm: timestamp('angelegt_am', { withTimezone: true }).notNull(),
+  angelegtVon: text('angelegt_von').notNull(),
+});
+export type AngebotZuordnungRow = typeof angebotZuordnungen.$inferSelect;

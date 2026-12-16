@@ -15,6 +15,7 @@ import {
   reihenfolgeFehler,
   standardGebindeBestimmen,
   verwendetMeldung,
+  WARE_AUF_MERKLISTE,
   WarenUngueltig,
   zaehlungenNormalisieren,
   zyklusFehler,
@@ -65,6 +66,12 @@ describe('reihenfolgeFehler / naechstePosition', () => {
   it('appends after the highest position', () => {
     expect(naechstePosition([])).toBe(0);
     expect(naechstePosition([{ position: 0 }, { position: 4 }])).toBe(5);
+  });
+});
+
+describe('WARE_AUF_MERKLISTE', () => {
+  it('names the Merkliste', () => {
+    expect(WARE_AUF_MERKLISTE).toContain('Merkliste');
   });
 });
 

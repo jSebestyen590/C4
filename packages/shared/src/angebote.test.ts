@@ -1,0 +1,217 @@
+import { describe, expect, it } from 'vitest';
+import {
+  MAERKTE,
+  merklisteSetzenSchema,
+  mitTitelNorm,
+  parseGrundpreis,
+  parsePreisCent,
+  titelNorm,
+  treffer,
+  trifft,
+  vergleich,
+  type AngebotDto,
+  type MerklisteEintragDto,
+} from './angebote';
+
+const angebot = (p: Partial<AngebotDto>): AngebotDto => ({
+  id: 'a',
+  markt: 'selgros',
+  marktArtikelId: '1',
+  titel: 'Vollmilch 3,5 %',
+  marke: null,
+  mengeText: null,
+  preisCent: 100,
+  stattPreisCent: null,
+  grundpreisCent: null,
+  grundpreisEinheit: null,
+  gebindePreise: [],
+  gueltigVon: null,
+  gueltigBis: null,
+  bildUrl: null,
+  ean: null,
+  ...p,
+});
+
+const eintrag = (p: Partial<MerklisteEintragDto> = {}): MerklisteEintragDto => ({
+  ware: { id: 'w1', name: 'Milch', aliase: [], archiviert: false },
+  suchbegriffe: [],
+  zuordnungen: [],
+  ...p,
+});
+
+describe('MAERKTE', () => {
+  it('lists the four markets with their source ids', () => {
+    expect(MAERKTE.map((m) => m.id)).toEqual(['selgros', 'globus', 'kaufland', 'hit']);
+    expect(MAERKTE.find((m) => m.id === 'selgros')?.marktId).toBe(130);
+    expect(MAERKTE.find((m) => m.id === 'globus')?.filialKuerzel).toBe('wac');
+    expect(MAERKTE.find((m) => m.id === 'kaufland')?.filialId).toBe('DE3140');
+    expect(MAERKTE.find((m) => m.id === 'hit')?.marktId).toBe(1752);
+  });
+});
+
+describe('titelNorm', () => {
+  it('normalises case, umlauts, punctuation and whitespace', () => {
+    expect(titelNorm('  Müller-Milch,  Größe 3,5 %!  ')).toBe('mueller milch groesse 3 5');
+  });
+});
+
+describe('trifft', () => {
+  const a = mitTitelNorm(angebot({ titel: 'Bio Vollmilch 1 l', marke: 'Müller' }));
+  it('needs all words', () => {
+    expect(trifft('milch', a)).toBe(true);
+    expect(trifft('Vollmilch bio', a)).toBe(true);
+    expect(trifft('milch butter', a)).toBe(false);
+  });
+  it('includes the brand', () => {
+    expect(trifft('mueller milch', a)).toBe(true);
+  });
+  it('an empty term never matches', () => {
+    expect(trifft('  ', a)).toBe(false);
+  });
+});
+
+describe('treffer', () => {
+  const a1 = mitTitelNorm(angebot({ marktArtikelId: '1', titel: 'Vollmilch' }));
+  const a2 = mitTitelNorm(angebot({ marktArtikelId: '2', titel: 'Haferdrink' }));
+  const a3 = mitTitelNorm(angebot({ marktArtikelId: '3', titel: 'Milch Fettarm' }));
+  const ware = { id: 'w1', name: 'Milch', aliase: ['Haferdrink'] };
+  it('uses name and aliases without search terms', () => {
+    expect(treffer(ware, [], [], [a1, a2, a3])).toEqual([a1, a2, a3]);
+  });
+  it('uses the search terms when set', () => {
+    expect(treffer(ware, ['fettarm'], [], [a1, a2, a3])).toEqual([a3]);
+  });
+  it('fest always matches, ausgeschlossen never, other Waren are ignored', () => {
+    const z = (wareId: string, id: string, art: 'fest' | 'ausgeschlossen') => ({
+      wareId,
+      markt: 'selgros' as const,
+      marktArtikelId: id,
+      art,
+    });
+    const r = treffer(
+      ware,
+      ['fettarm'],
+      [z('w1', '2', 'fest'), z('w1', '3', 'ausgeschlossen'), z('w2', '1', 'fest')],
+      [a1, a2, a3],
+    );
+    expect(r).toEqual([a2]);
+  });
+});
+
+describe('vergleich', () => {
+  it('picks the cheapest offer per market and sorts markets by price', () => {
+    const r = vergleich(
+      [eintrag()],
+      [
+        angebot({ id: 'a', markt: 'selgros', marktArtikelId: '1', preisCent: 120 }),
+        angebot({ id: 'b', markt: 'selgros', marktArtikelId: '2', preisCent: 90 }),
+        angebot({ id: 'c', markt: 'hit', marktArtikelId: '3', preisCent: 80 }),
+        angebot({ id: 'd', markt: 'globus', marktArtikelId: '4', titel: 'Butter', preisCent: 10 }),
+      ],
+    );
+    expect(r).toHaveLength(1);
+    expect(r[0]!.treffer.map((t) => [t.markt, t.angebot.id, t.anzahl])).toEqual([
+      ['hit', 'c', 1],
+      ['selgros', 'b', 2],
+    ]);
+  });
+  it('compares by Grundpreis when the unit is the same', () => {
+    const r = vergleich(
+      [eintrag()],
+      [
+        angebot({
+          id: 'a',
+          markt: 'selgros',
+          preisCent: 100,
+          grundpreisCent: 200,
+          grundpreisEinheit: 'l',
+        }),
+        angebot({
+          id: 'b',
+          markt: 'hit',
+          marktArtikelId: '2',
+          preisCent: 300,
+          grundpreisCent: 100,
+          grundpreisEinheit: 'l',
+        }),
+      ],
+    );
+    expect(r[0]!.treffer.map((t) => t.angebot.id)).toEqual(['b', 'a']);
+  });
+  it('falls back to the price when units differ', () => {
+    const r = vergleich(
+      [eintrag()],
+      [
+        angebot({
+          id: 'a',
+          markt: 'selgros',
+          preisCent: 100,
+          grundpreisCent: 500,
+          grundpreisEinheit: 'l',
+        }),
+        angebot({
+          id: 'b',
+          markt: 'hit',
+          marktArtikelId: '2',
+          preisCent: 300,
+          grundpreisCent: 100,
+          grundpreisEinheit: 'kg',
+        }),
+      ],
+    );
+    expect(r[0]!.treffer.map((t) => t.angebot.id)).toEqual(['a', 'b']);
+  });
+  it('skips archived Waren and keeps Waren without a match', () => {
+    const r = vergleich(
+      [
+        eintrag({ ware: { id: 'w1', name: 'Milch', aliase: [], archiviert: true } }),
+        eintrag({ ware: { id: 'w2', name: 'Quark', aliase: [], archiviert: false } }),
+      ],
+      [angebot({})],
+    );
+    expect(r).toEqual([{ wareId: 'w2', name: 'Quark', treffer: [] }]);
+  });
+});
+
+describe('parsePreisCent', () => {
+  it.each([
+    ['0,45 €', 45],
+    ['1.79', 179],
+    ['1.99*', 199],
+    ['2 €', 200],
+    ['1.234,50 €', 123450],
+    ['statt 0,99 € nur', 99],
+  ])('%s -> %s', (text, cent) => {
+    expect(parsePreisCent(text)).toBe(cent);
+  });
+  it('returns undefined without a number', () => {
+    expect(parsePreisCent('nur heute')).toBeUndefined();
+  });
+});
+
+describe('parseGrundpreis', () => {
+  it.each([
+    ['1 kg = 3.00', { cent: 300, einheit: 'kg' }],
+    ['(1 kg = 2.22)', { cent: 222, einheit: 'kg' }],
+    ['(1 l = 0.83)', { cent: 83, einheit: 'l' }],
+    ['1 l = 2,38 €', { cent: 238, einheit: 'l' }],
+    ['(1 kg = 7.90 - 9.30)', { cent: 790, einheit: 'kg' }],
+    ['100 g = 1.20', { cent: 1200, einheit: 'kg' }],
+    ['100 ml = 0,50 €', { cent: 500, einheit: 'l' }],
+    ['1 St = 0.50', { cent: 50, einheit: 'stk' }],
+  ])('%s', (text, erwartet) => {
+    expect(parseGrundpreis(text)).toEqual(erwartet);
+  });
+  it('returns undefined for other texts', () => {
+    expect(parseGrundpreis('Beutel 500 g')).toBeUndefined();
+  });
+});
+
+describe('merklisteSetzenSchema', () => {
+  it('trims and rejects empty terms', () => {
+    expect(merklisteSetzenSchema.parse({ suchbegriffe: [' Milch '] }).suchbegriffe).toEqual([
+      'Milch',
+    ]);
+    expect(merklisteSetzenSchema.safeParse({ suchbegriffe: [' '] }).success).toBe(false);
+  });
+});
