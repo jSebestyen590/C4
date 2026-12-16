@@ -186,8 +186,10 @@ bis auf einen fremden Themen-Spec.
 
 ## Stand der Umsetzung (E2, 12/2026)
 
-Branch `e-rechnung-postfach`, gestapelt auf `e-rechnung-eingang` (PR #162). **Nicht auf dev deployt, nicht im Browser geprüft**: nur Unit-
-und Fake-Tests; die echten DB-Store-Methoden (`finanzenBelege.ts`) und der DB-Zweig von `posteingang_offen` (`finanzen.ts`) sind ungetestet.
+Branch `e-rechnung-postfach`, PR #163 gegen `main` (E1/#162 ist gemergt, `main` ist eingemergt). Am 16.12.2026 auf dev deployt (Migrationen
+0366–0372 dort angewandt), **noch nicht im Browser geprüft**: bisher nur Unit- und Fake-Tests; die echten DB-Store-Methoden
+(`finanzenBelege.ts`) und der DB-Zweig von `posteingang_offen` (`finanzen.ts`) laufen erst auf dev. Ohne Postfach/Secret zeigt der Posteingang
+„nicht eingerichtet“; Eingänge entstehen erst, wenn das Postfach eingerichtet ist.
 
 - **shared:** `belege.ts` (Status `eingegangen`, `BelegMail`, Posteingang-DTOs), `finanzenDatenexport.ts` (`beleg_eingang.csv`),
   `finanzenAbschluss.ts` (`posteingang_offen`), `benachrichtigungen.ts` (`belege.posteingang`).
@@ -197,9 +199,7 @@ und Fake-Tests; die echten DB-Store-Methoden (`finanzenBelege.ts`) und der DB-Zw
   `finanzenDatenexportJob.ts`; Infra `infra/modules/app/main.tf` (Schedule `rechnungsmail_job`, 5 min).
 - **Web:** `PosteingangReiter.tsx`, `PosteingangGrundDialog.tsx`, `posteingangLogik.ts`, `pages/FinanzenPosteingangPage.tsx`,
   `FinanzenBelegePage.tsx` (Reiter), `FinanzenBelegPage.tsx` (Verwerfen statt Löschen), Daten-Hooks in `finanzenDaten.ts`.
-- **DB:** Migrationen **0366–0372**. Der Migrationstest verlangt lückenlose Nummern; E1 (#162) wird zuerst gemergt. Bringt das E1-Feedback
-  eigene Migrationen ab 0366 mit, werden die E2-Migrationen beim Nachziehen von `origin/e-rechnung-eingang` lückenlos dahinter umnummeriert
-  (inklusive `down/`).
+- **DB:** Migrationen **0366–0372** (auf dev angewandt, Nummern damit fest; neue Migrationen anderer Branches kommen dahinter).
 - **Abweichungen von den Umsetzungsentscheidungen:**
   - Kein UID-Stand: Der Job verarbeitet alle Mails im Eingangsordner; `mail_abruf` hält nur Lease, Status und Fehler (Store `mailAbrufStand.ts`).
   - Verschieben nach `Verarbeitet` gebündelt am Ende des Laufs; der Ordner liegt auf oberster Ebene, Fallback `INBOX<Trenner>Verarbeitet`.
