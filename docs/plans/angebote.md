@@ -201,3 +201,59 @@ Anschließend folgen PR und Deploy nach dev; nach dem Deploy einmal „Jetzt abr
 ## Prüfabläufe
 
 (werden bei der Umsetzung von `browser-check` geliefert)
+
+## Stand der Umsetzung
+
+Stand 16.12.2026, Branch `angebote`, Draft-PR #165. Alle Phasen 0–5 umgesetzt; Tests, Typecheck, Lint, Format und Build lokal
+grün. **Nicht** auf dev deployt und nicht im Browser geprüft (wartet auf den Merge von E-Rechnung E2, PR #163).
+
+### Ergebnis Phase 0 (Spike per curl, ohne Login)
+
+- **Kaufland Paunsdorf:** Filiale `DE3140` (aus `https://filiale.kaufland.de/.klstorefinder.json`), Auswahl per Cookie
+  `x-aem-variant=DE3140`. Daten stehen als JSON in `window.SSR['<uuid>'] = {...}</script>` der Angebotsseite
+  (`props.offerData.cycles[].categories[].offers[]` mit `offerId`, `salesFrom/To`, `basePrice` …). Kein HTML-Parser nötig.
+- **HIT Leipzig:** `leaflets/lastactive` ist der Einkaufszettel, nicht die Angebote. Quelle ist
+  `GET https://www.hit.de/maerkte/leipzig/angebote` (Markt-ID 1752) ohne Session; je Angebotskarte HTML-escaptes JSON im
+  Attribut `data-leaflet`.
+- **Selgros:** Der `api-key` ist nicht statisch, sondern `sha256("DD.MM.YYYY-Weekday")` (UTC, englischer Wochentag), so
+  berechnet ihn die Website täglich.
+- Live-Abruf der Clients (ohne DB) am 16.12.: Selgros 3.687, Globus 725, Kaufland 651, HIT 306 Angebote. Alle vier Märkte
+  sind `aktiv`.
+
+### Schlüsseldateien
+
+- Shared: `packages/shared/src/angebote.ts` (MAERKTE, `titelNorm`, `trifft`, `treffer`, `vergleich`, Parser, Schemas), Rechte in
+  `roles.ts`.
+- API: Store `packages/api/src/angebote.ts` (+ `angebote.fake.ts`), Clients `packages/api/src/angebote/*.ts` mit Fixtures in
+  `angebote/fixtures/`, Job `angeboteJob.ts`, Routen `routes/angebote.ts`, Migrationen `0380`–`0385`, Verdrahtung in
+  `lambda.ts`, `bootstrap.ts`, `app.ts`, `test/appTestHelfer.ts`, Schedule `aws_scheduler_schedule.angebote_job` in
+  `infra/modules/app/main.tf`.
+- Web: `pages/AngebotePage.tsx`, `pages/AngebotMerklistePage.tsx`, `pages/AngebotMerklisteDetailPage.tsx`,
+  `AngebotAnzeige.tsx`, `angeboteDaten.ts`, `routes/angeboteRouten.tsx`, Navigation in `AppLayout.tsx`, `formatTagKurz` in
+  `datum.ts`; E2E-Routen in `packages/e2e/routen.ts` und `setup/idQuellen.ts`.
+- Doku: `docs/angebote.md`, `docs/waren.md` (Löschprüfung), `docs/datenbank.md` (Batches), `docs/ui-bausteine.md`.
+
+### Abweichungen vom Plan
+
+- Quellen für Kaufland, HIT und den Selgros-Key wie oben (Phase 0).
+- `gebinde_preise` und `suchbegriffe` sind `text` mit JSON statt `jsonb` (DSQL-Muster im Repo).
+- Statt-Preise werden nur gespeichert, wenn sie über dem Angebotspreis liegen (HIT liefert z. B. „0.99*“ bei 0,99 €).
+- Alte `angebot_abrufe`-Zeilen bleiben als Protokoll; gelöscht werden nur die `angebote`-Zeilen älterer Abrufe.
+- `treffer()` nimmt die Suchbegriffe direkt statt eines Merklisten-Eintrags. `vergleich` sortiert die Märkte nur dann nach
+  Grundpreis, wenn alle besten Treffer ihn in derselben Einheit haben.
+- Zusätzliche Route `GET /api/angebote/merkliste/:wareId/treffer` (verwalten) für die Detailseite, weil `/vergleich` je Markt nur
+  den besten Treffer liefert.
+- Selgros hat keinen Grundpreis; `mengeText` kommt aus `productDetails` (`Z102`). Globus hat weder Bild noch EAN.
+- Der Ware-Select der Merklistenseite bleibt lokal (kein allgemeiner `WareSelect`).
+- `packages/api/src/db/migrations.test.ts` erlaubt vorübergehend die Lücke 0366–0379 (`RESERVIERT`) für E2.
+
+### Offene Punkte
+
+- **Nach dem Merge von E2 (#163):** `main` in `angebote` mergen (kein Rebase), Angebote-Migrationen lückenlos hinter die
+  letzte Nummer in `main` umbenennen (inkl. `down/`) und `RESERVIERT` in `migrations.test.ts` entfernen.
+- Danach lokaler Stack gegen dev, `pnpm e2e`, `browser-check` (`/angebote` am Handy, Merklisten-Pflege) mit Prüfabläufen,
+  einmaliger Job-Lauf gegen die echten Märkte, Deploy nach dev (vorher `gh run list --workflow deploy.yml --limit 5`), dort
+  „Jetzt abrufen“.
+- Browser-ungeprüft: Chips (42 px), Bildgröße, Collapse der weiteren Märkte, Layout am Handy.
+- Store-SQL (`abrufErfolg`, `suche`, `stand`) ist nur per Typecheck und Fake getestet, nicht gegen DSQL.
+- Bei Kaufland ist `marke` gleich dem Titel-Anfang (Kaufland liefert keine eigene Marke).
