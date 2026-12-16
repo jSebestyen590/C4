@@ -254,6 +254,12 @@ nicht eindeutig. Der Code verlässt sich deshalb nicht darauf:
   prüft der Code beim Lesen oder Löschen selbst; ein hängender Verweis ist dort zulässig und wird toleriert.
 - Greift ein Fremdschlüssel doch (`23503`), antwortet die API mit dem allgemeinen 409 (siehe oben).
 
+## Große Schreibvorgänge (Batches)
+
+Eine Transaktion in DSQL darf höchstens 3.000 Zeilen ändern. Massenschreibvorgänge teilen ihre Zeilen deshalb in Batches von
+höchstens 500 Zeilen je Transaktion (`inBatches` in `packages/api/src/angebote.ts`, Beispiel: Austausch der Angebote eines
+Marktes, siehe [angebote.md](./angebote.md)).
+
 ## Backups
 
 AWS Backup sichert die DSQL-Cluster, die mit `Environment=<env>` getaggt sind. Konfiguriert ist das in `infra/bootstrap`

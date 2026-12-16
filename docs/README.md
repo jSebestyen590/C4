@@ -11,6 +11,7 @@ Jede Seite beginnt direkt unter dem Titel mit einem `## Überblick` (kurze Zusam
 | [posten.md](./posten.md)                         | Posten: Verantwortlichkeiten, Besetzungen, Rechte über Posten, Archiv                                       |
 | [historie.md](./historie.md)                     | Historie: Zeitstrahl von Status und Posten je Mitglied bzw. Posten, Drucken                                 |
 | [waren.md](./waren.md)                           | Waren: Lagerorte, Gebinde, Bestandsbuchungen (FIFO), Inventur, Rechte                                       |
+| [angebote.md](./angebote.md)                     | Angebote: Märkte, täglicher Abruf, Merkliste, Vergleich, Rechte, Ausfall eines Markts                       |
 | [inventar.md](./inventar.md)                     | Inventar: Gegenstände, Kategorien, IFCOs, Plätze, Ausleihen, Rechte                                         |
 | [kalender.md](./kalender.md)                     | Kalender: Events, Schichten, Dienste, Dienstschwein, Teilnahme, ICS-Abo                                     |
 | [protokolle.md](./protokolle.md)                 | Protokolle: Sitzungen, Kopf mit Teilnahme, Dokument mit Bausteinen, Autosave                                |

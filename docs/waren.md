@@ -69,6 +69,8 @@ liegt (IFCOs, direkt zugeordnete Gegenstände) und nichts verliehen oder vorgeme
 archiviert. Löschen prüft zusätzlich, ob IFCOs, Inventar-Plätze oder Ausleihen auf den Lagerort verweisen. Auf archivierte Einträge lässt sich nicht buchen oder sie auswählen (400); Listen
 zeigen sie nur mit `?archiv=1`.
 
+Eine Ware auf der Merkliste der Angebote (siehe [angebote.md](./angebote.md)) lässt sich nicht löschen (409), sie muss zuerst von der Merkliste genommen werden.
+
 ## IFCO-Lagerplätze
 
 Ein Lagerort **ohne Unterebenen** (normales Blatt oder Regalboden, kein Regal) lässt sich als **IFCO-Lagerplatz** markieren:
