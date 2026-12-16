@@ -119,7 +119,7 @@ Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und 
   `KartenOderTabelle`; nicht wirksame Rechte grau mit Hinweis, ganze Karte/Zeile öffnet den Dialog bei `darfBearbeiten`.
   Props `eintraege`, `empfaengerZeigen`, `zurueckgeben` (Knopf „Zurückgeben“ statt Bearbeiten, für die eigene Liste).
 - `ERechnungAnsicht` (`ERechnungAnsicht.tsx`): schreibgeschützte Ansicht einer E-Rechnung (Modell `ERechnung` aus `@c4/shared`): Kopf mit
-  Typ-/Profil-Badge, Parteien, Positionen (Karten unter `sm`, Tabelle darüber; `schmal` = immer Karten), Nachlässe/Zuschläge, Steuer,
+  Typ-/Profil-Badge, Parteien, Positionen (Karten unter `sm`, Tabelle darüber; `schmal` = immer Karten; mit Positionsrabatt zeigt der Preis den effektiven Einzelpreis, darunter klein die Herleitung „= 11,69 € − 3,30 € Mengenrabatt“; Einheiten mit Singular/Plural nach Menge), Nachlässe/Zuschläge, Steuer,
   Summen, Zahlung, Prüfergebnis und „Original herunterladen“. Props `modell` (null = nur Prüfergebnis), `pruefung`, `dateiUrl`,
   `dateiName`, `privatPositionen`, `onPrivat` (zeigt je Position den Schalter „privat“ für die Teilübernahme). Daneben
   `ERechnungPruefungAnzeige` (farbiger Hinweis ok/Hinweise/Formatfehler, englische Schematron-Meldungen eingeklappt) und `BelegERechnung`

@@ -276,6 +276,7 @@ export function createFakeBelegeStore(
             b.rechnungsstellerId === daten.rechnungsstellerId &&
             b.fremdNummer === daten.fremdNummer,
         ),
+      eRechnung,
       saldo: plan.buchung
         ? saldoWarnungen(
             plan.buchung.zeilen,

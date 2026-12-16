@@ -2314,6 +2314,28 @@ describe('finanzen', () => {
         expect(JSON.stringify(await r2.json())).toContain('gibt es in der E-Rechnung nicht');
       });
 
+      it('warns when the USt of the items differs from the e-invoice, not for the unchanged suggestion', async () => {
+        const t = await eSetup();
+        const codes = async (id: string) =>
+          ((await t.lesen<Dto>('admin-token', `/beleg-entwuerfe/${id}`)).warnungen as Dto[]).map(
+            (x) => x.code,
+          );
+        expect(await codes(await t.eEntwurf())).not.toContain('ust_abweichung');
+        expect(
+          await codes(await t.eEntwurf({ privat: { positionen: [0], mitgliedId: 'm2' } })),
+        ).not.toContain('ust_abweichung');
+        const d = await t.eDaten();
+        const i = (d.posten as Dto[]).findIndex((p) => p.steuersatz === 700);
+        const posten = (d.posten as Dto[]).map((p, j) =>
+          j === i ? { ...p, steuersatz: 1900 } : p,
+        );
+        const id = await t.eEntwurf({ posten, korrekturen: [] });
+        const w = (await t.lesen<Dto>('admin-token', `/beleg-entwuerfe/${id}`)).warnungen as Dto[];
+        const ust = w.find((x) => x.code === 'ust_abweichung');
+        expect(ust?.text).toContain('19 %: Posten');
+        expect(ust?.text).toContain('7 %: Posten');
+      });
+
       it('warns about a second Beleg with the same invoice number of the Rechnungssteller', async () => {
         const t = await eSetup();
         await t.eBuchen();

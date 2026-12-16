@@ -21,6 +21,7 @@ import {
   E_RECHNUNG_TYP_GUTSCHRIFT,
   eRechnungSchema,
   privatanteilBerechnen,
+  ustAbweichungen,
   belegVereinsPosten,
   type ERechnung,
   type ERechnungPruefung,
@@ -416,6 +417,8 @@ export function belegWarnungenBilden(p: {
   /** A booked Beleg of the same Rechnungssteller has the same invoice number. */
   nummerDoppelt?: boolean;
   saldo: readonly string[];
+  /** The e-invoice of the draft: its tax per rate is compared with the draft. */
+  eRechnung?: ERechnung | null;
 }): BelegWarnungDto[] {
   const w: BelegWarnungDto[] = [];
   const { belegdatum, bezahldatum } = p.daten;
@@ -452,6 +455,17 @@ export function belegWarnungenBilden(p: {
     w.push({
       code: 'betrag_abweichung',
       text: `Der eingereichte Betrag (${formatEuro(eingereicht)}) weicht von der Summe der Posten (${formatEuro(p.summeCent)}) ab.`,
+    });
+  const ust = p.eRechnung ? ustAbweichungen(p.eRechnung, p.daten) : [];
+  if (ust.length > 0)
+    w.push({
+      code: 'ust_abweichung',
+      text: `Die USt weicht von der E-Rechnung ab: ${ust
+        .map(
+          (x) =>
+            `${(x.satz / 100).toLocaleString('de-DE')} %: Posten ${formatEuro(x.belegCent)}, E-Rechnung ${formatEuro(x.eRechnungCent)}`,
+        )
+        .join('; ')}.`,
     });
   const nummer: Record<BelegPostenArt, number> = { ware: 0, kategorie: 0, leergut: 0 };
   const nullPreise: string[] = [];
@@ -924,6 +938,7 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
       belegDoppelt,
       nummerDoppelt,
       saldo,
+      eRechnung,
     });
   };
 

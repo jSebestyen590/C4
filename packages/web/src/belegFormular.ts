@@ -676,6 +676,19 @@ export function vorschlagUebernehmen(
   };
 }
 
+/** Takes every private position back (their items return) and clears the member of the private part. */
+export function privatAlleZuruecknehmen(
+  f: BelegFormular,
+  modell: ERechnung,
+  kategorieId: string | null,
+): BelegFormular {
+  const zurueck = [...f.privatPositionen].reduce(
+    (acc, i) => privatUmschalten(acc, modell, i, kategorieId),
+    f,
+  );
+  return { ...zurueck, privatPositionen: [], privatMitgliedId: null };
+}
+
 /**
  * Marks a position of the e-invoice as private (its item leaves the form) or takes it back (its item from the
  * suggestion comes back with the given Kategorie).
