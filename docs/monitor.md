@@ -94,11 +94,13 @@ Klasse A1/A2. Für den Dauerbetrieb am besten eine „High Endurance“-Karte.
 
 5. Übersetzungsangebot abschalten (Chromium läuft auf Englisch, die Seite ist deutsch; `--lang` wirkt unter Linux nicht):
    `sudo mkdir -p /etc/chromium/policies/managed && echo '{"TranslateEnabled": false}' | sudo tee /etc/chromium/policies/managed/kiosk.json`.
-6. An die einzige Zeile von `/boot/firmware/cmdline.txt` `consoleblank=0` anhängen. Bei 4K-Fernsehern zusätzlich
-   `video=HDMI-A-1:1920x1080@60`, sonst ist vor allem der Zero 2 W überfordert. `cage` schaltet den Bildschirm nicht ab,
-   den Cursor blendet die Kiosk-Seite aus.
-7. Optional nächtlicher Neustart gegen Speicherprobleme im Dauerbetrieb: `0 5 * * * /sbin/reboot` in `sudo crontab -e`.
-8. `sudo reboot`. In der App muss der Monitor danach „Online“ zeigen.
+6. Cursor ausblenden: Die HDMI-CEC-Eingabegeräte (`vc4-hdmi-0/1`) melden sich als Maus, deshalb zeichnet `cage` sonst
+   einen Cursor in die Mitte. Für die Eingabe ignorieren:
+   `echo 'ACTION=="add|change", KERNEL=="event*", ATTRS{name}=="vc4-hdmi-[01]", ENV{LIBINPUT_IGNORE_DEVICE}="1"' | sudo tee /etc/udev/rules.d/99-kiosk-ignore-cec.rules`.
+7. An die einzige Zeile von `/boot/firmware/cmdline.txt` `consoleblank=0` anhängen. Bei 4K-Fernsehern zusätzlich
+   `video=HDMI-A-1:1920x1080@60`, sonst ist vor allem der Zero 2 W überfordert. `cage` schaltet den Bildschirm nicht ab.
+8. Optional nächtlicher Neustart gegen Speicherprobleme im Dauerbetrieb: `0 5 * * * /sbin/reboot` in `sudo crontab -e`.
+9. `sudo reboot`. In der App muss der Monitor danach „Online“ zeigen.
 
 - In der App das Seitenverhältnis des Monitors passend eintragen (z. B. 16:9 für Full HD), damit Zuschnitt, Vorschau und QR-Layout stimmen.
 - Bei neuem Link (Erneuern) den Link in `~/.bash_profile` ersetzen.
