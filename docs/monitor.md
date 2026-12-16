@@ -86,6 +86,7 @@ Klasse A1/A2. Für den Dauerbetrieb am besten eine „High Endurance“-Karte.
 
    ```bash
    if [ -z "$WAYLAND_DISPLAY" ] && [ "$(tty)" = "/dev/tty1" ]; then
+     export WLR_LIBINPUT_NO_DEVICES=1
      exec cage -s -- chromium --kiosk --incognito --noerrdialogs --disable-infobars \
        --ozone-platform=wayland --password-store=basic --check-for-update-interval=31536000 \
        "<Link>"
@@ -97,6 +98,8 @@ Klasse A1/A2. Für den Dauerbetrieb am besten eine „High Endurance“-Karte.
 6. Cursor ausblenden: Die HDMI-CEC-Eingabegeräte (`vc4-hdmi-0/1`) melden sich als Maus, deshalb zeichnet `cage` sonst
    einen Cursor in die Mitte. Für die Eingabe ignorieren:
    `echo 'ACTION=="add|change", KERNEL=="event*", ATTRS{name}=="vc4-hdmi-[01]", ENV{LIBINPUT_IGNORE_DEVICE}="1"' | sudo tee /etc/udev/rules.d/99-kiosk-ignore-cec.rules`.
+   Ohne Eingabegerät startet `cage` nur mit `WLR_LIBINPUT_NO_DEVICES=1` (steht oben in `~/.bash_profile`), sonst bleibt
+   der Bildschirm schwarz mit blinkendem Konsolen-Cursor.
 7. An die einzige Zeile von `/boot/firmware/cmdline.txt` `consoleblank=0` anhängen. Bei 4K-Fernsehern zusätzlich
    `video=HDMI-A-1:1920x1080@60`, sonst ist vor allem der Zero 2 W überfordert. `cage` schaltet den Bildschirm nicht ab.
 8. Optional nächtlicher Neustart gegen Speicherprobleme im Dauerbetrieb: `0 5 * * * /sbin/reboot` in `sudo crontab -e`.
