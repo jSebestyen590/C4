@@ -22,6 +22,8 @@ import {
 } from '@c4/shared';
 import { useAuth } from './auth';
 import { formatDatumZeit } from './datum';
+import { HILFE } from './finanzenHilfe';
+import { InfoHinweis } from './InfoHinweis';
 import {
   BETRAG_STIL,
   usePosteingang,
@@ -257,24 +259,27 @@ export function PosteingangReiter() {
   return (
     <Stack>
       <PostfachStatus />
-      <SegmentedControl
-        size="md"
-        value={ansicht}
-        onChange={(v) => setAnsicht(v as PosteingangAnsicht)}
-        data={ANSICHTEN}
-        aria-label="Ansicht"
-        visibleFrom="sm"
-        style={{ alignSelf: 'flex-start' }}
-      />
-      <Select
-        size="md"
-        hiddenFrom="sm"
-        value={ansicht}
-        onChange={(v) => v && setAnsicht(v as PosteingangAnsicht)}
-        data={ANSICHTEN}
-        allowDeselect={false}
-        aria-label="Ansicht"
-      />
+      <Group gap={4} wrap="nowrap">
+        <SegmentedControl
+          size="md"
+          value={ansicht}
+          onChange={(v) => setAnsicht(v as PosteingangAnsicht)}
+          data={ANSICHTEN}
+          aria-label="Ansicht"
+          visibleFrom="sm"
+        />
+        <Select
+          size="md"
+          hiddenFrom="sm"
+          style={{ flex: 1 }}
+          value={ansicht}
+          onChange={(v) => v && setAnsicht(v as PosteingangAnsicht)}
+          data={ANSICHTEN}
+          allowDeselect={false}
+          aria-label="Ansicht"
+        />
+        <InfoHinweis feld="den Ansichten" text={HILFE.posteingang.ansichten} />
+      </Group>
       {liste.isPending && <Loader m="md" aria-label="Posteingang wird geladen" />}
       {liste.isError && <Alert color="red">Der Posteingang konnte nicht geladen werden.</Alert>}
       {liste.data && eintraege.length === 0 && <Text c="dimmed">{ANSICHT_LEERTEXT[ansicht]}</Text>}

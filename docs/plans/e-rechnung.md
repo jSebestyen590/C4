@@ -582,4 +582,4 @@ Hinweis: aus dem Code abgeleitet, noch nicht im Browser geprüft.
 Route: /finanzen/belege?reiter=posteingang und /finanzen/posteingang/<id> · Breite: Telefon 375 · Spec: nein (reine Anzeige, vom Layout-Smoke-Test abgedeckt)
 
 1. Reiter „Posteingang“ öffnen, dann einen Eintrag öffnen
-   Erwartet: Liste als Karten (ganze Karte klickbar), kein horizontales Scrollen (scrollWidth 375), Buttons und Reiter ≥42 px hoch; auf der Detailseite stehen Aktionen und Dateivorschau untereinander.
+   Erwartet: Liste als Karten (ganze Karte klickbar), kein horizontales Scrollen (scrollWidth 375), Buttons und Reiter ≥42 px hoch; das Info-Symbol neben der Ansicht-Auswahl öffnet per Tippen die Erklärung der vier Ansichten; auf der Detailseite stehen Aktionen und Dateivorschau untereinander.

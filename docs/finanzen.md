@@ -671,7 +671,7 @@ Entwürfe, Buchen, Erstattung und Rechnungssteller `finanzen:buchen`, Einreichen
 - **Journal:** Das Buchungsdetail verlinkt bei `quelle_typ` `beleg` auf den Beleg, bei `erstattung` auf „Offene Auslagen“.
 - **Posteingang (Rechnungs-Mail):** Auf `/finanzen/belege` trennt `Tabs` die Reiter „Belege“ und „Posteingang“ (Query `reiter=posteingang`,
   Zähler der offenen Eingänge am Reiter). Der Reiter zeigt den Stand des Postfachs (nicht eingerichtet → Hinweis; sonst letzter Abruf, Fehler als
-  Alert, „Jetzt abrufen“ mit `finanzen:buchen`), den Umschalter **Offen / Übernommen / Gebucht / Verworfen** (Query `ansicht`; Segmente ab `sm`, darunter ein `Select`) und die Liste (Karten unter `sm`, Tabelle darüber).
+  Alert, „Jetzt abrufen“ mit `finanzen:buchen`), den Umschalter **Offen / Übernommen / Gebucht / Verworfen** (Query `ansicht`; Segmente ab `sm`, darunter ein `Select`) mit Info-Symbol (`InfoHinweis`, Text `HILFE.posteingang.ansichten`), das die vier Ansichten erklärt und die Liste (Karten unter `sm`, Tabelle darüber).
   Verworfene zeigen den Grund, Gebuchte Belegnummer, gebucht am/von (`StatusName`); eine Gebucht-Zeile öffnet den Beleg (die frühere Posteingang-Seite
   gibt 404), Übernommen-Zeilen die Detailseite mit „Zum Beleg-Entwurf“. Hat eine Mail mehrere Einträge, zeigt die Zeile „Anhang n von m“; eine bekannte
   Rechnungsnummer (`doppelteNummer`) ein gelbes Badge „Rechnungsnr. doppelt“, auf der Detailseite ein gelber Alert mit Link auf den Beleg bzw. den anderen Eingang.
