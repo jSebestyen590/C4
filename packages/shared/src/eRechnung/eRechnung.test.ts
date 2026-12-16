@@ -201,7 +201,7 @@ describe('eRechnungPruefen', () => {
 
   it('finds a wrong total', () => {
     const p = eRechnungPruefen(modellVon('cii-falsche-summe.xml'));
-    expect(p.stufe).toBe('formatfehler');
+    expect(p.stufe).toBe('warnung');
     expect(p.meldungen.map((m) => m.code)).toContain('C4-SUMME-5');
   });
 

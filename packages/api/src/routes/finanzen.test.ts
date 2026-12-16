@@ -2248,7 +2248,7 @@ describe('finanzen', () => {
         expect(ohne.eRechnungPruefung).toBeNull();
       });
 
-      it('books the whole invoice, stores number, model and check, and blocks nothing on a format error', async () => {
+      it('books the whole invoice, stores number, model and check, and blocks nothing on a finding', async () => {
         const t = await eSetup(ciiFalscheSumme);
         const res = await t.eBuchen({ belegsummeCent: 19946 });
         const b = await t.lesen<Dto>('admin-token', `/belege/${res.id}`);
@@ -2256,7 +2256,7 @@ describe('finanzen', () => {
           fremdNummer: 'RE-2026-04711',
           privat: null,
           eRechnung: { nummer: 'RE-2026-04711' },
-          eRechnungPruefung: { stufe: 'formatfehler' },
+          eRechnungPruefung: { stufe: 'warnung' },
         });
       });
 

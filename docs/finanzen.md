@@ -574,11 +574,10 @@ Entwürfe, Buchen, Erstattung und Rechnungssteller `finanzen:buchen`, Einreichen
   (Formatfehler). Modell (`ERechnung`) und Prüfergebnis stehen als JSON in `fin_beleg_entwuerfe.e_rechnung`/`e_rechnung_pruefung`
   (nur bei geänderter Datei neu gelesen; nie vom Client übernommen) und werden beim Buchen unverändert in `fin_belege` kopiert.
   Die Prüfung besteht aus den eigenen Regeln (`eRechnungPruefen`, Code `C4-…`) und dem EN-16931-**Schematron**
-  (`eRechnung/schematron.ts`, Meldungen mit Regel-ID wie `BR-CO-15`, `quelle: 'schematron'`; fatal = Formatfehler, warning =
-  Warnung). Die Regeln liegen kompiliert als `eRechnung/schematron/{cii,ubl}.sef.json` im Repo (Quelle und EUPL-Hinweis in
+  (`eRechnung/schematron.ts`, Meldungen mit Regel-ID wie `BR-CO-15`, `quelle: 'schematron'`; jede Regelverletzung ist nur ein Hinweis, auch fatal). Die Regeln liegen kompiliert als `eRechnung/schematron/{cii,ubl}.sef.json` im Repo (Quelle und EUPL-Hinweis in
   `NOTICE.md`, Neubau mit `node packages/api/scripts/schematron.mjs`); `saxon-js` läuft nur zur Laufzeit, wird nicht gebündelt,
   sondern vom Build mit den SEF-Dateien neben `dist/lambda/index.mjs` gelegt (`scripts/build.mjs`, die API-Lambda hat 1024 MB).
-  Schlägt der Lauf selbst fehl, steht nur die Warnung „Schematron-Prüfung nicht möglich.“ da. **Formatfehler blockieren das
+  Schlägt der Lauf selbst fehl, steht nur die Warnung „Schematron-Prüfung nicht möglich.“ da. **Auch Formatfehler (rot) blockieren das
   Buchen nicht**, die Meldung bleibt am Beleg. `POST /finanzen/belege/e-rechnung-lesen` liefert zu einer Datei Modell, Prüfung,
   Vorschlag (`eRechnungVorbelegung`), den Rechnungssteller (Treffer per USt-IdNr., sonst Steuernummer, sonst Name; sonst
   `neuerRechnungssteller`), die Dublette (gebuchter Beleg mit gleichem Steller und Rechnungsnummer) und die Kategorie des
@@ -600,9 +599,12 @@ Entwürfe, Buchen, Erstattung und Rechnungssteller `finanzen:buchen`, Einreichen
   einen Link auf den Beleg. Feld „Rechnungsnummer“ (`fremdNummer`) im Formular; `nummer_doppelt` erscheint wie die anderen
   Warnungen im Buchen-Dialog. `ERechnungAnsicht` (Kopf, Parteien, Positionen, Nachlässe/Zuschläge, Steuer, Summen, Zahlung,
   Prüfergebnis, „Original herunterladen“) steht im Entwurf als Block zwischen Kopfdaten und Posten (volle Breite) und auf der
-  Belegseite unter der Datei. Prüfergebnis als farbiger Hinweis: grün ok, gelb Hinweise, rot Formatfehler („Keine gültige
-  E-Rechnung, beim Lieferanten neu anfordern. Buchen bleibt möglich, das Vorsteuer-Risiko trägst du.“); die englischen
-  Schematron-Meldungen stehen eingeklappt unter „Details der Prüfung“.
+  Belegseite unter der Datei. Prüfergebnis als farbiger Hinweis: grün ok; gelb Hinweise = gültige E-Rechnung mit
+  Regelverstößen (Schematron mit Regel-ID) oder Rechenfehlern („Gültige E-Rechnung. Die Abweichungen unten verhindern den
+  Vorsteuerabzug nicht …“); rot nur bei Formatfehler (nicht lesbar, DTD, Profil MINIMUM/BASIC-WL) oder fehlenden
+  Pflichtangaben nach § 14 Abs. 4 UStG („Keine gültige E-Rechnung, beim Lieferanten neu anfordern. Buchen bleibt möglich,
+  das Vorsteuer-Risiko trägst du.“). Grund: BMF-Schreiben vom 15.10.2025, nur echte Formatfehler machen eine Rechnung zur
+  „Nicht-E-Rechnung“. Die englischen Schematron-Meldungen stehen eingeklappt unter „Details der Prüfung“.
 - **Teilübernahme in der Oberfläche:** In der Ansicht hat jede Position den Schalter „privat“. Markiert: die Position steht in
   `privat.positionen`, ihr Posten verschwindet aus dem Formular; zurückgenommen: der Posten aus dem Vorschlag kommt zurück (Kategorie
   der übrigen E-Rechnungs-Posten). Darunter „Privatanteil x €“ (`privatanteilBerechnen`), optional das Mitglied, und je Zahlweg

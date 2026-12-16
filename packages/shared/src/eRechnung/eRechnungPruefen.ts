@@ -6,8 +6,9 @@ import type {
 } from './eRechnungTypen';
 
 // Own checks without Schematron: the mandatory details of § 14 Abs. 4 UStG and the sum rules of EN 16931.
-// A missing mandatory detail or a wrong sum is a `formatfehler` (the Vorsteuer is at risk), everything
-// else a `warnung`. Schematron findings (rule id, fatal/warning) can be merged in with `pruefungZusammenfuehren`.
+// Only a missing mandatory detail (or an unusable profile) is a `formatfehler` (the Vorsteuer is at risk);
+// calculation errors and rule violations are a `warnung` (BMF letter of 15.10.2025: the invoice stays a valid
+// E-Rechnung). Schematron findings (rule id, fatal/warning) can be merged in with `pruefungZusammenfuehren`.
 
 /** `19 %`, `5,5 %`. */
 const satzText = (satz: number): string => `${(satz / 100).toLocaleString('de-DE')} %`;
@@ -72,7 +73,7 @@ export function eRechnungPruefen(m: ERechnung): ERechnungPruefung {
   if (s.positionenNettoCent !== null && s.positionenNettoCent !== posSumme)
     add(
       'C4-SUMME-1',
-      'formatfehler',
+      'warnung',
       `Die Positionen ergeben ${euro(posSumme)}, die Rechnung nennt ${euro(s.positionenNettoCent)} als Summe der Positionen.`,
     );
   const nachlass = m.nachlaesse
@@ -84,13 +85,13 @@ export function eRechnungPruefen(m: ERechnung): ERechnungPruefung {
   if (s.nachlaesseCent !== null && s.nachlaesseCent !== nachlass)
     add(
       'C4-SUMME-2',
-      'formatfehler',
+      'warnung',
       'Die Nachlässe auf Rechnungsebene passen nicht zur Summe der Nachlässe.',
     );
   if (s.zuschlaegeCent !== null && s.zuschlaegeCent !== zuschlag)
     add(
       'C4-SUMME-2',
-      'formatfehler',
+      'warnung',
       'Die Zuschläge auf Rechnungsebene passen nicht zur Summe der Zuschläge.',
     );
   if (s.positionenNettoCent !== null && s.nettoCent !== null) {
@@ -98,7 +99,7 @@ export function eRechnungPruefen(m: ERechnung): ERechnungPruefung {
     if (erwartet !== s.nettoCent)
       add(
         'C4-SUMME-3',
-        'formatfehler',
+        'warnung',
         `Netto minus Nachlässe plus Zuschläge ergibt ${euro(erwartet)}, die Rechnung nennt ${euro(s.nettoCent)} als Gesamtbetrag ohne USt.`,
       );
   }
@@ -106,14 +107,14 @@ export function eRechnungPruefen(m: ERechnung): ERechnungPruefung {
   if (s.steuerCent !== null && m.steuern.length > 0 && Math.abs(steuerSumme - s.steuerCent) > 1)
     add(
       'C4-SUMME-4',
-      'formatfehler',
+      'warnung',
       `Die Steuerbeträge je Satz ergeben ${euro(steuerSumme)}, die Rechnung nennt ${euro(s.steuerCent)} Umsatzsteuer.`,
     );
   if (s.nettoCent !== null && s.steuerCent !== null && s.bruttoCent !== null) {
     if (s.nettoCent + s.steuerCent !== s.bruttoCent)
       add(
         'C4-SUMME-5',
-        'formatfehler',
+        'warnung',
         `Netto plus USt ergibt ${euro(s.nettoCent + s.steuerCent)}, die Rechnung nennt ${euro(s.bruttoCent)} als Gesamtbetrag mit USt.`,
       );
   }
@@ -139,14 +140,14 @@ export function eRechnungPruefen(m: ERechnung): ERechnungPruefung {
     if (grundlage !== st.grundlageCent)
       add(
         'C4-STEUER-1',
-        'formatfehler',
+        'warnung',
         `Steuersatz ${satzText(st.steuersatz)}: Die Positionen ergeben ${euro(grundlage)}, die Rechnung nennt ${euro(st.grundlageCent)} als Entgelt.`,
       );
     const steuer = runde((st.grundlageCent * st.steuersatz) / 10000);
     if (Math.abs(steuer - st.steuerCent) > 1)
       add(
         'C4-STEUER-2',
-        'formatfehler',
+        'warnung',
         `Steuersatz ${satzText(st.steuersatz)}: ${satzText(st.steuersatz)} von ${euro(st.grundlageCent)} sind ${euro(steuer)}, die Rechnung nennt ${euro(st.steuerCent)} Steuer.`,
       );
   }
@@ -157,7 +158,7 @@ export function eRechnungPruefen(m: ERechnung): ERechnungPruefung {
   if (m.steuern.length > 0 && nichtAufgefuehrt.length > 0)
     add(
       'C4-STEUER-3',
-      'formatfehler',
+      'warnung',
       'Ein Steuersatz der Positionen fehlt in der Steueraufschlüsselung.',
     );
 

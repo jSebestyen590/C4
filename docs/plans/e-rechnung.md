@@ -18,7 +18,8 @@ A1 Stammdaten · A2 ZUGFeRD erzeugen · A3 Versand per Mail · Reihenfolge und S
 - **Was zählt:** Eine E-Rechnung ist strukturiert nach EN 16931: XRechnung (UBL oder CII) oder ZUGFeRD/Factur-X ab
   Profil EN16931 (MINIMUM und BASIC-WL sind keine E-Rechnung). Bei ZUGFeRD gilt das **XML**, nicht das PDF-Bild.
   Laut zweitem BMF-Schreiben (15.10.2025): Formatfehler (XML nicht EN-16931-lesbar) → keine E-Rechnung, also beim
-  Lieferanten neu anfordern; Fehler in Feldern, die § 14 UStG nicht verlangt, sind unschädlich.
+  Lieferanten neu anfordern; Schematron-Regelverstöße (BR-*), Rechenfehler und Fehler in Feldern, die § 14 UStG nicht
+  verlangt, sind unschädlich (gelber Hinweis).
 - **Aufbewahrung (GoBD):** Das empfangene Original (XML bzw. ZUGFeRD-PDF) unverändert und maschinell auswertbar
   aufbewahren. Eine eigene Anzeige ist nur Ansicht.
 - **Ausstellen:** Ab 01.01.2028 für Umsätze an andere inländische Unternehmen (B2B). 2027 darf der Verein (Umsatz
@@ -85,7 +86,7 @@ Antworten auf die offenen Fragen: siehe „Geklärt“.
   Dateivorschau im Beleg-Entwurf und auf der Belegseite; „Original herunterladen“ (XML bzw. PDF).
 - **Teilübernahme:** Positionen als „privat“ markierbar (siehe „Geklärt“, gemischte Metro-Rechnung), neues Konto
   „Forderungen an Mitglieder“ im Kontenplan.
-- **Formatfehler:** Hinweis „Keine gültige E-Rechnung, beim Lieferanten neu anfordern“; Buchen bleibt möglich
+- **Formatfehler (rot, nur nicht lesbar/DTD/Profil/fehlende Pflichtangaben):** Hinweis „Keine gültige E-Rechnung, beim Lieferanten neu anfordern“; Buchen bleibt möglich
   (Übergangszeit, Vorsteuer-Risiko trägt die Finanzer:in), die Meldung steht am Beleg.
 - Validierung per Schematron erst nach Spike V (siehe unten).
 
@@ -310,16 +311,25 @@ Vorbedingung: Beleg B-2026-0026 (RE-2026-04711, Großhandel Muster GmbH) existie
 3. Klick „Entwurf verwerfen“, dann Klick „Verwerfen“ im Dialog „Entwurf verwerfen?“
    Erwartet: zurück auf /finanzen/belege
 
-### E-Rechnung mit Formatfehler (CII)
+### E-Rechnung mit Rechenfehler (CII)
 
 Route: /finanzen/belege/neu · Breite: Desktop · Spec: ja (ändert Daten; die XML-Datei braucht die Gesamtsumme 205,46 statt 199,46 in GrandTotalAmount und DuePayableAmount)
 Vorbedingung: Beleg B-2026-0026 existiert; Datei cii-falsche-summe.xml
 
 1. Datei „cii-falsche-summe.xml“ in das Datei-Input laden
-   Erwartet: Alert „Mögliche Dublette“; Alert „Keine gültige E-Rechnung, beim Lieferanten neu anfordern. Buchen bleibt möglich, das Vorsteuer-Risiko trägst du.“; Text „Netto plus USt ergibt 199,46 €, die Rechnung nennt 205,46 € als Gesamtbetrag mit USt.“; Button „Prüfen und buchen“ aktiv
+   Erwartet: Alert „Mögliche Dublette“; gelber Alert „E-Rechnung geprüft: Hinweise“ mit der Zeile „Gültige E-Rechnung. Die Abweichungen unten verhindern den Vorsteuerabzug nicht; Rechenfehler am besten beim Lieferanten korrigieren lassen.“ (statt „Keine gültige E-Rechnung…“); Text „Netto plus USt ergibt 199,46 €, die Rechnung nennt 205,46 € als Gesamtbetrag mit USt.“; Button „Prüfen und buchen“ aktiv
 2. Klick „Details der Prüfung (1)“
    Erwartet: Text „Regelverstoß BR-CO-15“
 3. Klick „Entwurf verwerfen“, Klick „Verwerfen“
+
+### E-Rechnung mit fehlender Steuernummer (rot)
+
+Route: /finanzen/belege/neu · Breite: Desktop · Spec: ja (ändert Daten, Entwurf anlegen/verwerfen)
+Vorbedingung: Datei 11-fehler-ohne-ustid.xml aus den Beispieldateien (Verkäufer ohne USt-IdNr. und Steuernummer)
+
+1. Datei „11-fehler-ohne-ustid.xml“ in das Datei-Input laden
+   Erwartet: roter Alert „Keine gültige E-Rechnung, beim Lieferanten neu anfordern. Buchen bleibt möglich, das Vorsteuer-Risiko trägst du.“; Text „Die USt-IdNr. oder Steuernummer des Verkäufers fehlt.“
+2. Klick „Entwurf verwerfen“, Klick „Verwerfen“
 
 ### E-Rechnung XRechnung (UBL) mit neuem Rechnungssteller
 

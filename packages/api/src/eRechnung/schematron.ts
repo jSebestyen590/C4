@@ -49,19 +49,20 @@ const entschluesseln = (t: string): string =>
 const attribut = (attribute: string, name: string): string | undefined =>
   new RegExp(`\\b${name}="([^"]*)"`).exec(attribute)?.[1];
 
-/** The failed assertions of an SVRL report as findings: rule id as `code`, `fatal` = formatfehler. */
+/**
+ * The failed assertions of an SVRL report as findings: rule id as `code`, every finding is a `warnung`, also `fatal`
+ * ones (BMF letter of 15.10.2025: rule violations do not void an E-Rechnung). */
 export function svrlMeldungen(svrl: string): ERechnungMeldung[] {
   const meldungen: ERechnungMeldung[] = [];
   for (const m of svrl.matchAll(/<svrl:failed-assert\b([^>]*)>([\s\S]*?)<\/svrl:failed-assert>/g)) {
     const code = attribut(m[1]!, 'id');
-    const flag = attribut(m[1]!, 'flag');
     const roh = /<svrl:text>([\s\S]*?)<\/svrl:text>/.exec(m[2]!)?.[1];
     const text = entschluesseln(roh ?? '')
       .replace(/^\s*\[[^\]]*\]-?\s*/, '')
       .trim();
     meldungen.push({
       ...(code && { code }),
-      stufe: flag === 'warning' ? 'warnung' : 'formatfehler',
+      stufe: 'warnung',
       text: `Regelverstoß${code ? ` ${code}` : ''}: ${text || 'Die Prüfregel der EN 16931 ist verletzt.'}`,
       quelle: 'schematron',
     });

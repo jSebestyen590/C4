@@ -34,13 +34,14 @@ describe('Schematron', () => {
 
   it('meldet eine falsche Summe mit Regel-ID', async () => {
     const m = await schematronPruefen(ciiFalscheSumme, 'cii');
-    const fehler = m.filter((x) => x.stufe === 'formatfehler');
+    expect(m.filter((x) => x.stufe === 'formatfehler')).toEqual([]);
+    const fehler = m.filter((x) => x.stufe === 'warnung');
     expect(fehler.some((x) => x.code?.startsWith('BR-CO-'))).toBe(true);
     expect(fehler[0]).toMatchObject({ quelle: 'schematron' });
     expect(fehler[0]!.text).toMatch(/^Regelverstoß BR-/);
   });
 
-  it('wertet SVRL aus: fatal = formatfehler, warning = warnung', () => {
+  it('wertet SVRL aus: fatal und warning sind beide warnung', () => {
     const svrl = `<svrl:schematron-output xmlns:svrl="http://purl.oclc.org/dsdl/svrl">
       <svrl:failed-assert test="x" id="BR-01" flag="fatal" location="/a"><svrl:text>[BR-01]-An &quot;Invoice&quot; shall have a Specification identifier.</svrl:text></svrl:failed-assert>
       <svrl:failed-assert test="y" id="BR-CL-X" flag="warning" location="/a"><svrl:text>[BR-CL-X]-Hinweis</svrl:text></svrl:failed-assert>
@@ -48,7 +49,7 @@ describe('Schematron', () => {
     expect(svrlMeldungen(svrl)).toEqual([
       {
         code: 'BR-01',
-        stufe: 'formatfehler',
+        stufe: 'warnung',
         quelle: 'schematron',
         text: 'Regelverstoß BR-01: An "Invoice" shall have a Specification identifier.',
       },
@@ -77,9 +78,9 @@ describe('E-Rechnung aus Datei', () => {
     expect(e?.modell?.typ).toBe('381');
   });
 
-  it('meldet eine falsche Summe als Formatfehler (eigene Prüfung und Schematron)', async () => {
+  it('meldet eine falsche Summe als Warnung (eigene Prüfung und Schematron)', async () => {
     const e = await eRechnungAusBytes(bytes(ciiFalscheSumme), 'application/xml');
-    expect(e?.pruefung.stufe).toBe('formatfehler');
+    expect(e?.pruefung.stufe).toBe('warnung');
     const quellen = new Set(e?.pruefung.meldungen.map((m) => m.quelle));
     expect(quellen).toEqual(new Set(['c4', 'schematron']));
   });

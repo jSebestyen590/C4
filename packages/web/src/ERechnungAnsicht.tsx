@@ -142,6 +142,12 @@ export function ERechnungPruefungAnzeige({
     <Alert color={farbe} title={titel} role="status">
       {(eigene.length > 0 || schematron.length > 0) && (
         <Stack gap={4}>
+          {pruefung.stufe === 'warnung' && (
+            <Text size="sm">
+              Gültige E-Rechnung. Die Abweichungen unten verhindern den Vorsteuerabzug nicht;
+              Rechenfehler am besten beim Lieferanten korrigieren lassen.
+            </Text>
+          )}
           {eigene.map((m, i) => (
             <Text key={`${m.code ?? ''}${i}`} size="sm">
               {m.text}
