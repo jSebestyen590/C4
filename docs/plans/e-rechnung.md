@@ -121,7 +121,11 @@ bis auf einen fremden Themen-Spec.
   Feedback 2: Übernahme-Dialog nennt den Rechnungssteller.
   Feedback 3: Warnung `ust_abweichung` beim Buchen, wenn die USt je Steuersatz (Posten plus Privatanteil) von der E-Rechnung abweicht (`ustAbweichungen`, `eRechnungUst.ts`).
   Feedback 4: Privat-Schalter in der Tabelle ohne Label; Positionsnachlässe/-zuschläge (BG-27/28) und Preisrabatt/Bruttopreis (BT-147/148) werden gelesen (`ERechnungPosition.nachlaesse`, `bruttopreisCent`, `preisrabattCent`) und mit effektivem Einzelpreis plus Herleitung angezeigt (`positionPreis`, `eRechnungPositionPreis.ts`); Einheiten mit Singular/Plural (`eRechnungEinheit.ts`); private Positionen sind der Ausnahmefall: Schalter „Rechnung enthält private Positionen“ im E-Rechnung-Block blendet Spalte/Schalter „privat“ erst ein, Ausschalten (mit Bestätigung) nimmt alle zurück (`privatAlleZuruecknehmen`).
-- **Offen:** Flow-Specs (`Spec: ja` unten) vor dem Merge; Schematron-Meldungen sind englisch; Mitglieder-Seiten zeigen bei XML nur Hinweis
+  Feedback 5: Gutschrift (381) und Storno sichtbar: `ERechnungAnsicht` zeigt bei 381 einen orangen Alert „Gutschrift“ und alle Beträge (Preis samt Herleitung `positionPreis(p, vorzeichen)`, Positionen, Nachlässe, Steuer, Summen) aus Vereinssicht negativ; 384 und 380 mit negativem Gesamtbetrag bekommen einen Alert („Korrekturrechnung“ / „Rechnung mit negativem Betrag“), ihre Beträge sind schon im XML negativ und werden nicht gedreht. Neues Modellfeld `bezuege: {nummer, datum}[]` (BG-3, BT-25/26, default `[]`; CII `InvoiceReferencedDocument`, UBL `BillingReference`); `POST /finanzen/belege/e-rechnung-lesen` liefert `bezugBeleg` (gebuchter Beleg desselben Rechnungsstellers mit `fremd_nummer` = BT-25), die Ansicht verlinkt ihn.
+- **Flow-Specs (12/2026):** `packages/e2e/e-rechnung.spec.ts` (7 Prüfabläufe, Helfer `helfer/eRechnung.ts`, ZUGFeRD-PDF per
+  `pdf-lib`), zweimal grün gegen einen lokalen Worktree-Stack; volle Suite gegen dev: 314 grün, 1 fremder Fehler (`themen.spec.ts`,
+  Branch einen Commit hinter `main`). Feedback-Runden abgeschlossen, PR mergebereit nach OK.
+- **Offen:** Schematron-Meldungen sind englisch; Mitglieder-Seiten zeigen bei XML nur Hinweis
   und Download; `entwurfKopieren` übernimmt keine E-Rechnung-Daten; Testdaten auf dev (B-2026-0026, „Großhandel Muster GmbH“) ohne
   E2E-Präfix.
 
@@ -361,13 +365,13 @@ Docs je Phase: `docs/finanzen.md` (Belege, Rechnungen, Verfahrensdokumentation),
 
 ### E-Rechnung hochladen, Teilübernahme (privat) und buchen
 
-Route: /finanzen/belege/neu · Breite: Desktop (Telefon nur für Layout) · Spec: ja (Flow ändert Daten, Finanzen-Pfad; der Upload geht per Datei-Input, im Spec `setInputFiles`)
+Route: /finanzen/belege/neu · Breite: Desktop (Telefon nur für Layout) · Spec: e-rechnung.spec.ts
 Vorbedingung: Testuser2 (Admin) angemeldet; Testuser3 und Testuser4 existieren; Rechnungssteller „Großhandel Muster GmbH“ existiert noch nicht (sonst entfällt Schritt 3 und er ist vorgewählt); keine gebuchte Rechnung RE-2026-04711 (sonst Dublettenwarnung); Bank-Kontostand ggf. negativ, dann Bestätigungs-Checkbox im Dialog; Testdatei `cii-en16931-grosshandel.xml` (CII, 4 Positionen, Treuerabatt 5,00).
 
 1. Seite /finanzen/belege/neu öffnen; Datei-Input (Button „Datei wählen“) = `cii-en16931-grosshandel.xml`
 2. Warten bis Weiterleitung auf /finanzen/belege/entwurf/<id>
 3. Klick Button „Rechnungssteller „Großhandel Muster GmbH“ anlegen“
-4. Kombobox „Kategorie, Kategorien, Zeile 1“ = „Einkauf“; Zeile 2 = „Getränke“; Zeile 3 und 4 = „Einkauf“ (Zeile 4 ist „Treuerabatt“)
+4. Kombobox „Kategorie, Kategorien, Zeile 1“ = „Einkauf“; Zeile 2 = „Getränke“; Zeile 3, 4 und 5 = „Einkauf“ (Zeile 5 ist „Treuerabatt“, nach dem Privat-Schalten Zeile 4 mit unveränderter Kategorie)
 5. Schalter „Rechnung enthält private Positionen“ einschalten, dann Schalter „Position 3 ist privat“ einschalten
 6. Kombobox „Zahlweg wählen“ = „Auslage eines Mitglieds“; Kombobox „Mitglied suchen“ = „Testuser3 (Testuser Drei)“
 7. Kombobox „Zahlweg wählen“ = „Bank“
@@ -398,7 +402,7 @@ Route: /finanzen/belege/entwurf/<id> (mit hochgeladener E-Rechnung) · Breite: T
 
 ### E-Rechnung hochladen (ZUGFeRD-PDF)
 
-Route: /finanzen/belege/neu · Breite: Desktop · Spec: ja (ändert Daten, Entwurf anlegen/verwerfen)
+Route: /finanzen/belege/neu · Breite: Desktop · Spec: e-rechnung.spec.ts
 Vorbedingung: Beleg B-2026-0026 (RE-2026-04711, Großhandel Muster GmbH) existiert; Datei `zugferd-grosshandel.pdf` (mit pdf-lib aus `cii-en16931-grosshandel` erzeugt, Anhang `factur-x.xml`)
 
 1. Datei „zugferd-grosshandel.pdf“ in das Datei-Input von „Datei wählen“ laden
@@ -409,7 +413,7 @@ Vorbedingung: Beleg B-2026-0026 (RE-2026-04711, Großhandel Muster GmbH) existie
 
 ### E-Rechnung mit Rechenfehler (CII)
 
-Route: /finanzen/belege/neu · Breite: Desktop · Spec: ja (ändert Daten; die XML-Datei braucht die Gesamtsumme 205,46 statt 199,46 in GrandTotalAmount und DuePayableAmount)
+Route: /finanzen/belege/neu · Breite: Desktop · Spec: e-rechnung.spec.ts
 Vorbedingung: Beleg B-2026-0026 existiert; Datei cii-falsche-summe.xml
 
 1. Datei „cii-falsche-summe.xml“ in das Datei-Input laden
@@ -420,7 +424,7 @@ Vorbedingung: Beleg B-2026-0026 existiert; Datei cii-falsche-summe.xml
 
 ### E-Rechnung mit fehlender Steuernummer (rot)
 
-Route: /finanzen/belege/neu · Breite: Desktop · Spec: ja (ändert Daten, Entwurf anlegen/verwerfen)
+Route: /finanzen/belege/neu · Breite: Desktop · Spec: e-rechnung.spec.ts
 Vorbedingung: Datei 11-fehler-ohne-ustid.xml aus den Beispieldateien (Verkäufer ohne USt-IdNr. und Steuernummer)
 
 1. Datei „11-fehler-ohne-ustid.xml“ in das Datei-Input laden
@@ -429,7 +433,7 @@ Vorbedingung: Datei 11-fehler-ohne-ustid.xml aus den Beispieldateien (Verkäufer
 
 ### E-Rechnung XRechnung (UBL) mit neuem Rechnungssteller
 
-Route: /finanzen/belege/neu · Breite: Desktop · Spec: ja (ändert Daten)
+Route: /finanzen/belege/neu · Breite: Desktop · Spec: e-rechnung.spec.ts
 Vorbedingung: Datei ubl-xrechnung-rechnung.xml; „Druckerei Muster GmbH“ (DE987654321) nicht angelegt
 
 1. Datei „ubl-xrechnung-rechnung.xml“ in das Datei-Input laden
@@ -438,7 +442,7 @@ Vorbedingung: Datei ubl-xrechnung-rechnung.xml; „Druckerei Muster GmbH“ (DE9
 
 ### Rechnungssteller Steuernummer bearbeiten
 
-Route: /finanzen/rechnungssteller · Breite: Desktop · Spec: ja (ändert Daten)
+Route: /finanzen/rechnungssteller · Breite: Desktop · Spec: e-rechnung.spec.ts
 Vorbedingung: Rechnungssteller „Großhandel Muster GmbH“ mit USt-IdNr. DE123456789, ohne Steuernummer
 
 1. Klick Button „Großhandel Muster GmbH bearbeiten“ (Inline-Formular mit „Name“, „USt-IdNr.“, „Steuernummer“)
@@ -455,7 +459,7 @@ Erwartet: „Summe (Vereinsanteil)“ 163,39 €, „Privatanteil“ 36,07 €, 
 
 ### E-Rechnung mit Pfand und Leergut
 
-Route: /finanzen/belege/neu · Breite: Desktop · Spec: ja (ändert Daten, Finanzen-Pfad)
+Route: /finanzen/belege/neu · Breite: Desktop · Spec: e-rechnung.spec.ts
 Vorbedingung: Datei 15-grosshandel-pfand-leergut.xml aus den Beispieldateien (`e-rechnung-beispiele`, als Fixture `cii-pfand-leergut`)
 
 1. Datei „15-grosshandel-pfand-leergut.xml“ in das Datei-Input laden

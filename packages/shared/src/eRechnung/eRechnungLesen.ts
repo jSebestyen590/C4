@@ -1,6 +1,7 @@
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
 import type {
   ERechnung,
+  ERechnungBezug,
   ERechnungLesenErgebnis,
   ERechnungNachlass,
   ERechnungPartei,
@@ -30,6 +31,8 @@ const LISTEN = new Set([
   'PaymentMeans',
   'PartyTaxScheme',
   'Note',
+  'InvoiceReferencedDocument',
+  'BillingReference',
 ]);
 
 const parser = new XMLParser({
@@ -275,6 +278,12 @@ function ciiLesen(wurzel: Knoten): ERechnung | string {
         'ApplicableHeaderTradeAgreement.BuyerOrderReferencedDocument.IssuerAssignedID',
       ),
     ),
+    bezuege: liste(abrechnung, 'InvoiceReferencedDocument').flatMap((b): ERechnungBezug[] => {
+      const nummer = txt(kind(b, 'IssuerAssignedID'));
+      return nummer
+        ? [{ nummer, datum: datumVon(kind(b, 'FormattedIssueDateTime.DateTimeString')) }]
+        : [];
+    }),
     verkaeufer: ciiPartei(kind(geschaeft, 'ApplicableHeaderTradeAgreement.SellerTradeParty')),
     kaeufer: ciiPartei(kind(geschaeft, 'ApplicableHeaderTradeAgreement.BuyerTradeParty')),
     zahlung,
@@ -396,6 +405,12 @@ function ublLesen(wurzel: Knoten, gutschrift: boolean): ERechnung {
     zahlungsbedingungen: txt(kind(wurzel, 'PaymentTerms.Note')),
     kaeuferReferenz: txt(kind(wurzel, 'BuyerReference')),
     bestellnummer: txt(kind(wurzel, 'OrderReference.ID')),
+    bezuege: liste(wurzel, 'BillingReference').flatMap((b): ERechnungBezug[] => {
+      const nummer = txt(kind(b, 'InvoiceDocumentReference.ID'));
+      return nummer
+        ? [{ nummer, datum: datumVon(kind(b, 'InvoiceDocumentReference.IssueDate')) }]
+        : [];
+    }),
     verkaeufer: ublPartei(kind(wurzel, 'AccountingSupplierParty.Party')),
     kaeufer: ublPartei(kind(wurzel, 'AccountingCustomerParty.Party')),
     zahlung,

@@ -356,6 +356,9 @@ importers:
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
+      pdf-lib:
+        specifier: ^1.17.1
+        version: 1.17.1
 
   packages/shared:
     dependencies:

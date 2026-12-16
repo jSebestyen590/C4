@@ -162,6 +162,14 @@ export const eRechnungZahlungSchema = z.object({
 });
 export type ERechnungZahlung = z.output<typeof eRechnungZahlungSchema>;
 
+/** Reference to a preceding invoice (BG-3: BT-25 number, BT-26 date). */
+export const eRechnungBezugSchema = z.object({
+  nummer: z.string(),
+  /** `YYYY-MM-DD` */
+  datum: text,
+});
+export type ERechnungBezug = z.output<typeof eRechnungBezugSchema>;
+
 export const eRechnungSchema = z.object({
   syntax: z.enum(E_RECHNUNG_SYNTAX),
   profil: z.enum(E_RECHNUNG_PROFILE),
@@ -189,6 +197,8 @@ export const eRechnungSchema = z.object({
   kaeuferReferenz: text,
   /** BT-13 */
   bestellnummer: text,
+  /** BG-3: preceding invoices (Storno/Korrektur/Gutschrift); empty if none */
+  bezuege: z.array(eRechnungBezugSchema).default([]),
   verkaeufer: eRechnungParteiSchema,
   kaeufer: eRechnungParteiSchema,
   zahlung: z.array(eRechnungZahlungSchema),

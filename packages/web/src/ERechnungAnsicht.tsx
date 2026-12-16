@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import {
   Alert,
+  Anchor,
   Badge,
   Box,
   Button,
@@ -14,12 +15,14 @@ import {
   Text,
   Title,
 } from '@mantine/core';
+import { Link } from 'react-router-dom';
 import { IconChevronDown, IconChevronUp, IconDownload } from '@tabler/icons-react';
 import {
   E_RECHNUNG_TYP_GUTSCHRIFT,
   datumAnzeigen,
   formatEuro,
   positionPreis,
+  type BelegDubletteDto,
   type ERechnung,
   type ERechnungPartei,
   type ERechnungPosition,
@@ -29,6 +32,7 @@ import { anzahlText } from './belegFormular';
 import { einheitText } from './eRechnungEinheit';
 import { KartenOderTabelle } from './KartenOderTabelle';
 import { satzProzent } from './steuersaetze';
+import { belegPfad } from './finanzenDaten';
 
 /** Text of the Formatfehler alert: the booking stays possible, the input tax risk is with the Finanzer:in. */
 export const FORMATFEHLER_TEXT =
@@ -182,6 +186,7 @@ export function ERechnungAnsicht({
   privatPositionen = [],
   onPrivat,
   schmal = false,
+  bezugBeleg = null,
 }: Readonly<{
   /** Null: declared an e-invoice but unreadable, only the check result is shown. */
   modell: ERechnung | null;
@@ -193,6 +198,8 @@ export function ERechnungAnsicht({
   /** Toggles a position private; without it the view is read-only. */
   onPrivat?: (index: number) => void;
   schmal?: boolean;
+  /** The booked Beleg of the preceding invoice (BT-25); the reference then links to it. */
+  bezugBeleg?: BelegDubletteDto | null;
 }>) {
   const download = dateiUrl && (
     <Button
@@ -219,6 +226,28 @@ export function ERechnungAnsicht({
   const gutschrift = modell.typ === E_RECHNUNG_TYP_GUTSCHRIFT;
   const privat = new Set(privatPositionen);
   const m = modell;
+  // A Gutschrift (381) has positive amounts in the XML; shown from the club's view (negative), like the items.
+  const vz = gutschrift ? -1 : 1;
+  const eur = (cent: number): string => formatEuro(cent === 0 ? 0 : vz * cent);
+  const gesamtCent = m.summen.bruttoCent ?? m.summen.zahlbetragCent;
+  const negativ = !gutschrift && gesamtCent !== null && gesamtCent < 0;
+  const korrektur = m.typ === '384';
+  const bezugText = m.bezuege.map((b, i) => (
+    <Text key={`${b.nummer}${i}`} size="sm">
+      Bezieht sich auf Rechnung {b.nummer}
+      {b.datum ? ` vom ${datum(b.datum)}` : ''}
+      {bezugBeleg && i === 0 && (
+        <>
+          {' '}
+          (Beleg{' '}
+          <Anchor component={Link} to={belegPfad(bezugBeleg.belegId)}>
+            {bezugBeleg.nummer}
+          </Anchor>
+          )
+        </>
+      )}
+    </Text>
+  ));
   const posten = m.positionen.map((p, i) => ({ p, i }));
   const privatSchalter = (i: number, mitLabel = true) =>
     onPrivat && (
@@ -245,7 +274,7 @@ export function ERechnungAnsicht({
   ];
 
   const positionKarte = ({ p, i }: { p: ERechnungPosition; i: number }) => {
-    const preis = positionPreis(p);
+    const preis = positionPreis(p, vz);
     return (
       <Paper withBorder p="sm" bg={privat.has(i) ? 'var(--mantine-color-gray-0)' : undefined}>
         <Stack gap={4}>
@@ -254,12 +283,13 @@ export function ERechnungAnsicht({
               {i + 1}. {p.text || 'Position'}
             </Text>
             <Text fw={600} size="sm" style={{ whiteSpace: 'nowrap' }}>
-              {formatEuro(p.nettoCent)}
+              {eur(p.nettoCent)}
             </Text>
           </Group>
           <Text size="sm" c="dimmed">
             {anzahlText(p.mengeMilli)} {einheitText(p.einheit, p.mengeMilli)} ×{' '}
-            {formatEuro(preis?.effektivCent ?? p.nettopreisCent)} netto, {satzProzent(p.steuersatz)}
+            {preis ? formatEuro(preis.effektivCent) : eur(p.nettopreisCent)} netto,{' '}
+            {satzProzent(p.steuersatz)}
           </Text>
           {preis && (
             <Text size="xs" c="dimmed">
@@ -280,10 +310,43 @@ export function ERechnungAnsicht({
   return (
     <Stack gap="md">
       <ERechnungPruefungAnzeige pruefung={pruefung} />
+      {gutschrift && (
+        <Alert color="orange" title="Gutschrift" role="status">
+          <Stack gap={2}>
+            <Text size="sm">
+              Der Rechnungssteller schreibt dem Verein{' '}
+              {gesamtCent === null ? '' : `${formatEuro(Math.abs(gesamtCent))} `}
+              gut. Die Beträge sind aus Sicht des Vereins negativ dargestellt und werden so als
+              Posten übernommen.
+            </Text>
+            {bezugText}
+          </Stack>
+        </Alert>
+      )}
+      {!gutschrift && (korrektur || negativ) && (
+        <Alert
+          color="orange"
+          title={korrektur ? 'Korrekturrechnung' : 'Rechnung mit negativem Betrag'}
+          role="status"
+        >
+          <Stack gap={2}>
+            <Text size="sm">
+              {korrektur
+                ? 'Diese Rechnung korrigiert eine frühere Rechnung. Prüfe, ob die ursprüngliche Rechnung schon gebucht ist.'
+                : 'Diese Rechnung hat einen negativen Gesamtbetrag.'}
+              {negativ && ' Die Beträge sind schon im Original negativ und werden so übernommen.'}
+            </Text>
+            {bezugText}
+          </Stack>
+        </Alert>
+      )}
+      {!gutschrift && !korrektur && !negativ && bezugText.length > 0 && (
+        <Stack gap={2}>{bezugText}</Stack>
+      )}
       <Group justify="space-between" align="flex-start" wrap="wrap" gap="xs">
         <Group gap="xs">
           <Title order={4}>E-Rechnung</Title>
-          <Badge color={gutschrift ? 'orange' : 'blue'} variant="light">
+          <Badge color={gutschrift || korrektur || negativ ? 'orange' : 'blue'} variant="light">
             {eRechnungTypText(m.typ)}
           </Badge>
           <Badge color="gray" variant="light">
@@ -344,7 +407,7 @@ export function ERechnungAnsicht({
               </Table.Tr>
             }
             zeile={({ p, i }) => {
-              const preis = positionPreis(p);
+              const preis = positionPreis(p, vz);
               return (
                 <Table.Tr c={privat.has(i) ? 'dimmed' : undefined}>
                   <Table.Td>{i + 1}</Table.Td>
@@ -353,14 +416,14 @@ export function ERechnungAnsicht({
                     {anzahlText(p.mengeMilli)} {einheitText(p.einheit, p.mengeMilli)}
                   </Table.Td>
                   <Table.Td ta="right">
-                    {formatEuro(preis?.effektivCent ?? p.nettopreisCent)}
+                    {preis ? formatEuro(preis.effektivCent) : eur(p.nettopreisCent)}
                     {preis && (
                       <Text size="xs" c="dimmed">
                         {preis.herleitung}
                       </Text>
                     )}
                   </Table.Td>
-                  <Table.Td ta="right">{formatEuro(p.nettoCent)}</Table.Td>
+                  <Table.Td ta="right">{eur(p.nettoCent)}</Table.Td>
                   <Table.Td ta="right">{satzProzent(p.steuersatz)}</Table.Td>
                   {onPrivat && <Table.Td>{privatSchalter(i, false)}</Table.Td>}
                 </Table.Tr>
@@ -380,7 +443,7 @@ export function ERechnungAnsicht({
                 {n.grund ? `: ${n.grund}` : ''} ({satzProzent(n.steuersatz)})
               </Text>
               <Text size="sm" style={{ whiteSpace: 'nowrap' }}>
-                {formatEuro(n.art === 'nachlass' ? -n.betragCent : n.betragCent)}
+                {eur(n.art === 'nachlass' ? -n.betragCent : n.betragCent)}
               </Text>
             </Group>
           ))}
@@ -393,11 +456,11 @@ export function ERechnungAnsicht({
           {m.steuern.map((s, i) => (
             <Group key={i} justify="space-between" wrap="nowrap" gap="xs">
               <Text size="sm">
-                {satzProzent(s.steuersatz)} auf {formatEuro(s.grundlageCent)}
+                {satzProzent(s.steuersatz)} auf {eur(s.grundlageCent)}
                 {s.befreiungsgrund ? ` (${s.befreiungsgrund})` : ''}
               </Text>
               <Text size="sm" style={{ whiteSpace: 'nowrap' }}>
-                {formatEuro(s.steuerCent)}
+                {eur(s.steuerCent)}
               </Text>
             </Group>
           ))}
@@ -418,7 +481,7 @@ export function ERechnungAnsicht({
                 fw={label === 'Zahlbetrag' || label === 'Brutto' ? 600 : undefined}
                 style={{ whiteSpace: 'nowrap' }}
               >
-                {formatEuro(c!)}
+                {eur(c!)}
               </Text>
             </Group>
           ))}

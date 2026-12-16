@@ -28,6 +28,7 @@ import {
   belegEntwurfSchema,
   eRechnungLesenSchema,
   eRechnungVorbelegung,
+  type BelegDubletteDto,
   type BelegEntwurfDaten,
   type ERechnungLesenDto,
   artikelAendernSchema,
@@ -676,6 +677,7 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
             rechnungsstellerId: null,
             neuerRechnungssteller: null,
             dublette: null,
+            bezugBeleg: null,
             kategorieId: null,
           };
           if (modell) {
@@ -686,8 +688,18 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
             const historie = treffer
               ? await deps.finanzen.rechnungsstellerHistorie(treffer.id, modell.nummer)
               : null;
+            // The booked Beleg the invoice refers to (BT-25), found like the duplicate check.
+            let bezugBeleg: BelegDubletteDto | null = null;
+            if (treffer)
+              for (const bezug of modell.bezuege) {
+                bezugBeleg =
+                  (await deps.finanzen.rechnungsstellerHistorie(treffer.id, bezug.nummer))
+                    .dublette ?? null;
+                if (bezugBeleg) break;
+              }
             dto = {
               ...dto,
+              bezugBeleg,
               vorschlag: eRechnungVorbelegung(modell, historie?.kategorieId ?? null),
               rechnungsstellerId: treffer?.id ?? null,
               neuerRechnungssteller: treffer

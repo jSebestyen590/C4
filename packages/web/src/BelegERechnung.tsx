@@ -131,6 +131,7 @@ export function BelegERechnung({
         <ERechnungAnsicht
           modell={modell}
           pruefung={lesen.pruefung}
+          bezugBeleg={lesen.bezugBeleg}
           dateiUrl={dateiUrl}
           dateiName={form.datei?.name}
           privatPositionen={form.privatPositionen}
