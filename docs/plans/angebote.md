@@ -29,25 +29,26 @@ Nutzungsbedingungen der Märkte vermutlich nicht gedeckt. Deshalb gilt: nur inte
   Nettopreis speichern wir nicht.
 - **Märkte und Filialen stehen als Konstante im Code** (`packages/shared/src/angebote.ts`). Es gibt keine Verwaltungsseite
   dafür.
+- **Nur Angebote, keine Normalpreise** (auch nicht für Selgros, obwohl die API sie hätte).
 - **Kein Verlauf der Preise.** Gespeichert wird nur der Stand des letzten erfolgreichen Abrufs je Markt. Ein Verlauf lässt
   sich später ergänzen.
 - **Abruf täglich um 06:00 (Europe/Berlin)** und zusätzlich per Knopf „Jetzt abrufen“ für `angebote:verwalten`.
 
 ## Quellen je Markt (im Spike am 16.12.2026 geprüft)
 
-| Markt                  | Quelle                                                                                                                                                                                                                                         | Inhalt                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Selgros (Markt-ID 130) | `POST https://www.selgros.de/proxy/schaufenster/docs/search.post.search?api-version=2024-07-01`, Header `api-key` (öffentlicher Schlüssel aus der Website, als Konstante; ändert er sich, schlägt der Abruf fehl), Body im Azure-Search-Format | Angebote: `filter: "markets/any(m: m eq 130) and visible eq true and offer eq true"`, `search: "*"`, `top` ≤ 1000, mit `skip` blättern (am 16.12. waren es 3.834 Treffer). Preise stehen in `prices[]` je Einheit (`ST` Stück, `CO` Karton …). Darin `price.grossPrice`, `offerPrice.grossPrice`, `offerFrom`, `offerUntil`, dazu `units[].eans`, `productBrand`, `images[0].url` und `productDetails` (Verpackungseinheit). Normalpreis eines Artikels: Filter `productId eq '…'`. |
-| Globus Wachau          | `GET https://www.globus.de/faltblatt_online/aktuelle_woche/wac/pageitems.json`, ohne Schlüssel                                                                                                                                                 | `pages[].articles[]`: `article_id`, `title`, `subtitle` (enthält oft den Grundpreis „1 kg = 3.00“), `menge`, `dsp` („statt 0,99 € nur“), `price` („0,45 €“), `begin`, `end`                                                                                                                                                                                                                                                                                                         |
-| Kaufland Paunsdorf     | `https://filiale.kaufland.de/angebote/uebersicht.html?kloffer-week=current` (HTML, ~3 MB)                                                                                                                                                      | rund 700 Kacheln `k-product-tile` mit `__title`, `__subtitle`, `__unit-price`, `__base-price` und `k-price-tag__price` / `__discount` (statt-Preis). **Offen:** wie man die Filiale Paunsdorf wählt (Cookie oder Parameter), siehe Umsetzung, Phase 0.                                                                                                                                                                                                                              |
-| Hit Leipzig            | `GET https://www.hit.de/api/v2/leaflets/lastactive?session=…&for_store=…` (JSON)                                                                                                                                                               | **Offen:** Ohne Session und Markt-ID antwortet die API mit 400 „Invalid Customer“. Wie man an Session und Markt-ID kommt, klärt Phase 0.                                                                                                                                                                                                                                                                                                                                            |
+| Markt                  | Quelle                                                                                                                                                                                                                                         | Inhalt                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Selgros (Markt-ID 130) | `POST https://www.selgros.de/proxy/schaufenster/docs/search.post.search?api-version=2024-07-01`, Header `api-key` (öffentlicher Schlüssel aus der Website, als Konstante; ändert er sich, schlägt der Abruf fehl), Body im Azure-Search-Format | Angebote: `filter: "markets/any(m: m eq 130) and visible eq true and offer eq true"`, `search: "*"`, `top` ≤ 1000, mit `skip` blättern (am 16.12. waren es 3.834 Treffer). Preise stehen in `prices[]` je Einheit (`ST` Stück, `CO` Karton …). Darin `price.grossPrice`, `offerPrice.grossPrice`, `offerFrom`, `offerUntil`, dazu `units[].eans`, `productBrand`, `images[0].url` und `productDetails` (Verpackungseinheit). |
+| Globus Wachau          | `GET https://www.globus.de/faltblatt_online/aktuelle_woche/wac/pageitems.json`, ohne Schlüssel                                                                                                                                                 | `pages[].articles[]`: `article_id`, `title`, `subtitle` (enthält oft den Grundpreis „1 kg = 3.00“), `menge`, `dsp` („statt 0,99 € nur“), `price` („0,45 €“), `begin`, `end`                                                                                                                                                                                                                                                  |
+| Kaufland Paunsdorf     | `https://filiale.kaufland.de/angebote/uebersicht.html?kloffer-week=current` (HTML, ~3 MB)                                                                                                                                                      | rund 700 Kacheln `k-product-tile` mit `__title`, `__subtitle`, `__unit-price`, `__base-price` und `k-price-tag__price` / `__discount` (statt-Preis). **Offen:** wie man die Filiale Paunsdorf wählt (Cookie oder Parameter), siehe Umsetzung, Phase 0.                                                                                                                                                                       |
+| Hit Leipzig            | `GET https://www.hit.de/api/v2/leaflets/lastactive?session=…&for_store=…` (JSON)                                                                                                                                                               | **Offen:** Ohne Session und Markt-ID antwortet die API mit 400 „Invalid Customer“. Wie man an Session und Markt-ID kommt, klärt Phase 0.                                                                                                                                                                                                                                                                                     |
 
-## Datenmodell (Migrationen ab 0366, je Statement eine Datei und eine Down-Datei, IDs `text` aus dem Code)
+## Datenmodell (Migrationen ab 0380, je Statement eine Datei und eine Down-Datei, IDs `text` aus dem Code)
 
 - **`angebot_abrufe`:** `id, markt, gestartet_am, beendet_am, status ('laeuft'|'ok'|'fehler'), anzahl, fehler text`.
   - Gelesen wird je Markt immer der neueste Abruf mit `ok`.
   - Ein Fehlschlag lässt die alten Daten sichtbar.
-- **`angebote`:** `id, abruf_id, markt, markt_artikel_id, art ('angebot'|'normalpreis'), titel, titel_norm, marke, menge_text,
+- **`angebote`:** `id, abruf_id, markt, markt_artikel_id, titel, titel_norm, marke, menge_text,
 preis_cent, statt_preis_cent, grundpreis_cent, grundpreis_einheit ('l'|'kg'|'stk'), gebinde_preise jsonb, gueltig_von date,
 gueltig_bis date, bild_url, ean`.
   - `gebinde_preise` ist eine Liste aus Bezeichnung, Inhalt und Preis in Cent, z. B. Selgros „Karton 6 × 200 g“.
@@ -74,7 +75,7 @@ Hinweise zum Schreiben:
 - `treffer(ware, merkliste, zuordnungen, angebote)`: `fest` trifft immer, `ausgeschlossen` nie, sonst entscheiden die
   Suchbegriffe.
 - `vergleich(...)`: je Markt der günstigste Treffer. Sortiert wird nach Grundpreis, wenn beide einen in derselben Einheit
-  haben, sonst nach Preis. Angebote stehen vor Normalpreisen.
+  haben, sonst nach Preis.
 - Parser für Preis- und Grundpreis-Texte: „0,45 €“, „1 kg = 3.00“, „1 l = 2,38 €“, Kaufland-`base-price`.
 - zod-Schemas der DTOs: `AngebotDto`, `MerklisteEintragDto`, `ZuordnungDto`, `VergleichDto`, `AbrufStandDto`.
 
@@ -89,8 +90,6 @@ Hinweise zum Schreiben:
     in Ordnung.
 - **Job:** `angeboteAbrufen(deps)` in `packages/api/src/angeboteJob.ts`, Muster `finanzenSumupJob.ts`:
   - Die Märkte laufen nacheinander. Der Fehler eines Markts wird im Abruf protokolliert, und die übrigen Märkte laufen weiter.
-  - Danach werden die Selgros-Normalpreise aller `fest`-Zuordnungen für Selgros geholt (`productId eq … or …`, gestückelt).
-    Sie werden als `art = 'normalpreis'` gespeichert, wenn der Artikel nicht schon als Angebot dabei ist.
   - Liefert ein Abruf 0 Angebote, gilt er als `fehler` („keine Angebote gefunden“), weil das fast immer eine geänderte
     Schnittstelle bedeutet.
 - **Verdrahtung:**
@@ -106,17 +105,16 @@ Hinweise zum Schreiben:
 
 ## API (`packages/api/src/angebote.ts` Store + `angebote.fake.ts`, Routen `routes/angebote.ts`)
 
-| Route                                                                    | Recht     | Inhalt                                                                                                                       |
-| ------------------------------------------------------------------------ | --------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/angebote/vergleich`                                            | lesen     | Merklisten-Waren mit ihren Treffern je Markt (`vergleich`), dazu der Stand je Markt                                          |
-| `GET /api/angebote?q=&markt=&nurAngebote=`                               | lesen     | Suche über `titel_norm` (ILIKE je Wort), höchstens 100 Treffer, nur aus dem aktuellen Abruf je Markt                         |
-| `GET /api/angebote/stand`                                                | lesen     | letzter Abruf je Markt (Zeit, Status, Anzahl, Fehler)                                                                        |
-| `GET /api/angebote/merkliste`                                            | verwalten | Einträge mit Ware, Suchbegriffen und Zuordnungen                                                                             |
-| `PUT /api/angebote/merkliste/:wareId`                                    | verwalten | anlegen oder Suchbegriffe ändern                                                                                             |
-| `DELETE /api/angebote/merkliste/:wareId`                                 | verwalten | löscht den Eintrag samt Zuordnungen                                                                                          |
-| `POST /api/angebote/zuordnungen`, `DELETE /api/angebote/zuordnungen/:id` | verwalten | `fest` bzw. `ausgeschlossen` setzen oder aufheben                                                                            |
-| `GET /api/angebote/selgros-suche?q=`                                     | verwalten | Live-Suche im Selgros-Sortiment (Markt 130), um Artikel ohne Angebot fest zuzuordnen und damit ihren Normalpreis zu bekommen |
-| `POST /api/angebote/abruf`                                               | verwalten | Abruf jetzt starten                                                                                                          |
+| Route                                                                    | Recht     | Inhalt                                                                                               |
+| ------------------------------------------------------------------------ | --------- | ---------------------------------------------------------------------------------------------------- |
+| `GET /api/angebote/vergleich`                                            | lesen     | Merklisten-Waren mit ihren Treffern je Markt (`vergleich`), dazu der Stand je Markt                  |
+| `GET /api/angebote?q=&markt=`                                            | lesen     | Suche über `titel_norm` (ILIKE je Wort), höchstens 100 Treffer, nur aus dem aktuellen Abruf je Markt |
+| `GET /api/angebote/stand`                                                | lesen     | letzter Abruf je Markt (Zeit, Status, Anzahl, Fehler)                                                |
+| `GET /api/angebote/merkliste`                                            | verwalten | Einträge mit Ware, Suchbegriffen und Zuordnungen                                                     |
+| `PUT /api/angebote/merkliste/:wareId`                                    | verwalten | anlegen oder Suchbegriffe ändern                                                                     |
+| `DELETE /api/angebote/merkliste/:wareId`                                 | verwalten | löscht den Eintrag samt Zuordnungen                                                                  |
+| `POST /api/angebote/zuordnungen`, `DELETE /api/angebote/zuordnungen/:id` | verwalten | `fest` bzw. `ausgeschlossen` setzen oder aufheben                                                    |
+| `POST /api/angebote/abruf`                                               | verwalten | Abruf jetzt starten                                                                                  |
 
 Registrierung in `app.ts`, Store in `bootstrap.ts`, Fake in `test/appTestHelfer.ts`, Tabellentypen in `db/schema.ts`,
 Routen-Tests in `routes/angebote.test.ts`. Vorlage ist das Feature Schlüssel bzw. Kontingente.
@@ -133,10 +131,9 @@ Routen-Tests in `routes/angebote.test.ts`. Vorlage ist das Feature Schlüssel bz
   - **Standzeile je Markt:** „Selgros · Stand 16.12., 06:02“. Ist der Abruf fehlgeschlagen oder älter als 2 Tage, gibt es
     einen gelben Hinweis mit dem Datum des letzten erfolgreichen Abrufs.
   - **Abschnitt „Merkliste“:** eine Karte je Ware mit Warenname und dem günstigsten Treffer groß (Markt, Preis, durchgestrichener
-    statt-Preis, „bis Sa 19.12.“, Grundpreis). Aufklappbar sind die besten Treffer der übrigen Märkte. Normalpreise sind grau
-    mit „regulär“ markiert, Angebote mit einem Badge „Angebot“.
+    statt-Preis, „bis Sa 19.12.“, Grundpreis). Aufklappbar sind die besten Treffer der übrigen Märkte.
   - Ohne Merkliste gibt es einen Hinweis und für Verwalter einen Link zur Pflege.
-  - **Abschnitt „Suche“:** `TextInput`, Markt-Filter (`Chip.Group`, mehrere) und Schalter „Nur Angebote“. Die Ergebnisse
+  - **Abschnitt „Suche“:** `TextInput`, Markt-Filter (`Chip.Group`, mehrere). Die Ergebnisse
     kommen als Karten unter `sm` und als Tabelle ab `sm` (`KartenOderTabelle`): kleines Bild, Titel, Marke/Menge, Markt, Preis,
     statt-Preis, gültig bis.
 - **`/angebote/merkliste`** (`angebote:verwalten`):
@@ -148,7 +145,6 @@ Routen-Tests in `routes/angebote.test.ts`. Vorlage ist das Feature Schlüssel bz
   - Suchbegriffe (`TagsInput`, Platzhalter: Name und Aliase der Ware).
   - Aktuelle Treffer je Markt mit den Aktionen „Fest zuordnen“ und „Ausschließen“ (`AktionsMenue`).
   - Liste der festen und ausgeschlossenen Zuordnungen mit „Aufheben“.
-  - Abschnitt „Selgros-Artikel suchen“ (Live-Suche, Treffer „Fest zuordnen“).
   - Eintrag löschen.
 - Routen in `routes/angeboteRouten.tsx`, Registrierung in `appRouten.tsx`, Navigation in `AppLayout.tsx` (Gruppe „Lager“).
 - Neue Routen in `packages/e2e/routen.ts`, `:wareId` in `setup/idQuellen.ts`.
@@ -161,6 +157,19 @@ Routen-Tests in `routes/angebote.test.ts`. Vorlage ist das Feature Schlüssel bz
 - `docs/waren.md`: Hinweis, dass Waren auf der Merkliste der Angebote stehen können (Löschprüfung).
 - `docs/ui-bausteine.md`: neue oder allgemein gemachte Bausteine eintragen.
 - `docs/datenbank.md`: nur ergänzen, wenn das Batch-Muster für mehr als 3.000 Zeilen neu ist.
+
+## Abstimmung mit E-Rechnung E2 (PR #163, Branch `e-rechnung-postfach`)
+
+- **Migrationen:** E2 belegt 0366–0373. Angebote beginnt deshalb bei **0380**. Vor dem Merge noch einmal prüfen, ob
+  inzwischen etwas 0380+ belegt.
+- **Gemeinsame Dateien:** `app.ts`, `bootstrap.ts`, `lambda.ts`, `infra/modules/app/main.tf`, `db/schema.ts`,
+  `test/appTestHelfer.ts` und `packages/e2e/routen.ts` ändert E2 ebenfalls. Neue Blöcke kommen deshalb als eigene,
+  zusammenhängende Abschnitte dazu (nicht mitten in fremde Blöcke). Bestehende Zeilen werden nicht umsortiert. Ist E2
+  gemergt, wird `main` in `angebote` gemergt (kein Rebase).
+- **dev:** E2 läuft gerade auf dev, und die dev-Datenbank hat dessen Migrationen. Solange E2 nicht in `main` ist, gibt es
+  **keinen Deploy von `angebote` nach dev** und keinen lokalen Stack, der die neuen Tabellen braucht. Bis dahin wird mit
+  Unit- und Routen-Tests (Fakes) entwickelt. Lokaler Stack, `pnpm e2e`, `browser-check` und Deploy kommen erst nach dem Merge
+  von E2, oder wenn du es freigibst.
 
 ## Umsetzung (Phasen, je Phase ein frischer `implementer`)
 
@@ -185,7 +194,7 @@ Anschließend folgen PR und Deploy nach dev; nach dem Deploy einmal „Jetzt abr
 - Nach einem Abruf zeigt `/angebote` für jeden aktiven Markt einen Stand von heute und Treffer in der Suche
   (z. B. „hummus“ bei Selgros).
 - Eine Ware mit Suchbegriff „club mate“ zeigt im Vergleich Treffer aus mehreren Märkten. „Ausschließen“ entfernt einen Treffer
-  dauerhaft, „Fest zuordnen“ bei einem Selgros-Artikel ohne Angebot liefert nach dem nächsten Abruf seinen Normalpreis.
+  dauerhaft, „Fest zuordnen“ zeigt einen Artikel auch dann, wenn kein Suchbegriff passt.
 - Ein Markt mit kaputter Antwort (Test mit Fixture) setzt seinen Abruf auf `fehler`. Die Seite zeigt den Hinweis und die alten
   Angebote.
 
