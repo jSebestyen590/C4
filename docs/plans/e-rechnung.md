@@ -320,7 +320,7 @@ Route: /finanzen/belege/neu · Breite: Desktop · Spec: ja (ändert Daten; die X
 Vorbedingung: Beleg B-2026-0026 existiert; Datei cii-falsche-summe.xml
 
 1. Datei „cii-falsche-summe.xml“ in das Datei-Input laden
-   Erwartet: Alert „Mögliche Dublette“; gelber Alert „E-Rechnung geprüft: Hinweise“ mit der Zeile „Gültige E-Rechnung. Die Abweichungen unten verhindern den Vorsteuerabzug nicht; Rechenfehler am besten beim Lieferanten korrigieren lassen.“ (statt „Keine gültige E-Rechnung…“); Text „Netto plus USt ergibt 199,46 €, die Rechnung nennt 205,46 € als Gesamtbetrag mit USt.“; Button „Prüfen und buchen“ aktiv
+   Erwartet: Alert „Mögliche Dublette“; gelber Alert „E-Rechnung geprüft: Hinweise“ mit der Zeile „Gültige E-Rechnung. Die Abweichungen unten verhindern den Vorsteuerabzug nicht; Rechenfehler am besten beim Lieferanten korrigieren lassen.“ (statt „Keine gültige E-Rechnung…“); Text „Netto plus USt ergibt 199,46 €, die Rechnung nennt 205,46 € als Gesamtbetrag mit USt.“; Button „Prüfen und buchen“ aktiv; Button „Vorschau einblenden“ deaktiviert, keine Vorschau eingeblendet
 2. Klick „Details der Prüfung (1)“
    Erwartet: Text „Regelverstoß BR-CO-15“
 3. Klick „Entwurf verwerfen“, Klick „Verwerfen“

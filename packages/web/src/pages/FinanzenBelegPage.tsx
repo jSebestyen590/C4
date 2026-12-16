@@ -558,7 +558,7 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
   const zahler = (mitglieder.data ?? []).find((m) => m.sub === form.mitgliedId);
   const eingereicht = entwurf.data?.status === 'eingereicht';
   const dateiUrl = lokaleUrl ?? entwurf.data?.dateiUrl ?? null;
-  const vorschauAn = vorschauWahl ?? eingereicht;
+  const vorschauAn = form?.datei?.typ !== 'application/xml' && (vorschauWahl ?? eingereicht);
   const eigenbeleg = formularEigenbeleg(form);
   const heute = heuteBerlin();
   const datumZukunft =
