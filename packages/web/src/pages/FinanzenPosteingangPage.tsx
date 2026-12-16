@@ -316,6 +316,7 @@ export function FinanzenPosteingangPage() {
                 rel="noreferrer"
                 size="sm"
                 download={e.datei.name}
+                style={{ overflowWrap: 'anywhere' }}
               >
                 {e.datei.name} herunterladen
               </Anchor>
