@@ -121,7 +121,7 @@ Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und 
 - `ERechnungAnsicht` (`ERechnungAnsicht.tsx`): schreibgeschützte Ansicht einer E-Rechnung (Modell `ERechnung` aus `@c4/shared`): Kopf mit
   Typ-/Profil-Badge, Parteien, Positionen (Karten unter `sm`, Tabelle darüber; `schmal` = immer Karten; mit Positionsrabatt zeigt der Preis den effektiven Einzelpreis, darunter klein die Herleitung „= 11,69 € − 3,30 € Mengenrabatt“; Einheiten mit Singular/Plural nach Menge), Nachlässe/Zuschläge, Steuer,
   Summen, Zahlung, Prüfergebnis und „Original herunterladen“. Props `modell` (null = nur Prüfergebnis), `pruefung`, `dateiUrl`,
-  `dateiName`, `privatPositionen`, `onPrivat` (zeigt je Position den Schalter „privat“ für die Teilübernahme). Daneben
+  `dateiName`, `privatPositionen`, `onPrivat` (zeigt je Position den Schalter „privat“ für die Teilübernahme), `bezugBeleg` (Link auf den gebuchten Beleg der Vorrechnung). Gutschrift (381): oranger Alert, alle Beträge aus Vereinssicht negativ (Faktor `vz`); 384 und negative 380: oranger Alert, Beträge unverändert; „Bezieht sich auf Rechnung X vom Y“ aus `bezuege`. Daneben
   `ERechnungPruefungAnzeige` (farbiger Hinweis ok/Hinweise/Formatfehler, englische Schematron-Meldungen eingeklappt) und `BelegERechnung`
   (`BelegERechnung.tsx`: Block im Beleg-Entwurf mit Dublettenwarnung, „Rechnungssteller anlegen“, „Aus E-Rechnung übernehmen“, Ansicht
   und Privatanteil). `BelegVorschau` zeigt für XML nur den Hinweis „E-Rechnung (XML)“ mit Download.

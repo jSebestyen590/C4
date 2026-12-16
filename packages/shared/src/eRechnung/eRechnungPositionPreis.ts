@@ -16,20 +16,23 @@ const geteilt = (betragCent: number, mengeMilli: number): number =>
  * For a line with line allowances/charges (BG-27/28) or a price discount (BT-147): the effective unit price
  * (`nettoCent` / quantity) and the derivation from the price before the discounts. Null for lines without
  * any of these (and for lines without a quantity), they keep showing the plain net price.
+ * `vorzeichen` -1 shows all amounts from the club's view (Gutschrift): the same derivation with flipped signs.
  */
-export function positionPreis(p: ERechnungPosition): PositionPreis | null {
+export function positionPreis(p: ERechnungPosition, vorzeichen: 1 | -1 = 1): PositionPreis | null {
   const preisrabatt = p.preisrabattCent ?? 0;
   if (p.mengeMilli <= 0 || (p.nachlaesse.length === 0 && preisrabatt === 0)) return null;
   const start =
     preisrabatt !== 0 ? (p.bruttopreisCent ?? p.nettopreisCent + preisrabatt) : p.nettopreisCent;
-  let herleitung = `= ${formatEuro(start)}`;
-  if (preisrabatt !== 0) herleitung += ` − ${formatEuro(preisrabatt)} Rabatt`;
+  const term = (cent: number, name: string) =>
+    cent < 0 ? ` − ${formatEuro(-cent)} ${name}` : ` + ${formatEuro(cent)} ${name}`;
+  let herleitung = `= ${formatEuro(vorzeichen * start)}`;
+  if (preisrabatt !== 0) herleitung += term(vorzeichen * -preisrabatt, 'Rabatt');
   for (const n of p.nachlaesse) {
-    const je = formatEuro(geteilt(n.betragCent, p.mengeMilli));
+    const je = geteilt(n.betragCent, p.mengeMilli);
     herleitung +=
       n.art === 'nachlass'
-        ? ` − ${je} ${n.grund ?? 'Rabatt'}`
-        : ` + ${je} ${n.grund ?? 'Zuschlag'}`;
+        ? term(vorzeichen * -je, n.grund ?? 'Rabatt')
+        : term(vorzeichen * je, n.grund ?? 'Zuschlag');
   }
-  return { effektivCent: geteilt(p.nettoCent, p.mengeMilli), herleitung };
+  return { effektivCent: vorzeichen * geteilt(p.nettoCent, p.mengeMilli), herleitung };
 }

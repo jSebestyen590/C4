@@ -623,6 +623,7 @@ const modell: ERechnung = {
   zahlungsbedingungen: null,
   kaeuferReferenz: null,
   bestellnummer: null,
+  bezuege: [],
   verkaeufer: partei,
   kaeufer: partei,
   zahlung: [],

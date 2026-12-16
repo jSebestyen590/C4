@@ -1355,6 +1355,8 @@ export type ERechnungLesenDto =
       /** Without a match: the seller of the invoice, to offer creating it. */
       neuerRechnungssteller: NeuerRechnungssteller | null;
       dublette: BelegDubletteDto | null;
+      /** The booked Beleg of the same Rechnungssteller whose number is the preceding invoice (BT-25). */
+      bezugBeleg: BelegDubletteDto | null;
       /** Kategorie of the first Kategorie item of the last Beleg of the Rechnungssteller. */
       kategorieId: string | null;
     };

@@ -579,3 +579,102 @@ describe('ustAbweichungen', () => {
     ).toEqual([]);
   });
 });
+
+describe('Gutschrift, Storno und negative Rechnungen', () => {
+  // Minimal CII (EN 16931) with one line, 19 % tax; `vz` = -1 writes all amounts and the quantity negative.
+  const cii = (opt: { typ: string; bezug?: string; vz: 1 | -1 }): string => {
+    const z = (cent: number) => ((opt.vz * cent) / 100).toFixed(2);
+    return `<?xml version="1.0" encoding="UTF-8"?>
+<rsm:CrossIndustryInvoice xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100" xmlns:ram="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100" xmlns:udt="urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100">
+  <rsm:ExchangedDocumentContext><ram:GuidelineSpecifiedDocumentContextParameter><ram:ID>urn:cen.eu:en16931:2017</ram:ID></ram:GuidelineSpecifiedDocumentContextParameter></rsm:ExchangedDocumentContext>
+  <rsm:ExchangedDocument><ram:ID>K-1</ram:ID><ram:TypeCode>${opt.typ}</ram:TypeCode><ram:IssueDateTime><udt:DateTimeString format="102">20261210</udt:DateTimeString></ram:IssueDateTime></rsm:ExchangedDocument>
+  <rsm:SupplyChainTradeTransaction>
+    <ram:IncludedSupplyChainTradeLineItem>
+      <ram:AssociatedDocumentLineDocument><ram:LineID>1</ram:LineID></ram:AssociatedDocumentLineDocument>
+      <ram:SpecifiedTradeProduct><ram:Name>Flyer</ram:Name></ram:SpecifiedTradeProduct>
+      <ram:SpecifiedLineTradeAgreement><ram:NetPriceProductTradePrice><ram:ChargeAmount>0.25</ram:ChargeAmount></ram:NetPriceProductTradePrice></ram:SpecifiedLineTradeAgreement>
+      <ram:SpecifiedLineTradeDelivery><ram:BilledQuantity unitCode="H87">${opt.vz * 100}</ram:BilledQuantity></ram:SpecifiedLineTradeDelivery>
+      <ram:SpecifiedLineTradeSettlement><ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax><ram:SpecifiedTradeSettlementLineMonetarySummation><ram:LineTotalAmount>${z(2500)}</ram:LineTotalAmount></ram:SpecifiedTradeSettlementLineMonetarySummation></ram:SpecifiedLineTradeSettlement>
+    </ram:IncludedSupplyChainTradeLineItem>
+    <ram:ApplicableHeaderTradeAgreement>
+      <ram:SellerTradeParty><ram:Name>Druckerei Muster</ram:Name><ram:PostalTradeAddress><ram:PostcodeCode>04109</ram:PostcodeCode><ram:LineOne>Druckweg 7</ram:LineOne><ram:CityName>Leipzig</ram:CityName><ram:CountryID>DE</ram:CountryID></ram:PostalTradeAddress><ram:SpecifiedTaxRegistration><ram:ID schemeID="VA">DE987654321</ram:ID></ram:SpecifiedTaxRegistration></ram:SellerTradeParty>
+      <ram:BuyerTradeParty><ram:Name>Beispiel-Verein e. V.</ram:Name><ram:PostalTradeAddress><ram:PostcodeCode>04107</ram:PostcodeCode><ram:LineOne>Vereinsweg 2</ram:LineOne><ram:CityName>Leipzig</ram:CityName><ram:CountryID>DE</ram:CountryID></ram:PostalTradeAddress></ram:BuyerTradeParty>
+    </ram:ApplicableHeaderTradeAgreement>
+    <ram:ApplicableHeaderTradeDelivery/>
+    <ram:ApplicableHeaderTradeSettlement>
+      <ram:InvoiceCurrencyCode>EUR</ram:InvoiceCurrencyCode>
+      ${opt.bezug ? `<ram:InvoiceReferencedDocument><ram:IssuerAssignedID>${opt.bezug}</ram:IssuerAssignedID><ram:FormattedIssueDateTime><qdt:DateTimeString xmlns:qdt="urn:un:unece:uncefact:data:standard:QualifiedDataType:100" format="102">20261201</qdt:DateTimeString></ram:FormattedIssueDateTime></ram:InvoiceReferencedDocument>` : ''}
+      <ram:ApplicableTradeTax><ram:CalculatedAmount>${z(475)}</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:BasisAmount>${z(2500)}</ram:BasisAmount><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>
+      <ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>${z(2500)}</ram:LineTotalAmount><ram:TaxBasisTotalAmount>${z(2500)}</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID="EUR">${z(475)}</ram:TaxTotalAmount><ram:GrandTotalAmount>${z(2975)}</ram:GrandTotalAmount><ram:DuePayableAmount>${z(2975)}</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>
+    </ram:ApplicableHeaderTradeSettlement>
+  </rsm:SupplyChainTradeTransaction>
+</rsm:CrossIndustryInvoice>`;
+  };
+  const lese = (xml: string): ERechnung => {
+    const r = eRechnungLesen(xml);
+    if (!r.ok) throw new Error(r.fehler);
+    return r.modell;
+  };
+  // Everything but the missing Leistungszeitpunkt of the minimal fixtures.
+  const rechenfehler = (m: ERechnung) =>
+    eRechnungPruefen(m).meldungen.filter((x) => x.code !== 'C4-UStG-6');
+  const pruefe = (m: ERechnung) => {
+    const v = eRechnungVorbelegung(m, 'wareneinkauf');
+    const daten = belegEntwurfDatenSchema.parse({
+      rechnungsstellerId: 'r1',
+      belegdatum: v.belegdatum,
+      modus: v.modus,
+      posten: v.posten,
+      korrekturen: v.korrekturen,
+      belegsummeCent: v.belegsummeCent,
+      privat: null,
+      zahlweg: 'auslage',
+      mitgliedId: 'm1',
+      datei: null,
+      eigenbelegBegruendung: 'Testdatei',
+    });
+    return { v, abweichung: ustAbweichungen(m, { ...daten, eigenbeleg: false }) };
+  };
+
+  it('reads BT-25/BT-26 from a CII 381', () => {
+    const m = lese(cii({ typ: '381', bezug: 'RE-1', vz: 1 }));
+    expect(m.bezuege).toEqual([{ nummer: 'RE-1', datum: '2026-12-01' }]);
+    const { v, abweichung } = pruefe(m);
+    expect(v.belegsummeCent).toBe(-2975);
+    expect((v.posten[0] as { gesamtCent: number }).gesamtCent).toBe(-2500);
+    expect(abweichung).toEqual([]);
+    expect(rechenfehler(m)).toEqual([]);
+  });
+
+  it('reads BillingReference from a UBL CreditNote', () => {
+    const xml = lade('ubl-creditnote.xml').replace(
+      '<cac:AccountingSupplierParty>',
+      '<cac:BillingReference><cac:InvoiceDocumentReference><cbc:ID>RE-7</cbc:ID><cbc:IssueDate>2026-11-30</cbc:IssueDate></cac:InvoiceDocumentReference></cac:BillingReference><cac:AccountingSupplierParty>',
+    );
+    const m = lese(xml);
+    expect(m.bezuege).toEqual([{ nummer: 'RE-7', datum: '2026-11-30' }]);
+    expect(pruefe(m).abweichung).toEqual([]);
+    expect(modellVon('ubl-creditnote.xml').bezuege).toEqual([]);
+  });
+
+  it('keeps negative amounts of a CII 384 as they are', () => {
+    const m = lese(cii({ typ: '384', bezug: 'RE-1', vz: -1 }));
+    expect(m.bezuege).toHaveLength(1);
+    expect(m.summen.bruttoCent).toBe(-2975);
+    const { v, abweichung } = pruefe(m);
+    expect(v.belegsummeCent).toBe(-2975);
+    expect((v.posten[0] as { gesamtCent: number }).gesamtCent).toBe(-2500);
+    expect(abweichung).toEqual([]);
+    expect(rechenfehler(m)).toEqual([]);
+  });
+
+  it('keeps a negative quantity of a 380 as it is', () => {
+    const m = lese(cii({ typ: '380', vz: -1 }));
+    expect(m.bezuege).toEqual([]);
+    expect(m.positionen[0]?.mengeMilli).toBe(-100000);
+    const { v, abweichung } = pruefe(m);
+    expect(v.belegsummeCent).toBe(-2975);
+    expect(abweichung).toEqual([]);
+    expect(rechenfehler(m)).toEqual([]);
+  });
+});

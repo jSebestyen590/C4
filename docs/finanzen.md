@@ -594,6 +594,11 @@ Entwürfe, Buchen, Erstattung und Rechnungssteller `finanzen:buchen`, Einreichen
   Zahlweg Auslage: nur der Vereinsanteil, keine Extrazeile. `summe_cent` ist der Betrag der Gegenzeile (Rechnungsbetrag, bei
   Auslage mit Teilübernahme nur der Vereinsanteil), damit Auslagen, Erstattung und Auswertung den Erstattungsbetrag treffen.
   Ohne E-Rechnung oder mit unbekanntem Index lehnt das Buchen ab.
+- **Gutschrift und Storno (E-Rechnung):** Das Modell trägt die Vorrechnung (`bezuege`, BT-25/26). Bei 381 zeigt die Ansicht einen
+  orangen Alert „Gutschrift“ und alle Beträge negativ (wie die Posten); bei 384 („Korrekturrechnung“) und 380 mit negativem Gesamtbetrag
+  („Rechnung mit negativem Betrag“) steht derselbe Alert, die Beträge sind schon im XML negativ und werden nicht gedreht. „Bezieht sich auf
+  Rechnung X vom Y“; `e-rechnung-lesen` liefert zusätzlich `bezugBeleg` (gebuchter Beleg desselben Rechnungsstellers mit `fremd_nummer` = BT-25,
+  wie die Dublettenprüfung) und die Ansicht verlinkt ihn.
 - **E-Rechnung in der Oberfläche** (Beleg-Entwurf `FinanzenBelegPage`, Bausteine `BelegERechnung`, `ERechnungAnsicht`, Logik in
   `belegFormular.ts`): Der Upload nimmt XML an (`text/xml` wird vor dem Upload zu `application/xml`); die Dateivorschau zeigt für
   XML nur den Hinweis „E-Rechnung (XML)“ mit Download. Nach Upload bzw. beim Öffnen eines Entwurfs mit Datei ruft die Seite

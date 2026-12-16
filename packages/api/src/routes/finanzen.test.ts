@@ -2346,6 +2346,31 @@ describe('finanzen', () => {
         expect(w.find((x) => x.code === 'nummer_doppelt')!.text).toContain('RE-2026-04711');
       });
 
+      it('finds the booked Beleg a credit note refers to (BT-25)', async () => {
+        const gutschrift = xmlDatei(
+          ciiGrosshandel
+            .replace('<ram:ID>RE-2026-04711</ram:ID>', '<ram:ID>GS-1</ram:ID>')
+            .replace('<ram:TypeCode>380</ram:TypeCode>', '<ram:TypeCode>381</ram:TypeCode>')
+            .replace(
+              '<ram:InvoiceCurrencyCode>EUR</ram:InvoiceCurrencyCode>',
+              '<ram:InvoiceCurrencyCode>EUR</ram:InvoiceCurrencyCode><ram:InvoiceReferencedDocument><ram:IssuerAssignedID>RE-2026-04711</ram:IssuerAssignedID></ram:InvoiceReferencedDocument>',
+            ),
+        );
+        const t = await eSetup();
+        t.archivBytes.set(gutschrift.datei.schluessel, gutschrift.roh);
+        const lesenGs = async () =>
+          (await (
+            await t.roh('admin-token', 'POST', '/belege/e-rechnung-lesen', {
+              datei: gutschrift.datei,
+            })
+          ).json()) as Dto;
+        const davor = await lesenGs();
+        expect(davor.modell.bezuege).toMatchObject([{ nummer: 'RE-2026-04711' }]);
+        expect(davor.bezugBeleg).toBeNull();
+        await t.eBuchen();
+        expect((await lesenGs()).bezugBeleg).toMatchObject({ nummer: 'B-2027-0001' });
+      });
+
       it('stores and changes USt-IdNr. and Steuernummer of a Rechnungssteller', async () => {
         const t = await eSetup();
         await t.roh('admin-token', 'PATCH', `/rechnungssteller/${t.steller.id}`, {
