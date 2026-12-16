@@ -26,7 +26,8 @@ import {
 } from '@c4/shared';
 import { useApi } from '../api';
 import { useAuth } from '../auth';
-import { anzahlText, pfandJeSatz, satzText } from '../belegFormular';
+import { anzahlText, pfandJeSatz, privatHinweis, satzText } from '../belegFormular';
+import { ERechnungAnsicht } from '../ERechnungAnsicht';
 import { BelegVorschau } from '../BelegDatei';
 import { BelegSummen } from '../BelegSummen';
 import {
@@ -46,6 +47,13 @@ import { StatusName } from '../StatusAnzeige';
 import { formatDatumZeit } from '../datum';
 import { fehlerText } from '../warenApi';
 import { ZurueckLink } from '../ZurueckLink';
+
+/** Leergut with a negative quantity is deposit paid (positive amount), with a positive one a return. */
+const leergutName = (p: BelegPostenDto): string =>
+  p.anzahlMilli < 0 ? 'Pfand bezahlt' : 'Leergut';
+/** The quantity as shown: deposit paid is shown without the minus. */
+const anzahlAnzeige = (p: BelegPostenDto): string =>
+  anzahlText(p.art === 'leergut' ? Math.abs(p.anzahlMilli) : p.anzahlMilli);
 
 /** "Gesamtpreis, ≈ 1,00 € je Stück" for a Gesamtpreis line, else the price per unit. */
 const preisText = (p: BelegPostenDto): string =>
@@ -78,6 +86,10 @@ function WareAngabe({
 }
 
 /** Amount of an item with the deposit shown as "(davon Pfand 31,00 €)". */
+/** The club's part: the sum of the booked items (without a private part of a Teilbeleg). */
+const vereinsCentVon = (b: { jeSteuersatz: readonly { brutto: number }[] }) =>
+  b.jeSteuersatz.reduce((t, x) => t + x.brutto, 0);
+
 function PostenBetrag({ p }: Readonly<{ p: BelegPostenDto }>) {
   return (
     <>
@@ -172,6 +184,7 @@ export function FinanzenBelegDetailPage() {
             <Stack gap="xs">
               <Zeile label="Rechnungssteller">{b.rechnungssteller}</Zeile>
               <Zeile label="Belegdatum">{datumAnzeigen(b.belegdatum)}</Zeile>
+              {b.fremdNummer && <Zeile label="Rechnungsnummer">{b.fremdNummer}</Zeile>}
               <Zeile label="Preise">{BELEG_MODUS_LABELS[b.modus]}</Zeile>
               <Zeile label="Zahlweg">
                 {ZAHLWEG_LABELS[b.zahlweg]}
@@ -233,6 +246,43 @@ export function FinanzenBelegDetailPage() {
             </Stack>
           </Paper>
 
+          {b.privat && (
+            <Alert
+              color="yellow"
+              title={`Teilbeleg, Privatanteil ${centAnzeigen(b.privat.privatCent)}`}
+            >
+              <Stack gap={4}>
+                <Text size="sm">
+                  Diese Positionen der E-Rechnung sind privat und nicht als Posten gebucht:
+                </Text>
+                <Stack gap={0} component="ul" pl="md" m={0}>
+                  {b.privat.positionen.map((i) => {
+                    const p = b.eRechnung?.positionen[i];
+                    return (
+                      <li key={i}>
+                        <Text size="sm" style={{ overflowWrap: 'anywhere' }}>
+                          {i + 1}. {p?.text || 'Position'}
+                          {p ? `, ${centAnzeigen(p.nettoCent)} netto` : ''}
+                        </Text>
+                      </li>
+                    );
+                  })}
+                </Stack>
+                {b.privat.mitglied && (
+                  <Text size="sm">
+                    Privatanteil für{' '}
+                    <BereichLink to={mitgliedLink(b.privat.mitglied)}>
+                      <StatusName status={b.privat.mitglied.status}>
+                        {mitgliedName(b.privat.mitglied)}
+                      </StatusName>
+                    </BereichLink>
+                  </Text>
+                )}
+                <Text size="sm">{privatHinweis(b.zahlweg, vereinsCentVon(b))}</Text>
+              </Stack>
+            </Alert>
+          )}
+
           <Title order={4}>Posten</Title>
           <KartenOderTabelle<BelegPostenDto>
             zeilen={b.posten}
@@ -243,7 +293,7 @@ export function FinanzenBelegDetailPage() {
                 <Group justify="space-between" wrap="nowrap" align="flex-start">
                   <Stack gap={0}>
                     <Text fw={600} style={{ overflowWrap: 'anywhere' }}>
-                      {p.art === 'leergut' ? 'Leergut' : p.kategorieName}
+                      {p.art === 'leergut' ? leergutName(p) : p.kategorieName}
                     </Text>
                     <WareAngabe p={p} gebindeName={gebindeName(p)} kurz />
                     {p.text && p.art !== 'ware' && (
@@ -254,7 +304,7 @@ export function FinanzenBelegDetailPage() {
                     <Text size="sm" c="dimmed">
                       {p.art === 'ware'
                         ? satzOderKeine(p.steuersatz)
-                        : `${anzahlText(p.anzahlMilli)} × ${preisText(p)} · ${satzOderKeine(p.steuersatz)}`}
+                        : `${anzahlAnzeige(p)} × ${preisText(p)} · ${satzOderKeine(p.steuersatz)}`}
                     </Text>
                   </Stack>
                   <Text fw={600} style={BETRAG_STIL} component="div">
@@ -275,12 +325,12 @@ export function FinanzenBelegDetailPage() {
             }
             zeile={(p) => (
               <Table.Tr>
-                <Table.Td>{p.art === 'leergut' ? 'Leergut' : p.kategorieName}</Table.Td>
+                <Table.Td>{p.art === 'leergut' ? leergutName(p) : p.kategorieName}</Table.Td>
                 <Table.Td style={{ overflowWrap: 'anywhere' }}>
                   {p.art === 'ware' ? null : p.text}
                   <WareAngabe p={p} gebindeName={gebindeName(p)} />
                 </Table.Td>
-                <Table.Td style={BETRAG_STIL}>{anzahlText(p.anzahlMilli)}</Table.Td>
+                <Table.Td style={BETRAG_STIL}>{anzahlAnzeige(p)}</Table.Td>
                 <Table.Td style={BETRAG_STIL}>{preisText(p)}</Table.Td>
                 <Table.Td style={BETRAG_STIL}>{satzOderKeine(p.steuersatz)}</Table.Td>
                 <Table.Td style={BETRAG_STIL}>
@@ -291,12 +341,32 @@ export function FinanzenBelegDetailPage() {
           />
           <BelegSummen
             jeSteuersatz={b.jeSteuersatz}
-            summeCent={b.summeCent}
+            summeCent={vereinsCentVon(b)}
             pfand={pfandJeSatz(
               b.posten,
               b.posten.map((p) => p.pfandBetragCent ?? 0),
             )}
           />
+          {b.privat && (
+            <Stack gap={2} data-testid="teilbeleg-summen">
+              <Group justify="space-between" wrap="nowrap">
+                <Text size="sm">Summe (Vereinsanteil)</Text>
+                <Text size="sm">{centAnzeigen(vereinsCentVon(b))}</Text>
+              </Group>
+              <Group justify="space-between" wrap="nowrap">
+                <Text size="sm">Privatanteil</Text>
+                <Text size="sm">{centAnzeigen(b.privat.privatCent)}</Text>
+              </Group>
+              <Group justify="space-between" wrap="nowrap">
+                <Text size="sm" fw={600}>
+                  Rechnungsbetrag
+                </Text>
+                <Text size="sm" fw={600}>
+                  {centAnzeigen(vereinsCentVon(b) + b.privat.privatCent)}
+                </Text>
+              </Group>
+            </Stack>
+          )}
           {b.korrekturen.length > 0 && (
             <Text size="sm" c="dimmed">
               Korrektur:{' '}
@@ -316,6 +386,15 @@ export function FinanzenBelegDetailPage() {
               </Text>
               <BelegVorschau url={b.datei.url} typ={b.datei.typ} name={b.datei.name} />
             </Stack>
+          )}
+          {(b.eRechnung || b.eRechnungPruefung) && (
+            <ERechnungAnsicht
+              modell={b.eRechnung}
+              pruefung={b.eRechnungPruefung}
+              dateiUrl={b.datei?.url ?? null}
+              dateiName={b.datei?.name}
+              privatPositionen={b.privat?.positionen}
+            />
           )}
         </>
       )}

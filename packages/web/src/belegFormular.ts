@@ -1,6 +1,9 @@
 import {
   BELEG_DATEI_TYPEN,
   belegBerechnen,
+  belegDateiTypNormalisieren,
+  eRechnungVorbelegung,
+  privatanteilBerechnen,
   belegPruefen,
   einzelpreisAusGesamt,
   postenZeilenLabel,
@@ -16,6 +19,9 @@ import {
   type BelegPosten,
   type BelegPostenArt,
   type BelegModus,
+  type ERechnung,
+  type ERechnungVorschlag,
+  type ERechnungVorschlagPosten,
   type KontoDto,
   type StueckelungDto,
   type Zahlweg,
@@ -48,6 +54,8 @@ export interface PostenZeile {
   wareId: string | null;
   gebindeId: string | null;
   pfandCent: number | null;
+  /** Kategorie items from an e-invoice: index of the position in `ERechnung.positionen`; else null. */
+  eRechnungPosition: number | null;
 }
 
 /** Typed correction of one tax rate (cent, both may be empty = 0). */
@@ -60,6 +68,8 @@ export interface BelegFormular {
   rechnungsstellerId: string | null;
   /** `YYYY-MM-DD` or empty. */
   belegdatum: string;
+  /** Invoice number of the Rechnungssteller (empty = none). */
+  fremdNummer: string;
   modus: BelegModus;
   posten: PostenZeile[];
   korrekturen: Record<number, KorrekturEingabe>;
@@ -74,6 +84,9 @@ export interface BelegFormular {
   eigenbeleg: boolean;
   eigenbelegBegruendung: string;
   datei: BelegDatei | null;
+  /** Teilübernahme: positions of the e-invoice that are private (not part of `posten`) and the member they are for. */
+  privatPositionen: number[];
+  privatMitgliedId: string | null;
   /** The total printed on the paper Beleg (cent), null while not entered. */
   belegsummeCent: number | null;
   /** Submissions: what the member stated, their free Rechnungssteller name and note. */
@@ -101,6 +114,7 @@ export const neuerPosten = (
   wareId: null,
   gebindeId: null,
   pfandCent: null,
+  eRechnungPosition: null,
 });
 
 /** Order of the item kinds in a Beleg (and the three tables of the Finanzer:in form). */
@@ -202,6 +216,7 @@ export function tabellenZeilen(
 export const leeresFormular = (): BelegFormular => ({
   rechnungsstellerId: null,
   belegdatum: '',
+  fremdNummer: '',
   modus: 'brutto',
   posten: [neuerPosten()],
   korrekturen: {},
@@ -214,6 +229,8 @@ export const leeresFormular = (): BelegFormular => ({
   eigenbeleg: false,
   eigenbelegBegruendung: '',
   datei: null,
+  privatPositionen: [],
+  privatMitgliedId: null,
   belegsummeCent: null,
   eingereichtBetragCent: null,
   rechnungsstellerName: '',
@@ -328,6 +345,7 @@ function postenZuDaten(p: PostenZeile): BelegPosten {
       einzelpreisCent: basis.einzelpreisCent,
       ...(basis.preisFormel && { preisFormel: basis.preisFormel }),
       steuersatz: basis.steuersatz,
+      ...(p.eRechnungPosition !== null && { eRechnungPosition: p.eRechnungPosition }),
     };
   }
   if (p.art === 'ware') {
@@ -344,7 +362,12 @@ function postenZuDaten(p: PostenZeile): BelegPosten {
       pfandCent: p.pfandCent,
     };
   }
-  return { art: 'kategorie', kategorieId: p.kategorieId, ...basis };
+  return {
+    art: 'kategorie',
+    kategorieId: p.kategorieId,
+    ...basis,
+    ...(p.eRechnungPosition !== null && { eRechnungPosition: p.eRechnungPosition }),
+  };
 }
 
 /** The draft data as the API stores it. Unreadable inputs become 0 (the check names them). */
@@ -362,6 +385,7 @@ export function formularZuDaten(f: BelegFormular): BelegEntwurfDaten {
   return {
     rechnungsstellerId: f.rechnungsstellerId,
     belegdatum: f.belegdatum || null,
+    fremdNummer: f.fremdNummer.trim() || null,
     modus: f.modus,
     posten: gefuelltePosten(f.posten).map(postenZuDaten),
     korrekturen,
@@ -372,6 +396,10 @@ export function formularZuDaten(f: BelegFormular): BelegEntwurfDaten {
     mitgliedId: f.zahlweg === 'auslage' ? f.mitgliedId : null,
     eigenbelegBegruendung: f.eigenbeleg && !f.datei ? f.eigenbelegBegruendung.trim() : null,
     datei: f.datei,
+    privat:
+      f.privatPositionen.length > 0
+        ? { positionen: [...f.privatPositionen], mitgliedId: f.privatMitgliedId }
+        : null,
     belegsummeCent: f.belegsummeCent,
     eingereichtBetragCent: f.eingereichtBetragCent,
     rechnungsstellerName: f.rechnungsstellerName.trim() || null,
@@ -384,6 +412,7 @@ export function datenZuFormular(d: BelegEntwurfDaten): BelegFormular {
   return {
     rechnungsstellerId: d.rechnungsstellerId,
     belegdatum: d.belegdatum ?? '',
+    fremdNummer: d.fremdNummer ?? '',
     modus: d.modus,
     posten: d.posten.length > 0 ? postenSortieren(d.posten.map(postenZuZeile)) : [neuerPosten()],
     korrekturen: Object.fromEntries(
@@ -401,6 +430,8 @@ export function datenZuFormular(d: BelegEntwurfDaten): BelegFormular {
     eigenbeleg: d.eigenbelegBegruendung !== null && !d.datei,
     eigenbelegBegruendung: d.eigenbelegBegruendung ?? '',
     datei: d.datei,
+    privatPositionen: d.privat?.positionen ?? [],
+    privatMitgliedId: d.privat?.mitgliedId ?? null,
     belegsummeCent: d.belegsummeCent ?? d.eingereichtBetragCent ?? null,
     eingereichtBetragCent: d.eingereichtBetragCent ?? null,
     rechnungsstellerName: d.rechnungsstellerName ?? '',
@@ -430,6 +461,7 @@ function postenZuZeile(p: BelegPosten): PostenZeile {
     wareId: ware?.wareId ?? null,
     gebindeId: ware?.gebindeId ?? null,
     pfandCent: ware?.pfandCent ?? null,
+    eRechnungPosition: p.art === 'ware' ? null : (p.eRechnungPosition ?? null),
   };
 }
 
@@ -445,6 +477,7 @@ export function hatInhalt(f: BelegFormular): boolean {
   return (
     f.datei !== null ||
     f.belegdatum !== '' ||
+    f.fremdNummer.trim() !== '' ||
     f.zahlweg !== null ||
     f.eigenbelegBegruendung.trim() !== '' ||
     f.notiz.trim() !== '' ||
@@ -457,9 +490,14 @@ export function hatInhalt(f: BelegFormular): boolean {
 export function formularFehler(
   f: BelegFormular,
   zeitraeume: readonly Pick<SteuersatzZeitraum, 'ab' | 'regel' | 'ermaessigt'>[],
+  eRechnung: ERechnung | null = null,
 ): BelegFehler[] {
   const eigenbeleg = formularEigenbeleg(f);
-  const fehler = belegPruefen(formularZuDaten(f), { heute: heuteBerlin(), zeitraeume })
+  const fehler = belegPruefen(formularZuDaten(f), {
+    heute: heuteBerlin(),
+    zeitraeume,
+    privatCent: privatCentVon(f, eRechnung),
+  })
     // An Eigenbeleg has no visible Steuersatz field: its rates are not checked.
     .filter((x) => !(eigenbeleg && x.meldung.includes('gilt am Belegdatum nicht')));
   // Same order and numbering as `formularZuDaten`: the position within the art.
@@ -475,11 +513,6 @@ export function formularFehler(
       fehler.push({ feld: 'posten', meldung: `${n}: Bitte gib den Einzelpreis an.` });
     if (p.art === 'leergut' && p.einzelpreisCent !== null && p.einzelpreisCent < 0)
       fehler.push({ feld: 'posten', meldung: `${n}: Das Pfand je Stück darf nicht negativ sein.` });
-    if (p.art === 'leergut' && (anzahlLesen(p.anzahl) ?? 0) < 0)
-      fehler.push({
-        feld: 'posten',
-        meldung: `${n}: Die zurückgegebene Anzahl muss größer als 0 sein.`,
-      });
   });
   return fehler;
 }
@@ -537,11 +570,12 @@ const ENDUNG_TYP: Record<string, BelegDateiTyp> = {
   png: 'image/png',
   heic: 'image/heic',
   heif: 'image/heic',
+  xml: 'application/xml',
 };
 
 /** The Beleg file type of a picked file; falls back to the extension (HEIC often has no type). */
 export function dateiTypVon(datei: { type: string; name: string }): BelegDateiTyp | null {
-  const typ = datei.type === 'image/heif' ? 'image/heic' : datei.type;
+  const typ = datei.type === 'image/heif' ? 'image/heic' : belegDateiTypNormalisieren(datei.type);
   if ((BELEG_DATEI_TYPEN as readonly string[]).includes(typ)) return typ as BelegDateiTyp;
   const endung = datei.name.split('.').pop()?.toLowerCase() ?? '';
   return ENDUNG_TYP[endung] ?? null;
@@ -558,3 +592,149 @@ export function groesseText(bytes: number): string {
     return `${(bytes / 1024).toLocaleString('de-DE', { maximumFractionDigits: 0 })} KB`;
   return `${(bytes / 1024 / 1024).toLocaleString('de-DE', { maximumFractionDigits: 1 })} MB`;
 }
+
+// ----- E-invoice: prefill and Teilübernahme (private positions)
+
+/** Gross amount of the private positions (cent); 0 without an e-invoice or private positions. */
+export const privatCentVon = (
+  f: Pick<BelegFormular, 'privatPositionen'>,
+  eRechnung: ERechnung | null,
+): number =>
+  eRechnung && f.privatPositionen.length > 0
+    ? privatanteilBerechnen(eRechnung, f.privatPositionen).bruttoCent
+    : 0;
+
+/** The form row of a suggested item of an e-invoice; the exact line amount is kept as the exact price. */
+export const vorschlagPostenZuZeile = (
+  p: ERechnungVorschlagPosten,
+  kategorieId: string | null,
+): PostenZeile =>
+  postenZuZeile(
+    p.art === 'leergut'
+      ? {
+          art: 'leergut',
+          text: p.text,
+          eRechnungPosition: p.eRechnungPosition,
+          anzahlMilli: p.anzahlMilli,
+          einzelpreisCent: p.einzelpreisCent,
+          preisFormel: null,
+          steuersatz: p.steuersatz,
+        }
+      : {
+          art: 'kategorie',
+          kategorieId,
+          text: p.text,
+          eRechnungPosition: p.eRechnungPosition,
+          anzahlMilli: p.anzahlMilli,
+          einzelpreisCent: p.einzelpreisCent,
+          gesamtCent: p.gesamtCent,
+          preisFormel: null,
+          steuersatz: p.steuersatz,
+        },
+  );
+
+/** Kategorie of the items that come from the e-invoice (the first one that has one), else `vorgabe`. */
+export const eRechnungKategorieId = (
+  f: Pick<BelegFormular, 'posten'>,
+  vorgabe: string | null,
+): string | null =>
+  f.posten.find((p) => p.eRechnungPosition !== null && p.kategorieId)?.kategorieId ?? vorgabe;
+
+/**
+ * Takes the suggestion of an e-invoice into the form: Belegdatum, invoice number, Netto mode, items (without
+ * the private positions), corrections and Belegsumme replace the typed ones. `rechnungsstellerId` null keeps
+ * the chosen Rechnungssteller. The Bezahldatum follows the Belegdatum as long as it was equal or empty.
+ */
+export function vorschlagUebernehmen(
+  f: BelegFormular,
+  v: ERechnungVorschlag,
+  kategorieId: string | null,
+  rechnungsstellerId: string | null,
+): BelegFormular {
+  const posten = v.posten
+    .filter(
+      (p) => p.eRechnungPosition === undefined || !f.privatPositionen.includes(p.eRechnungPosition),
+    )
+    .map((p) => vorschlagPostenZuZeile(p, kategorieId));
+  const belegdatum = v.belegdatum ?? f.belegdatum;
+  return {
+    ...f,
+    rechnungsstellerId: rechnungsstellerId ?? f.rechnungsstellerId,
+    belegdatum,
+    bezahldatum:
+      f.bezahldatum === '' || f.bezahldatum === f.belegdatum ? belegdatum : f.bezahldatum,
+    fremdNummer: v.fremdNummer ?? f.fremdNummer,
+    modus: v.modus,
+    posten: posten.length > 0 ? postenSortieren(posten) : [neuerPosten()],
+    korrekturen: Object.fromEntries(
+      v.korrekturen.map((k) => [
+        k.steuersatz,
+        { nettoCent: k.nettoCent, steuerCent: k.steuerCent },
+      ]),
+    ),
+    belegsummeCent: v.belegsummeCent ?? f.belegsummeCent,
+  };
+}
+
+/** Takes every private position back (their items return) and clears the member of the private part. */
+export function privatAlleZuruecknehmen(
+  f: BelegFormular,
+  modell: ERechnung,
+  kategorieId: string | null,
+): BelegFormular {
+  const zurueck = [...f.privatPositionen].reduce(
+    (acc, i) => privatUmschalten(acc, modell, i, kategorieId),
+    f,
+  );
+  return { ...zurueck, privatPositionen: [], privatMitgliedId: null };
+}
+
+/**
+ * Marks a position of the e-invoice as private (its item leaves the form) or takes it back (its item from the
+ * suggestion comes back with the given Kategorie).
+ */
+export function privatUmschalten(
+  f: BelegFormular,
+  modell: ERechnung,
+  index: number,
+  kategorieId: string | null,
+): BelegFormular {
+  if (f.privatPositionen.includes(index)) {
+    const privatPositionen = f.privatPositionen.filter((i) => i !== index);
+    const vorschlag = eRechnungVorbelegung(modell, kategorieId).posten.find(
+      (p) => p.eRechnungPosition === index,
+    );
+    const posten = f.posten.filter((p) => !postenLeer(p));
+    return {
+      ...f,
+      privatPositionen,
+      privatMitgliedId: privatPositionen.length > 0 ? f.privatMitgliedId : null,
+      posten: vorschlag
+        ? postenHinzufuegen(posten, vorschlagPostenZuZeile(vorschlag, kategorieId))
+        : f.posten,
+    };
+  }
+  const rest = f.posten.filter((p) => p.eRechnungPosition !== index);
+  return {
+    ...f,
+    privatPositionen: [...f.privatPositionen, index].sort((a, b) => a - b),
+    posten: rest.length > 0 ? rest : [neuerPosten()],
+  };
+}
+
+/** What happens with the private part of a Teilübernahme, by Zahlweg; null while no Zahlweg is chosen. */
+export function privatHinweis(zahlweg: Zahlweg | null, vereinsCent: number): string | null {
+  if (zahlweg === 'auslage') return `Erstattet wird nur der Vereinsanteil (${cent(vereinsCent)}).`;
+  if (zahlweg) return 'Der Privatanteil wird auf „Forderungen an Mitglieder“ gebucht.';
+  return null;
+}
+
+/** The form without anything that refers to the stored e-invoice (the file was removed or replaced). */
+export const ohneERechnung = (f: BelegFormular): BelegFormular => ({
+  ...f,
+  privatPositionen: [],
+  privatMitgliedId: null,
+  posten: f.posten.map((p) =>
+    p.eRechnungPosition === null ? p : { ...p, eRechnungPosition: null },
+  ),
+});

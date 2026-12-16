@@ -279,7 +279,7 @@ Für das Finanzamt (Betriebsprüfung, Z3-Zugriff) erzeugt `POST /api/finanzen/da
 
 - `konten.csv`, `buchungen.csv` (mit `seq`, Hashes, Storno-Bezug, Quelle; nach Buchungsdatum im Zeitraum),
   `buchungszeilen.csv`, `stueckelung.csv`, `belege.csv` (mit `sha256` und Archivschlüssel; die Belegdateien selbst
-  liegen nicht im ZIP), `belegposten.csv`, `rechnungssteller.csv`, `rechnungen.csv` (mit `sha256` und Archivschlüssel des PDFs, Storno-Bezug und Begründung), `rechnungsposten.csv`, `rechnungszahlungen.csv`, `festschreibungen.csv`
+  liegen nicht im ZIP; dazu `rechnungsnummer`, `privatanteil` einer Teilübernahme und `e_rechnung_pruefung`), `belegposten.csv`, `rechnungssteller.csv` (mit `ust_id`, `steuernummer`), `rechnungen.csv` (mit `sha256` und Archivschlüssel des PDFs, Storno-Bezug und Begründung), `rechnungsposten.csv`, `rechnungszahlungen.csv`, `festschreibungen.csv`
 - `index.xml`: Beschreibungsstandard GDPdU Version 1.6 vom 01.03.2019, die DTD `gdpdu-01-03-2019.dtd` liegt im ZIP neben der `index.xml`: je Tabelle Datei, Name, Spalten mit Typ, Schlüssel
 - `beschreibung.txt`: Zeitraum, Ersteller, Spaltenbedeutung, Hinweis auf die Hash-Kette
 
@@ -452,9 +452,11 @@ Entwürfe, Buchen, Erstattung und Rechnungssteller `finanzen:buchen`, Einreichen
     `pfandGesamtCent` der Ware vorbelegt, überschreibbar, leer = kein Pfand); netto/brutto wie der Beleg. Die Kategorie kommt aus der
     Warengruppe (siehe unten), ist überschreibbar und Pflicht („Kategorie fehlt“ am Posten). Der Warenanteil bucht auf die Kategorie,
     das Pfand auf `pfand`.
-  - `leergut`: Pfandrückgabe mit Beschreibung, Anzahl, Pfand je Stück (≥ 0) und wählbarem Steuersatz; Anzahl > 0 ist die
-    **Rückgabe**, der Betrag ist negativ (−Anzahl × Preis, `postenBetrag`); bucht gegen `pfand` (Zeilen speichern
-    `kategorie_id = 'pfand'`). Ein eigener Pfand-Kauf kommt nicht vor.
+  - `leergut`: Pfand und Leergut mit Beschreibung, Anzahl, Pfand je Stück (≥ 0) und wählbarem Steuersatz; Anzahl > 0 ist die
+    **Rückgabe**, der Betrag ist negativ (−Anzahl × Preis, `postenBetrag`); Anzahl < 0 ist **bezahltes Pfand** (Pfand-Kauf), der Betrag
+    ist positiv (Zugang auf `pfand`); 0 ist nicht erlaubt. Bucht gegen `pfand` (Zeilen speichern `kategorie_id = 'pfand'`). Ein
+    Leergut-Posten kann `eRechnungPosition` tragen (Teilübernahme, siehe „E-Rechnung im Beleg“). Im Formular heißt das Feld
+    „Anzahl zurück (− = Pfand bezahlt)“, die Beleg-Ansicht zeigt negative Anzahl als „Pfand bezahlt“ ohne Minus.
 - **Posten-Erfassung (Finanzer:in):** Ein neuer Posten ist immer Art Ware. Ab `md` (`BelegPostenTabellen.tsx`) stehen drei Tabellen
   untereinander, je mit Löschen je gefüllter Zeile: **Waren** (Ware, Gebinde, Anzahl, Preis je Gebinde, Pfand je Gebinde, Steuer %,
   Kategorie, Betrag), **Kategorien** (Artikel, Kategorie, Anzahl, Einzelpreis, Steuer %, Betrag) und **Leergut** (Beschreibung,
@@ -496,7 +498,7 @@ Entwürfe, Buchen, Erstattung und Rechnungssteller `finanzen:buchen`, Einreichen
     Steuer 0, `steuer_art = keine` (auch Pfand und Leergut). Hinweis „keine Vorsteuer, der volle Betrag ist Aufwand“, Summen und
     Dialog ohne Netto/Steuer; in der Erfassung entfällt die Steuersatz-Spalte (Karten: das Feld; die Werte der Zeilen bleiben für den Fall, dass
     der Schalter zurückgestellt wird), die Summen zeigen nur die Gesamtsumme (und davon Pfand), `belegPruefen` prüft die Sätze am Belegdatum nicht (das Formular blendet die Meldung bei Eigenbeleg aus), im Netto-Modus entfällt auch „Korrektur je Steuersatz“; im Netto-Modus ist Netto + berechnete Steuer der gezahlte Betrag. Gilt auch für Einreichungen ohne Datei.
-  - **Vorschau** der Datei: bei neuen Belegen aus, bei eingereichten an („Vorschau ein-/ausblenden“); der Kopf ist ab `lg` immer zweispaltig (links Datei mit Vorschau,
+  - **Vorschau** der Datei: bei neuen Belegen aus, bei eingereichten an („Vorschau ein-/ausblenden“; bei XML-E-Rechnungen immer aus, der Knopf ist deaktiviert); der Kopf ist ab `lg` immer zweispaltig (links Datei mit Vorschau,
     Eigenbeleg-Schalter und Begründung, rechts Rechnungssteller, Belegdatum, Belegsumme). Die Summen-Tabelle hat ab `md` rechts eine leere Spalte
     (Breite der Lösch-Spalte), damit sie mit den Posten-Tabellen bündig ist.
   - **Serienerfassung** (Checkbox unter „Prüfen und buchen“, initial an): neuer Beleg = nach dem Buchen gleich `/finanzen/belege/neu`
@@ -560,12 +562,71 @@ Entwürfe, Buchen, Erstattung und Rechnungssteller `finanzen:buchen`, Einreichen
   `BelegSummen` erscheint ab `sm`, das Belegformular scrollt am Handy nicht seitlich.
 - **Pushes:** `belege.eingereicht` an alle mit `finanzen:buchen` (außer dem Einreicher), `belege.status` an das Mitglied bei Buchen,
   Verwerfen und Erstattung (siehe [benachrichtigungen.md](./benachrichtigungen.md)).
-- **Datei:** Pflicht, außer **Eigenbeleg** (dann Begründung Pflicht). PDF, JPEG, PNG oder HEIC, höchstens 20 MB, das Original wird
+- **Datei:** Pflicht, außer **Eigenbeleg** (dann Begründung Pflicht). PDF, JPEG, PNG, HEIC oder XML (E-Rechnung), höchstens 20 MB, das Original wird
   unverändert archiviert. Ein Beleg hat Datei, Hash und Typ; dieselbe Datei hat denselben Schlüssel (Dublettenhinweis). Verworfene
   Entwürfe und gelöschte Einreichungen hinterlassen ihre Datei im Archiv: Object Lock erlaubt kein Löschen, eine Ansicht gibt es
   nicht, das ist gewollt (GoBD).
-- **Rechnungssteller** (`fin_rechnungssteller`): nur Name (eindeutig ohne Rücksicht auf Groß-/Kleinschreibung) und archiviert; im
-  Formular der Finanzer:in ist keiner vorbelegt; angelegt wird er dort als Option im Dropdown.
+- **Rechnungssteller** (`fin_rechnungssteller`): Name (eindeutig ohne Rücksicht auf Groß-/Kleinschreibung), archiviert und optional
+  `ust_id`/`steuernummer` (ordnen eingehende E-Rechnungen zu); im Formular der Finanzer:in ist keiner vorbelegt; angelegt wird er
+  dort als Option im Dropdown.
+- **E-Rechnung im Beleg** (Plan [plans/e-rechnung.md](./plans/e-rechnung.md), E1): Erlaubt sind auch XML-Dateien (`application/xml`,
+  `text/xml` wird so abgelegt, Archivschlüssel `belege/<sha256>.xml`). Beim Speichern eines Entwurfs (Anlegen, `PUT`, Einreichung)
+  liest die API die Datei aus dem Archiv (`packages/api/src/eRechnung/datei.ts`): XML direkt, bei einer PDF der erste Anhang namens
+  `factur-x.xml`, `zugferd-invoice.xml` oder `xrechnung.xml` (pdf.js). XML mit `<!DOCTYPE`/`<!ENTITY` wird nicht gelesen
+  (Formatfehler). Modell (`ERechnung`) und Prüfergebnis stehen als JSON in `fin_beleg_entwuerfe.e_rechnung`/`e_rechnung_pruefung`
+  (nur bei geänderter Datei neu gelesen; nie vom Client übernommen) und werden beim Buchen unverändert in `fin_belege` kopiert.
+  Die Prüfung besteht aus den eigenen Regeln (`eRechnungPruefen`, Code `C4-…`) und dem EN-16931-**Schematron**
+  (`eRechnung/schematron.ts`, Meldungen mit Regel-ID wie `BR-CO-15`, `quelle: 'schematron'`; jede Regelverletzung ist nur ein Hinweis, auch fatal). Die Regeln liegen kompiliert als `eRechnung/schematron/{cii,ubl}.sef.json` im Repo (Quelle und EUPL-Hinweis in
+  `NOTICE.md`, Neubau mit `node packages/api/scripts/schematron.mjs`); `saxon-js` läuft nur zur Laufzeit, wird nicht gebündelt,
+  sondern vom Build mit den SEF-Dateien neben `dist/lambda/index.mjs` gelegt (`scripts/build.mjs`, die API-Lambda hat 512 MB, auf dev höchstens 428 MB genutzt).
+  Schlägt der Lauf selbst fehl, steht nur die Warnung „Schematron-Prüfung nicht möglich.“ da. **Auch Formatfehler (rot) blockieren das
+  Buchen nicht**, die Meldung bleibt am Beleg. `POST /finanzen/belege/e-rechnung-lesen` liefert zu einer Datei Modell, Prüfung,
+  Vorschlag (`eRechnungVorbelegung`), den Rechnungssteller (Treffer per USt-IdNr., sonst Steuernummer, sonst Name; sonst
+  `neuerRechnungssteller`), die Dublette (gebuchter Beleg mit gleichem Steller und Rechnungsnummer) und die Kategorie des
+  zuletzt gebuchten Belegs des Stellers. `fremd_nummer` (Rechnungsnummer des Stellers) gibt die Warnung `nummer_doppelt`.
+  **USt-Prüfung:** Hat der Entwurf eine E-Rechnung (kein Eigenbeleg), vergleicht `ustAbweichungen` (`@c4/shared`) die USt je Steuersatz des
+  Belegs (Vereinsposten mit Korrekturen plus Privatanteil) mit der Steuer-Aufstellung der E-Rechnung (BT-117, bei Gutschrift negativ). Weicht ein
+  Satz ab, gibt es die bestätigbare Warnung `ust_abweichung` („7 %: Posten …, E-Rechnung …“); sie blockiert nicht, damit fehlerhafte E-Rechnungen buchbar bleiben.
+- **Teilübernahme:** Der Schalter „Rechnung enthält private Positionen“ im E-Rechnung-Block blendet die „privat“-Schalter erst ein (initial an, wenn der Entwurf schon private Positionen hat); Ausschalten fragt nach, nimmt alle zurück und leert das Mitglied. `privat: {positionen, mitgliedId}` im Entwurf markiert Positionen der E-Rechnung als privat. Die API rechnet
+  den Privatanteil (brutto, bei Gutschrift negativ) aus dem gespeicherten Modell (`privatanteilBerechnen`), bucht die privaten
+  Posten nicht (`belegVereinsPosten`) und speichert `privat` mit `privatCent` am Beleg. Zahlweg Bank/Bar: zusätzliche Zeile auf das
+  Konto `forderungen_mitglieder` („Forderungen an Mitglieder“, Durchlauf, ohne USt), die Gegenzeile deckt Vereins- und Privatanteil.
+  Zahlweg Auslage: nur der Vereinsanteil, keine Extrazeile. `summe_cent` ist der Betrag der Gegenzeile (Rechnungsbetrag, bei
+  Auslage mit Teilübernahme nur der Vereinsanteil), damit Auslagen, Erstattung und Auswertung den Erstattungsbetrag treffen.
+  Ohne E-Rechnung oder mit unbekanntem Index lehnt das Buchen ab.
+- **Gutschrift und Storno (E-Rechnung):** Das Modell trägt die Vorrechnung (`bezuege`, BT-25/26). Bei 381 zeigt die Ansicht einen
+  orangen Alert „Gutschrift“ und alle Beträge negativ (wie die Posten); bei 384 („Korrekturrechnung“) und 380 mit negativem Gesamtbetrag
+  („Rechnung mit negativem Betrag“) steht derselbe Alert, die Beträge sind schon im XML negativ und werden nicht gedreht. „Bezieht sich auf
+  Rechnung X vom Y“; `e-rechnung-lesen` liefert zusätzlich `bezugBeleg` (gebuchter Beleg desselben Rechnungsstellers mit `fremd_nummer` = BT-25,
+  wie die Dublettenprüfung) und die Ansicht verlinkt ihn.
+- **E-Rechnung in der Oberfläche** (Beleg-Entwurf `FinanzenBelegPage`, Bausteine `BelegERechnung`, `ERechnungAnsicht`, Logik in
+  `belegFormular.ts`): Der Upload nimmt XML an (`text/xml` wird vor dem Upload zu `application/xml`); die Dateivorschau zeigt für
+  XML nur den Hinweis „E-Rechnung (XML)“ mit Download. Nach Upload bzw. beim Öffnen eines Entwurfs mit Datei ruft die Seite
+  `POST /finanzen/belege/e-rechnung-lesen` auf. Erkannt und noch keine Posten: der Vorschlag wird übernommen (Rechnungssteller,
+  Belegdatum, Rechnungsnummer, Modus netto, je Position ein Posten mit der vorgeschlagenen Kategorie, Korrekturen, Belegsumme;
+  Positionen, deren Text „Pfand“ oder „Leergut“ enthält, werden Leergut-Posten statt Kategorie-Posten: bezahltes Pfand mit negativer
+  Anzahl, eine Rückgabe (negative Rechnungszeile) mit positiver Anzahl; Hinweis „n Positionen als Pfand/Leergut erkannt …“;
+  Nachlässe bleiben Kategorie-Posten),
+  Hinweis „Aus E-Rechnung übernommen.“. Sonst bietet „Aus E-Rechnung übernehmen“ das mit Rückfrage an (überschreibt die Posten).
+  Ohne Treffer beim Rechnungssteller gibt es „Rechnungssteller „<Name>“ anlegen“ (mit USt-IdNr./Steuernummer), bei einer Dublette
+  einen Link auf den Beleg. Feld „Rechnungsnummer“ (`fremdNummer`) im Formular; `nummer_doppelt` erscheint wie die anderen
+  Warnungen im Buchen-Dialog. `ERechnungAnsicht` (Kopf, Parteien, Positionen, Nachlässe/Zuschläge, Steuer, Summen, Zahlung,
+  Prüfergebnis, „Original herunterladen“) steht im Entwurf als Block zwischen Kopfdaten und Posten (volle Breite) und auf der
+  Belegseite unter der Datei. Prüfergebnis als farbiger Hinweis: grün ok; gelb Hinweise = gültige E-Rechnung mit
+  Regelverstößen (Schematron mit Regel-ID) oder Rechenfehlern („Gültige E-Rechnung. Die Abweichungen unten verhindern den
+  Vorsteuerabzug nicht …“); rot nur bei Formatfehler (nicht lesbar, DTD, Profil MINIMUM/BASIC-WL) oder fehlenden
+  Pflichtangaben nach § 14 Abs. 4 UStG („Keine gültige E-Rechnung, beim Lieferanten neu anfordern. Buchen bleibt möglich,
+  das Vorsteuer-Risiko trägst du.“). Grund: BMF-Schreiben vom 15.10.2025, nur echte Formatfehler machen eine Rechnung zur
+  „Nicht-E-Rechnung“. Die englischen Schematron-Meldungen stehen eingeklappt unter „Details der Prüfung“.
+- **Teilübernahme in der Oberfläche:** In der Ansicht hat jede Position den Schalter „privat“. Markiert: die Position steht in
+  `privat.positionen`, ihr Posten verschwindet aus dem Formular; zurückgenommen: der Posten aus dem Vorschlag kommt zurück (Kategorie
+  der übrigen E-Rechnungs-Posten). Darunter „Privatanteil x €“ (`privatanteilBerechnen`), optional das Mitglied, und je Zahlweg
+  der Hinweis (Auslage: „Erstattet wird nur der Vereinsanteil (y €).“, Bank/Bar: „Der Privatanteil wird auf „Forderungen an
+  Mitglieder“ gebucht.“). Die Summenprüfung (`belegPruefen` mit `privatCent`) vergleicht die Belegsumme mit Posten plus Privatanteil;
+  Buchen-Dialog und Belegseite zeigen „Teilbeleg, Privatanteil x €“ (Belegseite mit Positionsliste und Mitglied). Wechselt oder
+  entfällt die Datei, werden die privaten Markierungen verworfen. Beim Übernehmen eines Vorschlags rechnet die Seite die Korrekturen
+  der vollen Rechnung mit, bei privaten Positionen kann eine Rundungsdifferenz bleiben, die die Finanzer:in in den Korrekturfeldern
+  ausgleicht. Die Seite „Rechnungssteller“ zeigt und bearbeitet USt-IdNr. und Steuernummer.
 - **Brutto/Netto:** Brutto: Steuer je Steuersatz aus der Summe der Gruppe (wie Kassenbons), nicht je Posten. Netto: Steuer =
   gerundet Netto × Satz; stimmen die Summen nicht mit dem Beleg überein, korrigiert man je Steuersatz Netto und Steuer um höchstens
   ±10 ct (`fin_beleg_korrekturen`). Die Vorsteuer ist ein **Merkmal der Aufwandszeile** (`steuer_art = vorsteuer`, Netto, Steuer und
@@ -791,7 +852,8 @@ eine geglückte Buchung erzeugt einen neuen.
 | `POST /api/finanzen/rechnung-dateien/upload`         | `finanzen:buchen`                        | `rechnungId`, `sha256`, Größe; Presigned PUT nach `rechnungen/<sha256>.pdf`; ohne `FINANZARCHIV_BUCKET` 503                                                                                                                                              |
 | `POST /api/finanzen/rechnungen/:id/datei`            | `finanzen:buchen`                        | `{ sha256, groesse }` registriert das PDF; 409, wenn schon eines da ist                                                                                                                                                                                  |
 | `GET /api/finanzen/belege`                           | `finanzen:lesen`                         | Filter Status (entwurf/gebucht/storniert), Rechnungssteller, Zeitraum, Zahlweg, Mitglied; Entwürfe zuerst, gebuchte höchstens 500 (`gekappt`)                                                                                                            |
-| `GET /api/finanzen/belege/:id`                       | `finanzen:lesen`                         | gebuchter Beleg mit Posten, Korrekturen, Datei-URL, Buchung, Erstattung                                                                                                                                                                                  |
+| `POST /api/finanzen/belege/e-rechnung-lesen`         | `finanzen:buchen`                        | `{ datei }` (wie im Entwurf): `{ erkannt: false }` oder `{ erkannt: true, modell, pruefung, vorschlag, rechnungsstellerId, neuerRechnungssteller, dublette, kategorieId }`; 404, wenn die Datei nicht im Archiv liegt                                    |
+| `GET /api/finanzen/belege/:id`                       | `finanzen:lesen`                         | gebuchter Beleg mit Posten, Korrekturen, Datei-URL, Buchung, Erstattung, `fremdNummer`, `eRechnung`, `eRechnungPruefung`, `privat`                                                                                                                       |
 | `POST /api/finanzen/belege/:id/kopieren`             | `finanzen:buchen`                        | neuer Entwurf mit denselben Daten und Datei                                                                                                                                                                                                              |
 | `POST /api/finanzen/beleg-entwuerfe`                 | `finanzen:buchen`                        | Entwurf anlegen; `GET`/`PUT`/`DELETE /api/finanzen/beleg-entwuerfe/:id` lesen, speichern, verwerfen (Lesen `finanzen:lesen`)                                                                                                                             |
 | `POST /api/finanzen/beleg-entwuerfe/:id/buchen`      | `finanzen:buchen`                        | `idempotenzSchluessel`, `bestaetigt` (Warnungscodes); 409 mit Warnungen, solange nicht bestätigt; 201 mit Nummer und Buchung, bei bekanntem Schlüssel 200                                                                                                |
@@ -852,6 +914,12 @@ Gliederung nach GoBD; die Abschnitte dieser Seite sind die Verfahrensdokumentati
   an der Infrastruktur laufen über Terraform im Repo, das Bootstrap wendet der Owner von Hand an.
 - **Datensicherung:** Aurora DSQL mit AWS-Backups (siehe README, „Bootstrap: Rechte der Deploy-Rolle und Backups“); das
   Archiv ist durch Object Lock und Versionierung geschützt und gleichzeitig Gegenstück zur Datenbank für „Kette prüfen“.
+- **E-Rechnung (Eingang):** Das Original (XML bzw. ZUGFeRD-PDF) bleibt das Archivstück im Object-Lock-Archiv; die App liest es
+  nur, ändert es nie. Das gelesene Modell und das Prüfergebnis (eigene Regeln und Schematron) liegen am Beleg und stehen im
+  Datenexport. Es wird nichts automatisch gebucht: Die Finanzer:in prüft den Vorschlag und bucht selbst. Formatfehler blockieren
+  nicht, die Meldung bleibt am Beleg (Übergangszeit, das Vorsteuer-Risiko trägt die Finanzer:in). Private Positionen einer
+  gemischten Rechnung (Teilübernahme) sind am Beleg vermerkt und laufen bei Zahlung vom Verein über das Konto „Forderungen an
+  Mitglieder“.
 - **Prüfung durch das Finanzamt:** Datenexport (GDPdU-Index) für Z3; „Kette prüfen“ weist nach, dass Datenbank und
   Archiv übereinstimmen.
 

@@ -132,6 +132,12 @@ export interface ExportBeleg {
   buchungId: string;
   erstelltVon: string;
   erstelltAm: string;
+  /** Invoice number of the Rechnungssteller. */
+  fremdNummer: string | null;
+  /** Gross amount of the private positions of a mixed e-invoice (Teilübernahme); null = none. */
+  privatCent: number | null;
+  /** Check result of the e-invoice: `ok`, `warnung` or `formatfehler`; null = no e-invoice. */
+  eRechnungPruefung: string | null;
 }
 
 export interface ExportBelegposten {
@@ -153,6 +159,8 @@ export interface ExportRechnungssteller {
   id: string;
   name: string;
   archiviert: boolean;
+  ustId: string | null;
+  steuernummer: string | null;
 }
 
 export interface ExportRechnung {
@@ -445,7 +453,30 @@ export const DATENEXPORT_TABELLEN: readonly ExportTabelle[] = [
       ),
       sp<ExportBeleg>('datei_typ', 'text', 'Dateityp der Belegdatei', (r) => r.dateiTyp),
       sp<ExportBeleg>('datei_name', 'text', 'Ursprünglicher Dateiname', (r) => r.dateiName),
-      sp<ExportBeleg>('summe', 'betrag', 'Belegsumme in Euro', (r) => r.summeCent),
+      sp<ExportBeleg>(
+        'summe',
+        'betrag',
+        'Betrag in Euro, mit dem das Gegenkonto gebucht wurde (Rechnungsbetrag, bei Auslage mit Teilübernahme nur der Vereinsanteil)',
+        (r) => r.summeCent,
+      ),
+      sp<ExportBeleg>(
+        'rechnungsnummer',
+        'text',
+        'Rechnungsnummer des Rechnungsstellers',
+        (r) => r.fremdNummer,
+      ),
+      sp<ExportBeleg>(
+        'privatanteil',
+        'betrag',
+        'Teilübernahme einer E-Rechnung: Brutto-Privatanteil in Euro (nicht als Belegposten gebucht; leer = keine Teilübernahme)',
+        (r) => r.privatCent,
+      ),
+      sp<ExportBeleg>(
+        'e_rechnung_pruefung',
+        'text',
+        'Prüfergebnis der E-Rechnung (ok, warnung, formatfehler; leer = keine E-Rechnung)',
+        (r) => r.eRechnungPruefung,
+      ),
       sp<ExportBeleg>('buchung_id', 'text', 'Kennung der Buchung des Belegs', (r) => r.buchungId),
       sp<ExportBeleg>('erstellt_von', 'text', 'Kennung des Erfassers', (r) => r.erstelltVon),
       sp<ExportBeleg>(
@@ -529,6 +560,8 @@ export const DATENEXPORT_TABELLEN: readonly ExportTabelle[] = [
       sp<ExportRechnungssteller>('archiviert', 'text', 'Archiviert (ja/nein)', (r) =>
         r.archiviert ? 'ja' : 'nein',
       ),
+      sp<ExportRechnungssteller>('ust_id', 'text', 'USt-IdNr.', (r) => r.ustId),
+      sp<ExportRechnungssteller>('steuernummer', 'text', 'Steuernummer', (r) => r.steuernummer),
     ],
   }),
   tabelle({

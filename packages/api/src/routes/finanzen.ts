@@ -19,6 +19,11 @@ import {
   type EinreichungDto,
   belegDateiUploadSchema,
   belegEntwurfSchema,
+  eRechnungLesenSchema,
+  eRechnungVorbelegung,
+  type BelegDubletteDto,
+  type BelegEntwurfDaten,
+  type ERechnungLesenDto,
   artikelAendernSchema,
   belegeAbfrageSchema,
   type ArtikelDto,
@@ -104,7 +109,13 @@ import {
   KontoUngueltig,
   StornoKonflikt,
 } from '../finanzen';
-import { BelegWarnungenOffen, type EinreichungEintrag } from '../finanzenBelege';
+import {
+  BelegWarnungenOffen,
+  type EinreichungEintrag,
+  type ERechnungAnhang,
+} from '../finanzenBelege';
+import { eRechnungAusArchiv } from '../eRechnung/datei';
+import { rechnungsstellerFinden } from '../eRechnung/rechnungssteller';
 import { bestEffort, type Sendung } from '../benachrichtigungen';
 import { mitgliederMitRecht } from '../privatpartyBenachrichtigungen';
 import { WarenKonflikt, WarenUngueltig } from '../waren';
@@ -129,6 +140,31 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
 
   /** Display data of the creators in Finanzen DTOs; null if the member has no profile any more. */
   const finanzenMitglieder = () => finanzenMitgliederLaden(deps);
+
+  /**
+   * What the API reads from the file of a draft (never what the client says). `undefined`: keep the stored
+   * result (same file as before). A file that cannot be read (logged) counts as no e-invoice; the draft is
+   * saved anyway.
+   */
+  const eRechnungFuerEntwurf = async (
+    daten: BelegEntwurfDaten,
+    vorher?: { daten: BelegEntwurfDaten; eRechnungPruefung: unknown },
+  ): Promise<ERechnungAnhang | undefined> => {
+    const datei = daten.datei;
+    if (!datei) return { modell: null, pruefung: null };
+    const gleicheDatei = vorher?.daten.datei?.sha256 === datei.sha256;
+    // An XML file always yields a result: none stored means it was never read.
+    if (gleicheDatei && (datei.typ !== 'application/xml' || vorher?.eRechnungPruefung))
+      return undefined;
+    try {
+      const gelesen = await eRechnungAusArchiv(deps.finanzarchiv, datei);
+      return { modell: gelesen?.modell ?? null, pruefung: gelesen?.pruefung ?? null };
+    } catch (err) {
+      console.error('E-invoice of a Beleg file could not be read', err);
+      // Never keep the result of another file; the same file keeps what is stored.
+      return gleicheDatei ? undefined : { modell: null, pruefung: null };
+    }
+  };
 
   const anzeigeName = (m: FinanzMitgliedDto | null) =>
     m ? (m.username ?? `${m.vorname} ${m.nachname}`) : 'Jemand';
@@ -511,7 +547,7 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
         zValidator('json', rechnungsstellerEingabeSchema),
         async (c) => {
           const id = await deps.finanzen
-            .rechnungsstellerAnlegen(c.req.valid('json').name)
+            .rechnungsstellerAnlegen(c.req.valid('json'))
             .catch(finanzenFehler);
           return c.json({ id }, 201);
         },
@@ -561,12 +597,17 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
           deps.finanzen.beleg(c.req.param('id')),
           finanzenMitglieder(),
         ]);
-        const { mitgliedId, erstelltVon, eingereichtVon, datei, ...beleg } = gefunden(
+        const { mitgliedId, erstelltVon, eingereichtVon, datei, privat, ...beleg } = gefunden(
           b,
           'Beleg nicht gefunden',
         );
         const dto: BelegDetailDto = {
           ...beleg,
+          privat: privat && {
+            positionen: privat.positionen,
+            privatCent: privat.privatCent,
+            mitglied: privat.mitgliedId ? mitglied(privat.mitgliedId) : null,
+          },
           mitglied: mitgliedId ? mitglied(mitgliedId) : null,
           erstelltVon: mitglied(erstelltVon),
           eingereichtVon: eingereichtVon ? mitglied(eingereichtVon) : null,
@@ -574,6 +615,70 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
         };
         return c.json(dto);
       })
+      // Reads the e-invoice of an uploaded file (XML or ZUGFeRD/Factur-X PDF) and prepares a draft from it.
+      .post(
+        '/finanzen/belege/e-rechnung-lesen',
+        auth,
+        finanzenBuchen,
+        zValidator('json', eRechnungLesenSchema),
+        async (c) => {
+          const { datei } = c.req.valid('json');
+          let gelesen;
+          try {
+            gelesen = await eRechnungAusArchiv(deps.finanzarchiv, datei);
+          } catch (err) {
+            console.error('E-invoice could not be read', err);
+            throw new HTTPException(404, { message: 'Die Datei liegt nicht im Archiv.' });
+          }
+          if (!gelesen) return c.json<ERechnungLesenDto>({ erkannt: false });
+          const { modell, pruefung } = gelesen;
+          let dto: ERechnungLesenDto = {
+            erkannt: true,
+            modell,
+            pruefung,
+            vorschlag: null,
+            rechnungsstellerId: null,
+            neuerRechnungssteller: null,
+            dublette: null,
+            bezugBeleg: null,
+            kategorieId: null,
+          };
+          if (modell) {
+            const treffer = rechnungsstellerFinden(
+              await deps.finanzen.rechnungssteller(false),
+              modell.verkaeufer,
+            );
+            const historie = treffer
+              ? await deps.finanzen.rechnungsstellerHistorie(treffer.id, modell.nummer)
+              : null;
+            // The booked Beleg the invoice refers to (BT-25), found like the duplicate check.
+            let bezugBeleg: BelegDubletteDto | null = null;
+            if (treffer)
+              for (const bezug of modell.bezuege) {
+                bezugBeleg =
+                  (await deps.finanzen.rechnungsstellerHistorie(treffer.id, bezug.nummer))
+                    .dublette ?? null;
+                if (bezugBeleg) break;
+              }
+            dto = {
+              ...dto,
+              bezugBeleg,
+              vorschlag: eRechnungVorbelegung(modell, historie?.kategorieId ?? null),
+              rechnungsstellerId: treffer?.id ?? null,
+              neuerRechnungssteller: treffer
+                ? null
+                : {
+                    name: modell.verkaeufer.name?.trim() || 'Unbekannt',
+                    ustId: modell.verkaeufer.ustIdNr,
+                    steuernummer: modell.verkaeufer.steuernummer,
+                  },
+              dublette: historie?.dublette ?? null,
+              kategorieId: historie?.kategorieId ?? null,
+            };
+          }
+          return c.json(dto);
+        },
+      )
       .post('/finanzen/belege/:id/kopieren', auth, finanzenBuchen, async (c) => {
         const id = gefunden(
           await deps.finanzen.entwurfKopieren(c.req.param('id'), c.get('user').sub),
@@ -587,9 +692,11 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
         finanzenBuchen,
         zValidator('json', belegEntwurfSchema),
         async (c) => {
+          const daten = c.req.valid('json').daten;
           const id = await deps.finanzen.entwurfAnlegen(
-            c.req.valid('json').daten,
+            daten,
             c.get('user').sub,
+            await eRechnungFuerEntwurf(daten),
           );
           return c.json({ id }, 201);
         },
@@ -615,6 +722,8 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
           erstelltVon: mitglied(entwurf.erstelltVon),
           erstelltAm: entwurf.erstelltAm,
           geaendertAm: entwurf.geaendertAm,
+          eRechnung: entwurf.eRechnung,
+          eRechnungPruefung: entwurf.eRechnungPruefung,
         };
         return c.json(dto);
       })
@@ -624,8 +733,15 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
         finanzenBuchen,
         zValidator('json', belegEntwurfSchema),
         async (c) => {
+          const id = c.req.param('id');
+          const daten = c.req.valid('json').daten;
+          const vorher = gefunden(await deps.finanzen.entwurf(id), 'Entwurf nicht gefunden');
           gefunden(
-            await deps.finanzen.entwurfSpeichern(c.req.param('id'), c.req.valid('json').daten),
+            await deps.finanzen.entwurfSpeichern(
+              id,
+              daten,
+              await eRechnungFuerEntwurf(daten, vorher),
+            ),
             'Entwurf nicht gefunden',
           );
           return c.json({ ok: true });
@@ -745,7 +861,11 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
           });
           let id: string;
           try {
-            id = await deps.finanzen.einreichungAnlegen(daten, sub);
+            id = await deps.finanzen.einreichungAnlegen(
+              daten,
+              sub,
+              await eRechnungFuerEntwurf(daten),
+            );
           } catch (err) {
             return finanzenFehler(err);
           }

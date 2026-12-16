@@ -102,6 +102,12 @@ export function createFakeFinanzenStore() {
     { id: 'eroeffnung', name: 'Eröffnung / Saldovortrag', art: 'neutral', stueckelung: false },
     { id: 'kassendifferenz', name: 'Kassendifferenz', art: 'neutral', stueckelung: false },
     { id: 'auslagen', name: 'Auslagen Mitglieder', art: 'durchlauf', stueckelung: false },
+    {
+      id: 'forderungen_mitglieder',
+      name: 'Forderungen an Mitglieder',
+      art: 'durchlauf',
+      stueckelung: false,
+    },
     { id: 'pfand', name: 'Pfand/Leergut', art: 'durchlauf', stueckelung: false },
     { id: 'forderungen', name: 'Forderungen aus Rechnungen', art: 'durchlauf', stueckelung: false },
     {

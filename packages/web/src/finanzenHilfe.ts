@@ -188,7 +188,7 @@ export const HILFE = {
     nummer:
       'Die Belegnummer (B-Jahr-Nummer, z. B. B-2027-0001) wird beim Buchen vergeben, lückenlos je Jahr. Das Jahr ist das des Buchens, nicht das Belegdatum. Entwürfe haben noch keine Nummer.',
     datei:
-      'Das Original wird unverändert archiviert (PDF, JPEG, PNG oder HEIC, höchstens 20 MB) und lässt sich danach nicht mehr ändern oder löschen. Auch ein verworfener Entwurf hinterlässt die Datei im Archiv. Die gleiche Datei erkennt die App an ihrem Fingerabdruck und warnt vor Dubletten.',
+      'Das Original wird unverändert archiviert (PDF, JPEG, PNG, HEIC oder XML, höchstens 20 MB) und lässt sich danach nicht mehr ändern oder löschen. Auch ein verworfener Entwurf hinterlässt die Datei im Archiv. Eine E-Rechnung (XML oder ZUGFeRD-PDF) liest die App und füllt den Entwurf damit vor. Die gleiche Datei erkennt die App an ihrem Fingerabdruck und warnt vor Dubletten.',
     eigenbeleg:
       'Gibt es keinen Beleg (z. B. Bon verloren), erfasst du einen Eigenbeleg ohne Datei. Dann ist die Begründung Pflicht; sie wird mit dem Beleg gespeichert. Ein Eigenbeleg wird ohne Vorsteuer gebucht: Der volle Betrag ist Aufwand.',
     kategorie:
@@ -222,6 +222,8 @@ export const HILFE = {
       'Das ist eine Einlage: Bar zählst du die erhaltenen Münzen und Scheine ins Fach, per Bank erwartest du eine Überweisung an den Verein.',
     betragNegativ:
       'Ein negativer Betrag bedeutet, dass du Geld zurückbekommen hast (z. B. reine Pfandrückgabe). Die Finanzer:innen buchen das als Einlage, bis das Geld beim Verein ist.',
+    leergutAnzahl:
+      'Eine positive Anzahl ist eine Rückgabe (negativer Betrag), eine negative Anzahl ist bezahltes Pfand (positiver Betrag, Zugang auf „Pfand/Leergut“).',
     leergutMitglied:
       'Leergut ist eine Rückgabe: „Anzahl zurück“ mal Pfand je Stück ergibt einen negativen Betrag.',
     kopieren:

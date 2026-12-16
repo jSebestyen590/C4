@@ -6,6 +6,7 @@ import {
   Group,
   Loader,
   Paper,
+  SimpleGrid,
   Stack,
   Switch,
   Text,
@@ -24,7 +25,7 @@ import { InfoHinweis } from '../InfoHinweis';
 import { fehlerText } from '../warenApi';
 import { ZurueckLink } from '../ZurueckLink';
 
-/** Stammdaten of the Rechnungssteller: add, rename and archive inline. */
+/** Stammdaten of the Rechnungssteller: add, edit (name, USt-IdNr., Steuernummer) and archive inline. */
 export function FinanzenRechnungsstellerPage() {
   const api = useApi();
   const qc = useQueryClient();
@@ -33,16 +34,32 @@ export function FinanzenRechnungsstellerPage() {
   const [archiviert, setArchiviert] = useState(false);
   const liste = useRechnungssteller(archiviert);
   const [neu, setNeu] = useState('');
-  const [bearbeiten, setBearbeiten] = useState<{ id: string; name: string } | null>(null);
+  const [bearbeiten, setBearbeiten] = useState<{
+    id: string;
+    name: string;
+    ustId: string;
+    steuernummer: string;
+  } | null>(null);
 
   const speichern = useMutation({
     meta: { eigeneFehlermeldung: true },
-    mutationFn: async (a: { id?: string; name?: string; archiviert?: boolean }) => {
+    mutationFn: async (a: {
+      id?: string;
+      name?: string;
+      archiviert?: boolean;
+      ustId?: string | null;
+      steuernummer?: string | null;
+    }) => {
       if (a.id)
         return jsonOderFehler(
           await api.finanzen.rechnungssteller[':id'].$patch({
             param: { id: a.id },
-            json: { name: a.name, archiviert: a.archiviert },
+            json: {
+              name: a.name,
+              archiviert: a.archiviert,
+              ustId: a.ustId,
+              steuernummer: a.steuernummer,
+            },
           }),
         );
       return jsonOderFehler(await api.finanzen.rechnungssteller.$post({ json: { name: a.name! } }));
@@ -54,54 +71,94 @@ export function FinanzenRechnungsstellerPage() {
     },
   });
   const anlegen = () => neu.trim() && speichern.mutate({ name: neu.trim() });
+  const sichern = (b: NonNullable<typeof bearbeiten>) =>
+    speichern.mutate({
+      id: b.id,
+      name: b.name.trim(),
+      ustId: b.ustId.trim() || null,
+      steuernummer: b.steuernummer.trim() || null,
+    });
   const zeile = (r: RechnungsstellerDto) =>
     bearbeiten?.id === r.id ? (
-      <Group key={r.id} wrap="nowrap" align="flex-start">
+      <Stack
+        key={r.id}
+        gap="xs"
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && bearbeiten.name.trim()) sichern(bearbeiten);
+          if (e.key === 'Escape') setBearbeiten(null);
+        }}
+      >
         <TextInput
-          style={{ flex: 1 }}
           aria-label="Name"
+          label="Name"
           value={bearbeiten.name}
           maxLength={120}
-          onChange={(e) => setBearbeiten({ id: r.id, name: e.currentTarget.value })}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && bearbeiten.name.trim())
-              speichern.mutate({ id: r.id, name: bearbeiten.name.trim() });
-            if (e.key === 'Escape') setBearbeiten(null);
-          }}
+          onChange={(e) => setBearbeiten({ ...bearbeiten, name: e.currentTarget.value })}
           data-autofocus
         />
-        <ActionIcon
-          size={42}
-          aria-label="Speichern"
-          onClick={() => speichern.mutate({ id: r.id, name: bearbeiten.name.trim() })}
-          disabled={bearbeiten.name.trim() === ''}
-        >
-          <IconCheck size={20} />
-        </ActionIcon>
-        <ActionIcon
-          size={42}
-          variant="default"
-          aria-label="Abbrechen"
-          onClick={() => setBearbeiten(null)}
-        >
-          <IconX size={20} />
-        </ActionIcon>
-      </Group>
+        <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
+          <TextInput
+            label="USt-IdNr."
+            value={bearbeiten.ustId}
+            maxLength={40}
+            onChange={(e) => setBearbeiten({ ...bearbeiten, ustId: e.currentTarget.value })}
+          />
+          <TextInput
+            label="Steuernummer"
+            value={bearbeiten.steuernummer}
+            maxLength={40}
+            onChange={(e) => setBearbeiten({ ...bearbeiten, steuernummer: e.currentTarget.value })}
+          />
+        </SimpleGrid>
+        <Group gap="xs">
+          <Button
+            leftSection={<IconCheck size={18} />}
+            onClick={() => sichern(bearbeiten)}
+            loading={speichern.isPending}
+            disabled={bearbeiten.name.trim() === ''}
+          >
+            Speichern
+          </Button>
+          <Button
+            variant="default"
+            leftSection={<IconX size={18} />}
+            onClick={() => setBearbeiten(null)}
+          >
+            Abbrechen
+          </Button>
+        </Group>
+      </Stack>
     ) : (
       <Group key={r.id} justify="space-between" wrap="nowrap">
-        <Group gap="xs" style={{ minWidth: 0 }}>
-          <Text style={{ overflowWrap: 'anywhere' }} c={r.archiviert ? 'dimmed' : undefined}>
-            {r.name}
-          </Text>
-          {r.archiviert && <Badge color="gray">Archiviert</Badge>}
-        </Group>
+        <Stack gap={0} style={{ minWidth: 0 }}>
+          <Group gap="xs">
+            <Text style={{ overflowWrap: 'anywhere' }} c={r.archiviert ? 'dimmed' : undefined}>
+              {r.name}
+            </Text>
+            {r.archiviert && <Badge color="gray">Archiviert</Badge>}
+          </Group>
+          {(r.ustId || r.steuernummer) && (
+            <Text size="xs" c="dimmed" style={{ overflowWrap: 'anywhere' }}>
+              {[r.ustId && `USt-IdNr. ${r.ustId}`, r.steuernummer && `Steuernr. ${r.steuernummer}`]
+                .filter(Boolean)
+                .join(' · ')}
+            </Text>
+          )}
+        </Stack>
         {darf && (
           <Group gap="xs" wrap="nowrap">
             <ActionIcon
               size={42}
               variant="default"
-              aria-label={`${r.name} umbenennen`}
-              onClick={() => setBearbeiten({ id: r.id, name: r.name })}
+              aria-label={`${r.name} bearbeiten`}
+              onClick={() =>
+                setBearbeiten({
+                  id: r.id,
+                  name: r.name,
+                  ustId: r.ustId ?? '',
+                  steuernummer: r.steuernummer ?? '',
+                })
+              }
             >
               <IconPencil size={20} />
             </ActionIcon>

@@ -8,13 +8,21 @@ import {
   ZAHLWEG_LABELS,
   type BelegBerechnung,
   type BelegWarnungDto,
+  type Mitglied,
   type Zahlweg,
 } from '@c4/shared';
 import { useDatumsgrenze, verschiebText } from './FestschreibungHinweise';
 import { BelegSummen } from './BelegSummen';
 import { BETRAG_STIL } from './finanzenDaten';
 import { stueckelungText } from './bargeldFormular';
-import { EIGENBELEG_HINWEIS, formularEigenbeleg, stueckelungAus } from './belegFormular';
+import {
+  EIGENBELEG_HINWEIS,
+  formularEigenbeleg,
+  privatHinweis,
+  stueckelungAus,
+} from './belegFormular';
+import { StatusName } from './StatusAnzeige';
+import { mitgliedName } from './mitglied';
 import type { BelegFormular } from './belegFormular';
 
 export interface BuchenPosten {
@@ -34,6 +42,8 @@ export function BelegBuchenDialog({
   zahlwegZusatz,
   posten,
   berechnung,
+  privatCent = 0,
+  privatMitglied = null,
   warnungen,
   laeuft,
   fehler,
@@ -46,6 +56,9 @@ export function BelegBuchenDialog({
   zahlwegZusatz: string | null;
   posten: readonly BuchenPosten[];
   berechnung: BelegBerechnung;
+  /** Teilübernahme: gross amount of the private positions and the member they are for. */
+  privatCent?: number;
+  privatMitglied?: Pick<Mitglied, 'username' | 'vorname' | 'nachname' | 'status' | 'sub'> | null;
   warnungen: readonly BelegWarnungDto[];
   laeuft: boolean;
   fehler: string | null;
@@ -106,6 +119,14 @@ export function BelegBuchenDialog({
               </Text>
             )}
           </Text>
+          {form.fremdNummer.trim() && (
+            <Text style={{ overflowWrap: 'anywhere' }}>
+              <Text span fw={600}>
+                Rechnungsnummer:
+              </Text>{' '}
+              {form.fremdNummer.trim()}
+            </Text>
+          )}
           <Text style={{ overflowWrap: 'anywhere' }}>
             <Text span fw={600}>
               Zahlweg:
@@ -165,6 +186,21 @@ export function BelegBuchenDialog({
           summeCent={berechnung.summe}
           ohneVorsteuer={eigenbeleg}
         />
+        {privatCent !== 0 && (
+          <Alert color="yellow" title={`Teilbeleg, Privatanteil ${centAnzeigen(privatCent)}`}>
+            <Stack gap={2}>
+              {privatMitglied && (
+                <Text size="sm">
+                  Für{' '}
+                  <StatusName status={privatMitglied.status}>
+                    {mitgliedName(privatMitglied)}
+                  </StatusName>
+                </Text>
+              )}
+              <Text size="sm">{privatHinweis(zahlweg, berechnung.summe)}</Text>
+            </Stack>
+          </Alert>
+        )}
         {eigenbeleg && (
           <Text size="sm" c="dimmed">
             {EIGENBELEG_HINWEIS}

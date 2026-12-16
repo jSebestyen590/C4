@@ -25,6 +25,9 @@ import {
   type BelegKorrektur,
   type BelegListeEintrag,
   type BelegPostenDto,
+  type BelegPrivat,
+  type ERechnung,
+  type ERechnungPruefung,
   type Gebinde,
   type BelegStatus,
   type BestandKonto,
@@ -43,6 +46,7 @@ import {
 } from '@c4/shared';
 import {
   BelegWarnungenOffen,
+  belegTeilung,
   belegWarnungenBilden,
   datumBerlin,
   einreichungWarePosten,
@@ -112,6 +116,10 @@ interface FakeBeleg {
   posten: BelegPostenDto[];
   korrekturen: BelegKorrektur[];
   summeCent: number;
+  fremdNummer: string | null;
+  eRechnung: ERechnung | null;
+  eRechnungPruefung: ERechnungPruefung | null;
+  privat: BelegPrivat | null;
   buchungId: string;
   buchungSeq: number;
   schluessel: string;
@@ -138,7 +146,16 @@ interface FakeErstattung {
 export function createFakeBelegeStore(
   k: BelegeFakeKern,
 ): BelegeStore & Pick<AuswertungenStore, 'auswertungAuslagen'> {
-  const steller = new Map<string, { id: string; name: string; archiviert: boolean }>();
+  const steller = new Map<
+    string,
+    {
+      id: string;
+      name: string;
+      archiviert: boolean;
+      ustId: string | null;
+      steuernummer: string | null;
+    }
+  >();
   const entwuerfe = new Map<string, BelegEntwurfEintrag>();
   const belege: FakeBeleg[] = [];
   const artikelListe = new Map<
@@ -175,7 +192,8 @@ export function createFakeBelegeStore(
   };
   const storniert = () => new Set(k.buchungen.flatMap((b) => (b.stornoVon ? [b.stornoVon] : [])));
   const gleich = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
-  const kontext = (daten: BelegEntwurfDaten) => ({
+  const kontext = (daten: BelegEntwurfDaten, eRechnung: ERechnung | null) => ({
+    eRechnung,
     zeitraeume,
     heute: datumBerlin(new Date()),
     konten: k.pruefKonten(),
@@ -198,9 +216,15 @@ export function createFakeBelegeStore(
         : [];
     }),
   });
-  const warnungen = (daten: BelegEntwurfDaten) => {
-    const summe = daten.posten.length > 0 ? belegBerechnen(daten).summe : null;
-    const plan = planeBeleg(daten, kontext(daten));
+  const warnungen = (daten: BelegEntwurfDaten, eRechnung: ERechnung | null) => {
+    const teilung = belegTeilung(daten, eRechnung);
+    const vereinsSumme = daten.posten.length > 0 ? belegBerechnen(teilung.vereins).summe : null;
+    const summe = vereinsSumme === null ? null : vereinsSumme + teilung.privatCent;
+    const gegenSumme =
+      vereinsSumme === null
+        ? null
+        : vereinsSumme + (daten.zahlweg === 'auslage' ? 0 : teilung.privatCent);
+    const plan = planeBeleg(daten, kontext(daten, eRechnung));
     const salden = new Map<string, number>();
     for (const b of k.buchungen)
       for (const z of b.zeilen) salden.set(z.kontoId, (salden.get(z.kontoId) ?? 0) + z.betragCent);
@@ -217,8 +241,17 @@ export function createFakeBelegeStore(
           (b) =>
             b.rechnungsstellerId === daten.rechnungsstellerId &&
             b.belegdatum === daten.belegdatum &&
-            b.summeCent === summe,
+            b.summeCent === gegenSumme,
         ),
+      nummerDoppelt:
+        !!daten.rechnungsstellerId &&
+        !!daten.fremdNummer &&
+        aktiv.some(
+          (b) =>
+            b.rechnungsstellerId === daten.rechnungsstellerId &&
+            b.fremdNummer === daten.fremdNummer,
+        ),
+      eRechnung,
       saldo: plan.buchung
         ? saldoWarnungen(
             plan.buchung.zeilen,
@@ -299,6 +332,9 @@ export function createFakeBelegeStore(
           buchungId: b.buchungId,
           erstelltVon: b.erstelltVon,
           erstelltAm: b.erstelltAm,
+          fremdNummer: b.fremdNummer,
+          privatCent: b.privat?.privatCent ?? null,
+          eRechnungPruefung: b.eRechnungPruefung?.stufe ?? null,
         })),
         belegposten: imZeitraum.flatMap((b) =>
           b.posten.map((p) => ({
@@ -318,7 +354,13 @@ export function createFakeBelegeStore(
         ),
         rechnungssteller: [...steller.values()]
           .sort((a, b) => a.name.localeCompare(b.name))
-          .map((r) => ({ id: r.id, name: r.name, archiviert: r.archiviert })),
+          .map((r) => ({
+            id: r.id,
+            name: r.name,
+            archiviert: r.archiviert,
+            ustId: r.ustId,
+            steuernummer: r.steuernummer,
+          })),
       };
     },
     async rechnungssteller(mitArchiv) {
@@ -335,12 +377,25 @@ export function createFakeBelegeStore(
               .at(-1) ?? null,
         }));
     },
-    async rechnungsstellerAnlegen(name) {
+    async rechnungsstellerAnlegen({ name, ustId, steuernummer }) {
       if ([...steller.values()].some((r) => gleich(r.name, name)))
         throw new BuchungUngueltig(['Diesen Rechnungssteller gibt es schon.']);
       const id = randomUUID();
-      steller.set(id, { id, name: name.trim(), archiviert: false });
+      steller.set(id, { id, name: name.trim(), archiviert: false, ustId, steuernummer });
       return id;
+    },
+    async rechnungsstellerHistorie(id, fremdNummer) {
+      const storno = storniert();
+      const aktiv = belege
+        .filter((b) => b.rechnungsstellerId === id && !storno.has(b.buchungId))
+        .sort(
+          (a, b) => b.erstelltAm.localeCompare(a.erstelltAm) || b.nummer.localeCompare(a.nummer),
+        );
+      const dublette = fremdNummer ? aktiv.find((b) => b.fremdNummer === fremdNummer) : undefined;
+      return {
+        kategorieId: aktiv[0]?.posten.find((p) => p.art === 'kategorie')?.kategorieId ?? null,
+        dublette: dublette ? { belegId: dublette.id, nummer: dublette.nummer } : null,
+      };
     },
     async rechnungsstellerAendern(id, daten) {
       const r = steller.get(id);
@@ -352,6 +407,8 @@ export function createFakeBelegeStore(
         throw new BuchungUngueltig(['Diesen Rechnungssteller gibt es schon.']);
       if (daten.name !== undefined) r.name = daten.name.trim();
       if (daten.archiviert !== undefined) r.archiviert = daten.archiviert;
+      if (daten.ustId !== undefined) r.ustId = daten.ustId;
+      if (daten.steuernummer !== undefined) r.steuernummer = daten.steuernummer;
       return true;
     },
     async belege(abfrage) {
@@ -454,6 +511,10 @@ export function createFakeBelegeStore(
         mitgliedId: b.mitgliedId,
         eigenbelegBegruendung: b.eigenbelegBegruendung,
         datei: b.datei,
+        fremdNummer: b.fremdNummer,
+        eRechnung: b.eRechnung,
+        eRechnungPruefung: b.eRechnungPruefung,
+        privat: b.privat,
         posten: b.posten,
         korrekturen: b.korrekturen,
         jeSteuersatz: rechnung.jeSteuersatz,
@@ -472,12 +533,14 @@ export function createFakeBelegeStore(
         erstelltAm: b.erstelltAm,
       } satisfies BelegDetailEintrag;
     },
-    async entwurfAnlegen(daten, sub) {
+    async entwurfAnlegen(daten, sub, eRechnung) {
       const id = randomUUID();
       const jetzt = new Date().toISOString();
       entwuerfe.set(id, {
         id,
         daten,
+        eRechnung: eRechnung?.modell ?? null,
+        eRechnungPruefung: eRechnung?.pruefung ?? null,
         status: 'entwurf',
         eingereichtVon: null,
         eingereichtAm: null,
@@ -492,16 +555,21 @@ export function createFakeBelegeStore(
       const e = entwuerfe.get(id);
       return e && structuredClone(e);
     },
-    async entwurfSpeichern(id, daten) {
+    async entwurfSpeichern(id, daten, eRechnung) {
       const e = entwuerfe.get(id);
       if (!e) return false;
-      entwuerfe.set(id, { ...e, daten, geaendertAm: new Date().toISOString() });
+      entwuerfe.set(id, {
+        ...e,
+        daten,
+        ...(eRechnung && { eRechnung: eRechnung.modell, eRechnungPruefung: eRechnung.pruefung }),
+        geaendertAm: new Date().toISOString(),
+      });
       return true;
     },
     async entwurfLoeschen(id) {
       return entwuerfe.delete(id);
     },
-    async einreichungAnlegen(eingabe, sub) {
+    async einreichungAnlegen(eingabe, sub, eRechnung) {
       const l = k.lager;
       const { daten, fehler } = einreichungWarePosten(eingabe, (wid) => {
         const w = l.waren.get(wid);
@@ -514,7 +582,7 @@ export function createFakeBelegeStore(
           : undefined;
       });
       if (fehler.length > 0) throw new BuchungUngueltig(fehler);
-      const id = await store.entwurfAnlegen(daten, sub);
+      const id = await store.entwurfAnlegen(daten, sub, eRechnung);
       const e = entwuerfe.get(id)!;
       entwuerfe.set(id, {
         ...e,
@@ -614,7 +682,7 @@ export function createFakeBelegeStore(
     },
     async belegWarnungen(id) {
       const e = entwuerfe.get(id);
-      return e && warnungen(e.daten);
+      return e && warnungen(e.daten, e.eRechnung);
     },
     async entwurfBuchen(id, eingabe, sub) {
       const schon = belege.find((b) => b.schluessel === eingabe.idempotenzSchluessel);
@@ -630,10 +698,14 @@ export function createFakeBelegeStore(
       if (!e) return undefined;
       if (e.status === 'verworfen')
         throw new BuchungUngueltig(['Die Einreichung wurde verworfen.']);
-      const daten = belegEntwurfDatenSchema.parse(e.daten);
-      const plan = planeBeleg(daten, kontext(daten));
+      const eingabeDaten = belegEntwurfDatenSchema.parse(e.daten);
+      const plan = planeBeleg(eingabeDaten, kontext(eingabeDaten, e.eRechnung));
       if (!plan.buchung) throw new BuchungUngueltig(plan.fehler);
-      const offeneWarnungen = warnungen(daten).filter((w) => !eingabe.bestaetigt.includes(w.code));
+      // The club part: the private items of a Teilübernahme are not booked.
+      const daten = plan.buchung.daten;
+      const offeneWarnungen = warnungen(eingabeDaten, e.eRechnung).filter(
+        (w) => !eingabe.bestaetigt.includes(w.code),
+      );
       if (offeneWarnungen.length > 0) throw new BelegWarnungenOffen(offeneWarnungen);
       const jetzt = new Date();
       const jahr = Number(datumBerlin(jetzt).slice(0, 4));
@@ -692,6 +764,10 @@ export function createFakeBelegeStore(
         }),
         korrekturen: daten.korrekturen.filter((c) => c.nettoCent !== 0 || c.steuerCent !== 0),
         summeCent: plan.buchung.summeCent,
+        fremdNummer: daten.fremdNummer?.trim() || null,
+        eRechnung: daten.datei ? e.eRechnung : null,
+        eRechnungPruefung: daten.datei ? e.eRechnungPruefung : null,
+        privat: plan.buchung.privat,
         buchungId: gebucht.id,
         buchungSeq: gebucht.seq,
         schluessel: eingabe.idempotenzSchluessel,
