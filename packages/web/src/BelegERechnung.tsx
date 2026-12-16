@@ -156,8 +156,8 @@ export function BelegERechnung({
             setFrage(false);
           }}
         >
-          Die Posten, das Belegdatum, die Rechnungsnummer und die Belegsumme werden durch die
-          Angaben der E-Rechnung ersetzt.
+          Der Rechnungssteller (sofern erkannt), die Posten, das Belegdatum, die Rechnungsnummer und
+          die Belegsumme werden durch die Angaben der E-Rechnung ersetzt.
         </BestaetigenDialog>
       )}
     </Paper>
