@@ -576,7 +576,7 @@ Entwürfe, Buchen, Erstattung und Rechnungssteller `finanzen:buchen`, Einreichen
   Die Prüfung besteht aus den eigenen Regeln (`eRechnungPruefen`, Code `C4-…`) und dem EN-16931-**Schematron**
   (`eRechnung/schematron.ts`, Meldungen mit Regel-ID wie `BR-CO-15`, `quelle: 'schematron'`; jede Regelverletzung ist nur ein Hinweis, auch fatal). Die Regeln liegen kompiliert als `eRechnung/schematron/{cii,ubl}.sef.json` im Repo (Quelle und EUPL-Hinweis in
   `NOTICE.md`, Neubau mit `node packages/api/scripts/schematron.mjs`); `saxon-js` läuft nur zur Laufzeit, wird nicht gebündelt,
-  sondern vom Build mit den SEF-Dateien neben `dist/lambda/index.mjs` gelegt (`scripts/build.mjs`, die API-Lambda hat 1024 MB).
+  sondern vom Build mit den SEF-Dateien neben `dist/lambda/index.mjs` gelegt (`scripts/build.mjs`, die API-Lambda hat 512 MB, auf dev höchstens 428 MB genutzt).
   Schlägt der Lauf selbst fehl, steht nur die Warnung „Schematron-Prüfung nicht möglich.“ da. **Auch Formatfehler (rot) blockieren das
   Buchen nicht**, die Meldung bleibt am Beleg. `POST /finanzen/belege/e-rechnung-lesen` liefert zu einer Datei Modell, Prüfung,
   Vorschlag (`eRechnungVorbelegung`), den Rechnungssteller (Treffer per USt-IdNr., sonst Steuernummer, sonst Name; sonst
