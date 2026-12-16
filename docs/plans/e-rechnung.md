@@ -7,7 +7,7 @@ Plan für E-Rechnungen in beide Richtungen: **Eingang** (Lieferanten wie die Met
 Unternehmen E-Rechnungen stellen). Baut auf Belegen (Scheibe 4) und Rechnungen (Scheibe 8) auf, siehe
 [finanzen.md](../finanzen.md) und [finanzen-rechnungen.md](./finanzen-rechnungen.md).
 
-Abschnitte: Rechtslage · Entscheidungen · Gemeinsame Technik · E1 Eingang per Upload · E2 Postfach-Abruf · E3 Waren-Zuordnung ·
+Abschnitte: Rechtslage · Entscheidungen · Gemeinsame Technik · E1 Eingang per Upload · E2 Postfach-Abruf · E3 Positions-Zuordnung ·
 A1 Stammdaten · A2 ZUGFeRD erzeugen · A3 Versand per Mail · Reihenfolge und Sessions · Geklärt · Quellen
 
 ## Rechtslage (Stand 12/2026)
@@ -144,22 +144,27 @@ bis auf einen fremden Themen-Spec.
 - **Push** an Finanzer:innen bei neuem Posteingang (neue Art in `benachrichtigungen`, gesammelt je Abruf).
 - Doku: `docs/finanzen.md` Abschnitt Belege + Verfahrensdokumentation (Eingangsweg, Prüfung, Verwerfen).
 
-## E3: Waren-Zuordnung je Rechnungssteller
+## E3: Positions-Zuordnung je Rechnungssteller
 
-Ziel: Lager-Waren aus E-Rechnungen (v. a. Metro) nicht mehr als Kategorie-Posten, sondern als Waren-Posten vorbelegen.
-Gelernte Zuordnung, keine KI und kein Abgleich über den Namen.
+Ziel: wiederkehrende Positionen aus E-Rechnungen (v. a. Metro) passend vorbelegen: Lager-Waren als Waren-Posten, sonstige
+wiederkehrende Einkäufe (z. B. Kopierpapier, keine Ware) als Kategorie-Posten mit festem Artikel und fester Kategorie statt
+Rechnungstext und Kategorie aus dem letzten Beleg. Gelernte Zuordnung, keine KI und kein Abgleich über den Namen.
 
-- **Zuordnung:** neue Tabelle (Rechnungssteller, Schlüssel, Ware, Gebinde, Faktor). Schlüssel: Artikelnummer (BT-155),
-  sonst GTIN (BT-157), sonst normalisierter Positionstext. Faktor = Gebinde je Rechnungsmenge (Standard 1, z. B. Flaschen
-  statt Kästen).
-- **Vorbelegung:** Position mit bekannter Zuordnung → Waren-Posten (Ware, Gebinde, Anzahl = Menge × Faktor, Preis je
-  Gebinde); übrige Positionen bleiben Kategorie-Posten.
-- **Lernen:** Aktion „Ware zuordnen“ an einem Kategorie-Posten aus der E-Rechnung wandelt ihn in einen Waren-Posten um und
-  speichert die Zuordnung (beim Buchen, nicht schon im Entwurf). Zuordnungen am Rechnungssteller einsehbar und löschbar.
+- **Zuordnung:** neue Tabelle (Rechnungssteller, Schlüssel, Ziel). Schlüssel: Artikelnummer (BT-155), sonst GTIN (BT-157),
+  sonst normalisierter Positionstext; je Rechnungssteller und Schlüssel genau eine Zuordnung. Ziel ist eins von beiden:
+  - **Ware:** Ware, Gebinde, Faktor = Gebinde je Rechnungsmenge (Standard 1, z. B. Flaschen statt Kästen).
+  - **Kategorie:** Artikel (`fin_artikel`, z. B. „Kopierpapier“) und Kategorie (Aufwandskonto).
+- **Vorbelegung:** Position mit Waren-Zuordnung → Waren-Posten (Ware, Gebinde, Anzahl = Menge × Faktor, Preis je Gebinde);
+  mit Kategorie-Zuordnung → Kategorie-Posten mit Artikel und Kategorie aus der Zuordnung (Menge, Preis, Steuersatz aus der
+  Rechnung); ohne Zuordnung wie bisher Kategorie-Posten mit Rechnungstext und Kategorie aus dem letzten Beleg.
+- **Lernen:** An Posten aus der E-Rechnung die Aktionen „Ware zuordnen“ (wandelt in einen Waren-Posten um) und „Zuordnung
+  merken“ (Kategorie-Posten: Artikel und Kategorie, wie sie im Posten stehen). Gespeichert wird beim Buchen, nicht schon im
+  Entwurf; eine neue Zuordnung für denselben Schlüssel ersetzt die alte. Zuordnungen am Rechnungssteller einsehbar und löschbar.
 - **Zu beachten:** Waren-Posten brauchen `eRechnungPosition` (Teilübernahme „privat“, `belegVereinsPosten`). Pfand: Waren-Posten
   ziehen `pfandCent` je Gebinde ab; weist die Rechnung den Pfand als eigene Position aus (Leergut-Posten), darf er nicht doppelt
-  zählen.
-- Docs: `docs/finanzen.md` (Belege), `docs/waren.md` (Zugang über Beleg).
+  zählen. Rabatte stecken bei BG-27/BT-147 im Positionsbetrag; Dokument-Nachlässe (BG-20) bleiben eigene Posten (erst mit einer
+  echten Metro-Rechnung entscheiden, ob sie einer Position zugerechnet werden).
+- Docs: `docs/finanzen.md` (Belege, Rechnungssteller), `docs/waren.md` (Zugang über Beleg).
 
 ## A1: Stammdaten für den Ausgang
 
@@ -232,7 +237,7 @@ Gelernte Zuordnung, keine KI und kein Abgleich über den Namen.
 
 1. **E1 + Spike V** (eine Session, Januar 2027): Shared-Modul lesen/prüfen, Upload, Vorbelegung, Ansicht.
 2. **E2** (eine Session, Q1 2027): Postfach, Job, Prüfliste, Push. Voraussetzung: Postfach + Secret eingerichtet.
-   **E3** (eigene Session nach dem Merge von E1): Waren-Zuordnung.
+   **E3** (eigene Session nach dem Merge von E1): Positions-Zuordnung (Ware oder Kategorie).
 3. **A1 + A2 + Spike Z** (eine Session, Q2 2027): Stammdaten, XML, ZUGFeRD, Abgleich.
 4. **A3** (eine Session, Q2/Q3 2027): Versand-Dialog und Protokoll.
 5. Ab Herbst 2027 Probelauf: echte ZUGFeRD-Rechnungen an zwei, drei Geschäftspartner, Rückmeldung einholen, bevor es
