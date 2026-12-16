@@ -212,14 +212,16 @@ export const belegPostenWareSchema = z.object({
 });
 
 /**
- * Returned empties, booked against the Pfand Konto. The quantity counts the returned pieces (> 0 is a
- * return, 0 is caught by `belegPruefen`), the price is the deposit per piece (>= 0); the amount of the
- * item is negative (`postenBetrag`).
+ * Empties, booked against the Pfand Konto. The quantity counts the pieces: > 0 is a return (the amount
+ * of the item is negative), < 0 is deposit paid (the amount is positive); 0 is caught by `belegPruefen`.
+ * The price is the deposit per piece (>= 0), see `postenBetrag`.
  */
 export const belegPostenLeergutSchema = z.object({
   art: z.literal('leergut'),
   text: textFeld,
-  anzahlMilli: anzahlMilliFeld.min(0, 'Die Anzahl beim Leergut darf nicht negativ sein.'),
+  /** Index of the position in the stored e-invoice this item comes from (`ERechnung.positionen`). */
+  eRechnungPosition: z.number().int().min(0).max(9999).optional(),
+  anzahlMilli: anzahlMilliFeld,
   einzelpreisCent: centFeld.min(0, 'Der Pfand je Stück darf nicht negativ sein.'),
   preisFormel: preisFormelFeld,
   steuersatz: steuersatzFeld,
@@ -318,7 +320,10 @@ export const belegEinreichenSchema = z.object({
       z.discriminatedUnion('art', [
         belegPostenKategorieSchema,
         belegPostenWareSchema.omit({ kategorieId: true }),
-        belegPostenLeergutSchema,
+        // Members only return empties; bought deposit (negative quantity) is for the Finanzer:in.
+        belegPostenLeergutSchema.extend({
+          anzahlMilli: anzahlMilliFeld.min(0, 'Die Anzahl beim Leergut darf nicht negativ sein.'),
+        }),
       ]),
     )
     .max(BELEG_POSTEN_ANZAHL_MAX, `Höchstens ${BELEG_POSTEN_ANZAHL_MAX} Posten erlaubt.`)
@@ -738,7 +743,7 @@ export function belegVereinsPosten<T extends Pick<BelegEntwurfDaten, 'posten' | 
     posten: daten.posten.filter(
       (p) =>
         !(
-          p.art === 'kategorie' &&
+          (p.art === 'kategorie' || p.art === 'leergut') &&
           p.eRechnungPosition !== undefined &&
           set.has(p.eRechnungPosition)
         ),

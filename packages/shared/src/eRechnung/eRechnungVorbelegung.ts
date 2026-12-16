@@ -1,11 +1,11 @@
-import { einzelpreisAusGesamt, type BelegKorrektur } from '../belege';
+import { einzelpreisAusGesamt, postenBetrag, type BelegKorrektur } from '../belege';
 import { E_RECHNUNG_TYP_GUTSCHRIFT, type ERechnung } from './eRechnungTypen';
 
 /** Rounds half away from zero. */
 const runde = (x: number): number => (x < 0 ? -Math.round(-x) : Math.round(x));
 
 /** One Kategorie item of the suggestion (shape of `belegPostenKategorieSchema` with the e-invoice link). */
-export interface ERechnungVorschlagPosten {
+export interface ERechnungVorschlagKategoriePosten {
   art: 'kategorie';
   kategorieId: string | null;
   text: string;
@@ -16,6 +16,25 @@ export interface ERechnungVorschlagPosten {
   /** Index into `ERechnung.positionen`; absent for allowances and charges on document level. */
   eRechnungPosition?: number;
 }
+
+/**
+ * One Leergut item (deposit or returned empties, shape of `belegPostenLeergutSchema`): a negative
+ * `anzahlMilli` is deposit paid (positive amount), a positive one a return (negative amount).
+ */
+export interface ERechnungVorschlagLeergutPosten {
+  art: 'leergut';
+  text: string;
+  anzahlMilli: number;
+  einzelpreisCent: number;
+  steuersatz: number;
+  eRechnungPosition: number;
+}
+
+export type ERechnungVorschlagPosten =
+  ERechnungVorschlagKategoriePosten | ERechnungVorschlagLeergutPosten;
+
+/** Positions whose text names a deposit or returned empties. */
+const PFAND_TEXT = /pfand|leergut/i;
 
 /** Suggestion for a Beleg draft (fits `BelegEntwurfDatenInput`). */
 export interface ERechnungVorschlag {
@@ -60,12 +79,26 @@ export function eRechnungVorbelegung(
       `Die Rechnung lautet auf ${modell.waehrung}, die Beträge sind nicht umgerechnet.`,
     );
 
+  let pfandAnzahl = 0;
   const posten: ERechnungVorschlagPosten[] = modell.positionen.map((p, i) => {
     const gesamtCent = vorzeichen * p.nettoCent;
+    const text = kuerzen(p.text.trim() || `Position ${p.nummer ?? i + 1}`);
+    if (PFAND_TEXT.test(p.text) && p.mengeMilli !== 0 && gesamtCent !== 0) {
+      pfandAnzahl++;
+      const menge = Math.abs(p.mengeMilli);
+      return {
+        art: 'leergut',
+        text,
+        anzahlMilli: gesamtCent > 0 ? -menge : menge,
+        einzelpreisCent: einzelpreisAusGesamt(Math.abs(gesamtCent), menge),
+        steuersatz: p.steuersatz,
+        eRechnungPosition: i,
+      };
+    }
     return {
       art: 'kategorie',
       kategorieId,
-      text: kuerzen(p.text.trim() || `Position ${p.nummer ?? i + 1}`),
+      text,
       anzahlMilli: p.mengeMilli,
       einzelpreisCent: einzelpreisAusGesamt(gesamtCent, p.mengeMilli),
       gesamtCent,
@@ -73,6 +106,10 @@ export function eRechnungVorbelegung(
       eRechnungPosition: i,
     };
   });
+  if (pfandAnzahl > 0)
+    hinweise.push(
+      `${pfandAnzahl} ${pfandAnzahl === 1 ? 'Position' : 'Positionen'} als Pfand/Leergut erkannt, ${pfandAnzahl === 1 ? 'sie steht' : 'sie stehen'} unter Leergut und ${pfandAnzahl === 1 ? 'bucht' : 'buchen'} auf „Pfand/Leergut“.`,
+    );
   for (const n of modell.nachlaesse) {
     const gesamtCent = vorzeichen * (n.art === 'nachlass' ? -n.betragCent : n.betragCent);
     posten.push({
@@ -88,7 +125,10 @@ export function eRechnungVorbelegung(
 
   // Per tax rate: what the invoice states (BT-116/BT-117) minus what `belegBerechnen` calculates.
   const summen = new Map<number, number>();
-  for (const p of posten) summen.set(p.steuersatz, (summen.get(p.steuersatz) ?? 0) + p.gesamtCent);
+  for (const p of posten) {
+    const betrag = p.art === 'leergut' ? postenBetrag(p) : p.gesamtCent;
+    summen.set(p.steuersatz, (summen.get(p.steuersatz) ?? 0) + betrag);
+  }
   const korrekturen: BelegKorrektur[] = [];
   for (const [satz, summe] of summen) {
     const eintraege = modell.steuern.filter((s) => s.steuersatz === satz);

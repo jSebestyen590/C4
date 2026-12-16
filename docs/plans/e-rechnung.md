@@ -18,7 +18,8 @@ A1 Stammdaten · A2 ZUGFeRD erzeugen · A3 Versand per Mail · Reihenfolge und S
 - **Was zählt:** Eine E-Rechnung ist strukturiert nach EN 16931: XRechnung (UBL oder CII) oder ZUGFeRD/Factur-X ab
   Profil EN16931 (MINIMUM und BASIC-WL sind keine E-Rechnung). Bei ZUGFeRD gilt das **XML**, nicht das PDF-Bild.
   Laut zweitem BMF-Schreiben (15.10.2025): Formatfehler (XML nicht EN-16931-lesbar) → keine E-Rechnung, also beim
-  Lieferanten neu anfordern; Fehler in Feldern, die § 14 UStG nicht verlangt, sind unschädlich.
+  Lieferanten neu anfordern; Schematron-Regelverstöße (BR-*), Rechenfehler und Fehler in Feldern, die § 14 UStG nicht
+  verlangt, sind unschädlich (gelber Hinweis).
 - **Aufbewahrung (GoBD):** Das empfangene Original (XML bzw. ZUGFeRD-PDF) unverändert und maschinell auswertbar
   aufbewahren. Eine eigene Anzeige ist nur Ansicht.
 - **Ausstellen:** Ab 01.01.2028 für Umsätze an andere inländische Unternehmen (B2B). 2027 darf der Verein (Umsatz
@@ -85,7 +86,7 @@ Antworten auf die offenen Fragen: siehe „Geklärt“.
   Dateivorschau im Beleg-Entwurf und auf der Belegseite; „Original herunterladen“ (XML bzw. PDF).
 - **Teilübernahme:** Positionen als „privat“ markierbar (siehe „Geklärt“, gemischte Metro-Rechnung), neues Konto
   „Forderungen an Mitglieder“ im Kontenplan.
-- **Formatfehler:** Hinweis „Keine gültige E-Rechnung, beim Lieferanten neu anfordern“; Buchen bleibt möglich
+- **Formatfehler (rot, nur nicht lesbar/DTD/Profil/fehlende Pflichtangaben):** Hinweis „Keine gültige E-Rechnung, beim Lieferanten neu anfordern“; Buchen bleibt möglich
   (Übergangszeit, Vorsteuer-Risiko trägt die Finanzer:in), die Meldung steht am Beleg.
 - Validierung per Schematron erst nach Spike V (siehe unten).
 
@@ -109,6 +110,9 @@ bis auf einen fremden Themen-Spec.
   Privatanteil einer Gutschrift negativ; Nachlässe/Zuschläge bleiben voll beim Verein; Rundungskorrekturen des Vorschlags gelten für
   die volle Rechnung (bei Teilübernahme ggf. 1 ct von Hand ausgleichen); der E-Rechnung-Block steht zwischen Kopfdaten und Posten, nicht
   neben der Vorschau; das Mitglied des Privatanteils wird geleert, wenn keine Position mehr privat ist.
+- **Pfand/Leergut:** Die Vorbelegung (`eRechnungVorbelegung`) macht Positionen mit „Pfand“ oder „Leergut“ im Text zu Leergut-Posten
+  (Konto `pfand`), nicht zu Aufwand: bezahltes Pfand = negative Anzahl, Rückgabe = positive Anzahl. Dafür darf `leergut` eine negative
+  Anzahl und `eRechnungPosition` haben (`belegVereinsPosten` filtert beide Arten). Fixture `cii-pfand-leergut`.
 - **Lambda-Speicher:** bleibt bei 512 MB. Auf dev nach Uploads von CII, UBL und ZUGFeRD-PDF höchstens 428 MB genutzt (ohne
   E-Rechnung 400 MB), kein Out-of-Memory. Treten OOMs auf, auf 768 MB erhöhen.
 - **Offen:** Flow-Specs (`Spec: ja` unten) vor dem Merge; Schematron-Meldungen sind englisch; Mitglieder-Seiten zeigen bei XML nur Hinweis
@@ -375,16 +379,25 @@ Vorbedingung: Beleg B-2026-0026 (RE-2026-04711, Großhandel Muster GmbH) existie
 3. Klick „Entwurf verwerfen“, dann Klick „Verwerfen“ im Dialog „Entwurf verwerfen?“
    Erwartet: zurück auf /finanzen/belege
 
-### E-Rechnung mit Formatfehler (CII)
+### E-Rechnung mit Rechenfehler (CII)
 
 Route: /finanzen/belege/neu · Breite: Desktop · Spec: ja (ändert Daten; die XML-Datei braucht die Gesamtsumme 205,46 statt 199,46 in GrandTotalAmount und DuePayableAmount)
 Vorbedingung: Beleg B-2026-0026 existiert; Datei cii-falsche-summe.xml
 
 1. Datei „cii-falsche-summe.xml“ in das Datei-Input laden
-   Erwartet: Alert „Mögliche Dublette“; Alert „Keine gültige E-Rechnung, beim Lieferanten neu anfordern. Buchen bleibt möglich, das Vorsteuer-Risiko trägst du.“; Text „Netto plus USt ergibt 199,46 €, die Rechnung nennt 205,46 € als Gesamtbetrag mit USt.“; Button „Prüfen und buchen“ aktiv
+   Erwartet: Alert „Mögliche Dublette“; gelber Alert „E-Rechnung geprüft: Hinweise“ mit der Zeile „Gültige E-Rechnung. Die Abweichungen unten verhindern den Vorsteuerabzug nicht; Rechenfehler am besten beim Lieferanten korrigieren lassen.“ (statt „Keine gültige E-Rechnung…“); Text „Netto plus USt ergibt 199,46 €, die Rechnung nennt 205,46 € als Gesamtbetrag mit USt.“; Button „Prüfen und buchen“ aktiv
 2. Klick „Details der Prüfung (1)“
    Erwartet: Text „Regelverstoß BR-CO-15“
 3. Klick „Entwurf verwerfen“, Klick „Verwerfen“
+
+### E-Rechnung mit fehlender Steuernummer (rot)
+
+Route: /finanzen/belege/neu · Breite: Desktop · Spec: ja (ändert Daten, Entwurf anlegen/verwerfen)
+Vorbedingung: Datei 11-fehler-ohne-ustid.xml aus den Beispieldateien (Verkäufer ohne USt-IdNr. und Steuernummer)
+
+1. Datei „11-fehler-ohne-ustid.xml“ in das Datei-Input laden
+   Erwartet: roter Alert „Keine gültige E-Rechnung, beim Lieferanten neu anfordern. Buchen bleibt möglich, das Vorsteuer-Risiko trägst du.“; Text „Die USt-IdNr. oder Steuernummer des Verkäufers fehlt.“
+2. Klick „Entwurf verwerfen“, Klick „Verwerfen“
 
 ### E-Rechnung XRechnung (UBL) mit neuem Rechnungssteller
 
@@ -411,6 +424,19 @@ Vorbedingung: Rechnungssteller „Großhandel Muster GmbH“ mit USt-IdNr. DE123
 
 Route: /finanzen/belege/<id von B-2026-0026> · Breite: Desktop · Spec: nein (reine Anzeige)
 Erwartet: „Summe (Vereinsanteil)“ 163,39 €, „Privatanteil“ 36,07 €, „Rechnungsbetrag“ 199,46 €
+
+### E-Rechnung mit Pfand und Leergut
+
+Route: /finanzen/belege/neu · Breite: Desktop · Spec: ja (ändert Daten, Finanzen-Pfad)
+Vorbedingung: Datei 15-grosshandel-pfand-leergut.xml aus den Beispieldateien (`e-rechnung-beispiele`, als Fixture `cii-pfand-leergut`)
+
+1. Datei „15-grosshandel-pfand-leergut.xml“ in das Datei-Input laden
+   Erwartet: Entwurf mit Hinweis „4 Positionen als Pfand/Leergut erkannt …“; Tabelle Leergut mit 4 Zeilen (zwei mit negativer Anzahl: „Pfand Kasten …“ −4, „Pfand Milchflasche“ −10), Tabelle Kategorien mit 3 Zeilen; Differenz 0,00 €
+2. Schalter „Position 2 ist privat“ einschalten
+   Erwartet: Leergut-Zeile „Pfand Kasten …“ verschwindet
+3. Schalter „Position 2 ist privat“ ausschalten
+   Erwartet: die Zeile „Pfand Kasten …“ kommt zurück
+4. Klick „Entwurf verwerfen“, Klick „Verwerfen“
 
 ### Posteingang: Eingang übernehmen und buchen
 

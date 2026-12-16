@@ -345,6 +345,7 @@ function postenZuDaten(p: PostenZeile): BelegPosten {
       einzelpreisCent: basis.einzelpreisCent,
       ...(basis.preisFormel && { preisFormel: basis.preisFormel }),
       steuersatz: basis.steuersatz,
+      ...(p.eRechnungPosition !== null && { eRechnungPosition: p.eRechnungPosition }),
     };
   }
   if (p.art === 'ware') {
@@ -460,7 +461,7 @@ function postenZuZeile(p: BelegPosten): PostenZeile {
     wareId: ware?.wareId ?? null,
     gebindeId: ware?.gebindeId ?? null,
     pfandCent: ware?.pfandCent ?? null,
-    eRechnungPosition: p.art === 'kategorie' ? (p.eRechnungPosition ?? null) : null,
+    eRechnungPosition: p.art === 'ware' ? null : (p.eRechnungPosition ?? null),
   };
 }
 
@@ -512,11 +513,6 @@ export function formularFehler(
       fehler.push({ feld: 'posten', meldung: `${n}: Bitte gib den Einzelpreis an.` });
     if (p.art === 'leergut' && p.einzelpreisCent !== null && p.einzelpreisCent < 0)
       fehler.push({ feld: 'posten', meldung: `${n}: Das Pfand je Stück darf nicht negativ sein.` });
-    if (p.art === 'leergut' && (anzahlLesen(p.anzahl) ?? 0) < 0)
-      fehler.push({
-        feld: 'posten',
-        meldung: `${n}: Die zurückgegebene Anzahl muss größer als 0 sein.`,
-      });
   });
   return fehler;
 }
@@ -613,17 +609,29 @@ export const vorschlagPostenZuZeile = (
   p: ERechnungVorschlagPosten,
   kategorieId: string | null,
 ): PostenZeile =>
-  postenZuZeile({
-    art: 'kategorie',
-    kategorieId,
-    text: p.text,
-    eRechnungPosition: p.eRechnungPosition,
-    anzahlMilli: p.anzahlMilli,
-    einzelpreisCent: p.einzelpreisCent,
-    gesamtCent: p.gesamtCent,
-    preisFormel: null,
-    steuersatz: p.steuersatz,
-  });
+  postenZuZeile(
+    p.art === 'leergut'
+      ? {
+          art: 'leergut',
+          text: p.text,
+          eRechnungPosition: p.eRechnungPosition,
+          anzahlMilli: p.anzahlMilli,
+          einzelpreisCent: p.einzelpreisCent,
+          preisFormel: null,
+          steuersatz: p.steuersatz,
+        }
+      : {
+          art: 'kategorie',
+          kategorieId,
+          text: p.text,
+          eRechnungPosition: p.eRechnungPosition,
+          anzahlMilli: p.anzahlMilli,
+          einzelpreisCent: p.einzelpreisCent,
+          gesamtCent: p.gesamtCent,
+          preisFormel: null,
+          steuersatz: p.steuersatz,
+        },
+  );
 
 /** Kategorie of the items that come from the e-invoice (the first one that has one), else `vorgabe`. */
 export const eRechnungKategorieId = (

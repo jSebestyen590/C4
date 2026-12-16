@@ -670,6 +670,34 @@ describe('E-Rechnung im Formular', () => {
     expect(daten.privat).toBeNull();
   });
 
+  it('übernimmt Pfand als Leergut mit negativer Anzahl und schaltet es privat', () => {
+    const pfandModell: ERechnung = {
+      ...modell,
+      positionen: [position('Cola', 1000, 1900), position('Pfand Kasten', 1240, 1900)],
+    };
+    const v = eRechnungVorbelegung(pfandModell, null);
+    const start = vorschlagUebernehmen(leeresFormular(), v, 'k1', null);
+    const leergut = start.posten.find((p) => p.art === 'leergut');
+    expect(leergut).toMatchObject({
+      text: 'Pfand Kasten',
+      anzahl: '-1',
+      einzelpreisCent: 1240,
+      kategorieId: null,
+      eRechnungPosition: 1,
+    });
+    expect(formularZuDaten(start).posten).toContainEqual(
+      expect.objectContaining({ art: 'leergut', anzahlMilli: -1000, eRechnungPosition: 1 }),
+    );
+
+    const privat = privatUmschalten(start, pfandModell, 1, 'k1');
+    expect(privat.posten.map((p) => p.text)).toEqual(['Cola']);
+    const zurueck = privatUmschalten(privat, pfandModell, 1, 'k1');
+    expect(zurueck.posten.map((p) => [p.art, p.text, p.anzahl, p.eRechnungPosition])).toEqual([
+      ['kategorie', 'Cola', '1', 0],
+      ['leergut', 'Pfand Kasten', '-1', 1],
+    ]);
+  });
+
   it('ersetzt vorhandene Posten und behält den Rechnungssteller ohne Treffer', () => {
     const alt = { ...voll(), rechnungsstellerId: 'x' };
     const f = vorschlagUebernehmen(alt, vorschlag, null, null);
