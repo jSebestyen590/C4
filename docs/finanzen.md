@@ -584,6 +584,9 @@ Entwürfe, Buchen, Erstattung und Rechnungssteller `finanzen:buchen`, Einreichen
   Vorschlag (`eRechnungVorbelegung`), den Rechnungssteller (Treffer per USt-IdNr., sonst Steuernummer, sonst Name; sonst
   `neuerRechnungssteller`), die Dublette (gebuchter Beleg mit gleichem Steller und Rechnungsnummer) und die Kategorie des
   zuletzt gebuchten Belegs des Stellers. `fremd_nummer` (Rechnungsnummer des Stellers) gibt die Warnung `nummer_doppelt`.
+  **USt-Prüfung:** Hat der Entwurf eine E-Rechnung (kein Eigenbeleg), vergleicht `ustAbweichungen` (`@c4/shared`) die USt je Steuersatz des
+  Belegs (Vereinsposten mit Korrekturen plus Privatanteil) mit der Steuer-Aufstellung der E-Rechnung (BT-117, bei Gutschrift negativ). Weicht ein
+  Satz ab, gibt es die bestätigbare Warnung `ust_abweichung` („7 %: Posten …, E-Rechnung …“); sie blockiert nicht, damit fehlerhafte E-Rechnungen buchbar bleiben.
 - **Teilübernahme:** `privat: {positionen, mitgliedId}` im Entwurf markiert Positionen der E-Rechnung als privat. Die API rechnet
   den Privatanteil (brutto, bei Gutschrift negativ) aus dem gespeicherten Modell (`privatanteilBerechnen`), bucht die privaten
   Posten nicht (`belegVereinsPosten`) und speichert `privat` mit `privatCent` am Beleg. Zahlweg Bank/Bar: zusätzliche Zeile auf das

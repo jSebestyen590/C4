@@ -119,6 +119,7 @@ bis auf einen fremden Themen-Spec.
   Positionstabelle der `ERechnungAnsicht` so kompakt wie die Posten-Tabellen. Waren-Zuordnung je Rechnungssteller und
   Artikelnummer/GTIN (gelernt, nicht per KI) wird E3 (eigene Session nach dem Merge).
   Feedback 2: Übernahme-Dialog nennt den Rechnungssteller.
+  Feedback 3: Warnung `ust_abweichung` beim Buchen, wenn die USt je Steuersatz (Posten plus Privatanteil) von der E-Rechnung abweicht (`ustAbweichungen`, `eRechnungUst.ts`).
 - **Offen:** Flow-Specs (`Spec: ja` unten) vor dem Merge; Schematron-Meldungen sind englisch; Mitglieder-Seiten zeigen bei XML nur Hinweis
   und Download; `entwurfKopieren` übernimmt keine E-Rechnung-Daten; Testdaten auf dev (B-2026-0026, „Großhandel Muster GmbH“) ohne
   E2E-Präfix.

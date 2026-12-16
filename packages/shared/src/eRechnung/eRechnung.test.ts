@@ -20,6 +20,7 @@ import {
   eRechnungVorbelegung,
   istERechnungAnhangsname,
   privatanteilBerechnen,
+  ustAbweichungen,
   pruefungZusammenfuehren,
   type ERechnung,
 } from './index';
@@ -511,5 +512,70 @@ describe('Dateitypen', () => {
     expect(istERechnungAnhangsname('ZUGFeRD-invoice.xml')).toBe(true);
     expect(istERechnungAnhangsname('zugferd-INVOICE.xml')).toBe(true);
     expect(istERechnungAnhangsname('foto.xml')).toBe(false);
+  });
+});
+
+describe('ustAbweichungen', () => {
+  const dateien = [
+    'cii-en16931-grosshandel.xml',
+    'cii-falsche-summe.xml',
+    'ubl-xrechnung-rechnung.xml',
+    'ubl-creditnote.xml',
+    'cii-pfand-leergut.xml',
+  ];
+  const aufbau = (name: string, privat: number[] = []) => {
+    const m = modellVon(name);
+    const v = eRechnungVorbelegung(m, 'wareneinkauf');
+    const daten = belegEntwurfDatenSchema.parse({
+      rechnungsstellerId: 'r1',
+      belegdatum: v.belegdatum,
+      modus: v.modus,
+      posten: v.posten,
+      korrekturen: v.korrekturen,
+      belegsummeCent: v.belegsummeCent,
+      privat: privat.length ? { positionen: privat, mitgliedId: null } : null,
+      zahlweg: 'auslage',
+      mitgliedId: 'm1',
+      datei: null,
+      eigenbelegBegruendung: 'Testdatei',
+    });
+    return { m, daten };
+  };
+
+  it.each(dateien)('unchanged suggestion has no deviation (%s)', (name) => {
+    const { m, daten } = aufbau(name);
+    expect(ustAbweichungen(m, { ...daten, eigenbeleg: false })).toEqual([]);
+  });
+
+  it('Teilübernahme has no deviation', () => {
+    const { m, daten } = aufbau('cii-en16931-grosshandel.xml', [0, 2]);
+    expect(ustAbweichungen(m, { ...daten, eigenbeleg: false })).toEqual([]);
+  });
+
+  it('a changed Steuersatz deviates at both rates', () => {
+    const { m, daten } = aufbau('cii-en16931-grosshandel.xml');
+    const i = daten.posten.findIndex((p) => p.steuersatz === 700);
+    const geaendert = {
+      ...daten,
+      eigenbeleg: false,
+      posten: daten.posten.map((p, j) => (j === i ? { ...p, steuersatz: 1900 } : p)),
+      korrekturen: [],
+    };
+    const a = ustAbweichungen(m, geaendert);
+    expect(a.map((x) => x.satz)).toEqual([1900, 700]);
+    expect(a[0]!.belegCent).toBeGreaterThan(a[0]!.eRechnungCent);
+    expect(a[1]!.belegCent).toBeLessThan(a[1]!.eRechnungCent);
+  });
+
+  it('an Eigenbeleg is not checked', () => {
+    const { m, daten } = aufbau('cii-en16931-grosshandel.xml');
+    expect(
+      ustAbweichungen(m, {
+        ...daten,
+        eigenbeleg: true,
+        posten: daten.posten.map((p) => ({ ...p, steuersatz: 1900 })),
+        korrekturen: [],
+      }),
+    ).toEqual([]);
   });
 });
