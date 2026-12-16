@@ -55,6 +55,16 @@ export const eRechnungParteiSchema = z.object({
 });
 export type ERechnungPartei = z.output<typeof eRechnungParteiSchema>;
 
+/** Line level allowance (BG-27) or charge (BG-28), already contained in the line amount. The amount is positive. */
+export const eRechnungPositionNachlassSchema = z.object({
+  art: z.enum(['nachlass', 'zuschlag']),
+  /** BT-136 / BT-141 */
+  betragCent: z.number().int(),
+  /** BT-139 / BT-144 */
+  grund: text,
+});
+export type ERechnungPositionNachlass = z.output<typeof eRechnungPositionNachlassSchema>;
+
 export const eRechnungPositionSchema = z.object({
   /** BT-126 */
   nummer: text,
@@ -72,6 +82,12 @@ export const eRechnungPositionSchema = z.object({
   einheit: text,
   /** BT-146 rounded to cent; the exact amount is `nettoCent` */
   nettopreisCent: z.number().int(),
+  /** BT-148 gross price per unit, rounded to cent; null if not given */
+  bruttopreisCent: z.number().int().nullable().default(null),
+  /** BT-147 price discount per unit, rounded to cent; null if not given */
+  preisrabattCent: z.number().int().nullable().default(null),
+  /** BG-27 / BG-28, included in `nettoCent` */
+  nachlaesse: z.array(eRechnungPositionNachlassSchema).default([]),
   /** BT-131 */
   nettoCent: z.number().int(),
   /** BT-151 (S, Z, E, ...) */

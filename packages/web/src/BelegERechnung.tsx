@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Anchor, Button, Group, Paper, Stack, Text } from '@mantine/core';
+import { Alert, Anchor, Button, Group, Paper, Stack, Switch, Text } from '@mantine/core';
 import { Link } from 'react-router-dom';
 import {
   centAnzeigen,
@@ -30,6 +30,7 @@ export function BelegERechnung({
   uebernehmenMitBestaetigung,
   onUebernehmen,
   onPrivat,
+  onPrivatAus,
   onPrivatMitglied,
   onRechnungsstellerAnlegen,
   anlegenLaeuft,
@@ -45,12 +46,17 @@ export function BelegERechnung({
   uebernehmenMitBestaetigung: boolean;
   onUebernehmen: () => void;
   onPrivat: (index: number) => void;
+  /** Takes all private positions back and clears the member (switch "Rechnung enthält private Positionen" off). */
+  onPrivatAus: () => void;
   onPrivatMitglied: (sub: string | null) => void;
   onRechnungsstellerAnlegen: () => void;
   anlegenLaeuft: boolean;
   anlegenFehler: string | null;
 }>) {
   const [frage, setFrage] = useState(false);
+  // Private positions are the exception: the switch shows the "privat" column only when needed.
+  const [privatAn, setPrivatAn] = useState(form.privatPositionen.length > 0);
+  const [frageAus, setFrageAus] = useState(false);
   const { modell, vorschlag } = lesen;
   const privat =
     modell && form.privatPositionen.length > 0
@@ -110,13 +116,25 @@ export function BelegERechnung({
             </Button>
           </Group>
         )}
+        {modell && (
+          <Switch
+            size="md"
+            label="Rechnung enthält private Positionen"
+            checked={privatAn}
+            onChange={(e) => {
+              if (e.currentTarget.checked) setPrivatAn(true);
+              else if (form.privatPositionen.length > 0) setFrageAus(true);
+              else setPrivatAn(false);
+            }}
+          />
+        )}
         <ERechnungAnsicht
           modell={modell}
           pruefung={lesen.pruefung}
           dateiUrl={dateiUrl}
           dateiName={form.datei?.name}
           privatPositionen={form.privatPositionen}
-          onPrivat={modell ? onPrivat : undefined}
+          onPrivat={modell && privatAn ? onPrivat : undefined}
         />
         {privat && (
           <Paper withBorder p="sm" bg="var(--mantine-color-yellow-0)" data-testid="privatanteil">
@@ -145,6 +163,22 @@ export function BelegERechnung({
           </Paper>
         )}
       </Stack>
+      {frageAus && (
+        <BestaetigenDialog
+          titel="Private Positionen zurücknehmen"
+          bestaetigenText="Zurücknehmen"
+          color="blue"
+          onClose={() => setFrageAus(false)}
+          onBestaetigt={async () => {
+            onPrivatAus();
+            setPrivatAn(false);
+            setFrageAus(false);
+          }}
+        >
+          Alle privaten Positionen werden wieder als Vereinsposten übernommen, das Mitglied des
+          Privatanteils wird geleert.
+        </BestaetigenDialog>
+      )}
       {frage && (
         <BestaetigenDialog
           titel="Aus E-Rechnung übernehmen"

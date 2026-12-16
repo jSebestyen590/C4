@@ -19,12 +19,14 @@ import {
   E_RECHNUNG_TYP_GUTSCHRIFT,
   datumAnzeigen,
   formatEuro,
+  positionPreis,
   type ERechnung,
   type ERechnungPartei,
   type ERechnungPosition,
   type ERechnungPruefung,
 } from '@c4/shared';
 import { anzahlText } from './belegFormular';
+import { einheitText } from './eRechnungEinheit';
 import { KartenOderTabelle } from './KartenOderTabelle';
 import { satzProzent } from './steuersaetze';
 
@@ -44,54 +46,6 @@ const TYP_TEXT: Record<string, string> = {
 };
 export const eRechnungTypText = (typ: string | null): string =>
   typ ? (TYP_TEXT[typ] ?? `Dokumenttyp ${typ}`) : 'Rechnung';
-
-const EINHEIT_TEXT: Record<string, string> = {
-  C62: 'Stk',
-  H87: 'Stk',
-  PCE: 'Stk',
-  EA: 'Stk',
-  KGM: 'kg',
-  GRM: 'g',
-  LTR: 'l',
-  MLT: 'ml',
-  MTR: 'm',
-  HUR: 'Std',
-  DAY: 'Tag',
-  MON: 'Monat',
-  XPP: 'Packung',
-  XBX: 'Karton',
-  XCR: 'Kasten',
-  XBO: 'Flasche',
-  XBC: 'Kasten',
-  XPK: 'Packung',
-  XPA: 'Päckchen',
-  XSA: 'Sack',
-  XBG: 'Beutel',
-  XRO: 'Rolle',
-  XCT: 'Karton',
-  XCS: 'Kiste',
-  XCX: 'Dose',
-  XTN: 'Dose',
-  XBJ: 'Eimer',
-  XJR: 'Glas',
-  XKG: 'Fass',
-  XBA: 'Fass',
-  XTU: 'Tube',
-  XPX: 'Palette',
-  XBE: 'Bündel',
-  KMT: 'km',
-  CMT: 'cm',
-  MTK: 'm²',
-  MTQ: 'm³',
-  MIN: 'Min',
-  SET: 'Set',
-  PR: 'Paar',
-  DZN: 'Dutzend',
-  LS: 'pauschal',
-  WEE: 'Woche',
-  ANN: 'Jahr',
-};
-const einheitText = (code: string | null): string => (code ? (EINHEIT_TEXT[code] ?? code) : '');
 
 const ZAHLART_TEXT: Record<string, string> = {
   '10': 'Barzahlung',
@@ -290,30 +244,38 @@ export function ERechnungAnsicht({
     ['Zahlbetrag', m.summen.zahlbetragCent],
   ];
 
-  const positionKarte = ({ p, i }: { p: ERechnungPosition; i: number }) => (
-    <Paper withBorder p="sm" bg={privat.has(i) ? 'var(--mantine-color-gray-0)' : undefined}>
-      <Stack gap={4}>
-        <Group justify="space-between" wrap="nowrap" align="flex-start">
-          <Text fw={600} size="sm" style={{ overflowWrap: 'anywhere' }}>
-            {i + 1}. {p.text || 'Position'}
+  const positionKarte = ({ p, i }: { p: ERechnungPosition; i: number }) => {
+    const preis = positionPreis(p);
+    return (
+      <Paper withBorder p="sm" bg={privat.has(i) ? 'var(--mantine-color-gray-0)' : undefined}>
+        <Stack gap={4}>
+          <Group justify="space-between" wrap="nowrap" align="flex-start">
+            <Text fw={600} size="sm" style={{ overflowWrap: 'anywhere' }}>
+              {i + 1}. {p.text || 'Position'}
+            </Text>
+            <Text fw={600} size="sm" style={{ whiteSpace: 'nowrap' }}>
+              {formatEuro(p.nettoCent)}
+            </Text>
+          </Group>
+          <Text size="sm" c="dimmed">
+            {anzahlText(p.mengeMilli)} {einheitText(p.einheit, p.mengeMilli)} ×{' '}
+            {formatEuro(preis?.effektivCent ?? p.nettopreisCent)} netto, {satzProzent(p.steuersatz)}
           </Text>
-          <Text fw={600} size="sm" style={{ whiteSpace: 'nowrap' }}>
-            {formatEuro(p.nettoCent)}
-          </Text>
-        </Group>
-        <Text size="sm" c="dimmed">
-          {anzahlText(p.mengeMilli)} {einheitText(p.einheit)} × {formatEuro(p.nettopreisCent)}{' '}
-          netto, {satzProzent(p.steuersatz)}
-        </Text>
-        {p.beschreibung && (
-          <Text size="xs" c="dimmed" style={{ overflowWrap: 'anywhere' }}>
-            {p.beschreibung}
-          </Text>
-        )}
-        {privatSchalter(i)}
-      </Stack>
-    </Paper>
-  );
+          {preis && (
+            <Text size="xs" c="dimmed">
+              {preis.herleitung}
+            </Text>
+          )}
+          {p.beschreibung && (
+            <Text size="xs" c="dimmed" style={{ overflowWrap: 'anywhere' }}>
+              {p.beschreibung}
+            </Text>
+          )}
+          {privatSchalter(i)}
+        </Stack>
+      </Paper>
+    );
+  };
 
   return (
     <Stack gap="md">
@@ -381,19 +343,29 @@ export function ERechnungAnsicht({
                 {onPrivat && <Table.Th>privat</Table.Th>}
               </Table.Tr>
             }
-            zeile={({ p, i }) => (
-              <Table.Tr c={privat.has(i) ? 'dimmed' : undefined}>
-                <Table.Td>{i + 1}</Table.Td>
-                <Table.Td style={{ overflowWrap: 'anywhere' }}>{p.text}</Table.Td>
-                <Table.Td ta="right" style={{ whiteSpace: 'nowrap' }}>
-                  {anzahlText(p.mengeMilli)} {einheitText(p.einheit)}
-                </Table.Td>
-                <Table.Td ta="right">{formatEuro(p.nettopreisCent)}</Table.Td>
-                <Table.Td ta="right">{formatEuro(p.nettoCent)}</Table.Td>
-                <Table.Td ta="right">{satzProzent(p.steuersatz)}</Table.Td>
-                {onPrivat && <Table.Td>{privatSchalter(i, false)}</Table.Td>}
-              </Table.Tr>
-            )}
+            zeile={({ p, i }) => {
+              const preis = positionPreis(p);
+              return (
+                <Table.Tr c={privat.has(i) ? 'dimmed' : undefined}>
+                  <Table.Td>{i + 1}</Table.Td>
+                  <Table.Td style={{ overflowWrap: 'anywhere' }}>{p.text}</Table.Td>
+                  <Table.Td ta="right" style={{ whiteSpace: 'nowrap' }}>
+                    {anzahlText(p.mengeMilli)} {einheitText(p.einheit, p.mengeMilli)}
+                  </Table.Td>
+                  <Table.Td ta="right">
+                    {formatEuro(preis?.effektivCent ?? p.nettopreisCent)}
+                    {preis && (
+                      <Text size="xs" c="dimmed">
+                        {preis.herleitung}
+                      </Text>
+                    )}
+                  </Table.Td>
+                  <Table.Td ta="right">{formatEuro(p.nettoCent)}</Table.Td>
+                  <Table.Td ta="right">{satzProzent(p.steuersatz)}</Table.Td>
+                  {onPrivat && <Table.Td>{privatSchalter(i, false)}</Table.Td>}
+                </Table.Tr>
+              );
+            }}
           />
         )}
       </Stack>

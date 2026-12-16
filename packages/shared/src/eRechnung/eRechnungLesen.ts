@@ -191,6 +191,22 @@ function ciiLesen(wurzel: Knoten): ERechnung | string {
         nettopreisCent:
           centVon(kind(z, 'SpecifiedLineTradeAgreement.NetPriceProductTradePrice.ChargeAmount')) ??
           0,
+        bruttopreisCent: centVon(
+          kind(z, 'SpecifiedLineTradeAgreement.GrossPriceProductTradePrice.ChargeAmount'),
+        ),
+        preisrabattCent: centVon(
+          kind(
+            z,
+            'SpecifiedLineTradeAgreement.GrossPriceProductTradePrice.AppliedTradeAllowanceCharge.ActualAmount',
+          ),
+        ),
+        nachlaesse: liste(z, 'SpecifiedLineTradeSettlement.SpecifiedTradeAllowanceCharge').map(
+          (n) => ({
+            art: nachlassArt(txt(kind(n, 'ChargeIndicator.Indicator'))),
+            betragCent: centVon(kind(n, 'ActualAmount')) ?? 0,
+            grund: txt(kind(n, 'Reason')),
+          }),
+        ),
         nettoCent:
           centVon(
             kind(
@@ -325,6 +341,13 @@ function ublLesen(wurzel: Knoten, gutschrift: boolean): ERechnung {
       mengeMilli: milliVon(menge) ?? 0,
       einheit: attr(menge, 'unitCode'),
       nettopreisCent: centVon(kind(z, 'Price.PriceAmount')) ?? 0,
+      bruttopreisCent: centVon(kind(z, 'Price.AllowanceCharge.BaseAmount')),
+      preisrabattCent: centVon(kind(z, 'Price.AllowanceCharge.Amount')),
+      nachlaesse: liste(z, 'AllowanceCharge').map((n) => ({
+        art: nachlassArt(txt(kind(n, 'ChargeIndicator'))),
+        betragCent: centVon(kind(n, 'Amount')) ?? 0,
+        grund: txt(kind(n, 'AllowanceChargeReason')),
+      })),
       nettoCent: centVon(kind(z, 'LineExtensionAmount')) ?? 0,
       steuerKategorie: txt(kind(steuer, 'ID')),
       steuersatz: basispunkteVon(kind(steuer, 'Percent')) ?? 0,

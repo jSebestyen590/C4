@@ -27,6 +27,7 @@ import {
   postenSortieren,
   privatCentVon,
   privatHinweis,
+  privatAlleZuruecknehmen,
   privatUmschalten,
   vorschlagUebernehmen,
   ohneERechnung,
@@ -600,6 +601,9 @@ const position = (text: string, nettoCent: number, steuersatz: number) => ({
   mengeMilli: 1000,
   einheit: 'C62',
   nettopreisCent: nettoCent,
+  bruttopreisCent: null,
+  preisrabattCent: null,
+  nachlaesse: [],
   nettoCent,
   steuerKategorie: 'S',
   steuersatz,
@@ -696,6 +700,28 @@ describe('E-Rechnung im Formular', () => {
       ['kategorie', 'Cola', '1', 0],
       ['leergut', 'Pfand Kasten', '-1', 1],
     ]);
+  });
+
+  it('nimmt alle privaten Positionen zurück und leert das Mitglied', () => {
+    const pfandModell: ERechnung = {
+      ...modell,
+      positionen: [position('Cola', 1000, 1900), position('Pfand Kasten', 1240, 1900)],
+    };
+    const start = vorschlagUebernehmen(
+      leeresFormular(),
+      eRechnungVorbelegung(pfandModell, null),
+      'k1',
+      null,
+    );
+    const privat = {
+      ...privatUmschalten(privatUmschalten(start, pfandModell, 0, 'k1'), pfandModell, 1, 'k1'),
+      privatMitgliedId: 'm1',
+    };
+    expect(privat.privatPositionen).toEqual([0, 1]);
+    const f = privatAlleZuruecknehmen(privat, pfandModell, 'k1');
+    expect(f.privatPositionen).toEqual([]);
+    expect(f.privatMitgliedId).toBeNull();
+    expect(f.posten.map((p) => p.text)).toEqual(['Cola', 'Pfand Kasten']);
   });
 
   it('ersetzt vorhandene Posten und behält den Rechnungssteller ohne Treffer', () => {

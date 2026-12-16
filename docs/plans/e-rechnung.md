@@ -120,6 +120,7 @@ bis auf einen fremden Themen-Spec.
   Artikelnummer/GTIN (gelernt, nicht per KI) wird E3 (eigene Session nach dem Merge).
   Feedback 2: Übernahme-Dialog nennt den Rechnungssteller.
   Feedback 3: Warnung `ust_abweichung` beim Buchen, wenn die USt je Steuersatz (Posten plus Privatanteil) von der E-Rechnung abweicht (`ustAbweichungen`, `eRechnungUst.ts`).
+  Feedback 4: Privat-Schalter in der Tabelle ohne Label; Positionsnachlässe/-zuschläge (BG-27/28) und Preisrabatt/Bruttopreis (BT-147/148) werden gelesen (`ERechnungPosition.nachlaesse`, `bruttopreisCent`, `preisrabattCent`) und mit effektivem Einzelpreis plus Herleitung angezeigt (`positionPreis`, `eRechnungPositionPreis.ts`); Einheiten mit Singular/Plural (`eRechnungEinheit.ts`); private Positionen sind der Ausnahmefall: Schalter „Rechnung enthält private Positionen“ im E-Rechnung-Block blendet Spalte/Schalter „privat“ erst ein, Ausschalten (mit Bestätigung) nimmt alle zurück (`privatAlleZuruecknehmen`).
 - **Offen:** Flow-Specs (`Spec: ja` unten) vor dem Merge; Schematron-Meldungen sind englisch; Mitglieder-Seiten zeigen bei XML nur Hinweis
   und Download; `entwurfKopieren` übernimmt keine E-Rechnung-Daten; Testdaten auf dev (B-2026-0026, „Großhandel Muster GmbH“) ohne
   E2E-Präfix.
@@ -297,7 +298,7 @@ Vorbedingung: Testuser2 (Admin) angemeldet; Testuser3 und Testuser4 existieren; 
 2. Warten bis Weiterleitung auf /finanzen/belege/entwurf/<id>
 3. Klick Button „Rechnungssteller „Großhandel Muster GmbH“ anlegen“
 4. Kombobox „Kategorie, Kategorien, Zeile 1“ = „Einkauf“; Zeile 2 = „Getränke“; Zeile 3 und 4 = „Einkauf“ (Zeile 4 ist „Treuerabatt“)
-5. Schalter „Position 3 ist privat“ einschalten
+5. Schalter „Rechnung enthält private Positionen“ einschalten, dann Schalter „Position 3 ist privat“ einschalten
 6. Kombobox „Zahlweg wählen“ = „Auslage eines Mitglieds“; Kombobox „Mitglied suchen“ = „Testuser3 (Testuser Drei)“
 7. Kombobox „Zahlweg wählen“ = „Bank“
 8. Kombobox „Mitglied suchen (optional)“ (Label „Mitglied (Privatanteil)“) = „Testuser4 (Testuser Vierr)“
@@ -310,7 +311,7 @@ Vorbedingung: Testuser2 (Admin) angemeldet; Testuser3 und Testuser4 existieren; 
 
 - Nach 1/2: Block „E-Rechnung“ mit Meldung „E-Rechnung geprüft: keine Auffälligkeiten“, Rechnungsnummer „RE-2026-04711“, Belegdatum 03.12.2026, Modus „Netto“, „Posten: 199,46 € · Belegsumme: 199,46 € · Differenz: 0,00 €“, Hinweis „Rechnungssteller nicht gefunden“ mit Button.
 - Nach 3: Feld „Rechnungssteller“ = „Großhandel Muster GmbH“, Hinweis weg.
-- Nach 5: Zeile „Wiener Würstchen“ aus den Posten verschwunden, Text „Privatanteil 36,07 €“ und „Teilbeleg: 1 Position ist privat und wird nicht als Posten gebucht (netto 33,71 €, Steuer 2,36 €)“, „Posten: 163,39 € · Privatanteil: 36,07 € · Belegsumme: 199,46 € · Differenz: 0,00 €“.
+- Nach 5: vor dem Einschalten gibt es keine Spalte „privat“ und keine Schalter „Position n ist privat“, danach je Position einen; Zeile „Wiener Würstchen“ aus den Posten verschwunden, Text „Privatanteil 36,07 €“ und „Teilbeleg: 1 Position ist privat und wird nicht als Posten gebucht (netto 33,71 €, Steuer 2,36 €)“, „Posten: 163,39 € · Privatanteil: 36,07 € · Belegsumme: 199,46 € · Differenz: 0,00 €“.
 - Nach 6: Hinweis „Erstattet wird nur der Vereinsanteil (163,39 €).“
 - Nach 7: Hinweis „Der Privatanteil wird auf „Forderungen an Mitglieder“ gebucht.“
 - Nach 9: Zeile „Wiener Würstchen“ wieder da (ausgeschaltet), beim Einschalten wieder weg; Mitglied (Privatanteil) nach Wiedereinschalten leer.
@@ -323,7 +324,7 @@ Vorbedingung: Testuser2 (Admin) angemeldet; Testuser3 und Testuser4 existieren; 
 
 Route: /finanzen/belege/entwurf/<id> (mit hochgeladener E-Rechnung) · Breite: Telefon 375 · Spec: nein (reine Anzeige, vom Layout-Smoke-Test abgedeckt)
 
-1. Auf dem Entwurf mit E-Rechnung: je Position ein Schalter „Position n ist privat“ (Karte). Erwartet: kein horizontales Scrollen (scrollWidth 375), Zeile ≥42 px hoch.
+1. Auf dem Entwurf mit E-Rechnung: zuerst Schalter „Rechnung enthält private Positionen“ einschalten; dann je Position ein Schalter „Position n ist privat“ (Karte), vorher keiner. Erwartet: kein horizontales Scrollen (scrollWidth 375), Zeile ≥42 px hoch.
 
 ### E-Rechnung hochladen (ZUGFeRD-PDF)
 

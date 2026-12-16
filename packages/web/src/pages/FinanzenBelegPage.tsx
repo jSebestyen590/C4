@@ -80,6 +80,7 @@ import {
   leeresFormular,
   ohneERechnung,
   privatCentVon,
+  privatAlleZuruecknehmen,
   privatUmschalten,
   vorschlagUebernehmen,
   neuerPosten,
@@ -917,6 +918,16 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
                       f,
                       eRechnung.modell!,
                       i,
+                      eRechnungKategorieId(f, eRechnung.kategorieId),
+                    ),
+                  )
+                }
+                onPrivatAus={() =>
+                  eRechnung.modell &&
+                  aendern((f) =>
+                    privatAlleZuruecknehmen(
+                      f,
+                      eRechnung.modell!,
                       eRechnungKategorieId(f, eRechnung.kategorieId),
                     ),
                   )
