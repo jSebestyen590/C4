@@ -12,7 +12,7 @@ import {
 
 const angebotSchema = z.object({
   offerId: z.string(),
-  title: z.string(),
+  title: z.string().nullish(),
   subtitle: z.string().nullish(),
   price: z.number(),
   formattedOldPrice: z.string().nullish(),
@@ -37,25 +37,32 @@ const ssrSchema = z.object({
   }),
 });
 
-/** The page embeds its data as `window.SSR['<uuid>'] = {...};</script>`. */
+/** The page embeds its data as `window.SSR['<uuid>'] = {...}</script>` (with or without a trailing `;`). */
 export function kauflandSsr(html: string): z.infer<typeof ssrSchema> {
-  const m = html.match(/window\.SSR\['[^']+'\]\s*=\s*([\s\S]*?);<\/script>/);
-  if (!m) throw new Error('Kaufland: data block not found');
-  return ssrSchema.parse(JSON.parse(m[1]!));
+  const m = /window\.SSR\['[^']{1,100}'\] = /.exec(html);
+  const ende = m ? html.indexOf('</script>', m.index) : -1;
+  if (!m || ende < 0) throw new Error('Kaufland: data block not found');
+  const json = html
+    .slice(m.index + m[0].length, ende)
+    .trim()
+    .replace(/;$/, '');
+  return ssrSchema.parse(JSON.parse(json));
 }
 
 type Angebot = z.infer<typeof angebotSchema>;
 
-export function kauflandAngebot(o: Angebot): AngebotEingabe {
+export function kauflandAngebot(o: Angebot): AngebotEingabe | undefined {
+  const titel = [o.title, o.subtitle]
+    .map((t) => t?.trim())
+    .filter(Boolean)
+    .join(' ');
+  if (!titel) return undefined;
   const statt = o.formattedOldPrice ? parsePreisCent(o.formattedOldPrice) : undefined;
   const preisCent = euroZuCent(o.price);
   const grund = o.basePrice ? parseGrundpreis(o.basePrice) : undefined;
   return {
     marktArtikelId: o.offerId,
-    titel: [o.title, o.subtitle]
-      .map((t) => t?.trim())
-      .filter(Boolean)
-      .join(' '),
+    titel,
     marke: textOderNull(o.title),
     mengeText: textOderNull(o.unit),
     preisCent,
@@ -81,9 +88,9 @@ export function createKaufland(deps: MarktClientDeps = {}): MarktClient {
       { headers: { Cookie: `x-aem-variant=${filialId}` } },
     );
     const daten = kauflandSsr(await res.text());
-    const liste = daten.props.offerData.cycles.flatMap((c) =>
-      c.categories.flatMap((k) => k.offers.map(kauflandAngebot)),
-    );
+    const liste = daten.props.offerData.cycles
+      .flatMap((c) => c.categories.flatMap((k) => k.offers.map(kauflandAngebot)))
+      .filter((a): a is AngebotEingabe => a !== undefined);
     return nachArtikelId(liste);
   };
 }
