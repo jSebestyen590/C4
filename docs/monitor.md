@@ -88,6 +88,7 @@ Klasse A1/A2. Für den Dauerbetrieb am besten eine „High Endurance“-Karte.
    if [ -z "$WAYLAND_DISPLAY" ] && [ "$(tty)" = "/dev/tty1" ]; then
      exec cage -s -- chromium --kiosk --incognito --noerrdialogs --disable-infobars \
        --ozone-platform=wayland --password-store=basic --check-for-update-interval=31536000 \
+       --lang=de --disable-features=Translate \
        "<Link>"
    fi
    ```
