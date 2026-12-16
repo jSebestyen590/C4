@@ -193,6 +193,20 @@ describe('GET /api/angebote/vergleich', () => {
     expect(v.vergleich[0]!.treffer[0]!.angebot.preisCent).toBe(80);
   });
 
+  it('lists all current matches of a Merkliste Ware, cheapest first', async () => {
+    const t = makeApp();
+    t.angebote.wareSetzen('w1', { name: 'Milch' });
+    await abrufen(t, 'hit', [eingabe(1, 'Vollmilch', 120), eingabe(2, 'Milchreis', 80)]);
+    await abrufen(t, 'selgros', [eingabe(3, 'Milch frisch', 100)]);
+    await anfrage(t, 'admin-token', '/merkliste/w1', 'PUT', { suchbegriffe: ['milch'] });
+    const res = await anfrage(t, 'admin-token', '/merkliste/w1/treffer');
+    const liste = (await res.json()) as { preisCent: number; titelNorm?: string }[];
+    expect(liste.map((a) => a.preisCent)).toEqual([80, 100, 120]);
+    expect(liste[0]!.titelNorm).toBeUndefined();
+    expect((await anfrage(t, 'admin-token', '/merkliste/nix/treffer')).status).toBe(404);
+    expect((await anfrage(t, 'member-token', '/merkliste/w1/treffer')).status).toBe(403);
+  });
+
   it('answers /stand', async () => {
     const t = makeApp();
     const res = await anfrage(t, 'admin-token', '/stand');

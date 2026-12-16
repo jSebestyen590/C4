@@ -97,7 +97,7 @@ Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und 
 - `DatumFeld` (`DatumFeld.tsx`): Wert als ISO-String, `onWert`, `loeschbar` (Default true), `tippbar` (TT.MM.JJJJ mit
   Kalender-Popover, für Desktop-Seiten), `min`. Dazu `datumParsen`, `datumAlsIso`, `datumTextAlsIso`, `datumWertAlsIso`.
 - `ZeitFeld` (`ZeitFeld.tsx`): Uhrzeit als String; `ZeitraumFeld` (`ZeitraumFeld.tsx`): Von/bis-Paar mit Handy-Layout.
-- `datum.ts`: `formatDatum`, `formatDatumZeit` (Stile z. B. `ohneJahr`, `mittel`), `formatZeit` in `Europe/Berlin`.
+- `datum.ts`: `formatDatum`, `formatDatumZeit` (Stile z. B. `ohneJahr`, `mittel`), `formatZeit` in `Europe/Berlin`, `formatTagKurz` (`YYYY-MM-DD` als „Sa 19.12.“).
   Reine Datumsstrings (`YYYY-MM-DD`) über `datumAnzeigen` aus `@c4/shared`.
 
 ## Mitglieder und Status
@@ -125,6 +125,7 @@ Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und 
   `ERechnungPruefungAnzeige` (farbiger Hinweis ok/Hinweise/Formatfehler, englische Schematron-Meldungen eingeklappt) und `BelegERechnung`
   (`BelegERechnung.tsx`: Block im Beleg-Entwurf mit Dublettenwarnung, „Rechnungssteller anlegen“, „Aus E-Rechnung übernehmen“, Ansicht
   und Privatanteil). `BelegVorschau` zeigt für XML nur den Hinweis „E-Rechnung (XML)“ mit Download.
+- `AngebotAnzeige.tsx` (Angebote): `AngebotPreis` (Preis, durchgestrichener statt-Preis, Grundpreis, „bis Sa 19.12.“; `gross`), `AngebotBild`, `AngebotTitel`, `AbrufStand` (Standzeile je Markt mit gelbem Hinweis bei Fehler oder Daten älter als 2 Tage); Helfer in `angeboteDaten.ts`.
 - `FeldZeile` (`FeldZeile.tsx`): Felder einer Zeile gleich hoch, unten ausgerichtet, Platz für Fehlertexte (`platz`).
 - `BereichLink` (`BereichLink.tsx`): Link von einer Finanzen-Seite in einen anderen Bereich (Event, Ware, Mitglied), öffnet
   in neuem Tab mit kleinem Pfeil-Symbol; `to` plus Anchor-Props (`inherit`, `fw`, `underline`). Links innerhalb der

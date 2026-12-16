@@ -62,3 +62,12 @@ export const formatDatumZeit = (wert: Zeitpunkt, stil: DatumZeitStil = 'voll'): 
 
 /** Time of an instant: `11:30`. */
 export const formatZeit = (wert: Zeitpunkt): string => ZEIT.format(alsDatum(wert));
+
+const WOCHENTAG = format({ weekday: 'short' });
+const TAG_MONAT = format({ day: '2-digit', month: '2-digit' });
+
+/** Weekday and day of a `YYYY-MM-DD` date: `Sa 19.12.` (noon UTC keeps the day stable in any zone). */
+export const formatTagKurz = (tag: string): string => {
+  const d = new Date(`${tag}T12:00:00Z`);
+  return `${WOCHENTAG.format(d).replace('.', '')} ${TAG_MONAT.format(d)}`;
+};

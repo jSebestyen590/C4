@@ -1,0 +1,41 @@
+import { MAERKTE, formatEuro, marktVon, type AbrufStandDto, type AngebotDto } from '@c4/shared';
+import { formatDatumZeit, formatTagKurz } from './datum';
+
+export const angeboteKeys = {
+  alle: ['angebote'] as const,
+  vergleich: ['angebote', 'vergleich'] as const,
+  suche: (q: string, maerkte: string[]) => ['angebote', 'suche', q, maerkte] as const,
+  merkliste: ['angebote', 'merkliste'] as const,
+  treffer: (wareId: string | undefined) => ['angebote', 'treffer', wareId] as const,
+};
+
+/** Active markets, in the order of `MAERKTE`. */
+export const AKTIVE_MAERKTE = MAERKTE.filter((m) => m.aktiv);
+
+/** An offer older than this many days without a successful fetch is flagged as outdated. */
+const VERALTET_TAGE = 2;
+
+/** `7,92 €/kg` (Grundpreis) or null when the offer has none. */
+export const grundpreisText = (a: Pick<AngebotDto, 'grundpreisCent' | 'grundpreisEinheit'>) =>
+  a.grundpreisCent === null || a.grundpreisEinheit === null
+    ? null
+    : `${formatEuro(a.grundpreisCent)}/${a.grundpreisEinheit === 'stk' ? 'Stk.' : a.grundpreisEinheit}`;
+
+/** `bis Sa 19.12.` or null. */
+export const gueltigBisText = (a: Pick<AngebotDto, 'gueltigBis'>) =>
+  a.gueltigBis ? `bis ${formatTagKurz(a.gueltigBis)}` : null;
+
+/** `Selgros · Stand 16.12., 06:02` */
+export function standText(s: AbrufStandDto): string {
+  const name = marktVon(s.markt).label;
+  return s.letzterErfolgAm
+    ? `${name} · Stand ${formatDatumZeit(s.letzterErfolgAm, 'ohneJahr').replace(' ', ', ')}`
+    : `${name} · noch nie abgerufen`;
+}
+
+/** Whether the data of a market is outdated: last fetch failed or the last success is older than two days. */
+export function standVeraltet(s: AbrufStandDto, jetzt = Date.now()): boolean {
+  if (s.letzter?.status === 'fehler') return true;
+  if (!s.letzterErfolgAm) return s.letzter !== null;
+  return jetzt - new Date(s.letzterErfolgAm).getTime() > VERALTET_TAGE * 24 * 3600 * 1000;
+}

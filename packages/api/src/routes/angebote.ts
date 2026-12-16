@@ -6,7 +6,11 @@ import {
   MAERKTE,
   marktSchema,
   merklisteSetzenSchema,
+  mitTitelNorm,
+  treffer,
   vergleich,
+  vergleichePreis,
+  type AngebotDto,
   zuordnungEingabeSchema,
   type MarktId,
 } from '@c4/shared';
@@ -44,6 +48,28 @@ export const angeboteRoutes = (ctx: RoutenKontext) => {
     .get('/angebote/merkliste', auth, angeboteVerwalten, async (c) =>
       c.json(await deps.angebote.merkliste()),
     )
+    .get('/angebote/merkliste/:wareId/treffer', auth, angeboteVerwalten, async (c) => {
+      const [merkliste, aktuelle] = await Promise.all([
+        deps.angebote.merkliste(),
+        deps.angebote.aktuelleAngebote(),
+      ]);
+      const eintrag = gefunden(
+        merkliste.find((e) => e.ware.id === c.req.param('wareId')),
+        'Die Ware steht nicht auf der Merkliste.',
+      );
+      // All current matches of the Ware (not only the best per market), cheapest first.
+      const liste: AngebotDto[] = treffer(
+        eintrag.ware,
+        eintrag.suchbegriffe,
+        eintrag.zuordnungen,
+        aktuelle.map(mitTitelNorm),
+      ).map((a) => {
+        const angebot: AngebotDto = { ...a };
+        delete (angebot as Partial<typeof a>).titelNorm;
+        return angebot;
+      });
+      return c.json(liste.sort(vergleichePreis));
+    })
     .put(
       '/angebote/merkliste/:wareId',
       auth,
