@@ -74,6 +74,7 @@ export function AngebotePage() {
                 fullWidth
                 size="md"
                 aria-label="Ansicht der Merkliste"
+                styles={{ label: { minHeight: 42, display: 'grid', placeItems: 'center' } }}
                 value={nachTag ? 'tag' : 'ware'}
                 onChange={ansichtWechseln}
                 data={[

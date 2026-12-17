@@ -238,11 +238,15 @@ Vorbedingung: Ware "Coca Cola" auf der Merkliste, Abruf vorhanden
 
 ### Tagesübersicht der Merkliste
 
-Route: /angebote · Breite: Telefon · Spec: nein (reine Anzeige; Layout deckt der Smoke ab)
-Vorbedingung: Ware "Coca Cola" auf der Merkliste, Abruf vorhanden
+Route: /angebote?ansicht=tag · Breite: Telefon · Spec: nein (reine Anzeige, Umschalten ändert keine Daten)
+Vorbedingung: Abruf vorhanden; Merkliste enthält eine Ware (z. B. "Coca Cola") mit Angeboten, die über mehrere Tage gelten
 
-1. Umschalter "Nach Tag" wählen
-   Erwartet: Überschriften je Tag ab "Heute, …", ohne Sonntage; je Tag "Coca Cola" mit Märkten und Preisen der an dem Tag gültigen Angebote
+1. Öffne /angebote
+2. Abschnitt "Merkliste": Umschalter "Nach Ware" ist aktiv und zeigt Karten mit Zeitraum je Angebot (z. B. "Do 17.12.–Do 24.12."), ohne Bilder
+3. Klick auf "Nach Tag"
+   Erwartet: URL enthält `?ansicht=tag`; Überschrift "Heute, <Wochentag> <TT.MM.>", danach je Tag eine Überschrift ohne Sonntage; je Tag eine Karte pro Ware mit Markt und Preis (z. B. "Selgros 0,94 €"); bei unbekanntem Inhalt Badge "INHALT UNBEKANNT"; kein horizontaler Scroll
+4. Klick auf "Nach Ware"
+   Erwartet: wieder die Karten je Ware
 
 ## Stand der Umsetzung
 
@@ -257,6 +261,21 @@ Typecheck, Lint, Format und Build grün. Auf dev deployt (17.12.); `pnpm e2e` ge
   erkennbare Menge bleiben Treffer mit Badge „Inhalt unbekannt“; `fest` geht vor. Kein Eingabefeld, keine Migration.
   Dateien: `shared/src/angebote.ts` (`angebotInhalte`, `inhaltUnbekannt`, `treffer`), `api/src/angebote.ts` (`wareInhalte`,
   `merkliste()`), Detail- und Vergleichsseite. Bekannte Grenze: „1.350 g“ würde als 1,35 kg gelesen.
+
+### Feedback-Runde 2 (17.12.)
+
+- Keine Bilder mehr: `bildUrl` aus DTO, Clients und Web entfernt; Spalte `bild_url` bleibt (`@deprecated`), Migration `0380`
+  leert sie.
+- Zeiträume: Jede Angebotszeile zeigt „Mo 14.12.–Sa 19.12.“ (`gueltigText` in `web/src/angeboteDaten.ts`), künftige zusätzlich
+  das Badge „Ab …“. Abgelaufene fallen in Vergleich, Treffern und Suche raus (`heuteBerlin()` in der Route); der Vergleich nimmt
+  je Markt zuerst heute gültige, sonst die frühesten künftigen.
+- Tagesübersicht: Umschalter „Nach Ware“/„Nach Tag“ auf `/angebote` (`?ansicht=tag`), Logik `tagesUebersicht` in shared (14
+  Tage, ohne Sonntage), Anzeige `web/src/AngebotTagesUebersicht.tsx`. `vergleichDto` trägt dafür alle nicht abgelaufenen Treffer
+  (`angebote`).
+- Künftige Angebote: Kaufland liefert die Folgewochen mit; Selgros, Globus und HIT veröffentlichen nur die laufende Woche
+  (für Globus keine Vorschau-URL gefunden).
+- Offen (aus dem Browser-Check): Die Entfernen-Knöpfe der Suchbegriff-Chips und das „…“-Menü auf der Detailseite sind nur
+  ~26 px hoch.
 
 ### Ergebnis Phase 0 (Spike per curl, ohne Login)
 
