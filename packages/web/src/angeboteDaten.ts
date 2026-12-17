@@ -1,10 +1,15 @@
 import {
   MAERKTE,
   formatEuro,
+  formatInhalt,
+  gebindePackung,
   heuteBerlin,
   marktVon,
+  VERPACKUNGSEINHEIT_LABELS,
   type AbrufStandDto,
   type AngebotDto,
+  type AngebotGebindePreis,
+  type StandardGebinde,
 } from '@c4/shared';
 import { formatDatumZeit, formatTagKurz } from './datum';
 
@@ -55,4 +60,26 @@ export function standVeraltet(s: AbrufStandDto, jetzt = Date.now()): boolean {
   if (s.letzter?.status === 'fehler') return true;
   if (!s.letzterErfolgAm) return s.letzter !== null;
   return jetzt - new Date(s.letzterErfolgAm).getTime() > VERALTET_TAGE * 24 * 3600 * 1000;
+}
+
+/** `12 × 1 l Kasten` */
+export const standardGebindeText = (g: StandardGebinde) =>
+  `${g.anzahl} × ${formatInhalt(g.inhalt)} ${VERPACKUNGSEINHEIT_LABELS[g.verpackungseinheit].einzahl}`;
+
+/** `11,28 € je Kasten` */
+export const gebindePreisText = (p: AngebotGebindePreis, g: StandardGebinde) =>
+  `${formatEuro(p.cent)} je ${VERPACKUNGSEINHEIT_LABELS[g.verpackungseinheit].einzahl}`;
+
+/** Where a Gebindepreis comes from: `hochgerechnet aus 0,94 € je 1 l`, `aus 0,83 €/l`; null when the offer is the Gebinde. */
+export function gebindeHerkunftText(
+  a: Pick<AngebotDto, 'titel' | 'mengeText' | 'preisCent' | 'grundpreisCent' | 'grundpreisEinheit'>,
+  p: AngebotGebindePreis,
+  g: StandardGebinde,
+): string | null {
+  if (p.quelle === 'gebinde') return null;
+  if (p.quelle === 'grundpreis') return `aus ${grundpreisText(a)}`;
+  const packung = gebindePackung(a, g);
+  if (!packung) return null;
+  const je = `${packung.anzahl > 1 ? `${packung.anzahl} × ` : ''}${formatInhalt(packung.inhalt)}`;
+  return `hochgerechnet aus ${formatEuro(a.preisCent)} je ${je}`;
 }

@@ -17,6 +17,7 @@ import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   formatInhalt,
+  gebindePreis,
   inhaltUnbekannt,
   SUCHBEGRIFF_MAX_LAENGE,
   SUCHBEGRIFFE_MAX,
@@ -27,7 +28,7 @@ import {
 } from '@c4/shared';
 import { unwrap, useApi } from '../api';
 import { AngebotPreis, AngebotTitel } from '../AngebotAnzeige';
-import { angeboteKeys } from '../angeboteDaten';
+import { angeboteKeys, standardGebindeText } from '../angeboteDaten';
 import { AktionsMenue } from '../AktionsMenue';
 import { BestaetigenDialog } from '../BestaetigenDialog';
 import { fehlerAnzeigen, pruefen } from '../warenApi';
@@ -153,6 +154,11 @@ function Detail({
             ? `Inhalt laut Gebinden der Ware: ${eintrag.ware.inhalte.map(formatInhalt).join(', ')}`
             : 'Kein Inhalt-Filter (die Ware hat keine Gebinde in l oder kg).'}
         </Text>
+        <Text size="sm" c="dimmed">
+          {eintrag.ware.standardGebinde
+            ? `Preise je Standard-Gebinde: ${standardGebindeText(eintrag.ware.standardGebinde)}`
+            : 'Kein Standard-Gebinde in l oder kg, Preise je Angebot.'}
+        </Text>
         <Group>
           <Button
             disabled={!geaendert}
@@ -195,7 +201,11 @@ function Detail({
                         </Badge>
                       )}
                     </Group>
-                    <AngebotPreis angebot={a} />
+                    <AngebotPreis
+                      angebot={a}
+                      gebindePreis={gebindePreis(a, eintrag.ware.standardGebinde)}
+                      standardGebinde={eintrag.ware.standardGebinde}
+                    />
                   </Stack>
                   <AktionsMenue
                     label={`Aktionen für ${a.titel}`}

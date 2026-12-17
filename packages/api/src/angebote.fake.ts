@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { MAERKTE, type Inhalt } from '@c4/shared';
+import { MAERKTE, type Inhalt, type StandardGebinde } from '@c4/shared';
 import type { AngebotAbrufRow, AngebotRow, AngebotZuordnungRow } from './db/schema';
 import {
   angebotDto,
@@ -23,6 +23,8 @@ export interface FakeAngebotWare {
   archiviert?: boolean;
   /** Content of the Ware's Gebinde (l/kg); the real store derives it from `gebinde`. */
   inhalte?: Inhalt[];
+  /** Standard Gebinde in l/kg; the real store derives it from `gebinde`. */
+  standardGebinde?: StandardGebinde | null;
 }
 
 /** Array-backed Angebote store for tests. */
@@ -110,6 +112,7 @@ export function createFakeAngebotStore(jetzt: () => Date = () => new Date()) {
               aliase: [...(w?.aliase ?? [])].sort(),
               archiviert: w?.archiviert ?? false,
               inhalte: [...(w?.inhalte ?? [])],
+              standardGebinde: w?.standardGebinde ?? null,
             },
             suchbegriffe: suchbegriffeLesen(m.suchbegriffe),
             zuordnungen: zuordnungen

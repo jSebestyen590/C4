@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { mengeAnzeigen } from './waren';
+import { mengeAnzeigen, VERPACKUNGSEINHEITEN } from './waren';
 
 // Angebote der Märkte (see docs/plans/angebote.md): weekly offers of a few supermarkets, a Merkliste of
 // Waren and a price comparison. Prices are always gross, in cents. Dates are `YYYY-MM-DD`.
@@ -113,6 +113,21 @@ export const inhaltSchema = z.object({ menge: z.number(), einheit: z.enum(['l', 
 /** A filling quantity in base units (l or kg). */
 export type Inhalt = z.infer<typeof inhaltSchema>;
 
+/** The Ware's standard Gebinde in l/kg: `anzahl` single units of `inhalt` per `verpackungseinheit` (12 x 1 l Kasten). */
+export const standardGebindeSchema = z.object({
+  anzahl: z.number().int().positive(),
+  inhalt: inhaltSchema,
+  verpackungseinheit: z.enum(VERPACKUNGSEINHEITEN),
+});
+export type StandardGebinde = z.infer<typeof standardGebindeSchema>;
+
+/** Price of an offer scaled to the standard Gebinde and where it comes from. */
+export const angebotGebindePreisSchema = z.object({
+  cent: z.number().int(),
+  quelle: z.enum(['gebinde', 'hochgerechnet', 'grundpreis']),
+});
+export type AngebotGebindePreis = z.infer<typeof angebotGebindePreisSchema>;
+
 export const merklisteEintragDtoSchema = z.object({
   ware: z.object({
     id: z.string(),
@@ -121,6 +136,8 @@ export const merklisteEintragDtoSchema = z.object({
     archiviert: z.boolean(),
     /** Filling quantities of the Ware's Gebinde (l/kg); empty means no content filter. */
     inhalte: z.array(inhaltSchema),
+    /** The standard Gebinde in l/kg (null: none, Stk, archived); offers are compared per this Gebinde. */
+    standardGebinde: standardGebindeSchema.nullable(),
   }),
   suchbegriffe: z.array(z.string()),
   zuordnungen: z.array(zuordnungDtoSchema),
@@ -135,6 +152,8 @@ export const vergleichTrefferSchema = z.object({
   anzahl: z.number().int(),
   /** The Ware has a content filter but the offer shows no recognisable content. */
   inhaltUnbekannt: z.boolean(),
+  /** Price of `angebot` per standard Gebinde of the Ware, null when it cannot be derived. */
+  gebindePreis: angebotGebindePreisSchema.nullable(),
 });
 export type VergleichTreffer = z.infer<typeof vergleichTrefferSchema>;
 
@@ -142,12 +161,15 @@ export const vergleichAngebotSchema = z.object({
   markt: marktSchema,
   angebot: angebotDtoSchema,
   inhaltUnbekannt: z.boolean(),
+  gebindePreis: angebotGebindePreisSchema.nullable(),
 });
 export type VergleichAngebot = z.infer<typeof vergleichAngebotSchema>;
 
 export const vergleichDtoSchema = z.object({
   wareId: z.string(),
   name: z.string(),
+  /** The Ware's standard Gebinde (l/kg) the prices are scaled to; null when there is none. */
+  standardGebinde: standardGebindeSchema.nullable(),
   /** One per market with a match, cheapest first. */
   treffer: z.array(vergleichTrefferSchema),
   /** All matching offers that are not expired (for the daily overview). */
@@ -237,7 +259,7 @@ export interface TrefferWare {
 
 const INHALT_ZAHL = String.raw`(\d+(?:[.,]\d+)?)`;
 const INHALT_RE = new RegExp(
-  String.raw`${INHALT_ZAHL}(?:\s*[/-]\s*${INHALT_ZAHL})?\s*-?\s*(ml|cl|liter|ltr|kg|g|l)(?![a-zäöüß])`,
+  String.raw`(?:(\d+)\s*[x×]\s*)?${INHALT_ZAHL}(?:\s*[/-]\s*${INHALT_ZAHL})?\s*-?\s*(ml|cl|liter|ltr|kg|g|l)(?![a-zäöüß])`,
   'gi',
 );
 const INHALT_FAKTOR: Record<string, [Inhalt['einheit'], number]> = {
@@ -250,19 +272,36 @@ const INHALT_FAKTOR: Record<string, [Inhalt['einheit'], number]> = {
   kg: ['kg', 1],
 };
 
-function inhalteAus(text: string): Inhalt[] {
-  const gefunden: Inhalt[] = [];
+/** `anzahl` single units of `inhalt` in one pack of an offer (`12 x 1 l`: 12 x 1 l). */
+export interface Packung {
+  anzahl: number;
+  inhalt: Inhalt;
+}
+
+function packungenAus(text: string): Packung[] {
+  const gefunden: Packung[] = [];
   for (const m of text.matchAll(INHALT_RE)) {
-    const [einheit, teiler] = INHALT_FAKTOR[m[3]!.toLowerCase()]!;
-    for (const zahl of [m[1], m[2]]) {
+    const [einheit, teiler] = INHALT_FAKTOR[m[4]!.toLowerCase()]!;
+    const anzahl = m[1] === undefined ? 1 : Number(m[1]);
+    for (const zahl of [m[2], m[3]]) {
       if (zahl === undefined) continue;
       const menge = Math.round((Number(zahl.replace(',', '.')) / teiler) * 1e6) / 1e6;
-      if (menge > 0 && !gefunden.some((i) => i.einheit === einheit && i.menge === menge)) {
-        gefunden.push({ menge, einheit });
+      if (
+        menge > 0 &&
+        anzahl > 0 &&
+        !gefunden.some((p) => p.inhalt.einheit === einheit && p.inhalt.menge === menge)
+      ) {
+        gefunden.push({ anzahl, inhalt: { menge, einheit } });
       }
     }
   }
   return gefunden;
+}
+
+/** The packs of an offer (count and single content): from `mengeText`, only if none is found there from the title. */
+export function angebotPackungen(a: Pick<AngebotDto, 'titel' | 'mengeText'>): Packung[] {
+  const ausMenge = a.mengeText ? packungenAus(a.mengeText) : [];
+  return ausMenge.length > 0 ? ausMenge : packungenAus(a.titel);
 }
 
 /**
@@ -270,8 +309,54 @@ function inhalteAus(text: string): Inhalt[] {
  * `12 x 1 l` gives 1 l (the count has no unit); `0,7/0,5 l` gives both.
  */
 export function angebotInhalte(a: Pick<AngebotDto, 'titel' | 'mengeText'>): Inhalt[] {
-  const ausMenge = a.mengeText ? inhalteAus(a.mengeText) : [];
-  return ausMenge.length > 0 ? ausMenge : inhalteAus(a.titel);
+  return angebotPackungen(a).map((p) => p.inhalt);
+}
+
+/** Number of single units in the offer's pack (`12 x 1 l`: 12); 1 when none is stated. */
+export function angebotAnzahl(a: Pick<AngebotDto, 'titel' | 'mengeText'>): number {
+  return angebotPackungen(a)[0]?.anzahl ?? 1;
+}
+
+const gleicherInhalt = (a: Inhalt, b: Inhalt) =>
+  a.einheit === b.einheit && Math.abs(a.menge - b.menge) < 0.0005;
+
+/** The pack of the offer used for scaling: the only recognised one, or among several the one equal to the standard. */
+export function gebindePackung(
+  a: Pick<AngebotDto, 'titel' | 'mengeText'>,
+  standard: StandardGebinde,
+): Packung | undefined {
+  const packungen = angebotPackungen(a);
+  return packungen.length === 1
+    ? packungen[0]
+    : packungen.find((p) => gleicherInhalt(p.inhalt, standard.inhalt));
+}
+
+/**
+ * The price of an offer per standard Gebinde of the Ware. From the recognised pack when its unit matches
+ * (`gebinde` if it already is that Gebinde, else `hochgerechnet`), otherwise from the Grundpreis in the same
+ * unit (`grundpreis`); null when neither works or there is no standard Gebinde.
+ */
+export function gebindePreis(
+  a: Pick<AngebotDto, 'titel' | 'mengeText' | 'preisCent' | 'grundpreisCent' | 'grundpreisEinheit'>,
+  standard: StandardGebinde | null,
+): AngebotGebindePreis | null {
+  if (!standard) return null;
+  const gesamt = standard.anzahl * standard.inhalt.menge;
+  const packung = gebindePackung(a, standard);
+  if (packung && packung.inhalt.einheit === standard.inhalt.einheit) {
+    const quelle =
+      packung.anzahl === standard.anzahl && gleicherInhalt(packung.inhalt, standard.inhalt)
+        ? 'gebinde'
+        : 'hochgerechnet';
+    return {
+      cent: Math.round((a.preisCent / (packung.anzahl * packung.inhalt.menge)) * gesamt),
+      quelle,
+    };
+  }
+  if (a.grundpreisCent !== null && a.grundpreisEinheit === standard.inhalt.einheit) {
+    return { cent: Math.round(a.grundpreisCent * gesamt), quelle: 'grundpreis' };
+  }
+  return null;
 }
 
 /** `{1, 'l'}` -> `1 l`, `{0.33, 'l'}` -> `0,33 l` */
@@ -294,9 +379,7 @@ function inhaltPasst(
   if (ware.inhalte.length === 0) return true;
   const inhalte = angebotInhalte(angebot);
   if (inhalte.length === 0) return true;
-  return inhalte.some((a) =>
-    ware.inhalte.some((w) => w.einheit === a.einheit && Math.abs(w.menge - a.menge) < 0.0005),
-  );
+  return inhalte.some((a) => ware.inhalte.some((w) => gleicherInhalt(w, a)));
 }
 
 /**
@@ -364,14 +447,46 @@ const ohneNorm = (a: AngebotMitNorm): AngebotDto => {
   return angebot;
 };
 
-const guenstigster = <A extends Vergleichbar>(liste: readonly A[]): A =>
-  liste.reduce((x, y) => (vergleichePreis(y, x) < 0 ? y : x));
+interface MitGebindePreis {
+  angebot: Vergleichbar;
+  gebindePreis: AngebotGebindePreis | null;
+}
+
+/**
+ * The cheapest of several offers: by price per standard Gebinde when all have one (a consistent order),
+ * otherwise as `vergleichePreis`.
+ */
+function guenstigsterGebinde<T extends MitGebindePreis>(liste: readonly T[]): T {
+  if (liste.every((t) => t.gebindePreis !== null)) {
+    return liste.reduce((x, y) => (y.gebindePreis!.cent < x.gebindePreis!.cent ? y : x));
+  }
+  return liste.reduce((x, y) => (vergleichePreis(y.angebot, x.angebot) < 0 ? y : x));
+}
+
+/** Markets ordered by price per standard Gebinde when all have one, otherwise by Grundpreis/price. */
+function sortiereMaerkte<T extends MitGebindePreis>(liste: T[]): T[] {
+  if (liste.length > 0 && liste.every((t) => t.gebindePreis !== null)) {
+    return liste.sort((a, b) => a.gebindePreis!.cent - b.gebindePreis!.cent);
+  }
+  const gleicheEinheit =
+    liste.length > 0 &&
+    liste.every(
+      (t) =>
+        t.angebot.grundpreisCent !== null &&
+        t.angebot.grundpreisEinheit === liste[0]!.angebot.grundpreisEinheit,
+    );
+  return liste.sort((a, b) =>
+    gleicheEinheit
+      ? a.angebot.grundpreisCent! - b.angebot.grundpreisCent!
+      : a.angebot.preisCent - b.angebot.preisCent,
+  );
+}
 
 /**
  * Comparison of the Merkliste: per Ware (archived ones are skipped) the cheapest match of each market,
  * cheapest market first. Expired offers are dropped. Per market the offers valid on `heute` come first; if
- * there are none, the cheapest of those starting earliest. Markets are ranked by Grundpreis only when every
- * best offer has one in the same unit (a consistent order), otherwise by price.
+ * there are none, the cheapest of those starting earliest. Markets are ranked by price per standard Gebinde
+ * when every best offer has one, else by Grundpreis when every one has it in the same unit, else by price.
  */
 export function vergleich(
   eintraege: readonly MerklisteEintragDto[],
@@ -395,32 +510,35 @@ export function vergleich(
         );
         kandidaten = liste.filter((a) => a.gueltigVon === fruehest);
       }
-      const angebot = ohneNorm(guenstigster(kandidaten));
+      const bester = guenstigsterGebinde(
+        kandidaten.map((a) => ({
+          angebot: a,
+          gebindePreis: gebindePreis(a, e.ware.standardGebinde),
+        })),
+      );
+      const angebot = ohneNorm(bester.angebot);
       beste.push({
         markt,
         angebot,
         anzahl: liste.length,
         inhaltUnbekannt: inhaltUnbekannt(e.ware, angebot),
+        gebindePreis: bester.gebindePreis,
       });
     }
-    const gleicheEinheit =
-      beste.length > 0 &&
-      beste.every(
-        (t) =>
-          t.angebot.grundpreisCent !== null &&
-          t.angebot.grundpreisEinheit === beste[0]!.angebot.grundpreisEinheit,
-      );
-    beste.sort((a, b) =>
-      gleicheEinheit
-        ? a.angebot.grundpreisCent! - b.angebot.grundpreisCent!
-        : a.angebot.preisCent - b.angebot.preisCent,
-    );
+    sortiereMaerkte(beste);
     const alle: VergleichAngebot[] = gefunden.map((a) => ({
       markt: a.markt,
       angebot: ohneNorm(a),
       inhaltUnbekannt: inhaltUnbekannt(e.ware, a),
+      gebindePreis: gebindePreis(a, e.ware.standardGebinde),
     }));
-    ergebnis.push({ wareId: e.ware.id, name: e.ware.name, treffer: beste, angebote: alle });
+    ergebnis.push({
+      wareId: e.ware.id,
+      name: e.ware.name,
+      standardGebinde: e.ware.standardGebinde,
+      treffer: beste,
+      angebote: alle,
+    });
   }
   return ergebnis;
 }
@@ -428,6 +546,7 @@ export function vergleich(
 export interface TagesWare {
   wareId: string;
   name: string;
+  standardGebinde: StandardGebinde | null;
   /** Per market the cheapest offer of the day, cheapest first. */
   maerkte: VergleichAngebot[];
 }
@@ -467,10 +586,9 @@ export function tagesUebersicht(
         if (ohneDatum ? tag !== heute : !angebotGiltAm(t.angebot, tag)) continue;
         jeMarkt.set(t.markt, [...(jeMarkt.get(t.markt) ?? []), t]);
       }
-      const maerkte = [...jeMarkt.values()]
-        .map((liste) => liste.reduce((x, y) => (vergleichePreis(y.angebot, x.angebot) < 0 ? y : x)))
-        .sort((a, b) => a.angebot.preisCent - b.angebot.preisCent);
-      if (maerkte.length > 0) waren.push({ wareId: v.wareId, name: v.name, maerkte });
+      const maerkte = sortiereMaerkte([...jeMarkt.values()].map(guenstigsterGebinde));
+      if (maerkte.length > 0)
+        waren.push({ wareId: v.wareId, name: v.name, standardGebinde: v.standardGebinde, maerkte });
     }
     if (waren.length > 0) tage.push({ tag, waren });
   }

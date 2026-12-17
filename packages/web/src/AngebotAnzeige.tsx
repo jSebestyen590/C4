@@ -1,8 +1,17 @@
 import { Alert, Badge, Group, Stack, Text } from '@mantine/core';
-import { formatEuro, marktVon, type AbrufStandDto, type AngebotDto } from '@c4/shared';
+import {
+  formatEuro,
+  marktVon,
+  type AbrufStandDto,
+  type AngebotDto,
+  type AngebotGebindePreis,
+  type StandardGebinde,
+} from '@c4/shared';
 import { formatDatumZeit } from './datum';
 import {
   AKTIVE_MAERKTE,
+  gebindeHerkunftText,
+  gebindePreisText,
   grundpreisText,
   beginntSpaeterText,
   gueltigText,
@@ -10,21 +19,42 @@ import {
   standVeraltet,
 } from './angeboteDaten';
 
-/** Price block of an offer: price (big with `gross`), crossed-out old price, Grundpreis and validity. */
+/**
+ * Price block of an offer: price (big with `gross`), crossed-out old price, Grundpreis and validity. With a
+ * `gebindePreis` the price per standard Gebinde is the big one ("11,28 € je Kasten"), below it where it comes
+ * from and the offer's own price.
+ */
 export function AngebotPreis({
   angebot,
   gross = false,
-}: Readonly<{ angebot: AngebotDto; gross?: boolean }>) {
-  const grund = grundpreisText(angebot);
+  gebindePreis = null,
+  standardGebinde = null,
+}: Readonly<{
+  angebot: AngebotDto;
+  gross?: boolean;
+  gebindePreis?: AngebotGebindePreis | null;
+  standardGebinde?: StandardGebinde | null;
+}>) {
+  const mitGebinde = gebindePreis !== null && standardGebinde !== null;
+  const grund = mitGebinde && gebindePreis.quelle === 'grundpreis' ? null : grundpreisText(angebot);
   const zeitraum = gueltigText(angebot);
   const spaeter = beginntSpaeterText(angebot);
+  const herkunft = mitGebinde ? gebindeHerkunftText(angebot, gebindePreis, standardGebinde) : null;
+  const eigener =
+    mitGebinde && gebindePreis.quelle !== 'gebinde'
+      ? `Angebot: ${formatEuro(angebot.preisCent)}${
+          angebot.stattPreisCent !== null ? ` statt ${formatEuro(angebot.stattPreisCent)}` : ''
+        }`
+      : null;
   return (
     <Stack gap={0}>
       <Group gap="xs" align="baseline" wrap="wrap">
         <Text fw={700} fz={gross ? 'xl' : 'md'} lh={1.3}>
-          {formatEuro(angebot.preisCent)}
+          {mitGebinde
+            ? gebindePreisText(gebindePreis, standardGebinde)
+            : formatEuro(angebot.preisCent)}
         </Text>
-        {angebot.stattPreisCent !== null && (
+        {angebot.stattPreisCent !== null && !eigener && (
           <Text size="sm" c="dimmed" td="line-through">
             {formatEuro(angebot.stattPreisCent)}
           </Text>
@@ -35,9 +65,9 @@ export function AngebotPreis({
           </Badge>
         )}
       </Group>
-      {(grund || zeitraum) && (
+      {(herkunft || eigener || grund || zeitraum) && (
         <Text size="sm" c="dimmed">
-          {[grund, zeitraum].filter(Boolean).join(' · ')}
+          {[herkunft, eigener, grund, zeitraum].filter(Boolean).join(' · ')}
         </Text>
       )}
     </Stack>

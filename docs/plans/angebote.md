@@ -230,7 +230,7 @@ Vorbedingung: Ware mit Treffern, z. B. "Coca Cola"
 Route: /angebote · Breite: Telefon · Spec: nein (reine Anzeige; Layout deckt der Smoke ab)
 Vorbedingung: Ware "Coca Cola" auf der Merkliste, Abruf vorhanden
 
-1. Abschnitt "Merkliste": Karte "Coca Cola" mit Markt, "N TREFFER", Preis, Statt-Preis, Zeitraum (z. B. "Mo 14.12.–Sa 19.12.", bei künftigem Beginn zusätzlich Badge "Ab Mo 21.12.")
+1. Abschnitt "Merkliste": Karte "Coca Cola" mit Markt, "N TREFFER", Preis je Kasten (z. B. "11,28 € je Kasten" mit Herkunft "hochgerechnet aus 0,94 € je 1 l"), "Angebot: … statt …", Zeitraum (z. B. "Mo 14.12.–Sa 19.12.", bei künftigem Beginn zusätzlich Badge "Ab Mo 21.12.")
 2. Feld "Angebote durchsuchen" = "Milch"
    Erwartet: Treffer aller vier Märkte, aufsteigend nach Preis
 3. Filter-Chips "Selgros", "Globus", "Kaufland" abwählen
@@ -244,7 +244,7 @@ Vorbedingung: Abruf vorhanden; Merkliste enthält eine Ware (z. B. "Coca Cola") 
 1. Öffne /angebote
 2. Abschnitt "Merkliste": Umschalter "Nach Ware" ist aktiv und zeigt Karten mit Zeitraum je Angebot (z. B. "Do 17.12.–Do 24.12."), ohne Bilder
 3. Klick auf "Nach Tag"
-   Erwartet: URL enthält `?ansicht=tag`; Überschrift "Heute, <Wochentag> <TT.MM.>", danach je Tag eine Überschrift ohne Sonntage; je Tag eine Karte pro Ware mit Markt und Preis (z. B. "Selgros 0,94 €"); bei unbekanntem Inhalt Badge "INHALT UNBEKANNT"; kein horizontaler Scroll
+   Erwartet: URL enthält `?ansicht=tag`; Überschrift "Heute, <Wochentag> <TT.MM.>", danach je Tag eine Überschrift ohne Sonntage; je Tag eine Karte pro Ware mit Markt und Preis je Kasten (z. B. "Selgros 11,28 € je Kasten"), günstigster Markt zuerst; bei unbekanntem Inhalt Badge "INHALT UNBEKANNT"; kein horizontaler Scroll
 4. Klick auf "Nach Ware"
    Erwartet: wieder die Karten je Ware
 

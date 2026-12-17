@@ -1,6 +1,7 @@
 import { Badge, Group, Paper, Stack, Text, Title } from '@mantine/core';
 import { formatEuro, heuteBerlin, marktVon, tagesUebersicht, type VergleichDto } from '@c4/shared';
 import { formatTagKurz } from './datum';
+import { gebindePreisText } from './angeboteDaten';
 
 /** Merkliste by day: per day the Waren with the offers valid that day, per market the cheapest. */
 export function AngebotTagesUebersicht({ vergleiche }: Readonly<{ vergleiche: VergleichDto[] }>) {
@@ -26,7 +27,9 @@ export function AngebotTagesUebersicht({ vergleiche }: Readonly<{ vergleiche: Ve
                     <Text size="sm">
                       {marktVon(m.markt).label}{' '}
                       <Text span fw={700}>
-                        {formatEuro(m.angebot.preisCent)}
+                        {m.gebindePreis && w.standardGebinde
+                          ? gebindePreisText(m.gebindePreis, w.standardGebinde)
+                          : formatEuro(m.angebot.preisCent)}
                       </Text>
                     </Text>
                     {m.inhaltUnbekannt && (

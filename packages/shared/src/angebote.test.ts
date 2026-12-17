@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   MAERKTE,
+  angebotAnzahl,
   angebotInhalte,
+  gebindePreis,
+  type StandardGebinde,
   formatInhalt,
   inhaltUnbekannt,
   merklisteSetzenSchema,
@@ -39,7 +42,14 @@ const angebot = (p: Partial<AngebotDto>): AngebotDto => ({
 });
 
 const eintrag = (p: Partial<MerklisteEintragDto> = {}): MerklisteEintragDto => ({
-  ware: { id: 'w1', name: 'Milch', aliase: [], archiviert: false, inhalte: [] },
+  ware: {
+    id: 'w1',
+    name: 'Milch',
+    aliase: [],
+    archiviert: false,
+    inhalte: [],
+    standardGebinde: null,
+  },
   suchbegriffe: [],
   zuordnungen: [],
   ...p,
@@ -256,13 +266,33 @@ describe('vergleich', () => {
   it('skips archived Waren and keeps Waren without a match', () => {
     const r = vergleich(
       [
-        eintrag({ ware: { id: 'w1', name: 'Milch', aliase: [], archiviert: true, inhalte: [] } }),
-        eintrag({ ware: { id: 'w2', name: 'Quark', aliase: [], archiviert: false, inhalte: [] } }),
+        eintrag({
+          ware: {
+            id: 'w1',
+            name: 'Milch',
+            aliase: [],
+            archiviert: true,
+            inhalte: [],
+            standardGebinde: null,
+          },
+        }),
+        eintrag({
+          ware: {
+            id: 'w2',
+            name: 'Quark',
+            aliase: [],
+            archiviert: false,
+            inhalte: [],
+            standardGebinde: null,
+          },
+        }),
       ],
       [angebot({})],
       HEUTE,
     );
-    expect(r).toEqual([{ wareId: 'w2', name: 'Quark', treffer: [], angebote: [] }]);
+    expect(r).toEqual([
+      { wareId: 'w2', name: 'Quark', standardGebinde: null, treffer: [], angebote: [] },
+    ]);
   });
   it('drops expired offers and prefers offers valid today', () => {
     const r = vergleich(
@@ -392,5 +422,110 @@ describe('merklisteSetzenSchema', () => {
       'Milch',
     ]);
     expect(merklisteSetzenSchema.safeParse({ suchbegriffe: [' '] }).success).toBe(false);
+  });
+});
+
+const KASTEN: StandardGebinde = {
+  anzahl: 12,
+  inhalt: { menge: 1, einheit: 'l' },
+  verpackungseinheit: 'kasten',
+};
+
+describe('angebotAnzahl', () => {
+  it('reads the count before the x', () => {
+    const a = (titel: string, mengeText: string | null = null) =>
+      angebotAnzahl({ titel, mengeText });
+    expect(a('Cola', '12 x 1 l')).toBe(12);
+    expect(a('Cola', '6 x 0,33 l')).toBe(6);
+    expect(a('Cola', 'je Ka. 12 x 1-l-PET-Fl.')).toBe(12);
+    expect(a('Cola 6x1,5l')).toBe(6);
+    expect(a('Cola 1 l')).toBe(1);
+    expect(a('Cola')).toBe(1);
+  });
+});
+
+describe('gebindePreis', () => {
+  const g = (p: Partial<AngebotDto>) => gebindePreis(angebot(p), KASTEN);
+  it('scales a single bottle to the Kasten', () => {
+    expect(g({ titel: 'Coca Cola 1L', preisCent: 94 })).toEqual({
+      cent: 1128,
+      quelle: 'hochgerechnet',
+    });
+  });
+  it('takes a price that already is the Gebinde', () => {
+    expect(g({ mengeText: 'Kasten: 12 x 1 l PET Flaschen', preisCent: 999 })).toEqual({
+      cent: 999,
+      quelle: 'gebinde',
+    });
+  });
+  it('falls back to the Grundpreis', () => {
+    expect(
+      g({
+        titel: 'Coca Cola je Kiste',
+        preisCent: 1099,
+        grundpreisCent: 83,
+        grundpreisEinheit: 'l',
+      }),
+    ).toEqual({ cent: 996, quelle: 'grundpreis' });
+  });
+  it('is null without a usable pack, Grundpreis in another unit or standard Gebinde', () => {
+    expect(g({ titel: 'Cola', grundpreisCent: 83, grundpreisEinheit: 'kg' })).toBeNull();
+    expect(g({ titel: 'Cola 1 kg', preisCent: 100 })).toBeNull();
+    expect(gebindePreis(angebot({ titel: 'Cola 1 l' }), null)).toBeNull();
+  });
+  it('picks the pack equal to the standard among several', () => {
+    expect(g({ titel: 'Cola 0,7/1 l', preisCent: 100 })?.cent).toBe(1200);
+    expect(g({ titel: 'Cola 0,7/0,5 l', preisCent: 100 })).toBeNull();
+  });
+});
+
+describe('Gebindepreis im Vergleich', () => {
+  const ware = {
+    id: 'w1',
+    name: 'Coca Cola',
+    aliase: [],
+    archiviert: false,
+    inhalte: [],
+    standardGebinde: KASTEN,
+  };
+  const angebote = [
+    angebot({
+      id: 's',
+      markt: 'selgros',
+      marktArtikelId: 's',
+      titel: 'Coca Cola 1L',
+      preisCent: 94,
+    }),
+    angebot({
+      id: 'h',
+      markt: 'hit',
+      marktArtikelId: 'h',
+      titel: 'Coca Cola',
+      mengeText: 'Kasten: 12 x 1 l PET Flaschen',
+      preisCent: 999,
+    }),
+    angebot({
+      id: 'g',
+      markt: 'globus',
+      marktArtikelId: 'g',
+      titel: 'Coca Cola je Kiste',
+      preisCent: 1099,
+      grundpreisCent: 83,
+      grundpreisEinheit: 'l',
+    }),
+  ];
+  it('ranks the markets by price per Kasten', () => {
+    const [v] = vergleich([eintrag({ ware })], angebote, HEUTE);
+    expect(v!.treffer.map((t) => [t.markt, t.gebindePreis?.cent])).toEqual([
+      ['globus', 996],
+      ['hit', 999],
+      ['selgros', 1128],
+    ]);
+    expect(v!.angebote.find((a) => a.markt === 'selgros')!.gebindePreis?.cent).toBe(1128);
+  });
+  it('ranks the daily overview the same way', () => {
+    const v = vergleich([eintrag({ ware })], angebote, HEUTE);
+    const t = tagesUebersicht(v, HEUTE, 1);
+    expect(t[0]!.waren[0]!.maerkte.map((m) => m.markt)).toEqual(['globus', 'hit', 'selgros']);
   });
 });

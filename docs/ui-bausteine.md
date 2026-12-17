@@ -131,7 +131,7 @@ Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und 
   (Von, Eingang, Betreff, Rechnungszusammenfassung, Original-Mail herunterladen); mit `zumEintrag` zusätzlich „Zum Posteingang-Eintrag“. Auf
   der Posteingang-Detailseite und auf der Entwurf-Seite eines Mail-Eingangs. Dazu in `posteingangLogik.ts`: `STATUS_BADGE`, `eintragZiel`
   (gebuchte Einträge verlinken den Beleg), `anhangText` („Anhang n von m“), `doppelteNummerText`.
-- `AngebotAnzeige.tsx` (Angebote): `AngebotPreis` (Preis, durchgestrichener statt-Preis, Grundpreis, „bis Sa 19.12.“; `gross`), `AngebotBild`, `AngebotTitel`, `AbrufStand` (Standzeile je Markt mit gelbem Hinweis bei Fehler oder Daten älter als 2 Tage); Helfer in `angeboteDaten.ts`.
+- `AngebotAnzeige.tsx` (Angebote): `AngebotPreis` (Preis, durchgestrichener statt-Preis, Grundpreis, „bis Sa 19.12.“; `gross`; mit `gebindePreis` + `standardGebinde` groß „11,28 € je Kasten“ samt Herkunftszeile), `AngebotBild`, `AngebotTitel`, `AbrufStand` (Standzeile je Markt mit gelbem Hinweis bei Fehler oder Daten älter als 2 Tage); Helfer in `angeboteDaten.ts`.
 - `FeldZeile` (`FeldZeile.tsx`): Felder einer Zeile gleich hoch, unten ausgerichtet, Platz für Fehlertexte (`platz`).
 - `BereichLink` (`BereichLink.tsx`): Link von einer Finanzen-Seite in einen anderen Bereich (Event, Ware, Mitglied), öffnet
   in neuem Tab mit kleinem Pfeil-Symbol; `to` plus Anchor-Props (`inherit`, `fw`, `underline`). Links innerhalb der

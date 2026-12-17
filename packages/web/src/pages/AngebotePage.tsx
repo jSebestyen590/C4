@@ -111,7 +111,7 @@ function MerklisteKarte({ eintrag }: Readonly<{ eintrag: VergleichDto }>) {
           {eintrag.name}
         </Text>
         {bester ? (
-          <TrefferZeile treffer={bester} gross />
+          <TrefferZeile treffer={bester} standardGebinde={eintrag.standardGebinde} gross />
         ) : (
           <Text c="dimmed">Aktuell kein Angebot.</Text>
         )}
@@ -130,7 +130,11 @@ function MerklisteKarte({ eintrag }: Readonly<{ eintrag: VergleichDto }>) {
             <Collapse expanded={offen}>
               <Stack gap="sm">
                 {weitere.map((t) => (
-                  <TrefferZeile key={t.markt} treffer={t} />
+                  <TrefferZeile
+                    key={t.markt}
+                    treffer={t}
+                    standardGebinde={eintrag.standardGebinde}
+                  />
                 ))}
               </Stack>
             </Collapse>
@@ -143,8 +147,13 @@ function MerklisteKarte({ eintrag }: Readonly<{ eintrag: VergleichDto }>) {
 
 function TrefferZeile({
   treffer,
+  standardGebinde,
   gross = false,
-}: Readonly<{ treffer: VergleichDto['treffer'][number]; gross?: boolean }>) {
+}: Readonly<{
+  treffer: VergleichDto['treffer'][number];
+  standardGebinde: VergleichDto['standardGebinde'];
+  gross?: boolean;
+}>) {
   const { angebot } = treffer;
   return (
     <Group wrap="nowrap" align="flex-start" gap="sm">
@@ -164,7 +173,12 @@ function TrefferZeile({
             </Badge>
           )}
         </Group>
-        <AngebotPreis angebot={angebot} gross={gross} />
+        <AngebotPreis
+          angebot={angebot}
+          gross={gross}
+          gebindePreis={treffer.gebindePreis}
+          standardGebinde={standardGebinde}
+        />
         <Text size="sm" c="dimmed" style={{ overflowWrap: 'anywhere' }}>
           {angebot.titel}
         </Text>

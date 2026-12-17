@@ -7,6 +7,7 @@ import {
   type AngebotDto,
   type GebindePreis,
   type Inhalt,
+  type StandardGebinde,
   type GrundpreisEinheit,
   type MarktId,
   type MerklisteEintragDto,
@@ -56,6 +57,41 @@ export function wareInhalte(
     }
   }
   return ergebnis.sort((a, b) => a.einheit.localeCompare(b.einheit) || a.menge - b.menge);
+}
+
+/**
+ * The standard Gebinde of a Ware as `anzahl` x single content: an Obergebinde gives `unterAnzahl` x the
+ * content of its Untergebinde, a Basisgebinde 1 x its content. Only l/kg; Stk, a missing or archived
+ * Gebinde give null.
+ */
+export function wareStandardGebinde(
+  standardGebindeId: string | null,
+  alle: readonly Pick<
+    GebindeRow,
+    | 'id'
+    | 'menge'
+    | 'einheit'
+    | 'verpackungseinheit'
+    | 'unterGebindeId'
+    | 'unterAnzahl'
+    | 'archiviert'
+  >[],
+): StandardGebinde | null {
+  if (!standardGebindeId) return null;
+  const index = new Map(alle.map((g) => [g.id, g]));
+  const g = index.get(standardGebindeId);
+  if (!g || g.archiviert) return null;
+  const basis = g.unterGebindeId ? index.get(g.unterGebindeId) : g;
+  if (!basis || basis.menge === null || (basis.einheit !== 'l' && basis.einheit !== 'kg')) {
+    return null;
+  }
+  const anzahl = g.unterGebindeId ? g.unterAnzahl : 1;
+  if (!anzahl || anzahl < 1) return null;
+  return {
+    anzahl,
+    inhalt: { menge: basis.menge, einheit: basis.einheit },
+    verpackungseinheit: g.verpackungseinheit,
+  };
 }
 
 /** Rows per transaction; DSQL allows at most 3,000 changed rows per transaction. */
@@ -320,6 +356,7 @@ export function createAngebotStore(db: Db, jetzt: () => Date = () => new Date())
           id: waren.id,
           name: waren.name,
           archiviert: waren.archiviert,
+          standardGebindeId: waren.standardGebindeId,
           suchbegriffe: angebotMerkliste.suchbegriffe,
         })
         .from(angebotMerkliste)
@@ -331,7 +368,12 @@ export function createAngebotStore(db: Db, jetzt: () => Date = () => new Date())
         db.select().from(angebotZuordnungen).where(inArray(angebotZuordnungen.wareId, ids)),
         db.select().from(wareGebinde).where(inArray(wareGebinde.wareId, ids)),
       ]);
-      const gebindeIds = [...new Set(wareGebindeRows.map((r) => r.gebindeId))];
+      const gebindeIds = [
+        ...new Set([
+          ...wareGebindeRows.map((r) => r.gebindeId),
+          ...eintraege.flatMap((e) => (e.standardGebindeId ? [e.standardGebindeId] : [])),
+        ]),
+      ];
       const gebindeRows =
         gebindeIds.length === 0
           ? []
@@ -359,6 +401,7 @@ export function createAngebotStore(db: Db, jetzt: () => Date = () => new Date())
               wareGebindeRows.filter((r) => r.wareId === e.id).map((r) => r.gebindeId),
               alleGebinde,
             ),
+            standardGebinde: wareStandardGebinde(e.standardGebindeId, alleGebinde),
           },
           suchbegriffe: suchbegriffeLesen(e.suchbegriffe),
           zuordnungen: zuordnungen
