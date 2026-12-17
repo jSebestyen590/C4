@@ -157,10 +157,16 @@ function MerklisteKarte({ eintrag }: Readonly<{ eintrag: VergleichDto }>) {
 
 /** Table row of a Ware: one column per active market with its best offer, the cheapest market highlighted. */
 function WarenZeile({ eintrag }: Readonly<{ eintrag: VergleichDto }>) {
-  const guenstigster = eintrag.treffer.length > 1 ? eintrag.treffer[0]?.markt : undefined;
+  // Treffer come cheapest first; every market tied with the first one is highlighted.
+  const preis = (t: VergleichDto['treffer'][number]) =>
+    t.gebindePreis?.cent ?? wirksamerPreis(t.angebot);
+  const bester = eintrag.treffer.length > 1 ? eintrag.treffer[0] : undefined;
+  const guenstigste = new Set(
+    bester ? eintrag.treffer.filter((t) => preis(t) === preis(bester)).map((t) => t.markt) : [],
+  );
   return (
     <Table.Tr>
-      <Table.Td fw={600} style={{ overflowWrap: 'anywhere' }}>
+      <Table.Td fw={600} miw={160}>
         {eintrag.name}
       </Table.Td>
       {AKTIVE_MAERKTE.map((m) => {
@@ -169,7 +175,7 @@ function WarenZeile({ eintrag }: Readonly<{ eintrag: VergleichDto }>) {
           <Table.Td
             key={m.id}
             style={
-              t && m.id === guenstigster
+              t && guenstigste.has(m.id)
                 ? { background: 'var(--mantine-color-green-light)' }
                 : undefined
             }

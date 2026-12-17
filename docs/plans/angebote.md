@@ -311,6 +311,15 @@ Typecheck, Lint, Format und Build grün. Auf dev deployt (17.12.); `pnpm e2e` ge
   1,6–2,9 s. Benchmark-Test `shared/src/angebote.laufzeit.test.ts`.
 - Pill-Entfernen-Knöpfe (25 px) bleiben eine app-weite Ausnahme (`packages/e2e/ausnahmen.ts`).
 
+### Feedback-Runde 4 (17.12.)
+
+- Globus: `mgprice` ist der App-Preis (31 von 726 Artikeln); im Subtitle stehen dann normaler und App-Grundpreis
+  (`parseGrundpreise`). Packungsgröße aus dem Subtitle, wenn `menge` keine hat („je Kiste · … 12 x 1 l …“).
+- Gebindepreis ohne erkennbare Packung: Füllmenge = wirksamer Preis / wirksamer Grundpreis; ±5 % zur Gebinde-Gesamtmenge →
+  Preis unverändert, ±5 % zum Einzelinhalt → × Anzahl, sonst Grundpreis-Hochrechnung mit „≈“ / „ca. aus …“.
+- Desktop: ab `md` volle Breite und Tabellen (`KartenOderTabelle` mit neuer Prop `ab="md"`): Vergleich mit Zeile je Ware und
+  Spalte je Markt (günstigste grün, bei Gleichstand alle), Tagesübersicht, Suche, Trefferliste, Warenliste. Darunter Karten.
+
 ### Ergebnis Phase 0 (Spike per curl, ohne Login)
 
 - **Kaufland Paunsdorf:** Filiale `DE3140` (aus `https://filiale.kaufland.de/.klstorefinder.json`), Auswahl per Cookie
