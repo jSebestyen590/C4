@@ -240,14 +240,19 @@ Vorbedingung: Ware mit Treffern, z. B. "Coca Cola"
 
 ### Vergleich und freie Suche
 
-Route: /angebote · Breite: Telefon · Spec: nein (reine Anzeige; Layout deckt der Smoke ab)
-Vorbedingung: Ware "Coca Cola" aktiv und nicht vom Vergleich ausgenommen, Abruf vorhanden
+Route: /angebote · Breite: Telefon · Spec: nein (reine Anzeige; Daten kommen vom Abruf der Märkte und ändern sich täglich)
+Vorbedingung: Angebote abgerufen (Stand aller vier Märkte aktuell), Ware "Coca Cola" mit Gebinde Kasten.
 
-1. Abschnitt "Waren im Angebot": Karte "Coca Cola" mit Markt, "N TREFFER", Preis je Kasten (z. B. "11,28 € je Kasten" mit Herkunft "hochgerechnet aus 0,94 € je 1 l"), "Angebot: … statt …", Zeitraum (z. B. "Mo 14.12.–Sa 19.12.", bei künftigem Beginn zusätzlich Badge "Ab Mo 21.12.")
-2. Feld "Angebote durchsuchen" = "Milch"
-   Erwartet: Treffer aller vier Märkte, aufsteigend nach Preis
-3. Filter-Chips "Selgros", "Globus", "Kaufland" abwählen
-   Erwartet: nur Treffer mit Markt "HIT"
+1. Seite /angebote öffnen, warten bis Abschnitt "Waren im Angebot" geladen ist
+2. Tab "Nach Ware" (Standard) prüfen: Karte "Coca Cola" zeigt großen Preis "… € je Kasten" des günstigsten Markts. Keine Karten "Aktuell kein Angebot".
+3. Klick "Weitere Märkte (2)" in der Karte "Coca Cola"
+   Erwartet: Märkte aufsteigend nach Preis (Globus 9,96 € je Kasten, HIT 9,99 € je Kasten, Selgros 11,28 € je Kasten "hochgerechnet aus 0,94 € je 1 l")
+4. Klick Tab "Nach Tag"
+   Erwartet: Überschrift "Heute, …", Preise je Kasten bzw. je Flasche, Badge "APP" bei Waren mit App-Preis (z. B. Baileys, Butter)
+5. Feld "Angebote durchsuchen" = "Goldkrone"
+   Erwartet: Kaufland "3,99 €", Badge "MIT APP", "ohne App 4,49 €"
+6. Feld "Angebote durchsuchen" = "Milch"
+   Erwartet: HIT "Bärenmarke Die frische Milch …" mit "0,88 €", Badge "MIT APP", "ohne App 0,99 €"
 
 ### Tagesübersicht der Merkliste
 
@@ -287,8 +292,24 @@ Typecheck, Lint, Format und Build grün. Auf dev deployt (17.12.); `pnpm e2e` ge
   (`angebote`).
 - Künftige Angebote: Kaufland liefert die Folgewochen mit; Selgros, Globus und HIT veröffentlichen nur die laufende Woche
   (für Globus keine Vorschau-URL gefunden).
-- Offen (aus dem Browser-Check): Die Entfernen-Knöpfe der Suchbegriff-Chips und das „…“-Menü auf der Detailseite sind nur
-  ~26 px hoch.
+
+### Feedback-Runde 3 (17.12.)
+
+- Kastenpreis: Angebote werden auf das Standard-Gebinde der Ware hochgerechnet (`gebindePreis` in shared; aus erkannter
+  Packung „N x M l“ über die Füllmenge, sonst aus dem Grundpreis), Vergleich und Tagesübersicht sortieren danach, wenn alle
+  verglichenen Angebote einen haben. Anzeige „11,28 € je Kasten“ mit Herkunft in `AngebotPreis`; Detailseite zeigt das
+  Standard-Gebinde. `wareStandardGebinde` in `api/src/angebote.ts`.
+- App-Preise: Spalten `app_preis_cent`, `app_grundpreis_cent` (Migrationen 0381/0382); Kaufland `loyaltyFormattedPrice`
+  (Kaufland Card), HIT `appPrice`, Selgros `prices[].appPrice` (heute überall leer), Globus keins. `wirksamerPreis` /
+  `wirksamerGrundpreis` sind überall maßgeblich (auch freie Suche), Badge „mit App“ + „ohne App …“. Neue App-Preise
+  erscheinen erst nach dem nächsten Abruf.
+- Merkliste automatisch: alle aktiven Waren, `angebot_merkliste` hält nur Overrides (Suchbegriffe, `vergleichen`,
+  Migration 0383); Opt-out-Schalter „In Angeboten vergleichen“; Seite „Waren im Angebotsvergleich“ mit Suche und Filter;
+  Abschnitt „Angebote“ auf der Waren-Detailseite (`AngebotWareEinstellungen.tsx`); Vergleich zeigt nur Waren mit Treffern;
+  Löschen einer Ware räumt Override und Zuordnungen mit ab. `DELETE /angebote/merkliste/:wareId` entfällt.
+- Laufzeit: `vergleich` cached normierte Angebote und Suchwörter (WeakMap); `/api/angebote/vergleich` auf dev von ~15 s auf
+  1,6–2,9 s. Benchmark-Test `shared/src/angebote.laufzeit.test.ts`.
+- Pill-Entfernen-Knöpfe (25 px) bleiben eine app-weite Ausnahme (`packages/e2e/ausnahmen.ts`).
 
 ### Ergebnis Phase 0 (Spike per curl, ohne Login)
 
