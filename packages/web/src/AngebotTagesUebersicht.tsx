@@ -5,13 +5,31 @@ import {
   marktVon,
   tagesUebersicht,
   wirksamerPreis,
+  type AngebotDto,
+  type AngebotGebindePreis,
+  type StandardGebinde,
   type VergleichDto,
 } from '@c4/shared';
 import { formatTagKurz } from './datum';
 import { AppBadge } from './AngebotAnzeige';
-import { AKTIVE_MAERKTE, gebindePreisText } from './angeboteDaten';
+import { AKTIVE_MAERKTE, gebindePreisText, gebindeRechnungText } from './angeboteDaten';
 
 /** Merkliste by day: per day the Waren with the offers valid that day, per market the cheapest. */
+/** Small calculation of a scaled Gebindepreis (`6 × 3,99 € = 23,94 €`), wraps below the price. */
+function rechnung(
+  m: { angebot: AngebotDto; gebindePreis: AngebotGebindePreis | null },
+  g: StandardGebinde | null,
+) {
+  const text = m.gebindePreis && g ? gebindeRechnungText(m.angebot, m.gebindePreis, g) : null;
+  return (
+    text && (
+      <Text size="xs" c="dimmed" w="100%">
+        {text}
+      </Text>
+    )
+  );
+}
+
 export function AngebotTagesUebersicht({ vergleiche }: Readonly<{ vergleiche: VergleichDto[] }>) {
   const heute = heuteBerlin();
   const tage = tagesUebersicht(vergleiche, heute);
@@ -66,6 +84,7 @@ export function AngebotTagesUebersicht({ vergleiche }: Readonly<{ vergleiche: Ve
                                     Inhalt unbekannt
                                   </Badge>
                                 )}
+                                {rechnung(m, w.standardGebinde)}
                               </Group>
                             ) : (
                               '–'
@@ -101,6 +120,7 @@ export function AngebotTagesUebersicht({ vergleiche }: Readonly<{ vergleiche: Ve
                         Inhalt unbekannt
                       </Badge>
                     )}
+                    {rechnung(m, w.standardGebinde)}
                   </Group>
                 ))}
               </Stack>

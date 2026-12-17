@@ -460,12 +460,21 @@ describe('gebindePreis', () => {
     expect(g({ titel: 'Coca Cola 1L', preisCent: 94 })).toEqual({
       cent: 1128,
       quelle: 'hochgerechnet',
+      faktor: 12,
+    });
+  });
+  it('scales a smaller pack by the number of packs per Kasten', () => {
+    expect(g({ titel: 'Cola 6 x 1 l', preisCent: 599 })).toEqual({
+      cent: 1198,
+      quelle: 'hochgerechnet',
+      faktor: 2,
     });
   });
   it('takes a price that already is the Gebinde', () => {
     expect(g({ mengeText: 'Kasten: 12 x 1 l PET Flaschen', preisCent: 999 })).toEqual({
       cent: 999,
       quelle: 'gebinde',
+      faktor: 1,
     });
   });
   it('falls back to the Grundpreis', () => {
@@ -476,7 +485,7 @@ describe('gebindePreis', () => {
         grundpreisCent: 83,
         grundpreisEinheit: 'l',
       }),
-    ).toEqual({ cent: 996, quelle: 'grundpreis' });
+    ).toEqual({ cent: 996, quelle: 'grundpreis', faktor: 12 });
   });
   it('derives the filling quantity from price and rounded Grundpreis (Globus crate)', () => {
     expect(
@@ -489,15 +498,15 @@ describe('gebindePreis', () => {
         appGrundpreisCent: 83,
         grundpreisEinheit: 'l',
       }),
-    ).toEqual({ cent: 999, quelle: 'gebinde' });
+    ).toEqual({ cent: 999, quelle: 'gebinde', faktor: 1 });
     expect(g({ titel: 'Cola', preisCent: 94, grundpreisCent: 94, grundpreisEinheit: 'l' })).toEqual(
-      { cent: 1128, quelle: 'hochgerechnet' },
+      { cent: 1128, quelle: 'hochgerechnet', faktor: 12 },
     );
   });
   it('scales by the Grundpreis when the derived quantity is off by more than 5 %', () => {
     expect(
       g({ titel: 'Cola', preisCent: 1099, grundpreisCent: 83, grundpreisEinheit: 'l' }),
-    ).toEqual({ cent: 996, quelle: 'grundpreis' });
+    ).toEqual({ cent: 996, quelle: 'grundpreis', faktor: 12 });
   });
   it('is null without a usable pack, Grundpreis in another unit or standard Gebinde', () => {
     expect(g({ titel: 'Cola', grundpreisCent: 83, grundpreisEinheit: 'kg' })).toBeNull();
@@ -589,6 +598,7 @@ describe('App-Preis', () => {
     expect(g({ titel: 'Cola 1 l', preisCent: 100, appPreisCent: 80 })).toEqual({
       cent: 960,
       quelle: 'hochgerechnet',
+      faktor: 12,
     });
     expect(
       g({
@@ -599,7 +609,7 @@ describe('App-Preis', () => {
         appPreisCent: 999,
         appGrundpreisCent: 75,
       }),
-    ).toEqual({ cent: 900, quelle: 'grundpreis' });
+    ).toEqual({ cent: 900, quelle: 'grundpreis', faktor: 12 });
   });
 
   it('sorts by the decisive price', () => {

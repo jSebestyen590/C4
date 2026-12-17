@@ -2,7 +2,6 @@ import {
   MAERKTE,
   formatEuro,
   formatInhalt,
-  gebindePackung,
   wirksamerGrundpreis,
   wirksamerPreis,
   heuteBerlin,
@@ -78,25 +77,21 @@ export const standardGebindeText = (g: StandardGebinde) =>
 export const gebindePreisText = (p: AngebotGebindePreis, g: StandardGebinde) =>
   `${p.quelle === 'grundpreis' ? '≈ ' : ''}${formatEuro(p.cent)} je ${VERPACKUNGSEINHEIT_LABELS[g.verpackungseinheit].einzahl}`;
 
-/** Where a Gebindepreis comes from: `hochgerechnet aus 0,94 € je 1 l`, `aus 0,83 €/l`; null when the offer is the Gebinde. */
-export function gebindeHerkunftText(
+/**
+ * How a Gebindepreis was calculated from the offer: `6 × 3,99 € = 23,94 €` (scaled from the (app) price),
+ * `12 l × 0,83 €/l ≈ 9,96 €` (from the Grundpreis); null when the offer is the Gebinde.
+ */
+export function gebindeRechnungText(
   a: Pick<
     AngebotDto,
-    | 'titel'
-    | 'mengeText'
-    | 'preisCent'
-    | 'appPreisCent'
-    | 'grundpreisCent'
-    | 'appGrundpreisCent'
-    | 'grundpreisEinheit'
+    'preisCent' | 'appPreisCent' | 'grundpreisCent' | 'appGrundpreisCent' | 'grundpreisEinheit'
   >,
   p: AngebotGebindePreis,
   g: StandardGebinde,
 ): string | null {
-  if (p.quelle === 'gebinde') return null;
-  if (p.quelle === 'grundpreis') return `ca. aus ${grundpreisText(a)}`;
-  const packung = gebindePackung(a, g);
-  if (!packung) return null;
-  const je = `${packung.anzahl > 1 ? `${packung.anzahl} × ` : ''}${formatInhalt(packung.inhalt)}`;
-  return `hochgerechnet aus ${formatEuro(wirksamerPreis(a))} je ${je}`;
+  const zahl = p.faktor.toLocaleString('de-DE', { maximumFractionDigits: 2 });
+  if (p.quelle === 'hochgerechnet')
+    return `${zahl} × ${formatEuro(wirksamerPreis(a))} = ${formatEuro(p.cent)}`;
+  const grund = p.quelle === 'grundpreis' ? grundpreisText(a) : null;
+  return grund ? `${zahl} ${g.inhalt.einheit} × ${grund} ≈ ${formatEuro(p.cent)}` : null;
 }

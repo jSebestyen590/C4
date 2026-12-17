@@ -11,7 +11,7 @@ import {
 import { formatDatumZeit } from './datum';
 import {
   AKTIVE_MAERKTE,
-  gebindeHerkunftText,
+  gebindeRechnungText,
   gebindePreisText,
   grundpreisText,
   beginntSpaeterText,
@@ -49,16 +49,19 @@ export function AngebotPreis({
   const grund = mitGebinde && gebindePreis.quelle === 'grundpreis' ? null : grundpreisText(angebot);
   const zeitraum = gueltigText(angebot);
   const spaeter = beginntSpaeterText(angebot);
-  const herkunft = mitGebinde ? gebindeHerkunftText(angebot, gebindePreis, standardGebinde) : null;
+  const rechnung = mitGebinde ? gebindeRechnungText(angebot, gebindePreis, standardGebinde) : null;
   const ohneApp =
     angebot.appPreisCent !== null ? `ohne App ${formatEuro(angebot.preisCent)}` : null;
-  const angebotText =
-    mitGebinde && gebindePreis.quelle !== 'gebinde'
-      ? `Angebot: ${formatEuro(wirksamerPreis(angebot))}${
-          angebot.stattPreisCent !== null ? ` statt ${formatEuro(angebot.stattPreisCent)}` : ''
-        }`
-      : null;
-  const eigener = angebotText;
+  const statt =
+    angebot.stattPreisCent !== null ? ` statt ${formatEuro(angebot.stattPreisCent)}` : '';
+  // Scaled from the single price: the calculation shows it, only the old price is added.
+  const eigener = !mitGebinde
+    ? null
+    : gebindePreis.quelle === 'hochgerechnet'
+      ? statt && `einzeln${statt}`
+      : gebindePreis.quelle === 'grundpreis'
+        ? `Angebot: ${formatEuro(wirksamerPreis(angebot))}${statt}`
+        : null;
   return (
     <Stack gap={0}>
       <Group gap="xs" align="baseline" wrap="wrap">
@@ -79,9 +82,9 @@ export function AngebotPreis({
           </Badge>
         )}
       </Group>
-      {(herkunft || eigener || ohneApp || grund || zeitraum) && (
+      {(rechnung || eigener || ohneApp || grund || zeitraum) && (
         <Text size="sm" c="dimmed">
-          {[herkunft, eigener, ohneApp, grund, zeitraum].filter(Boolean).join(' · ')}
+          {[rechnung, eigener, ohneApp, grund, zeitraum].filter(Boolean).join(' · ')}
         </Text>
       )}
     </Stack>

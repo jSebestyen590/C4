@@ -273,7 +273,7 @@ Vorbedingung: Angebote abgerufen (Stand aller vier Märkte aktuell), Ware "Coca 
 1. Seite /angebote öffnen, warten bis Abschnitt "Waren im Angebot" geladen ist
 2. Tab "Nach Ware" (Standard) prüfen: Karte "Coca Cola" zeigt großen Preis "… € je Kasten" des günstigsten Markts. Keine Karten "Aktuell kein Angebot".
 3. Klick "Weitere Märkte (2)" in der Karte "Coca Cola"
-   Erwartet: Märkte aufsteigend nach Preis (Globus 9,99 € je Kasten, Badge MIT APP, HIT 9,99 € je Kasten, Selgros 11,28 € je Kasten "hochgerechnet aus 0,94 € je 1 l")
+   Erwartet: Märkte aufsteigend nach Preis (Globus 9,99 € je Kasten, Badge MIT APP, HIT 9,99 € je Kasten, Selgros 11,28 € je Kasten mit "12 × 0,94 € = 11,28 €")
 4. Klick Tab "Nach Tag"
    Erwartet: Überschrift "Heute, …", Preise je Kasten bzw. je Flasche, Badge "APP" bei Waren mit App-Preis (z. B. Baileys, Butter)
 5. Feld "Angebote durchsuchen" = "Goldkrone"
@@ -343,7 +343,7 @@ Typecheck, Lint, Format und Build grün. Auf dev deployt (17.12.); `pnpm e2e` ge
 - Globus: `mgprice` ist der App-Preis (31 von 726 Artikeln); im Subtitle stehen dann normaler und App-Grundpreis
   (`parseGrundpreise`). Packungsgröße aus dem Subtitle, wenn `menge` keine hat („je Kiste · … 12 x 1 l …“).
 - Gebindepreis ohne erkennbare Packung: Füllmenge = wirksamer Preis / wirksamer Grundpreis; ±5 % zur Gebinde-Gesamtmenge →
-  Preis unverändert, ±5 % zum Einzelinhalt → × Anzahl, sonst Grundpreis-Hochrechnung mit „≈“ / „ca. aus …“.
+  Preis unverändert, ±5 % zum Einzelinhalt → × Anzahl, sonst Grundpreis-Hochrechnung mit „≈“ (Anzeige seit Runde 5 als Rechnung, s. u.).
 - Desktop: ab `md` volle Breite und Tabellen (`KartenOderTabelle` mit neuer Prop `ab="md"`): Vergleich mit Zeile je Ware und
   Spalte je Markt (günstigste grün, bei Gleichstand alle), Tagesübersicht, Suche, Trefferliste, Warenliste. Darunter Karten.
 
@@ -357,6 +357,11 @@ Typecheck, Lint, Format und Build grün. Auf dev deployt (17.12.); `pnpm e2e` ge
   Verlassen über `useVerwerfenWarnung`. Detail- und Waren-Seite speichern weiter sofort (`VergleichenSchalter`).
 - Ladezeit `/angebote` auf dev gemessen: Inhalt nach ca. 2,7 s (Median), `/api/angebote/vergleich` ca. 1,9 s.
 - „Coca Cola light“ bei Selgros und „1.350 g“: bleiben so (Entscheid Nutzer).
+
+- Hochgerechnete Gebindepreise zeigen die Rechnung: „6 × 3,99 € = 23,94 €“ (mit App-Preis der App-Einzelpreis), über den
+  Grundpreis „12 l × 0,83 €/l ≈ 9,96 €“; nichts, wenn das Angebot das Gebinde ist. `gebindePreis` liefert dafür `faktor`,
+  Text `gebindeRechnungText` (`web/src/angeboteDaten.ts`), angezeigt in `AngebotPreis` und der Tagesübersicht (Karten und
+  Tabelle). Die freie Suche hat keine Ware und daher keinen Gebindepreis.
 
 ### Ergebnis Phase 0 (Spike per curl, ohne Login)
 

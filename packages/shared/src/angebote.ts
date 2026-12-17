@@ -128,6 +128,11 @@ export type StandardGebinde = z.infer<typeof standardGebindeSchema>;
 export const angebotGebindePreisSchema = z.object({
   cent: z.number().int(),
   quelle: z.enum(['gebinde', 'hochgerechnet', 'grundpreis']),
+  /**
+   * How the price was scaled: `hochgerechnet` = number of offers per Gebinde (6 x 3,99 €), `grundpreis` = quantity of
+   * the Gebinde in the Grundpreis unit (12 l x 0,83 €/l), `gebinde` = 1.
+   */
+  faktor: z.number().positive(),
 });
 export type AngebotGebindePreis = z.infer<typeof angebotGebindePreisSchema>;
 
@@ -425,10 +430,8 @@ export function gebindePreis(
       packung.anzahl === standard.anzahl && gleicherInhalt(packung.inhalt, standard.inhalt)
         ? 'gebinde'
         : 'hochgerechnet';
-    return {
-      cent: Math.round((wirksamerPreis(a) / (packung.anzahl * packung.inhalt.menge)) * gesamt),
-      quelle,
-    };
+    const faktor = gesamt / (packung.anzahl * packung.inhalt.menge);
+    return { cent: Math.round(wirksamerPreis(a) * faktor), quelle, faktor };
   }
   const grund = wirksamerGrundpreis(a);
   if (grund !== null && grund > 0 && a.grundpreisEinheit === standard.inhalt.einheit) {
@@ -436,11 +439,15 @@ export function gebindePreis(
     // within 5 % it is the Gebinde (or the single unit) after all; only otherwise scale by the Grundpreis.
     const menge = wirksamerPreis(a) / grund;
     const nah = (soll: number) => Math.abs(menge - soll) <= soll * 0.05;
-    if (nah(gesamt)) return { cent: wirksamerPreis(a), quelle: 'gebinde' };
+    if (nah(gesamt)) return { cent: wirksamerPreis(a), quelle: 'gebinde', faktor: 1 };
     if (standard.anzahl > 1 && nah(standard.inhalt.menge)) {
-      return { cent: wirksamerPreis(a) * standard.anzahl, quelle: 'hochgerechnet' };
+      return {
+        cent: wirksamerPreis(a) * standard.anzahl,
+        quelle: 'hochgerechnet',
+        faktor: standard.anzahl,
+      };
     }
-    return { cent: Math.round(grund * gesamt), quelle: 'grundpreis' };
+    return { cent: Math.round(grund * gesamt), quelle: 'grundpreis', faktor: gesamt };
   }
   return null;
 }
