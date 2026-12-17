@@ -111,7 +111,7 @@ export function AngebotMerklistePage() {
   const geaendert = (e: (typeof eintraege)[number]) => e.ware.id in aenderungen;
   const geaendertBadge = (e: (typeof eintraege)[number]) =>
     geaendert(e) && (
-      <Badge color="yellow" variant="light" size="sm">
+      <Badge color="yellow" variant="light" size="sm" style={{ flexShrink: 0 }}>
         geändert
       </Badge>
     );

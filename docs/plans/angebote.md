@@ -230,6 +230,29 @@ Vorbedingung: Ware "Coca Cola" mit aktuellen Treffern; Detailseite der Ware geö
 6. "Speichern (1)" klicken
    Erwartet: Meldung "Die Einstellungen sind gespeichert."; Leiste weg; Karte "Coca Cola" ist auf /angebote wieder da
 
+### Merkliste: Vergleich sammeln und speichern
+
+Route: /angebote/merkliste · Breite: Telefon · Spec: ja (ändert Daten)
+Vorbedingung: Mindestens zwei aktive Waren im Vergleich (z. B. „Coca Cola" und „Apfelsaft"), beide Schalter an. Keine ungespeicherten Änderungen. Zum Aufräumen am Ende Schalter wieder an und speichern.
+
+1. Klick Schalter „Coca Cola in Angeboten vergleichen" (aus)
+2. Klick Schalter „Apfelsaft in Angeboten vergleichen" (aus)
+3. Erwartet Zwischenstand: beide Karten zeigen Badge „geändert". Leiste mit Button „Speichern (2)" und Button „Verwerfen" sichtbar. Kein Netzwerk-Request beim Umschalten. Kein horizontaler Scroll.
+4. Klick Schalter „Apfelsaft in Angeboten vergleichen" (wieder an)
+5. Erwartet: nur noch Coca Cola mit Badge „geändert", Button „Speichern (1)"
+6. Klick Link „Coca Cola" (Karte)
+7. Erwartet: Dialog „Eingabe verwerfen?" mit „Verwerfen" und „Weiter bearbeiten"
+8. Klick Button „Weiter bearbeiten"
+9. Erwartet: Dialog zu, Seite bleibt /angebote/merkliste, „Speichern (1)" noch da
+10. Klick Button „Speichern (1)" (genau ein `PATCH /api/angebote/merkliste`)
+   Erwartet: Meldung „Die Einstellungen sind gespeichert."; Leiste („Speichern", „Verwerfen") weg; Eintrag „Coca Cola" zeigt „nicht verglichen"
+11. Klick Schalter „Coca Cola in Angeboten vergleichen" (an), dann Klick Button „Verwerfen"
+   Erwartet: Schalter wieder aus, kein Badge, Leiste weg
+12. Klick Schalter „Coca Cola in Angeboten vergleichen" (an), Klick Button „Speichern (1)"
+   Erwartet: Meldung „Die Einstellungen sind gespeichert."; „Coca Cola" ohne „nicht verglichen" (Endzustand an)
+
+Hinweis für die Spec: Karten und Tabelle stehen beide im DOM; nur sichtbare Schalter ansprechen.
+
 ### Treffer fest zuordnen, ausschließen, aufheben
 
 Route: /angebote/merkliste/:wareId · Breite: Telefon · Spec: ja (ändert Daten)
