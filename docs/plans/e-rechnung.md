@@ -219,11 +219,15 @@ Branch `e-rechnung-postfach`, PR #163 gegen `main` (E1/#162 ist gemergt, `main` 
     dedupliziert gleiche E-Rechnungen einer Mail; Migration **0373** (`fin_beleg_eingang_entscheidungen.beleg_id`, noch nicht auf dev); Export `beleg_eingang.csv`
     mit `beleg_id`/`beleg_nummer`; Infra: Schedule dev alle 5 Min, prod stündlich 7–22 Uhr Europe/Berlin.
   - Web-Dateien: `posteingangLogik.ts` (+Test), `PosteingangReiter.tsx`, `PosteingangMailKopf.tsx`, `pages/FinanzenPosteingangPage.tsx`, `pages/FinanzenBelegPage.tsx`.
+- **Feedback-Runde 2 (16./17.12.2026):** Info-Symbol zu den vier Ansichten (`InfoHinweis`, `HILFE.posteingang.ansichten`); langer Dateiname
+  bricht auf der Detailseite am Telefon um. dev-Postfach `rechnungen-dev@c4-leipzig.de` mit Secret-Abschnitt `rechnungsmail` eingerichtet.
+  Flow-Specs: `posteingang.spec.ts` (7 Tests, auf dev zweimal grün) legt eindeutige Testmails per IMAP APPEND ins dev-Postfach
+  (`helfer/rechnungsmail.ts`, Zugang zur Laufzeit aus `c4-dev-secrets`, siehe `docs/e2e.md`); alle Posteingang-Prüfabläufe stehen auf
+  `Spec: posteingang.spec.ts`. Browser-Sichtcheck auf dev (Desktop, Telefon 375) ohne Befund. Stand: PR #163 auf dev, bereit zum Merge.
 - **Offen:**
-  - Postfach und Secret fehlen. Der Vorstand legt an: Postfach `rechnung@c4-leipzig.de`; im Secret `c4-<env>-secrets` den Abschnitt
-    `rechnungsmail` (`adresse`, `benutzer`, `passwort`, `imapHost`; optional `imapPort`, `imapTls`, `ordnerEingang`, `ordnerVerarbeitet`).
-  - Browser-Check und Prüfabläufe (unten) auf dev; danach die Flow-Specs. Erledigt: `posteingang.spec.ts` legt die Testmails per IMAP APPEND ins
-    dev-Postfach (`helfer/rechnungsmail.ts`, siehe `docs/e2e.md`).
+  - Prod: Postfach `rechnung@c4-leipzig.de` und Secret-Abschnitt `rechnungsmail` in `c4-prod-secrets` (`adresse`, `benutzer`, `passwort`,
+    `imapHost`; optional `imapPort`, `imapTls`, `ordnerEingang`, `ordnerVerarbeitet`). Ohne sie zeigt der Posteingang „nicht eingerichtet“.
+  - Die Posteingang-Spec läuft nur gegen dev (braucht AWS-Profil `C4`), nicht gegen einen Stack ohne Postfach.
 
 ## E3: Positions-Zuordnung je Rechnungssteller
 
