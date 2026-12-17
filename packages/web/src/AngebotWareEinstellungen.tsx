@@ -62,7 +62,8 @@ export function VergleichenSchalter({
       label={label}
       description={description}
       aria-label={ariaLabel}
-      checked={eintrag.vergleichen}
+      // optimistic: show the new state while saving and refetching (~2 s)
+      checked={speichern.isPending ? speichern.variables : eintrag.vergleichen}
       disabled={speichern.isPending}
       onChange={(e) => speichern.mutate(e.currentTarget.checked)}
     />

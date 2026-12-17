@@ -324,7 +324,7 @@ Typecheck, Lint, Format und Build grün. Auf dev deployt (17.12.); `pnpm e2e` ge
 
 - „Waren im Angebotsvergleich“: Schalter „In Angeboten vergleichen“ je Eintrag (Karte rechts, Tabelle Spalte „Vergleichen“),
   gemeinsame Komponente `VergleichenSchalter` in `AngebotWareEinstellungen.tsx`. Die Karte ist dafür kein `KlickKarte`-Link mehr,
-  sondern `Paper` mit Klick (Name bleibt Link).
+  sondern `Paper` mit Klick (Name bleibt Link). Der Schalter zeigt den neuen Zustand sofort (optimistisch).
 - Ladezeit `/angebote` auf dev gemessen: Inhalt nach ca. 2,7 s (Median), `/api/angebote/vergleich` ca. 1,9 s.
 - „Coca Cola light“ bei Selgros und „1.350 g“: bleiben so (Entscheid Nutzer).
 
