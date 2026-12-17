@@ -242,6 +242,14 @@ Stand 17.12.2026, Branch `angebote`, Draft-PR #165, `main` (mit E2) eingemergt. 
 Typecheck, Lint, Format und Build grün. Auf dev deployt (17.12.); `pnpm e2e` gegen dev grün für die Angebote-Routen (Smoke `phone` inkl. Detailroute 7/7),
 `browser-check` am Handy ok, erster „Jetzt abrufen“ auf dev lief für alle vier Märkte ohne Fehler.
 
+### Feedback-Runde 1 (17.12.)
+
+- Inhalt-Filter: Treffer einer Ware müssen zur Füllmenge ihrer Gebinde (l/kg, Obergebinde über das Untergebinde) passen.
+  Die Füllmenge eines Angebots liest `angebotInhalte` aus `mengeText`, sonst aus dem Titel („12 x 1 l“ = 1 l). Angebote ohne
+  erkennbare Menge bleiben Treffer mit Badge „Inhalt unbekannt“; `fest` geht vor. Kein Eingabefeld, keine Migration.
+  Dateien: `shared/src/angebote.ts` (`angebotInhalte`, `inhaltUnbekannt`, `treffer`), `api/src/angebote.ts` (`wareInhalte`,
+  `merkliste()`), Detail- und Vergleichsseite. Bekannte Grenze: „1.350 g“ würde als 1,35 kg gelesen.
+
 ### Ergebnis Phase 0 (Spike per curl, ohne Login)
 
 - **Kaufland Paunsdorf:** Filiale `DE3140` (aus `https://filiale.kaufland.de/.klstorefinder.json`), Auswahl per Cookie
