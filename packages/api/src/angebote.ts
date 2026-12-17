@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, asc, desc, eq, inArray, ilike, ne } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, ilike, ne, sql } from 'drizzle-orm';
 import {
   MAERKTE,
   titelNorm,
@@ -111,6 +111,9 @@ export interface AngebotEingabe {
   stattPreisCent: number | null;
   grundpreisCent: number | null;
   grundpreisEinheit: GrundpreisEinheit | null;
+  /** Price with app (only when lower than `preisCent`) and its Grundpreis. */
+  appPreisCent: number | null;
+  appGrundpreisCent: number | null;
   gebindePreise: GebindePreis[];
   gueltigVon: string | null;
   gueltigBis: string | null;
@@ -165,6 +168,8 @@ export const angebotZeile = (abrufId: string, markt: MarktId, a: AngebotEingabe)
   stattPreisCent: a.stattPreisCent,
   grundpreisCent: a.grundpreisCent,
   grundpreisEinheit: a.grundpreisEinheit,
+  appPreisCent: a.appPreisCent,
+  appGrundpreisCent: a.appGrundpreisCent,
   gebindePreise: JSON.stringify(a.gebindePreise),
   gueltigVon: a.gueltigVon,
   gueltigBis: a.gueltigBis,
@@ -183,6 +188,8 @@ export const angebotDto = (r: AngebotRow): AngebotDto => ({
   stattPreisCent: r.stattPreisCent,
   grundpreisCent: r.grundpreisCent,
   grundpreisEinheit: r.grundpreisEinheit,
+  appPreisCent: r.appPreisCent,
+  appGrundpreisCent: r.appGrundpreisCent,
   gebindePreise: JSON.parse(r.gebindePreise) as GebindePreis[],
   gueltigVon: r.gueltigVon,
   gueltigBis: r.gueltigBis,
@@ -346,7 +353,7 @@ export function createAngebotStore(db: Db, jetzt: () => Date = () => new Date())
             ...woerter.map((w) => ilike(angebote.titelNorm, `%${w}%`)),
           ),
         )
-        .orderBy(asc(angebote.preisCent))
+        .orderBy(asc(sql`coalesce(${angebote.appPreisCent}, ${angebote.preisCent})`))
         .limit(SUCHE_MAX);
       return rows.map(angebotDto);
     },

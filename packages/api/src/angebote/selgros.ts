@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { marktVon } from '@c4/shared';
 import type { AngebotEingabe } from '../angebote';
 import {
+  appFelder,
   datumBerlin,
   euroZuCent,
   marktAnfrage,
@@ -37,6 +38,8 @@ const preisSchema = z.object({
     })
     .nullish(),
   price: z.object({ grossPrice: z.number().nullable() }).nullish(),
+  /** Always null so far; a number or `{ grossPrice }` is taken as app price, anything else is ignored. */
+  appPrice: z.unknown().optional(),
 });
 
 const produktSchema = z.object({
@@ -74,6 +77,17 @@ function mengeText(p: Produkt): string | null {
   return null;
 }
 
+/** The app price (cents) of a price entry: a number or an object with `grossPrice`; anything else is none. */
+function selgrosAppPreisCent(wert: unknown): number | undefined {
+  const euro =
+    typeof wert === 'number'
+      ? wert
+      : wert && typeof wert === 'object' && 'grossPrice' in wert
+        ? (wert as { grossPrice: unknown }).grossPrice
+        : undefined;
+  return typeof euro === 'number' && Number.isFinite(euro) ? euroZuCent(euro) : undefined;
+}
+
 export function selgrosAngebot(p: Produkt): AngebotEingabe | undefined {
   const id = p.productId ?? p.key;
   if (!id) return undefined;
@@ -102,6 +116,7 @@ export function selgrosAngebot(p: Produkt): AngebotEingabe | undefined {
     stattPreisCent,
     grundpreisCent: null,
     grundpreisEinheit: null,
+    ...appFelder(preisCent, selgrosAppPreisCent(haupt.appPrice), undefined, null),
     gebindePreise,
     gueltigVon: datumBerlin(haupt.offerPrice.offerFrom),
     gueltigBis: datumBerlin(haupt.offerPrice.offerUntil),

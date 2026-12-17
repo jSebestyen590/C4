@@ -11,6 +11,8 @@ const eingabe = (n: number, titel = `Artikel ${n}`): AngebotEingabe => ({
   stattPreisCent: null,
   grundpreisCent: null,
   grundpreisEinheit: null,
+  appPreisCent: null,
+  appGrundpreisCent: null,
   gebindePreise: [],
   gueltigVon: null,
   gueltigBis: null,

@@ -42,6 +42,8 @@ export function globusAngebot(a: Artikel): AngebotEingabe | undefined {
     stattPreisCent: statt !== undefined && statt > preisCent ? statt : null,
     grundpreisCent: grund?.cent ?? null,
     grundpreisEinheit: grund?.einheit ?? null,
+    appPreisCent: null,
+    appGrundpreisCent: null,
     gebindePreise: [],
     gueltigVon: a.begin || null,
     gueltigBis: a.end || null,

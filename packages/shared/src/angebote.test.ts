@@ -17,6 +17,9 @@ import {
   angebotGiltAm,
   tagesUebersicht,
   vergleich,
+  vergleichePreis,
+  wirksamerGrundpreis,
+  wirksamerPreis,
   type AngebotDto,
   type MerklisteEintragDto,
 } from './angebote';
@@ -34,6 +37,8 @@ const angebot = (p: Partial<AngebotDto>): AngebotDto => ({
   stattPreisCent: null,
   grundpreisCent: null,
   grundpreisEinheit: null,
+  appPreisCent: null,
+  appGrundpreisCent: null,
   gebindePreise: [],
   gueltigVon: null,
   gueltigBis: null,
@@ -527,5 +532,54 @@ describe('Gebindepreis im Vergleich', () => {
     const v = vergleich([eintrag({ ware })], angebote, HEUTE);
     const t = tagesUebersicht(v, HEUTE, 1);
     expect(t[0]!.waren[0]!.maerkte.map((m) => m.markt)).toEqual(['globus', 'hit', 'selgros']);
+  });
+});
+
+describe('App-Preis', () => {
+  const goldkrone = (p: Partial<AngebotDto> = {}) =>
+    angebot({
+      titel: 'Goldkrone 0,7 l',
+      preisCent: 449,
+      grundpreisCent: 641,
+      grundpreisEinheit: 'l',
+      appPreisCent: 399,
+      ...p,
+    });
+
+  it('the app price is the decisive price', () => {
+    expect(wirksamerPreis(goldkrone())).toBe(399);
+    expect(wirksamerPreis(goldkrone({ appPreisCent: null }))).toBe(449);
+  });
+
+  it('Grundpreis: app Grundpreis, else scaled by the price ratio, else the normal one', () => {
+    expect(wirksamerGrundpreis(goldkrone({ appGrundpreisCent: 570 }))).toBe(570);
+    expect(wirksamerGrundpreis(goldkrone())).toBe(Math.round((641 * 399) / 449));
+    expect(wirksamerGrundpreis(goldkrone({ appPreisCent: null }))).toBe(641);
+    expect(wirksamerGrundpreis(goldkrone({ grundpreisCent: null }))).toBeNull();
+  });
+
+  it('the Gebindepreis is scaled from the app price', () => {
+    const g = (p: Partial<AngebotDto>) => gebindePreis(angebot(p), KASTEN);
+    expect(g({ titel: 'Cola 1 l', preisCent: 100, appPreisCent: 80 })).toEqual({
+      cent: 960,
+      quelle: 'hochgerechnet',
+    });
+    expect(
+      g({
+        titel: 'Cola je Kiste',
+        preisCent: 1099,
+        grundpreisCent: 83,
+        grundpreisEinheit: 'l',
+        appPreisCent: 999,
+        appGrundpreisCent: 75,
+      }),
+    ).toEqual({ cent: 900, quelle: 'grundpreis' });
+  });
+
+  it('sorts by the decisive price', () => {
+    const a = angebot({ preisCent: 120, appPreisCent: 90 });
+    const b = angebot({ preisCent: 100 });
+    expect(vergleichePreis(a, b)).toBeLessThan(0);
+    expect(vergleichePreis(b, a)).toBeGreaterThan(0);
   });
 });

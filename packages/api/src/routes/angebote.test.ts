@@ -44,6 +44,8 @@ const eingabe = (n: number, titel: string, preisCent: number): AngebotEingabe =>
   stattPreisCent: null,
   grundpreisCent: null,
   grundpreisEinheit: null,
+  appPreisCent: null,
+  appGrundpreisCent: null,
   gebindePreise: [],
   gueltigVon: null,
   gueltigBis: null,

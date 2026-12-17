@@ -3,6 +3,8 @@ import {
   formatEuro,
   formatInhalt,
   gebindePackung,
+  wirksamerGrundpreis,
+  wirksamerPreis,
   heuteBerlin,
   marktVon,
   VERPACKUNGSEINHEIT_LABELS,
@@ -28,10 +30,16 @@ export const AKTIVE_MAERKTE = MAERKTE.filter((m) => m.aktiv);
 const VERALTET_TAGE = 2;
 
 /** `7,92 €/kg` (Grundpreis) or null when the offer has none. */
-export const grundpreisText = (a: Pick<AngebotDto, 'grundpreisCent' | 'grundpreisEinheit'>) =>
-  a.grundpreisCent === null || a.grundpreisEinheit === null
-    ? null
-    : `${formatEuro(a.grundpreisCent)}/${a.grundpreisEinheit === 'stk' ? 'Stk.' : a.grundpreisEinheit}`;
+export function grundpreisText(
+  a: Pick<
+    AngebotDto,
+    'preisCent' | 'appPreisCent' | 'grundpreisCent' | 'appGrundpreisCent' | 'grundpreisEinheit'
+  >,
+): string | null {
+  const cent = wirksamerGrundpreis(a);
+  if (cent === null || a.grundpreisEinheit === null) return null;
+  return `${formatEuro(cent)}/${a.grundpreisEinheit === 'stk' ? 'Stk.' : a.grundpreisEinheit}`;
+}
 
 /** Validity period: `Mo 14.12.–Sa 19.12.`, `ab Mo 21.12.`, `bis Sa 19.12.` or null. */
 export function gueltigText(a: Pick<AngebotDto, 'gueltigVon' | 'gueltigBis'>): string | null {
@@ -72,7 +80,16 @@ export const gebindePreisText = (p: AngebotGebindePreis, g: StandardGebinde) =>
 
 /** Where a Gebindepreis comes from: `hochgerechnet aus 0,94 € je 1 l`, `aus 0,83 €/l`; null when the offer is the Gebinde. */
 export function gebindeHerkunftText(
-  a: Pick<AngebotDto, 'titel' | 'mengeText' | 'preisCent' | 'grundpreisCent' | 'grundpreisEinheit'>,
+  a: Pick<
+    AngebotDto,
+    | 'titel'
+    | 'mengeText'
+    | 'preisCent'
+    | 'appPreisCent'
+    | 'grundpreisCent'
+    | 'appGrundpreisCent'
+    | 'grundpreisEinheit'
+  >,
   p: AngebotGebindePreis,
   g: StandardGebinde,
 ): string | null {
@@ -81,5 +98,5 @@ export function gebindeHerkunftText(
   const packung = gebindePackung(a, g);
   if (!packung) return null;
   const je = `${packung.anzahl > 1 ? `${packung.anzahl} × ` : ''}${formatInhalt(packung.inhalt)}`;
-  return `hochgerechnet aus ${formatEuro(a.preisCent)} je ${je}`;
+  return `hochgerechnet aus ${formatEuro(wirksamerPreis(a))} je ${je}`;
 }

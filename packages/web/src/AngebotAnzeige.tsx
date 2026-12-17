@@ -2,6 +2,7 @@ import { Alert, Badge, Group, Stack, Text } from '@mantine/core';
 import {
   formatEuro,
   marktVon,
+  wirksamerPreis,
   type AbrufStandDto,
   type AngebotDto,
   type AngebotGebindePreis,
@@ -18,6 +19,15 @@ import {
   standText,
   standVeraltet,
 } from './angeboteDaten';
+
+/** Hint that the price is the one "with app" (the Verein has the markets' apps). */
+export function AppBadge({ kurz = false }: Readonly<{ kurz?: boolean }>) {
+  return (
+    <Badge variant="light" color="green">
+      {kurz ? 'App' : 'mit App'}
+    </Badge>
+  );
+}
 
 /**
  * Price block of an offer: price (big with `gross`), crossed-out old price, Grundpreis and validity. With a
@@ -40,20 +50,24 @@ export function AngebotPreis({
   const zeitraum = gueltigText(angebot);
   const spaeter = beginntSpaeterText(angebot);
   const herkunft = mitGebinde ? gebindeHerkunftText(angebot, gebindePreis, standardGebinde) : null;
-  const eigener =
+  const ohneApp =
+    angebot.appPreisCent !== null ? `ohne App ${formatEuro(angebot.preisCent)}` : null;
+  const angebotText =
     mitGebinde && gebindePreis.quelle !== 'gebinde'
-      ? `Angebot: ${formatEuro(angebot.preisCent)}${
+      ? `Angebot: ${formatEuro(wirksamerPreis(angebot))}${
           angebot.stattPreisCent !== null ? ` statt ${formatEuro(angebot.stattPreisCent)}` : ''
         }`
       : null;
+  const eigener = angebotText;
   return (
     <Stack gap={0}>
       <Group gap="xs" align="baseline" wrap="wrap">
         <Text fw={700} fz={gross ? 'xl' : 'md'} lh={1.3}>
           {mitGebinde
             ? gebindePreisText(gebindePreis, standardGebinde)
-            : formatEuro(angebot.preisCent)}
+            : formatEuro(wirksamerPreis(angebot))}
         </Text>
+        {angebot.appPreisCent !== null && <AppBadge />}
         {angebot.stattPreisCent !== null && !eigener && (
           <Text size="sm" c="dimmed" td="line-through">
             {formatEuro(angebot.stattPreisCent)}
@@ -65,9 +79,9 @@ export function AngebotPreis({
           </Badge>
         )}
       </Group>
-      {(herkunft || eigener || grund || zeitraum) && (
+      {(herkunft || eigener || ohneApp || grund || zeitraum) && (
         <Text size="sm" c="dimmed">
-          {[herkunft, eigener, grund, zeitraum].filter(Boolean).join(' · ')}
+          {[herkunft, eigener, ohneApp, grund, zeitraum].filter(Boolean).join(' · ')}
         </Text>
       )}
     </Stack>

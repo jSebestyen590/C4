@@ -2467,6 +2467,9 @@ export const angebote = pgTable('angebote', {
   stattPreisCent: bigint('statt_preis_cent', { mode: 'number' }),
   grundpreisCent: bigint('grundpreis_cent', { mode: 'number' }),
   grundpreisEinheit: text('grundpreis_einheit').$type<GrundpreisEinheit>(),
+  /** Price "with app" (cents) and its Grundpreis; null when the market has none. */
+  appPreisCent: integer('app_preis_cent'),
+  appGrundpreisCent: integer('app_grundpreis_cent'),
   gebindePreise: text('gebinde_preise').notNull().default('[]'),
   gueltigVon: date('gueltig_von'),
   gueltigBis: date('gueltig_bis'),

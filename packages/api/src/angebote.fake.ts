@@ -97,7 +97,7 @@ export function createFakeAngebotStore(jetzt: () => Date = () => new Date()) {
       const ids = aktuelleIds(maerkte);
       return zeilen
         .filter((z) => ids.has(z.abrufId) && woerter.every((w) => z.titelNorm.includes(w)))
-        .sort((a, b) => a.preisCent - b.preisCent)
+        .sort((a, b) => (a.appPreisCent ?? a.preisCent) - (b.appPreisCent ?? b.preisCent))
         .slice(0, SUCHE_MAX)
         .map(angebotDto);
     },

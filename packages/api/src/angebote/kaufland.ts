@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { marktVon, parseGrundpreis, parsePreisCent } from '@c4/shared';
 import type { AngebotEingabe } from '../angebote';
 import {
+  appFelder,
   euroZuCent,
   marktAnfrage,
   nachArtikelId,
@@ -17,6 +18,8 @@ const angebotSchema = z.object({
   price: z.number(),
   formattedOldPrice: z.string().nullish(),
   basePrice: z.string().nullish(),
+  loyaltyFormattedPrice: z.string().nullish(),
+  loyaltyBasePrice: z.string().nullish(),
   unit: z.string().nullish(),
   listImage: z.string().nullish(),
   dateFrom: z.string().nullish(),
@@ -69,6 +72,12 @@ export function kauflandAngebot(o: Angebot): AngebotEingabe | undefined {
     stattPreisCent: statt !== undefined && statt > preisCent ? statt : null,
     grundpreisCent: grund?.cent ?? null,
     grundpreisEinheit: grund?.einheit ?? null,
+    ...appFelder(
+      preisCent,
+      o.loyaltyFormattedPrice ? parsePreisCent(o.loyaltyFormattedPrice) : undefined,
+      o.loyaltyBasePrice ? parseGrundpreis(o.loyaltyBasePrice) : undefined,
+      grund?.einheit ?? null,
+    ),
     gebindePreise: [],
     gueltigVon: o.salesFrom || o.dateFrom || null,
     gueltigBis: o.salesTo || o.dateTo || null,

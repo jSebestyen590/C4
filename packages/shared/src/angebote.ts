@@ -91,6 +91,9 @@ export const angebotDtoSchema = z.object({
   stattPreisCent: z.number().int().nullable(),
   grundpreisCent: z.number().int().nullable(),
   grundpreisEinheit: z.enum(GRUNDPREIS_EINHEITEN).nullable(),
+  /** Price "with app" (Kaufland Card, HIT app), lower than `preisCent`; null when there is none. */
+  appPreisCent: z.number().int().nullable(),
+  appGrundpreisCent: z.number().int().nullable(),
   gebindePreise: z.array(gebindePreisSchema),
   gueltigVon: z.string().nullable(),
   gueltigBis: z.string().nullable(),
@@ -331,13 +334,30 @@ export function gebindePackung(
     : packungen.find((p) => gleicherInhalt(p.inhalt, standard.inhalt));
 }
 
+type MitPreis = Pick<AngebotDto, 'preisCent' | 'appPreisCent'>;
+type MitGrundpreis = MitPreis & Pick<AngebotDto, 'grundpreisCent' | 'appGrundpreisCent'>;
+
+/** The decisive price: the app price when there is one, else the normal offer price. */
+export const wirksamerPreis = (a: MitPreis): number => a.appPreisCent ?? a.preisCent;
+
 /**
- * The price of an offer per standard Gebinde of the Ware. From the recognised pack when its unit matches
+ * The decisive Grundpreis: the app Grundpreis, else the normal one scaled by app price / price, else the normal one.
+ */
+export function wirksamerGrundpreis(a: MitGrundpreis): number | null {
+  if (a.appGrundpreisCent !== null) return a.appGrundpreisCent;
+  if (a.appPreisCent !== null && a.grundpreisCent !== null && a.preisCent > 0) {
+    return Math.round((a.grundpreisCent * a.appPreisCent) / a.preisCent);
+  }
+  return a.grundpreisCent;
+}
+
+/**
+ * The price of an offer per standard Gebinde of the Ware (from the decisive price and Grundpreis). From the recognised pack when its unit matches
  * (`gebinde` if it already is that Gebinde, else `hochgerechnet`), otherwise from the Grundpreis in the same
  * unit (`grundpreis`); null when neither works or there is no standard Gebinde.
  */
 export function gebindePreis(
-  a: Pick<AngebotDto, 'titel' | 'mengeText' | 'preisCent' | 'grundpreisCent' | 'grundpreisEinheit'>,
+  a: Pick<AngebotDto, 'titel' | 'mengeText' | 'grundpreisEinheit'> & MitGrundpreis,
   standard: StandardGebinde | null,
 ): AngebotGebindePreis | null {
   if (!standard) return null;
@@ -349,12 +369,13 @@ export function gebindePreis(
         ? 'gebinde'
         : 'hochgerechnet';
     return {
-      cent: Math.round((a.preisCent / (packung.anzahl * packung.inhalt.menge)) * gesamt),
+      cent: Math.round((wirksamerPreis(a) / (packung.anzahl * packung.inhalt.menge)) * gesamt),
       quelle,
     };
   }
-  if (a.grundpreisCent !== null && a.grundpreisEinheit === standard.inhalt.einheit) {
-    return { cent: Math.round(a.grundpreisCent * gesamt), quelle: 'grundpreis' };
+  const grund = wirksamerGrundpreis(a);
+  if (grund !== null && a.grundpreisEinheit === standard.inhalt.einheit) {
+    return { cent: Math.round(grund * gesamt), quelle: 'grundpreis' };
   }
   return null;
 }
@@ -412,19 +433,21 @@ export function treffer<A extends AngebotMitNorm>(
   });
 }
 
-type Vergleichbar = Pick<AngebotDto, 'preisCent' | 'grundpreisCent' | 'grundpreisEinheit'>;
+type Vergleichbar = Pick<AngebotDto, 'grundpreisEinheit'> & MitGrundpreis;
 
 /** Negative when `a` is cheaper: by Grundpreis when both have one in the same unit, otherwise by price. */
 export function vergleichePreis(a: Vergleichbar, b: Vergleichbar): number {
+  const ga = wirksamerGrundpreis(a);
+  const gb = wirksamerGrundpreis(b);
   if (
-    a.grundpreisCent !== null &&
-    b.grundpreisCent !== null &&
+    ga !== null &&
+    gb !== null &&
     a.grundpreisEinheit !== null &&
     a.grundpreisEinheit === b.grundpreisEinheit
   ) {
-    return a.grundpreisCent - b.grundpreisCent;
+    return ga - gb;
   }
-  return a.preisCent - b.preisCent;
+  return wirksamerPreis(a) - wirksamerPreis(b);
 }
 
 /** The offer is valid on `tag` (`YYYY-MM-DD`); a missing start or end is open. */
@@ -472,13 +495,13 @@ function sortiereMaerkte<T extends MitGebindePreis>(liste: T[]): T[] {
     liste.length > 0 &&
     liste.every(
       (t) =>
-        t.angebot.grundpreisCent !== null &&
+        wirksamerGrundpreis(t.angebot) !== null &&
         t.angebot.grundpreisEinheit === liste[0]!.angebot.grundpreisEinheit,
     );
   return liste.sort((a, b) =>
     gleicheEinheit
-      ? a.angebot.grundpreisCent! - b.angebot.grundpreisCent!
-      : a.angebot.preisCent - b.angebot.preisCent,
+      ? wirksamerGrundpreis(a.angebot)! - wirksamerGrundpreis(b.angebot)!
+      : wirksamerPreis(a.angebot) - wirksamerPreis(b.angebot),
   );
 }
 

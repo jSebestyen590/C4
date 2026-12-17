@@ -2,8 +2,9 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createGlobus, globusAngebot } from './globus';
 import { createHit, entitiesDekodieren, hitAngebote } from './hit';
-import { createKaufland } from './kaufland';
-import { createSelgros, selgrosApiKey } from './selgros';
+import { createKaufland, kauflandAngebot } from './kaufland';
+import { hitAngebot } from './hit';
+import { createSelgros, selgrosAngebot, selgrosApiKey } from './selgros';
 import { USER_AGENT } from './gemeinsam';
 
 const fixture = (name: string) =>
@@ -239,5 +240,61 @@ describe('HIT', () => {
         ),
     );
     await expect(createHit({ fetch: kaputt.fetch })()).rejects.toThrow();
+  });
+});
+
+describe('App-Preise', () => {
+  it('Kaufland: Kaufland Card price and Grundpreis (Goldkrone 4,49 / 3,99)', () => {
+    const o = {
+      offerId: '1',
+      title: 'Goldkrone',
+      unit: '0,7 l',
+      price: 4.49,
+      basePrice: '(1 l = 6.41)',
+      loyaltyFormattedPrice: '3.99*',
+      loyaltyBasePrice: '(1 l = 5.70)',
+    };
+    expect(kauflandAngebot(o)).toMatchObject({
+      preisCent: 449,
+      appPreisCent: 399,
+      appGrundpreisCent: 570,
+    });
+    expect(kauflandAngebot({ ...o, loyaltyFormattedPrice: undefined })).toMatchObject({
+      appPreisCent: null,
+      appGrundpreisCent: null,
+    });
+    // not cheaper: ignored
+    expect(kauflandAngebot({ ...o, loyaltyFormattedPrice: '4.49*' })).toMatchObject({
+      appPreisCent: null,
+    });
+  });
+
+  it('HIT: appPrice with the Grundpreis range of appPriceBelowString (lower value)', () => {
+    const a = hitAngebot({
+      id: 1,
+      headline: 'Käse',
+      text: '(1 kg = 11.00)',
+      price: '0.99',
+      appPrice: '0.88',
+      appPriceBelowString: '(1 kg = 7.45-10.64)',
+    });
+    expect(a).toMatchObject({ preisCent: 99, appPreisCent: 88, appGrundpreisCent: 745 });
+    expect(hitAngebot({ id: 2, headline: 'X', price: '0.99', appPrice: '' })).toMatchObject({
+      appPreisCent: null,
+    });
+  });
+
+  it('Selgros: takes a number or { grossPrice } as app price and ignores other shapes', () => {
+    const p = (appPrice: unknown) =>
+      selgrosAngebot({
+        productId: '1',
+        title: 'X',
+        prices: [{ unit: 'ST', offerPrice: { grossPrice: 2 }, appPrice }],
+      });
+    expect(p(1.5)).toMatchObject({ appPreisCent: 150 });
+    expect(p({ grossPrice: 1.2 })).toMatchObject({ appPreisCent: 120 });
+    expect(p(null)).toMatchObject({ appPreisCent: null });
+    expect(p('viel')).toMatchObject({ appPreisCent: null });
+    expect(p({ foo: 1 })).toMatchObject({ appPreisCent: null });
   });
 });

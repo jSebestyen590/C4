@@ -20,10 +20,10 @@ import { IconChevronDown, IconChevronUp, IconSearch } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { formatEuro, marktVon, type VergleichDto } from '@c4/shared';
+import { formatEuro, marktVon, wirksamerPreis, type VergleichDto } from '@c4/shared';
 import { unwrap, useApi } from '../api';
 import { useAuth } from '../auth';
-import { AbrufStand, AngebotPreis, AngebotTitel } from '../AngebotAnzeige';
+import { AbrufStand, AngebotPreis, AngebotTitel, AppBadge } from '../AngebotAnzeige';
 import { AKTIVE_MAERKTE, angeboteKeys, gueltigText, grundpreisText } from '../angeboteDaten';
 import { AngebotTagesUebersicht } from '../AngebotTagesUebersicht';
 import { KartenOderTabelle } from '../KartenOderTabelle';
@@ -271,7 +271,15 @@ function AngebotSuche() {
               </Table.Td>
               <Table.Td>{marktVon(a.markt).label}</Table.Td>
               <Table.Td>
-                <Text fw={700}>{formatEuro(a.preisCent)}</Text>
+                <Group gap="xs" wrap="nowrap">
+                  <Text fw={700}>{formatEuro(wirksamerPreis(a))}</Text>
+                  {a.appPreisCent !== null && <AppBadge />}
+                </Group>
+                {a.appPreisCent !== null && (
+                  <Text size="sm" c="dimmed">
+                    ohne App {formatEuro(a.preisCent)}
+                  </Text>
+                )}
                 <Text size="sm" c="dimmed">
                   {grundpreisText(a)}
                 </Text>

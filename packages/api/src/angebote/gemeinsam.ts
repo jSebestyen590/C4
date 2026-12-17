@@ -1,3 +1,4 @@
+import type { Grundpreis } from '@c4/shared';
 import type { AngebotEingabe } from '../angebote';
 
 /** Browser-like User-Agent: the market sites answer unknown clients with errors. */
@@ -51,3 +52,22 @@ export function datumBerlin(iso: string | null | undefined): string | null {
 
 /** Empty or whitespace-only text becomes null. */
 export const textOderNull = (s: string | null | undefined): string | null => s?.trim() || null;
+
+/**
+ * The app price fields of an offer: the price only when it is lower than the normal one, the Grundpreis only
+ * when it comes in the same unit as the normal Grundpreis (the unit is stored once per offer).
+ */
+export function appFelder(
+  preisCent: number,
+  appPreisCent: number | undefined | null,
+  appGrund: Grundpreis | undefined,
+  grundEinheit: string | null,
+): Pick<AngebotEingabe, 'appPreisCent' | 'appGrundpreisCent'> {
+  if (typeof appPreisCent !== 'number' || !(appPreisCent > 0) || appPreisCent >= preisCent) {
+    return { appPreisCent: null, appGrundpreisCent: null };
+  }
+  return {
+    appPreisCent,
+    appGrundpreisCent: appGrund && appGrund.einheit === grundEinheit ? appGrund.cent : null,
+  };
+}

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { marktVon, parseGrundpreis, parsePreisCent } from '@c4/shared';
 import type { AngebotEingabe } from '../angebote';
 import {
+  appFelder,
   datumBerlin,
   marktAnfrage,
   nachArtikelId,
@@ -15,6 +16,8 @@ const angebotSchema = z.object({
   headline: z.string(),
   text: z.string().nullish(),
   price: z.string().nullish(),
+  appPrice: z.string().nullish(),
+  appPriceBelowString: z.string().nullish(),
   stringBeforePrice: z.string().nullish(),
   stringBeforePriceIsStrikethrough: z.boolean().nullish(),
   validFrom: z.string().nullish(),
@@ -66,6 +69,12 @@ export function hitAngebot(a: Angebot): AngebotEingabe | undefined {
     stattPreisCent: statt !== undefined && statt > preisCent ? statt : null,
     grundpreisCent: grund?.cent ?? null,
     grundpreisEinheit: grund?.einheit ?? null,
+    ...appFelder(
+      preisCent,
+      a.appPrice ? parsePreisCent(a.appPrice) : undefined,
+      a.appPriceBelowString ? parseGrundpreis(a.appPriceBelowString) : undefined,
+      grund?.einheit ?? null,
+    ),
     gebindePreise: [],
     gueltigVon: datumBerlin(a.validFrom),
     gueltigBis: datumBerlin(a.validTo),
