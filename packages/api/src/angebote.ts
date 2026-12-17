@@ -436,15 +436,13 @@ export function createAngebotStore(db: Db, jetzt: () => Date = () => new Date())
           .where(eq(angebotMerkliste.wareId, wareId))
           .returning({ id: angebotMerkliste.wareId });
         if (geaendert.length === 0) {
-          await tx
-            .insert(angebotMerkliste)
-            .values({
-              wareId,
-              suchbegriffe: text,
-              vergleichen,
-              angelegtAm: jetzt(),
-              angelegtVon: von,
-            });
+          await tx.insert(angebotMerkliste).values({
+            wareId,
+            suchbegriffe: text,
+            vergleichen,
+            angelegtAm: jetzt(),
+            angelegtVon: von,
+          });
         }
         return true;
       });
