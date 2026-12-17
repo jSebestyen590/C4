@@ -125,6 +125,12 @@ Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und 
   `ERechnungPruefungAnzeige` (farbiger Hinweis ok/Hinweise/Formatfehler, englische Schematron-Meldungen eingeklappt) und `BelegERechnung`
   (`BelegERechnung.tsx`: Block im Beleg-Entwurf mit Dublettenwarnung, „Rechnungssteller anlegen“, „Aus E-Rechnung übernehmen“, Ansicht
   und Privatanteil). `BelegVorschau` zeigt für XML nur den Hinweis „E-Rechnung (XML)“ mit Download.
+- `PruefstufeBadge` (in `PosteingangReiter.tsx`, Farben/Texte aus `pruefstufeAnzeige` in `posteingangLogik.ts`): kleines Badge für das Prüfergebnis einer
+  E-Rechnung (Geprüft grün, Hinweise gelb, Formatfehler rot; ohne E-Rechnung nichts). Prop `stufe`; in Posteingang-Liste und -Detailseite, überall nutzbar, wo ein Eintrag eine E-Rechnung trägt.
+- `PosteingangMailKopf` (`PosteingangMailKopf.tsx`, Props `eintrag` (`PosteingangDetailDto`), `zumEintrag`): Block „Mail“ eines Posteingang-Eintrags
+  (Von, Eingang, Betreff, Rechnungszusammenfassung, Original-Mail herunterladen); mit `zumEintrag` zusätzlich „Zum Posteingang-Eintrag“. Auf
+  der Posteingang-Detailseite und auf der Entwurf-Seite eines Mail-Eingangs. Dazu in `posteingangLogik.ts`: `STATUS_BADGE`, `eintragZiel`
+  (gebuchte Einträge verlinken den Beleg), `anhangText` („Anhang n von m“), `doppelteNummerText`.
 - `FeldZeile` (`FeldZeile.tsx`): Felder einer Zeile gleich hoch, unten ausgerichtet, Platz für Fehlertexte (`platz`).
 - `BereichLink` (`BereichLink.tsx`): Link von einer Finanzen-Seite in einen anderen Bereich (Event, Ware, Mitglied), öffnet
   in neuem Tab mit kleinem Pfeil-Symbol; `to` plus Anchor-Props (`inherit`, `fw`, `underline`). Links innerhalb der
@@ -161,6 +167,9 @@ Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und 
 
 ## Dialoge und Hinweise
 
+- `PosteingangGrundDialog` (`PosteingangGrundDialog.tsx`): `BestaetigenDialog` mit Pflicht-Begründung (`Textarea`, höchstens 500 Zeichen); mit `schnellwahl`
+  zusätzlich Buttons für häufige Gründe (`VERWERF_SCHNELLWAHL` in `posteingangLogik.ts`), die das Textfeld füllen. Props `titel`, `bestaetigenText`, `hinweis`,
+  `onBestaetigt(grund)`. Genutzt für Verwerfen und Wieder öffnen eines Posteingang-Eintrags.
 - `BestaetigenDialog` (`BestaetigenDialog.tsx`): Bestätigung vor destruktiven Aktionen, zeigt den API-Fehlertext;
   `titel`, `bestaetigenText`, `color`, `gesperrt`, `groesse`, `onBestaetigt` (async). Kein `window.confirm`.
 - `SchulungZustandBadge` (`schulungAnzeige.tsx`): Badge für den Fälligkeitszustand (`nie`, `abgelaufen`, `laeuft_ab`, `gueltig`) in Farbe

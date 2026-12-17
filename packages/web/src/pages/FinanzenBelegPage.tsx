@@ -22,7 +22,7 @@ import { notifications } from '@mantine/notifications';
 import { IconPlus } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { SteuersaetzeKontext, satzProzent } from '../steuersaetze';
 import {
   BELEG_MODI,
@@ -47,6 +47,8 @@ import {
 } from '@c4/shared';
 import { useApi, unwrap } from '../api';
 import { BelegEinreichungKopf, BelegVerwerfenDialog } from '../BelegEinreichungKopf';
+import { PosteingangMailKopf } from '../PosteingangMailKopf';
+import { posteingangPfad } from '../posteingangLogik';
 import { BelegPostenTabellen, type PostenBetraege } from '../BelegPostenTabellen';
 import { BelegNeueWare } from '../BelegNeueWare';
 import { FeldZeile } from '../FeldZeile';
@@ -112,6 +114,7 @@ import {
   useBelege,
   useSteuersatzZeitraeume,
   useKonten,
+  usePosteingangEintrag,
   useRechnungssteller,
 } from '../finanzenDaten';
 import { schluesselFuer } from '../buchungFormular';
@@ -206,6 +209,10 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
     queryFn: async () =>
       unwrap(await api.finanzen['beleg-entwuerfe'][':id'].$get({ param: { id: id! } })),
   });
+
+  const mailKopf = usePosteingangEintrag(
+    entwurf.data?.posteingang === true ? entwurf.data.id : undefined,
+  );
 
   const [form, setForm] = useState<BelegFormular | null>(() =>
     id ? null : (lokalesFormular(NEU)?.wert ?? leeresFormular()),
@@ -558,6 +565,8 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
   const stueckHinweis = stueckelungHinweis(berechnung.summe, form.gegeben, form.wechselgeld);
   const zahler = (mitglieder.data ?? []).find((m) => m.sub === form.mitgliedId);
   const eingereicht = entwurf.data?.status === 'eingereicht';
+  // Drafts from the Rechnungs-Mail inbox cannot be deleted, only discarded in the Posteingang.
+  const mailEingang = entwurf.data?.posteingang === true;
   const dateiUrl = lokaleUrl ?? entwurf.data?.dateiUrl ?? null;
   const vorschauAn = form?.datei?.typ !== 'application/xml' && (vorschauWahl ?? eingereicht);
   const eigenbeleg = formularEigenbeleg(form);
@@ -738,6 +747,7 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
                   }
                   fehler={fz('datei') && !form.eigenbeleg ? fz('datei') : undefined}
                   vorschauSichtbar={vorschauAn}
+                  disabled={mailEingang}
                   onVorschau={setVorschauWahl}
                   onDatei={(datei: BelegDateiDaten, url) => {
                     setLokaleUrl(url);
@@ -749,6 +759,14 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
                     aendern((f) => ({ ...ohneERechnung(f), datei: null }));
                   }}
                 />
+                {mailEingang && (
+                  <>
+                    <Text size="sm" c="dimmed">
+                      Datei kommt aus dem Posteingang und ist nicht änderbar.
+                    </Text>
+                    {mailKopf.data && <PosteingangMailKopf eintrag={mailKopf.data} zumEintrag />}
+                  </>
+                )}
                 {!form.datei && (
                   <Stack gap="xs">
                     <Group gap={2}>
@@ -1234,6 +1252,15 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
                     onClick={() => setEinreichungVerwerfen(true)}
                   >
                     Verwerfen
+                  </Button>
+                ) : mailEingang && entwurf.data ? (
+                  <Button
+                    component={Link}
+                    to={posteingangPfad(entwurf.data.id)}
+                    variant="subtle"
+                    color="red"
+                  >
+                    Im Posteingang verwerfen
                   </Button>
                 ) : (
                   <Button

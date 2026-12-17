@@ -4,6 +4,10 @@
  * docs/finanzen.md; keep them short and factual.
  */
 export const HILFE = {
+  posteingang: {
+    ansichten:
+      'Offen: per Mail eingegangen, noch nicht geprüft. Du übernimmst den Eingang oder verwirfst ihn mit Grund.\nÜbernommen: als Beleg des Vereins angenommen, der Entwurf ist noch nicht gebucht. Er lässt sich bearbeiten (die Datei aus der Mail bleibt fest) und noch verwerfen, aber nicht löschen.\nGebucht: als Beleg mit Nummer im Journal. Korrigieren geht nur noch per Storno.\nVerworfen: mit Grund abgelehnt, z. B. Privateinkauf. Datei und Mail bleiben archiviert. Mit Begründung lässt sich der Eintrag wieder öffnen und steht dann wieder unter „Offen“. Auch ein übernommener Entwurf, den du verwirfst, landet hier.',
+  },
   sumup: {
     guthaben:
       'Karten-Einnahmen liegen zuerst als SumUp-Guthaben, bis SumUp sie aufs Bankkonto auszahlt. Beim Buchen einer Gruppe steigt das Guthaben um den Bruttobetrag, die Kartenerlöse buchen den Betrag samt 19 % USt. Die Gebühren werden erst mit der Auszahlung gebucht.',

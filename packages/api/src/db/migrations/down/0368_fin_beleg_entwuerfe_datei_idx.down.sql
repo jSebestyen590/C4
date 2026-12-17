@@ -1,0 +1,1 @@
+DROP INDEX IF EXISTS fin_beleg_entwuerfe_datei_idx

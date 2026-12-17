@@ -14,6 +14,7 @@ const archivFake = () => {
       dateiPruefsumme: () => Promise.reject(new Error('nicht benötigt')),
       lesenStream: () => Promise.reject(new Error('nicht benötigt')),
       streamSchreiben: () => Promise.reject(new Error('nicht benötigt')),
+      dateiSchreiben: () => Promise.reject(new Error('nicht benötigt')),
       uploadVorbereiten: () => Promise.reject(new Error('nicht benötigt')),
       anzeigeUrl: () => Promise.reject(new Error('nicht benötigt')),
       exportSchreiben: async (k: string, inhalt: string | Uint8Array) => {

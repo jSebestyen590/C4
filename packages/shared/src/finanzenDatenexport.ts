@@ -215,6 +215,29 @@ export interface ExportRechnungszahlung {
   erstelltAm: string;
 }
 
+/** A decision about a mail in the Rechnungs-Mail inbox (taken over, discarded, reopened); also of discarded private invoices. */
+export interface ExportBelegEingang {
+  id: string;
+  entwurfId: string;
+  entscheidung: string;
+  grund: string | null;
+  von: string;
+  am: string;
+  dateiSha256: string | null;
+  dateiSchluessel: string | null;
+  mailSchluessel: string | null;
+  absender: string | null;
+  betreff: string | null;
+  eingang: string | null;
+  /** `gebucht` only: the Beleg made from the entry. */
+  belegId: string | null;
+  belegNummer: string | null;
+  /** Path of the file in the ZIP; set by the export job when the files are included. */
+  dateiPfad?: string | null;
+  /** Path of the raw mail (.eml) in the ZIP; set by the export job when the files are included. */
+  mailPfad?: string | null;
+}
+
 export interface ExportFestschreibung {
   id: string;
   monat: string;
@@ -234,6 +257,7 @@ export interface DatenexportDaten {
   belege: ExportBeleg[];
   belegposten: ExportBelegposten[];
   rechnungssteller: ExportRechnungssteller[];
+  belegEingaenge: ExportBelegEingang[];
   rechnungen: ExportRechnung[];
   rechnungsposten: ExportRechnungsposten[];
   rechnungszahlungen: ExportRechnungszahlung[];
@@ -744,6 +768,93 @@ export const DATENEXPORT_TABELLEN: readonly ExportTabelle[] = [
         'text',
         'Zeitpunkt der Erfassung (UTC, ISO 8601)',
         (r) => r.erstelltAm,
+      ),
+    ],
+  }),
+  tabelle({
+    datei: 'beleg_eingang.csv',
+    name: 'BelegEingang',
+    beschreibung:
+      'Rechnungs-Postfach: Entscheidungen im Zeitraum (übernommen, verworfen, wieder geöffnet, gebucht) mit Mail-Kopf und Dateien',
+    daten: 'belegEingaenge',
+    primaer: ['id'],
+    fremd: [],
+    spalten: [
+      sp<ExportBelegEingang>('id', 'text', 'Kennung der Entscheidung', (r) => r.id),
+      sp<ExportBelegEingang>(
+        'entwurf_id',
+        'text',
+        'Kennung des Eingangs (Beleg-Entwurf; ein gebuchter Beleg steht unter derselben Kennung nicht mehr)',
+        (r) => r.entwurfId,
+      ),
+      sp<ExportBelegEingang>(
+        'entscheidung',
+        'text',
+        'Entscheidung (uebernommen, verworfen, wieder_geoeffnet, gebucht)',
+        (r) => r.entscheidung,
+      ),
+      sp<ExportBelegEingang>(
+        'grund',
+        'text',
+        'Begründung (beim Verwerfen und Wiederöffnen)',
+        (r) => r.grund,
+      ),
+      sp<ExportBelegEingang>(
+        'von',
+        'text',
+        'Kennung der Person, die entschieden hat',
+        (r) => r.von,
+      ),
+      sp<ExportBelegEingang>(
+        'am',
+        'text',
+        'Zeitpunkt der Entscheidung (UTC, ISO 8601)',
+        (r) => r.am,
+      ),
+      sp<ExportBelegEingang>('datei_sha256', 'text', 'SHA-256 der Datei', (r) => r.dateiSha256),
+      sp<ExportBelegEingang>(
+        'datei_schluessel',
+        'text',
+        'Archivschlüssel der Datei',
+        (r) => r.dateiSchluessel,
+      ),
+      sp<ExportBelegEingang>(
+        'datei_pfad',
+        'text',
+        'Pfad der Datei im ZIP (nur mit Belegdateien)',
+        (r) => r.dateiPfad ?? null,
+      ),
+      sp<ExportBelegEingang>(
+        'mail_schluessel',
+        'text',
+        'Archivschlüssel der Roh-Mail (.eml)',
+        (r) => r.mailSchluessel,
+      ),
+      sp<ExportBelegEingang>(
+        'mail_pfad',
+        'text',
+        'Pfad der Roh-Mail (.eml) im ZIP (nur mit Belegdateien)',
+        (r) => r.mailPfad ?? null,
+      ),
+      sp<ExportBelegEingang>('absender', 'text', 'Absender der Mail', (r) => r.absender),
+      sp<ExportBelegEingang>('betreff', 'text', 'Betreff der Mail', (r) => r.betreff),
+      sp<ExportBelegEingang>(
+        'eingang',
+        'text',
+        'Zeitpunkt des Mail-Eingangs (UTC, ISO 8601)',
+        (r) => r.eingang,
+      ),
+      sp<ExportBelegEingang>(
+        'beleg_id',
+        'text',
+        'Kennung des gebuchten Belegs (nur bei der Entscheidung gebucht)',
+        (r) => r.belegId,
+      ),
+      sp<ExportBelegEingang>(
+        'beleg_nummer',
+        'text',
+        'Belegnummer des gebuchten Belegs (nur bei der Entscheidung gebucht)',
+        (r) => r.belegNummer,
       ),
     ],
   }),

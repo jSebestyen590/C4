@@ -2,13 +2,22 @@ import { handle } from '@hono/aws-lambda';
 import type { DatenexportAuftrag } from '@c4/shared';
 import { createProduction } from './bootstrap';
 
-const { app, pushJob, mailJob, finanzExportJob, datenexportJob, suchindexJob, sumupJob, pingDb } =
-  createProduction();
+const {
+  app,
+  pushJob,
+  mailJob,
+  rechnungsmailJob,
+  finanzExportJob,
+  datenexportJob,
+  suchindexJob,
+  sumupJob,
+  pingDb,
+} = createProduction();
 const httpHandler = handle(app);
 
 /**
  * Invoked by API Gateway (HTTP) and by the EventBridge schedule (`{ "c4": "push-job" }`, every
- * 5 minutes, see docs/benachrichtigungen.md) and `{ "c4": "mail-job" }` (every 2 minutes, Party-Mail) and `{ "c4": "finanz-export" }` (daily, Finanzarchiv and Schulungen archive, two independent steps; the result lists both) and `{ "c4": "sumup-job" }` (hourly, SumUp transactions and payouts).
+ * 5 minutes, see docs/benachrichtigungen.md) and `{ "c4": "mail-job" }` (every 2 minutes, Party-Mail) and `{ "c4": "rechnungsmail-job" }` (every 5 minutes, Rechnungs-Mail inbox into the Posteingang of the Belege) and `{ "c4": "finanz-export" }` (daily, Finanzarchiv and Schulungen archive, two independent steps; the result lists both) and `{ "c4": "sumup-job" }` (hourly, SumUp transactions and payouts).
  * `{ "c4": "datenexport", id, von, bis, sub }` is the asynchronous Datenexport with Beleg files (self-invoke from the API).
  * `{ "c4": "suchindex" }` rebuilds the minutes search index (nightly at 03:30, and as self-invoke after changes to closed minutes).
  * `{ "c4": "health" }` checks the database (deploy smoke test, `aws lambda invoke`); it throws when the DB is down.
@@ -28,6 +37,13 @@ export const handler = async (event: unknown, context: unknown): Promise<unknown
     (event as { c4?: unknown }).c4 === 'mail-job'
   ) {
     return { ok: true, ...(await mailJob(new Date())) };
+  }
+  if (
+    typeof event === 'object' &&
+    event !== null &&
+    (event as { c4?: unknown }).c4 === 'rechnungsmail-job'
+  ) {
+    return { ok: true, ...(await rechnungsmailJob(new Date())) };
   }
   if (
     typeof event === 'object' &&

@@ -8,12 +8,13 @@ import {
   SimpleGrid,
   Stack,
   Table,
+  Tabs,
   Text,
   Title,
 } from '@mantine/core';
 import { IconPlus } from '@tabler/icons-react';
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   BELEG_STATUS,
   BELEG_STATUS_LABELS,
@@ -30,12 +31,14 @@ import {
   belegEntwurfPfad,
   belegPfad,
   useBelege,
+  usePosteingangStatus,
   useRechnungssteller,
 } from '../finanzenDaten';
 import { KartenOderTabelle, KlickKarte } from '../KartenOderTabelle';
 import { mitgliedName } from '../mitglied';
 import { MitgliedSelect } from '../MitgliedSelect';
 import { useMitgliederListe } from '../organisator';
+import { PosteingangReiter } from '../PosteingangReiter';
 import { StatusName } from '../StatusAnzeige';
 import { SortierAuswahl, SortierKopf, useSortierung, type SortSpalte } from '../sortierung';
 import { ZurueckLink } from '../ZurueckLink';
@@ -229,6 +232,11 @@ function BelegTabelle({ zeilen: eintraege }: Readonly<{ zeilen: readonly BelegLi
 /** All Belege: drafts first, then the booked ones, with filters. */
 export function FinanzenBelegePage() {
   const { can } = useAuth();
+  const [params, setParams] = useSearchParams();
+  const reiter = params.get('reiter') === 'posteingang' ? 'posteingang' : 'belege';
+  const reiterWaehlen = (wert: string | null) =>
+    setParams(wert === 'posteingang' ? { reiter: 'posteingang' } : {}, { replace: true });
+  const postfach = usePosteingangStatus();
   const [status, setStatus] = useState<string | null>(null);
   const [rs, setRs] = useState<string | null>(null);
   const [von, setVon] = useState('');
@@ -280,73 +288,103 @@ export function FinanzenBelegePage() {
           )}
         </Group>
       </Group>
-      <SimpleGrid style={{ alignItems: 'end' }} cols={{ base: 1, sm: 2, lg: 3 }} spacing="sm">
-        <Select
-          label="Status"
-          placeholder="Alle"
-          clearable
-          data={BELEG_STATUS.map((s) => ({ value: s, label: BELEG_STATUS_LABELS[s] }))}
-          value={status}
-          onChange={setStatus}
-        />
-        <Select
-          label="Rechnungssteller"
-          placeholder="Alle"
-          clearable
-          searchable
-          data={(rechnungssteller.data ?? []).map((r) => ({
-            value: r.id,
-            label: r.archiviert ? `${r.name} (archiviert)` : r.name,
-          }))}
-          value={rs}
-          onChange={setRs}
-        />
-        <Select
-          label="Zahlweg"
-          placeholder="Alle"
-          clearable
-          data={ZAHLWEGE.map((z) => ({ value: z, label: ZAHLWEG_LABELS[z] }))}
-          value={zahlweg}
-          onChange={setZahlweg}
-        />
-        <DatumFeld label="Belegdatum von" value={von} onWert={setVon} />
-        <DatumFeld label="Belegdatum bis" value={bis} onWert={setBis} />
-        <MitgliedSelect
-          label="Mitglied (Auslage)"
-          placeholder="Alle"
-          clearable
-          mitglieder={mitglieder.data ?? []}
-          value={mitglied}
-          onChange={setMitglied}
-        />
-      </SimpleGrid>
-      {belege.isPending && <Loader m="md" aria-label="Belege werden geladen" />}
-      {belege.isError && <Alert color="red">Die Belege konnten nicht geladen werden.</Alert>}
-      {belege.data && liste.length === 0 && <Text c="dimmed">Keine Belege gefunden.</Text>}
-      {belege.data?.gekappt && (
-        <Alert color="blue">Es werden die neuesten Belege gezeigt, grenze die Auswahl ein.</Alert>
-      )}
-      {eingereicht.length > 0 && (
-        <Stack gap="xs">
-          <Group gap="xs">
-            <Title order={3}>Eingereicht</Title>
-            <Badge
-              variant="light"
-              color="orange"
-              aria-label={`${eingereicht.length} eingereichte Belege`}
-            >
-              {eingereicht.length}
-            </Badge>
-          </Group>
-          <Text size="sm" c="dimmed">
-            Mitglieder haben diese Belege eingereicht. Prüfe sie, ergänze sie und buche sie, oder
-            verwirf sie mit einer Begründung.
-          </Text>
-          <BelegTabelle zeilen={eingereicht} />
-        </Stack>
-      )}
-      {eingereicht.length > 0 && rest.length > 0 && <Title order={3}>Alle Belege</Title>}
-      <BelegTabelle zeilen={rest} />
+      <Tabs value={reiter} onChange={reiterWaehlen} keepMounted={false}>
+        <Tabs.List>
+          <Tabs.Tab value="belege">Belege</Tabs.Tab>
+          <Tabs.Tab
+            value="posteingang"
+            rightSection={
+              postfach.data && postfach.data.offen > 0 ? (
+                <Badge
+                  variant="light"
+                  color="orange"
+                  aria-label={`${postfach.data.offen} offene Eingänge`}
+                >
+                  {postfach.data.offen}
+                </Badge>
+              ) : undefined
+            }
+          >
+            Posteingang
+          </Tabs.Tab>
+        </Tabs.List>
+        <Tabs.Panel value="belege" pt="md">
+          <Stack>
+            <SimpleGrid style={{ alignItems: 'end' }} cols={{ base: 1, sm: 2, lg: 3 }} spacing="sm">
+              <Select
+                label="Status"
+                placeholder="Alle"
+                clearable
+                data={BELEG_STATUS.map((s) => ({ value: s, label: BELEG_STATUS_LABELS[s] }))}
+                value={status}
+                onChange={setStatus}
+              />
+              <Select
+                label="Rechnungssteller"
+                placeholder="Alle"
+                clearable
+                searchable
+                data={(rechnungssteller.data ?? []).map((r) => ({
+                  value: r.id,
+                  label: r.archiviert ? `${r.name} (archiviert)` : r.name,
+                }))}
+                value={rs}
+                onChange={setRs}
+              />
+              <Select
+                label="Zahlweg"
+                placeholder="Alle"
+                clearable
+                data={ZAHLWEGE.map((z) => ({ value: z, label: ZAHLWEG_LABELS[z] }))}
+                value={zahlweg}
+                onChange={setZahlweg}
+              />
+              <DatumFeld label="Belegdatum von" value={von} onWert={setVon} />
+              <DatumFeld label="Belegdatum bis" value={bis} onWert={setBis} />
+              <MitgliedSelect
+                label="Mitglied (Auslage)"
+                placeholder="Alle"
+                clearable
+                mitglieder={mitglieder.data ?? []}
+                value={mitglied}
+                onChange={setMitglied}
+              />
+            </SimpleGrid>
+            {belege.isPending && <Loader m="md" aria-label="Belege werden geladen" />}
+            {belege.isError && <Alert color="red">Die Belege konnten nicht geladen werden.</Alert>}
+            {belege.data && liste.length === 0 && <Text c="dimmed">Keine Belege gefunden.</Text>}
+            {belege.data?.gekappt && (
+              <Alert color="blue">
+                Es werden die neuesten Belege gezeigt, grenze die Auswahl ein.
+              </Alert>
+            )}
+            {eingereicht.length > 0 && (
+              <Stack gap="xs">
+                <Group gap="xs">
+                  <Title order={3}>Eingereicht</Title>
+                  <Badge
+                    variant="light"
+                    color="orange"
+                    aria-label={`${eingereicht.length} eingereichte Belege`}
+                  >
+                    {eingereicht.length}
+                  </Badge>
+                </Group>
+                <Text size="sm" c="dimmed">
+                  Mitglieder haben diese Belege eingereicht. Prüfe sie, ergänze sie und buche sie,
+                  oder verwirf sie mit einer Begründung.
+                </Text>
+                <BelegTabelle zeilen={eingereicht} />
+              </Stack>
+            )}
+            {eingereicht.length > 0 && rest.length > 0 && <Title order={3}>Alle Belege</Title>}
+            <BelegTabelle zeilen={rest} />
+          </Stack>
+        </Tabs.Panel>
+        <Tabs.Panel value="posteingang" pt="md">
+          <PosteingangReiter />
+        </Tabs.Panel>
+      </Tabs>
     </Stack>
   );
 }

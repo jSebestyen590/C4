@@ -3,6 +3,8 @@ import {
   centAnzeigen,
   type AuswertungIntervall,
   type KontoDto,
+  type PosteingangAbrufDto,
+  type PosteingangAnsicht,
   type SteuersatzArt,
   type SteuersatzZeitraumEingabe,
 } from '@c4/shared';
@@ -47,6 +49,9 @@ export const finanzenKeys = {
   rechnung: (id: string | undefined) => ['finanzen', 'rechnung', id] as const,
   rechnungEntwurf: (id: string | undefined) => ['finanzen', 'rechnungEntwurf', id] as const,
   sumup: ['finanzen', 'sumup'] as const,
+  posteingang: (ansicht: PosteingangAnsicht) => ['finanzen', 'posteingang', ansicht] as const,
+  posteingangStatus: ['finanzen', 'posteingangStatus'] as const,
+  posteingangEintrag: (id: string | undefined) => ['finanzen', 'posteingangEintrag', id] as const,
 };
 
 /** Key of the Dienst-Zählungen of an event (members without a Finanzen right read them, too). */
@@ -484,5 +489,73 @@ export function useAuswertungEinkauf(vonJahr: number | null, bisJahr: number | n
           query: { vonJahr: String(vonJahr), bisJahr: String(bisJahr) },
         }),
       ),
+  });
+}
+
+/** Rechnungs-Mail inbox: entries of the open or the discarded view. */
+export function usePosteingang(ansicht: PosteingangAnsicht) {
+  const api = useApi();
+  return useQuery({
+    queryKey: finanzenKeys.posteingang(ansicht),
+    queryFn: async () => unwrap(await api.finanzen.posteingang.$get({ query: { ansicht } })),
+  });
+}
+
+/** State of the Rechnungs-Postfach (set up, last fetch, error, open count). */
+export function usePosteingangStatus() {
+  const api = useApi();
+  return useQuery({
+    queryKey: finanzenKeys.posteingangStatus,
+    queryFn: async () => unwrap(await api.finanzen['posteingang-status'].$get()),
+  });
+}
+
+/** One Posteingang entry with mail, file, e-invoice and decisions. */
+export function usePosteingangEintrag(id: string | undefined) {
+  const api = useApi();
+  return useQuery({
+    queryKey: finanzenKeys.posteingangEintrag(id),
+    enabled: !!id,
+    queryFn: async () =>
+      unwrap(await api.finanzen.posteingang[':id'].$get({ param: { id: id as string } })),
+  });
+}
+
+/** Fetches the Rechnungs-Postfach right now (needs `finanzen:buchen`). */
+export function usePosteingangAbrufen() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    meta: { eigeneFehlermeldung: true },
+    mutationFn: async () =>
+      jsonOderFehler<PosteingangAbrufDto>(await api.finanzen.posteingang.abrufen.$post()),
+    onSettled: () => void qc.invalidateQueries({ queryKey: finanzenKeys.alle }),
+  });
+}
+
+export type PosteingangAktion =
+  | { art: 'uebernehmen'; id: string }
+  | { art: 'verwerfen' | 'wieder-oeffnen'; id: string; grund: string };
+
+/** Takes over, discards or reopens a Posteingang entry; the caller shows errors. */
+export function usePosteingangAktion() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    meta: { eigeneFehlermeldung: true },
+    mutationFn: async (a: PosteingangAktion) => {
+      const param = { id: a.id };
+      if (a.art === 'uebernehmen')
+        return jsonOderFehler<{ id: string }>(
+          await api.finanzen.posteingang[':id'].uebernehmen.$post({ param }),
+        );
+      const json = { grund: a.grund };
+      return jsonOderFehler<unknown>(
+        a.art === 'verwerfen'
+          ? await api.finanzen.posteingang[':id'].verwerfen.$post({ param, json })
+          : await api.finanzen.posteingang[':id']['wieder-oeffnen'].$post({ param, json }),
+      );
+    },
+    onSettled: () => void qc.invalidateQueries({ queryKey: finanzenKeys.alle }),
   });
 }

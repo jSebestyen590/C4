@@ -82,7 +82,11 @@ export interface FestschreibungDto {
   festgeschriebenAm: string;
 }
 
-export const FESTSCHREIBUNG_HINWEIS_ARTEN = ['beleg_entwurf', 'kassenzaehlung'] as const;
+export const FESTSCHREIBUNG_HINWEIS_ARTEN = [
+  'beleg_entwurf',
+  'kassenzaehlung',
+  'posteingang_offen',
+] as const;
 export type FestschreibungHinweisArt = (typeof FESTSCHREIBUNG_HINWEIS_ARTEN)[number];
 
 /** Something that is still open in the next month to close; does not block, needs a confirmation. */

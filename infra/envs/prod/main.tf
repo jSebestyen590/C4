@@ -53,6 +53,8 @@ module "app" {
   username_case_sensitive          = false
   ses_identity_arn                 = "arn:aws:ses:eu-central-1:189575358537:identity/c4-leipzig.de"
   budget_email                     = "aws@c4-leipzig.de"
+  # Hourly from 7 to 22 o'clock (Europe/Berlin), off at night.
+  rechnungsmail_job_rate = "cron(0 7-22 * * ? *)"
 }
 
 output "app" {

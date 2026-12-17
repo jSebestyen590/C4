@@ -289,17 +289,19 @@ resource "aws_iam_role_policy" "lambda" {
   })
 }
 
-# ---------------------------------------------------------------- Secrets (Party-Mail, SumUp, OneDrive, VAPID)
+# ---------------------------------------------------------------- Secrets (Party-Mail, Rechnungs-Mail, SumUp, OneDrive, VAPID)
 # Only the empty secret is managed here, never a version: the values are entered by hand in the
 # console, so they never end up in the Terraform state. JSON with optional sections:
 # { "partymail": { adresse, absenderName, benutzer, passwort, imapHost, imapPort, imapTls, smtpHost,
-#   smtpPort, smtpSecure, ordnerEingang, ordnerGesendet }, "sumup": { apiKey, merchantCode (optional),
+#   smtpPort, smtpSecure, ordnerEingang, ordnerGesendet }, "rechnungsmail": { adresse, benutzer, passwort,
+#   imapHost, imapPort, imapTls, ordnerEingang (default INBOX), ordnerVerarbeitet (default Verarbeitet) },
+#   "sumup": { apiKey, merchantCode (optional),
 #   abDatum (first day to import, YYYY-MM-DD) }, "onedrive": { clientId, clientSecret, bilderOrdner },
 # "vapid": { publicKey, privateKey } }. See docs/privatpartys.md, docs/finanzen.md, docs/bilder.md and
 # docs/benachrichtigungen.md.
 resource "aws_secretsmanager_secret" "secrets" {
   name                    = "${local.name}-secrets"
-  description             = "Party-Mail, SumUp, OneDrive and VAPID secrets (sections partymail, sumup, onedrive, vapid)"
+  description             = "Party-Mail, Rechnungs-Mail, SumUp, OneDrive and VAPID secrets (sections partymail, rechnungsmail, sumup, onedrive, vapid)"
   recovery_window_in_days = var.env == "prod" ? 30 : 0
 }
 
@@ -555,6 +557,31 @@ resource "aws_scheduler_schedule" "mail_job" {
     arn      = aws_lambda_function.api.arn
     role_arn = aws_iam_role.scheduler.arn
     input    = jsonencode({ c4 = "mail-job" })
+
+    retry_policy {
+      maximum_retry_attempts       = 0
+      maximum_event_age_in_seconds = 300
+    }
+  }
+}
+
+# Rechnungs-Mail job: files the mails of the invoice mailbox (rechnung@...) into the Posteingang of the
+# Belege (dev: every 5 minutes, prod: hourly from 7 to 22 o'clock). Does nothing while the secret section `rechnungsmail` is missing.
+resource "aws_scheduler_schedule" "rechnungsmail_job" {
+  name                = "${local.name}-rechnungsmail-job"
+  description         = "Fetches new mails of the Rechnungs-Mail into the Posteingang of the Belege"
+  schedule_expression = var.rechnungsmail_job_rate
+  # Cron expressions (prod: hourly during the day) run in local time.
+  schedule_expression_timezone = "Europe/Berlin"
+
+  flexible_time_window {
+    mode = "OFF"
+  }
+
+  target {
+    arn      = aws_lambda_function.api.arn
+    role_arn = aws_iam_role.scheduler.arn
+    input    = jsonencode({ c4 = "rechnungsmail-job" })
 
     retry_policy {
       maximum_retry_attempts       = 0
