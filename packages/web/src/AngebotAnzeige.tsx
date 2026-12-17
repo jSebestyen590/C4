@@ -1,10 +1,11 @@
-import { Alert, Group, Image, Stack, Text } from '@mantine/core';
+import { Alert, Badge, Group, Stack, Text } from '@mantine/core';
 import { formatEuro, marktVon, type AbrufStandDto, type AngebotDto } from '@c4/shared';
 import { formatDatumZeit } from './datum';
 import {
   AKTIVE_MAERKTE,
   grundpreisText,
-  gueltigBisText,
+  beginntSpaeterText,
+  gueltigText,
   standText,
   standVeraltet,
 } from './angeboteDaten';
@@ -15,7 +16,8 @@ export function AngebotPreis({
   gross = false,
 }: Readonly<{ angebot: AngebotDto; gross?: boolean }>) {
   const grund = grundpreisText(angebot);
-  const bis = gueltigBisText(angebot);
+  const zeitraum = gueltigText(angebot);
+  const spaeter = beginntSpaeterText(angebot);
   return (
     <Stack gap={0}>
       <Group gap="xs" align="baseline" wrap="wrap">
@@ -27,31 +29,18 @@ export function AngebotPreis({
             {formatEuro(angebot.stattPreisCent)}
           </Text>
         )}
+        {spaeter && (
+          <Badge variant="light" color="gray">
+            {spaeter}
+          </Badge>
+        )}
       </Group>
-      {(grund || bis) && (
+      {(grund || zeitraum) && (
         <Text size="sm" c="dimmed">
-          {[grund, bis].filter(Boolean).join(' · ')}
+          {[grund, zeitraum].filter(Boolean).join(' · ')}
         </Text>
       )}
     </Stack>
-  );
-}
-
-/** Small product picture (or an empty box of the same size, so rows stay aligned). */
-export function AngebotBild({ url }: Readonly<{ url: string | null }>) {
-  return url ? (
-    <Image
-      src={url}
-      w={48}
-      h={48}
-      fit="contain"
-      radius="sm"
-      loading="lazy"
-      alt=""
-      style={{ flex: '0 0 auto' }}
-    />
-  ) : (
-    <div style={{ width: 48, height: 48, flex: '0 0 auto' }} />
   );
 }
 

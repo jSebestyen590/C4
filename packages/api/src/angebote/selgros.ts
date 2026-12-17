@@ -105,7 +105,6 @@ export function selgrosAngebot(p: Produkt): AngebotEingabe | undefined {
     gebindePreise,
     gueltigVon: datumBerlin(haupt.offerPrice.offerFrom),
     gueltigBis: datumBerlin(haupt.offerPrice.offerUntil),
-    bildUrl: p.images?.[0]?.url ?? null,
     ean: ean ?? null,
   };
 }

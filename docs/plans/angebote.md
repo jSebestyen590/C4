@@ -230,11 +230,19 @@ Vorbedingung: Ware mit Treffern, z. B. "Coca Cola"
 Route: /angebote · Breite: Telefon · Spec: nein (reine Anzeige; Layout deckt der Smoke ab)
 Vorbedingung: Ware "Coca Cola" auf der Merkliste, Abruf vorhanden
 
-1. Abschnitt "Merkliste": Karte "Coca Cola" mit Markt, "N TREFFER", Preis, Statt-Preis, "bis <Datum>"
+1. Abschnitt "Merkliste": Karte "Coca Cola" mit Markt, "N TREFFER", Preis, Statt-Preis, Zeitraum (z. B. "Mo 14.12.–Sa 19.12.", bei künftigem Beginn zusätzlich Badge "Ab Mo 21.12.")
 2. Feld "Angebote durchsuchen" = "Milch"
    Erwartet: Treffer aller vier Märkte, aufsteigend nach Preis
 3. Filter-Chips "Selgros", "Globus", "Kaufland" abwählen
    Erwartet: nur Treffer mit Markt "HIT"
+
+### Tagesübersicht der Merkliste
+
+Route: /angebote · Breite: Telefon · Spec: nein (reine Anzeige; Layout deckt der Smoke ab)
+Vorbedingung: Ware "Coca Cola" auf der Merkliste, Abruf vorhanden
+
+1. Umschalter "Nach Tag" wählen
+   Erwartet: Überschriften je Tag ab "Heute, …", ohne Sonntage; je Tag "Coca Cola" mit Märkten und Preisen der an dem Tag gültigen Angebote
 
 ## Stand der Umsetzung
 

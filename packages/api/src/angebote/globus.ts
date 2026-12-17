@@ -45,7 +45,6 @@ export function globusAngebot(a: Artikel): AngebotEingabe | undefined {
     gebindePreise: [],
     gueltigVon: a.begin || null,
     gueltigBis: a.end || null,
-    bildUrl: null,
     ean: null,
   };
 }

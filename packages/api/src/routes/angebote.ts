@@ -4,6 +4,8 @@ import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import {
   MAERKTE,
+  angebotAbgelaufen,
+  heuteBerlin,
   marktSchema,
   merklisteSetzenSchema,
   mitTitelNorm,
@@ -42,7 +44,7 @@ export const angeboteRoutes = (ctx: RoutenKontext) => {
         deps.angebote.aktuelleAngebote(),
         deps.angebote.stand(),
       ]);
-      return c.json({ vergleich: vergleich(merkliste, aktuelle), stand });
+      return c.json({ vergleich: vergleich(merkliste, aktuelle, heuteBerlin()), stand });
     })
     .get('/angebote/stand', auth, angeboteLesen, async (c) => c.json(await deps.angebote.stand()))
     .get('/angebote/merkliste', auth, angeboteVerwalten, async (c) =>
@@ -58,11 +60,12 @@ export const angeboteRoutes = (ctx: RoutenKontext) => {
         'Die Ware steht nicht auf der Merkliste.',
       );
       // All current matches of the Ware (not only the best per market), cheapest first.
+      const heute = heuteBerlin();
       const liste: AngebotDto[] = treffer(
         eintrag.ware,
         eintrag.suchbegriffe,
         eintrag.zuordnungen,
-        aktuelle.map(mitTitelNorm),
+        aktuelle.filter((a) => !angebotAbgelaufen(a, heute)).map(mitTitelNorm),
       ).map((a) => {
         const angebot: AngebotDto = { ...a };
         delete (angebot as Partial<typeof a>).titelNorm;
@@ -112,7 +115,13 @@ export const angeboteRoutes = (ctx: RoutenKontext) => {
     .get('/angebote', auth, angeboteLesen, zValidator('query', suchSchema), async (c) => {
       const q = c.req.valid('query').q?.trim() ?? '';
       const maerkte = maerkteLesen(c.req.queries('markt') ?? []);
-      return c.json(q === '' ? [] : await deps.angebote.suche(q, maerkte));
+      return c.json(
+        q === ''
+          ? []
+          : (await deps.angebote.suche(q, maerkte)).filter(
+              (a) => !angebotAbgelaufen(a, heuteBerlin()),
+            ),
+      );
     })
     .post('/angebote/abruf', auth, angeboteVerwalten, async (c) => {
       if (await deps.angebote.laufenderAbruf())

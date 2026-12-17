@@ -94,7 +94,6 @@ export const angebotDtoSchema = z.object({
   gebindePreise: z.array(gebindePreisSchema),
   gueltigVon: z.string().nullable(),
   gueltigBis: z.string().nullable(),
-  bildUrl: z.string().nullable(),
   ean: z.string().nullable(),
 });
 export type AngebotDto = z.infer<typeof angebotDtoSchema>;
@@ -130,20 +129,29 @@ export type MerklisteEintragDto = z.infer<typeof merklisteEintragDtoSchema>;
 
 export const vergleichTrefferSchema = z.object({
   markt: marktSchema,
-  /** The cheapest matching offer of this market. */
+  /** The cheapest matching offer of this market: valid today if there is one, else the earliest upcoming. */
   angebot: angebotDtoSchema,
-  /** Number of matching offers of this market. */
+  /** Number of matching offers of this market that are not expired. */
   anzahl: z.number().int(),
   /** The Ware has a content filter but the offer shows no recognisable content. */
   inhaltUnbekannt: z.boolean(),
 });
 export type VergleichTreffer = z.infer<typeof vergleichTrefferSchema>;
 
+export const vergleichAngebotSchema = z.object({
+  markt: marktSchema,
+  angebot: angebotDtoSchema,
+  inhaltUnbekannt: z.boolean(),
+});
+export type VergleichAngebot = z.infer<typeof vergleichAngebotSchema>;
+
 export const vergleichDtoSchema = z.object({
   wareId: z.string(),
   name: z.string(),
   /** One per market with a match, cheapest first. */
   treffer: z.array(vergleichTrefferSchema),
+  /** All matching offers that are not expired (for the daily overview). */
+  angebote: z.array(vergleichAngebotSchema),
 });
 export type VergleichDto = z.infer<typeof vergleichDtoSchema>;
 
@@ -336,16 +344,41 @@ export function vergleichePreis(a: Vergleichbar, b: Vergleichbar): number {
   return a.preisCent - b.preisCent;
 }
 
+/** The offer is valid on `tag` (`YYYY-MM-DD`); a missing start or end is open. */
+export function angebotGiltAm(
+  a: Pick<AngebotDto, 'gueltigVon' | 'gueltigBis'>,
+  tag: string,
+): boolean {
+  return (
+    (a.gueltigVon === null || a.gueltigVon <= tag) && (a.gueltigBis === null || a.gueltigBis >= tag)
+  );
+}
+
+/** The offer's end lies before `heute`. */
+export const angebotAbgelaufen = (a: Pick<AngebotDto, 'gueltigBis'>, heute: string): boolean =>
+  a.gueltigBis !== null && a.gueltigBis < heute;
+
+const ohneNorm = (a: AngebotMitNorm): AngebotDto => {
+  const angebot: AngebotDto = { ...a };
+  delete (angebot as Partial<AngebotMitNorm>).titelNorm;
+  return angebot;
+};
+
+const guenstigster = <A extends Vergleichbar>(liste: readonly A[]): A =>
+  liste.reduce((x, y) => (vergleichePreis(y, x) < 0 ? y : x));
+
 /**
  * Comparison of the Merkliste: per Ware (archived ones are skipped) the cheapest match of each market,
- * cheapest market first. Markets are ranked by Grundpreis only when every best offer has one in the same
- * unit (a consistent order), otherwise by price.
+ * cheapest market first. Expired offers are dropped. Per market the offers valid on `heute` come first; if
+ * there are none, the cheapest of those starting earliest. Markets are ranked by Grundpreis only when every
+ * best offer has one in the same unit (a consistent order), otherwise by price.
  */
 export function vergleich(
   eintraege: readonly MerklisteEintragDto[],
   angebote: readonly AngebotDto[],
+  heute: string,
 ): VergleichDto[] {
-  const mitNorm = angebote.map(mitTitelNorm);
+  const mitNorm = angebote.filter((a) => !angebotAbgelaufen(a, heute)).map(mitTitelNorm);
   const ergebnis: VergleichDto[] = [];
   for (const e of eintraege) {
     if (e.ware.archiviert) continue;
@@ -354,9 +387,15 @@ export function vergleich(
     for (const a of gefunden) jeMarkt.set(a.markt, [...(jeMarkt.get(a.markt) ?? []), a]);
     const beste: VergleichTreffer[] = [];
     for (const [markt, liste] of jeMarkt) {
-      const guenstigster = liste.reduce((x, y) => (vergleichePreis(y, x) < 0 ? y : x));
-      const angebot: AngebotDto = { ...guenstigster };
-      delete (angebot as Partial<AngebotMitNorm>).titelNorm;
+      let kandidaten = liste.filter((a) => angebotGiltAm(a, heute));
+      if (kandidaten.length === 0) {
+        const fruehest = liste.reduce(
+          (m, a) => (a.gueltigVon! < m ? a.gueltigVon! : m),
+          liste[0]!.gueltigVon!,
+        );
+        kandidaten = liste.filter((a) => a.gueltigVon === fruehest);
+      }
+      const angebot = ohneNorm(guenstigster(kandidaten));
       beste.push({
         markt,
         angebot,
@@ -376,9 +415,66 @@ export function vergleich(
         ? a.angebot.grundpreisCent! - b.angebot.grundpreisCent!
         : a.angebot.preisCent - b.angebot.preisCent,
     );
-    ergebnis.push({ wareId: e.ware.id, name: e.ware.name, treffer: beste });
+    const alle: VergleichAngebot[] = gefunden.map((a) => ({
+      markt: a.markt,
+      angebot: ohneNorm(a),
+      inhaltUnbekannt: inhaltUnbekannt(e.ware, a),
+    }));
+    ergebnis.push({ wareId: e.ware.id, name: e.ware.name, treffer: beste, angebote: alle });
   }
   return ergebnis;
+}
+
+export interface TagesWare {
+  wareId: string;
+  name: string;
+  /** Per market the cheapest offer of the day, cheapest first. */
+  maerkte: VergleichAngebot[];
+}
+
+export interface Tag {
+  /** `YYYY-MM-DD` */
+  tag: string;
+  waren: TagesWare[];
+}
+
+/** `YYYY-MM-DD` plus `n` days (calendar arithmetic, no time zone involved). */
+function tagPlus(tag: string, n: number): string {
+  const d = new Date(`${tag}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * Daily overview: the days from `heute` on (Sundays skipped, the markets are closed), per day the Waren with
+ * their offers valid that day, per Ware the cheapest offer of each market. Days without offers are left out.
+ * An offer without any date counts for `heute` only.
+ */
+export function tagesUebersicht(
+  vergleiche: readonly VergleichDto[],
+  heute: string,
+  anzahlTage = 14,
+): Tag[] {
+  const tage: Tag[] = [];
+  for (let i = 0; i < anzahlTage; i++) {
+    const tag = tagPlus(heute, i);
+    if (new Date(`${tag}T00:00:00Z`).getUTCDay() === 0) continue;
+    const waren: TagesWare[] = [];
+    for (const v of [...vergleiche].sort((a, b) => a.name.localeCompare(b.name, 'de'))) {
+      const jeMarkt = new Map<MarktId, VergleichAngebot[]>();
+      for (const t of v.angebote) {
+        const ohneDatum = t.angebot.gueltigVon === null && t.angebot.gueltigBis === null;
+        if (ohneDatum ? tag !== heute : !angebotGiltAm(t.angebot, tag)) continue;
+        jeMarkt.set(t.markt, [...(jeMarkt.get(t.markt) ?? []), t]);
+      }
+      const maerkte = [...jeMarkt.values()]
+        .map((liste) => liste.reduce((x, y) => (vergleichePreis(y.angebot, x.angebot) < 0 ? y : x)))
+        .sort((a, b) => a.angebot.preisCent - b.angebot.preisCent);
+      if (maerkte.length > 0) waren.push({ wareId: v.wareId, name: v.name, maerkte });
+    }
+    if (waren.length > 0) tage.push({ tag, waren });
+  }
+  return tage;
 }
 
 // ----- Price parsers

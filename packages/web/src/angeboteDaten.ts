@@ -1,4 +1,11 @@
-import { MAERKTE, formatEuro, marktVon, type AbrufStandDto, type AngebotDto } from '@c4/shared';
+import {
+  MAERKTE,
+  formatEuro,
+  heuteBerlin,
+  marktVon,
+  type AbrufStandDto,
+  type AngebotDto,
+} from '@c4/shared';
 import { formatDatumZeit, formatTagKurz } from './datum';
 
 export const angeboteKeys = {
@@ -21,9 +28,19 @@ export const grundpreisText = (a: Pick<AngebotDto, 'grundpreisCent' | 'grundprei
     ? null
     : `${formatEuro(a.grundpreisCent)}/${a.grundpreisEinheit === 'stk' ? 'Stk.' : a.grundpreisEinheit}`;
 
-/** `bis Sa 19.12.` or null. */
-export const gueltigBisText = (a: Pick<AngebotDto, 'gueltigBis'>) =>
-  a.gueltigBis ? `bis ${formatTagKurz(a.gueltigBis)}` : null;
+/** Validity period: `Mo 14.12.–Sa 19.12.`, `ab Mo 21.12.`, `bis Sa 19.12.` or null. */
+export function gueltigText(a: Pick<AngebotDto, 'gueltigVon' | 'gueltigBis'>): string | null {
+  const { gueltigVon: von, gueltigBis: bis } = a;
+  if (von && bis)
+    return von === bis ? formatTagKurz(von) : `${formatTagKurz(von)}–${formatTagKurz(bis)}`;
+  if (von) return `ab ${formatTagKurz(von)}`;
+  if (bis) return `bis ${formatTagKurz(bis)}`;
+  return null;
+}
+
+/** `Ab Mo 21.12.` when the offer only starts in the future, else null. */
+export const beginntSpaeterText = (a: Pick<AngebotDto, 'gueltigVon'>, heute = heuteBerlin()) =>
+  a.gueltigVon && a.gueltigVon > heute ? `Ab ${formatTagKurz(a.gueltigVon)}` : null;
 
 /** `Selgros · Stand 16.12., 06:02` */
 export function standText(s: AbrufStandDto): string {

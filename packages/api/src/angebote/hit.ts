@@ -69,7 +69,6 @@ export function hitAngebot(a: Angebot): AngebotEingabe | undefined {
     gebindePreise: [],
     gueltigVon: datumBerlin(a.validFrom),
     gueltigBis: datumBerlin(a.validTo),
-    bildUrl: a.image?.mobile || null,
     ean: textOderNull(a.ean),
   };
 }

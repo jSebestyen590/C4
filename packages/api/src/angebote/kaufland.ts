@@ -72,7 +72,6 @@ export function kauflandAngebot(o: Angebot): AngebotEingabe | undefined {
     gebindePreise: [],
     gueltigVon: o.salesFrom || o.dateFrom || null,
     gueltigBis: o.salesTo || o.dateTo || null,
-    bildUrl: o.listImage || null,
     ean: null,
   };
 }

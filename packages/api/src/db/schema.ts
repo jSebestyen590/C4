@@ -2470,6 +2470,7 @@ export const angebote = pgTable('angebote', {
   gebindePreise: text('gebinde_preise').notNull().default('[]'),
   gueltigVon: date('gueltig_von'),
   gueltigBis: date('gueltig_bis'),
+  /** @deprecated Images are no longer stored; the column stays (no DROP COLUMN in DSQL) and is emptied by migration 0380. */
   bildUrl: text('bild_url'),
   ean: text('ean'),
 });

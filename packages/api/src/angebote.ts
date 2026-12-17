@@ -78,7 +78,6 @@ export interface AngebotEingabe {
   gebindePreise: GebindePreis[];
   gueltigVon: string | null;
   gueltigBis: string | null;
-  bildUrl: string | null;
   ean: string | null;
 }
 
@@ -133,7 +132,7 @@ export const angebotZeile = (abrufId: string, markt: MarktId, a: AngebotEingabe)
   gebindePreise: JSON.stringify(a.gebindePreise),
   gueltigVon: a.gueltigVon,
   gueltigBis: a.gueltigBis,
-  bildUrl: a.bildUrl,
+  bildUrl: null,
   ean: a.ean,
 });
 
@@ -151,7 +150,6 @@ export const angebotDto = (r: AngebotRow): AngebotDto => ({
   gebindePreise: JSON.parse(r.gebindePreise) as GebindePreis[],
   gueltigVon: r.gueltigVon,
   gueltigBis: r.gueltigBis,
-  bildUrl: r.bildUrl,
   ean: r.ean,
 });
 

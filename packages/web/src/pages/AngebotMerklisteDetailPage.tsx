@@ -26,7 +26,7 @@ import {
   type ZuordnungArt,
 } from '@c4/shared';
 import { unwrap, useApi } from '../api';
-import { AngebotBild, AngebotPreis, AngebotTitel } from '../AngebotAnzeige';
+import { AngebotPreis, AngebotTitel } from '../AngebotAnzeige';
 import { angeboteKeys } from '../angeboteDaten';
 import { AktionsMenue } from '../AktionsMenue';
 import { BestaetigenDialog } from '../BestaetigenDialog';
@@ -178,7 +178,6 @@ function Detail({
             return (
               <Paper key={a.id} withBorder p="sm">
                 <Group wrap="nowrap" align="flex-start" gap="sm">
-                  <AngebotBild url={a.bildUrl} />
                   <Stack gap={4} style={{ minWidth: 0, flex: 1 }}>
                     <AngebotTitel angebot={a} />
                     <Group gap="xs">

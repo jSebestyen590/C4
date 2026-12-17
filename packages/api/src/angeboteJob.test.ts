@@ -17,7 +17,6 @@ const eingabe = (n: number): AngebotEingabe => ({
   gebindePreise: [],
   gueltigVon: null,
   gueltigBis: null,
-  bildUrl: null,
   ean: null,
 });
 

@@ -8,6 +8,7 @@ import {
   Group,
   Loader,
   Paper,
+  SegmentedControl,
   Stack,
   Table,
   Text,
@@ -18,18 +19,23 @@ import { useDebouncedValue } from '@mantine/hooks';
 import { IconChevronDown, IconChevronUp, IconSearch } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { formatEuro, marktVon, type VergleichDto } from '@c4/shared';
 import { unwrap, useApi } from '../api';
 import { useAuth } from '../auth';
-import { AbrufStand, AngebotBild, AngebotPreis, AngebotTitel } from '../AngebotAnzeige';
-import { AKTIVE_MAERKTE, angeboteKeys, gueltigBisText, grundpreisText } from '../angeboteDaten';
+import { AbrufStand, AngebotPreis, AngebotTitel } from '../AngebotAnzeige';
+import { AKTIVE_MAERKTE, angeboteKeys, gueltigText, grundpreisText } from '../angeboteDaten';
+import { AngebotTagesUebersicht } from '../AngebotTagesUebersicht';
 import { KartenOderTabelle } from '../KartenOderTabelle';
 
 /** Offers of the markets: Merkliste comparison and a free search. */
 export function AngebotePage() {
   const api = useApi();
   const darfVerwalten = useAuth().can('angebote:verwalten');
+  const [params, setParams] = useSearchParams();
+  const nachTag = params.get('ansicht') === 'tag';
+  const ansichtWechseln = (neu: string) =>
+    setParams(neu === 'tag' ? { ansicht: 'tag' } : {}, { replace: true });
   const vergleich = useQuery({
     queryKey: angeboteKeys.vergleich,
     queryFn: async () => unwrap(await api.angebote.vergleich.$get()),
@@ -63,11 +69,28 @@ export function AngebotePage() {
               )}
             </Text>
           ) : (
-            <Stack gap="xs">
-              {vergleich.data.vergleich.map((v) => (
-                <MerklisteKarte key={v.wareId} eintrag={v} />
-              ))}
-            </Stack>
+            <>
+              <SegmentedControl
+                fullWidth
+                size="md"
+                aria-label="Ansicht der Merkliste"
+                value={nachTag ? 'tag' : 'ware'}
+                onChange={ansichtWechseln}
+                data={[
+                  { value: 'ware', label: 'Nach Ware' },
+                  { value: 'tag', label: 'Nach Tag' },
+                ]}
+              />
+              {nachTag ? (
+                <AngebotTagesUebersicht vergleiche={vergleich.data.vergleich} />
+              ) : (
+                <Stack gap="xs">
+                  {vergleich.data.vergleich.map((v) => (
+                    <MerklisteKarte key={v.wareId} eintrag={v} />
+                  ))}
+                </Stack>
+              )}
+            </>
           )}
         </>
       )}
@@ -124,7 +147,6 @@ function TrefferZeile({
   const { angebot } = treffer;
   return (
     <Group wrap="nowrap" align="flex-start" gap="sm">
-      <AngebotBild url={angebot.bildUrl} />
       <Stack gap={2} style={{ minWidth: 0, flex: 1 }}>
         <Group gap="xs">
           <Text fw={600} size="sm">
@@ -207,7 +229,6 @@ function AngebotSuche() {
           karte={(a) => (
             <Paper withBorder p="sm">
               <Group wrap="nowrap" align="flex-start" gap="sm">
-                <AngebotBild url={a.bildUrl} />
                 <Stack gap={4} style={{ minWidth: 0, flex: 1 }}>
                   <AngebotTitel angebot={a} />
                   <Text size="sm" fw={600}>
@@ -220,19 +241,16 @@ function AngebotSuche() {
           )}
           kopf={
             <Table.Tr>
-              <Table.Th w={64} />
               <Table.Th>Angebot</Table.Th>
               <Table.Th>Markt</Table.Th>
               <Table.Th>Preis</Table.Th>
               <Table.Th>Statt</Table.Th>
-              <Table.Th>Gültig bis</Table.Th>
+              <Table.Th>Gültig</Table.Th>
             </Table.Tr>
           }
           zeile={(a) => (
             <Table.Tr>
-              <Table.Td>
-                <AngebotBild url={a.bildUrl} />
-              </Table.Td>
+              <Table.Td></Table.Td>
               <Table.Td>
                 <AngebotTitel angebot={a} />
               </Table.Td>
@@ -250,7 +268,7 @@ function AngebotSuche() {
                   </Text>
                 )}
               </Table.Td>
-              <Table.Td>{gueltigBisText(a)?.replace('bis ', '') ?? ''}</Table.Td>
+              <Table.Td>{gueltigText(a) ?? ''}</Table.Td>
             </Table.Tr>
           )}
         />

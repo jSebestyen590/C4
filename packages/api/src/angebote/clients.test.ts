@@ -72,7 +72,6 @@ describe('Selgros', () => {
       ean: '4045319275301',
       gebindePreise: [{ bezeichnung: 'Karton', inhalt: null, preisCent: 1021 }],
     });
-    expect(hummus.bildUrl).toMatch(/^https:\/\/tg\.on\.damlivery\.com/);
     expect(new Set(liste.map((x) => x.marktArtikelId)).size).toBe(liste.length);
   });
 
@@ -167,7 +166,6 @@ describe('Kaufland', () => {
       grundpreisEinheit: 'kg',
       gueltigVon: '2026-12-14',
       gueltigBis: '2026-12-19',
-      bildUrl: 'https://kaufland.media.schwarz/is/image/schwarz/01278700FR',
     });
     expect(liste[2]).toMatchObject({ grundpreisCent: null });
   });
@@ -205,7 +203,6 @@ describe('HIT', () => {
       gueltigBis: '2026-12-19',
       ean: '84103',
     });
-    expect(liste[0]!.bildUrl).toMatch(/^https:\/\/img\.hit\.de\//);
   });
 
   it('parses Grundpreis and strikethrough price', () => {

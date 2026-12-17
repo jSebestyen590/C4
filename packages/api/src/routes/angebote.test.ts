@@ -47,7 +47,6 @@ const eingabe = (n: number, titel: string, preisCent: number): AngebotEingabe =>
   gebindePreise: [],
   gueltigVon: null,
   gueltigBis: null,
-  bildUrl: null,
   ean: null,
 });
 

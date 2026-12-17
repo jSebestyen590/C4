@@ -11,10 +11,14 @@ import {
   titelNorm,
   treffer,
   trifft,
+  angebotGiltAm,
+  tagesUebersicht,
   vergleich,
   type AngebotDto,
   type MerklisteEintragDto,
 } from './angebote';
+
+const HEUTE = '2026-12-17';
 
 const angebot = (p: Partial<AngebotDto>): AngebotDto => ({
   id: 'a',
@@ -30,7 +34,6 @@ const angebot = (p: Partial<AngebotDto>): AngebotDto => ({
   gebindePreise: [],
   gueltigVon: null,
   gueltigBis: null,
-  bildUrl: null,
   ean: null,
   ...p,
 });
@@ -194,6 +197,7 @@ describe('vergleich', () => {
         angebot({ id: 'c', markt: 'hit', marktArtikelId: '3', preisCent: 80 }),
         angebot({ id: 'd', markt: 'globus', marktArtikelId: '4', titel: 'Butter', preisCent: 10 }),
       ],
+      HEUTE,
     );
     expect(r).toHaveLength(1);
     expect(r[0]!.treffer.map((t) => [t.markt, t.angebot.id, t.anzahl])).toEqual([
@@ -221,6 +225,7 @@ describe('vergleich', () => {
           grundpreisEinheit: 'l',
         }),
       ],
+      HEUTE,
     );
     expect(r[0]!.treffer.map((t) => t.angebot.id)).toEqual(['b', 'a']);
   });
@@ -244,6 +249,7 @@ describe('vergleich', () => {
           grundpreisEinheit: 'kg',
         }),
       ],
+      HEUTE,
     );
     expect(r[0]!.treffer.map((t) => t.angebot.id)).toEqual(['a', 'b']);
   });
@@ -254,8 +260,95 @@ describe('vergleich', () => {
         eintrag({ ware: { id: 'w2', name: 'Quark', aliase: [], archiviert: false, inhalte: [] } }),
       ],
       [angebot({})],
+      HEUTE,
     );
-    expect(r).toEqual([{ wareId: 'w2', name: 'Quark', treffer: [] }]);
+    expect(r).toEqual([{ wareId: 'w2', name: 'Quark', treffer: [], angebote: [] }]);
+  });
+  it('drops expired offers and prefers offers valid today', () => {
+    const r = vergleich(
+      [eintrag()],
+      [
+        angebot({ id: 'alt', preisCent: 10, gueltigBis: '2026-12-16' }),
+        angebot({ id: 'bald', marktArtikelId: '2', preisCent: 50, gueltigVon: '2026-12-21' }),
+        angebot({ id: 'heute', marktArtikelId: '3', preisCent: 90, gueltigBis: '2026-12-19' }),
+      ],
+      HEUTE,
+    );
+    expect(r[0]!.treffer.map((t) => [t.angebot.id, t.anzahl])).toEqual([['heute', 2]]);
+    expect(r[0]!.angebote.map((t) => t.angebot.id)).toEqual(['bald', 'heute']);
+  });
+  it('falls back to the cheapest of the earliest upcoming offers', () => {
+    const r = vergleich(
+      [eintrag()],
+      [
+        angebot({ id: 'a', preisCent: 10, gueltigVon: '2026-12-29' }),
+        angebot({ id: 'b', marktArtikelId: '2', preisCent: 90, gueltigVon: '2026-12-21' }),
+        angebot({ id: 'c', marktArtikelId: '3', preisCent: 70, gueltigVon: '2026-12-21' }),
+      ],
+      HEUTE,
+    );
+    expect(r[0]!.treffer.map((t) => [t.angebot.id, t.anzahl])).toEqual([['c', 3]]);
+  });
+});
+
+describe('angebotGiltAm', () => {
+  it.each([
+    [null, null, true],
+    ['2026-12-17', '2026-12-17', true],
+    ['2026-12-18', null, false],
+    [null, '2026-12-16', false],
+    ['2026-12-14', '2026-12-19', true],
+  ])('%s .. %s -> %s', (von, bis, erwartet) => {
+    expect(angebotGiltAm({ gueltigVon: von, gueltigBis: bis }, '2026-12-17')).toBe(erwartet);
+  });
+});
+
+describe('tagesUebersicht', () => {
+  const angebote = [
+    angebot({
+      id: 'h',
+      markt: 'hit',
+      preisCent: 99,
+      gueltigVon: '2026-12-14',
+      gueltigBis: '2026-12-19',
+    }),
+    angebot({
+      id: 'k1',
+      markt: 'kaufland',
+      marktArtikelId: '2',
+      preisCent: 120,
+      gueltigVon: '2026-12-21',
+      gueltigBis: '2026-12-24',
+    }),
+    angebot({
+      id: 'k2',
+      markt: 'kaufland',
+      marktArtikelId: '3',
+      preisCent: 80,
+      gueltigVon: '2026-12-21',
+      gueltigBis: '2026-12-24',
+    }),
+    angebot({ id: 'o', markt: 'globus', marktArtikelId: '4', preisCent: 70 }),
+  ];
+  const v = vergleich([eintrag()], angebote, HEUTE);
+
+  it('lists days from today, skips Sundays and empty days, picks the cheapest per market', () => {
+    const tage = tagesUebersicht(v, HEUTE, 10);
+    expect(tage.map((t) => t.tag)).toEqual([
+      '2026-12-17',
+      '2026-12-18',
+      '2026-12-19',
+      '2026-12-21',
+      '2026-12-22',
+      '2026-12-23',
+      '2026-12-24',
+    ]);
+    expect(tage[0]!.waren[0]!.maerkte.map((m) => m.angebot.id)).toEqual(['o', 'h']);
+    expect(tage[1]!.waren[0]!.maerkte.map((m) => m.angebot.id)).toEqual(['h']);
+    expect(tage[3]!.waren[0]!.maerkte.map((m) => m.angebot.id)).toEqual(['k2']);
+  });
+  it('limits the number of days', () => {
+    expect(tagesUebersicht(v, HEUTE, 2).map((t) => t.tag)).toEqual(['2026-12-17', '2026-12-18']);
   });
 });
 
