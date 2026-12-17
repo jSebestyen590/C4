@@ -1,0 +1,596 @@
+# E-Rechnung: Empfang und Versand
+
+## Überblick
+
+Plan für E-Rechnungen in beide Richtungen: **Eingang** (Lieferanten wie die Metro schicken XRechnung/ZUGFeRD, ab
+01.01.2027 entfällt für große Lieferanten die Übergangsfrist) und **Ausgang** (der Verein muss ab 01.01.2028 an
+Unternehmen E-Rechnungen stellen). Baut auf Belegen (Scheibe 4) und Rechnungen (Scheibe 8) auf, siehe
+[finanzen.md](../finanzen.md) und [finanzen-rechnungen.md](./finanzen-rechnungen.md).
+
+Abschnitte: Rechtslage · Entscheidungen · Gemeinsame Technik · E1 Eingang per Upload · E2 Postfach-Abruf · E3 Positions-Zuordnung ·
+A1 Stammdaten · A2 ZUGFeRD erzeugen · A3 Versand per Mail · Reihenfolge und Sessions · Geklärt · Quellen
+
+## Rechtslage (Stand 12/2026)
+
+- **Empfang:** Seit 01.01.2025 muss jedes inländische Unternehmen E-Rechnungen annehmen können. Ein E-Mail-Postfach
+  reicht. Der Verein ist nicht gemeinnützig und regelbesteuert, also voll betroffen. Lieferanten mit mehr als 800.000 €
+  Vorjahresumsatz dürfen ab 01.01.2027 keine Papier-/PDF-Rechnungen mehr schicken, alle anderen ab 01.01.2028.
+- **Was zählt:** Eine E-Rechnung ist strukturiert nach EN 16931: XRechnung (UBL oder CII) oder ZUGFeRD/Factur-X ab
+  Profil EN16931 (MINIMUM und BASIC-WL sind keine E-Rechnung). Bei ZUGFeRD gilt das **XML**, nicht das PDF-Bild.
+  Laut zweitem BMF-Schreiben (15.10.2025): Formatfehler (XML nicht EN-16931-lesbar) → keine E-Rechnung, also beim
+  Lieferanten neu anfordern; Schematron-Regelverstöße (BR-*), Rechenfehler und Fehler in Feldern, die § 14 UStG nicht
+  verlangt, sind unschädlich (gelber Hinweis).
+- **Aufbewahrung (GoBD):** Das empfangene Original (XML bzw. ZUGFeRD-PDF) unverändert und maschinell auswertbar
+  aufbewahren. Eine eigene Anzeige ist nur Ansicht.
+- **Ausstellen:** Ab 01.01.2028 für Umsätze an andere inländische Unternehmen (B2B). 2027 darf der Verein (Umsatz
+  2026 ≤ 800.000 €) noch PDF schicken. Dauerhaft ausgenommen: **Kleinbetragsrechnungen bis 250 € brutto**,
+  Rechnungen an Privatpersonen (B2C, also Mitglieder) und Fahrausweise. Behörden verlangen XRechnung mit Leitweg-ID
+  über ihr Portal; kommt beim Verein selten vor.
+- **Formate:** XRechnung 3.0.x ist aktuell (4.0 als Pre-Release zu EN 16931-1:2026 angekündigt, final voraussichtlich
+  2027); ZUGFeRD 2.x (2.5 seit 05/2026), Profil EN16931 bleibt stabil. Die Version steckt nur in der
+  Specification-ID und den Validierungsregeln, also austauschbar halten.
+
+Antworten auf die offenen Fragen: siehe „Geklärt“.
+
+## Entscheidungen
+
+| Thema           | Entscheidung                                                                                                                                                                                              |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Eingangskanal   | Erst Upload in Belegen (E1), dann eigenes Postfach `rechnung@c4-leipzig.de` bei netcup, per IMAP abgeholt (E2), Muster Party-Mail. Keine DNS-Änderung, kein SES.                                          |
+| Prüfung Eingang | **Nichts wird automatisch gebucht.** Jede eingegangene Rechnung wird ein Beleg-Entwurf im Status `eingegangen`; die Finanzer:in prüft, bucht oder verwirft mit Grund (z. B. „Privateinkauf“).             |
+| Ausgangsformat  | **Nur ZUGFeRD** (PDF/A-3 mit eingebettetem `factur-x.xml`, Profil EN16931), für **alle** Ausgangsrechnungen, auch B2C (schadet nicht, ein Weg). Kein reines XRechnung-XML, kein Fallback.                 |
+| Behörden        | Selten: Leitweg-ID nur als optionales Feld am Empfänger (→ BT-10). Portal-Upload von Hand. Kein XRechnung-CIUS-Profil.                                                                                    |
+| Versand         | Per SMTP aus der App, aber nur über einen Dialog: Finanzer:in prüft Empfänger, Betreff und Nachricht (Vorlage, frei änderbar) und sendet bewusst. Download bleibt immer möglich. Versand protokolliert.   |
+| PDF-Erzeugung   | Bleibt im Browser (react-pdf). Danach bettet `pdf-lib` XML + PDF/A-3-Metadaten ein (shared Code). Die API prüft beim Registrieren, dass das eingebettete XML dem aus dem Snapshot erzeugten gleicht.      |
+| XML-Bibliothek  | `fast-xml-parser` (pure JS) zum Lesen (CII und UBL) und Schreiben (CII). Kein `@e-invoice-eu/core` (nur Erzeugung, großes Datenmodell, wir brauchen eine kleine Teilmenge).                               |
+| Validierung     | Spike V: EN16931-Schematron (CEN, XSLT) mit `saxon-js` in Node, vorab mit `xslt3` zu SEF kompiliert. Klappt das nicht: eigene Pflichtfeld- und Summenprüfung, Schematron nur im Test per KoSIT-Validator. |
+
+## Gemeinsame Technik (`packages/shared/src/eRechnung/`)
+
+- `eRechnungTypen.ts`: kleines Modell der genutzten EN-16931-Felder (BT-Nummern als Kommentar): Nummer (BT-1),
+  Datum (BT-2), Typ (BT-3: 380 Rechnung, 381 Gutschrift, 384 Korrektur), Währung, Leistungsdatum/-zeitraum,
+  Verkäufer (Name, USt-IdNr./Steuernummer, Anschrift, Kontakt, E-Mail), Käufer (dito, Käuferreferenz/Leitweg-ID),
+  Zahlung (IBAN, Fälligkeit, Zahlungsbedingungen), Positionen (Text, Artikelnr., GTIN, Menge, Einheit, Nettopreis,
+  Netto, Steuerkategorie, Satz), Steueraufschlüsselung je Kategorie/Satz, Summen (BT-106..115), Freitexte (BT-22).
+- `eRechnungLesen.ts`: XML → Modell, erkennt CII (`rsm:CrossIndustryInvoice`) und UBL (`Invoice`/`CreditNote`),
+  liefert Profil (GuidelineSpecifiedDocumentContextParameter / CustomizationID) und Lesefehler.
+- `eRechnungPruefen.ts`: eigene Prüfung ohne Schematron: Pflichtfelder für § 14 UStG, Summen (Positionen = Netto,
+  Netto + USt = Brutto, USt je Satz ±1 ct), Profil MINIMUM/BASIC-WL → „keine E-Rechnung“. Ergebnis
+  `{stufe: 'ok'|'warnung'|'formatfehler', meldungen: string[]}` mit deutschen Texten.
+- `eRechnungSchreiben.ts`: Modell → CII-XML (ZUGFeRD EN16931, `urn:cen.eu:en16931:2017`), deterministisch
+  (gleicher Snapshot → gleiche Bytes), damit die API den Abgleich machen kann.
+- `zugferdPdf.ts`: `zugferdEinbetten(pdf: Uint8Array, xml: string): Promise<Uint8Array>` mit `pdf-lib`: Anhang
+  `factur-x.xml` (AFRelationship `Alternative`, MIME `text/xml`), `AF`-Eintrag im Katalog, XMP mit `pdfaid:part=3`,
+  `conformance=B` und Factur-X-Extension-Schema (DocumentType INVOICE, Version, ConformanceLevel EN 16931),
+  OutputIntent sRGB-ICC, Dokument-ID. `zugferdXmlAuslesen(pdf)` für Eingang und Abgleich; für den Eingang alternativ
+  `pdfjs-dist` `getAttachments()` (in der API schon da, `pdfLesen.ts`).
+- Tests mit Beispieldateien aus dem KoSIT-Testsuite- bzw. ZUGFeRD-Paket (Lizenz prüfen, sonst selbst erzeugte
+  Fixtures) unter `packages/shared/src/eRechnung/fixtures/`.
+
+## E1: Eingang per Upload (Ziel: Januar 2027)
+
+- **Upload:** `BELEG_DATEI_TYPEN` (`shared/src/belege.ts:52`) um `application/xml`/`text/xml` erweitern
+  (Endung `.xml`). Archiv wie bisher `belege/<sha256>.<ext>`; das Original bleibt das Archivstück.
+- **Erkennen:** Nach dem Upload liest die API die Datei aus dem Archiv (`finanzarchiv.lesen`): XML direkt, PDF über
+  eingebettetes `factur-x.xml`/`zugferd-invoice.xml`/`xrechnung.xml`. Ist es eine E-Rechnung, speichert sie das
+  Modell als JSON am Entwurf (`e_rechnung` Text-Spalte) plus Prüfergebnis (`e_rechnung_pruefung`). Neue Route
+  `POST /finanzen/belege/e-rechnung-lesen` (Schlüssel rein, Modell + Prüfung + Vorschlag raus).
+- **Vorbelegung des Entwurfs:** Rechnungssteller über USt-IdNr. bzw. Name (neue Spalten `ust_id`, `steuernummer`
+  an `fin_rechnungssteller`; ohne Treffer Vorschlag „neu anlegen“ mit den Daten), Belegdatum = BT-2,
+  Lieferanten-Rechnungsnummer (neue Spalte `fremd_nummer` am Entwurf/Beleg, Dublettenwarnung bei gleichem
+  Rechnungssteller + Nummer), Modus **netto**, je Position ein Kategorie-Posten (Text, Menge, Nettopreis, Satz),
+  Kategorie je Rechnungssteller aus dem zuletzt gebuchten Beleg vorgeschlagen. Die bestehende Netto-Korrektur
+  (±10 ct je Satz) gleicht Rundungen aus. Lager-Waren werden von Hand zugeordnet (Abgleich per GTIN → „Später“).
+- **Ansicht:** `ERechnungAnsicht` (neuer Baustein, in `docs/ui-bausteine.md` eintragen): Kopf, Parteien,
+  Positionen (Karten unter `sm`, Tabelle darüber), Steuer, Summen, Zahlung (IBAN, fällig), Prüfmeldungen. Neben der
+  Dateivorschau im Beleg-Entwurf und auf der Belegseite; „Original herunterladen“ (XML bzw. PDF).
+- **Teilübernahme:** Positionen als „privat“ markierbar (siehe „Geklärt“, gemischte Metro-Rechnung), neues Konto
+  „Forderungen an Mitglieder“ im Kontenplan.
+- **Formatfehler (rot, nur nicht lesbar/DTD/Profil/fehlende Pflichtangaben):** Hinweis „Keine gültige E-Rechnung, beim Lieferanten neu anfordern“; Buchen bleibt möglich
+  (Übergangszeit, Vorsteuer-Risiko trägt die Finanzer:in), die Meldung steht am Beleg.
+- Validierung per Schematron erst nach Spike V (siehe unten).
+
+## Stand der Umsetzung (E1, 12/2026)
+
+Branch `e-rechnung-eingang`, PR #162, auf dev deployt und dort im Browser geprüft (XML CII/UBL, ZUGFeRD-PDF, Formatfehler
+mit Schematron, Teilübernahme mit Bank gebucht als B-2026-0026, Dublette, Rechnungssteller-Kennungen). `pnpm e2e` gegen dev grün
+bis auf einen fremden Themen-Spec.
+
+- **shared:** `packages/shared/src/eRechnung/` (Lesen, Prüfen, Vorbelegung, Privatanteil, Fixtures als TS-Strings); `belege.ts`
+  (XML-Typ, `fremdNummer`, `privat`, `eRechnungPosition`, `belegVereinsPosten`, `privatCent` in `belegPruefen`/`belegBuchungszeilen`).
+- **API:** `packages/api/src/eRechnung/` (`datei.ts` XML/PDF, `schematron.ts`, `rechnungssteller.ts`, SEF unter `schematron/`,
+  Neu-Kompilieren mit `scripts/schematron.mjs`), `pdfjs.ts` (pdf.js-Worker im Bundle, sonst liest die Lambda keine PDFs; betraf auch
+  `pdfLesen.ts`), Planung/Buchen in `finanzenBelege.ts` (`belegTeilung`), Route `POST /finanzen/belege/e-rechnung-lesen`.
+  `scripts/build.mjs` legt `saxon-js` (external, mit axios-Stub) und die SEF neben das Bundle.
+- **DB:** Migrationen 0356-0365, nächste freie Nummer 0366.
+- **Web:** `ERechnungAnsicht.tsx`, `BelegERechnung.tsx`, Logik in `belegFormular.ts` (`vorschlagUebernehmen`, `privatUmschalten`,
+  `privatCentVon`, `privatHinweis`, `ohneERechnung`), Einbau in `FinanzenBelegPage`, `BelegBuchenDialog`, `FinanzenBelegDetailPage`
+  (Summe Vereinsanteil, Privatanteil, Rechnungsbetrag), `FinanzenRechnungsstellerPage`, `BelegDatei.tsx`.
+- **Abweichungen vom Plan:** `summe_cent` ist der Betrag der Gegenzeile (bei Auslage mit Teilübernahme nur der Vereinsanteil);
+  Privatanteil einer Gutschrift negativ; Nachlässe/Zuschläge bleiben voll beim Verein; Rundungskorrekturen des Vorschlags gelten für
+  die volle Rechnung (bei Teilübernahme ggf. 1 ct von Hand ausgleichen); der E-Rechnung-Block steht zwischen Kopfdaten und Posten, nicht
+  neben der Vorschau; das Mitglied des Privatanteils wird geleert, wenn keine Position mehr privat ist.
+- **Pfand/Leergut:** Die Vorbelegung (`eRechnungVorbelegung`) macht Positionen mit „Pfand“ oder „Leergut“ im Text zu Leergut-Posten
+  (Konto `pfand`), nicht zu Aufwand: bezahltes Pfand = negative Anzahl, Rückgabe = positive Anzahl. Dafür darf `leergut` eine negative
+  Anzahl und `eRechnungPosition` haben (`belegVereinsPosten` filtert beide Arten). Fixture `cii-pfand-leergut`.
+- **Lambda-Speicher:** bleibt bei 512 MB. Auf dev nach Uploads von CII, UBL und ZUGFeRD-PDF höchstens 428 MB genutzt (ohne
+  E-Rechnung 400 MB), kein Out-of-Memory. Treten OOMs auf, auf 768 MB erhöhen.
+- **Feedback 1 (12/2026):** Upload-Hinweis nennt XML, Vorschau-Knopf bei XML deaktiviert (Vorschau nie eingeblendet),
+  Positionstabelle der `ERechnungAnsicht` so kompakt wie die Posten-Tabellen. Waren-Zuordnung je Rechnungssteller und
+  Artikelnummer/GTIN (gelernt, nicht per KI) wird E3 (eigene Session nach dem Merge).
+  Feedback 2: Übernahme-Dialog nennt den Rechnungssteller.
+  Feedback 3: Warnung `ust_abweichung` beim Buchen, wenn die USt je Steuersatz (Posten plus Privatanteil) von der E-Rechnung abweicht (`ustAbweichungen`, `eRechnungUst.ts`).
+  Feedback 4: Privat-Schalter in der Tabelle ohne Label; Positionsnachlässe/-zuschläge (BG-27/28) und Preisrabatt/Bruttopreis (BT-147/148) werden gelesen (`ERechnungPosition.nachlaesse`, `bruttopreisCent`, `preisrabattCent`) und mit effektivem Einzelpreis plus Herleitung angezeigt (`positionPreis`, `eRechnungPositionPreis.ts`); Einheiten mit Singular/Plural (`eRechnungEinheit.ts`); private Positionen sind der Ausnahmefall: Schalter „Rechnung enthält private Positionen“ im E-Rechnung-Block blendet Spalte/Schalter „privat“ erst ein, Ausschalten (mit Bestätigung) nimmt alle zurück (`privatAlleZuruecknehmen`).
+  Feedback 5: Gutschrift (381) und Storno sichtbar: `ERechnungAnsicht` zeigt bei 381 einen orangen Alert „Gutschrift“ und alle Beträge (Preis samt Herleitung `positionPreis(p, vorzeichen)`, Positionen, Nachlässe, Steuer, Summen) aus Vereinssicht negativ; 384 und 380 mit negativem Gesamtbetrag bekommen einen Alert („Korrekturrechnung“ / „Rechnung mit negativem Betrag“), ihre Beträge sind schon im XML negativ und werden nicht gedreht. Neues Modellfeld `bezuege: {nummer, datum}[]` (BG-3, BT-25/26, default `[]`; CII `InvoiceReferencedDocument`, UBL `BillingReference`); `POST /finanzen/belege/e-rechnung-lesen` liefert `bezugBeleg` (gebuchter Beleg desselben Rechnungsstellers mit `fremd_nummer` = BT-25), die Ansicht verlinkt ihn.
+- **Flow-Specs (12/2026):** `packages/e2e/e-rechnung.spec.ts` (7 Prüfabläufe, Helfer `helfer/eRechnung.ts`, ZUGFeRD-PDF per
+  `pdf-lib`), zweimal grün gegen einen lokalen Worktree-Stack; volle Suite gegen dev: 314 grün, 1 fremder Fehler (`themen.spec.ts`,
+  Branch einen Commit hinter `main`). Feedback-Runden abgeschlossen, PR mergebereit nach OK.
+- **Offen:** Schematron-Meldungen sind englisch; Mitglieder-Seiten zeigen bei XML nur Hinweis
+  und Download; `entwurfKopieren` übernimmt keine E-Rechnung-Daten; Testdaten auf dev (B-2026-0026, „Großhandel Muster GmbH“) ohne
+  E2E-Präfix.
+
+## E2: Postfach-Abruf und Prüfliste
+
+- **Postfach:** `rechnung@c4-leipzig.de` bei netcup (legt der Vorstand an). Secret-Abschnitt `rechnungsmail` in
+  `c4-<env>-secrets`, gleiches Schema wie `partymail` (Adresse, Benutzer, Passwort, IMAP/SMTP, Ordner), Leser über
+  `createSecretLeser`. Nicht eingerichtet → Job tut nichts, Seite zeigt Hinweis (wie Party-Mail).
+- **Abruf-Job:** Zweig `{c4:"rechnungsmail-job"}` in `lambda.ts`, eigener Schedule alle 5 Minuten, Lease und UID-Stand
+  wie `privatpartyMail.ts`. Je Mail: Roh-Mail als `belege/eingang/<sha256>.eml` ins Archiv (Nachvollziehbarkeit),
+  dann **je Anhang** (PDF, XML, JPG/PNG/HEIC) ein Beleg-Entwurf im neuen Status `eingegangen` mit Quelle `mail`,
+  Absender, Betreff, Eingang, Mail-Schlüssel. E-Rechnungen wie in E1 erkannt und vorbelegt. Gleicher Datei-Hash
+  schon vorhanden → kein neuer Entwurf, Vermerk im Protokoll. Mails ohne verwertbaren Anhang → Eintrag „ohne Anhang“
+  in der Prüfliste (Mail lesbar, verwerfen). Verarbeitete Mails per IMAP in Ordner `Verarbeitet` verschieben.
+- **Prüfliste „Posteingang“** (Belege, Recht `belege:buchen` bzw. das Recht, das heute Einreichungen prüft):
+  neben „Eingereicht“ ein Reiter „Posteingang“ mit Absender, Lieferant, Datum, Betrag, Prüfstufe. Aktionen:
+  **Übernehmen** (öffnet den Entwurf zum Bearbeiten/Buchen wie heute) und **Verwerfen mit Grund** (Schnellwahl
+  „Privateinkauf“, „Doppelt“, „Keine Rechnung“, Freitext). Verworfene bleiben mit Grund sichtbar (Filter), das Archiv
+  behält die Datei. `ENTWURF_STATUS` (`shared/src/belege.ts:750`) um `eingegangen` erweitern.
+- **Push** an Finanzer:innen bei neuem Posteingang (neue Art in `benachrichtigungen`, gesammelt je Abruf).
+- Doku: `docs/finanzen.md` Abschnitt Belege + Verfahrensdokumentation (Eingangsweg, Prüfung, Verwerfen).
+
+### E2: Umsetzungsentscheidungen (12/2026)
+
+- **Branch** `e-rechnung-postfach`, gestapelt auf `e-rechnung-eingang` (PR #162). Migrationen: siehe „Stand der Umsetzung (E2)“ (0366–0372).
+- **DB:** `fin_beleg_entwuerfe` bekommt `mail` (JSON-Text: messageId, von, vonName, betreff, eingang, text gekürzt auf
+  20.000 Zeichen, anhaenge) und `mail_schluessel` (`belege/eingang/<sha256>.eml`, Dublettenprüfung je Mail), dazu ein
+  Index auf `datei_sha256` (Dublette gegen Entwürfe aller Status). Neue Tabelle `fin_beleg_eingang_entscheidungen`
+  (id, entwurf_id, entscheidung `uebernommen|verworfen|wieder_geoeffnet|gebucht`, grund, von, am, datei_sha256,
+  mail_schluessel), nur INSERT (in `finanzenNurInsert.test.ts`), Index auf `entwurf_id`. Mail-Entwürfe haben
+  `erstellt_von = 'system:rechnungsmail'`. Der UID-Stand nutzt die vorhandene Tabelle `mail_abruf` mit eigener Zeile
+  `id = 'rechnungsmail'` (Lease wie Party-Mail).
+- **Status:** `ENTWURF_STATUS` + `eingegangen`; `PosteingangStatus` = Entwurf-Status + `gebucht` (Ansicht „Gebucht“ liest das Entscheidungsprotokoll, der Entwurf ist dann weg; Entscheidung `gebucht` entsteht beim Buchen, mit `beleg_id`, Migration 0373). Übernehmen → `entwurf`; Verwerfen → `verworfen` (Grund, von, am wie bei
+  Einreichungen); Wieder öffnen (nur verworfene Mail-Eingänge, Begründung Pflicht) → `eingegangen`. Jede Aktion schreibt
+  einen Entscheidungs-Eintrag. Mails ohne verwertbaren Anhang: Entwurf ohne Datei, nur Verwerfen möglich. Verwerfen löscht nie; Schnellwahl „Geschäftsbrief (kein Beleg)“ für Mahnungen, Angebote u. ä.
+  `GET /finanzen/belege` zeigt keine `eingegangen`-Entwürfe.
+- **Anhänge:** Typ über `belegDateiTypNormalisieren`, sonst über die Endung (`application/octet-stream`); ≤ 20 MB; Bilder
+  nur mit `Content-Disposition: attachment` (Logos in Signaturen nicht). Gleicher Hash schon als Entwurf (jeder Status)
+  oder gebuchter Beleg → kein Entwurf, Log. Dieselbe E-Rechnung mehrfach in einer Mail (PDF mit eingebettetem XML + XML) → ein Eintrag, PDF bevorzugt, der andere Anhang bekommt `gleicheERechnungWie`. E-Rechnung wie E1 (`eRechnungAusBytes`), gespeichert in `e_rechnung`/
+  `e_rechnung_pruefung`; die Vorbelegung übernimmt die Entwurf-Seite beim Öffnen (wie nach einem Upload).
+- **Archiv:** neue Methode `dateiSchreiben(schluessel, bytes, contentType)` mit SHA-256-Checksum; Anhänge unter
+  `belege/<sha256>.<ext>`, Roh-Mail unter `belege/eingang/<sha256>.eml`.
+- **Job:** dev alle 5 Min, prod stündlich 7–22 Uhr Europe/Berlin; höchstens 5 Mails je Lauf, Zeitbudget ~10 s (API-Lambda 15 s), danach Rest beim nächsten Lauf. Nach dem
+  Anlegen Mail per IMAP in `ordnerVerarbeitet` (Standard `Verarbeitet`, wird angelegt) verschieben; Fehler beim
+  Verschieben nur loggen (UID-Stand verhindert Doppelverarbeitung). Erste/neue `uidValidity` → wie Party-Mail nur
+  Stand setzen, **aber** ungelesene Altbestände im Posteingang werden so nicht importiert; deshalb beim ersten Lauf
+  alle Mails im Eingangsordner verarbeiten (der Ordner wird ja geleert).
+- **API:** `GET /finanzen/posteingang?ansicht=offen|uebernommen|gebucht|verworfen` (`finanzen:lesen`; Einträge mit `anhangNr`/`anhaengeGesamt`, `doppelteNummer`, bei `gebucht` `beleg`/`gebuchtAm`/`gebuchtVon`), `GET /finanzen/posteingang/:id`
+  (Eintrag, Mail, Datei- und Mail-URL, Entscheidungen, `geschwister`), `POST .../:id/uebernehmen|verwerfen|wieder-oeffnen`
+  (`finanzen:buchen`, Body `{grund}` bei den beiden letzten), `GET /finanzen/posteingang-status`,
+  `POST /finanzen/posteingang/abrufen` (manuell, `finanzen:buchen`).
+- **Push** `belege.posteingang` (Bereich `belege`) an `finanzen:buchen`, ein Push je Lauf mit Anzahl.
+- **Festschreibung:** neuer Hinweis `posteingang_offen` (offene Eingänge mit Mail-Eingang bis Monatsende).
+- **Datenexport:** `beleg_eingang.csv` (Entscheidungen im Zeitraum mit Mail-Kopf und Dateien) + `index.xml`.
+- **Web:** `FinanzenBelegePage` mit Reitern „Belege“ / „Posteingang“ (`?reiter=posteingang`, Zähler), Posteingang mit
+  Ansicht Offen/Übernommen/Gebucht/Verworfen (Select unter `sm`), Status des Postfachs und „Jetzt abrufen“; Detailseite `/finanzen/posteingang/:id`.
+  Desktop first (Finanzen-Arbeitsseite), Karten auf dem Telefon.
+
+## Stand der Umsetzung (E2, 12/2026)
+
+Branch `e-rechnung-postfach`, PR #163 gegen `main` (E1/#162 ist gemergt, `main` ist eingemergt). Am 16.12.2026 auf dev deployt (Migrationen
+0366–0372 dort angewandt), **noch nicht im Browser geprüft**: bisher nur Unit- und Fake-Tests; die echten DB-Store-Methoden
+(`finanzenBelege.ts`) und der DB-Zweig von `posteingang_offen` (`finanzen.ts`) laufen erst auf dev. Ohne Postfach/Secret zeigt der Posteingang
+„nicht eingerichtet“; Eingänge entstehen erst, wenn das Postfach eingerichtet ist.
+
+- **shared:** `belege.ts` (Status `eingegangen`, `BelegMail`, Posteingang-DTOs), `finanzenDatenexport.ts` (`beleg_eingang.csv`),
+  `finanzenAbschluss.ts` (`posteingang_offen`), `benachrichtigungen.ts` (`belege.posteingang`).
+- **API:** `rechnungsmail.ts` (Konfig-Schema, IMAP), `rechnungsmailParsen.ts` (Parsen, Anhang-Filter), `rechnungsmailJob.ts` (Lauf),
+  `mailAbrufStand.ts` (Lease/Status in `mail_abruf`), `finanzenBelege.ts` (`eingangAnlegen`, Posteingang, Entscheidungen), `finanzarchiv.ts`
+  (`dateiSchreiben`), Routen unter `posteingang` in `routes/finanzen.ts`, Schedule in `lambda.ts`/`bootstrap.ts`, Datenexport in
+  `finanzenDatenexportJob.ts`; Infra `infra/modules/app/main.tf` (Schedule `rechnungsmail_job`, 5 min).
+- **Web:** `PosteingangReiter.tsx`, `PosteingangGrundDialog.tsx`, `posteingangLogik.ts`, `pages/FinanzenPosteingangPage.tsx`,
+  `FinanzenBelegePage.tsx` (Reiter), `FinanzenBelegPage.tsx` (Verwerfen statt Löschen), Daten-Hooks in `finanzenDaten.ts`.
+- **DB:** Migrationen **0366–0372** (auf dev angewandt, Nummern damit fest; neue Migrationen anderer Branches kommen dahinter).
+- **Abweichungen von den Umsetzungsentscheidungen:**
+  - Kein UID-Stand: Der Job verarbeitet alle Mails im Eingangsordner; `mail_abruf` hält nur Lease, Status und Fehler (Store `mailAbrufStand.ts`).
+  - Verschieben nach `Verarbeitet` gebündelt am Ende des Laufs; der Ordner liegt auf oberster Ebene, Fallback `INBOX<Trenner>Verarbeitet`.
+  - `fin_beleg_eingang_entscheidungen` hat zusätzlich `datei_schluessel`, `absender`, `betreff`, `eingang`; `beleg_eingang.csv` hat `datei_pfad` und `mail_pfad` (die .eml liegt im ZIP).
+  - Mail-Eingänge werden nie gelöscht, auch nicht nach dem Übernehmen (Löschen: 409); Verwerfen geht auch aus `entwurf`.
+  - Entwurf-DTO mit `posteingang: boolean`.
+  - Mails, deren Anhänge alle Dubletten sind, ergeben keinen Eintrag (nur Log).
+- **Feedback-Runde 1 (16.12.2026):**
+  - Schnellwahl „Geschäftsbrief (kein Beleg)“ beim Verwerfen; Entscheidung und Status `gebucht` mit Label.
+  - Umschalter mit vier Ansichten Offen / Übernommen / Gebucht / Verworfen (ab `sm` Segmente, am Telefon `Select`); Gebucht-Zeilen mit Belegnummer, gebucht am/von
+    und Link auf den Beleg (die Posteingang-Seite des gebuchten Eintrags gibt 404).
+  - Mehrere Anhänge: Badge „Anhang n von m“, Abschnitt „Weitere Einträge aus dieser Mail“ (Geschwister), Vermerk „gleiche E-Rechnung wie <Datei>“.
+  - `doppelteNummer`: gelbes Badge „Rechnungsnr. doppelt“ in der Liste, gelber Alert mit Link auf der Detailseite.
+  - Entwurf-Seite eines Mail-Eingangs: Datei gesperrt (`BelegDateiFeld disabled`, Hinweis), Mail-Kopf (neue Komponente `PosteingangMailKopf.tsx`, auch auf der
+    Detailseite genutzt) mit „Zum Posteingang-Eintrag“.
+  - API: `PUT /finanzen/beleg-entwuerfe/:id` lehnt bei Mail-Entwürfen Dateiänderung mit 409 ab; beim Buchen schreibt die API die Entscheidung `gebucht`; Job
+    dedupliziert gleiche E-Rechnungen einer Mail; Migration **0373** (`fin_beleg_eingang_entscheidungen.beleg_id`, noch nicht auf dev); Export `beleg_eingang.csv`
+    mit `beleg_id`/`beleg_nummer`; Infra: Schedule dev alle 5 Min, prod stündlich 7–22 Uhr Europe/Berlin.
+  - Web-Dateien: `posteingangLogik.ts` (+Test), `PosteingangReiter.tsx`, `PosteingangMailKopf.tsx`, `pages/FinanzenPosteingangPage.tsx`, `pages/FinanzenBelegPage.tsx`.
+- **Feedback-Runde 2 (16./17.12.2026):** Info-Symbol zu den vier Ansichten (`InfoHinweis`, `HILFE.posteingang.ansichten`); langer Dateiname
+  bricht auf der Detailseite am Telefon um. dev-Postfach `rechnungen-dev@c4-leipzig.de` mit Secret-Abschnitt `rechnungsmail` eingerichtet.
+  Flow-Specs: `posteingang.spec.ts` (7 Tests, auf dev zweimal grün) legt eindeutige Testmails per IMAP APPEND ins dev-Postfach
+  (`helfer/rechnungsmail.ts`, Zugang zur Laufzeit aus `c4-dev-secrets`, siehe `docs/e2e.md`); alle Posteingang-Prüfabläufe stehen auf
+  `Spec: posteingang.spec.ts`. Browser-Sichtcheck auf dev (Desktop, Telefon 375) ohne Befund. Stand: PR #163 auf dev, bereit zum Merge.
+- **Offen:**
+  - Prod: Postfach `rechnung@c4-leipzig.de` und Secret-Abschnitt `rechnungsmail` in `c4-prod-secrets` (`adresse`, `benutzer`, `passwort`,
+    `imapHost`; optional `imapPort`, `imapTls`, `ordnerEingang`, `ordnerVerarbeitet`). Ohne sie zeigt der Posteingang „nicht eingerichtet“.
+  - Die Posteingang-Spec läuft nur gegen dev (braucht AWS-Profil `C4`), nicht gegen einen Stack ohne Postfach.
+
+## E3: Positions-Zuordnung je Rechnungssteller
+
+Ziel: wiederkehrende Positionen aus E-Rechnungen (v. a. Metro) passend vorbelegen: Lager-Waren als Waren-Posten, sonstige
+wiederkehrende Einkäufe (z. B. Kopierpapier, keine Ware) als Kategorie-Posten mit festem Artikel und fester Kategorie statt
+Rechnungstext und Kategorie aus dem letzten Beleg. Gelernte Zuordnung, keine KI und kein Abgleich über den Namen.
+
+- **Zuordnung:** neue Tabelle (Rechnungssteller, Schlüssel, Ziel). Schlüssel: Artikelnummer (BT-155), sonst GTIN (BT-157),
+  sonst normalisierter Positionstext; je Rechnungssteller und Schlüssel genau eine Zuordnung. Ziel ist eins von beiden:
+  - **Ware:** Ware, Gebinde, Faktor = Gebinde je Rechnungsmenge (Standard 1, z. B. Flaschen statt Kästen).
+  - **Kategorie:** Artikel (`fin_artikel`, z. B. „Kopierpapier“) und Kategorie (Aufwandskonto).
+- **Vorbelegung:** Position mit Waren-Zuordnung → Waren-Posten (Ware, Gebinde, Anzahl = Menge × Faktor, Preis je Gebinde);
+  mit Kategorie-Zuordnung → Kategorie-Posten mit Artikel und Kategorie aus der Zuordnung (Menge, Preis, Steuersatz aus der
+  Rechnung); ohne Zuordnung wie bisher Kategorie-Posten mit Rechnungstext und Kategorie aus dem letzten Beleg.
+- **Lernen:** An Posten aus der E-Rechnung die Aktionen „Ware zuordnen“ (wandelt in einen Waren-Posten um) und „Zuordnung
+  merken“ (Kategorie-Posten: Artikel und Kategorie, wie sie im Posten stehen). Gespeichert wird beim Buchen, nicht schon im
+  Entwurf; eine neue Zuordnung für denselben Schlüssel ersetzt die alte. Zuordnungen am Rechnungssteller einsehbar und löschbar.
+- **Zu beachten:** Waren-Posten brauchen `eRechnungPosition` (Teilübernahme „privat“, `belegVereinsPosten`). Pfand: Waren-Posten
+  ziehen `pfandCent` je Gebinde ab; weist die Rechnung den Pfand als eigene Position aus (Leergut-Posten), darf er nicht doppelt
+  zählen. Rabatte stecken bei BG-27/BT-147 im Positionsbetrag; Dokument-Nachlässe (BG-20) bleiben eigene Posten (erst mit einer
+  echten Metro-Rechnung entscheiden, ob sie einer Position zugerechnet werden).
+- Docs: `docs/finanzen.md` (Belege, Rechnungssteller), `docs/waren.md` (Zugang über Beleg).
+
+## A1: Stammdaten für den Ausgang
+
+- **Verein** (`fin_rechnung_einstellungen`, neue Spalten, Einstellungsseite): `strasse`, `plz`, `ort`, `land`
+  (Standard `DE`), `kontakt_name`, `kontakt_telefon`, `kontakt_email` (BT-41..43), `rechnung_email` (BT-34,
+  Absender), plus Mail-Vorlage `versand_betreff`, `versand_text` (Platzhalter wie `fusstext`). `anschrift` wird aus
+  den Feldern gebildet; kein Altdaten-Sonderfall (dev-Daten neu anlegen).
+- **Externe Empfänger** (`fin_rechnungsempfaenger`): `strasse`, `plz`, `ort`, `land`, `kaeuferreferenz`
+  (Leitweg-ID/Bestellzeichen, optional), E-Mail bleibt. Snapshot in `fin_rechnungen` um die Felder erweitern.
+- **Mitglieder:** Profil-Adresse ist Freitext → Zeilen in BT-50/51/163, Land `DE`; EN 16931 verlangt beim Käufer nur
+  das Land.
+- **Posten:** `einheit` (Freitext) bekommt `einheit_code` (UN/ECE Rec 20): Auswahl Stück `C62` (Standard), Liter
+  `LTR`, Kilogramm `KGM`, Stunde `HUR`, Tag `DAY`, Pauschale `LS`, Kasten `XCS`; Anzeige-Label deutsch in `i18n.ts`.
+- **Steuerkategorie:** nur 19 %/7 % → `S` (keine steuerfreien Ausgangsposten). Pfand wird als eigene Position mit dem
+  Satz des Postens ausgegeben.
+- **Brutto-Rechnungen:** EN 16931 rechnet netto. `rechnungBerechnen` liefert je Satz Netto und USt; die Netto-Beträge
+  der Positionen werden per Restverteilung so gerundet, dass ihre Summe dem Satz-Netto entspricht. Durch Schematron
+  (BR-CO-10, BR-CO-17, BR-S-08) absichern; Testfälle mit krummen Brutto-Preisen.
+
+## A2: ZUGFeRD erzeugen
+
+- Beim Stellen (und für Stornorechnungen, Typ 381 bzw. 384 mit Bezug BT-25 auf das Original) erzeugt der Browser wie
+  heute das PDF, dazu `eRechnungSchreiben(snapshot)` und `zugferdEinbetten`. Hochladen wie bisher
+  (`rechnungen/<sha256>.pdf`); zusätzlich das XML als `rechnungen/<sha256>.xml` ins Archiv (Datenexport und GoBD).
+- **PDF/A-3:** Schrift ist schon eingebettet (Noto Sans, `protokoll/pdf/schriften.ts`). Zu prüfen im Spike Z:
+  Logo-PNG mit Transparenz (in PDF/A-3 erlaubt), Farbräume (OutputIntent), XMP. Prüfung mit veraPDF (lokal/Test,
+  Profil PDF/A-3b) und dem XML gegen Schematron.
+- **API beim Registrieren** (`POST /finanzen/rechnungen/:id/datei`): liest das PDF, zieht das XML heraus und
+  vergleicht es byte-genau mit `eRechnungSchreiben` aus dem gespeicherten Snapshot; Abweichung → 422, PDF wird nicht
+  registriert. Damit kann der Browser keine abweichende Rechnung archivieren.
+- Bestehende PDFs (vor A2) bleiben, wie sie sind; „PDF erzeugen“ auf der Detailseite erzeugt nur für Rechnungen ohne
+  Datei. Kein Nachrüsten alter Rechnungen.
+- Detailseite: Kennzeichen „E-Rechnung (ZUGFeRD)“, Download PDF, Download XML.
+
+## A3: Versand per Mail
+
+- Absenderpostfach = `rechnungsmail` (E2), SMTP via `nodemailer`, nach dem Senden per IMAP APPEND in „Gesendet“.
+- **Dialog „Rechnung senden“** auf der Rechnungsseite (Recht wie Stellen): An (vorbelegt mit der E-Mail des
+  Empfängers bzw. Mitglieds, änderbar, mehrere erlaubt), CC (optional), Betreff und Nachricht aus der Vorlage mit
+  Platzhaltern (`{nummer}`, `{betrag}`, `{faellig}`, `{name}`), frei änderbar, Anhang (fester ZUGFeRD-PDF, Name
+  `Rechnung-<nummer>.pdf`), Vorschau, dann „Senden“. Nichts geht ohne diesen Dialog raus, kein automatischer Versand.
+- **Protokoll** `fin_rechnung_versand` (nur INSERT): Rechnung, an, cc, betreff, text, gesendet_von, gesendet_am,
+  Message-ID, Fehler. Detailseite zeigt den Verlauf; erneutes Senden erlaubt (neuer Eintrag).
+- Download bleibt wie heute; „Als versendet markieren“ für den Fall, dass die Finanzer:in selbst verschickt.
+- Hinweis im Dialog bei B2B-Empfänger ab 2028 ohne E-Mail: „E-Mail-Adresse fehlt“.
+
+## Spikes (vor bzw. am Anfang der jeweiligen Phase)
+
+- **Spike V (Validierung, vor E1-Ende):** CEN-EN16931-Schematron (CII und UBL) mit `xslt3` zu SEF kompilieren
+  (Build-Schritt, SEF ins Repo), in der Lambda mit `saxon-js` ausführen. Messen: Laufzeit, Bundle-Größe, Kaltstart.
+  Erfolg → `eRechnungPruefen` ruft zusätzlich Schematron, Meldungen mit Regel-ID. Misserfolg → nur eigene Prüfung.
+
+  ### Ergebnis Spike V (12/2026)
+
+  **Erfolg, Schematron läuft in Node.** Getestet mit Release `validation-1.3.17` (CII/UBL-XSLT), `xslt3` 2.7.0, `saxon-js` 2.7.0, Node 26 (lokal, Mac).
+  - Kompilieren (`xslt3 -nogo -relocate:on -ns:##html5`) klappt ohne Fehler. SEF roh/gzip: CII 5,0 MB / 143 KB, UBL 6,8 MB / 161 KB.
+  - Beispiele (CII 1/3, UBL tc434-1/guide-1) liefern 0 `failed-assert`. Kaputte Summen (GrandTotal bzw. PayableAmount) liefern `fatal BR-CO-15`/`BR-CO-16` mit `svrl:text`. `@id`, `@flag`, `svrl:text` reichen für die Meldungen.
+  - Laufzeit: `require('saxon-js')` ~100 ms, SEF `JSON.parse` ~26 ms, erster Lauf ~130 ms (UBL) bzw. ~130 ms (CII), Folgeläufe 10-70 ms, 111-KB-Rechnung ~19 ms. Kaltstart gesamt ca. 0,25 s je Syntax. RSS nach beiden SEF ca. 290 MB (Heap ~90 MB): Lambda hat 512 MB (`infra/modules/app/main.tf`), das trägt, wegen RSS-Grenze aber SEF nur bei Bedarf laden (je Syntax lazy) und evtl. auf 1024 MB erhöhen.
+  - Größe: `saxon-js` 2,3 MB (eine Datei `SaxonJS2N.js`). Zip-Beitrag insgesamt unter 2 MB, weit unter 50/250 MB.
+  - **Bündeln:** `saxon-js` darf NICHT in das esbuild-Bundle (`packages/api/scripts/build.mjs`, `minify: true`): minifiziert und unminifiziert ergibt `ReferenceError: abstractNode is not defined`. Mit `external: ['saxon-js']` läuft es. Dann muss `saxon-js` als `node_modules/saxon-js` neben `dist/lambda/index.mjs` liegen (Build-Skript kopiert die eine Datei samt `package.json`, Terraform zippt `dist/lambda` bereits). Die SEF als JSON-Import (`with {type:'json'}`) lassen sich dagegen mitbündeln (+~0,6 MB gzip).
+  - **Lizenzen:** Regeln/XSLT: EUPL 1.2 (Repo-LICENSE), Weitergabe der kompilierten SEF zulässig, Lizenzhinweis und Quelle (Release-Tag) in einer `README`/`NOTICE` neben den SEF. `saxon-js`/`xslt3`: Saxonica-Binärlizenz (Weitergabe in Binärform als Teil einer Anwendung erlaubt, wenn Copyright-Hinweis und Disclaimer beiliegen; kein Reverse Engineering; kein Bereitstellen der Software selbst auf einer Seite zum Download). Für unsere Nutzung (Lambda führt aus) unkritisch, `LICENSE.txt` von saxon-js im Lambda-Zip mitliefern. Kein Copyleft.
+  - **Vorschlag Integration:** SEF unter `packages/api/src/eRechnung/schematron/{cii,ubl}.sef.json` (eingecheckt, ~12 MB roh, im Git evtl. Diff-Rauschen, daher selten neu) plus `NOTICE.md`. Skript `packages/api/scripts/schematron.mjs` (`pnpm --filter @c4/api schematron:build -- <release-tag>`): lädt Release-ZIPs, ruft `xslt3` (devDependency) auf, schreibt SEF. Lambda: `import cii from './schematron/cii.sef.json' with {type:'json'}` per dynamischem `import()` (lazy, je Syntax), `SaxonJS.transform({stylesheetInternal, sourceText, destination:'serialized'}, 'async')`, SVRL per XML-Parser auswerten (`failed-assert`: id, flag, text). Modulweit cachen. `fatal` = Fehler, `warning` = Hinweis.
+  - Offen: Ergebnis im echten Lambda-Kaltstart (arm64, 512 MB) einmalig messen; Verhalten bei Preprocessing von KoSIT-Zusatzregeln (XRechnung-Schematron) ist nicht Teil des Spikes.
+
+- **Spike Z (PDF/A-3, Anfang A2):** react-pdf-Ausgabe + `pdf-lib`-Nachbearbeitung gegen veraPDF und einen
+  ZUGFeRD-Validator (z. B. Mustang-CLI lokal). Scheitert PDF/A-3: PDF serverseitig mit react-pdf in Node erzeugen und
+  dort nachbearbeiten (Komponente dann nach `shared`). Ein Fallback auf reines XML ist laut Entscheidung nicht gewollt.
+
+## Reihenfolge und Sessions
+
+1. **E1 + Spike V** (eine Session, Januar 2027): Shared-Modul lesen/prüfen, Upload, Vorbelegung, Ansicht.
+2. **E2** (eine Session, Q1 2027): Postfach, Job, Prüfliste, Push. Voraussetzung: Postfach + Secret eingerichtet.
+   **E3** (eigene Session nach dem Merge von E1): Positions-Zuordnung (Ware oder Kategorie).
+3. **A1 + A2 + Spike Z** (eine Session, Q2 2027): Stammdaten, XML, ZUGFeRD, Abgleich.
+4. **A3** (eine Session, Q2/Q3 2027): Versand-Dialog und Protokoll.
+5. Ab Herbst 2027 Probelauf: echte ZUGFeRD-Rechnungen an zwei, drei Geschäftspartner, Rückmeldung einholen, bevor es
+   ab 01.01.2028 Pflicht wird.
+
+Je Session: Phasen-`implementer`, danach `tester` (`pnpm e2e`), `browser-check` für neue Flows mit `Prüfablauf`
+(Upload E-Rechnung, Posteingang verwerfen/übernehmen, Rechnung senden: alle `Spec: ja`). Migrationen ab der dann
+nächsten freien Nummer (heute 0356), je Statement eine Datei plus `down/`.
+
+Docs je Phase: `docs/finanzen.md` (Belege, Rechnungen, Verfahrensdokumentation), `docs/ui-bausteine.md`
+(`ERechnungAnsicht`, Versand-Dialog), `docs/benachrichtigungen.md` (neue Push-Art), `docs/plans/finanzen.md`
+(Tabelle „Stand“: neue Zeile E-Rechnung), `docs/README.md` unverändert (Teil von Finanzen).
+
+## Geklärt (12/2026)
+
+- Umsatz 2026 unter 800.000 €: 2027 sind Ausgangsrechnungen als PDF noch erlaubt, Pflicht ab 01.01.2028.
+- Keine steuerfreien Ausgangsposten: Steuerkategorie nur `S` (19 %/7 %), 0 % wird beim Stellen abgelehnt.
+- Privateinkäufe: vorerst nur Verwerfen mit Grund; eine Forderung an das Mitglied kann später dazukommen.
+- **Verworfene Eingänge festhalten:** Eine an den Verein adressierte Rechnung ist ein empfangener Geschäftsbrief
+  (§ 147 AO), auch wenn sie privat ist. Daher: Datei und Roh-Mail liegen im Object-Lock-Archiv; das Verwerfen ist ein
+  unveränderlicher Eintrag (`fin_beleg_eingang_entscheidungen`, nur INSERT: Entwurf, Entscheidung, Grund, von, am,
+  Datei-Hash) und steht im Datenexport. Ein verworfener Eingang lässt sich nicht still zurückholen, nur über einen
+  neuen Eintrag „wieder geöffnet“ mit Begründung. Die Monats-Festschreibung warnt, solange der Posteingang des Monats
+  offene Einträge hat.
+- **Gemischte Metro-Rechnung** (privat und Verein in einem Einkauf): Eine E-Rechnung bildet genau einen Kassenvorgang
+  ab, ZUGFeRD trennt nichts. Empfehlung: an der Kasse **getrennt bezahlen**, dann kommen zwei Rechnungen und die private
+  wird verworfen. Für den Fall, dass es doch gemischt ankommt, gibt es eine **Teilübernahme** (E1): Im Entwurf aus einer
+  E-Rechnung lässt sich jede Position als „privat“ markieren (optional mit Mitglied). Private Positionen werden nicht
+  zu Belegposten (keine Vorsteuer, kein Aufwand); der Beleg trägt den Vermerk „Teilbeleg, Privatanteil x €“ mit der
+  Liste der Positionen, das Original hängt unverändert dran. Bezahlweg:
+  Beide Wege gehören zu E1 (heute legen immer Mitglieder aus, künftig zahlt evtl. das Vereinskonto):
+  - Mitglied hat an der Kasse alles bezahlt → Zahlweg Auslage, erstattet wird nur der Vereinsanteil.
+  - Verein hat alles bezahlt (Bank/Bar) → der Privatanteil wird als Posten auf das neue Konto „Forderungen an
+    Mitglieder“ (neutral, ohne USt) gebucht, damit die Summe dem Zahlbetrag entspricht. Ausgleich bucht die
+    Finanzer:in vorerst frei; eine Forderungsverwaltung kommt später.
+
+## Später
+
+- Forderungen an Mitglieder verwalten (Privatanteile, Ausgleich, Mahnung).
+- IBAN/Fälligkeit aus Eingangsrechnungen für Überweisungen (mit Scheibe 6, Konto).
+- XRechnung-CIUS und Portal-Versand an Behörden, falls das häufiger wird.
+- Umstellung auf XRechnung 4.0 / EN 16931-1:2026, sobald final.
+
+## Quellen
+
+- [BMF-FAQ E-Rechnung](https://www.bundesfinanzministerium.de/Content/DE/FAQ/e-rechnung.html)
+- [IHK Köln: BMF-Schreiben vom 15.10.2025](https://www.ihk.de/koeln/hauptnavigation/recht-steuern/steuern/bmf-schreiben-zur-e-rechnung-vom-15-10-2025-6774012)
+- [KPMG: zweites BMF-Schreiben](https://kpmg.com/de/de/home/themen/2025/10/bmf-ust-e-rechnung-neu.html)
+- [DIHK: 2027 endet die Übergangsfrist für größere Betriebe](https://www.dihk.de/de/serviceportal/fuer-gewerbetreibende-unternehmer/recht-regeln-und-sicherheit/e-rechnung-2027-endet-fuer-groessere-betriebe-die-allgemeine-uebergangsfrist--194590)
+- [IWW: E-Rechnung im Verein](https://www.iww.de/vb/vereinsmanagement/rechnungslegung-die-e-rechnung-im-verein-faq-der-finanzverwaltung-geht-auf-besonderheiten-ein-f164126)
+- [VIBSS FAQ Vereine](https://bsb.vibss.de/vereinsmanagement/steuern/elektronische-rechnung/faq?type=123)
+- [Lexware: Ausnahmen (Kleinbetrag 250 €)](https://www.lexware.de/wissen/faktura-warenwirtschaft/e-rechnung-ausnahmen/)
+- [XRechnung 4.0 Pre-Release](https://www.vatupdate.com/2026/10/04/kosit-releases-xrechnung-4-0-pre-release-with-major-billing-updates/)
+
+## Prüfabläufe
+
+### E-Rechnung hochladen, Teilübernahme (privat) und buchen
+
+Route: /finanzen/belege/neu · Breite: Desktop (Telefon nur für Layout) · Spec: e-rechnung.spec.ts
+Vorbedingung: Testuser2 (Admin) angemeldet; Testuser3 und Testuser4 existieren; Rechnungssteller „Großhandel Muster GmbH“ existiert noch nicht (sonst entfällt Schritt 3 und er ist vorgewählt); keine gebuchte Rechnung RE-2026-04711 (sonst Dublettenwarnung); Bank-Kontostand ggf. negativ, dann Bestätigungs-Checkbox im Dialog; Testdatei `cii-en16931-grosshandel.xml` (CII, 4 Positionen, Treuerabatt 5,00).
+
+1. Seite /finanzen/belege/neu öffnen; Datei-Input (Button „Datei wählen“) = `cii-en16931-grosshandel.xml`
+2. Warten bis Weiterleitung auf /finanzen/belege/entwurf/<id>
+3. Klick Button „Rechnungssteller „Großhandel Muster GmbH“ anlegen“
+4. Kombobox „Kategorie, Kategorien, Zeile 1“ = „Einkauf“; Zeile 2 = „Getränke“; Zeile 3, 4 und 5 = „Einkauf“ (Zeile 5 ist „Treuerabatt“, nach dem Privat-Schalten Zeile 4 mit unveränderter Kategorie)
+5. Schalter „Rechnung enthält private Positionen“ einschalten, dann Schalter „Position 3 ist privat“ einschalten
+6. Kombobox „Zahlweg wählen“ = „Auslage eines Mitglieds“; Kombobox „Mitglied suchen“ = „Testuser3 (Testuser Drei)“
+7. Kombobox „Zahlweg wählen“ = „Bank“
+8. Kombobox „Mitglied suchen (optional)“ (Label „Mitglied (Privatanteil)“) = „Testuser4 (Testuser Vierr)“
+9. Schalter „Position 3 ist privat“ ausschalten, dann wieder einschalten; Kombobox „Mitglied suchen (optional)“ erneut = „Testuser4 (Testuser Vierr)“
+10. Klick Button „Prüfen und buchen“
+11. Im Dialog „Beleg prüfen und buchen“ falls vorhanden Checkbox „Der Kontostand von „Bank (Fyrst)“ wäre danach negativ (…)“ anhaken; Checkbox „Weiteren Beleg erfassen“ abwählen; Klick Button „Buchen“
+12. Auf der Belegseite prüfen; Link „Nr. <n>“ (Buchung) öffnen
+13. /finanzen/belege/neu erneut, gleiche Datei hochladen
+    Erwartet:
+
+- Nach 1/2: Block „E-Rechnung“ mit Meldung „E-Rechnung geprüft: keine Auffälligkeiten“, Rechnungsnummer „RE-2026-04711“, Belegdatum 03.12.2026, Modus „Netto“, „Posten: 199,46 € · Belegsumme: 199,46 € · Differenz: 0,00 €“, Hinweis „Rechnungssteller nicht gefunden“ mit Button.
+- Nach 3: Feld „Rechnungssteller“ = „Großhandel Muster GmbH“, Hinweis weg.
+- Nach 5: vor dem Einschalten gibt es keine Spalte „privat“ und keine Schalter „Position n ist privat“, danach je Position einen; Zeile „Wiener Würstchen“ aus den Posten verschwunden, Text „Privatanteil 36,07 €“ und „Teilbeleg: 1 Position ist privat und wird nicht als Posten gebucht (netto 33,71 €, Steuer 2,36 €)“, „Posten: 163,39 € · Privatanteil: 36,07 € · Belegsumme: 199,46 € · Differenz: 0,00 €“.
+- Nach 6: Hinweis „Erstattet wird nur der Vereinsanteil (163,39 €).“
+- Nach 7: Hinweis „Der Privatanteil wird auf „Forderungen an Mitglieder“ gebucht.“
+- Nach 9: Zeile „Wiener Würstchen“ wieder da (ausgeschaltet), beim Einschalten wieder weg; Mitglied (Privatanteil) nach Wiedereinschalten leer.
+- Dialog: „Rechnungsnummer: RE-2026-04711“, „Zahlweg: Bank, bezahlt am 03.12.2026“, „Teilbeleg, Privatanteil 36,07 €“, „Für Testuser4“, Summe 163,39 €.
+- Belegseite: Beleg „B-2026-0026“ (Nummer fortlaufend), „Teilbeleg, Privatanteil 36,07 €“, „3. Wiener Würstchen, 33,71 € netto“, „Privatanteil für Testuser4“ (Testuser4 fett, Statusfarbe, Link auf /mitglieder/Testuser4), Block „E-Rechnung“, Meldung „E-Rechnung geprüft: keine Auffälligkeiten“; Steuertabelle „Summe (Vereinsanteil)“ 163,39 €, „Privatanteil“ 36,07 €, „Rechnungsbetrag“ 199,46 €.
+- Buchung: Zeile „Forderungen an Mitglieder – Zugang – 36,07 €“, „Bank (Fyrst) – Abgang – 199,46 €“, Volumen 199,46 €.
+- Nach 13: Warnungen „Diese Datei gibt es schon“ und „Mögliche Dublette“ mit Link „B-2026-0026“ auf den gebuchten Beleg; danach Entwurf per „Entwurf verwerfen“ (Dialog „Entwurf verwerfen?“, Button „Verwerfen“) löschen, Rücksprung auf /finanzen/belege.
+
+### Privat-Schalter am Telefon (Layout)
+
+Route: /finanzen/belege/entwurf/<id> (mit hochgeladener E-Rechnung) · Breite: Telefon 375 · Spec: nein (reine Anzeige, vom Layout-Smoke-Test abgedeckt)
+
+1. Auf dem Entwurf mit E-Rechnung: zuerst Schalter „Rechnung enthält private Positionen“ einschalten; dann je Position ein Schalter „Position n ist privat“ (Karte), vorher keiner. Erwartet: kein horizontales Scrollen (scrollWidth 375), Zeile ≥42 px hoch.
+
+### E-Rechnung hochladen (ZUGFeRD-PDF)
+
+Route: /finanzen/belege/neu · Breite: Desktop · Spec: e-rechnung.spec.ts
+Vorbedingung: Beleg B-2026-0026 (RE-2026-04711, Großhandel Muster GmbH) existiert; Datei `zugferd-grosshandel.pdf` (mit pdf-lib aus `cii-en16931-grosshandel` erzeugt, Anhang `factur-x.xml`)
+
+1. Datei „zugferd-grosshandel.pdf“ in das Datei-Input von „Datei wählen“ laden
+2. Warten, bis die URL /finanzen/belege/entwurf/<id> lautet
+   Erwartet: „Vorschau einblenden“ zeigt die PDF; Block „E-Rechnung“ mit Rechnungsnummer RE-2026-04711 und „E-Rechnung geprüft: keine Auffälligkeiten“; Belegdatum 03.12.2026, Netto, Belegsumme 199,46, „Differenz 0,00 €“; Rechnungssteller „Großhandel Muster GmbH“ gewählt; Kategorie „Einkauf“ an den Posten (aus dem letzten Beleg); Alert „Mögliche Dublette“ mit Link B-2026-0026
+3. Klick „Entwurf verwerfen“, dann Klick „Verwerfen“ im Dialog „Entwurf verwerfen?“
+   Erwartet: zurück auf /finanzen/belege
+
+### E-Rechnung mit Rechenfehler (CII)
+
+Route: /finanzen/belege/neu · Breite: Desktop · Spec: e-rechnung.spec.ts
+Vorbedingung: Beleg B-2026-0026 existiert; Datei cii-falsche-summe.xml
+
+1. Datei „cii-falsche-summe.xml“ in das Datei-Input laden
+   Erwartet: Alert „Mögliche Dublette“; gelber Alert „E-Rechnung geprüft: Hinweise“ mit der Zeile „Gültige E-Rechnung. Die Abweichungen unten verhindern den Vorsteuerabzug nicht; Rechenfehler am besten beim Lieferanten korrigieren lassen.“ (statt „Keine gültige E-Rechnung…“); Text „Netto plus USt ergibt 199,46 €, die Rechnung nennt 205,46 € als Gesamtbetrag mit USt.“; Button „Prüfen und buchen“ aktiv; Button „Vorschau einblenden“ deaktiviert, keine Vorschau eingeblendet
+2. Klick „Details der Prüfung (1)“
+   Erwartet: Text „Regelverstoß BR-CO-15“
+3. Klick „Entwurf verwerfen“, Klick „Verwerfen“
+
+### E-Rechnung mit fehlender Steuernummer (rot)
+
+Route: /finanzen/belege/neu · Breite: Desktop · Spec: e-rechnung.spec.ts
+Vorbedingung: Datei 11-fehler-ohne-ustid.xml aus den Beispieldateien (Verkäufer ohne USt-IdNr. und Steuernummer)
+
+1. Datei „11-fehler-ohne-ustid.xml“ in das Datei-Input laden
+   Erwartet: roter Alert „Keine gültige E-Rechnung, beim Lieferanten neu anfordern. Buchen bleibt möglich, das Vorsteuer-Risiko trägst du.“; Text „Die USt-IdNr. oder Steuernummer des Verkäufers fehlt.“
+2. Klick „Entwurf verwerfen“, Klick „Verwerfen“
+
+### E-Rechnung XRechnung (UBL) mit neuem Rechnungssteller
+
+Route: /finanzen/belege/neu · Breite: Desktop · Spec: e-rechnung.spec.ts
+Vorbedingung: Datei ubl-xrechnung-rechnung.xml; „Druckerei Muster GmbH“ (DE987654321) nicht angelegt
+
+1. Datei „ubl-xrechnung-rechnung.xml“ in das Datei-Input laden
+   Erwartet: Alert „E-Rechnung geprüft: keine Auffälligkeiten“; Hinweis „Rechnungssteller nicht gefunden“ mit Button „Rechnungssteller „Druckerei Muster GmbH“ anlegen“; Feld „Rechnungsnummer“ = 2026-1188; Feld „Belegsumme (brutto)“ = 133,28; „Posten: 133,28 € · Belegsumme: 133,28 € · Differenz: 0,00 €“; Ansicht zeigt „XRECHNUNG“, „USt-IdNr.: DE987654321“, „Steuernummer: 232/123/45678“
+2. Klick „Entwurf verwerfen“, Klick „Verwerfen“
+
+### Rechnungssteller Steuernummer bearbeiten
+
+Route: /finanzen/rechnungssteller · Breite: Desktop · Spec: e-rechnung.spec.ts
+Vorbedingung: Rechnungssteller „Großhandel Muster GmbH“ mit USt-IdNr. DE123456789, ohne Steuernummer
+
+1. Klick Button „Großhandel Muster GmbH bearbeiten“ (Inline-Formular mit „Name“, „USt-IdNr.“, „Steuernummer“)
+2. Feld „Steuernummer“ = „E2E 123/456/78901“
+3. Klick Button „Speichern“
+   Erwartet: Zeile zeigt „USt-IdNr. DE123456789 · Steuernr. E2E 123/456/78901“
+4. Klick „Großhandel Muster GmbH bearbeiten“, Feld „Steuernummer“ leeren, Klick „Speichern“
+   Erwartet: Zeile zeigt nur noch „USt-IdNr. DE123456789“
+
+### Beleg-Ansicht Teilbeleg (nur Anzeige)
+
+Route: /finanzen/belege/<id von B-2026-0026> · Breite: Desktop · Spec: nein (reine Anzeige)
+Erwartet: „Summe (Vereinsanteil)“ 163,39 €, „Privatanteil“ 36,07 €, „Rechnungsbetrag“ 199,46 €
+
+### E-Rechnung mit Pfand und Leergut
+
+Route: /finanzen/belege/neu · Breite: Desktop · Spec: e-rechnung.spec.ts
+Vorbedingung: Datei 15-grosshandel-pfand-leergut.xml aus den Beispieldateien (`e-rechnung-beispiele`, als Fixture `cii-pfand-leergut`)
+
+1. Datei „15-grosshandel-pfand-leergut.xml“ in das Datei-Input laden
+   Erwartet: Entwurf mit Hinweis „4 Positionen als Pfand/Leergut erkannt …“; Tabelle Leergut mit 4 Zeilen (zwei mit negativer Anzahl: „Pfand Kasten …“ −4, „Pfand Milchflasche“ −10), Tabelle Kategorien mit 3 Zeilen; Differenz 0,00 €
+2. Schalter „Position 2 ist privat“ einschalten
+   Erwartet: Leergut-Zeile „Pfand Kasten …“ verschwindet
+3. Schalter „Position 2 ist privat“ ausschalten
+   Erwartet: die Zeile „Pfand Kasten …“ kommt zurück
+4. Klick „Entwurf verwerfen“, Klick „Verwerfen“
+
+### Posteingang: Eingang übernehmen und buchen
+
+Route: /finanzen/belege?reiter=posteingang · Breite: Desktop · Spec: posteingang.spec.ts
+Vorbedingung: Testuser2 (Admin) angemeldet; Postfach eingerichtet; ein offener Eingang „E2E Rechnung“ mit PDF-Anhang (Mail-Betreff mit Präfix `E2E`), Datei noch kein Entwurf und kein Beleg.
+
+1. /finanzen/belege?reiter=posteingang öffnen, Umschalter „Offen“ (Umschalter: Offen / Übernommen / Gebucht / Verworfen)
+2. Eintrag „E2E Rechnung“ öffnen (Detailseite /finanzen/posteingang/<id>)
+3. Mail-Kopf, Anhänge und Dateivorschau prüfen
+4. Klick Button „Übernehmen“
+5. Auf dem Entwurf Kategorie, Zahlweg und Beträge setzen, „Prüfen und buchen“, im Dialog „Buchen“
+   Erwartet:
+
+- Nach 1: Der Eintrag steht in der Liste, der Reiter „Posteingang“ trägt den Zähler der offenen Eingänge.
+- Nach 3: Absender, Betreff und Mailtext stehen da; der PDF-Anhang ist als „verwertet“ markiert; „Original-Mail (.eml)“ ist ladbar.
+- Nach 4: Weiterleitung auf /finanzen/belege/entwurf/<id>; der Eintrag fehlt in „Offen“, der Zähler sinkt um 1.
+- Nach 5: Beleg gebucht; „Im Posteingang verwerfen“ statt „Entwurf löschen“ war auf der Entwurf-Seite sichtbar; der Mail-Eingang bleibt erhalten (nicht löschbar).
+- Festschreibung: Der Hinweis „Rechnung im Posteingang … noch nicht geprüft“ erscheint nur, solange offene Eingänge im Monat liegen.
+
+### Posteingang: Eingang verwerfen (Privateinkauf) und wieder öffnen
+
+Route: /finanzen/posteingang/<id> · Breite: Desktop · Spec: posteingang.spec.ts
+Vorbedingung: Testuser2 (Admin) angemeldet; ein offener Eingang „E2E Privat“.
+
+1. Eingang auf /finanzen/posteingang/<id> öffnen, Klick Button „Verwerfen“
+2. Im Dialog Button „Privateinkauf“ (Schnellwahl) klicken; das Textfeld enthält den Grund; Klick „Verwerfen“
+3. Reiter „Posteingang“, Umschalter „Verworfen“
+4. Eintrag öffnen, Klick Button „Wieder öffnen“; Dialog ohne Begründung bestätigen, dann Begründung „E2E Irrtum“ eintragen und bestätigen
+   Erwartet:
+
+- Nach 1: Dialog mit Pflicht-Begründung und Schnellwahl „Privateinkauf“, „Doppelt“, „Keine Rechnung“, „Geschäftsbrief (kein Beleg)“; ohne Grund ist der Bestätigen-Button gesperrt.
+- Nach 2: Weiterleitung zurück; der Eintrag fehlt in „Offen“.
+- Nach 3: Der Eintrag steht mit dem Grund „Privateinkauf“ in der Liste.
+- Nach 4: Ohne Begründung keine Aktion; mit Begründung steht der Eintrag wieder in „Offen“; der Verlauf der Detailseite zeigt „verworfen“ und „wieder geöffnet“ mit Person, Zeit und Grund.
+
+### Posteingang: Datei im übernommenen Entwurf gesperrt
+
+Route: /finanzen/belege/entwurf/<id> · Breite: Desktop · Spec: posteingang.spec.ts
+Vorbedingung: Testuser2 (Admin) angemeldet; ein offener Eingang „E2E Sperre“ mit Datei.
+
+1. Eingang übernehmen (Button „Übernehmen“ auf /finanzen/posteingang/<id>), Entwurf-Seite öffnet sich
+2. Dateibereich ansehen
+3. Button „Zum Posteingang-Eintrag“ klicken
+   Erwartet:
+
+- Nach 2: Die Datei ist sichtbar, aber „Andere Datei“ und „Entfernen“ fehlen; Hinweis „Datei kommt aus dem Posteingang und ist nicht änderbar.“; darunter der Mail-Kopf (Von, Eingang, Betreff).
+- Nach 3: Detailseite des Eintrags mit Button „Zum Beleg-Entwurf“.
+
+### Posteingang: Ansichten Übernommen/Gebucht
+
+Route: /finanzen/belege?reiter=posteingang · Breite: Desktop · Spec: posteingang.spec.ts
+Vorbedingung: Testuser2 (Admin) angemeldet; ein offener Eingang „E2E Ansichten“ mit Datei.
+
+1. Eingang übernehmen, Umschalter „Übernommen“ wählen
+2. Entwurf ausfüllen und buchen, Reiter „Posteingang“, Umschalter „Gebucht“
+3. Zeile anklicken
+   Erwartet:
+
+- Nach 1: Der Eintrag steht unter „Übernommen“ und fehlt in „Offen“; Klick öffnet die Detailseite.
+- Nach 2: Der Eintrag fehlt in „Übernommen“ und steht unter „Gebucht“ mit Belegnummer, gebucht am und von (Name in Statusfarbe).
+- Nach 3: Der Beleg öffnet sich (nicht die Posteingang-Seite).
+
+### Posteingang: Mail mit mehreren Anhängen
+
+Route: /finanzen/posteingang/<id> · Breite: Desktop · Spec: posteingang.spec.ts
+Vorbedingung: Testuser2 (Admin) angemeldet; eine Mail „E2E Rechnung <Lauf>“ mit einer ZUGFeRD-PDF (schon gebucht), derselben E-Rechnung als XML und einer weiteren PDF (Beilage), die die Spec per IMAP ins dev-Postfach legt.
+
+1. Reiter „Posteingang“, Umschalter „Offen“: Zeilen der Mail ansehen
+2. Einen Eintrag öffnen, „Weitere Einträge aus dieser Mail“ und die Anhangsliste ansehen
+3. Einen Geschwister-Eintrag, der gebucht ist, anklicken
+   Erwartet:
+
+- Nach 1: Jede Zeile trägt ein Badge „Anhang n von m“; eine bereits bekannte Rechnungsnummer zeigt „Rechnungsnr. doppelt“.
+- Nach 2: Die Geschwister stehen mit Dateiname und Status-Badge; das XML mit gleicher E-Rechnung steht als „Nicht verwertet“ mit „gleiche E-Rechnung wie <Datei>“; bei doppelter Nummer ein gelber Alert mit Link.
+- Nach 3: Der Beleg öffnet sich.
+
+### Posteingang: Mail ohne Anhang und doppelte Rechnungsnummer
+
+Route: /finanzen/belege?reiter=posteingang und /finanzen/posteingang/<id> · Breite: Desktop · Spec: posteingang.spec.ts
+Vorbedingung: Testuser2 (Admin) angemeldet; eine Mail „E2E Ohne Anhang“ ohne Anhang; eine Mail „E2E Doppelt“ mit XML-E-Rechnung, deren Rechnungsnummer und Rechnungssteller schon als gebuchter Beleg existieren (andere Bytes, also keine Datei-Dublette).
+
+1. Eintrag „E2E Ohne Anhang“ öffnen
+2. In „Offen“ die Zeile der Mail „E2E Doppelt“ ansehen, öffnen, Link im Hinweis klicken
+   Erwartet:
+
+- Nach 1: Zeile zeigt „ohne Anhang“; Hinweis „Die Mail hat keinen verwertbaren Anhang. Du kannst sie nur verwerfen.“; kein Button „Übernehmen“, „Verwerfen“ vorhanden; „Die Mail hat keine Anhänge.“
+- Nach 2: Die Zeile trägt „Rechnungsnr. doppelt“; die Detailseite zeigt den gelben Alert „Rechnungsnummer doppelt“ („Diese Rechnungsnummer gibt es schon als Beleg <Nr>.“); der Link „Beleg <Nr> öffnen“ öffnet den Beleg.
+
+### Posteingang: Postfach nicht eingerichtet / Jetzt abrufen
+
+Hinweis: aus dem Code abgeleitet, noch nicht im Browser geprüft.
+Route: /finanzen/belege?reiter=posteingang · Breite: Desktop · Spec: nein (braucht ein echtes Postfach bzw. das Secret; ohne Postfach nur der Hinweis, sonst Abruf mit externem IMAP-Server)
+Vorbedingung: Testuser2 (Admin) angemeldet.
+
+1. Reiter „Posteingang“ öffnen
+2. Falls eingerichtet: Klick Button „Jetzt abrufen“
+   Erwartet:
+
+- Nach 1 ohne Postfach: Hinweis, dass das Postfach nicht eingerichtet ist; „Jetzt abrufen“ meldet 409 bzw. ist nicht nutzbar.
+- Nach 1 mit Postfach: Zeitpunkt des letzten Abrufs; ein Abruffehler steht als Alert.
+- Nach 2: Der Abruf läuft, danach aktualisiert sich der Stand; neue Eingänge erscheinen in „Offen“.
+
+### Posteingang am Telefon (Layout)
+
+Hinweis: aus dem Code abgeleitet, noch nicht im Browser geprüft.
+Route: /finanzen/belege?reiter=posteingang und /finanzen/posteingang/<id> · Breite: Telefon 375 · Spec: nein (reine Anzeige, vom Layout-Smoke-Test abgedeckt)
+
+1. Reiter „Posteingang“ öffnen, dann einen Eintrag öffnen
+   Erwartet: Liste als Karten (ganze Karte klickbar), kein horizontales Scrollen (scrollWidth 375), Buttons und Reiter ≥42 px hoch; das Info-Symbol neben der Ansicht-Auswahl öffnet per Tippen die Erklärung der vier Ansichten; auf der Detailseite stehen Aktionen und Dateivorschau untereinander.

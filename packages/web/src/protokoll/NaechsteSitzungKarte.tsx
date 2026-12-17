@@ -78,7 +78,7 @@ export function NaechsteSitzungKarte({
           </Text>
         )}
         {wert?.eventId && (
-          <NeuerTabLink to={`/kalender/events/${encodeURIComponent(wert.eventId)}`} size="sm">
+          <NeuerTabLink to={`/kalender/events/${encodeURIComponent(wert.eventId)}`} size="sm" touch>
             Im Kalender öffnen
           </NeuerTabLink>
         )}

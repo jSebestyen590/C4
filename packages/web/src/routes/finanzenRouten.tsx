@@ -4,12 +4,15 @@ import { FinanzenArtikelPage } from '../pages/FinanzenArtikelPage';
 import { FinanzenSteuersaetzePage } from '../pages/FinanzenSteuersaetzePage';
 import { FinanzenBelegDetailPage } from '../pages/FinanzenBelegDetailPage';
 import { FinanzenBelegePage } from '../pages/FinanzenBelegePage';
+import { FinanzenPosteingangPage } from '../pages/FinanzenPosteingangPage';
 import { FinanzenBelegPage } from '../pages/FinanzenBelegPage';
 import { FinanzenWarengruppenKategorienPage } from '../pages/FinanzenWarengruppenKategorienPage';
 import { FinanzenRechnungsstellerPage } from '../pages/FinanzenRechnungsstellerPage';
 import { FinanzenRechnungDetailPage } from '../pages/FinanzenRechnungDetailPage';
 import { FinanzenRechnungEinstellungenPage } from '../pages/FinanzenRechnungEinstellungenPage';
 import { FinanzenSumupPage } from '../pages/FinanzenSumupPage';
+import { FinanzenKontingentBetraegePage } from '../pages/FinanzenKontingentBetraegePage';
+import { FinanzenKontingentePage } from '../pages/FinanzenKontingentePage';
 import { FinanzenRechnungenPage } from '../pages/FinanzenRechnungenPage';
 import { FinanzenRechnungPage } from '../pages/FinanzenRechnungPage';
 import { FinanzenRechnungsempfaengerPage } from '../pages/FinanzenRechnungsempfaengerPage';
@@ -263,6 +266,16 @@ export function finanzenRouten() {
         }
       />
       <Route
+        path="/finanzen/posteingang/:id"
+        element={
+          <Protected permission="finanzen:lesen">
+            <RequireUsername>
+              <FinanzenPosteingangPage />
+            </RequireUsername>
+          </Protected>
+        }
+      />
+      <Route
         path="/finanzen/belege/neu"
         element={
           <Protected permission="finanzen:buchen">
@@ -298,6 +311,26 @@ export function finanzenRouten() {
           <Protected permission="finanzen:lesen">
             <RequireUsername>
               <FinanzenSumupPage />
+            </RequireUsername>
+          </Protected>
+        }
+      />
+      <Route
+        path="/finanzen/kontingente"
+        element={
+          <Protected permission="finanzen:lesen">
+            <RequireUsername>
+              <FinanzenKontingentePage />
+            </RequireUsername>
+          </Protected>
+        }
+      />
+      <Route
+        path="/finanzen/kontingente/betraege"
+        element={
+          <Protected permission="finanzen:verwalten">
+            <RequireUsername>
+              <FinanzenKontingentBetraegePage />
             </RequireUsername>
           </Protected>
         }

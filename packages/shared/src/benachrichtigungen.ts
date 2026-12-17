@@ -169,6 +169,13 @@ export const BENACHRICHTIGUNGS_ARTEN = [
     minuten: null,
   },
   {
+    // New mails with invoices arrived in the Rechnungs-Mail inbox; one push per run, goes to holders of `finanzen:buchen`.
+    key: 'belege.posteingang',
+    bereich: 'belege',
+    standardAktiv: true,
+    minuten: null,
+  },
+  {
     // Status of a submitted Beleg changed (booked, rejected, reimbursed); goes to the submitter.
     key: 'belege.status',
     bereich: 'belege',
@@ -225,6 +232,20 @@ export const BENACHRICHTIGUNGS_ARTEN = [
     standardAktiv: true,
     minuten: null,
     abschaltbar: false,
+  },
+  {
+    // After the end of an event (and the next day at 12:00) while a Kontingent is still open; goes to the last Schicht and the responsible member.
+    key: 'kontingente.abschliessen',
+    bereich: 'kontingente',
+    standardAktiv: true,
+    minuten: null,
+  },
+  {
+    // Daily from 09:00: new Kontingente still open after the event or paid by invoice without a Rechnungsentwurf; goes to holders of `finanzen:buchen`.
+    key: 'kontingente.finanzen',
+    bereich: 'kontingente',
+    standardAktiv: true,
+    minuten: null,
   },
 ] as const satisfies readonly BenachrichtigungsArt[];
 

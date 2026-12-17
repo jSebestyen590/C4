@@ -1,0 +1,1 @@
+DROP INDEX IF EXISTS fin_beleg_eingang_entscheidungen_mail_idx

@@ -1,0 +1,1 @@
+CREATE INDEX ASYNC IF NOT EXISTS fin_belege_fremd_nummer_idx ON fin_belege (rechnungssteller_id, fremd_nummer)

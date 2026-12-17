@@ -12,6 +12,7 @@ import {
   Switch,
   Text,
   Textarea,
+  TextInput,
   Title,
   useMatches,
   useMantineTheme,
@@ -21,7 +22,7 @@ import { notifications } from '@mantine/notifications';
 import { IconPlus } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { SteuersaetzeKontext, satzProzent } from '../steuersaetze';
 import {
   BELEG_MODI,
@@ -40,10 +41,14 @@ import {
   type BelegPostenArt,
   type BelegWareDto,
   type BelegWarnungDto,
+  type ERechnungLesenDto,
+  type NeuerRechnungssteller,
   type Zahlweg,
 } from '@c4/shared';
 import { useApi, unwrap } from '../api';
 import { BelegEinreichungKopf, BelegVerwerfenDialog } from '../BelegEinreichungKopf';
+import { PosteingangMailKopf } from '../PosteingangMailKopf';
+import { posteingangPfad } from '../posteingangLogik';
 import { BelegPostenTabellen, type PostenBetraege } from '../BelegPostenTabellen';
 import { BelegNeueWare } from '../BelegNeueWare';
 import { FeldZeile } from '../FeldZeile';
@@ -60,6 +65,7 @@ import { useAuth } from '../auth';
 import { BelegPostenZeile } from '../BelegPostenZeile';
 import { BelegBuchenDialog } from '../BelegBuchenDialog';
 import { BelegDateiFeld } from '../BelegDatei';
+import { BelegERechnung } from '../BelegERechnung';
 import {
   EIGENBELEG_HINWEIS,
   fehlerZu,
@@ -72,7 +78,13 @@ import {
   gefuelltePosten,
   hatInhalt,
   datenZuFormular,
+  eRechnungKategorieId,
   leeresFormular,
+  ohneERechnung,
+  privatCentVon,
+  privatAlleZuruecknehmen,
+  privatUmschalten,
+  vorschlagUebernehmen,
   neuerPosten,
   POSTEN_REIHENFOLGE,
   postenHinzufuegen,
@@ -102,6 +114,7 @@ import {
   useBelege,
   useSteuersatzZeitraeume,
   useKonten,
+  usePosteingangEintrag,
   useRechnungssteller,
 } from '../finanzenDaten';
 import { schluesselFuer } from '../buchungFormular';
@@ -196,6 +209,10 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
     queryFn: async () =>
       unwrap(await api.finanzen['beleg-entwuerfe'][':id'].$get({ param: { id: id! } })),
   });
+
+  const mailKopf = usePosteingangEintrag(
+    entwurf.data?.posteingang === true ? entwurf.data.id : undefined,
+  );
 
   const [form, setForm] = useState<BelegFormular | null>(() =>
     id ? null : (lokalesFormular(NEU)?.wert ?? leeresFormular()),
@@ -476,6 +493,60 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [saetzeAm.regel, saetzeAm.ermaessigt]);
 
+  // E-invoice in the file (XML or ZUGFeRD PDF): read by the API; the suggestion fills an empty draft.
+  const leseDatei =
+    form?.datei && (form.datei.typ === 'application/xml' || form.datei.typ === 'application/pdf')
+      ? form.datei
+      : null;
+  const lesen = useQuery({
+    queryKey: ['finanzen', 'e-rechnung-lesen', leseDatei?.sha256 ?? null],
+    enabled: !!leseDatei,
+    staleTime: 5 * 60_000,
+    refetchOnWindowFocus: false,
+    retry: false,
+    queryFn: async () =>
+      jsonOderFehler<ERechnungLesenDto>(
+        await api.finanzen.belege['e-rechnung-lesen'].$post({ json: { datei: leseDatei! } }),
+      ),
+  });
+  const eRechnung = lesen.data?.erkannt ? lesen.data : null;
+  const uebernommen = useRef<string | null>(null);
+  const vorschlagAnwenden = (d: NonNullable<typeof eRechnung>) => {
+    if (!d.vorschlag) return;
+    const vorschlag = d.vorschlag;
+    aendern((f) =>
+      vorschlagUebernehmen(
+        f,
+        vorschlag,
+        eRechnungKategorieId(f, d.kategorieId),
+        d.rechnungsstellerId,
+      ),
+    );
+    notifications.show({ color: 'blue', message: 'Aus E-Rechnung übernommen.' });
+  };
+  useEffect(() => {
+    const f = formRef.current;
+    if (!eRechnung || !f?.datei || uebernommen.current === f.datei.sha256) return;
+    uebernommen.current = f.datei.sha256;
+    // Only an empty draft is filled automatically; otherwise the button asks first.
+    if (gefuelltePosten(f.posten).length === 0) vorschlagAnwenden(eRechnung);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [eRechnung]);
+  const rsAusRechnung = useMutation({
+    meta: { eigeneFehlermeldung: true },
+    mutationFn: async (n: NeuerRechnungssteller) =>
+      jsonOderFehler<{ id: string }>(
+        await api.finanzen.rechnungssteller.$post({
+          json: { name: n.name, ustId: n.ustId, steuernummer: n.steuernummer },
+        }),
+      ),
+    onSuccess: async ({ id: neu }) => {
+      await qc.invalidateQueries({ queryKey: ['finanzen', 'rechnungssteller'] });
+      void qc.invalidateQueries({ queryKey: ['finanzen', 'e-rechnung-lesen'] });
+      aendern((f) => ({ ...f, rechnungsstellerId: neu }));
+    },
+  });
+
   if (!form) {
     return entwurf.isError ? (
       <Alert color="red">Der Entwurf konnte nicht geladen werden.</Alert>
@@ -488,13 +559,16 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
   const faecher = bargeld.data?.faecher ?? [];
   const fach = faecher.find((x) => x.id === form.fachId);
   const berechnung = formularSumme(form);
-  const fehler = formularFehler(form, zeitraeume.data ?? []);
+  const fehler = formularFehler(form, zeitraeume.data ?? [], eRechnung?.modell ?? null);
+  const privatCent = privatCentVon(form, eRechnung?.modell ?? null);
   const fz = (feld: string) => (versucht ? fehlerZu(fehler, feld) : undefined);
   const stueckHinweis = stueckelungHinweis(berechnung.summe, form.gegeben, form.wechselgeld);
   const zahler = (mitglieder.data ?? []).find((m) => m.sub === form.mitgliedId);
   const eingereicht = entwurf.data?.status === 'eingereicht';
+  // Drafts from the Rechnungs-Mail inbox cannot be deleted, only discarded in the Posteingang.
+  const mailEingang = entwurf.data?.posteingang === true;
   const dateiUrl = lokaleUrl ?? entwurf.data?.dateiUrl ?? null;
-  const vorschauAn = vorschauWahl ?? eingereicht;
+  const vorschauAn = form?.datei?.typ !== 'application/xml' && (vorschauWahl ?? eingereicht);
   const eigenbeleg = formularEigenbeleg(form);
   const heute = heuteBerlin();
   const datumZukunft =
@@ -673,17 +747,26 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
                   }
                   fehler={fz('datei') && !form.eigenbeleg ? fz('datei') : undefined}
                   vorschauSichtbar={vorschauAn}
+                  disabled={mailEingang}
                   onVorschau={setVorschauWahl}
                   onDatei={(datei: BelegDateiDaten, url) => {
                     setLokaleUrl(url);
-                    aendern((f) => ({ ...f, datei, eigenbeleg: false }));
+                    aendern((f) => ({ ...ohneERechnung(f), datei, eigenbeleg: false }));
                     void speichernJetzt();
                   }}
                   onEntfernen={() => {
                     setLokaleUrl(null);
-                    aendern((f) => ({ ...f, datei: null }));
+                    aendern((f) => ({ ...ohneERechnung(f), datei: null }));
                   }}
                 />
+                {mailEingang && (
+                  <>
+                    <Text size="sm" c="dimmed">
+                      Datei kommt aus dem Posteingang und ist nicht änderbar.
+                    </Text>
+                    {mailKopf.data && <PosteingangMailKopf eintrag={mailKopf.data} zumEintrag />}
+                  </>
+                )}
                 {!form.datei && (
                   <Stack gap="xs">
                     <Group gap={2}>
@@ -797,6 +880,18 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
                     data-nav=""
                     data-belegdatum=""
                   />
+                  <TextInput
+                    label="Rechnungsnummer"
+                    size="md"
+                    maxLength={100}
+                    value={form.fremdNummer}
+                    onChange={(e) => {
+                      const wert = e.currentTarget.value;
+                      aendern((f) => ({ ...f, fremdNummer: wert }));
+                    }}
+                    error={fz('fremdNummer')}
+                    data-nav=""
+                  />
                   <BetragFeld
                     label={<FeldLabel text="Belegsumme (brutto)" hilfe={HILFE.belege.belegsumme} />}
                     negativ
@@ -816,6 +911,54 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
                 />
               </Stack>
             </SimpleGrid>
+
+            {lesen.isPending && leseDatei && (
+              <Group gap="xs">
+                <Loader size="sm" aria-label="E-Rechnung wird gelesen" />
+                <Text size="sm" c="dimmed">
+                  Die Datei wird auf eine E-Rechnung geprüft.
+                </Text>
+              </Group>
+            )}
+            {eRechnung && (
+              <BelegERechnung
+                lesen={eRechnung}
+                form={form}
+                dateiUrl={dateiUrl}
+                mitglieder={mitglieder.data ?? []}
+                vereinsCent={berechnung.summe}
+                uebernehmenMitBestaetigung={gefuellt.length > 0}
+                onUebernehmen={() => vorschlagAnwenden(eRechnung)}
+                onPrivat={(i) =>
+                  eRechnung.modell &&
+                  aendern((f) =>
+                    privatUmschalten(
+                      f,
+                      eRechnung.modell!,
+                      i,
+                      eRechnungKategorieId(f, eRechnung.kategorieId),
+                    ),
+                  )
+                }
+                onPrivatAus={() =>
+                  eRechnung.modell &&
+                  aendern((f) =>
+                    privatAlleZuruecknehmen(
+                      f,
+                      eRechnung.modell!,
+                      eRechnungKategorieId(f, eRechnung.kategorieId),
+                    ),
+                  )
+                }
+                onPrivatMitglied={(sub) => aendern((f) => ({ ...f, privatMitgliedId: sub }))}
+                onRechnungsstellerAnlegen={() =>
+                  eRechnung.neuerRechnungssteller &&
+                  rsAusRechnung.mutate(eRechnung.neuerRechnungssteller)
+                }
+                anlegenLaeuft={rsAusRechnung.isPending}
+                anlegenFehler={rsAusRechnung.isError ? fehlerText(rsAusRechnung.error) : null}
+              />
+            )}
 
             <Stack gap="xs">
               <Group justify="space-between" align="center" gap="xs">
@@ -888,7 +1031,11 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
                   </Group>
                 </>
               )}
-              <BelegsummeZeile postenCent={berechnung.summe} belegsummeCent={form.belegsummeCent} />
+              <BelegsummeZeile
+                postenCent={berechnung.summe}
+                privatCent={privatCent}
+                belegsummeCent={form.belegsummeCent}
+              />
             </Stack>
 
             {form.modus === 'netto' && !eigenbeleg && (
@@ -1106,6 +1253,15 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
                   >
                     Verwerfen
                   </Button>
+                ) : mailEingang && entwurf.data ? (
+                  <Button
+                    component={Link}
+                    to={posteingangPfad(entwurf.data.id)}
+                    variant="subtle"
+                    color="red"
+                  >
+                    Im Posteingang verwerfen
+                  </Button>
                 ) : (
                   <Button
                     type="button"
@@ -1157,6 +1313,10 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
               betragCent: betragVon(p),
             }))}
             berechnung={berechnung}
+            privatCent={privatCent}
+            privatMitglied={
+              (mitglieder.data ?? []).find((m) => m.sub === form.privatMitgliedId) ?? null
+            }
             warnungen={warnungen}
             laeuft={buchen.isPending}
             fehler={
@@ -1241,13 +1401,21 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
 /** "Posten: X € · Belegsumme: Y € · Differenz: Z €"; the difference is red unless it is 0. */
 function BelegsummeZeile({
   postenCent,
+  privatCent,
   belegsummeCent,
-}: Readonly<{ postenCent: number; belegsummeCent: number | null }>) {
-  const differenz = belegsummeCent === null ? null : belegsummeCent - postenCent;
+}: Readonly<{ postenCent: number; privatCent: number; belegsummeCent: number | null }>) {
+  const differenz = belegsummeCent === null ? null : belegsummeCent - postenCent - privatCent;
   return (
     <Text size="sm" role="status" data-testid="belegsumme-zeile">
-      Posten: <b>{centAnzeigen(postenCent)}</b> · Belegsumme:{' '}
-      <b>{belegsummeCent === null ? '–' : centAnzeigen(belegsummeCent)}</b> · Differenz:{' '}
+      Posten: <b>{centAnzeigen(postenCent)}</b>
+      {privatCent !== 0 && (
+        <>
+          {' '}
+          · Privatanteil: <b>{centAnzeigen(privatCent)}</b>
+        </>
+      )}{' '}
+      · Belegsumme: <b>{belegsummeCent === null ? '–' : centAnzeigen(belegsummeCent)}</b> ·
+      Differenz:{' '}
       <Text span fw={700} c={differenz === null || differenz === 0 ? undefined : 'red'}>
         {differenz === null ? '–' : centAnzeigen(differenz)}
       </Text>

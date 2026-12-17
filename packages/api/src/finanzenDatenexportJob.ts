@@ -94,6 +94,11 @@ async function zipSchreiben(
     ...rohdaten,
     belege: rohdaten.belege.map((b) => ({ ...b, dateiPfad: b.dateiSchluessel })),
     rechnungen: rohdaten.rechnungen.map((r) => ({ ...r, dateiPfad: r.dateiSchluessel })),
+    belegEingaenge: rohdaten.belegEingaenge.map((e) => ({
+      ...e,
+      dateiPfad: e.dateiSchluessel,
+      mailPfad: mailSha256(e.mailSchluessel) ? e.mailSchluessel : null,
+    })),
   };
   // Every file once, even when several Belege share it (same content = same SHA-256).
   const dateien = new Map<string, { sha256: string; bezeichnung: string }>();
@@ -106,6 +111,16 @@ async function zipSchreiben(
         sha256: r.dateiSha256,
         bezeichnung: `Rechnung ${r.nummer}`,
       });
+  // Files of the Rechnungs-Mail inbox (also discarded ones, they are received business letters).
+  for (const e of daten.belegEingaenge)
+    if (e.dateiSchluessel && e.dateiSha256 && !dateien.has(e.dateiSchluessel))
+      dateien.set(e.dateiSchluessel, { sha256: e.dateiSha256, bezeichnung: 'Posteingang-Eintrag' });
+  // Raw mails (.eml) of those entries: business letters, e.g. a mail without attachment.
+  for (const e of daten.belegEingaenge) {
+    const sha256 = mailSha256(e.mailSchluessel);
+    if (e.mailSchluessel && sha256 && !dateien.has(e.mailSchluessel))
+      dateien.set(e.mailSchluessel, { sha256, bezeichnung: 'Posteingang-Mail' });
+  }
 
   const out = new PassThrough();
   const hash = createHash('sha256');
@@ -182,6 +197,11 @@ async function zipSchreiben(
     throw abbruch ?? e;
   }
   return hash.digest('hex');
+}
+
+/** SHA-256 of a raw mail, taken from its archive key `belege/eingang/<sha256>.eml`. */
+function mailSha256(schluessel: string | null): string | undefined {
+  return schluessel?.match(/([0-9a-f]{64})\.eml$/)?.[1];
 }
 
 /** Streams one Beleg file from the archive into the ZIP (stored, not compressed) and checks its SHA-256. */

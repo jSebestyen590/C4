@@ -4,12 +4,17 @@ import { istDatenAbweichung, istKonflikt } from './db/wiederholung';
 import { HTTPException } from 'hono/http-exception';
 import { type UserAdmin } from './admin';
 import { type EmailAenderung } from './emailaenderung';
+import { type Passwortaenderung } from './passwortaenderung';
+import { type Passkeys } from './passkeys';
 import { type PostenStore } from './posten';
 import { type RechteUeberlassungenStore } from './rechteUeberlassungen';
 import { rechteUeberlassungenRoutes } from './routes/rechteUeberlassungen';
 import { type KalenderStore } from './kalender';
 import { type Benachrichtigungen } from './benachrichtigungen';
 import { type PartyMail } from './partymailTypen';
+import type { MailAbrufStore } from './mailAbrufStand';
+import type { RechnungsMail } from './rechnungsmailTypen';
+import type { RechnungsmailJobErgebnis } from './rechnungsmailJob';
 import { type PrivatpartysStore } from './privatpartys';
 import { type AbschlussErgebnis, type SchulungenStore } from './schulungen';
 import { type FreigabenStore, type OneDrive, type OrdnerCacheStore } from './onedrive';
@@ -29,6 +34,7 @@ import { type TrichterStore } from './trichter';
 import { type LagerAbgleichStore } from './lagerAbgleich';
 import { type FinanzenStore } from './finanzen';
 import { type BuchStore } from './buch';
+import { type KontingentStore } from './kontingente';
 import { type ProtokollStore } from './protokolle';
 import { type UmfragenStore } from './umfragen';
 import { type MitgliederStore } from './mitglieder';
@@ -60,6 +66,7 @@ import { finanzenAuswertungenRoutes } from './routes/finanzenAuswertungen';
 import { finanzenSumupRoutes } from './routes/finanzenSumup';
 import { lagerAbgleichRoutes } from './routes/lagerAbgleich';
 import { buchRoutes } from './routes/buch';
+import { kontingenteRoutes } from './routes/kontingente';
 import { umfragenRoutes } from './routes/umfragen';
 import { warenRoutes } from './routes/waren';
 import { inventarRoutes } from './routes/inventar';
@@ -73,6 +80,8 @@ export interface AppDeps {
   verifyToken: TokenVerifier;
   userAdmin: UserAdmin;
   emailAenderung: EmailAenderung;
+  passwortaenderung: Passwortaenderung;
+  passkeys: Passkeys;
   mitglieder: MitgliederStore;
   posten: PostenStore;
   /** Rights passed on between members; part of the effective permissions. */
@@ -95,6 +104,7 @@ export interface AppDeps {
   lagerAbgleich: LagerAbgleichStore;
   finanzen: FinanzenStore;
   buch: BuchStore;
+  kontingente: KontingentStore;
   protokolle: ProtokollStore;
   privatpartys: PrivatpartysStore;
   schulungen: SchulungenStore;
@@ -105,6 +115,12 @@ export interface AppDeps {
   schulungNachAbschluss?: (ergebnis: AbschlussErgebnis) => Promise<void>;
   /** The Party-Mail mailbox (IMAP/SMTP); `eingerichtet()` is false without the secret. */
   partymail: PartyMail;
+  /** The Rechnungs-Mail mailbox (IMAP); `eingerichtet()` is false without the secret. */
+  rechnungsmail: RechnungsMail;
+  /** Status and lease of the Rechnungs-Mail job (table `mail_abruf`, row `rechnungsmail`). */
+  rechnungsmailStand: MailAbrufStore;
+  /** Fetches the Rechnungs-Mail inbox now (the same job the schedule runs). */
+  rechnungsmailAbrufen: (jetzt: Date) => Promise<RechnungsmailJobErgebnis>;
   benachrichtigungen: Benachrichtigungen;
   onedrive: OneDrive;
   /** Cache of the anonymous sharing links of the photo folders. */
@@ -186,6 +202,7 @@ export function createApp(deps: AppDeps) {
       .route('/', finanzenAuswertungenRoutes(ctx))
       .route('/', lagerAbgleichRoutes(ctx))
       .route('/', buchRoutes(ctx))
+      .route('/', kontingenteRoutes(ctx))
       .route('/', umfragenRoutes(ctx))
       .route('/', warenRoutes(ctx))
       .route('/', inventarRoutes(ctx))

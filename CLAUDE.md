@@ -98,12 +98,12 @@ they only carry the tools they need, so each call starts with a much smaller con
   (migrations, secrets and infra are shared by dev and every local stack). Before deploying, check
   `gh run list --workflow deploy.yml --limit 5`: deploy only if the latest dev deploy is `main` (or your
   own branch); if it is another branch, another session is using dev, so ask the user first. After
-  testing, merging to `main` redeploys dev from `main`.
+  testing, merging to `main` redeploys dev from `main` (not for merges that only touch `docs/` or `*.md`).
 - Deploy with `gh workflow run deploy.yml --ref <branch> -f env=dev` (a push to `main` deploys dev
   automatically, tags `v*` deploy prod after the repo owner approves it in the `prod` environment).
   Commit and push first; the workflow deploys the pushed ref.
 - Browser checks run locally or on https://dev.c4-leipzig.de/app/ (`browser-check` agent). Log in through
-  the dev Cognito hosted UI with the admin test account `Testuser2`; for flows with several members there are
+  the dev Cognito Managed Login with the admin test account `Testuser2`; for flows with several members there are
   `Testuser3` ... `Testuser5` with the same password. The password is in the user's memory
   (`reference_dev_testuser.md`), never put it into the repo or chat. E2E specs use them via `alsBenutzer`
   (`docs/e2e.md`).

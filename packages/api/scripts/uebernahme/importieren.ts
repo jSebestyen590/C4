@@ -102,7 +102,11 @@ export async function importiereLauf1(opts: {
           ergebnis.bereiche.rechnungssteller.vorhanden++;
           continue;
         }
-        const id = await stores.finanzen.rechnungsstellerAnlegen(z.name!.trim());
+        const id = await stores.finanzen.rechnungsstellerAnlegen({
+          name: z.name!.trim(),
+          ustId: null,
+          steuernummer: null,
+        });
         schon.set(norm(z.name!), id);
         await merken('rechnungssteller', z.access_id!, id);
         ergebnis.bereiche.rechnungssteller.angelegt++;

@@ -62,7 +62,34 @@ Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und 
 
 - `ZahlFeld` (`ZahlFeld.tsx`): statt `NumberInput`; große -/+ Buttons, die die Tastatur nicht öffnen.
 - `BetragFeld` (`BetragFeld.tsx`): Eurobetrag in ganzen Cent (`value: number | null`), `onWert(cent, exaktCent?, formel?)`,
-  `negativ`, `rechnen` (Rechnen im Feld), `formel`.
+  `negativ`, `rechnen` (Rechnen im Feld), `formel`, `ergebnisAnzeigen` (mit `rechnen`: Ergebnis einer Rechnung als „= 4,50 €“
+  unter dem Feld). Mit `rechnen` liest der Parser auch × ÷ − `:` und Klammern; auf Touch-Geräten erscheint die `RechenTastatur`.
+- `RechenTastatur` (`RechenTastatur.tsx` + `.module.css`): Rechentastatur für `BetragFeld` mit `rechnen`, nur bei `(pointer: coarse)`
+  (Handy/Tablet) und nicht disabled/readOnly; am Desktop bleibt `inputMode="decimal"`. Das Feld bekommt `inputMode="none"`
+  (keine System-Tastatur), solange es fokussiert ist, liegt unten ein fixiertes Tastenfeld (Portal, z-index 300, fährt von unten ein,
+  Safe-Area, Raster max. 480 px): `( ) ⌫ ÷ / 7 8 9 × / 4 5 6 − / 1 2 3 + / , 0 Fertig`, Tasten 52 px, Operatoren `light`,
+  „Fertig“ gefüllt. Fügt an der Cursorposition ein (`zeichenEinfuegen`/`zeichenLoeschen`), Tasten halten den Fokus im Feld. ⌫ löscht
+  Auswahl bzw. ein Zeichen, lang (500 ms) das ganze Feld (mit Vibration). „Fertig“ und Tipp außerhalb blurren das Feld (Wert
+  wird wie sonst übernommen). Solange offen: `body`-Padding unten in Höhe des Tastenfelds und das Feld samt Ergebniszeile wird
+  sichtbar gescrollt (gerechnet mit der Endhöhe `innerHeight - Höhe`, nicht mit der noch einfahrenden Oberkante). Ein Container mit `data-rechentastatur-ziel` um das Feld
+  erweitert den sichtbar gehaltenen Bereich, z. B. um den zugehörigen Absende-Knopf (Kontingent-Seite). Das Tastenfeld hängt am `visualViewport`
+  (`bottom` nach `resize`/`scroll`, Sichtbarkeit gerechnet mit dessen Unterkante); `BetragFeld` fokussiert das Feld bei einem
+  Touch-Tipp selbst ohne Browser-Scroll (`focus({ preventScroll: true })`, sonst scrollt iOS es Richtung Mitte). Das Padding
+  bleibt nach dem Schließen bis zum Ende des Tipps (`click`, Fallback 600 ms) stehen, sonst springt die gescrollte Seite und der
+  Knopf, der das Tastenfeld geschlossen hat, löst nicht aus; ein Tipp genügt.
+- `BetragTasten` (`BetragTasten.tsx` + `BetragTasten.module.css`): Raster großer Betrags-Tasten (`SimpleGrid` 3/4 Spalten,
+  mind. 64 px) mit sofortigem Buchen pro Tipp. `useAbstreichen({ buchen, stornieren })` hält die Logik: serielle Warteschlange
+  (`SeriellWarteschlange` aus `abstreichLogik.ts`), eigener Idempotenz-Schlüssel je Tipp, Vibration (`haptik.ts`:
+  `vibrieren(muster)`, abgesichert, iOS ohne), grünes Aufleuchten sofort beim Tipp (optimistisch, ohne Drück-Animation; `leuchtKlasse(a, key)`, `standKlasse(a)` erst nach
+  Bestätigung; bei `prefers-reduced-motion` nur Farbwechsel), bei Fehler ein großer Dialog „Nicht abgestrichen“ (bleibt bis OK,
+  mehrere Fehler teilen sich einen Dialog). `<BetragTasten betraege restCent abstreichen onGesperrt>`
+  graut Tasten über dem Rest aus und zählt schnelles Mehrfachtippen auf dieselbe Taste (Pause ≤ 1,5 s, optimistisch): ab dem 2. Tipp eine Blase „2×“, „3×“ … auf der Oberkante der Taste (absolut, `pointer-events: none`, kein Layout-Sprung), poppt je
+  Tipp, blendet nach der Pause aus (`prefers-reduced-motion`: nur Ein-/Ausblenden); `<AbstreichMeldung>` rendert den Fehlerdialog (keine Rückgängig-Leiste, Fehltipps
+  werden per Storno im Verlauf zurückgenommen). Genutzt auf der Kontingent-Seite (`pages/KontingentPage.tsx`).
+- `BetragAuswahl` (`BetragAuswahl.tsx`): antippbare Checkbox-Zeilen (`Checkbox.Card`, ganze Zeile, ≥ 42 px, Bezeichnung links, Betrag
+  rechts, tabular-nums) zur Auswahl aus einer Betragsliste. `<BetragAuswahl pool value onChange kannVerwalten laedt>`;
+  Reihenfolge = Pool, Werte, die nicht mehr im Pool stehen, mit „nicht mehr in den Vorgaben“ (nur abwählbar); leerer Pool: Hinweis
+  mit Link zur Pflege. Genutzt beim Anlegen und „Beträge anpassen“ eines Kontingents.
 - `StueckelungFeld` (`StueckelungFeld.tsx`): Bargeld-Stückelung.
 
 ## Datum und Zeit
@@ -91,6 +118,19 @@ Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und 
 - `RechteUeberlassungListe` (`RechteUeberlassungListe.tsx`): Überlassungen als Karten (Handy) bzw. Tabelle ab `sm` über
   `KartenOderTabelle`; nicht wirksame Rechte grau mit Hinweis, ganze Karte/Zeile öffnet den Dialog bei `darfBearbeiten`.
   Props `eintraege`, `empfaengerZeigen`, `zurueckgeben` (Knopf „Zurückgeben“ statt Bearbeiten, für die eigene Liste).
+- `ERechnungAnsicht` (`ERechnungAnsicht.tsx`): schreibgeschützte Ansicht einer E-Rechnung (Modell `ERechnung` aus `@c4/shared`): Kopf mit
+  Typ-/Profil-Badge, Parteien, Positionen (Karten unter `sm`, Tabelle darüber; `schmal` = immer Karten; mit Positionsrabatt zeigt der Preis den effektiven Einzelpreis, darunter klein die Herleitung „= 11,69 € − 3,30 € Mengenrabatt“; Einheiten mit Singular/Plural nach Menge), Nachlässe/Zuschläge, Steuer,
+  Summen, Zahlung, Prüfergebnis und „Original herunterladen“. Props `modell` (null = nur Prüfergebnis), `pruefung`, `dateiUrl`,
+  `dateiName`, `privatPositionen`, `onPrivat` (zeigt je Position den Schalter „privat“ für die Teilübernahme), `bezugBeleg` (Link auf den gebuchten Beleg der Vorrechnung). Gutschrift (381): oranger Alert, alle Beträge aus Vereinssicht negativ (Faktor `vz`); 384 und negative 380: oranger Alert, Beträge unverändert; „Bezieht sich auf Rechnung X vom Y“ aus `bezuege`. Daneben
+  `ERechnungPruefungAnzeige` (farbiger Hinweis ok/Hinweise/Formatfehler, englische Schematron-Meldungen eingeklappt) und `BelegERechnung`
+  (`BelegERechnung.tsx`: Block im Beleg-Entwurf mit Dublettenwarnung, „Rechnungssteller anlegen“, „Aus E-Rechnung übernehmen“, Ansicht
+  und Privatanteil). `BelegVorschau` zeigt für XML nur den Hinweis „E-Rechnung (XML)“ mit Download.
+- `PruefstufeBadge` (in `PosteingangReiter.tsx`, Farben/Texte aus `pruefstufeAnzeige` in `posteingangLogik.ts`): kleines Badge für das Prüfergebnis einer
+  E-Rechnung (Geprüft grün, Hinweise gelb, Formatfehler rot; ohne E-Rechnung nichts). Prop `stufe`; in Posteingang-Liste und -Detailseite, überall nutzbar, wo ein Eintrag eine E-Rechnung trägt.
+- `PosteingangMailKopf` (`PosteingangMailKopf.tsx`, Props `eintrag` (`PosteingangDetailDto`), `zumEintrag`): Block „Mail“ eines Posteingang-Eintrags
+  (Von, Eingang, Betreff, Rechnungszusammenfassung, Original-Mail herunterladen); mit `zumEintrag` zusätzlich „Zum Posteingang-Eintrag“. Auf
+  der Posteingang-Detailseite und auf der Entwurf-Seite eines Mail-Eingangs. Dazu in `posteingangLogik.ts`: `STATUS_BADGE`, `eintragZiel`
+  (gebuchte Einträge verlinken den Beleg), `anhangText` („Anhang n von m“), `doppelteNummerText`.
 - `FeldZeile` (`FeldZeile.tsx`): Felder einer Zeile gleich hoch, unten ausgerichtet, Platz für Fehlertexte (`platz`).
 - `BereichLink` (`BereichLink.tsx`): Link von einer Finanzen-Seite in einen anderen Bereich (Event, Ware, Mitglied), öffnet
   in neuem Tab mit kleinem Pfeil-Symbol; `to` plus Anchor-Props (`inherit`, `fw`, `underline`). Links innerhalb der
@@ -127,6 +167,9 @@ Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und 
 
 ## Dialoge und Hinweise
 
+- `PosteingangGrundDialog` (`PosteingangGrundDialog.tsx`): `BestaetigenDialog` mit Pflicht-Begründung (`Textarea`, höchstens 500 Zeichen); mit `schnellwahl`
+  zusätzlich Buttons für häufige Gründe (`VERWERF_SCHNELLWAHL` in `posteingangLogik.ts`), die das Textfeld füllen. Props `titel`, `bestaetigenText`, `hinweis`,
+  `onBestaetigt(grund)`. Genutzt für Verwerfen und Wieder öffnen eines Posteingang-Eintrags.
 - `BestaetigenDialog` (`BestaetigenDialog.tsx`): Bestätigung vor destruktiven Aktionen, zeigt den API-Fehlertext;
   `titel`, `bestaetigenText`, `color`, `gesperrt`, `groesse`, `onBestaetigt` (async). Kein `window.confirm`.
 - `SchulungZustandBadge` (`schulungAnzeige.tsx`): Badge für den Fälligkeitszustand (`nie`, `abgelaufen`, `laeuft_ab`, `gueltig`) in Farbe
@@ -144,7 +187,8 @@ Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und 
   `zodFeldFehler(...ergebnisse)` (`zodFehler.ts`, erste Meldung je Feld für `error={fehler.feld}`).
 - Bild-Upload: `bildSkalieren` (verkleinert auf 2000 px, immer JPEG) und `bildPut` (PUT auf die presigned URL mit Fortschritt) aus `bildLogik.ts` (`packages/web/src/bildLogik.ts`, allgemein nutzbar); im Protokoll-Editor, im Feedback-Formular (`feedbackBildHochladen` in `feedbackDaten.ts`) und im Anleitungen-Formular.
 - Fokus im Modal: `data-autofocus` am ersten Feld.
-- `NeuerTabLink` (`NeuerTabLink.tsx`) / `BereichLink` (mit Icon): interner Link, der die Zielseite im `TabDrawer` (`TabDrawer.tsx`, Drawer von rechts) öffnet, damit die aktuelle Seite bleibt. Normaler Linksklick = Drawer; Mittelklick, Cmd/Ctrl/Shift-Klick = Browser-Standard (neuer Tab, `href` bleibt). „Hier öffnen“ navigiert das Hauptfenster; Ein `NeuerTabLink`/`BereichLink` im Drawer öffnet einen zweiten Drawer über dem ersten (Stapel); X, Escape und Overlay schließen nur die oberste Ebene. Jede Navigation des Hauptfensters (auch „Hier öffnen“ jeder Ebene, normale Links im Drawer, Browser-Zurück) schließt den ganzen Stapel. `ZurueckLink` ist im Drawer ausgeblendet (`useImTabDrawer()`). Interne Links „daneben öffnen“ immer darüber, nie rohes `target="_blank"` mit `Link`.
+- `NeuerTabLink` (`NeuerTabLink.tsx`) / `BereichLink` (mit Icon): interner Link, der die Zielseite im `TabDrawer` (`TabDrawer.tsx`, Drawer von rechts) öffnet, damit die aktuelle Seite bleibt. Normaler Linksklick = Drawer; Mittelklick, Cmd/Ctrl/Shift-Klick = Browser-Standard (neuer Tab, `href` bleibt). „Hier öffnen“ navigiert das Hauptfenster; Ein `NeuerTabLink`/`BereichLink` im Drawer öffnet einen zweiten Drawer über dem ersten (Stapel); X, Escape und Overlay schließen nur die oberste Ebene. Jede Navigation des Hauptfensters (auch „Hier öffnen“ jeder Ebene, normale Links im Drawer, Browser-Zurück) schließt den ganzen Stapel. `ZurueckLink` ist im Drawer ausgeblendet (`useImTabDrawer()`). Option `touch`: eigenständiger Link auf eigener Zeile mit 42 px Touch-Höhe (`mih=42`, `inline-flex`), nicht im Fließtext. Interne Links „daneben öffnen“ immer darüber, nie rohes `target="_blank"` mit `Link`.
+- Kopfleiste rechts (`AppLayout.tsx`): Feedback-Icon (Link auf `/feedback/neu`, siehe [feedback.md](./feedback.md)), Teilen, Profilbild; alle als `ActionIcon size={42} radius="xl"`.
 - Teilen: `TeilenKnopf` (`AppLayout.tsx`) in der Kopfleiste neben dem Profilbild teilt die aktuelle Seite über den Teilen-Dialog des Systems (`navigator.share`, wichtig in der Homescreen-App ohne Browserleiste); ohne Web Share API wird der Link in die Zwischenablage kopiert. Das Icon oben im iOS-Teilen-Dialog ist nicht steuerbar (Kompass); die Link-Vorschau beim Empfänger kommt aus den `og:`-Tags in `index.html` (Logo `icon-512.png`; der Deploy macht den Bildpfad absolut, sonst zeigt Telegram kein Bild).
 
 ## Rich-Text und Vollbild-Overlays
@@ -159,6 +203,15 @@ Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und 
 - `textHervorheben.ts` (`textHervorheben(container, begriffe)`, `trefferRanges`, `zuRangeScrollen`): markiert Suchbegriffe in gerendertem Text per CSS Custom Highlight API (`::highlight(protokoll-treffer)` in `textHervorheben.css`, gelb); TreeWalker über die Textknoten, Treffererkennung `trefferBereiche` aus `@c4/shared` (Umlaute, Groß-/Kleinschreibung, Wortanfang, Phrase). Gibt die Ranges und `aufraeumen()` zurück; ohne Highlight-API wird nichts markiert.
 - `PdfSeiten` Prop `begriffe`: rendert je Seite die pdf.js-`TextLayer` (transparent über dem Canvas, minimales CSS in `textHervorheben.css`), markiert die Treffer mit `textHervorheben` und scrollt zum ersten Treffer auf Seite `seite`.
 - `useDokumentEingabe(dto, inhalt, kopf, bilder)` (`protokoll/useDokumentEingabe.ts`): baut die `DokumentEingabe` für `ProtokollDokumentAnsicht` (Mitglieder, Betrachter:in, Kategorien, Bilder); genutzt von `ProtokollPage` (Live-Daten) und `TrefferVorschau` (gespeicherter Stand).
+
+### Erst-Abfragen nach der Anmeldung
+
+`PasskeyAbfrage.tsx` und `PushAbfrage.tsx` (beide in `App.tsx`, in dieser Reihenfolge) fragen einmalig per Modal („Später“ / „Nein danke“).
+Gemeinsame Helfer in `erstAbfragen.ts`: `lesen`/`schreiben` (`c4.passkey.nein`, `c4.push.nein` in localStorage = dauerhaft;
+`c4.passkey.spaeter`, `c4.push.spaeter` in sessionStorage = bis zum nächsten Browserstart). Bedingungen beider: angemeldet mit
+`profil:bearbeiten`, Profil vollständig (Username, Vorname), nicht `/auth/*`. Passkey zusätzlich: Browser kennt WebAuthn und
+`GET /api/me/passkeys` meldet `anzahl === 0`. Die Passkey-Abfrage hat Vorrang: `PushAbfrage` zeigt nichts, solange
+`usePasskeyAbfrageOffen()` nicht `false` ist (lädt oder offen). Die E2E-Anmeldung setzt beide `nein`-Schlüssel (`abfragenUnterdruecken`).
 
 ## Sortieren
 

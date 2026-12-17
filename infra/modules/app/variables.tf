@@ -63,6 +63,12 @@ variable "mail_job_rate" {
   description = "How often EventBridge Scheduler runs the Party-Mail job (fetching new mails)."
 }
 
+variable "rechnungsmail_job_rate" {
+  type        = string
+  default     = "rate(5 minutes)"
+  description = "How often EventBridge Scheduler runs the Rechnungs-Mail job (fetching mails of the invoice mailbox); cron expressions run in Europe/Berlin time."
+}
+
 variable "sumup_job_rate" {
   type        = string
   default     = "rate(1 hour)"
@@ -85,4 +91,9 @@ variable "cloudtrail_verwaltungsereignisse" {
   type        = bool
   default     = false
   description = "Log management events (write) in the CloudTrail trail. Only prod: dev and prod share the account and only the first trail with management events is free."
+}
+
+variable "ses_identity_arn" {
+  type        = string
+  description = "ARN of the SES identity (infra/bootstrap) the Cognito pool sends mail with (invitation, email codes)."
 }

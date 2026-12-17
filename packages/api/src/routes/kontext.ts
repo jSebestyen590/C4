@@ -299,6 +299,9 @@ export function baueKontext(deps: AppDeps) {
     if (await deps.protokolle.nachEvent(eventId)) {
       throw new HTTPException(409, { message: 'Zu dieser Sitzung gibt es ein Protokoll.' });
     }
+    if (await deps.kontingente.eventHatKontingente(eventId)) {
+      throw new HTTPException(409, { message: 'Event hat Kontingente, sag es stattdessen ab.' });
+    }
     return mitOrdnerAufraeumen(() => deps.kalender.eventLoeschen(eventId).catch(kalenderFehler));
   };
 

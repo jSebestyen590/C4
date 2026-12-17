@@ -17,7 +17,7 @@ import { useMediaQuery } from '@mantine/hooks';
 import { IconAdjustmentsHorizontal, IconSearch } from '@tabler/icons-react';
 import { useEffect, useState, type FormEvent, type MouseEvent } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { anfrageZerlegen, SUCHE_MIN_ZEICHEN, type ProtokollSucheTrefferDto } from '@c4/shared';
+import { markierBegriffe, SUCHE_MIN_ZEICHEN, type ProtokollSucheTrefferDto } from '@c4/shared';
 import { Fundstelle } from '../Fundstelle';
 import { FeldLabel } from '../InfoHinweis';
 import { PROTOKOLL_ART_LABELS } from '../i18n';
@@ -30,7 +30,14 @@ import {
   useProtokollSuche,
   type ProtokollSucheParameter,
 } from '../protokollDaten';
-import { jahrBereichAnpassen, protokollJahre, stelleWechseln } from '../protokoll/sucheLogik';
+import {
+  jahrBereichAnpassen,
+  protokollJahre,
+  stelleWechseln,
+  trefferZaehler,
+  trefferGesamt,
+  gekapptHinweis,
+} from '../protokoll/sucheLogik';
 import { TrefferVorschau } from '../protokoll/TrefferVorschau';
 import { ZurueckLink } from '../ZurueckLink';
 
@@ -40,6 +47,7 @@ const SUCHHILFE = [
   'Alle Wörter müssen vorkommen, z. B. haushalt beschluss.',
   'Der Wortanfang genügt: bierpr findet Bierpreis.',
   'Mit Anführungszeichen suchst du eine Wortfolge: "neuer vorstand" findet nur diese Wörter direkt hintereinander.',
+  'Was in Anführungszeichen steht, wird genau gesucht, ohne Tippfehler: "Konrad" findet nicht Conrad.',
   '*rad findet auch Wortteile: Fahrrad, Conrad (mindestens 3 Zeichen nach dem Sternchen).',
   'Auch in Wortfolgen: "test *uche" findet Test Kuchen.',
   'Groß-/Kleinschreibung und Umlaute sind egal (ä wie a, ß wie ss).',
@@ -109,6 +117,7 @@ export function ProtokollSuchePage() {
     von: params.get('von') ?? '',
     bis: params.get('bis') ?? '',
     quelle: params.get('quelle') ?? 'alle',
+    sortierung: params.get('sortierung') === 'alt' ? 'alt' : 'neu',
   };
   const [eingabe, setEingabe] = useState(anfrage.q);
   const breit = useMediaQuery('(min-width: 48em)') ?? false;
@@ -152,7 +161,10 @@ export function ProtokollSuchePage() {
   // Preview drawer: `offen=<quelle>:<id>` (+ `f=<index of the hit>`). Opening pushes a history entry
   // (back / swipe closes it without searching again), previous / next replace it.
   const offen = params.get('offen');
-  const trefferListe = suche.data ?? [];
+  const trefferListe = suche.data?.pages.flatMap((s) => s.treffer) ?? [];
+  const { gesamt, genau: gesamtGenau } = trefferGesamt(suche.data?.pages ?? []);
+  const gekappt = suche.data?.pages.some((s) => s.gekappt) ?? false;
+  const ladend = suche.isFetching && !suche.isFetchingNextPage;
   const vorschauIndex = offen ? trefferListe.findIndex((t) => `${t.quelle}:${t.id}` === offen) : -1;
   const vorschauTreffer = vorschauIndex >= 0 ? trefferListe[vorschauIndex] : undefined;
   const fundstelleNr = Math.max(0, Number(params.get('f')) || 0);
@@ -164,13 +176,24 @@ export function ProtokollSuchePage() {
     else neu.delete('f');
     setParams(neu, { state: vorschauZustand });
   };
-  const vorschauWechseln = (richtung: -1 | 1) => {
-    const t = trefferListe[stelleWechseln(vorschauIndex, trefferListe.length, richtung)];
-    if (!t) return;
+  const vorschauZu = (t: ProtokollSucheTrefferDto) => {
     const neu = new URLSearchParams(params);
     neu.set('offen', `${t.quelle}:${t.id}`);
     neu.delete('f');
     setParams(neu, { replace: true, state: location.state });
+  };
+  const vorschauWechseln = async (richtung: -1 | 1) => {
+    // Next at the end of the loaded hits loads the next page and jumps to its first hit.
+    if (richtung === 1 && vorschauIndex === trefferListe.length - 1 && suche.hasNextPage) {
+      const res = await suche.fetchNextPage();
+      const neue = res.data?.pages.flatMap((s) => s.treffer) ?? [];
+      if (neue.length > trefferListe.length) {
+        vorschauZu(neue[trefferListe.length]!);
+        return;
+      }
+    }
+    const t = trefferListe[stelleWechseln(vorschauIndex, trefferListe.length, richtung)];
+    if (t) vorschauZu(t);
   };
   const vorschauSchliessen = () => {
     if ((location.state as { vorschau?: boolean } | null)?.vorschau) {
@@ -182,10 +205,7 @@ export function ProtokollSuchePage() {
     neu.delete('f');
     setParams(neu, { replace: true });
   };
-  const suchbegriffe = (() => {
-    const { woerter, phrasen } = anfrageZerlegen(anfrage.q);
-    return [...woerter, ...phrasen];
-  })();
+  const suchbegriffe = markierBegriffe(anfrage.q);
   const zuKurz = eingabe.trim().length > 0 && eingabe.trim().length < SUCHE_MIN_ZEICHEN;
 
   const filter = (
@@ -270,22 +290,50 @@ export function ProtokollSuchePage() {
       )}
       {breit ? filter : <Collapse expanded={filterOffen}>{filter}</Collapse>}
       {zuKurz && <Text c="dimmed">Bitte gib mindestens {SUCHE_MIN_ZEICHEN} Zeichen ein.</Text>}
-      {suche.isFetching && <Loader m="md" aria-label="Es wird gesucht" />}
+      {ladend && <Loader m="md" aria-label="Es wird gesucht" />}
       {suche.isError && (
         <Alert color="red">Die Suche ist fehlgeschlagen. Versuche es noch einmal.</Alert>
       )}
-      {suche.data && !suche.isFetching && suche.data.length === 0 && (
+      {suche.data && !ladend && trefferListe.length === 0 && (
         <Text c="dimmed">Keine Treffer für „{anfrage.q}“.</Text>
       )}
-      {suche.data && !suche.isFetching && (
+      {suche.data && !ladend && trefferListe.length > 0 && (
         <Stack gap="sm">
-          {suche.data.map((t) => (
+          <Text c="dimmed">{trefferZaehler(trefferListe.length, gesamt, gesamtGenau)}</Text>
+          {gekappt && !suche.hasNextPage && (
+            <Alert color="yellow">{gekapptHinweis(anfrage.sortierung)}</Alert>
+          )}
+          {trefferListe.length > 1 && (
+            <SegmentedControl
+              size="md"
+              fullWidth
+              aria-label="Sortierung"
+              value={anfrage.sortierung}
+              onChange={(v) => setzen({ sortierung: v === 'neu' ? '' : v })}
+              data={[
+                { value: 'neu', label: 'Neueste zuerst' },
+                { value: 'alt', label: 'Älteste zuerst' },
+              ]}
+            />
+          )}
+          {trefferListe.map((t) => (
             <TrefferKarte
               key={`${t.quelle}-${t.id}`}
               t={t}
               onOeffnen={(f) => vorschauOeffnen(t, f)}
             />
           ))}
+          {suche.hasNextPage && (
+            <Button
+              size="md"
+              variant="default"
+              fullWidth
+              loading={suche.isFetchingNextPage}
+              onClick={() => void suche.fetchNextPage()}
+            >
+              Weitere Treffer laden
+            </Button>
+          )}
         </Stack>
       )}
       {vorschauTreffer && (
@@ -293,10 +341,11 @@ export function ProtokollSuchePage() {
           treffer={vorschauTreffer}
           fundstelle={Math.min(fundstelleNr, Math.max(0, vorschauTreffer.fundstellen.length - 1))}
           nr={vorschauIndex + 1}
-          gesamt={trefferListe.length}
+          gesamt={gesamt}
+          gesamtGenau={gesamtGenau}
           begriffe={suchbegriffe}
-          onVorher={() => vorschauWechseln(-1)}
-          onNachher={() => vorschauWechseln(1)}
+          onVorher={() => void vorschauWechseln(-1)}
+          onNachher={() => void vorschauWechseln(1)}
           onClose={vorschauSchliessen}
         />
       )}

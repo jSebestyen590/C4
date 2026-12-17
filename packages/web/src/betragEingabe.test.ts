@@ -99,4 +99,12 @@ describe('betragRechnen', () => {
     expect(betragRechnen('1-3', true)).toMatchObject({ cent: -200, exaktCent: -200 });
     expect(betragRechnen('-(1+1)', true).cent).toBe(-200);
   });
+
+  it('liest Anzeige-Rechenzeichen (× ÷ −) und Doppelpunkt als Division', () => {
+    expect(betragRechnen('3 × 1,50').cent).toBe(450);
+    expect(betragRechnen('9 ÷ 3').cent).toBe(300);
+    expect(betragRechnen('9:3').cent).toBe(300);
+    expect(betragRechnen('5 − 1,50').cent).toBe(350);
+    expect(betragRechnen('2 × (1 + 0,5)')).toMatchObject({ cent: 300, rechnung: true });
+  });
 });

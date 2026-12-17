@@ -1189,6 +1189,7 @@ describe('kalender', () => {
         'feedback.kommentar',
         'feedback.status',
         'belege.eingereicht',
+        'belege.posteingang',
         'belege.status',
         'finanzen.festgeschrieben',
         'finanzen.festschreibung_faellig',
@@ -1197,6 +1198,8 @@ describe('kalender', () => {
         'schulungen.bestaetigen',
         'schulungen.unbestaetigt',
         'mitglieder.aktiviert',
+        'kontingente.abschliessen',
+        'kontingente.finanzen',
       ]);
       expect(anfang[5]).toMatchObject({ aktiv: true, abschaltbar: false });
       expect(

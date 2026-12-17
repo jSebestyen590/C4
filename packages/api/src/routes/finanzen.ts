@@ -13,12 +13,24 @@ import {
   type SteuersatzZeitraumDto,
   belegEntwurfDatenSchema,
   belegVerwerfenSchema,
+  posteingangAbfrageSchema,
+  posteingangGrundSchema,
+  type PosteingangAbrufDto,
+  type PosteingangDetailDto,
+  type PosteingangDto,
+  type PosteingangEintragDto,
+  type PosteingangStatusDto,
   formatEuro,
   type EinreichungDetailDto,
   type EinreichungAuswahlDto,
   type EinreichungDto,
   belegDateiUploadSchema,
   belegEntwurfSchema,
+  eRechnungLesenSchema,
+  eRechnungVorbelegung,
+  type BelegDubletteDto,
+  type BelegEntwurfDaten,
+  type ERechnungLesenDto,
   artikelAendernSchema,
   belegeAbfrageSchema,
   type ArtikelDto,
@@ -104,7 +116,15 @@ import {
   KontoUngueltig,
   StornoKonflikt,
 } from '../finanzen';
-import { BelegWarnungenOffen, type EinreichungEintrag } from '../finanzenBelege';
+import {
+  BelegWarnungenOffen,
+  type EinreichungEintrag,
+  type ERechnungAnhang,
+  type PosteingangAktion,
+  type PosteingangEintrag,
+} from '../finanzenBelege';
+import { eRechnungAusArchiv } from '../eRechnung/datei';
+import { rechnungsstellerFinden } from '../eRechnung/rechnungssteller';
 import { bestEffort, type Sendung } from '../benachrichtigungen';
 import { mitgliederMitRecht } from '../privatpartyBenachrichtigungen';
 import { WarenKonflikt, WarenUngueltig } from '../waren';
@@ -130,8 +150,73 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
   /** Display data of the creators in Finanzen DTOs; null if the member has no profile any more. */
   const finanzenMitglieder = () => finanzenMitgliederLaden(deps);
 
+  /**
+   * What the API reads from the file of a draft (never what the client says). `undefined`: keep the stored
+   * result (same file as before). A file that cannot be read (logged) counts as no e-invoice; the draft is
+   * saved anyway.
+   */
+  const eRechnungFuerEntwurf = async (
+    daten: BelegEntwurfDaten,
+    vorher?: { daten: BelegEntwurfDaten; eRechnungPruefung: unknown },
+  ): Promise<ERechnungAnhang | undefined> => {
+    const datei = daten.datei;
+    if (!datei) return { modell: null, pruefung: null };
+    const gleicheDatei = vorher?.daten.datei?.sha256 === datei.sha256;
+    // An XML file always yields a result: none stored means it was never read.
+    if (gleicheDatei && (datei.typ !== 'application/xml' || vorher?.eRechnungPruefung))
+      return undefined;
+    try {
+      const gelesen = await eRechnungAusArchiv(deps.finanzarchiv, datei);
+      return { modell: gelesen?.modell ?? null, pruefung: gelesen?.pruefung ?? null };
+    } catch (err) {
+      console.error('E-invoice of a Beleg file could not be read', err);
+      // Never keep the result of another file; the same file keeps what is stored.
+      return gleicheDatei ? undefined : { modell: null, pruefung: null };
+    }
+  };
+
   const anzeigeName = (m: FinanzMitgliedDto | null) =>
     m ? (m.username ?? `${m.vorname} ${m.nachname}`) : 'Jemand';
+
+  /** A row of the Posteingang list: mail head plus what the e-invoice says (booked entries: what the Beleg says). */
+  const posteingangZeile = (
+    e: PosteingangEintrag,
+    mitglied: (sub: string) => FinanzMitgliedDto | null,
+  ): PosteingangEintragDto => {
+    const g = e.gebucht;
+    return {
+      id: e.id,
+      status: e.status,
+      absender: g ? g.absender : e.mail?.vonName || e.mail?.von || null,
+      absenderAdresse: g ? null : (e.mail?.von ?? null),
+      betreff: g ? g.betreff : (e.mail?.betreff ?? null),
+      eingang: g ? (g.eingang ?? g.am) : (e.mail?.eingang ?? e.erstelltAm),
+      lieferant: g ? g.lieferant : e.eRechnung?.verkaeufer.name?.trim() || null,
+      betragCent: g ? g.betragCent : (e.eRechnung?.summen.bruttoCent ?? null),
+      rechnungsdatum: g ? g.rechnungsdatum : e.eRechnung?.datum || null,
+      pruefstufe: g ? g.pruefstufe : (e.eRechnungPruefung?.stufe ?? null),
+      hatDatei: g ? g.dateiName !== null : e.daten.datei !== null,
+      dateiName: g ? g.dateiName : (e.daten.datei?.name ?? null),
+      verworfenGrund: e.verworfenGrund,
+      verworfenAm: e.verworfenAm,
+      anhangNr: e.anhangNr,
+      anhaengeGesamt: e.anhaengeGesamt,
+      doppelteNummer: e.doppelteNummer,
+      beleg: g ? { id: g.belegId, nummer: g.belegNummer } : null,
+      gebuchtAm: g?.am ?? null,
+      gebuchtVon: g ? mitglied(g.von) : null,
+    };
+  };
+
+  /** Turns the result of a status change of a Posteingang entry into an error; `falsch` is the 409 text. */
+  const posteingangErgebnis = (aktion: PosteingangAktion, falsch: string) => {
+    if (aktion === 'fehlt') throw new HTTPException(404, { message: 'Eintrag nicht gefunden' });
+    if (aktion === 'falscher_status') throw new HTTPException(409, { message: falsch });
+    if (aktion === 'ohne_datei')
+      throw new HTTPException(409, {
+        message: 'Eine Mail ohne Anhang kannst du nur verwerfen.',
+      });
+  };
 
   /** Sends a push after the request's work is done; a failure never fails the request. */
   const pushSenden = (sendung: () => Promise<Sendung | null>) =>
@@ -511,7 +596,7 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
         zValidator('json', rechnungsstellerEingabeSchema),
         async (c) => {
           const id = await deps.finanzen
-            .rechnungsstellerAnlegen(c.req.valid('json').name)
+            .rechnungsstellerAnlegen(c.req.valid('json'))
             .catch(finanzenFehler);
           return c.json({ id }, 201);
         },
@@ -561,12 +646,17 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
           deps.finanzen.beleg(c.req.param('id')),
           finanzenMitglieder(),
         ]);
-        const { mitgliedId, erstelltVon, eingereichtVon, datei, ...beleg } = gefunden(
+        const { mitgliedId, erstelltVon, eingereichtVon, datei, privat, ...beleg } = gefunden(
           b,
           'Beleg nicht gefunden',
         );
         const dto: BelegDetailDto = {
           ...beleg,
+          privat: privat && {
+            positionen: privat.positionen,
+            privatCent: privat.privatCent,
+            mitglied: privat.mitgliedId ? mitglied(privat.mitgliedId) : null,
+          },
           mitglied: mitgliedId ? mitglied(mitgliedId) : null,
           erstelltVon: mitglied(erstelltVon),
           eingereichtVon: eingereichtVon ? mitglied(eingereichtVon) : null,
@@ -574,6 +664,70 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
         };
         return c.json(dto);
       })
+      // Reads the e-invoice of an uploaded file (XML or ZUGFeRD/Factur-X PDF) and prepares a draft from it.
+      .post(
+        '/finanzen/belege/e-rechnung-lesen',
+        auth,
+        finanzenBuchen,
+        zValidator('json', eRechnungLesenSchema),
+        async (c) => {
+          const { datei } = c.req.valid('json');
+          let gelesen;
+          try {
+            gelesen = await eRechnungAusArchiv(deps.finanzarchiv, datei);
+          } catch (err) {
+            console.error('E-invoice could not be read', err);
+            throw new HTTPException(404, { message: 'Die Datei liegt nicht im Archiv.' });
+          }
+          if (!gelesen) return c.json<ERechnungLesenDto>({ erkannt: false });
+          const { modell, pruefung } = gelesen;
+          let dto: ERechnungLesenDto = {
+            erkannt: true,
+            modell,
+            pruefung,
+            vorschlag: null,
+            rechnungsstellerId: null,
+            neuerRechnungssteller: null,
+            dublette: null,
+            bezugBeleg: null,
+            kategorieId: null,
+          };
+          if (modell) {
+            const treffer = rechnungsstellerFinden(
+              await deps.finanzen.rechnungssteller(false),
+              modell.verkaeufer,
+            );
+            const historie = treffer
+              ? await deps.finanzen.rechnungsstellerHistorie(treffer.id, modell.nummer)
+              : null;
+            // The booked Beleg the invoice refers to (BT-25), found like the duplicate check.
+            let bezugBeleg: BelegDubletteDto | null = null;
+            if (treffer)
+              for (const bezug of modell.bezuege) {
+                bezugBeleg =
+                  (await deps.finanzen.rechnungsstellerHistorie(treffer.id, bezug.nummer))
+                    .dublette ?? null;
+                if (bezugBeleg) break;
+              }
+            dto = {
+              ...dto,
+              bezugBeleg,
+              vorschlag: eRechnungVorbelegung(modell, historie?.kategorieId ?? null),
+              rechnungsstellerId: treffer?.id ?? null,
+              neuerRechnungssteller: treffer
+                ? null
+                : {
+                    name: modell.verkaeufer.name?.trim() || 'Unbekannt',
+                    ustId: modell.verkaeufer.ustIdNr,
+                    steuernummer: modell.verkaeufer.steuernummer,
+                  },
+              dublette: historie?.dublette ?? null,
+              kategorieId: historie?.kategorieId ?? null,
+            };
+          }
+          return c.json(dto);
+        },
+      )
       .post('/finanzen/belege/:id/kopieren', auth, finanzenBuchen, async (c) => {
         const id = gefunden(
           await deps.finanzen.entwurfKopieren(c.req.param('id'), c.get('user').sub),
@@ -587,9 +741,11 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
         finanzenBuchen,
         zValidator('json', belegEntwurfSchema),
         async (c) => {
+          const daten = c.req.valid('json').daten;
           const id = await deps.finanzen.entwurfAnlegen(
-            c.req.valid('json').daten,
+            daten,
             c.get('user').sub,
+            await eRechnungFuerEntwurf(daten),
           );
           return c.json({ id }, 201);
         },
@@ -615,6 +771,9 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
           erstelltVon: mitglied(entwurf.erstelltVon),
           erstelltAm: entwurf.erstelltAm,
           geaendertAm: entwurf.geaendertAm,
+          eRechnung: entwurf.eRechnung,
+          eRechnungPruefung: entwurf.eRechnungPruefung,
+          posteingang: entwurf.posteingang,
         };
         return c.json(dto);
       })
@@ -624,14 +783,31 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
         finanzenBuchen,
         zValidator('json', belegEntwurfSchema),
         async (c) => {
+          const id = c.req.param('id');
+          const daten = c.req.valid('json').daten;
+          const vorher = gefunden(await deps.finanzen.entwurf(id), 'Entwurf nicht gefunden');
+          // The file of an entry from the Rechnungs-Mail inbox is the received business letter: it stays as it is.
+          if (vorher.posteingang && daten.datei?.sha256 !== vorher.daten.datei?.sha256)
+            throw new HTTPException(409, {
+              message: 'Die Datei eines Posteingang-Eintrags kann nicht geändert werden.',
+            });
           gefunden(
-            await deps.finanzen.entwurfSpeichern(c.req.param('id'), c.req.valid('json').daten),
+            await deps.finanzen.entwurfSpeichern(
+              id,
+              daten,
+              await eRechnungFuerEntwurf(daten, vorher),
+            ),
             'Entwurf nicht gefunden',
           );
           return c.json({ ok: true });
         },
       )
       .delete('/finanzen/beleg-entwuerfe/:id', auth, finanzenBuchen, async (c) => {
+        if (await deps.finanzen.posteingangEintrag(c.req.param('id')))
+          throw new HTTPException(409, {
+            message:
+              'Ein Eingang aus dem Posteingang kann nicht gelöscht werden, verwirf ihn mit Grund.',
+          });
         gefunden(await deps.finanzen.entwurfLoeschen(c.req.param('id')), 'Entwurf nicht gefunden');
         return c.json({ ok: true });
       })
@@ -695,6 +871,125 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
           return c.json({ ok: true });
         },
       )
+      // ----- Posteingang (mails of the Rechnungs-Mail inbox, see docs/finanzen.md)
+      .get('/finanzen/posteingang-status', auth, finanzenLesen, async (c) => {
+        const [eingerichtet, stand, offen] = await Promise.all([
+          deps.rechnungsmail.eingerichtet(),
+          deps.rechnungsmailStand.status(),
+          deps.finanzen.posteingangOffen(),
+        ]);
+        const dto: PosteingangStatusDto = {
+          eingerichtet,
+          letzterAbruf: stand.letzterAbruf?.toISOString() ?? null,
+          fehler: stand.fehler,
+          offen,
+        };
+        return c.json(dto);
+      })
+      .post('/finanzen/posteingang/abrufen', auth, finanzenBuchen, async (c) => {
+        if (!(await deps.rechnungsmail.eingerichtet()))
+          throw new HTTPException(409, {
+            message: 'Das Rechnungs-Postfach ist noch nicht eingerichtet.',
+          });
+        const ergebnis = await deps.rechnungsmailAbrufen(new Date());
+        if (ergebnis.laeuftSchon)
+          throw new HTTPException(409, { message: 'Der Abruf läuft gerade schon.' });
+        if (ergebnis.fehler)
+          throw new HTTPException(502, { message: 'Der Abruf ist fehlgeschlagen.' });
+        const dto: PosteingangAbrufDto = {
+          neu: ergebnis.neu,
+          doppelt: ergebnis.doppelt,
+          fehler: null,
+        };
+        return c.json(dto);
+      })
+      .get(
+        '/finanzen/posteingang',
+        auth,
+        finanzenLesen,
+        zValidator('query', posteingangAbfrageSchema),
+        async (c) => {
+          const [liste, mitglied] = await Promise.all([
+            deps.finanzen.posteingang(c.req.valid('query').ansicht),
+            finanzenMitglieder(),
+          ]);
+          const dto: PosteingangDto = {
+            eintraege: liste.map((e) => posteingangZeile(e, mitglied)),
+          };
+          return c.json(dto);
+        },
+      )
+      .get('/finanzen/posteingang/:id', auth, finanzenLesen, async (c) => {
+        const [e, mitglied] = await Promise.all([
+          deps.finanzen.posteingangEintrag(c.req.param('id')),
+          finanzenMitglieder(),
+        ]);
+        const eintrag = gefunden(e, 'Eintrag nicht gefunden');
+        const datei = eintrag.daten.datei;
+        const dto: PosteingangDetailDto = {
+          ...posteingangZeile(eintrag, mitglied),
+          mail: eintrag.mail,
+          datei: datei && { ...datei, url: await deps.finanzarchiv.anzeigeUrl(datei.schluessel) },
+          mailUrl: eintrag.mailSchluessel
+            ? await deps.finanzarchiv.anzeigeUrl(eintrag.mailSchluessel)
+            : null,
+          eRechnung: eintrag.eRechnung,
+          eRechnungPruefung: eintrag.eRechnungPruefung,
+          entscheidungen: eintrag.entscheidungen.map((x) => ({
+            id: x.id,
+            entscheidung: x.entscheidung,
+            grund: x.grund,
+            von: mitglied(x.von),
+            am: x.am,
+          })),
+          geschwister: eintrag.geschwister,
+        };
+        return c.json(dto);
+      })
+      .post('/finanzen/posteingang/:id/uebernehmen', auth, finanzenBuchen, async (c) => {
+        const id = c.req.param('id');
+        posteingangErgebnis(
+          await deps.finanzen.posteingangUebernehmen(id, c.get('user').sub, new Date()),
+          'Der Eingang wurde schon bearbeitet.',
+        );
+        return c.json({ id });
+      })
+      .post(
+        '/finanzen/posteingang/:id/verwerfen',
+        auth,
+        finanzenBuchen,
+        zValidator('json', posteingangGrundSchema),
+        async (c) => {
+          posteingangErgebnis(
+            await deps.finanzen.posteingangVerwerfen(
+              c.req.param('id'),
+              c.req.valid('json').grund,
+              c.get('user').sub,
+              new Date(),
+            ),
+            'Der Eingang wurde schon bearbeitet.',
+          );
+          return c.json({ ok: true });
+        },
+      )
+      .post(
+        '/finanzen/posteingang/:id/wieder-oeffnen',
+        auth,
+        finanzenBuchen,
+        zValidator('json', posteingangGrundSchema),
+        async (c) => {
+          posteingangErgebnis(
+            await deps.finanzen.posteingangWiederOeffnen(
+              c.req.param('id'),
+              c.req.valid('json').grund,
+              c.get('user').sub,
+              new Date(),
+            ),
+            'Nur verworfene Eingänge kannst du wieder öffnen.',
+          );
+          return c.json({ ok: true });
+        },
+      )
       // ----- Einreichungen of members (own ones only)
       .post(
         '/finanzen/einreichungen/upload',
@@ -745,7 +1040,11 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
           });
           let id: string;
           try {
-            id = await deps.finanzen.einreichungAnlegen(daten, sub);
+            id = await deps.finanzen.einreichungAnlegen(
+              daten,
+              sub,
+              await eRechnungFuerEntwurf(daten),
+            );
           } catch (err) {
             return finanzenFehler(err);
           }

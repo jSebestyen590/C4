@@ -657,7 +657,7 @@ export const protokolleRoutes = (ctx: RoutenKontext) => {
         auth,
         protokolleLesen,
         zValidator('query', protokollSucheAnfrageSchema),
-        async (c) => c.json({ treffer: await deps.protokollSuche.suchen(c.req.valid('query')) }),
+        async (c) => c.json(await deps.protokollSuche.suchen(c.req.valid('query'))),
       )
       .get('/protokolle/archiv/:id', auth, protokolleLesen, async (c) => {
         const a = gefunden(

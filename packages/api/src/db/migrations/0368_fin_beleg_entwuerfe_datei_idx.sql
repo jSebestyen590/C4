@@ -1,0 +1,1 @@
+CREATE INDEX ASYNC IF NOT EXISTS fin_beleg_entwuerfe_datei_idx ON fin_beleg_entwuerfe (datei_sha256)

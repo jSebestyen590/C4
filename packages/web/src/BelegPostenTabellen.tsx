@@ -98,7 +98,7 @@ const SPALTEN: Record<BelegPostenArt, readonly Spalte[]> = {
   ],
   leergut: [
     { name: 'Beschreibung', breite: '38%' },
-    { name: 'Anzahl zurück', breite: '13%', rechts: true },
+    { name: 'Anzahl zurück', breite: '13%', rechts: true, hilfe: HILFE.belege.leergutAnzahl },
     {
       name: 'Pfand je Stück',
       breite: '18%',
@@ -331,8 +331,8 @@ function PostenTabellenZeile({
     <Table.Td>
       <TextInput
         size="sm"
-        aria-label={`${art === 'ware' ? 'Anzahl Gebinde' : art === 'leergut' ? 'Anzahl zurück' : 'Anzahl'}, ${zeile}`}
-        inputMode="decimal"
+        aria-label={`${art === 'ware' ? 'Anzahl Gebinde' : art === 'leergut' ? 'Anzahl zurück (− = Pfand bezahlt)' : 'Anzahl'}, ${zeile}`}
+        inputMode={art === 'leergut' ? 'text' : 'decimal'}
         autoComplete="off"
         value={p.anzahl}
         onChange={(e) => onAendern({ anzahl: e.currentTarget.value })}

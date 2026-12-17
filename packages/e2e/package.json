@@ -8,7 +8,11 @@
     "typecheck": "tsc -p ."
   },
   "devDependencies": {
-    "@playwright/test": "^1.60.0",
-    "@types/node": "^26.6.11"
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^26.6.11",
+    "@types/nodemailer": "^8.0.2",
+    "imapflow": "^2.12.2",
+    "nodemailer": "^10.6.4",
+    "pdf-lib": "^1.17.1"
   }
 }

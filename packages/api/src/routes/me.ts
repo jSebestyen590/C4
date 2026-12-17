@@ -5,12 +5,15 @@ import {
   emailAendernSchema,
   emailBestaetigenSchema,
   mitgliedAktualisierenSchema,
+  passwortAendernSchema,
   profilbildAnfrageSchema,
   setUsernameSchema,
   type Me,
+  type PasskeysAnzahl,
 } from '@c4/shared';
 import { UsernameTakenError } from '../admin';
 import { CodeUngueltig, EmailVergeben, NeuAnmeldungNoetig } from '../emailaenderung';
+import { AktuellesPasswortFalsch, PasswortZuSchwach, ZuvieleVersuche } from '../passwortaenderung';
 import { kanaeleSchreiben } from '../mitglieder';
 import { meldeMitgliedAktiviert } from '../mitgliedAktiviertBenachrichtigung';
 import { profilbildPrefix } from '../profilbilder';
@@ -28,6 +31,26 @@ async function emailAenderung(aktion: () => Promise<void>): Promise<void> {
     if (err instanceof EmailVergeben)
       throw new HTTPException(409, { message: 'E-Mail-Adresse bereits vergeben' });
     if (err instanceof CodeUngueltig) throw new HTTPException(400, { message: 'Ungültiger Code' });
+    throw err;
+  }
+}
+
+/** Maps the password-change errors to HTTP statuses the web app can tell apart. */
+async function passwortAenderung(aktion: () => Promise<void>): Promise<void> {
+  try {
+    await aktion();
+  } catch (err) {
+    if (err instanceof NeuAnmeldungNoetig)
+      throw new HTTPException(403, { message: 'Erneute Anmeldung erforderlich' });
+    if (err instanceof AktuellesPasswortFalsch)
+      throw new HTTPException(400, { message: 'Aktuelles Passwort falsch' });
+    if (err instanceof PasswortZuSchwach)
+      throw new HTTPException(400, {
+        message:
+          'Das neue Passwort erfüllt die Regeln nicht: mindestens 12 Zeichen, Groß- und Kleinbuchstaben und eine Ziffer.',
+      });
+    if (err instanceof ZuvieleVersuche)
+      throw new HTTPException(429, { message: 'Zu viele Versuche, versuch es später noch mal' });
     throw err;
   }
 }
@@ -104,6 +127,29 @@ export const meRoutes = (ctx: RoutenKontext) => {
         return c.json({ ok: true });
       },
     )
+    .put(
+      '/me/passwort',
+      auth,
+      profilBearbeiten,
+      zValidator('json', passwortAendernSchema),
+      async (c) => {
+        const { aktuellesPasswort, neuesPasswort } = c.req.valid('json');
+        await passwortAenderung(() =>
+          deps.passwortaenderung.aendern(c.get('accessToken'), aktuellesPasswort, neuesPasswort),
+        );
+        return c.json({ ok: true });
+      },
+    )
+    .get('/me/passkeys', auth, async (c) => {
+      try {
+        const anzahl: PasskeysAnzahl = { anzahl: await deps.passkeys.anzahl(c.get('accessToken')) };
+        return c.json(anzahl);
+      } catch (err) {
+        if (err instanceof NeuAnmeldungNoetig)
+          throw new HTTPException(403, { message: 'Erneute Anmeldung erforderlich' });
+        throw err;
+      }
+    })
     .get('/me/mitglied', auth, profilBearbeiten, async (c) => {
       const row = await deps.mitglieder.holen(c.get('user').sub);
       if (!row) throw new HTTPException(404, { message: 'Mitglied nicht gefunden' });

@@ -1,0 +1,1 @@
+DROP INDEX IF EXISTS kontingent_abschluesse_storno_idx

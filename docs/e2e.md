@@ -4,7 +4,7 @@
 
 Das Paket `packages/e2e` (`@c4/e2e`) prüft die App automatisiert im Browser (Playwright, nur Chromium) gegen
 `https://dev.c4-leipzig.de/app/` oder gegen den lokalen Stack mit dev-Ressourcen (siehe Einrichtung). Der Lauf ist deutlich billiger als ein `browser-check` im eingebauten Browser und
-wird vom `tester`-Agenten ausgeführt. Es gibt einen **Layout-Smoke-Test über alle Routen** und **Flow-Specs** (`schulungen.spec.ts`, `rechte-ueberlassen.spec.ts`, `feedback.spec.ts`, `themen.spec.ts`). Die Tests laufen **nicht in CI**.
+wird vom `tester`-Agenten ausgeführt. Es gibt einen **Layout-Smoke-Test über alle Routen** und **Flow-Specs** (`schulungen.spec.ts`, `rechte-ueberlassen.spec.ts`, `feedback.spec.ts`, `themen.spec.ts`, `passwort.spec.ts`, `passkey-abfrage.spec.ts`). Die Tests laufen **nicht in CI**.
 
 Abschnitte: Einrichtung, Aufruf, Projekte und Prüfungen, Routen pflegen, Ausnahmen, Flow-Specs, Testdaten, Grenzen.
 
@@ -21,8 +21,11 @@ Passwort steht nie im Repo, im Chat oder in Testausgaben. Optional
 dev-Datenbank, -Buckets, -Secrets und -Cognito. Ein Deploy ist nur nötig, wenn der Branch Migrationen oder Secrets
 ändert.
 
-Das Setup-Projekt meldet sich bei jedem Lauf neu über die Cognito-Hosted-UI an (`setup/login.setup.ts`) und schreibt
-`.auth/state.json`. Außerdem löst es per API-Aufruf IDs für Routen mit Parametern auf (`setup/idQuellen.ts`) und legt
+Das Setup-Projekt meldet sich über die Managed Login an (`setup/login.setup.ts`) und schreibt `.auth/state.json`.
+Gespeicherte Anmeldungen (auch `.auth/benutzer/`) verwendet es wieder, weil jede Managed-Login-Anmeldung eine Code-Mail
+verschickt und Cognito dabei drosselt. Neu angemeldet wird, wenn die Datei fehlt, das Access-Token (60 Minuten) in
+weniger als 20 Minuten abläuft oder die `baseURL` einen anderen Origin hat (lokal ↔ dev); `E2E_NEU_ANMELDEN=1`
+erzwingt es. Das Setup hat keine Retries. Außerdem löst es per API-Aufruf IDs für Routen mit Parametern auf (`setup/idQuellen.ts`) und legt
 sie in `.auth/ids.json` ab, Schlüssel ist der Router-Pfad. Ist eine Liste leer, wird die Route mit Begründung
 übersprungen.
 
@@ -58,7 +61,7 @@ Der Smoke-Test liest nur und legt nichts an.
 `routen.ts` listet alle Routen der App. `routen-vollstaendig.spec.ts` vergleicht sie mit dem Router von `packages/web`
 und schlägt fehl, wenn eine Route fehlt oder überzählig ist. Eine neue Route braucht deshalb einen Eintrag in
 `routen.ts`; hat sie einen Parameter (z. B. `:id`), zusätzlich einen Eintrag in `setup/idQuellen.ts`, der die ID per
-API ermittelt.
+API ermittelt. Braucht eine Route mehrere Parameter (z. B. `/kalender/events/:id/kontingente/:kontingentId`), füllt `IdQuelle.zusatz` die weiteren Parameter aus Feldern desselben Listenelements (`zusatz: { id: 'eventId' }`).
 
 Nicht erfasst ist die öffentliche Kiosk-Seite `/monitor/anzeige/:token`: Sie steht in `main.tsx` (nicht in `App.tsx` oder
 `routes/*Routen.tsx`), braucht keinen Login, das Token steht im Bearbeiten-Modal eines Monitors, und sie hat keine
@@ -84,7 +87,8 @@ Fachliche Abläufe werden erst zur Spec, wenn das Feature stabil ist (letzte Fee
 - Wiederkehrende Bedienung (z. B. `ZahlFeld`, Mitglied wählen, Bestätigungsdialog) als Helfer in `packages/e2e/helfer/`;
   vor einer neuen Spec dort nachsehen, neue Helfer dort ablegen. Bisher: `bedienung.ts` (`zahlFeld`, `waehle` für
   Mantine-Selects, `waehleMitglied`/`leereMehrfachauswahl` für Mitglieder-Mehrfachauswahlen, `dialog`, `berlinZeit`, `mitgliedWaehlen` für `MitgliedSelect`, `bestaetigen`, `meldungenSchliessen`, `keinHorizontalScroll`, `alsDesktop` für einen 1440x900-Kontext als Testuser2, `schreibeNotiz` für die Notizen eines Protokoll-Bausteins) und
-  `api.ts` (`api(request, zustandsDatei?)` mit dem Login-Token aus `.auth/state.json` bzw. dem eines weiteren Testusers, Schulungs-Fabriken, Themen-Fabriken `legeThemaAn`/`raeumeThemenAuf`, `legeSitzungAn`/`raeumeSitzungAuf` (Sitzung samt Protokoll), `suffix()`, `datumIso()`).
+  `api.ts` (`api(request, zustandsDatei?)` mit dem Login-Token aus `.auth/state.json` bzw. dem eines weiteren Testusers, Schulungs-Fabriken, Themen-Fabriken `legeThemaAn`/`raeumeThemenAuf`, `legeSitzungAn`/`raeumeSitzungAuf` (Sitzung samt Protokoll), `suffix()`, `datumIso()`) und
+  `kontingente.ts` (Kontingente: `holeBetraege`/`setzeBetraege`, `legeEventAn`, `legeKontingentAn`, `raeumeEventAuf`, `standFeld`, `taste`, `storniereNeuestenEintrag`).
   Optionen und Pillen einer Mehrfachauswahl unterscheidet nur die Sichtbarkeit (`getByText(...).filter({ visible: true })`).
 - Vorbedingungen möglichst per API anlegen statt über die Oberfläche (schneller, weniger anfällig).
 - Fehler aus der Playwright-Ausgabe und `test-results/**/error-context.md` (Seitenbaum zum Fehlerzeitpunkt) beheben,
@@ -107,6 +111,14 @@ Prod-Release darf der dev-Bestand gelöscht werden.
 
 `bon-scan.spec.ts`: Belege-Datei-Upload (Bon-Scan, Foto, PDF) auf `/belege/einreichen`; Testbilder sind im Browser erzeugte JPEGs (`jpegDatei`), das PDF ein Minimal-Buffer. Es wird nichts eingereicht, jede Datei wird mit „Entfernen" wieder gelöst (die hochgeladenen Dateien liegen im Archiv). Ohne Kamera: `getUserMedia` wird per `addInitScript` entfernt, damit der Scanner auf den Datei-Input zurückfällt. Der Zuschnitt-Rahmen wird über die Griffe von `react-image-crop` (CSS-Klasse, keine Rolle) gezogen.
 
+`kontingente.spec.ts`: Events und Kontingente tragen Präfix `E2E` und Suffix; Vorbedingungen (Event, Kontingent, Betragsliste) legt die Spec per API an. Die Betragsliste ist ein einziger Datensatz: jede Spec merkt sich den Stand, setzt die Liste, die sie braucht, und stellt den alten Stand in `finally` wieder her. Ein Event mit Kontingenten lässt sich nicht löschen (die Buchungen bleiben), deshalb schließt `raeumeEventAuf` offene Kontingente ab (Rest ausgezahlt bzw. bar bezahlt), verwirft Rechnungsentwürfe und sagt das Event ab. Die abgeschlossenen E2E-Kontingente bleiben stehen. Das Chromium dieser Umgebung meldet auch ohne Touch `(pointer: coarse)`; für den Desktop-Teil der Rechentastatur überschreibt die Spec `matchMedia` im Kontext. Nicht geprüft: das grüne Aufleuchten der Taste vor der Serverantwort (CSS-Klasse mit Hash) und Web-Push (Erinnerungen, Tageshinweis). Bekannte Mängel der App, die die Spec nur vermerkt (Annotation „Mangel“) statt zu scheitern: das Tastenfeld scrollt das Feld beim ersten Öffnen nicht über sich, und ein Tipp auf „Abstreichen“ bei offenem Tastenfeld schließt zunächst nur das Tastenfeld.
+
+`e-rechnung.spec.ts`: E-Rechnung im Beleg-Eingang (Upload per `setInputFiles` mit Buffer, Dateien aus den Fixtures in `packages/shared/src/eRechnung/fixtures/` über `helfer/eRechnung.ts`). Rechnungssteller, USt-IdNr. und Rechnungsnummer sind je Lauf eindeutig (Prefix `E2E`), die Tests laufen seriell: der erste bucht einen Teilbeleg, die anderen erkennen ihn als Dublette. Gebuchte Belege bleiben (GoBD, nicht löschbar); in `afterAll` werden übrige Entwürfe gelöscht und die Rechnungssteller archiviert. Die ZUGFeRD-PDF wird mit `pdf-lib` erzeugt (devDependency von `packages/e2e`). Mantine-Switches brauchen `setChecked(..., { force: true })` (die Spur verdeckt das Input); Selects mit Info-Knopf im Label (Zahlweg, Rechnungssteller, Mitglied) werden über den Platzhalter gefunden.
+
+`posteingang.spec.ts`: Posteingang der E-Rechnung (Mail-Eingang, übernehmen, buchen, verwerfen, Ansichten, Geschwister-Einträge, Mail ohne Anhang, doppelte Rechnungsnummer). Die Testmails legt `helfer/rechnungsmail.ts` per IMAP APPEND direkt in die INBOX des dev-Rechnungspostfachs (kein SMTP, `imapflow` und `nodemailer` als devDependencies). Die Zugangsdaten liest der Helfer zur Laufzeit mit der AWS-CLI aus dem Secret `c4-dev-secrets`, Abschnitt `rechnungsmail` (`AWS_PROFILE=C4`, also nur dev und nur mit AWS-Zugang auf dem Rechner; sie werden nie geloggt oder gespeichert). Der Abruf überspringt Dateien, deren SHA-256 schon als Entwurf oder Beleg existiert: Jede PDF und jedes XML trägt deshalb die Lauf-Kennung (PDF-Text, Rechnungssteller und Rechnungsnummer im XML), Betreff und Dateinamen tragen Präfix `E2E`. Danach löst `posteingangAbrufen` den Abruf aus (`POST /api/finanzen/posteingang/abrufen`; 409 „läuft gerade schon“, z. B. vom 5-Minuten-Job, wird wiederholt), und `eingangFinden` wartet per API auf die Einträge zum Betreff. Die Tests laufen seriell und bauen aufeinander auf (Mail A wird gebucht, die Mail mit gleicher Rechnungsnummer erkennt sie als Dublette). Gebuchte Belege bleiben (GoBD); in `afterAll` werden die übrigen Einträge des Laufs verworfen und der Rechnungssteller archiviert, mit `E2E_POSTEINGANG_BEHALTEN=1` bleiben sie für einen Sichtcheck offen. Die Liste zeigt den Betreff nicht, Zeilen werden über den Dateinamen gefunden; „Zum Beleg-Entwurf“, „Zum Posteingang-Eintrag“ und „Im Posteingang verwerfen“ sind Links, keine Buttons.
+
+`passwort.spec.ts`: ändert kurz das Passwort von `Testuser4` (Zufallspasswort nur im Speicher, Trace und Screenshots aus) und setzt es sofort wieder auf `E2E_PASSWORD` zurück, mit dem neuen als „aktuellem“ Passwort; das ersetzt eine Anmeldung mit dem neuen Passwort (keine Code-Mail). Der Pool hat keine Passwort-Historie. Den Fall „falsches aktuelles Passwort“ prüft sie nicht: Jeder Fehlversuch erhöht Cognitos Sperrzähler, nach einigen Läufen drosselt Cognito das Konto ("Zu viele Versuche", bis ca. 15 Minuten). Kurze Drosselungen beim Speichern überbrückt die Spec mit Pausen. Bricht ein Lauf nach dem Ändern ab, setzt ein Admin das Passwort mit `aws cognito-idp admin-set-user-password --permanent` zurück.
+
 ## Grenzen
 
 Nur dev, nur Chromium (kein WebKit/iOS-Safari), nicht in CI. Visuelle Urteile (Überlappung, Farben) und neue, noch nicht
@@ -115,6 +127,9 @@ als Spec geschriebene Flows prüft weiter der `browser-check`-Agent.
 Flows ohne Spec: Abläufe, die Daten ändern, aber technisch nicht als Spec machbar sind (`Spec: nein` mit Grund im Plan).
 Sie bleiben Handarbeit für den `browser-check`-Agent.
 
-| Ablauf                | Plan                    | Grund                                                           |
-| --------------------- | ----------------------- | --------------------------------------------------------------- |
-| Zurückgeben im Profil | `rechte-ueberlassen.md` | Braucht eine Überlassung an Testuser2 von einem zweiten Account |
+| Ablauf                                 | Plan                     | Grund                                                           |
+| -------------------------------------- | ------------------------ | --------------------------------------------------------------- |
+| Zurückgeben im Profil                  | `rechte-ueberlassen.md`  | Braucht eine Überlassung an Testuser2 von einem zweiten Account |
+| Einladung und erste Anmeldung per Code | `passwortloser-login.md` | Braucht ein echtes Postfach für Einladung und Code              |
+| Passkey hinzufügen                     | `passwortloser-login.md` | Braucht ein echtes Gerät mit Passkey auf der Cognito-Domain     |
+| Passwort ändern: falsches aktuelles    | `passwortloser-login.md` | Jeder Fehlversuch erhöht Cognitos Sperrzähler (Drosselung)      |

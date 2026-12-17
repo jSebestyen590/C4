@@ -53,17 +53,25 @@ async function erwarteMarkierung(
   await expect.poll(() => markierungen(page, name), { timeout: 20_000 }).toBeGreaterThan(0);
 }
 
+/** Suche auf die Jahre der E2E-Archivdaten begrenzen (dev hat viele echte Archiv-PDFs, Seiten à 20 Treffer). */
+const JAHRE_E2E = 'von=2008&bis=2009';
+
 /** App-Treffer zu „vorstand“ (irgendeiner), `undefined` wenn dev keinen hat. */
 async function appTreffer(a: Api): Promise<TrefferApi | undefined> {
   const { treffer } = await a.get<{ treffer: TrefferApi[] }>('/api/protokolle/suche', {
     q: 'vorstand',
+    quelle: 'app',
   });
-  return treffer.find((t) => t.quelle === 'app');
+  return treffer[0];
 }
 
 /** Ist „E2E Löschtest“ über die Suche nach „irgendein“ auffindbar (API, ohne Oberfläche)? */
-async function imIndex(a: Api, q: string, titel: string): Promise<boolean> {
-  const { treffer } = await a.get<{ treffer: TrefferApi[] }>('/api/protokolle/suche', { q });
+async function imIndex(a: Api, q: string, titel: string, jahr: string): Promise<boolean> {
+  const { treffer } = await a.get<{ treffer: TrefferApi[] }>('/api/protokolle/suche', {
+    q,
+    von: jahr,
+    bis: jahr,
+  });
   return treffer.some((t) => t.titel === titel);
 }
 
@@ -95,6 +103,8 @@ test('Protokoll-Suche', async ({ page, request }) => {
   // 3-5: Suche „vorstand“
   await page.getByRole('link', { name: 'Suchen' }).click();
   await expect(page).toHaveURL(/\/protokolle\/suche/);
+  // Auf 2008-2009 eingegrenzt: dev hat viele echte Archiv-PDFs, die E2E-Sitzung läge sonst hinter der ersten Seite.
+  await page.goto(`protokolle/suche?${JAHRE_E2E}`);
   await suche(page, 'vorstand');
   const sitzung = karte(page, SITZUNG);
   await expect(sitzung).toBeVisible();
@@ -126,8 +136,9 @@ test('Protokoll-Suche', async ({ page, request }) => {
   await expect(page.getByText('Zur Liste')).toHaveCount(0);
   await page.keyboard.press('Escape');
 
-  // 9-10: Filter (Jahre)
-  await suche(page, 'vorstand');
+  // 9-10: Filter (Jahre), hier von Grund auf ohne Vorgabe
+  await page.goto('protokolle/suche?q=vorstand');
+  await expect(page.getByLabel('Es wird gesucht')).toBeHidden();
   await page.getByRole('button', { name: /^Filter/ }).click();
   await page.getByRole('combobox', { name: 'Von (Jahr)', exact: true }).click();
   const jahre = (await page.getByRole('option').allTextContents()).map(Number).filter(Boolean);
@@ -142,7 +153,7 @@ test('Protokoll-Suche', async ({ page, request }) => {
   await expect(archivKarten(page)).toHaveCount(1);
   // Zurücksetzen (über die URL, `q` bleibt)
   await page.goto('protokolle/suche?q=vorstand');
-  await expect(sitzung).toBeVisible();
+  await expect(page.getByLabel('Es wird gesucht')).toBeHidden();
 
   // 11-12: Quelle
   await page.getByRole('button', { name: /^Filter/ }).click();
@@ -158,6 +169,7 @@ test('Protokoll-Suche', async ({ page, request }) => {
   await page.getByRole('radiogroup').getByText('Alle', { exact: true }).click();
   await expect(page).not.toHaveURL(/quelle=/);
   await expect(page.getByRole('combobox', { name: 'Art' })).toHaveCount(0);
+  await page.goto(`protokolle/suche?q=vorstand&${JAHRE_E2E}`);
   await expect(sitzung).toBeVisible();
 
   // 13: zu kurz
@@ -187,6 +199,57 @@ test('Protokoll-Suche', async ({ page, request }) => {
   await suche(page, 'Vorstnad');
   await expect(sitzung.locator('mark', { hasText: 'Vorstand' }).first()).toBeVisible();
 
+  // 17: Sortierung nach Datum (nur sichtbar bei mehr als einem Treffer): erste Karte = erster Treffer der API
+  if (hatApp) {
+    const a = api(request);
+    const erster = async (sortierung: 'neu' | 'alt') =>
+      (
+        await a.get<{ treffer: TrefferApi[] }>('/api/protokolle/suche', {
+          q: 'vorstand',
+          sortierung,
+        })
+      ).treffer[0]!.titel;
+    const [neuTitel, altTitel] = [await erster('neu'), await erster('alt')];
+    await page.goto('protokolle/suche?q=vorstand');
+    const sortierung = page.getByRole('radiogroup', { name: 'Sortierung' });
+    const links = page.getByRole('main').getByRole('link').filter({ hasText: ' · ' });
+    await expect(sortierung).toBeVisible();
+    await expect(links.first()).toContainText(neuTitel);
+    await sortierung.getByText('Älteste zuerst', { exact: true }).click();
+    await expect(page).toHaveURL(/sortierung=alt/);
+    await expect(links.first()).toContainText(altTitel);
+    await sortierung.getByText('Neueste zuerst', { exact: true }).click();
+    await expect(page).not.toHaveURL(/sortierung=/);
+    await expect(links.first()).toContainText(neuTitel);
+  }
+
+  // 18: mehr als 20 Treffer: Zähler, „Weitere Treffer laden“
+  {
+    const a = api(request);
+    const { gesamt } = await a.get<{ gesamt: number }>('/api/protokolle/suche', { q: 'vorstand' });
+    await page.goto('protokolle/suche?q=vorstand');
+    const links = page.getByRole('main').getByRole('link').filter({ hasText: ' · ' });
+    if (gesamt > 20) {
+      await expect(page.getByText(`20 von ${gesamt} Protokollen`)).toBeVisible();
+      await expect(links).toHaveCount(20);
+      const mehr = page.getByRole('button', { name: 'Weitere Treffer laden' });
+      await mehr.scrollIntoViewIfNeeded();
+      await mehr.click();
+      const erwartet = Math.min(40, gesamt);
+      await expect(links).toHaveCount(erwartet);
+      await expect(
+        page.getByText(
+          erwartet < gesamt ? `${erwartet} von ${gesamt} Protokollen` : `${gesamt} Protokolle`,
+        ),
+      ).toBeVisible();
+    } else {
+      test.info().annotations.push({
+        type: 'Hinweis',
+        description: '18 übersprungen: höchstens 20 Treffer auf dev',
+      });
+    }
+  }
+
   // Schrift ≥ 16px, kein horizontales Scrollen, keine Konsolenfehler
   const schrift = await suchfeld(page).evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
   expect(schrift).toBeGreaterThanOrEqual(16);
@@ -206,8 +269,8 @@ test('Protokoll-Suche mit Treffer-Vorschau', async ({ page, request }) => {
   const sitzung = karte(page, SITZUNG);
   const kopf = dialog(page);
 
-  // 1-3: Karte öffnen
-  await page.goto('protokolle/suche');
+  // 1-3: Karte öffnen (auf 2008-2009 eingegrenzt, siehe JAHRE_E2E)
+  await page.goto(`protokolle/suche?${JAHRE_E2E}`);
   await suche(page, 'vorstand');
   await sitzung.getByText(SITZUNG, { exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`offen=archiv(%3A|:)${sitzungsId}`));
@@ -278,7 +341,9 @@ test('Protokoll-Suche mit Treffer-Vorschau', async ({ page, request }) => {
 
   // 8a: App-Treffer, zweite Fundstelle, alle Stellen durchlaufen
   if (app) {
-    await suche(page, 'vorstand');
+    // Nur Quelle „App“: der App-Treffer liegt außerhalb von 2008-2009.
+    await page.goto('protokolle/suche?q=vorstand&quelle=app');
+    await expect(page.getByLabel('Es wird gesucht')).toBeHidden();
     const appKarte = page
       .getByRole('main')
       .getByRole('link')
@@ -309,6 +374,7 @@ test('Protokoll-Suche mit Treffer-Vorschau', async ({ page, request }) => {
   }
 
   // 8b: genau eine Stelle
+  await page.goto(`protokolle/suche?${JAHRE_E2E}`);
   await suche(page, 'gedruckt');
   await karte(page, MV).getByText(MV, { exact: true }).click();
   await expect(zaehler(page, 1)).toHaveText('1 / 1');
@@ -317,7 +383,7 @@ test('Protokoll-Suche mit Treffer-Vorschau', async ({ page, request }) => {
   await kopf.getByRole('button', { name: 'Vorschau schließen' }).click();
 
   // 9: Direktlink mit offen und f
-  await page.goto(`protokolle/suche?q=vorstand&offen=archiv:${sitzungsId}&f=0`);
+  await page.goto(`protokolle/suche?q=vorstand&${JAHRE_E2E}&offen=archiv:${sitzungsId}&f=0`);
   await expect(kopf).toBeVisible();
   await kopf.getByRole('button', { name: 'Vorschau schließen' }).click();
   await expect(kopf).toBeHidden();
@@ -377,12 +443,12 @@ test('Archiv-Metadaten ändern', async ({ page, request }) => {
 
     // 9: Suchindex wird asynchron aktualisiert
     await expect
-      .poll(() => imIndex(a, 'Gedruckt', geaendert), {
+      .poll(() => imIndex(a, 'Gedruckt', geaendert, '2009'), {
         timeout: INDEX_WARTEN,
         intervals: [2_000, 3_000, 5_000],
       })
       .toBe(true);
-    await page.goto('protokolle/suche?q=Gedruckt');
+    await page.goto('protokolle/suche?q=Gedruckt&von=2009&bis=2009');
     const treffer = karte(page, geaendert);
     await expect(treffer).toContainText('Sa, 06.06.2009 · Sitzung');
     await expect(treffer).toContainText('Seite 1');
@@ -424,12 +490,12 @@ test('Archiv löschen', async ({ page, request }) => {
 
     // 1-2: per Suche auffindbar (Index wird beim Import neu gebaut)
     await expect
-      .poll(() => imIndex(a, 'irgendein', LOESCHTEST), {
+      .poll(() => imIndex(a, 'irgendein', LOESCHTEST, '2010'), {
         timeout: INDEX_WARTEN,
         intervals: [2_000, 3_000, 5_000],
       })
       .toBe(true);
-    await page.goto('protokolle/suche?q=irgendein');
+    await page.goto('protokolle/suche?q=irgendein&von=2010&bis=2010');
     await expect(karte(page, LOESCHTEST)).toContainText('Archiv');
 
     // 3-6: Liste, Eintrag öffnen, Löschen abbrechen
@@ -464,12 +530,12 @@ test('Archiv löschen', async ({ page, request }) => {
 
     // 11-12: Index wird asynchron neu gebaut, danach kein Treffer mehr
     await expect
-      .poll(() => imIndex(a, 'irgendein', LOESCHTEST), {
+      .poll(() => imIndex(a, 'irgendein', LOESCHTEST, '2010'), {
         timeout: INDEX_WARTEN,
         intervals: [2_000, 3_000, 5_000],
       })
       .toBe(false);
-    await page.goto('protokolle/suche?q=irgendein');
+    await page.goto('protokolle/suche?q=irgendein&von=2010&bis=2010');
     await expect(page.getByLabel('Es wird gesucht')).toBeHidden();
 
     expect(konsole().filter((m) => !m.includes('404'))).toEqual([]);

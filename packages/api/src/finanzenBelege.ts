@@ -1,9 +1,32 @@
 import { randomUUID } from 'node:crypto';
-import { and, asc, desc, eq, gte, inArray, isNotNull, lt, lte, sql, type SQL } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  lt,
+  lte,
+  sql,
+  isNull,
+  type SQL,
+} from 'drizzle-orm';
 import {
   type DatenexportDaten,
   AUSLAGEN_KONTO_ID,
+  FORDERUNGEN_MITGLIEDER_KONTO_ID,
   PFAND_KONTO_ID,
+  E_RECHNUNG_TYP_GUTSCHRIFT,
+  eRechnungSchema,
+  privatanteilBerechnen,
+  ustAbweichungen,
+  belegVereinsPosten,
+  type ERechnung,
+  type ERechnungPruefung,
+  type BelegDubletteDto,
+  type BelegPrivat,
   BELEG_BETRAG_WARNUNG_CENT,
   belegBerechnen,
   belegBuchungstext,
@@ -33,6 +56,13 @@ import {
   type BelegDetailEintrag,
   type BelegEntwurfDaten,
   type BelegEntwurfEintrag,
+  type BelegMail,
+  type EntwurfStatus,
+  type PosteingangEntscheidung,
+  type PosteingangAnsicht,
+  type PosteingangDoppelteNummerDto,
+  type PosteingangStatus,
+  RECHNUNGSMAIL_SYSTEM_SUB,
   type BelegeAbfrage,
   type BelegGebuchtDto,
   type BelegWareDto,
@@ -48,6 +78,8 @@ import {
   type KontoArt,
   type PruefKonto,
   type RechnungsstellerDto,
+  type RechnungsstellerEingabe,
+  type RechnungsstellerAenderung,
   istEigenbeleg,
   postenBetrag,
   postenZeilenLabel,
@@ -70,10 +102,12 @@ import {
   type ArtikelDto,
   type ArtikelKategorieVorschlaege,
 } from '@c4/shared';
+import { rechnungsnummerNormalisieren, verkaeuferGleich } from './eRechnung/rechnungssteller';
 import type { Db } from './db/client';
 import {
   finBelege,
   finBelegEntwuerfe,
+  finBelegEingangEntscheidungen,
   finBelegKorrekturen,
   finArtikel,
   finBelegposten,
@@ -179,6 +213,91 @@ export interface BelegPlanKontext {
   /** Tax rate periods and today (Berlin): the Belegdatum must not lie ahead, rates must be valid on it. */
   zeitraeume: readonly { ab: string; regel: number; ermaessigt: number }[];
   heute: string;
+  /** The e-invoice stored with the draft (for the Teilübernahme); null without one. */
+  eRechnung: ERechnung | null;
+}
+
+/** The e-invoice of a draft as the API stores it (JSON text); null when absent or unreadable. */
+export const eRechnungAusJson = (json: string | null): ERechnung | null => {
+  if (!json) return null;
+  try {
+    const r = eRechnungSchema.safeParse(JSON.parse(json));
+    return r.success ? r.data : null;
+  } catch {
+    return null;
+  }
+};
+
+/** The Teilübernahme stored with a Beleg (JSON text); null when absent or unreadable. */
+export const privatAusJson = (json: string | null): BelegPrivat | null => {
+  if (!json) return null;
+  try {
+    return JSON.parse(json) as BelegPrivat;
+  } catch {
+    return null;
+  }
+};
+
+/** JSON text of a stored check result; null when absent or unreadable. */
+export const pruefungAusJson = (json: string | null): ERechnungPruefung | null => {
+  if (!json) return null;
+  try {
+    return JSON.parse(json) as ERechnungPruefung;
+  } catch {
+    return null;
+  }
+};
+
+/** What the API read from the file of a draft; `undefined` in the store calls means "leave as is". */
+export interface ERechnungAnhang {
+  modell: ERechnung | null;
+  pruefung: ERechnungPruefung | null;
+}
+
+const anhangSpalten = (a: ERechnungAnhang) => ({
+  eRechnung: a.modell ? JSON.stringify(a.modell) : null,
+  eRechnungPruefung: a.pruefung ? JSON.stringify(a.pruefung) : null,
+});
+
+/**
+ * Splits a draft into the club part and the private part (Teilübernahme of an e-invoice). `vereins` is the
+ * draft without the private items, `privatCent` the gross amount of the private positions (negative for a
+ * Gutschrift, like the items), `privat` what is stored with the Beleg. Without `privat` positions nothing is split.
+ */
+export function belegTeilung(
+  daten: BelegEntwurfDaten,
+  eRechnung: ERechnung | null,
+): {
+  fehler: string[];
+  vereins: BelegEntwurfDaten;
+  privatCent: number;
+  privat: BelegPrivat | null;
+} {
+  const positionen = [...new Set(daten.privat?.positionen ?? [])].sort((a, b) => a - b);
+  if (!daten.privat || positionen.length === 0)
+    return { fehler: [], vereins: daten, privatCent: 0, privat: null };
+  if (!eRechnung)
+    return {
+      fehler: ['Teilübernahme geht nur mit E-Rechnung.'],
+      vereins: daten,
+      privatCent: 0,
+      privat: null,
+    };
+  if (positionen.some((i) => i >= eRechnung.positionen.length))
+    return {
+      fehler: ['Eine als privat markierte Position gibt es in der E-Rechnung nicht.'],
+      vereins: daten,
+      privatCent: 0,
+      privat: null,
+    };
+  const vorzeichen = eRechnung.typ === E_RECHNUNG_TYP_GUTSCHRIFT ? -1 : 1;
+  const privatCent = vorzeichen * privatanteilBerechnen(eRechnung, positionen).bruttoCent;
+  return {
+    fehler: [],
+    vereins: belegVereinsPosten({ ...daten, privat: { ...daten.privat, positionen } }),
+    privatCent,
+    privat: { positionen, mitgliedId: daten.privat.mitgliedId, privatCent },
+  };
 }
 
 export interface BelegPlan {
@@ -186,10 +305,15 @@ export interface BelegPlan {
   /** Set when `fehler` is empty. */
   buchung?: {
     zeilen: BelegZeile[];
+    /** What the Gegenkonto is booked with: the invoice amount, with Zahlweg Auslage only the club part. */
     summeCent: number;
     datum: string;
     rechnungssteller: string;
-    /** Text per item: the typed text, for Ware items the name of the Ware by default. */
+    /** The draft without the private items of a Teilübernahme: its items are the booked Posten. */
+    daten: BelegEntwurfDaten;
+    /** Teilübernahme as stored with the Beleg. */
+    privat: BelegPrivat | null;
+    /** Text per item of `daten`: the typed text, for Ware items the name of the Ware by default. */
     postenTexte: string[];
   };
 }
@@ -202,16 +326,26 @@ export const belegKontoIds = (daten: BelegEntwurfDaten): string[] => [
       ? [PFAND_KONTO_ID]
       : []),
     ...(daten.fachId ? [daten.fachId] : []),
+    ...(daten.privat?.positionen.length ? [FORDERUNGEN_MITGLIEDER_KONTO_ID] : []),
     'bank',
     AUSLAGEN_KONTO_ID,
   ]),
 ];
 
 /** Validates a draft against the accounts and builds the journal lines of the Beleg. */
-export function planeBeleg(daten: BelegEntwurfDaten, kontext: BelegPlanKontext): BelegPlan {
-  const fehler = belegPruefen(daten, { heute: kontext.heute, zeitraeume: kontext.zeitraeume }).map(
-    (f) => f.meldung,
-  );
+export function planeBeleg(eingabe: BelegEntwurfDaten, kontext: BelegPlanKontext): BelegPlan {
+  const teilung = belegTeilung(eingabe, kontext.eRechnung);
+  const privatCent = teilung.privatCent;
+  const fehler = [
+    ...teilung.fehler,
+    ...belegPruefen(eingabe, {
+      heute: kontext.heute,
+      zeitraeume: kontext.zeitraeume,
+      privatCent,
+    }).map((f) => f.meldung),
+  ];
+  // From here on only the club part: the private items are not booked.
+  const daten = teilung.vereins;
   const steller = kontext.rechnungssteller;
   if (daten.rechnungsstellerId && !steller) fehler.push('Den Rechnungssteller gibt es nicht.');
   else if (steller?.archiviert)
@@ -254,6 +388,7 @@ export function planeBeleg(daten: BelegEntwurfDaten, kontext: BelegPlanKontext):
       kontoId: gegenKontoId,
       ...(daten.zahlweg === 'bar' && { stueckelung: daten.stueckelung }),
     },
+    privatCent,
   );
   const geprueft = [
     ...pruefeBuchung({ zeilen: zeilen.map((z) => ({ ...z })) }, kontext.konten),
@@ -264,9 +399,11 @@ export function planeBeleg(daten: BelegEntwurfDaten, kontext: BelegPlanKontext):
     fehler: [],
     buchung: {
       zeilen,
-      summeCent: rechnung.summe,
+      summeCent: rechnung.summe + (daten.zahlweg === 'auslage' ? 0 : privatCent),
       datum: daten.zahlweg === 'auslage' ? daten.belegdatum : daten.bezahldatum!,
       rechnungssteller: steller!.name,
+      daten,
+      privat: teilung.privat,
       postenTexte: daten.posten.map((p) =>
         p.art === 'ware' ? (waren.get(p.wareId!)?.name ?? '') : p.text,
       ),
@@ -281,7 +418,11 @@ export function belegWarnungenBilden(p: {
   heute: string;
   dateiDoppelt: boolean;
   belegDoppelt: boolean;
+  /** A booked Beleg of the same Rechnungssteller has the same invoice number. */
+  nummerDoppelt?: boolean;
   saldo: readonly string[];
+  /** The e-invoice of the draft: its tax per rate is compared with the draft. */
+  eRechnung?: ERechnung | null;
 }): BelegWarnungDto[] {
   const w: BelegWarnungDto[] = [];
   const { belegdatum, bezahldatum } = p.daten;
@@ -303,6 +444,11 @@ export function belegWarnungenBilden(p: {
       code: 'beleg_doppelt',
       text: 'Es gibt schon einen gebuchten Beleg desselben Rechnungsstellers mit gleichem Datum und gleicher Summe.',
     });
+  if (p.nummerDoppelt)
+    w.push({
+      code: 'nummer_doppelt',
+      text: `Es gibt schon einen gebuchten Beleg dieses Rechnungsstellers mit der Rechnungsnummer „${p.daten.fremdNummer}“.`,
+    });
   if (p.summeCent !== null && Math.abs(p.summeCent) > BELEG_BETRAG_WARNUNG_CENT)
     w.push({
       code: 'hoher_betrag',
@@ -313,6 +459,17 @@ export function belegWarnungenBilden(p: {
     w.push({
       code: 'betrag_abweichung',
       text: `Der eingereichte Betrag (${formatEuro(eingereicht)}) weicht von der Summe der Posten (${formatEuro(p.summeCent)}) ab.`,
+    });
+  const ust = p.eRechnung ? ustAbweichungen(p.eRechnung, p.daten) : [];
+  if (ust.length > 0)
+    w.push({
+      code: 'ust_abweichung',
+      text: `Die USt weicht von der E-Rechnung ab: ${ust
+        .map(
+          (x) =>
+            `${(x.satz / 100).toLocaleString('de-DE')} %: Posten ${formatEuro(x.belegCent)}, E-Rechnung ${formatEuro(x.eRechnungCent)}`,
+        )
+        .join('; ')}.`,
     });
   const nummer: Record<BelegPostenArt, number> = { ware: 0, kategorie: 0, leergut: 0 };
   const nullPreise: string[] = [];
@@ -397,6 +554,70 @@ export interface EinreichungEintrag extends Omit<EinreichungDto, 'gebuchtVonAnre
   }[];
 }
 
+export type PosteingangAktion = 'ok' | 'fehlt' | 'falscher_status' | 'ohne_datei';
+
+/** An entry of the Posteingang: a draft that came from a mail. */
+export interface PosteingangEintrag {
+  id: string;
+  status: PosteingangStatus;
+  daten: BelegEntwurfDaten;
+  mail: BelegMail | null;
+  mailSchluessel: string | null;
+  eRechnung: ERechnung | null;
+  eRechnungPruefung: ERechnungPruefung | null;
+  erstelltAm: string;
+  verworfenGrund: string | null;
+  verworfenAm: string | null;
+  /** Position and number of the entries of the same mail (null for a booked one). */
+  anhangNr: number | null;
+  anhaengeGesamt: number | null;
+  doppelteNummer: PosteingangDoppelteNummerDto | null;
+  /** Set for a booked entry (`status` `gebucht`): what the decision protocol and the Beleg say. */
+  gebucht: PosteingangGebucht | null;
+}
+
+/** A booked entry of the Posteingang: the draft is gone, the `gebucht` decision and the Beleg remain. */
+export interface PosteingangGebucht {
+  belegId: string;
+  belegNummer: string;
+  /** When and by whom (Cognito sub) it was booked. */
+  am: string;
+  von: string;
+  absender: string | null;
+  betreff: string | null;
+  eingang: string | null;
+  dateiName: string | null;
+  lieferant: string | null;
+  betragCent: number;
+  rechnungsdatum: string;
+  pruefstufe: ERechnungPruefung['stufe'] | null;
+}
+
+/** Another entry of the same mail. */
+export interface PosteingangGeschwister {
+  id: string;
+  dateiName: string | null;
+  status: PosteingangStatus;
+  belegId: string | null;
+}
+
+/** One decision as stored; `von` is a Cognito sub. */
+export interface PosteingangEntscheidungEintrag {
+  id: string;
+  entscheidung: PosteingangEntscheidung;
+  grund: string | null;
+  von: string;
+  am: string;
+}
+
+/** What the mail job hands over for one file (or a mail without file). */
+export interface EingangNeu {
+  daten: BelegEntwurfDaten;
+  mail: BelegMail;
+  mailSchluessel: string;
+  eRechnung: ERechnungAnhang | null;
+}
+
 /** Belege part of `FinanzenStore`. Subs are Cognito subs; the routes turn them into member DTOs. */
 export interface BelegeStore {
   /** Belege (with items) of the bookings dated in [von, bis] and all Rechnungssteller, for the Datenexport. */
@@ -404,26 +625,46 @@ export interface BelegeStore {
     von: string,
     bis: string,
     tx?: Tx,
-  ): Promise<Pick<DatenexportDaten, 'belege' | 'belegposten' | 'rechnungssteller'>>;
+  ): Promise<
+    Pick<DatenexportDaten, 'belege' | 'belegposten' | 'rechnungssteller' | 'belegEingaenge'>
+  >;
   /** By name; archived ones only on request. */
   rechnungssteller(mitArchiv: boolean): Promise<RechnungsstellerDto[]>;
   /** Throws BuchungUngueltig when the name exists already (case-insensitive). Returns the id. */
-  rechnungsstellerAnlegen(name: string): Promise<string>;
+  rechnungsstellerAnlegen(daten: RechnungsstellerEingabe): Promise<string>;
   /** False when it does not exist; throws BuchungUngueltig for a name that exists already. */
-  rechnungsstellerAendern(
+  rechnungsstellerAendern(id: string, daten: RechnungsstellerAenderung): Promise<boolean>;
+  /**
+   * What the Rechnungssteller offers for an incoming e-invoice: the Kategorie of the first Kategorie item of
+   * its last booked (not reversed) Beleg and a booked Beleg with the same invoice number.
+   */
+  rechnungsstellerHistorie(
     id: string,
-    daten: { name?: string; archiviert?: boolean },
-  ): Promise<boolean>;
+    fremdNummer: string | null,
+  ): Promise<{ kategorieId: string | null; dublette: BelegDubletteDto | null }>;
   /** Drafts first, then booked Belege newest first, at most `limit` booked ones. */
   belege(abfrage: BelegeAbfrage & { limit: number }): Promise<BelegListeEintrag[]>;
   beleg(id: string): Promise<BelegDetailEintrag | undefined>;
-  entwurfAnlegen(daten: BelegEntwurfDaten, sub: string): Promise<string>;
+  /** `eRechnung`: what the API read from the file of the draft (the client's data is never trusted). */
+  entwurfAnlegen(
+    daten: BelegEntwurfDaten,
+    sub: string,
+    eRechnung?: ERechnungAnhang,
+  ): Promise<string>;
   entwurf(id: string): Promise<BelegEntwurfEintrag | undefined>;
-  /** False when the draft does not exist (e.g. already booked). */
-  entwurfSpeichern(id: string, daten: BelegEntwurfDaten): Promise<boolean>;
+  /** False when the draft does not exist (e.g. already booked). `eRechnung` undefined: keep the stored one. */
+  entwurfSpeichern(
+    id: string,
+    daten: BelegEntwurfDaten,
+    eRechnung?: ERechnungAnhang,
+  ): Promise<boolean>;
   entwurfLoeschen(id: string): Promise<boolean>;
   /** New draft submitted by a member (status `eingereicht`). */
-  einreichungAnlegen(daten: BelegEntwurfDaten, sub: string): Promise<string>;
+  einreichungAnlegen(
+    daten: BelegEntwurfDaten,
+    sub: string,
+    eRechnung?: ERechnungAnhang,
+  ): Promise<string>;
   /** Rejects a submitted draft with a reason; 'nicht_eingereicht' when it is in another state. */
   entwurfVerwerfen(id: string, grund: string, sub: string): Promise<EinreichungAktion>;
   /** Withdraws an own submission while it is `eingereicht`; 'fehlt' for foreign or missing ones. */
@@ -447,6 +688,43 @@ export interface BelegeStore {
   ): Promise<BelegGebuchtDto | undefined>;
   /** New draft with the data and the file of a booked Beleg; undefined when it does not exist. */
   entwurfKopieren(belegId: string, sub: string): Promise<string | undefined>;
+  /** Creates a draft with status `eingegangen` from a mail (created by `system:rechnungsmail`); returns its id. */
+  eingangAnlegen(eingabe: EingangNeu): Promise<string>;
+  /**
+   * Drafts from mails: `offen` = `eingegangen`, `uebernommen` = taken over (`entwurf`), `verworfen` = discarded;
+   * `gebucht` = the `gebucht` decisions (the draft is gone). Newest first.
+   */
+  posteingang(ansicht: PosteingangAnsicht): Promise<PosteingangEintrag[]>;
+  /** One entry (any status) with its decisions, oldest first; undefined when the draft is no mail entry. */
+  posteingangEintrag(id: string): Promise<
+    | (PosteingangEintrag & {
+        entscheidungen: PosteingangEntscheidungEintrag[];
+        geschwister: PosteingangGeschwister[];
+      })
+    | undefined
+  >;
+  /** Number of entries with status `eingegangen`. */
+  posteingangOffen(): Promise<number>;
+  /** `eingegangen` -> `entwurf`; 'ohne_datei' for a mail without file (it can only be discarded). */
+  posteingangUebernehmen(id: string, sub: string, jetzt: Date): Promise<PosteingangAktion>;
+  /** `eingegangen` or an already taken over `entwurf` -> `verworfen` with a reason (a mail entry is never deleted). */
+  posteingangVerwerfen(
+    id: string,
+    grund: string,
+    sub: string,
+    jetzt: Date,
+  ): Promise<PosteingangAktion>;
+  /** `verworfen` (mail entry) -> `eingegangen` with a reason. */
+  posteingangWiederOeffnen(
+    id: string,
+    grund: string,
+    sub: string,
+    jetzt: Date,
+  ): Promise<PosteingangAktion>;
+  /** A draft of any status with this file (SHA-256), for the duplicate check of the mail job. */
+  dateiAlsEntwurfVorhanden(sha256: string): Promise<{ id: string } | null>;
+  /** Whether a draft or a decision exists for this raw mail (archive key). */
+  mailVerarbeitet(mailSchluessel: string): Promise<boolean>;
   /** A booked, not reversed Beleg with this file. */
   dateiGebucht(sha256: string): Promise<{ id: string; nummer: string } | null>;
   /** The open Auslagen per member. */
@@ -504,6 +782,22 @@ const gleicherName = (a: string, b: string) => a.trim().toLowerCase() === b.trim
 
 const datenAusRow = (json: string): BelegEntwurfDaten =>
   belegEntwurfDatenSchema.parse(JSON.parse(json));
+
+const mailAusJson = (json: string | null): BelegMail | null => {
+  if (!json) return null;
+  try {
+    return JSON.parse(json) as BelegMail;
+  } catch {
+    return null;
+  }
+};
+
+/** The sender as shown in the protocol: `Name <adresse>`, else the address. */
+const absenderText = (m: BelegMail | null): string | null =>
+  m ? (m.vonName && m.von ? `${m.vonName} <${m.von}>` : (m.vonName ?? m.von)) : null;
+
+/** Whether this draft came from a mail (Rechnungs-Mail inbox). */
+const istMailEintrag = (r: { mailSchluessel: string | null }) => r.mailSchluessel !== null;
 
 export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
   const istDoppelt = (err: unknown): boolean => {
@@ -577,8 +871,13 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
     return (belege[0]?.n ?? 0) + (abrechnungen[0]?.n ?? 0);
   };
 
-  const planKontext = async (q: Q, daten: BelegEntwurfDaten): Promise<BelegPlanKontext> => {
-    const { pruef, bestand, rows } = await kern.kontenMitBestand(q, belegKontoIds(daten));
+  const planKontext = async (
+    q: Q,
+    eingabe: BelegEntwurfDaten,
+    eRechnung: ERechnung | null,
+  ): Promise<BelegPlanKontext> => {
+    const daten = belegVereinsPosten(eingabe);
+    const { pruef, bestand, rows } = await kern.kontenMitBestand(q, belegKontoIds(eingabe));
     const art = new Map(rows.map((k) => [k.id, k.art]));
     const [steller] = daten.rechnungsstellerId
       ? await q
@@ -604,6 +903,7 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
           .where(inArray(wareGebinde.wareId, wareIds))
       : [];
     return {
+      eRechnung,
       zeitraeume: await zeitraeumeLaden(q),
       heute: datumBerlin(new Date()),
       konten: pruef.map((k) => ({ ...k, art: art.get(k.id)! })),
@@ -621,9 +921,20 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
   };
 
   /** Warnings of a draft; `plan` gives the lines for the balance warnings when it is valid. */
-  const warnungenFuer = async (q: Q, daten: BelegEntwurfDaten): Promise<BelegWarnungDto[]> => {
-    const summe = daten.posten.length > 0 ? belegBerechnen(daten).summe : null;
-    const kontext = await planKontext(q, daten);
+  const warnungenFuer = async (
+    q: Q,
+    daten: BelegEntwurfDaten,
+    eRechnung: ERechnung | null,
+  ): Promise<BelegWarnungDto[]> => {
+    const teilung = belegTeilung(daten, eRechnung);
+    const vereinsSumme = daten.posten.length > 0 ? belegBerechnen(teilung.vereins).summe : null;
+    // The invoice amount (club and private part) for the amount warnings; `gegenSumme` is what a Beleg stores.
+    const summe = vereinsSumme === null ? null : vereinsSumme + teilung.privatCent;
+    const gegenSumme =
+      vereinsSumme === null
+        ? null
+        : vereinsSumme + (daten.zahlweg === 'auslage' ? 0 : teilung.privatCent);
+    const kontext = await planKontext(q, daten, eRechnung);
     const plan = planeBeleg(daten, kontext);
     let saldo: string[] = [];
     if (plan.buchung) {
@@ -646,12 +957,21 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
       ? await gebucht(eq(finBelege.dateiSha256, daten.datei.sha256))
       : false;
     const belegDoppelt =
-      daten.rechnungsstellerId && daten.belegdatum && summe !== null
+      daten.rechnungsstellerId && daten.belegdatum && gegenSumme !== null
         ? await gebucht(
             and(
               eq(finBelege.rechnungsstellerId, daten.rechnungsstellerId),
               eq(finBelege.belegdatum, daten.belegdatum),
-              eq(finBelege.summeCent, summe),
+              eq(finBelege.summeCent, gegenSumme),
+            )!,
+          )
+        : false;
+    const nummerDoppelt =
+      daten.rechnungsstellerId && daten.fremdNummer
+        ? await gebucht(
+            and(
+              eq(finBelege.rechnungsstellerId, daten.rechnungsstellerId),
+              eq(finBelege.fremdNummer, daten.fremdNummer),
             )!,
           )
         : false;
@@ -661,7 +981,9 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
       heute: datumBerlin(new Date()),
       dateiDoppelt,
       belegDoppelt,
+      nummerDoppelt,
       saldo,
+      eRechnung,
     });
   };
 
@@ -715,10 +1037,17 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
         if (!entwurf) return undefined;
         if (entwurf.status === 'verworfen')
           throw new BuchungUngueltig(['Die Einreichung wurde verworfen.']);
-        const daten = datenAusRow(entwurf.daten);
-        const plan = planeBeleg(daten, await planKontext(tx, daten));
+        if (entwurf.status === 'eingegangen')
+          throw new BuchungUngueltig([
+            'Der Eingang ist noch nicht aus dem Posteingang übernommen.',
+          ]);
+        const eingabeDaten = datenAusRow(entwurf.daten);
+        const eRechnung = eRechnungAusJson(entwurf.eRechnung);
+        const plan = planeBeleg(eingabeDaten, await planKontext(tx, eingabeDaten, eRechnung));
         if (!plan.buchung) throw new BuchungUngueltig(plan.fehler);
-        const offen = (await warnungenFuer(tx, daten)).filter(
+        // From here on the club part: the private items of a Teilübernahme are not booked.
+        const daten = plan.buchung.daten;
+        const offen = (await warnungenFuer(tx, eingabeDaten, eRechnung)).filter(
           (w) => !eingabe.bestaetigt.includes(w.code),
         );
         if (offen.length > 0) throw new BelegWarnungenOffen(offen);
@@ -760,6 +1089,10 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
           eingereichtVon: entwurf.eingereichtVon,
           eingereichtAm: entwurf.eingereichtAm,
           eingereichtBetragCent: daten.eingereichtBetragCent,
+          fremdNummer: daten.fremdNummer?.trim() || null,
+          eRechnung: daten.datei ? entwurf.eRechnung : null,
+          eRechnungPruefung: daten.datei ? entwurf.eRechnungPruefung : null,
+          privat: plan.buchung.privat ? JSON.stringify(plan.buchung.privat) : null,
         });
         const rechnung = belegBerechnen(daten);
         await tx.insert(finBelegposten).values(
@@ -834,6 +1167,25 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
               .onConflictDoNothing();
         }
         await tx.delete(finBelegEntwuerfe).where(eq(finBelegEntwuerfe.id, id));
+        // A draft from the Rechnungs-Mail inbox leaves its trace: the protocol says which Beleg it became.
+        if (istMailEintrag(entwurf)) {
+          const mail = mailAusJson(entwurf.mail);
+          await tx.insert(finBelegEingangEntscheidungen).values({
+            id: randomUUID(),
+            entwurfId: id,
+            entscheidung: 'gebucht',
+            grund: null,
+            von: sub,
+            am: jetzt,
+            dateiSha256: entwurf.dateiSha256,
+            dateiSchluessel: entwurf.dateiSchluessel,
+            mailSchluessel: entwurf.mailSchluessel,
+            absender: absenderText(mail),
+            betreff: mail?.betreff ?? null,
+            eingang: mail ? new Date(mail.eingang) : null,
+            belegId,
+          });
+        }
         // The route sends the push `belege.status` (gebucht) to `eingereichtVon` after this returns.
         return { id: belegId, nummer, buchungId: gebucht.id, buchungSeq: gebucht.seq };
       }),
@@ -849,6 +1201,9 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
     erstelltVon: r.erstelltVon,
     erstelltAm: r.erstelltAm.toISOString(),
     geaendertAm: r.geaendertAm.toISOString(),
+    eRechnung: eRechnungAusJson(r.eRechnung),
+    eRechnungPruefung: pruefungAusJson(r.eRechnungPruefung),
+    posteingang: r.mailSchluessel !== null,
   });
 
   const dateiSpalten = (daten: BelegEntwurfDaten) => ({
@@ -1103,11 +1458,205 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
     return eintraege.sort((a, b) => (b.eingereichtAm ?? '').localeCompare(a.eingereichtAm ?? ''));
   };
 
+  const posteingangEintrag = (
+    r: typeof finBelegEntwuerfe.$inferSelect,
+    zusatz: Pick<PosteingangEintrag, 'anhangNr' | 'anhaengeGesamt' | 'doppelteNummer'>,
+  ): PosteingangEintrag => ({
+    id: r.id,
+    status: r.status ?? 'entwurf',
+    daten: datenAusRow(r.daten),
+    mail: mailAusJson(r.mail),
+    mailSchluessel: r.mailSchluessel,
+    eRechnung: eRechnungAusJson(r.eRechnung),
+    eRechnungPruefung: pruefungAusJson(r.eRechnungPruefung),
+    erstelltAm: r.erstelltAm.toISOString(),
+    verworfenGrund: r.verworfenGrund,
+    verworfenAm: r.verworfenAm?.toISOString() ?? null,
+    gebucht: null,
+    ...zusatz,
+  });
+
+  /** All drafts from mails and the `gebucht` decisions: the base of the Posteingang views. */
+  const posteingangBasis = async () => {
+    const [entwuerfe, gebucht] = await Promise.all([
+      db.select().from(finBelegEntwuerfe).where(isNotNull(finBelegEntwuerfe.mailSchluessel)),
+      db
+        .select()
+        .from(finBelegEingangEntscheidungen)
+        .where(eq(finBelegEingangEntscheidungen.entscheidung, 'gebucht')),
+    ]);
+    return { entwuerfe, gebucht };
+  };
+  type PosteingangBasis = Awaited<ReturnType<typeof posteingangBasis>>;
+
+  /** Position and number of the entries of one mail, sorted by id (booked ones count, they are siblings too). */
+  const anhangZaehlung = (basis: PosteingangBasis, mailSchluessel: string | null, id: string) => {
+    if (!mailSchluessel) return { anhangNr: null, anhaengeGesamt: null };
+    const ids = [
+      ...basis.entwuerfe.filter((e) => e.mailSchluessel === mailSchluessel).map((e) => e.id),
+      ...basis.gebucht.filter((e) => e.mailSchluessel === mailSchluessel).map((e) => e.entwurfId),
+    ].sort();
+    const i = ids.indexOf(id);
+    return { anhangNr: i < 0 ? null : i + 1, anhaengeGesamt: ids.length };
+  };
+
+  /**
+   * Known invoice numbers of the entries with an e-invoice: a booked, not reversed Beleg of the same seller with
+   * that `fremd_nummer`, else another open entry (`eingegangen`/`entwurf`) with the same seller and number.
+   */
+  const doppelteNummern = async (
+    basis: PosteingangBasis,
+    ziele: (typeof finBelegEntwuerfe.$inferSelect)[],
+  ): Promise<Map<string, PosteingangDoppelteNummerDto>> => {
+    const treffer = new Map<string, PosteingangDoppelteNummerDto>();
+    const mitNummer = ziele.flatMap((z) => {
+      const m = eRechnungAusJson(z.eRechnung);
+      return m && rechnungsnummerNormalisieren(m.nummer) ? [{ z, m }] : [];
+    });
+    if (mitNummer.length === 0) return treffer;
+    const [steller, belegRows] = await Promise.all([
+      db.select().from(finRechnungssteller),
+      db
+        .select({
+          id: finBelege.id,
+          nummer: finBelege.nummer,
+          fremdNummer: finBelege.fremdNummer,
+          rechnungsstellerId: finBelege.rechnungsstellerId,
+          buchungId: finBelege.buchungId,
+        })
+        .from(finBelege)
+        .where(isNotNull(finBelege.fremdNummer)),
+    ]);
+    const storno = await stornierte(
+      db,
+      belegRows.map((b) => b.buchungId),
+    );
+    const belege = belegRows.filter((b) => !storno.has(b.buchungId));
+    const offen = basis.entwuerfe.flatMap((e) => {
+      const m = eRechnungAusJson(e.eRechnung);
+      return m && ['eingegangen', 'entwurf', null].includes(e.status) ? [{ e, m }] : [];
+    });
+    for (const { z, m } of mitNummer) {
+      const nummer = rechnungsnummerNormalisieren(m.nummer);
+      const beleg = belege.find((b) => {
+        if (rechnungsnummerNormalisieren(b.fremdNummer) !== nummer) return false;
+        const rs = steller.find((x) => x.id === b.rechnungsstellerId);
+        return (
+          !!rs &&
+          verkaeuferGleich(m.verkaeufer, {
+            name: rs.name,
+            ustIdNr: rs.ustId,
+            steuernummer: rs.steuernummer,
+          })
+        );
+      });
+      if (beleg) {
+        treffer.set(z.id, { art: 'beleg', belegId: beleg.id, nummer: beleg.nummer });
+        continue;
+      }
+      const anderer = offen.find(
+        (o) =>
+          o.e.id !== z.id &&
+          rechnungsnummerNormalisieren(o.m.nummer) === nummer &&
+          verkaeuferGleich(m.verkaeufer, o.m.verkaeufer),
+      );
+      if (anderer) treffer.set(z.id, { art: 'eingang', id: anderer.e.id });
+    }
+    return treffer;
+  };
+
+  /** A booked entry of the Posteingang from its `gebucht` decision and the Beleg. */
+  const gebuchterEintrag = (
+    e: typeof finBelegEingangEntscheidungen.$inferSelect,
+    b: FinBelegRow,
+    lieferant: string,
+  ): PosteingangEintrag => ({
+    id: e.entwurfId,
+    status: 'gebucht',
+    daten: belegEntwurfDatenSchema.parse({}),
+    mail: null,
+    mailSchluessel: e.mailSchluessel,
+    eRechnung: null,
+    eRechnungPruefung: null,
+    erstelltAm: (e.eingang ?? e.am).toISOString(),
+    verworfenGrund: null,
+    verworfenAm: null,
+    anhangNr: null,
+    anhaengeGesamt: null,
+    doppelteNummer: null,
+    gebucht: {
+      belegId: b.id,
+      belegNummer: b.nummer,
+      am: e.am.toISOString(),
+      von: e.von,
+      absender: e.absender,
+      betreff: e.betreff,
+      eingang: e.eingang?.toISOString() ?? null,
+      dateiName: b.dateiName,
+      lieferant,
+      betragCent: b.summeCent,
+      rechnungsdatum: b.belegdatum,
+      pruefstufe: pruefungAusJson(b.eRechnungPruefung)?.stufe ?? null,
+    },
+  });
+
+  /**
+   * Status change of a mail entry plus its protocol line in one transaction. The update is conditional on the
+   * previous status, so two people deciding at the same time cannot both win.
+   */
+  const posteingangWechsel = (
+    id: string,
+    sub: string,
+    jetzt: Date,
+    von: EntwurfStatus[],
+    nach: EntwurfStatus,
+    entscheidung: PosteingangEntscheidung,
+    grund: string | null,
+  ): Promise<PosteingangAktion> =>
+    kern.wiederholen(() =>
+      db.transaction(async (tx) => {
+        const [row] = await tx.select().from(finBelegEntwuerfe).where(eq(finBelegEntwuerfe.id, id));
+        if (!row || !istMailEintrag(row)) return 'fehlt';
+        if (!von.includes(row.status ?? 'entwurf')) return 'falscher_status';
+        if (entscheidung === 'uebernommen' && !row.dateiSchluessel) return 'ohne_datei';
+        const verwerfen = nach === 'verworfen';
+        const rows = await tx
+          .update(finBelegEntwuerfe)
+          .set({
+            status: nach,
+            geaendertAm: jetzt,
+            // A reopened entry shows no stale reason; the protocol keeps all of them.
+            verworfenGrund: verwerfen ? grund : null,
+            verworfenVon: verwerfen ? sub : null,
+            verworfenAm: verwerfen ? jetzt : null,
+          })
+          .where(and(eq(finBelegEntwuerfe.id, id), inArray(finBelegEntwuerfe.status, von)))
+          .returning({ id: finBelegEntwuerfe.id });
+        if (rows.length === 0) return 'falscher_status';
+        const mail = mailAusJson(row.mail);
+        await tx.insert(finBelegEingangEntscheidungen).values({
+          id: randomUUID(),
+          entwurfId: id,
+          entscheidung,
+          grund,
+          von: sub,
+          am: jetzt,
+          dateiSha256: row.dateiSha256,
+          dateiSchluessel: row.dateiSchluessel,
+          mailSchluessel: row.mailSchluessel,
+          absender: absenderText(mail),
+          betreff: mail?.betreff ?? null,
+          eingang: mail ? new Date(mail.eingang) : null,
+        });
+        return 'ok';
+      }),
+    );
+
   const store: BelegeStore = {
     async datenexportBelege(von, bis, tx) {
       const q: Q = tx ?? db;
       const imZeitraum = and(gte(finBuchungen.datum, von), lte(finBuchungen.datum, bis));
-      const [belege, posten, steller] = await Promise.all([
+      const [belege, posten, steller, eingaenge] = await Promise.all([
         q
           .select({ b: finBelege })
           .from(finBelege)
@@ -1122,8 +1671,41 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
           .where(imZeitraum)
           .orderBy(asc(finBelege.nummer), asc(finBelegposten.pos)),
         q.select().from(finRechnungssteller).orderBy(asc(finRechnungssteller.name)),
+        q
+          .select()
+          .from(finBelegEingangEntscheidungen)
+          .orderBy(asc(finBelegEingangEntscheidungen.am)),
       ]);
+      const belegIds = [...new Set(eingaenge.flatMap((e) => (e.belegId ? [e.belegId] : [])))];
+      const nummern = new Map(
+        belegIds.length === 0
+          ? []
+          : (
+              await q
+                .select({ id: finBelege.id, nummer: finBelege.nummer })
+                .from(finBelege)
+                .where(inArray(finBelege.id, belegIds))
+            ).map((b) => [b.id, b.nummer] as const),
+      );
       return {
+        belegEingaenge: eingaenge
+          .filter((e) => datumBerlin(e.am) >= von && datumBerlin(e.am) <= bis)
+          .map((e) => ({
+            id: e.id,
+            entwurfId: e.entwurfId,
+            entscheidung: e.entscheidung,
+            grund: e.grund,
+            von: e.von,
+            am: e.am.toISOString(),
+            dateiSha256: e.dateiSha256,
+            dateiSchluessel: e.dateiSchluessel,
+            mailSchluessel: e.mailSchluessel,
+            absender: e.absender,
+            betreff: e.betreff,
+            eingang: e.eingang?.toISOString() ?? null,
+            belegId: e.belegId,
+            belegNummer: e.belegId ? (nummern.get(e.belegId) ?? null) : null,
+          })),
         belege: belege.map(({ b }) => ({
           id: b.id,
           nummer: b.nummer,
@@ -1142,6 +1724,9 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
           buchungId: b.buchungId,
           erstelltVon: b.erstelltVon,
           erstelltAm: b.erstelltAm.toISOString(),
+          fremdNummer: b.fremdNummer,
+          privatCent: privatAusJson(b.privat)?.privatCent ?? null,
+          eRechnungPruefung: pruefungAusJson(b.eRechnungPruefung)?.stufe ?? null,
         })),
         belegposten: posten.map(({ p }) => ({
           belegId: p.belegId,
@@ -1161,6 +1746,8 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
           id: r.id,
           name: r.name,
           archiviert: r.archiviert,
+          ustId: r.ustId,
+          steuernummer: r.steuernummer,
         })),
       };
     },
@@ -1184,7 +1771,41 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
         .map((r) => ({ ...r, zuletztAm: am.get(r.id) ?? null }));
     },
 
-    async rechnungsstellerAnlegen(name) {
+    async rechnungsstellerHistorie(id, fremdNummer) {
+      const rows = await db
+        .select({
+          id: finBelege.id,
+          nummer: finBelege.nummer,
+          buchungId: finBelege.buchungId,
+          fremdNummer: finBelege.fremdNummer,
+          erstelltAm: finBelege.erstelltAm,
+        })
+        .from(finBelege)
+        .where(eq(finBelege.rechnungsstellerId, id))
+        .orderBy(desc(finBelege.erstelltAm));
+      const storno = await stornierte(
+        db,
+        rows.map((r) => r.buchungId),
+      );
+      const aktiv = rows.filter((r) => !storno.has(r.buchungId));
+      const dublette = fremdNummer ? aktiv.find((r) => r.fremdNummer === fremdNummer) : undefined;
+      let kategorieId: string | null = null;
+      if (aktiv[0]) {
+        const [p] = await db
+          .select({ kategorieId: finBelegposten.kategorieId })
+          .from(finBelegposten)
+          .where(and(eq(finBelegposten.belegId, aktiv[0].id), eq(finBelegposten.art, 'kategorie')))
+          .orderBy(asc(finBelegposten.pos))
+          .limit(1);
+        kategorieId = p?.kategorieId ?? null;
+      }
+      return {
+        kategorieId,
+        dublette: dublette ? { belegId: dublette.id, nummer: dublette.nummer } : null,
+      };
+    },
+
+    async rechnungsstellerAnlegen({ name, ustId, steuernummer }) {
       return kern.wiederholen(() =>
         db.transaction(async (tx) => {
           await sperreBeruehren(tx, 'rechnungssteller');
@@ -1192,7 +1813,9 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
           if (alle.some((r) => gleicherName(r.name, name)))
             throw new BuchungUngueltig(['Diesen Rechnungssteller gibt es schon.']);
           const id = randomUUID();
-          await tx.insert(finRechnungssteller).values({ id, name: name.trim() });
+          await tx
+            .insert(finRechnungssteller)
+            .values({ id, name: name.trim(), ustId, steuernummer });
           return id;
         }),
       );
@@ -1214,6 +1837,8 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
             .set({
               ...(daten.name !== undefined && { name: daten.name.trim() }),
               ...(daten.archiviert !== undefined && { archiviert: daten.archiviert }),
+              ...(daten.ustId !== undefined && { ustId: daten.ustId }),
+              ...(daten.steuernummer !== undefined && { steuernummer: daten.steuernummer }),
             })
             .where(eq(finRechnungssteller.id, id));
           return true;
@@ -1241,7 +1866,7 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
           .from(finBelegEntwuerfe)
           .orderBy(desc(finBelegEntwuerfe.geaendertAm));
         for (const e of entwuerfe) {
-          if (e.status === 'verworfen') continue;
+          if (e.status === 'verworfen' || e.status === 'eingegangen') continue;
           const d = datenAusRow(e.daten);
           const eintrag: BelegListeEintrag = {
             id: e.id,
@@ -1374,6 +1999,10 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
                 name: b.dateiName,
               }
             : null,
+        fremdNummer: b.fremdNummer,
+        eRechnung: eRechnungAusJson(b.eRechnung),
+        eRechnungPruefung: pruefungAusJson(b.eRechnungPruefung),
+        privat: privatAusJson(b.privat),
         posten: posten.map(({ p, kategorie, ware }) => ({
           pos: p.pos,
           art: p.art ?? 'kategorie',
@@ -1424,13 +2053,14 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
       };
     },
 
-    async entwurfAnlegen(daten, sub) {
+    async entwurfAnlegen(daten, sub, eRechnung) {
       const id = randomUUID();
       const jetzt = new Date();
       await db.insert(finBelegEntwuerfe).values({
         id,
         daten: JSON.stringify(daten),
         ...dateiSpalten(daten),
+        ...(eRechnung && anhangSpalten(eRechnung)),
         erstelltVon: sub,
         erstelltAm: jetzt,
         geaendertAm: jetzt,
@@ -1443,24 +2073,195 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
       return row ? entwurfEintrag(row) : undefined;
     },
 
-    async entwurfSpeichern(id, daten) {
+    async eingangAnlegen(eingabe) {
+      const id = randomUUID();
+      const jetzt = new Date();
+      await db.insert(finBelegEntwuerfe).values({
+        id,
+        daten: JSON.stringify(eingabe.daten),
+        ...dateiSpalten(eingabe.daten),
+        ...(eingabe.eRechnung && anhangSpalten(eingabe.eRechnung)),
+        status: 'eingegangen',
+        mail: JSON.stringify(eingabe.mail),
+        mailSchluessel: eingabe.mailSchluessel,
+        erstelltVon: RECHNUNGSMAIL_SYSTEM_SUB,
+        erstelltAm: jetzt,
+        geaendertAm: jetzt,
+      });
+      return id;
+    },
+
+    async posteingang(ansicht) {
+      const basis = await posteingangBasis();
+      if (ansicht === 'gebucht') {
+        const entscheidungen = basis.gebucht
+          .filter((e) => e.belegId)
+          .sort((a, b) => b.am.getTime() - a.am.getTime());
+        const belegIds = [...new Set(entscheidungen.map((e) => e.belegId!))];
+        if (belegIds.length === 0) return [];
+        const belegRows = await db
+          .select({ b: finBelege, rechnungssteller: finRechnungssteller.name })
+          .from(finBelege)
+          .innerJoin(finRechnungssteller, eq(finRechnungssteller.id, finBelege.rechnungsstellerId))
+          .where(inArray(finBelege.id, belegIds));
+        const belege = new Map(belegRows.map((x) => [x.b.id, x]));
+        return entscheidungen.flatMap((e) => {
+          const x = belege.get(e.belegId!);
+          return x ? [gebuchterEintrag(e, x.b, x.rechnungssteller)] : [];
+        });
+      }
+      const rows = basis.entwuerfe
+        .filter((r) => {
+          const status = r.status ?? 'entwurf';
+          return ansicht === 'offen'
+            ? status === 'eingegangen'
+            : ansicht === 'uebernommen'
+              ? status === 'entwurf'
+              : status === 'verworfen';
+        })
+        .sort((a, b) => b.erstelltAm.getTime() - a.erstelltAm.getTime());
+      const doppelt = await doppelteNummern(basis, rows);
+      return rows.map((r) =>
+        posteingangEintrag(r, {
+          ...anhangZaehlung(basis, r.mailSchluessel, r.id),
+          doppelteNummer: doppelt.get(r.id) ?? null,
+        }),
+      );
+    },
+
+    async posteingangEintrag(id) {
+      const [row] = await db.select().from(finBelegEntwuerfe).where(eq(finBelegEntwuerfe.id, id));
+      if (!row || !istMailEintrag(row)) return undefined;
+      const [entscheidungen, basis] = await Promise.all([
+        db
+          .select()
+          .from(finBelegEingangEntscheidungen)
+          .where(eq(finBelegEingangEntscheidungen.entwurfId, id))
+          .orderBy(asc(finBelegEingangEntscheidungen.am)),
+        posteingangBasis(),
+      ]);
+      const doppelt = await doppelteNummern(basis, [row]);
+      const gebuchteGeschwister = basis.gebucht.filter(
+        (e) => e.mailSchluessel === row.mailSchluessel && e.entwurfId !== id && e.belegId,
+      );
+      const belegNamen = new Map(
+        gebuchteGeschwister.length === 0
+          ? []
+          : (
+              await db
+                .select({ id: finBelege.id, dateiName: finBelege.dateiName })
+                .from(finBelege)
+                .where(
+                  inArray(
+                    finBelege.id,
+                    gebuchteGeschwister.map((e) => e.belegId!),
+                  ),
+                )
+            ).map((b) => [b.id, b.dateiName] as const),
+      );
+      const geschwister: PosteingangGeschwister[] = [
+        ...basis.entwuerfe
+          .filter((e) => e.mailSchluessel === row.mailSchluessel && e.id !== id)
+          .map((e) => ({
+            id: e.id,
+            dateiName: datenAusRow(e.daten).datei?.name ?? null,
+            status: e.status ?? 'entwurf',
+            belegId: null,
+          })),
+        ...gebuchteGeschwister.map((e) => ({
+          id: e.entwurfId,
+          dateiName: belegNamen.get(e.belegId!) ?? null,
+          status: 'gebucht' as const,
+          belegId: e.belegId,
+        })),
+      ].sort((a, b) => a.id.localeCompare(b.id));
+      return {
+        ...posteingangEintrag(row, {
+          ...anhangZaehlung(basis, row.mailSchluessel, row.id),
+          doppelteNummer: doppelt.get(row.id) ?? null,
+        }),
+        entscheidungen: entscheidungen.map((e) => ({
+          id: e.id,
+          entscheidung: e.entscheidung as PosteingangEntscheidung,
+          grund: e.grund,
+          von: e.von,
+          am: e.am.toISOString(),
+        })),
+        geschwister,
+      };
+    },
+
+    async posteingangOffen() {
+      const rows = await db
+        .select({ id: finBelegEntwuerfe.id })
+        .from(finBelegEntwuerfe)
+        .where(eq(finBelegEntwuerfe.status, 'eingegangen'));
+      return rows.length;
+    },
+
+    posteingangUebernehmen: (id, sub, jetzt) =>
+      posteingangWechsel(id, sub, jetzt, ['eingegangen'], 'entwurf', 'uebernommen', null),
+    posteingangVerwerfen: (id, grund, sub, jetzt) =>
+      posteingangWechsel(
+        id,
+        sub,
+        jetzt,
+        ['eingegangen', 'entwurf'],
+        'verworfen',
+        'verworfen',
+        grund,
+      ),
+    posteingangWiederOeffnen: (id, grund, sub, jetzt) =>
+      posteingangWechsel(id, sub, jetzt, ['verworfen'], 'eingegangen', 'wieder_geoeffnet', grund),
+
+    async dateiAlsEntwurfVorhanden(sha256) {
+      const [row] = await db
+        .select({ id: finBelegEntwuerfe.id })
+        .from(finBelegEntwuerfe)
+        .where(eq(finBelegEntwuerfe.dateiSha256, sha256))
+        .limit(1);
+      return row ?? null;
+    },
+
+    async mailVerarbeitet(mailSchluessel) {
+      const [entwurf] = await db
+        .select({ id: finBelegEntwuerfe.id })
+        .from(finBelegEntwuerfe)
+        .where(eq(finBelegEntwuerfe.mailSchluessel, mailSchluessel))
+        .limit(1);
+      if (entwurf) return true;
+      const [entscheidung] = await db
+        .select({ id: finBelegEingangEntscheidungen.id })
+        .from(finBelegEingangEntscheidungen)
+        .where(eq(finBelegEingangEntscheidungen.mailSchluessel, mailSchluessel))
+        .limit(1);
+      return !!entscheidung;
+    },
+
+    async entwurfSpeichern(id, daten, eRechnung) {
       const rows = await db
         .update(finBelegEntwuerfe)
-        .set({ daten: JSON.stringify(daten), ...dateiSpalten(daten), geaendertAm: new Date() })
+        .set({
+          daten: JSON.stringify(daten),
+          ...dateiSpalten(daten),
+          ...(eRechnung && anhangSpalten(eRechnung)),
+          geaendertAm: new Date(),
+        })
         .where(eq(finBelegEntwuerfe.id, id))
         .returning({ id: finBelegEntwuerfe.id });
       return rows.length > 0;
     },
 
     async entwurfLoeschen(id) {
+      // An entry that came from a mail is never deleted (a received business letter): it is discarded with a reason.
       const rows = await db
         .delete(finBelegEntwuerfe)
-        .where(eq(finBelegEntwuerfe.id, id))
+        .where(and(eq(finBelegEntwuerfe.id, id), isNull(finBelegEntwuerfe.mailSchluessel)))
         .returning({ id: finBelegEntwuerfe.id });
       return rows.length > 0;
     },
 
-    async einreichungAnlegen(eingabe, sub) {
+    async einreichungAnlegen(eingabe, sub, eRechnung) {
       const [gruppen, wareRows, verknuepft, alleGebinde] = await Promise.all([
         db.select().from(warengruppen),
         db.select().from(waren),
@@ -1487,6 +2288,7 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
         id,
         daten: JSON.stringify(daten),
         ...dateiSpalten(daten),
+        ...(eRechnung && anhangSpalten(eRechnung)),
         status: 'eingereicht',
         eingereichtVon: sub,
         eingereichtAm: jetzt,
@@ -1549,7 +2351,9 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
 
     async belegWarnungen(id) {
       const [row] = await db.select().from(finBelegEntwuerfe).where(eq(finBelegEntwuerfe.id, id));
-      return row ? warnungenFuer(db, datenAusRow(row.daten)) : undefined;
+      return row
+        ? warnungenFuer(db, datenAusRow(row.daten), eRechnungAusJson(row.eRechnung))
+        : undefined;
     },
 
     async entwurfBuchen(id, eingabe, sub) {

@@ -17,6 +17,7 @@ const leer: DatenexportDaten = {
   stueckelung: [],
   belege: [],
   belegposten: [],
+  belegEingaenge: [],
   rechnungssteller: [],
   rechnungen: [],
   rechnungsposten: [],
@@ -163,6 +164,9 @@ describe('belege.csv datei_pfad', () => {
     buchungId: 'bu1',
     erstelltVon: 'a',
     erstelltAm: '2025-03-01T10:00:00.000Z',
+    fremdNummer: null,
+    privatCent: null,
+    eRechnungPruefung: null,
   };
   const spalte = (csv: string) => {
     const [kopf, zeile] = csv.split('\r\n');

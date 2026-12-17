@@ -1,7 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createHash } from 'node:crypto';
+import { PDFDocument } from 'pdf-lib';
+import ciiGrosshandel from '../../../shared/src/eRechnung/fixtures/cii-en16931-grosshandel';
+import ciiFalscheSumme from '../../../shared/src/eRechnung/fixtures/cii-falsche-summe';
 import { strFromU8, unzipSync } from 'fflate';
 import { kanonisch, kanonischJson } from '@c4/shared';
 import { makeApp, bearer } from '../test/appTestHelfer';
+import { rechnungsmailParsen } from '../rechnungsmailParsen';
+import { rohMail } from '../test/rechnungsmailHelfer';
 
 describe('finanzen', () => {
   const json = (token: string, method: string, body?: unknown) => ({
@@ -147,6 +153,7 @@ describe('finanzen', () => {
       'erloese_offen',
       'eroeffnung',
       'forderungen',
+      'forderungen_mitglieder',
       'geldtransit',
       'kartenerloese',
       'kassendifferenz',
@@ -2083,6 +2090,303 @@ describe('finanzen', () => {
       return { ...t, kat, steller, daten, entwurf, buchenE, gebucht };
     }
 
+    describe('E-Rechnung', () => {
+      const bytes = (text: string) => new TextEncoder().encode(text);
+      const xmlDatei = (xml: string) => {
+        const roh = bytes(xml);
+        const hash = createHash('sha256').update(roh).digest('hex');
+        return {
+          roh,
+          datei: {
+            sha256: hash,
+            schluessel: `belege/${hash}.xml`,
+            typ: 'application/xml',
+            name: 'rechnung.xml',
+          },
+        };
+      };
+
+      /** The Belege setup plus an uploaded e-invoice and its Rechnungssteller (matched by USt-IdNr.). */
+      async function eSetup(xml = ciiGrosshandel) {
+        const t = await belegSetup();
+        const e = xmlDatei(xml);
+        t.archivBytes.set(e.datei.schluessel, e.roh);
+        const steller = (await (
+          await t.roh('admin-token', 'POST', '/rechnungssteller', {
+            name: 'Großhandel Muster',
+            ustId: 'DE 123 456 789',
+          })
+        ).json()) as Dto;
+        const eLesen = async () =>
+          (await (
+            await t.roh('admin-token', 'POST', '/belege/e-rechnung-lesen', { datei: e.datei })
+          ).json()) as Dto;
+        /** Draft data for the whole invoice (net mode, from the suggestion); `privat` marks positions. */
+        const eDaten = async (extra: Dto = {}) => {
+          const l = await eLesen();
+          return t.daten({
+            rechnungsstellerId: steller.id,
+            belegdatum: l.vorschlag.belegdatum,
+            fremdNummer: l.vorschlag.fremdNummer,
+            modus: 'netto',
+            posten: l.vorschlag.posten.map((p: Dto) => ({ ...p, kategorieId: t.kat })),
+            korrekturen: l.vorschlag.korrekturen,
+            belegsummeCent: l.vorschlag.belegsummeCent,
+            datei: e.datei,
+            ...extra,
+          });
+        };
+        const eEntwurf = async (extra: Dto = {}) => {
+          const res = await t.roh('admin-token', 'POST', '/beleg-entwuerfe', {
+            daten: await eDaten(extra),
+          });
+          expect(res.status, await res.clone().text()).toBe(201);
+          return ((await res.json()) as Dto).id as string;
+        };
+        const eBuchen = async (extra: Dto = {}, zahlung: Dto = {}) => {
+          const id = await eEntwurf({ ...extra, ...zahlung });
+          const w = (await t.lesen<Dto>('admin-token', `/beleg-entwuerfe/${id}`))
+            .warnungen as Dto[];
+          const res = await t.buchenE(id, { bestaetigt: w.map((x) => x.code) });
+          expect(res.status, await res.clone().text()).toBe(201);
+          return (await res.json()) as Dto;
+        };
+        return { ...t, e, steller, eLesen, eDaten, eEntwurf, eBuchen };
+      }
+
+      it('reads an XML file: model, check, suggestion and the matched Rechnungssteller', async () => {
+        const t = await eSetup();
+        const l = await t.eLesen();
+        expect(l).toMatchObject({
+          erkannt: true,
+          rechnungsstellerId: t.steller.id,
+          neuerRechnungssteller: null,
+          dublette: null,
+          kategorieId: null,
+          modell: { nummer: 'RE-2026-04711' },
+          vorschlag: { fremdNummer: 'RE-2026-04711', modus: 'netto', belegsummeCent: 19946 },
+        });
+        expect(l.pruefung.stufe).not.toBe('formatfehler');
+        expect(l.vorschlag.posten).toHaveLength(5);
+      });
+
+      it('suggests creating the Rechnungssteller when none matches', async () => {
+        const t = await eSetup();
+        await t.roh('admin-token', 'PATCH', `/rechnungssteller/${t.steller.id}`, {
+          archiviert: true,
+        });
+        expect((await t.eLesen()).neuerRechnungssteller).toEqual({
+          name: 'Großhandel Muster GmbH',
+          ustId: 'DE123456789',
+          steuernummer: null,
+        });
+      });
+
+      it('says "not recognised" for a PDF without e-invoice and an image', async () => {
+        const t = await belegSetup();
+        const lesen = (datei: Dto) =>
+          t.roh('admin-token', 'POST', '/belege/e-rechnung-lesen', { datei });
+        t.archivBytes.set(`belege/${sha}.pdf`, bytes('%PDF-1.4 kaputt'));
+        expect(await (await lesen(datei())).json()).toEqual({ erkannt: false });
+        const png = {
+          ...datei('b'.repeat(64)),
+          typ: 'image/png',
+          schluessel: `belege/${'b'.repeat(64)}.png`,
+        };
+        expect(await (await lesen(png)).json()).toEqual({ erkannt: false });
+        // Not uploaded (yet).
+        const fehlt = {
+          ...datei('c'.repeat(64)),
+          typ: 'application/xml',
+          schluessel: `belege/${'c'.repeat(64)}.xml`,
+        };
+        expect((await lesen(fehlt)).status).toBe(404);
+      });
+
+      it('reads a PDF with an embedded factur-x.xml', async () => {
+        const t = await belegSetup();
+        const pdf = await PDFDocument.create();
+        pdf.addPage([200, 200]);
+        await pdf.attach(bytes(ciiGrosshandel), 'factur-x.xml', { mimeType: 'text/xml' });
+        const roh = await pdf.save();
+        const hash = createHash('sha256').update(roh).digest('hex');
+        t.archivBytes.set(`belege/${hash}.pdf`, roh);
+        const res = await t.roh('admin-token', 'POST', '/belege/e-rechnung-lesen', {
+          datei: datei(hash),
+        });
+        expect(await res.json()).toMatchObject({
+          erkannt: true,
+          modell: { nummer: 'RE-2026-04711' },
+        });
+      });
+
+      it('needs the right to book', async () => {
+        const t = await eSetup();
+        const res = await t.roh('vorstand-token', 'POST', '/belege/e-rechnung-lesen', {
+          datei: t.e.datei,
+        });
+        expect(res.status).toBe(403);
+      });
+
+      it('stores the e-invoice the API reads from the file, not what the client sends', async () => {
+        const t = await eSetup();
+        const id = await t.eEntwurf({ eRechnung: { nummer: 'GEFAELSCHT' } });
+        const e = await t.lesen<Dto>('admin-token', `/beleg-entwuerfe/${id}`);
+        expect(e.eRechnung.nummer).toBe('RE-2026-04711');
+        expect(e.eRechnungPruefung.stufe).not.toBe('formatfehler');
+        // A new file replaces it, no file removes it.
+        const put = (daten: Dto) =>
+          t.roh('admin-token', 'PUT', `/beleg-entwuerfe/${id}`, { daten });
+        t.archivBytes.set(`belege/${sha}.pdf`, bytes('%PDF-1.4 kein Anhang'));
+        await put({ ...(await t.eDaten()), datei: datei() });
+        expect((await t.lesen<Dto>('admin-token', `/beleg-entwuerfe/${id}`)).eRechnung).toBeNull();
+        await put({ ...(await t.eDaten()) });
+        expect((await t.lesen<Dto>('admin-token', `/beleg-entwuerfe/${id}`)).eRechnung.nummer).toBe(
+          'RE-2026-04711',
+        );
+        await put({ ...(await t.eDaten()), datei: null, eigenbelegBegruendung: 'weg' });
+        const ohne = await t.lesen<Dto>('admin-token', `/beleg-entwuerfe/${id}`);
+        expect(ohne.eRechnung).toBeNull();
+        expect(ohne.eRechnungPruefung).toBeNull();
+      });
+
+      it('books the whole invoice, stores number, model and check, and blocks nothing on a finding', async () => {
+        const t = await eSetup(ciiFalscheSumme);
+        const res = await t.eBuchen({ belegsummeCent: 19946 });
+        const b = await t.lesen<Dto>('admin-token', `/belege/${res.id}`);
+        expect(b).toMatchObject({
+          fremdNummer: 'RE-2026-04711',
+          privat: null,
+          eRechnung: { nummer: 'RE-2026-04711' },
+          eRechnungPruefung: { stufe: 'warnung' },
+        });
+      });
+
+      it('Teilübernahme with Zahlweg bank books the private part on Forderungen an Mitglieder', async () => {
+        const t = await eSetup();
+        const res = await t.eBuchen({ privat: { positionen: [0], mitgliedId: 'm2' } });
+        const b = await t.lesen<Dto>('admin-token', `/belege/${res.id}`);
+        // Salatgurken 8,12 EUR net at 7 %: private gross 8,69 EUR.
+        expect(b.privat).toMatchObject({ positionen: [0], privatCent: 869 });
+        expect(b.summeCent).toBe(19946);
+        expect(b.posten).toHaveLength(4);
+        const buchung = await t.lesen<Dto>('admin-token', `/buchungen/${res.buchungId}`);
+        const jeKonto = (id: string) =>
+          buchung.zeilen
+            .filter((z: Dto) => z.kontoId === id)
+            .reduce((n: number, z: Dto) => n + z.betragCent, 0);
+        expect(jeKonto('forderungen_mitglieder')).toBe(869);
+        expect(jeKonto('bank')).toBe(-19946);
+        expect(jeKonto(t.kat)).toBe(19946 - 869);
+        expect(buchung.zeilen.reduce((n: number, z: Dto) => n + z.betragCent, 0)).toBe(0);
+        expect(
+          buchung.zeilen.find((z: Dto) => z.kontoId === 'forderungen_mitglieder'),
+        ).toMatchObject({ steuerArt: 'keine' });
+      });
+
+      it('Teilübernahme with Zahlweg Auslage reimburses only the club part', async () => {
+        const t = await eSetup();
+        const res = await t.eBuchen(
+          { privat: { positionen: [0], mitgliedId: null } },
+          { zahlweg: 'auslage', bezahldatum: null, mitgliedId: 'm2' },
+        );
+        const buchung = await t.lesen<Dto>('admin-token', `/buchungen/${res.buchungId}`);
+        expect(buchung.zeilen.map((z: Dto) => z.kontoId)).not.toContain('forderungen_mitglieder');
+        expect(buchung.zeilen.find((z: Dto) => z.kontoId === 'auslagen').betragCent).toBe(
+          -(19946 - 869),
+        );
+        // The open Auslage of the member is the club part, so is the Beleg `summeCent`.
+        const b = await t.lesen<Dto>('admin-token', `/belege/${res.id}`);
+        expect(b.summeCent).toBe(19946 - 869);
+        const auslagen = await t.lesen<Dto>('admin-token', '/auslagen');
+        expect(auslagen.mitglieder[0].summeCent).toBe(19946 - 869);
+      });
+
+      it('rejects a Teilübernahme without e-invoice or with a missing position', async () => {
+        const t = await eSetup();
+        const ohne = await t.entwurf({ privat: { positionen: [0], mitgliedId: null } });
+        const r1 = await t.buchenE(ohne);
+        expect(r1.status).toBe(400);
+        expect(JSON.stringify(await r1.json())).toContain('Teilübernahme geht nur mit E-Rechnung.');
+        const id = await t.eEntwurf({ privat: { positionen: [99], mitgliedId: null } });
+        const r2 = await t.buchenE(id);
+        expect(r2.status).toBe(400);
+        expect(JSON.stringify(await r2.json())).toContain('gibt es in der E-Rechnung nicht');
+      });
+
+      it('warns when the USt of the items differs from the e-invoice, not for the unchanged suggestion', async () => {
+        const t = await eSetup();
+        const codes = async (id: string) =>
+          ((await t.lesen<Dto>('admin-token', `/beleg-entwuerfe/${id}`)).warnungen as Dto[]).map(
+            (x) => x.code,
+          );
+        expect(await codes(await t.eEntwurf())).not.toContain('ust_abweichung');
+        expect(
+          await codes(await t.eEntwurf({ privat: { positionen: [0], mitgliedId: 'm2' } })),
+        ).not.toContain('ust_abweichung');
+        const d = await t.eDaten();
+        const i = (d.posten as Dto[]).findIndex((p) => p.steuersatz === 700);
+        const posten = (d.posten as Dto[]).map((p, j) =>
+          j === i ? { ...p, steuersatz: 1900 } : p,
+        );
+        const id = await t.eEntwurf({ posten, korrekturen: [] });
+        const w = (await t.lesen<Dto>('admin-token', `/beleg-entwuerfe/${id}`)).warnungen as Dto[];
+        const ust = w.find((x) => x.code === 'ust_abweichung');
+        expect(ust?.text).toContain('19 %: Posten');
+        expect(ust?.text).toContain('7 %: Posten');
+      });
+
+      it('warns about a second Beleg with the same invoice number of the Rechnungssteller', async () => {
+        const t = await eSetup();
+        await t.eBuchen();
+        const l = await t.eLesen();
+        expect(l.dublette).toMatchObject({ nummer: 'B-2027-0001' });
+        expect(l.kategorieId).toBe(t.kat);
+        const id = await t.eEntwurf();
+        const w = (await t.lesen<Dto>('admin-token', `/beleg-entwuerfe/${id}`)).warnungen as Dto[];
+        expect(w.map((x) => x.code)).toContain('nummer_doppelt');
+        expect(w.find((x) => x.code === 'nummer_doppelt')!.text).toContain('RE-2026-04711');
+      });
+
+      it('finds the booked Beleg a credit note refers to (BT-25)', async () => {
+        const gutschrift = xmlDatei(
+          ciiGrosshandel
+            .replace('<ram:ID>RE-2026-04711</ram:ID>', '<ram:ID>GS-1</ram:ID>')
+            .replace('<ram:TypeCode>380</ram:TypeCode>', '<ram:TypeCode>381</ram:TypeCode>')
+            .replace(
+              '<ram:InvoiceCurrencyCode>EUR</ram:InvoiceCurrencyCode>',
+              '<ram:InvoiceCurrencyCode>EUR</ram:InvoiceCurrencyCode><ram:InvoiceReferencedDocument><ram:IssuerAssignedID>RE-2026-04711</ram:IssuerAssignedID></ram:InvoiceReferencedDocument>',
+            ),
+        );
+        const t = await eSetup();
+        t.archivBytes.set(gutschrift.datei.schluessel, gutschrift.roh);
+        const lesenGs = async () =>
+          (await (
+            await t.roh('admin-token', 'POST', '/belege/e-rechnung-lesen', {
+              datei: gutschrift.datei,
+            })
+          ).json()) as Dto;
+        const davor = await lesenGs();
+        expect(davor.modell.bezuege).toMatchObject([{ nummer: 'RE-2026-04711' }]);
+        expect(davor.bezugBeleg).toBeNull();
+        await t.eBuchen();
+        expect((await lesenGs()).bezugBeleg).toMatchObject({ nummer: 'B-2027-0001' });
+      });
+
+      it('stores and changes USt-IdNr. and Steuernummer of a Rechnungssteller', async () => {
+        const t = await eSetup();
+        await t.roh('admin-token', 'PATCH', `/rechnungssteller/${t.steller.id}`, {
+          steuernummer: '231/123/45678',
+          ustId: '',
+        });
+        const liste = await t.lesen<Dto[]>('admin-token', '/rechnungssteller');
+        expect(liste.find((r) => r.id === t.steller.id)).toMatchObject({
+          ustId: null,
+          steuernummer: '231/123/45678',
+        });
+      });
+    });
+
     it('creates, reads, changes and deletes drafts', async () => {
       const t = await belegSetup();
       const id = await t.entwurf();
@@ -3759,6 +4063,492 @@ describe('finanzen', () => {
     });
   });
 
+  describe('Posteingang', () => {
+    type Dto = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    afterEach(() => vi.useRealTimers());
+    const PDF = Buffer.from('%PDF-1.7 posteingang');
+
+    /** Setup plus a helper that drops a mail into the fake inbox and runs the manual fetch. */
+    async function posteingangSetup() {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2027-03-01T10:00:00Z'));
+      const t = await setup();
+      let uid = 0;
+      const eingang = async (opts: Parameters<typeof rohMail>[0] = {}) => {
+        t.rechnungsmail.eingang.push(await rechnungsmailParsen(await rohMail(opts), ++uid));
+      };
+      const abrufen = () => t.roh('admin-token', 'POST', '/posteingang/abrufen');
+      /** One mail with a PDF, fetched; returns the id of the entry. */
+      const mitPdf = async (inhalt = PDF) => {
+        await eingang({
+          betreff: 'Rechnung 42',
+          anhaenge: [{ filename: 'RE-42.pdf', content: inhalt, contentType: 'application/pdf' }],
+        });
+        expect((await abrufen()).status).toBe(200);
+        return (await t.lesen<Dto>('admin-token', '/posteingang?ansicht=offen')).eintraege[0]
+          .id as string;
+      };
+      return { ...t, eingang, abrufen, mitPdf };
+    }
+
+    it('requires finanzen:lesen to read and finanzen:buchen to decide', async () => {
+      const t = await posteingangSetup();
+      const id = await t.mitPdf();
+      for (const pfad of ['/posteingang', `/posteingang/${id}`, '/posteingang-status'])
+        expect((await t.roh('member-token', 'GET', pfad)).status, pfad).toBe(403);
+      for (const pfad of ['/posteingang', `/posteingang/${id}`, '/posteingang-status'])
+        expect((await t.roh('vorstand-token', 'GET', pfad)).status, pfad).toBe(200);
+      for (const pfad of [
+        '/posteingang/abrufen',
+        `/posteingang/${id}/uebernehmen`,
+        `/posteingang/${id}/verwerfen`,
+        `/posteingang/${id}/wieder-oeffnen`,
+      ])
+        for (const token of ['member-token', 'vorstand-token'])
+          expect((await t.roh(token, 'POST', pfad, { grund: 'x' })).status, pfad).toBe(403);
+    });
+
+    it('reports the status and refuses to fetch while the mailbox is not set up', async () => {
+      const t = await posteingangSetup();
+      t.rechnungsmail.eingerichtet = false;
+      expect(await t.lesen<Dto>('vorstand-token', '/posteingang-status')).toEqual({
+        eingerichtet: false,
+        letzterAbruf: null,
+        fehler: null,
+        offen: 0,
+      });
+      expect((await t.abrufen()).status).toBe(409);
+      t.rechnungsmail.eingerichtet = true;
+      await t.mitPdf();
+      expect(await t.lesen<Dto>('vorstand-token', '/posteingang-status')).toMatchObject({
+        eingerichtet: true,
+        letzterAbruf: '2027-03-01T10:00:00.000Z',
+        fehler: null,
+        offen: 1,
+      });
+    });
+
+    it('fetches manually, answers 409 while a run holds the lease and 502 on a mailbox error', async () => {
+      const t = await posteingangSetup();
+      await t.eingang({
+        anhaenge: [{ filename: 'a.pdf', content: PDF, contentType: 'application/pdf' }],
+      });
+      t.rechnungsmailStand.belegtBis = new Date('2027-03-01T10:00:30Z');
+      expect((await t.abrufen()).status).toBe(409);
+      t.rechnungsmailStand.belegtBis = null;
+      const res = await t.abrufen();
+      expect(await res.json()).toEqual({ neu: 1, doppelt: 0, fehler: null });
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      t.rechnungsmail.fehler = 'Anmeldung am Postfach fehlgeschlagen.';
+      expect((await t.abrufen()).status).toBe(502);
+      expect(await t.lesen<Dto>('vorstand-token', '/posteingang-status')).toMatchObject({
+        fehler: 'Anmeldung am Postfach fehlgeschlagen.',
+      });
+    });
+
+    it('lists open entries with sender, e-invoice data and check level, not in the Belege list', async () => {
+      const t = await posteingangSetup();
+      await t.eingang({
+        betreff: 'Rechnung',
+        anhaenge: [{ filename: 'RE.xml', content: ciiGrosshandel, contentType: 'text/xml' }],
+      });
+      await t.eingang({ betreff: 'Nur Text' });
+      await t.abrufen();
+      const liste = (await t.lesen<Dto>('vorstand-token', '/posteingang')).eintraege as Dto[];
+      expect(liste).toHaveLength(2);
+      const mitXml = liste.find((e) => e.betreff === 'Rechnung')!;
+      expect(mitXml).toMatchObject({
+        status: 'eingegangen',
+        absender: 'Lieferant GmbH',
+        absenderAdresse: 'rechnung@lieferant.example',
+        hatDatei: true,
+        dateiName: 'RE.xml',
+        pruefstufe: expect.stringMatching(/ok|warnung|formatfehler/),
+      });
+      expect(mitXml.lieferant).toEqual(expect.any(String));
+      expect(mitXml.betragCent).toEqual(expect.any(Number));
+      expect(liste.find((e) => e.betreff === 'Nur Text')).toMatchObject({
+        hatDatei: false,
+        lieferant: null,
+        betragCent: null,
+        pruefstufe: null,
+      });
+      expect((await t.lesen<Dto>('admin-token', '/belege')).belege).toEqual([]);
+      expect(
+        (await t.lesen<Dto>('vorstand-token', '/posteingang?ansicht=verworfen')).eintraege,
+      ).toEqual([]);
+      expect((await t.roh('vorstand-token', 'GET', '/posteingang?ansicht=x')).status).toBe(400);
+    });
+
+    it('shows the detail with mail, file URL, raw mail URL and the decisions', async () => {
+      const t = await posteingangSetup();
+      const id = await t.mitPdf();
+      const d = await t.lesen<Dto>('vorstand-token', `/posteingang/${id}`);
+      expect(d).toMatchObject({
+        id,
+        status: 'eingegangen',
+        mail: { betreff: 'Rechnung 42', anhaenge: [{ name: 'RE-42.pdf', verwertet: true }] },
+        entscheidungen: [],
+      });
+      expect(d.datei.url).toContain('belege/');
+      expect(d.mailUrl).toContain('belege/eingang/');
+      expect((await t.roh('vorstand-token', 'GET', '/posteingang/nope')).status).toBe(404);
+    });
+
+    it('takes over an entry into a normal draft, once', async () => {
+      const t = await posteingangSetup();
+      const id = await t.mitPdf();
+      const res = await t.roh('admin-token', 'POST', `/posteingang/${id}/uebernehmen`);
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ id });
+      expect((await t.lesen<Dto>('admin-token', `/beleg-entwuerfe/${id}`)).status).toBe('entwurf');
+      expect((await t.lesen<Dto>('admin-token', '/belege')).belege).toMatchObject([
+        { id, status: 'entwurf', entwurfStatus: 'entwurf', hatDatei: true },
+      ]);
+      expect((await t.lesen<Dto>('admin-token', '/posteingang')).eintraege).toEqual([]);
+      expect((await t.roh('admin-token', 'POST', `/posteingang/${id}/uebernehmen`)).status).toBe(
+        409,
+      );
+      const d = await t.lesen<Dto>('admin-token', `/posteingang/${id}`);
+      expect(d.entscheidungen).toMatchObject([
+        { entscheidung: 'uebernommen', grund: null, von: { username: 'user-a' } },
+      ]);
+      expect((await t.roh('admin-token', 'POST', '/posteingang/nope/uebernehmen')).status).toBe(
+        404,
+      );
+    });
+
+    it('never deletes a mail entry, but discards a taken-over one with a reason', async () => {
+      const t = await posteingangSetup();
+      const id = await t.mitPdf();
+      await t.roh('admin-token', 'POST', `/posteingang/${id}/uebernehmen`);
+      const res = await t.roh('admin-token', 'DELETE', `/beleg-entwuerfe/${id}`);
+      expect(res.status).toBe(409);
+      expect(((await res.json()) as Dto).error).toBe(
+        'Ein Eingang aus dem Posteingang kann nicht gelöscht werden, verwirf ihn mit Grund.',
+      );
+      const entwurf = await t.lesen<Dto>('admin-token', `/beleg-entwuerfe/${id}`);
+      expect(entwurf.status).toBe('entwurf');
+      expect(entwurf.posteingang).toBe(true);
+      expect(
+        (await t.lesen<Dto>('admin-token', `/posteingang/${id}`)).eRechnungPruefung,
+      ).toBeNull();
+      // A normal draft is still deletable.
+      expect((await t.roh('admin-token', 'DELETE', '/beleg-entwuerfe/nope')).status).toBe(404);
+      expect(
+        (
+          await t.roh('admin-token', 'POST', `/posteingang/${id}/verwerfen`, {
+            grund: 'Doch privat',
+          })
+        ).status,
+      ).toBe(200);
+      expect((await t.lesen<Dto>('admin-token', '/posteingang')).eintraege).toEqual([]);
+      expect(
+        (await t.lesen<Dto>('admin-token', '/posteingang?ansicht=verworfen')).eintraege,
+      ).toMatchObject([{ id, status: 'verworfen', verworfenGrund: 'Doch privat' }]);
+      expect((await t.lesen<Dto>('admin-token', '/posteingang-status')).offen).toBe(0);
+      expect((await t.lesen<Dto>('admin-token', '/belege')).belege).toEqual([]);
+      expect(
+        (await t.lesen<Dto>('admin-token', `/posteingang/${id}`)).entscheidungen.map(
+          (e: Dto) => e.entscheidung,
+        ),
+      ).toEqual(['uebernommen', 'verworfen']);
+    });
+
+    it('can only discard a mail without attachment', async () => {
+      const t = await posteingangSetup();
+      await t.eingang({ betreff: 'Frage' });
+      await t.abrufen();
+      const id = (await t.lesen<Dto>('admin-token', '/posteingang')).eintraege[0].id as string;
+      const res = await t.roh('admin-token', 'POST', `/posteingang/${id}/uebernehmen`);
+      expect(res.status).toBe(409);
+      expect(((await res.json()) as Dto).error).toBe(
+        'Eine Mail ohne Anhang kannst du nur verwerfen.',
+      );
+      expect(
+        (
+          await t.roh('admin-token', 'POST', `/posteingang/${id}/verwerfen`, {
+            grund: 'Keine Rechnung',
+          })
+        ).status,
+      ).toBe(200);
+    });
+
+    it('discards with a mandatory reason and reopens only discarded entries, with a reason', async () => {
+      const t = await posteingangSetup();
+      const id = await t.mitPdf();
+      const verwerfen = (body: unknown) =>
+        t.roh('admin-token', 'POST', `/posteingang/${id}/verwerfen`, body);
+      const oeffnen = (body: unknown) =>
+        t.roh('admin-token', 'POST', `/posteingang/${id}/wieder-oeffnen`, body);
+      // Not discarded yet: cannot be reopened.
+      expect((await oeffnen({ grund: 'Irrtum' })).status).toBe(409);
+      expect((await verwerfen({})).status).toBe(400);
+      expect((await verwerfen({ grund: '   ' })).status).toBe(400);
+      expect((await verwerfen({ grund: 'Privateinkauf' })).status).toBe(200);
+      expect((await verwerfen({ grund: 'Doppelt' })).status).toBe(409);
+      expect((await t.lesen<Dto>('admin-token', '/posteingang')).eintraege).toEqual([]);
+      expect(
+        (await t.lesen<Dto>('admin-token', '/posteingang?ansicht=verworfen')).eintraege,
+      ).toMatchObject([{ id, status: 'verworfen', verworfenGrund: 'Privateinkauf' }]);
+      // The file stays in the archive and the discarded entry cannot be deleted as a draft.
+      expect((await t.roh('admin-token', 'DELETE', `/beleg-entwuerfe/${id}`)).status).toBe(409);
+      expect((await oeffnen({})).status).toBe(400);
+      expect((await oeffnen({ grund: 'Doch eine Rechnung' })).status).toBe(200);
+      expect((await t.lesen<Dto>('admin-token', '/posteingang')).eintraege).toMatchObject([
+        { id, status: 'eingegangen', verworfenGrund: null },
+      ]);
+      expect((await oeffnen({ grund: 'nochmal' })).status).toBe(409);
+      const d = await t.lesen<Dto>('admin-token', `/posteingang/${id}`);
+      expect(d.entscheidungen.map((e: Dto) => [e.entscheidung, e.grund])).toEqual([
+        ['verworfen', 'Privateinkauf'],
+        ['wieder_geoeffnet', 'Doch eine Rechnung'],
+      ]);
+    });
+
+    it('does not book an entry that is not taken over', async () => {
+      const t = await posteingangSetup();
+      const id = await t.mitPdf();
+      const res = await t.roh('admin-token', 'POST', `/beleg-entwuerfe/${id}/buchen`, {
+        idempotenzSchluessel: crypto.randomUUID(),
+        bestaetigt: [],
+      });
+      expect(res.status).toBe(400);
+    });
+
+    it('writes the decisions into the Datenexport (beleg_eingang.csv)', async () => {
+      const t = await posteingangSetup();
+      const id = await t.mitPdf();
+      await t.roh('admin-token', 'POST', `/posteingang/${id}/verwerfen`, {
+        grund: 'Privateinkauf',
+      });
+      const res = await t.roh('admin-token', 'POST', '/datenexporte', {
+        von: '2027-03-01',
+        bis: '2027-03-31',
+      });
+      expect(res.status).toBe(201);
+      const [, inhalt] = t.finanzarchiv.exportSchreiben.mock.calls.at(-1)!;
+      const dateien = unzipSync(inhalt as Uint8Array);
+      const csv = strFromU8(dateien['beleg_eingang.csv']!);
+      expect(csv).toContain(`${id};verworfen;Privateinkauf;a;2027-03-01T10:00:00.000Z;`);
+      expect(csv).toContain('rechnung@lieferant.example');
+      expect(csv).toContain('Rechnung 42');
+      expect(strFromU8(dateien['index.xml']!)).toContain('beleg_eingang.csv');
+    });
+
+    /** Aufwand category, Rechnungssteller and 1000 EUR on the Bank, to book taken-over entries. */
+    async function buchungsSetup(t: Awaited<ReturnType<typeof posteingangSetup>>) {
+      const post = async (pfad: string, body: unknown) =>
+        (await (await t.roh('admin-token', 'POST', pfad, body)).json()) as Dto;
+      const kat = (await post('/konten', { name: 'Material', art: 'aufwand' })).id as string;
+      const steller = (
+        await post('/rechnungssteller', { name: 'Großhandel Muster', ustId: 'DE 123 456 789' })
+      ).id as string;
+      await t.buchen({
+        datum: '2027-01-02',
+        text: 'Startguthaben',
+        quelleTyp: 'umbuchung',
+        zeilen: [
+          { kontoId: 'eroeffnung', betragCent: -100000 },
+          { kontoId: 'bank', betragCent: 100000 },
+        ],
+      });
+      const daten = (extra: Dto = {}) => ({
+        rechnungsstellerId: steller,
+        belegdatum: '2027-01-05',
+        belegsummeCent: 1190,
+        posten: [
+          {
+            kategorieId: kat,
+            text: 'Cola',
+            anzahlMilli: 1000,
+            einzelpreisCent: 1190,
+            steuersatz: 1900,
+          },
+        ],
+        zahlweg: 'bank',
+        bezahldatum: '2027-01-06',
+        ...extra,
+      });
+      /** Takes the entry over, completes it (same file) and books it. */
+      const buchen = async (id: string, extra: Dto = {}, uebernommen = false) => {
+        if (!uebernommen)
+          expect(
+            (await t.roh('admin-token', 'POST', `/posteingang/${id}/uebernehmen`)).status,
+          ).toBe(200);
+        const e = await t.lesen<Dto>('admin-token', `/beleg-entwuerfe/${id}`);
+        const put = await t.roh('admin-token', 'PUT', `/beleg-entwuerfe/${id}`, {
+          daten: daten({ datei: e.daten.datei, ...extra }),
+        });
+        expect(put.status, await put.clone().text()).toBe(200);
+        const w = (await t.lesen<Dto>('admin-token', `/beleg-entwuerfe/${id}`)).warnungen as Dto[];
+        const res = await t.roh('admin-token', 'POST', `/beleg-entwuerfe/${id}/buchen`, {
+          idempotenzSchluessel: crypto.randomUUID(),
+          bestaetigt: w.map((x) => x.code),
+        });
+        expect(res.status, await res.clone().text()).toBe(201);
+        return (await res.json()) as Dto;
+      };
+      return { daten, buchen, steller };
+    }
+
+    it('locks the file of a taken-over entry', async () => {
+      const t = await posteingangSetup();
+      const s = await buchungsSetup(t);
+      const id = await t.mitPdf();
+      await t.roh('admin-token', 'POST', `/posteingang/${id}/uebernehmen`);
+      const e = await t.lesen<Dto>('admin-token', `/beleg-entwuerfe/${id}`);
+      const put = (datei: unknown, notiz?: string) =>
+        t.roh('admin-token', 'PUT', `/beleg-entwuerfe/${id}`, {
+          daten: s.daten({ datei, ...(notiz && { notiz }) }),
+        });
+      const entfernt = await put(null);
+      expect(entfernt.status).toBe(409);
+      expect(JSON.stringify(await entfernt.json())).toContain('kann nicht geändert werden');
+      expect(
+        (
+          await put({
+            ...e.daten.datei,
+            sha256: 'f'.repeat(64),
+            schluessel: `belege/${'f'.repeat(64)}.pdf`,
+          })
+        ).status,
+      ).toBe(409);
+      expect((await put(e.daten.datei, 'Notiz')).status).toBe(200);
+    });
+
+    it('moves an entry through the views offen, uebernommen and gebucht', async () => {
+      const t = await posteingangSetup();
+      const s = await buchungsSetup(t);
+      const id = await t.mitPdf();
+      const ansicht = async (a: string) =>
+        (await t.lesen<Dto>('vorstand-token', `/posteingang?ansicht=${a}`)).eintraege as Dto[];
+      expect(await ansicht('uebernommen')).toEqual([]);
+      await t.roh('admin-token', 'POST', `/posteingang/${id}/uebernehmen`);
+      expect(await ansicht('offen')).toEqual([]);
+      expect((await ansicht('uebernommen')).map((e) => e.id)).toEqual([id]);
+      expect(await ansicht('gebucht')).toEqual([]);
+
+      const beleg = await s.buchen(id, {}, true);
+      expect(await ansicht('uebernommen')).toEqual([]);
+      expect(await ansicht('verworfen')).toEqual([]);
+      expect(await ansicht('gebucht')).toMatchObject([
+        {
+          id,
+          status: 'gebucht',
+          betreff: 'Rechnung 42',
+          dateiName: 'RE-42.pdf',
+          lieferant: 'Großhandel Muster',
+          betragCent: 1190,
+          rechnungsdatum: '2027-01-05',
+          beleg: { id: beleg.id, nummer: beleg.nummer },
+          gebuchtAm: '2027-03-01T10:00:00.000Z',
+          gebuchtVon: { username: 'user-a' },
+          anhangNr: null,
+        },
+      ]);
+      // The draft is gone; the file stays blocked for new mails.
+      expect((await t.roh('vorstand-token', 'GET', `/posteingang/${id}`)).status).toBe(404);
+      const res = await t.roh('admin-token', 'POST', '/datenexporte', {
+        von: '2027-03-01',
+        bis: '2027-03-31',
+      });
+      const [, inhalt] = t.finanzarchiv.exportSchreiben.mock.calls.at(-1)!;
+      const csv = strFromU8(unzipSync(inhalt as Uint8Array)['beleg_eingang.csv']!);
+      expect(res.status).toBe(201);
+      expect(csv).toContain(`${id};gebucht;`);
+      expect(csv).toContain(`${beleg.id};${beleg.nummer}`);
+    });
+
+    it('numbers the attachments of one mail and lists the siblings, also booked ones', async () => {
+      const t = await posteingangSetup();
+      const s = await buchungsSetup(t);
+      await t.eingang({
+        betreff: 'Zwei Rechnungen',
+        anhaenge: [
+          { filename: 'a.pdf', content: Buffer.from('%PDF-1.7 a'), contentType: 'application/pdf' },
+          { filename: 'b.pdf', content: Buffer.from('%PDF-1.7 b'), contentType: 'application/pdf' },
+        ],
+      });
+      await t.abrufen();
+      const liste = (await t.lesen<Dto>('vorstand-token', '/posteingang')).eintraege as Dto[];
+      expect(liste.map((e) => e.anhaengeGesamt)).toEqual([2, 2]);
+      expect(liste.map((e) => e.anhangNr).sort()).toEqual([1, 2]);
+      const a = liste.find((e) => e.dateiName === 'a.pdf')!;
+      const b = liste.find((e) => e.dateiName === 'b.pdf')!;
+      expect((await t.lesen<Dto>('vorstand-token', `/posteingang/${a.id}`)).geschwister).toEqual([
+        { id: b.id, dateiName: 'b.pdf', status: 'eingegangen', belegId: null },
+      ]);
+      const beleg = await s.buchen(b.id);
+      const d = await t.lesen<Dto>('vorstand-token', `/posteingang/${a.id}`);
+      expect(d.geschwister).toEqual([
+        { id: b.id, dateiName: 'b.pdf', status: 'gebucht', belegId: beleg.id },
+      ]);
+      expect(d.anhaengeGesamt).toBe(2);
+    });
+
+    describe('doppelte Rechnungsnummer', () => {
+      const xmlMail = (xml: string, name = 'RE.xml') => ({
+        betreff: 'E-Rechnung',
+        anhaenge: [{ filename: name, content: Buffer.from(xml), contentType: 'text/xml' }],
+      });
+
+      it('points at a booked Beleg with the same seller and number, and books it with the warning', async () => {
+        const t = await posteingangSetup();
+        const s = await buchungsSetup(t);
+        // Another file (the XML) was booked before: the number is known, the file is not.
+        await t.eingang({
+          anhaenge: [{ filename: 'alt.pdf', content: PDF, contentType: 'application/pdf' }],
+        });
+        await t.abrufen();
+        const alt = (await t.lesen<Dto>('vorstand-token', '/posteingang')).eintraege[0].id;
+        const beleg = await s.buchen(alt, { fremdNummer: 'RE-2026-04711' });
+        await t.eingang(xmlMail(ciiGrosshandel));
+        await t.abrufen();
+        const neu = (await t.lesen<Dto>('vorstand-token', '/posteingang')).eintraege[0] as Dto;
+        expect(neu.doppelteNummer).toEqual({
+          art: 'beleg',
+          belegId: beleg.id,
+          nummer: beleg.nummer,
+        });
+        const d = await t.lesen<Dto>('vorstand-token', `/posteingang/${neu.id}`);
+        expect(d.doppelteNummer).toMatchObject({ art: 'beleg', belegId: beleg.id });
+        // Booking warns for a mail draft too (Rechnungssteller and number come from the draft data).
+        await t.roh('admin-token', 'POST', `/posteingang/${neu.id}/uebernehmen`);
+        const e = await t.lesen<Dto>('admin-token', `/beleg-entwuerfe/${neu.id}`);
+        await t.roh('admin-token', 'PUT', `/beleg-entwuerfe/${neu.id}`, {
+          daten: s.daten({ datei: e.daten.datei, fremdNummer: 'RE-2026-04711' }),
+        });
+        const w = (await t.lesen<Dto>('admin-token', `/beleg-entwuerfe/${neu.id}`))
+          .warnungen as Dto[];
+        expect(w.map((x) => x.code)).toContain('nummer_doppelt');
+      });
+
+      it('points two open entries with the same seller and number at each other', async () => {
+        const t = await posteingangSetup();
+        await t.eingang(xmlMail(ciiGrosshandel));
+        await t.eingang(xmlMail(`${ciiGrosshandel}\n`, 'RE-nochmal.xml'));
+        await t.abrufen();
+        const liste = (await t.lesen<Dto>('vorstand-token', '/posteingang')).eintraege as Dto[];
+        expect(liste).toHaveLength(2);
+        const [x, y] = liste;
+        expect(x!.doppelteNummer).toEqual({ art: 'eingang', id: y!.id });
+        expect(y!.doppelteNummer).toEqual({ art: 'eingang', id: x!.id });
+        // A discarded one no longer counts.
+        await t.roh('admin-token', 'POST', `/posteingang/${y!.id}/verwerfen`, { grund: 'doppelt' });
+        const [rest] = (await t.lesen<Dto>('vorstand-token', '/posteingang')).eintraege as Dto[];
+        expect(rest!.doppelteNummer).toBeNull();
+      });
+
+      it('has no hint for an entry without e-invoice', async () => {
+        const t = await posteingangSetup();
+        await t.mitPdf();
+        const [e] = (await t.lesen<Dto>('vorstand-token', '/posteingang')).eintraege as Dto[];
+        expect(e!.doppelteNummer).toBeNull();
+      });
+    });
+  });
+
   describe('Datenexport', () => {
     type Dto = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
     const exportieren = (
@@ -3806,6 +4596,7 @@ describe('finanzen', () => {
       expect(Object.keys(dateien).sort()).toEqual(
         [
           'beschreibung.txt',
+          'beleg_eingang.csv',
           'belege.csv',
           'belegposten.csv',
           'buchungen.csv',

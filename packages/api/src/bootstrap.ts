@@ -1,6 +1,8 @@
 import { createCognitoUserAdmin } from './admin';
 import { createApp } from './app';
 import { createCognitoEmailAenderung } from './emailaenderung';
+import { createCognitoPasswortaenderung } from './passwortaenderung';
+import { createCognitoPasskeys } from './passkeys';
 import { createCognitoVerifier, type TokenVerifier } from './auth';
 import { loadConfig } from './config';
 import { createDb, createPool } from './db/client';
@@ -27,9 +29,13 @@ import {
 } from './onedrive';
 import { registriereKalenderAufgaben } from './kalenderBenachrichtigungen';
 import { registriereGeburtstagAufgaben } from './geburtstagBenachrichtigungen';
+import { registriereKontingentAufgaben } from './kontingentBenachrichtigungen';
 import { registriereKalenderSerien } from './kalenderSerien';
 import { createSecretLeser } from './secrets';
 import { createPartyMail } from './partymail';
+import { createRechnungsMail } from './rechnungsmail';
+import { rechnungsmailJob } from './rechnungsmailJob';
+import { createMailAbrufStore, RECHNUNGSMAIL_ABRUF_ID } from './mailAbrufStand';
 import { mailJob as mailJobAusfuehren } from './privatpartyMail';
 import { createPrivatpartysStore } from './privatpartys';
 import { createSchulungenStore } from './schulungen';
@@ -60,6 +66,7 @@ import { InvokeCommand, LambdaClient } from '@aws-sdk/client-lambda';
 import type { DatenexportAuftrag } from '@c4/shared';
 import { createFinanzenStore } from './finanzen';
 import { createBuchStore } from './buch';
+import { createKontingentStore } from './kontingente';
 import { createUmfragenStore } from './umfragen';
 import { createWarenStore } from './waren';
 import { createProfilbilder } from './profilbilder';
@@ -103,6 +110,26 @@ export function createProduction(optionen: { verifyToken?: TokenVerifier } = {})
   });
   const posten = createPostenStore(db);
   const rechteUeberlassungen = createRechteUeberlassungenStore(db);
+  const kontingente = createKontingentStore(db);
+  registriereKontingentAufgaben(benachrichtigungen, {
+    kalender,
+    kontingente,
+    posten,
+    rechteUeberlassungen,
+    userAdmin,
+    namen: async (subs) => {
+      const [rows, konten] = await Promise.all([mitglieder.alle(), userAdmin.konten()]);
+      return new Map(
+        subs.map((sub) => {
+          const zeile = rows.find((r) => r.sub === sub);
+          return [
+            sub,
+            konten.get(sub)?.username || `${zeile?.vorname ?? ''} ${zeile?.nachname ?? ''}`.trim(),
+          ];
+        }),
+      );
+    },
+  });
   const themen = createThemenStore(db);
   const todos = createTodosStore(db);
   registriereTodoAufgaben(benachrichtigungen, todos);
@@ -127,6 +154,11 @@ export function createProduction(optionen: { verifyToken?: TokenVerifier } = {})
     region: config.region,
     ...(config.secretsArn && { secretArn: config.secretsArn }),
   });
+  const rechnungsmail = createRechnungsMail({
+    region: config.region,
+    ...(config.secretsArn && { secretArn: config.secretsArn }),
+  });
+  const rechnungsmailStand = createMailAbrufStore(db, RECHNUNGSMAIL_ABRUF_ID);
   const privatpartys = createPrivatpartysStore(db);
   const schulungen = createSchulungenStore(db);
   registriereSchulungAufgaben(benachrichtigungen, {
@@ -167,6 +199,20 @@ export function createProduction(optionen: { verifyToken?: TokenVerifier } = {})
     const zeile = rows.find((r) => r.sub === sub);
     return konten.get(sub)?.username ?? (zeile ? `${zeile.vorname} ${zeile.nachname}` : sub);
   };
+  const rechnungsmailAbrufen = (jetzt: Date) =>
+    rechnungsmailJob(
+      {
+        rechnungsmail,
+        belege: finanzen,
+        finanzarchiv,
+        abrufStand: rechnungsmailStand,
+        benachrichtigungen,
+        posten,
+        rechteUeberlassungen,
+        userAdmin,
+      },
+      jetzt,
+    );
   const datenexportJob = (auftrag: DatenexportAuftrag) =>
     datenexportMitBelegdateien(
       { store: finanzen, archiv: finanzarchiv, benachrichtigungen, erstellerName },
@@ -225,6 +271,8 @@ export function createProduction(optionen: { verifyToken?: TokenVerifier } = {})
     verifyToken: optionen.verifyToken ?? createCognitoVerifier(config),
     userAdmin,
     emailAenderung: createCognitoEmailAenderung(config.region),
+    passwortaenderung: createCognitoPasswortaenderung(config.region),
+    passkeys: createCognitoPasskeys(config.region),
     mitglieder,
     posten,
     rechteUeberlassungen,
@@ -246,11 +294,15 @@ export function createProduction(optionen: { verifyToken?: TokenVerifier } = {})
     lagerAbgleich: createLagerAbgleichStore(db),
     finanzen,
     buch: createBuchStore(db),
+    kontingente,
     protokolle: protokolleStore,
     privatpartys,
     schulungen,
     schulungNachAbschluss: (e) => schulungSofortPush(benachrichtigungen, e),
     partymail,
+    rechnungsmail,
+    rechnungsmailStand,
+    rechnungsmailAbrufen,
     benachrichtigungen,
     onedrive,
     freigaben,
@@ -296,6 +348,7 @@ export function createProduction(optionen: { verifyToken?: TokenVerifier } = {})
     sumupJob,
     pushJob: (jetzt: Date, nachAufgabe?: (name: string) => void) =>
       benachrichtigungen.pushJob(jetzt, nachAufgabe),
+    rechnungsmailJob: rechnungsmailAbrufen,
     mailJob: (jetzt: Date) =>
       mailJobAusfuehren(
         { partymail, privatpartys, benachrichtigungen, posten, rechteUeberlassungen, userAdmin },

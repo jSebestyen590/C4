@@ -1,6 +1,9 @@
 import { TextInput, type TextInputProps } from '@mantine/core';
-import { useState } from 'react';
+import { useMediaQuery } from '@mantine/hooks';
+import { useRef, useState } from 'react';
+import { centAnzeigen } from '@c4/shared';
 import { betragFormatieren, betragLesen, betragRechnen } from './betragEingabe';
+import { RechenTastatur, zeichenEinfuegen, zeichenLoeschen } from './RechenTastatur';
 
 /**
  * Amount field for the Finanzen work pages: the amount is typed in German notation (`1,10`,
@@ -16,6 +19,7 @@ export function BetragFeld({
   negativ = false,
   rechnen = false,
   formel = null,
+  ergebnisAnzeigen = false,
   ...rest
 }: Readonly<
   Omit<TextInputProps, 'value' | 'onChange' | 'type' | 'inputMode' | 'rightSection' | 'styles'> & {
@@ -24,15 +28,18 @@ export function BetragFeld({
     onWert: (cent: number | null, exaktCent?: number | null, formel?: string | null) => void;
     /** Negative amounts may be typed (corrections, refunds). */
     negativ?: boolean;
-    /** The text may be a calculation with `+ - * /` and parentheses, e.g. `(7,99 + 4,50)/12`. */
+    /** The text may be a calculation with `+ - * /` and parentheses, e.g. `(7,99 + 4,50)/12`. On touch devices a calculator keypad (`RechenTastatur`) replaces the system keyboard. */
     rechnen?: boolean;
     /** With `rechnen`: the typed calculation, shown instead of the result (also after leaving the field). */
     formel?: string | null;
+    /** With `rechnen`: shows the result of a calculation as `= 4,50 €` under the field. */
+    ergebnisAnzeigen?: boolean;
   }
 >) {
   const [text, setText] = useState(formel ?? (value === null ? '' : betragFormatieren(value)));
   const [beruehrt, setBeruehrt] = useState(false);
   const [fokus, setFokus] = useState(false);
+  const eingabe = useRef<HTMLInputElement>(null);
   const lesen = (t: string) => (rechnen ? betragRechnen(t, negativ) : betragLesen(t, negativ));
   // (`betragRechnen` of a plain amount returns the same cent as `betragLesen`.)
   const gelesen = lesen(text);
@@ -46,11 +53,43 @@ export function BetragFeld({
       setText(formel ?? (value === null ? '' : betragFormatieren(value)));
   }
 
-  return (
+  const aendern = (neu: string) => {
+    setText(neu);
+    const l = lesen(neu);
+    const rechnung = 'rechnung' in l && l.rechnung === true;
+    onWert(
+      l.cent,
+      'exaktCent' in l ? (l.exaktCent as number | null) : l.cent,
+      rechnung ? neu.trim() : null,
+    );
+  };
+
+  const touch = useMediaQuery('(pointer: coarse)') ?? false;
+  const tastatur = rechnen && touch && !rest.disabled && !rest.readOnly;
+
+  /** Applies an edit at the cursor, keeping the focus (and the keypad) in the field. */
+  const bearbeiten = (
+    f: (t: string, von: number, bis: number) => { text: string; pos: number },
+  ) => {
+    const el = eingabe.current;
+    if (!el) return;
+    const von = el.selectionStart ?? text.length;
+    const bis = el.selectionEnd ?? von;
+    const r = f(text, von, bis);
+    aendern(r.text);
+    el.focus();
+    requestAnimationFrame(() => el.setSelectionRange(r.pos, r.pos));
+  };
+
+  // Where the current touch started (null: not a candidate for the focus tap).
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
+
+  const feld = (
     <TextInput
       {...rest}
+      ref={eingabe}
       value={text}
-      inputMode="decimal"
+      inputMode={tastatur ? 'none' : 'decimal'}
       autoComplete="off"
       placeholder={rest.placeholder ?? '0,00'}
       rightSection={
@@ -59,17 +98,47 @@ export function BetragFeld({
         </span>
       }
       rightSectionPointerEvents="none"
+      description={
+        rest.description ??
+        (ergebnisAnzeigen &&
+        rechnen &&
+        'rechnung' in gelesen &&
+        gelesen.rechnung &&
+        gelesen.cent !== null
+          ? `= ${centAnzeigen(gelesen.cent)}`
+          : // Reserve the line so the field and buttons below don't jump when the result appears.
+            ergebnisAnzeigen && rechnen
+            ? ' '
+            : undefined)
+      }
       error={(beruehrt && gelesen.fehler) || error}
-      onChange={(e) => {
-        const neu = e.currentTarget.value;
-        setText(neu);
-        const l = lesen(neu);
-        const rechnung = 'rechnung' in l && l.rechnung === true;
-        onWert(
-          l.cent,
-          'exaktCent' in l ? (l.exaktCent as number | null) : l.cent,
-          rechnung ? neu.trim() : null,
-        );
+      onChange={(e) => aendern(e.currentTarget.value)}
+      // iOS scrolls a tapped field into view itself (even with inputMode="none"), which leaves the keypad in the
+      // middle of the screen. So focus an unfocused field ourselves, without scrolling.
+      onTouchStart={(e) => {
+        const t = e.touches[0];
+        touchStart.current =
+          tastatur && t && document.activeElement !== e.currentTarget
+            ? { x: t.clientX, y: t.clientY }
+            : null;
+        rest.onTouchStart?.(e);
+      }}
+      onTouchEnd={(e) => {
+        const start = touchStart.current;
+        touchStart.current = null;
+        const t = e.changedTouches[0];
+        const el = e.currentTarget;
+        if (
+          start &&
+          t &&
+          e.touches.length === 0 &&
+          Math.hypot(t.clientX - start.x, t.clientY - start.y) < 10
+        ) {
+          e.preventDefault();
+          el.focus({ preventScroll: true });
+          el.setSelectionRange(el.value.length, el.value.length);
+        }
+        rest.onTouchEnd?.(e);
       }}
       onFocus={(e) => {
         setFokus(true);
@@ -92,5 +161,20 @@ export function BetragFeld({
         },
       }}
     />
+  );
+
+  return (
+    <>
+      {feld}
+      {tastatur && fokus && (
+        <RechenTastatur
+          eingabe={eingabe}
+          onZeichen={(z) => bearbeiten((t, von, bis) => zeichenEinfuegen(t, von, bis, z))}
+          onLoeschen={() => bearbeiten(zeichenLoeschen)}
+          onAllesLoeschen={() => bearbeiten(() => ({ text: '', pos: 0 }))}
+          onFertig={() => eingabe.current?.blur()}
+        />
+      )}
+    </>
   );
 }

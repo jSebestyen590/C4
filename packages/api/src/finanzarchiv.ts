@@ -6,6 +6,7 @@ import {
   S3Client,
 } from '@aws-sdk/client-s3';
 import { Upload } from '@aws-sdk/lib-storage';
+import { createHash } from 'node:crypto';
 import type { Readable } from 'node:stream';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { belegDateiSchluessel, type ArchivDaten, type BelegDateiTyp } from '@c4/shared';
@@ -44,6 +45,11 @@ export interface Finanzarchiv {
   lesenStream(schluessel: string): Promise<Readable>;
   /** Writes an object from a stream with a multipart upload (the size need not be known). */
   streamSchreiben(schluessel: string, inhalt: Readable, contentType: string): Promise<void>;
+  /**
+   * Writes a small object (a file from a mail) with its SHA-256 checksum. Writing the same key again is
+   * fine: a key is always the same content (Object Lock keeps the first version).
+   */
+  dateiSchreiben(schluessel: string, inhalt: Uint8Array, contentType: string): Promise<void>;
   /** Stored SHA-256 checksum (Base64) of an object, `null` when it does not exist or has none. */
   dateiPruefsumme(schluessel: string): Promise<string | null>;
 }
@@ -139,6 +145,17 @@ export function createFinanzarchiv(bucket: string, region: string): Finanzarchiv
         leavePartsOnError: true,
       }).done();
     },
+    async dateiSchreiben(schluessel, inhalt, contentType) {
+      await s3.send(
+        new PutObjectCommand({
+          Bucket: bucket,
+          Key: schluessel,
+          Body: inhalt,
+          ContentType: contentType,
+          ChecksumSHA256: createHash('sha256').update(inhalt).digest('base64'),
+        }),
+      );
+    },
     async dateiPruefsumme(schluessel) {
       try {
         const res = await s3.send(
@@ -164,6 +181,7 @@ export const finanzarchivNichtEingerichtet: Finanzarchiv = {
   lesen: () => Promise.reject(new Error('FINANZARCHIV_BUCKET ist nicht gesetzt.')),
   lesenStream: () => Promise.reject(new Error('FINANZARCHIV_BUCKET ist nicht gesetzt.')),
   streamSchreiben: () => Promise.reject(new Error('FINANZARCHIV_BUCKET ist nicht gesetzt.')),
+  dateiSchreiben: () => Promise.reject(new Error('FINANZARCHIV_BUCKET ist nicht gesetzt.')),
   dateiPruefsumme: () => Promise.reject(new Error('FINANZARCHIV_BUCKET ist nicht gesetzt.')),
 };
 

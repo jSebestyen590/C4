@@ -10,6 +10,8 @@ import {
   type HashZeile,
   type StueckelungDto,
 } from './finanzen';
+import type { ERechnung, ERechnungPruefung } from './eRechnung/eRechnungTypen';
+import type { ERechnungVorschlag } from './eRechnung/eRechnungVorbelegung';
 import {
   steuersaetzeAm,
   steuersatzArtSchema,
@@ -47,6 +49,8 @@ export const ZAHLWEG_LABELS: Record<Zahlweg, string> = {
 export const AUSLAGEN_KONTO_ID = 'auslagen';
 /** Durchlauf Konto for deposit (Pfand) and returned empties (Leergut); its balance is the open Leergut. */
 export const PFAND_KONTO_ID = 'pfand';
+/** Neutral Konto (no USt) for the private part of a mixed e-invoice the club paid; settled by the Finanzer:in. */
+export const FORDERUNGEN_MITGLIEDER_KONTO_ID = 'forderungen_mitglieder';
 
 /** Allowed file types of a Beleg and the file extension of the archive key. */
 export const BELEG_DATEI_TYPEN = [
@@ -54,6 +58,7 @@ export const BELEG_DATEI_TYPEN = [
   'image/jpeg',
   'image/png',
   'image/heic',
+  'application/xml',
 ] as const;
 export type BelegDateiTyp = (typeof BELEG_DATEI_TYPEN)[number];
 export const BELEG_DATEI_ENDUNGEN: Record<BelegDateiTyp, string> = {
@@ -61,7 +66,11 @@ export const BELEG_DATEI_ENDUNGEN: Record<BelegDateiTyp, string> = {
   'image/jpeg': 'jpg',
   'image/png': 'png',
   'image/heic': 'heic',
+  'application/xml': 'xml',
 };
+/** `text/xml` is stored as `application/xml`, so the archive key of an XML file is unambiguous. */
+export const belegDateiTypNormalisieren = (typ: string): string =>
+  typ === 'text/xml' ? 'application/xml' : typ;
 export const BELEG_DATEI_MAX_BYTES = 20 * 1024 * 1024;
 /** Key of a Beleg file in the archive bucket: the same file always has the same key. */
 export const belegDateiSchluessel = (sha256: string, typ: BelegDateiTyp) =>
@@ -85,7 +94,7 @@ export const nullish = <T extends z.ZodType>(schema: T) =>
 const sha256Feld = z
   .string('Der Datei-Hash fehlt.')
   .regex(/^[0-9a-f]{64}$/, 'Ungültiger Datei-Hash.');
-const dateiTypFeld = z.enum(BELEG_DATEI_TYPEN, 'Erlaubt sind PDF, JPEG, PNG und HEIC.');
+const dateiTypFeld = z.enum(BELEG_DATEI_TYPEN, 'Erlaubt sind PDF, JPEG, PNG, HEIC und XML.');
 const dateiNameFeld = z
   .string('Der Dateiname fehlt.')
   .trim()
@@ -169,6 +178,8 @@ export const belegPostenKategorieSchema = z.object({
   kategorieId: nullish(z.string().min(1)),
   /** The Artikel (required). */
   text: artikelFeld,
+  /** Index of the position in the stored e-invoice this item comes from (`ERechnung.positionen`). */
+  eRechnungPosition: z.number().int().min(0).max(9999).optional(),
   anzahlMilli: anzahlMilliFeld,
   einzelpreisCent: centFeld,
   gesamtCent: gesamtFeld,
@@ -201,14 +212,16 @@ export const belegPostenWareSchema = z.object({
 });
 
 /**
- * Returned empties, booked against the Pfand Konto. The quantity counts the returned pieces (> 0 is a
- * return, 0 is caught by `belegPruefen`), the price is the deposit per piece (>= 0); the amount of the
- * item is negative (`postenBetrag`).
+ * Empties, booked against the Pfand Konto. The quantity counts the pieces: > 0 is a return (the amount
+ * of the item is negative), < 0 is deposit paid (the amount is positive); 0 is caught by `belegPruefen`.
+ * The price is the deposit per piece (>= 0), see `postenBetrag`.
  */
 export const belegPostenLeergutSchema = z.object({
   art: z.literal('leergut'),
   text: textFeld,
-  anzahlMilli: anzahlMilliFeld.min(0, 'Die Anzahl beim Leergut darf nicht negativ sein.'),
+  /** Index of the position in the stored e-invoice this item comes from (`ERechnung.positionen`). */
+  eRechnungPosition: z.number().int().min(0).max(9999).optional(),
+  anzahlMilli: anzahlMilliFeld,
   einzelpreisCent: centFeld.min(0, 'Der Pfand je Stück darf nicht negativ sein.'),
   preisFormel: preisFormelFeld,
   steuersatz: steuersatzFeld,
@@ -235,6 +248,8 @@ export type BelegKorrektur = z.output<typeof belegKorrekturSchema>;
 export const belegEntwurfDatenSchema = z.object({
   rechnungsstellerId: nullish(z.string().min(1)),
   belegdatum: nullish(finanzDatumSchema),
+  /** Invoice number of the Rechnungssteller (BT-1 of an e-invoice, or typed). */
+  fremdNummer: nullish(z.string().trim().max(100, 'Höchstens 100 Zeichen erlaubt.')),
   modus: z.enum(BELEG_MODI, 'Bitte wähle Brutto oder Netto.').default('brutto'),
   posten: z
     .array(belegPostenSchema)
@@ -258,6 +273,19 @@ export const belegEntwurfDatenSchema = z.object({
    * it and requires it to equal the sum of the Posten.
    */
   belegsummeCent: nullish(centFeld),
+  /**
+   * Teilübernahme of an e-invoice: positions (indices into `ERechnung.positionen`) that are private. Items
+   * with such an `eRechnungPosition` are not booked (`belegVereinsPosten`); the API computes the private
+   * amount from the stored e-invoice. Only meaningful with an e-invoice.
+   */
+  privat: z
+    .object({
+      positionen: z.array(z.number().int().min(0).max(9999)).max(1000),
+      /** Member the private part is for (info only). */
+      mitgliedId: nullish(z.string().min(1)),
+    })
+    .nullish()
+    .transform((v) => v ?? null),
   /** Submitted by a member: the amount they stated (cent). */
   eingereichtBetragCent: nullish(centFeld),
   /** Submitted by a member: free name of the Rechnungssteller, a suggestion only. */
@@ -292,7 +320,10 @@ export const belegEinreichenSchema = z.object({
       z.discriminatedUnion('art', [
         belegPostenKategorieSchema,
         belegPostenWareSchema.omit({ kategorieId: true }),
-        belegPostenLeergutSchema,
+        // Members only return empties; bought deposit (negative quantity) is for the Finanzer:in.
+        belegPostenLeergutSchema.extend({
+          anzahlMilli: anzahlMilliFeld.min(0, 'Die Anzahl beim Leergut darf nicht negativ sein.'),
+        }),
       ]),
     )
     .max(BELEG_POSTEN_ANZAHL_MAX, `Höchstens ${BELEG_POSTEN_ANZAHL_MAX} Posten erlaubt.`)
@@ -317,10 +348,36 @@ const rechnungsstellerName = z
   .trim()
   .min(1, 'Bitte gib einen Namen ein.')
   .max(120, 'Höchstens 120 Zeichen erlaubt.');
-export const rechnungsstellerEingabeSchema = z.object({ name: rechnungsstellerName });
+/** USt-IdNr. / Steuernummer of a Rechnungssteller: free text, empty = none. */
+const rechnungsstellerKennung = (was: string) =>
+  z
+    .string()
+    .trim()
+    .max(40, `${was} ist zu lang.`)
+    .nullish()
+    .transform((v): string | null => (v ? v : null));
+export const rechnungsstellerEingabeSchema = z.object({
+  name: rechnungsstellerName,
+  ustId: rechnungsstellerKennung('Die USt-IdNr.'),
+  steuernummer: rechnungsstellerKennung('Die Steuernummer'),
+});
 export const rechnungsstellerAendernSchema = z
-  .object({ name: rechnungsstellerName.optional(), archiviert: z.boolean().optional() })
-  .refine((v) => v.name !== undefined || v.archiviert !== undefined, 'Bitte gib eine Änderung an.');
+  .object({
+    name: rechnungsstellerName.optional(),
+    archiviert: z.boolean().optional(),
+    ustId: rechnungsstellerKennung('Die USt-IdNr.').optional(),
+    steuernummer: rechnungsstellerKennung('Die Steuernummer').optional(),
+  })
+  .refine(
+    (v) =>
+      v.name !== undefined ||
+      v.archiviert !== undefined ||
+      v.ustId !== undefined ||
+      v.steuernummer !== undefined,
+    'Bitte gib eine Änderung an.',
+  );
+export type RechnungsstellerEingabe = z.output<typeof rechnungsstellerEingabeSchema>;
+export type RechnungsstellerAenderung = z.output<typeof rechnungsstellerAendernSchema>;
 
 export const BELEG_STATUS = ['entwurf', 'gebucht', 'storniert'] as const;
 export type BelegStatus = (typeof BELEG_STATUS)[number];
@@ -536,7 +593,10 @@ const OHNE_STEUER = {
  * The journal lines of a Beleg: one line (gross, with the Vorsteuer fields) per Konto and tax rate;
  * net and tax of a rate are calculated per Konto from its own signed amount, the rounding cent goes to the largest one. A Ware
  * item goes to its category, its deposit and every Leergut item to the Pfand Konto. The counter line
- * takes the whole amount. The lines add up to 0. An Eigenbeleg has no Vorsteuer: the lines carry the
+ * takes the whole amount. The lines add up to 0. `privatCent` is the private part of a Teilübernahme (gross,
+ * `privatanteilBerechnen`; `beleg.posten` already excludes the private items, see `belegVereinsPosten`): with
+ * Zahlweg bar/bank an extra Soll line on `FORDERUNGEN_MITGLIEDER_KONTO_ID` and the counter line covers club part
+ * plus private part; with the Auslagen counter Konto it is ignored. An Eigenbeleg has no Vorsteuer: the lines carry the
  * gross amount with `steuerArt` `keine`.
  */
 export function belegBuchungszeilen(
@@ -548,6 +608,7 @@ export function belegBuchungszeilen(
     })[];
   },
   gegenkonto: BelegGegenkonto,
+  privatCent = 0,
 ): BelegZeile[] {
   const b = belegBerechnen(beleg);
   const modus = beleg.modus;
@@ -603,11 +664,21 @@ export function belegBuchungszeilen(
       });
     });
   }
+  // Teilübernahme: the club paid everything, the private part is a claim on the member (neutral, no USt).
+  // Paid by a member (Auslage) only the club part is owed to them, so no extra line.
+  const privat = gegenkonto.kontoId === AUSLAGEN_KONTO_ID ? 0 : privatCent;
+  if (privat !== 0)
+    zeilen.push({
+      kontoId: FORDERUNGEN_MITGLIEDER_KONTO_ID,
+      betragCent: privat,
+      stueckelung: [],
+      ...OHNE_STEUER,
+    });
   // A Beleg that adds up to 0 (e.g. Ware and Leergut cancelling out) has no counter line: nothing is paid.
-  if (b.summe !== 0)
+  if (b.summe + privat !== 0)
     zeilen.push({
       kontoId: gegenkonto.kontoId,
-      betragCent: 0 - b.summe,
+      betragCent: 0 - b.summe - privat,
       stueckelung: (gegenkonto.stueckelung ?? []).map((s) => ({ ...s })),
       ...OHNE_STEUER,
     });
@@ -648,6 +719,8 @@ export interface BelegFehler {
 
 /** What `belegPruefen` needs besides the draft: today (Berlin) and the tax rate periods. */
 export interface BelegPruefKontext {
+  /** Private part of a Teilübernahme (gross cent), computed by the API from the stored e-invoice; default 0. */
+  privatCent?: number;
   heute: string;
   zeitraeume: readonly Pick<SteuersatzZeitraum, 'ab' | 'regel' | 'ermaessigt'>[];
 }
@@ -656,10 +729,38 @@ export interface BelegPruefKontext {
 const satzText = (satz: number): string => `${(satz / 100).toLocaleString('de-DE')} %`;
 
 /**
+ * The draft without the private items of a Teilübernahme (items whose `eRechnungPosition` is in
+ * `privat.positionen`): what is booked as Beleg items. Without `privat` the draft is returned as is.
+ */
+export function belegVereinsPosten<T extends Pick<BelegEntwurfDaten, 'posten' | 'privat'>>(
+  daten: T,
+): T {
+  const privat = daten.privat?.positionen;
+  if (!privat?.length) return daten;
+  const set = new Set(privat);
+  return {
+    ...daten,
+    posten: daten.posten.filter(
+      (p) =>
+        !(
+          (p.art === 'kategorie' || p.art === 'leergut') &&
+          p.eRechnungPosition !== undefined &&
+          set.has(p.eRechnungPosition)
+        ),
+    ),
+  };
+}
+
+/**
  * Whether the draft is complete enough to book: required fields, items, file or reason, Zahlweg
  * fields. The Belegdatum must not lie in the future and every tax rate must be valid on it.
  */
-export function belegPruefen(daten: BelegEntwurfDaten, kontext: BelegPruefKontext): BelegFehler[] {
+export function belegPruefen(
+  eingabe: BelegEntwurfDaten,
+  kontext: BelegPruefKontext,
+): BelegFehler[] {
+  const daten = belegVereinsPosten(eingabe);
+  const privatCent = kontext.privatCent ?? 0;
   const fehler: BelegFehler[] = [];
   const f = (feld: string, meldung: string) => fehler.push({ feld, meldung });
   if (!daten.rechnungsstellerId) f('rechnungssteller', 'Bitte wähle einen Rechnungssteller.');
@@ -695,11 +796,11 @@ export function belegPruefen(daten: BelegEntwurfDaten, kontext: BelegPruefKontex
   else if (
     daten.posten.length > 0 &&
     rechnung.fehler.length === 0 &&
-    daten.belegsummeCent !== rechnung.summe
+    daten.belegsummeCent !== rechnung.summe + privatCent
   )
     f(
       'belegsumme',
-      `Die Posten ergeben ${formatEuro(rechnung.summe)}, die Belegsumme ist ${formatEuro(daten.belegsummeCent)}.`,
+      `Die Posten ${privatCent !== 0 ? 'und der Privatanteil ' : ''}ergeben ${formatEuro(rechnung.summe + privatCent)}, die Belegsumme ist ${formatEuro(daten.belegsummeCent)}.`,
     );
   if (!daten.datei && !daten.eigenbelegBegruendung)
     f('datei', 'Bitte lade den Beleg hoch oder begründe, warum es keinen gibt (Eigenbeleg).');
@@ -712,16 +813,17 @@ export function belegPruefen(daten: BelegEntwurfDaten, kontext: BelegPruefKontex
   if (daten.zahlweg === 'auslage' && !daten.mitgliedId)
     f('mitglied', 'Bitte wähle das Mitglied, das bezahlt hat.');
   if (daten.zahlweg === 'bar') {
-    if (!daten.fachId && rechnung.summe !== 0)
+    const bezahlt = rechnung.summe + privatCent;
+    if (!daten.fachId && bezahlt !== 0)
       f('fach', 'Bitte wähle das Fach, aus dem bar gezahlt wurde.');
     const wert = daten.stueckelung.reduce((s, x) => s + x.nennwertCent * x.anzahl, 0);
-    if (daten.stueckelung.length === 0 && rechnung.summe === 0) {
+    if (daten.stueckelung.length === 0 && bezahlt === 0) {
       // Nothing is paid: no Stückelung needed.
     } else if (daten.stueckelung.length === 0) f('stueckelung', 'Bitte gib die Stückelung an.');
-    else if (rechnung.fehler.length === 0 && wert !== -rechnung.summe)
+    else if (rechnung.fehler.length === 0 && wert !== -bezahlt)
       f(
         'stueckelung',
-        `Die Stückelung (${wert > 0 ? `${formatEuro(wert)} Eingang` : `${formatEuro(-wert)} Abgang`}) passt nicht zur Summe (${formatEuro(rechnung.summe)}).`,
+        `Die Stückelung (${wert > 0 ? `${formatEuro(wert)} Eingang` : `${formatEuro(-wert)} Abgang`}) passt nicht zur Summe (${formatEuro(bezahlt)}).`,
       );
   }
   return fehler;
@@ -747,7 +849,11 @@ export function warengruppeKategorie(
 
 // ----- Einreichung (a member submits a Beleg)
 
-export const ENTWURF_STATUS = ['entwurf', 'eingereicht', 'verworfen'] as const;
+/**
+ * `eingegangen`: arrived by mail in the Rechnungs-Mail inbox and is waiting in the Posteingang; taking it over
+ * makes it an `entwurf`, discarding it a `verworfen`.
+ */
+export const ENTWURF_STATUS = ['entwurf', 'eingereicht', 'eingegangen', 'verworfen'] as const;
 export type EntwurfStatus = (typeof ENTWURF_STATUS)[number];
 
 export const EINREICHUNG_STATUS = [
@@ -1030,6 +1136,9 @@ export interface RechnungsstellerDto {
   archiviert: boolean;
   /** When a Beleg of it was booked last (ISO), for pre-selecting the last used. */
   zuletztAm: string | null;
+  /** Matches incoming e-invoices (USt-IdNr. first, then Steuernummer, then the name). */
+  ustId: string | null;
+  steuernummer: string | null;
 }
 
 export interface BelegWarnungDto {
@@ -1049,6 +1158,11 @@ export interface BelegEntwurfEintrag {
   erstelltVon: string;
   erstelltAm: string;
   geaendertAm: string;
+  /** The e-invoice the API read from the file (null: no e-invoice) and its check result. */
+  eRechnung: ERechnung | null;
+  eRechnungPruefung: ERechnungPruefung | null;
+  /** The draft came from the Rechnungs-Mail inbox (has a mail key); such drafts are discarded in the Posteingang. */
+  posteingang: boolean;
 }
 
 /** `GET /api/finanzen/beleg-entwuerfe/:id`. */
@@ -1065,6 +1179,11 @@ export interface BelegEntwurfDto {
   erstelltVon: FinanzMitgliedDto | null;
   erstelltAm: string;
   geaendertAm: string;
+  /** The e-invoice the API read from the file (null: no e-invoice) and its check result. */
+  eRechnung: ERechnung | null;
+  eRechnungPruefung: ERechnungPruefung | null;
+  /** The draft came from the Rechnungs-Mail inbox; discard it via the Posteingang, not by deleting. */
+  posteingang: boolean;
 }
 
 /**
@@ -1145,6 +1264,16 @@ export interface BelegDateiInfo {
   name: string;
 }
 
+/** Teilübernahme stored with a Beleg. */
+export interface BelegPrivat {
+  /** Indices into `ERechnung.positionen`. */
+  positionen: number[];
+  /** Sub of the member the private part is for (info only). */
+  mitgliedId: string | null;
+  /** Gross amount of the private positions. */
+  privatCent: number;
+}
+
 export interface BelegErstattungVerweis {
   id: string;
   datum: string;
@@ -1164,9 +1293,17 @@ export interface BelegDetailEintrag {
   mitgliedId: string | null;
   eigenbelegBegruendung: string | null;
   datei: BelegDateiInfo | null;
+  /** Invoice number of the Rechnungssteller. */
+  fremdNummer: string | null;
+  /** The e-invoice as read when booking and its check result (formatfehler do not block booking). */
+  eRechnung: ERechnung | null;
+  eRechnungPruefung: ERechnungPruefung | null;
+  /** Teilübernahme: the private positions of the e-invoice (not booked as Posten) and their gross amount. */
+  privat: BelegPrivat | null;
   posten: BelegPostenDto[];
   korrekturen: BelegKorrektur[];
   jeSteuersatz: SteuersatzSumme[];
+  /** What the Gegenkonto was booked with: the whole invoice amount, with Zahlweg Auslage only the club part. */
   summeCent: number;
   buchung: { id: string; seq: number };
   /** The date of the booking of the Beleg. */
@@ -1186,13 +1323,51 @@ export interface BelegDetailEintrag {
 /** `GET /api/finanzen/belege/:id`. */
 export interface BelegDetailDto extends Omit<
   BelegDetailEintrag,
-  'mitgliedId' | 'erstelltVon' | 'datei' | 'eingereichtVon'
+  'mitgliedId' | 'erstelltVon' | 'datei' | 'eingereichtVon' | 'privat'
 > {
+  privat: (Omit<BelegPrivat, 'mitgliedId'> & { mitglied: FinanzMitgliedDto | null }) | null;
   mitglied: FinanzMitgliedDto | null;
   eingereichtVon: FinanzMitgliedDto | null;
   erstelltVon: FinanzMitgliedDto | null;
   datei: (BelegDateiInfo & { url: string }) | null;
 }
+
+/** Body of `POST /api/finanzen/belege/e-rechnung-lesen`: a file of the Finanzarchiv (as in a draft). */
+export const eRechnungLesenSchema = z.object({ datei: belegDateiSchema });
+
+/** The Rechnungssteller of an e-invoice that does not exist yet: the data to create it with. */
+export interface NeuerRechnungssteller {
+  name: string;
+  ustId: string | null;
+  steuernummer: string | null;
+}
+
+/** A booked Beleg of the same Rechnungssteller with the same invoice number. */
+export interface BelegDubletteDto {
+  belegId: string;
+  nummer: string;
+}
+
+/** `POST /api/finanzen/belege/e-rechnung-lesen`. */
+export type ERechnungLesenDto =
+  | { erkannt: false }
+  | {
+      erkannt: true;
+      /** Null when the file is declared an e-invoice but cannot be read (see `pruefung`, a formatfehler). */
+      modell: ERechnung | null;
+      pruefung: ERechnungPruefung;
+      /** Prefill for the draft; null without a model. */
+      vorschlag: ERechnungVorschlag | null;
+      /** Existing Rechnungssteller matched by USt-IdNr., Steuernummer or name. */
+      rechnungsstellerId: string | null;
+      /** Without a match: the seller of the invoice, to offer creating it. */
+      neuerRechnungssteller: NeuerRechnungssteller | null;
+      dublette: BelegDubletteDto | null;
+      /** The booked Beleg of the same Rechnungssteller whose number is the preceding invoice (BT-25). */
+      bezugBeleg: BelegDubletteDto | null;
+      /** Kategorie of the first Kategorie item of the last Beleg of the Rechnungssteller. */
+      kategorieId: string | null;
+    };
 
 /** Result of booking a draft. */
 export interface BelegGebuchtDto {
@@ -1237,4 +1412,157 @@ export interface ErstattungErgebnisDto {
   buchungSeq: number;
   summeCent: number;
   wiederholt?: boolean;
+}
+
+// ----- Posteingang (Rechnungs-Mail inbox, see docs/finanzen.md)
+
+/** Draft `erstellt_von` of everything the mail job creates. */
+export const RECHNUNGSMAIL_SYSTEM_SUB = 'system:rechnungsmail';
+
+/**
+ * `offen`: status `eingegangen`; `uebernommen`: taken over (draft, not booked yet); `gebucht`: booked (read from the
+ * decision protocol, the draft is gone); `verworfen`: discarded.
+ */
+export const POSTEINGANG_ANSICHTEN = ['offen', 'uebernommen', 'gebucht', 'verworfen'] as const;
+export type PosteingangAnsicht = (typeof POSTEINGANG_ANSICHTEN)[number];
+/** Query of `GET /api/finanzen/posteingang`. */
+export const posteingangAbfrageSchema = z.object({
+  ansicht: z.enum(POSTEINGANG_ANSICHTEN).default('offen'),
+});
+
+export const POSTEINGANG_ENTSCHEIDUNGEN = [
+  'uebernommen',
+  'verworfen',
+  'wieder_geoeffnet',
+  'gebucht',
+] as const;
+export type PosteingangEntscheidung = (typeof POSTEINGANG_ENTSCHEIDUNGEN)[number];
+
+/** Body of `POST /api/finanzen/posteingang/:id/verwerfen` and `.../wieder-oeffnen`: the reason is required. */
+export const posteingangGrundSchema = belegVerwerfenSchema;
+export type PosteingangGrund = BelegVerwerfen;
+
+/** One attachment of a mail; `verwertet`: a Beleg file was made from it. */
+export interface BelegMailAnhang {
+  name: string;
+  typ: string;
+  groesse: number;
+  verwertet: boolean;
+  /** Set when the file is the same e-invoice as this other attachment of the mail (no entry made from it). */
+  gleicheERechnungWie?: string;
+}
+
+/** Header and text of the mail a draft came from (stored with the draft as JSON). */
+export interface BelegMail {
+  messageId: string;
+  /** Sender address and name. */
+  von: string | null;
+  vonName: string | null;
+  betreff: string | null;
+  /** When the mail was received (ISO); the Date header, not later than the fetch time. */
+  eingang: string;
+  /** Text of the mail, cut to 20,000 characters. */
+  text: string;
+  anhaenge: BelegMailAnhang[];
+}
+
+/** Status of a Posteingang entry: the draft status, or `gebucht` (the draft became a Beleg). */
+export type PosteingangStatus = EntwurfStatus | 'gebucht';
+
+/** The same invoice number is already known: as a booked Beleg or as another Posteingang entry. */
+export type PosteingangDoppelteNummerDto =
+  { art: 'beleg'; belegId: string; nummer: string } | { art: 'eingang'; id: string };
+
+/** Booked Beleg of a Posteingang entry (view `gebucht`). */
+export interface PosteingangBelegDto {
+  id: string;
+  /** Belegnummer `B-YYYY-NNNN`. */
+  nummer: string;
+}
+
+/** Another entry of the same mail (several attachments). */
+export interface PosteingangGeschwisterDto {
+  /** Id of the entry (of the former draft for a booked one). */
+  id: string;
+  dateiName: string | null;
+  status: PosteingangStatus;
+  /** Set for a booked entry. */
+  belegId: string | null;
+}
+
+/** Row of the Posteingang list. */
+export interface PosteingangEintragDto {
+  id: string;
+  status: PosteingangStatus;
+  /** Name of the sender, else the address. */
+  absender: string | null;
+  absenderAdresse: string | null;
+  betreff: string | null;
+  eingang: string;
+  /** From the e-invoice (seller name), when there is one. */
+  lieferant: string | null;
+  /** Gross total of the e-invoice (cent). */
+  betragCent: number | null;
+  rechnungsdatum: string | null;
+  /** Result of the e-invoice check; null without an e-invoice. */
+  pruefstufe: ERechnungPruefung['stufe'] | null;
+  hatDatei: boolean;
+  dateiName: string | null;
+  verworfenGrund: string | null;
+  verworfenAm: string | null;
+  /** Position (from 1) and number of the entries of the same mail; null in the view `gebucht`. */
+  anhangNr: number | null;
+  anhaengeGesamt: number | null;
+  /** The invoice number of the e-invoice is known already; null without e-invoice or without a hit. */
+  doppelteNummer: PosteingangDoppelteNummerDto | null;
+  /** Booked Beleg (view `gebucht`), else null. */
+  beleg: PosteingangBelegDto | null;
+  /** When and by whom the entry was booked (view `gebucht`), else null. */
+  gebuchtAm: string | null;
+  gebuchtVon: FinanzMitgliedDto | null;
+}
+
+/** Entry of the decision protocol of one Posteingang entry. */
+export interface PosteingangEntscheidungDto {
+  id: string;
+  entscheidung: PosteingangEntscheidung;
+  grund: string | null;
+  von: FinanzMitgliedDto | null;
+  am: string;
+}
+
+/** `GET /api/finanzen/posteingang`. */
+export interface PosteingangDto {
+  eintraege: PosteingangEintragDto[];
+}
+
+/** `GET /api/finanzen/posteingang/:id`. */
+export interface PosteingangDetailDto extends PosteingangEintragDto {
+  mail: BelegMail | null;
+  datei: (BelegDatei & { url: string }) | null;
+  /** Presigned URL of the raw mail (.eml). */
+  mailUrl: string | null;
+  eRechnung: ERechnung | null;
+  /** Check result with the findings (the list rows only carry `pruefstufe`). */
+  eRechnungPruefung: ERechnungPruefung | null;
+  entscheidungen: PosteingangEntscheidungDto[];
+  /** The other entries of the same mail (several attachments), also the booked ones. */
+  geschwister: PosteingangGeschwisterDto[];
+}
+
+/** `GET /api/finanzen/posteingang-status`. */
+export interface PosteingangStatusDto {
+  eingerichtet: boolean;
+  letzterAbruf: string | null;
+  /** Error text of the last run (German), null when it went well. */
+  fehler: string | null;
+  /** Open entries (status `eingegangen`). */
+  offen: number;
+}
+
+/** `POST /api/finanzen/posteingang/abrufen`. */
+export interface PosteingangAbrufDto {
+  neu: number;
+  doppelt: number;
+  fehler: string | null;
 }

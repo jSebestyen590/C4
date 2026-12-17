@@ -19,6 +19,8 @@ export interface IdQuelle {
   abfragen: Abfrage[];
   /** Feld im Listenelement, das die ID enthält. Eine Funktion für abgeleitete Werte. */
   feld: string | ((element: Record<string, unknown>) => unknown);
+  /** Weitere Parameter derselben Route: Parametername -> Feld im selben Listenelement. */
+  zusatz?: Record<string, string>;
   /** Nur Elemente, für die der Filter wahr ist. */
   filter?: (element: Record<string, unknown>) => boolean;
 }
@@ -167,6 +169,14 @@ export function idQuellen(): IdQuelle[] {
       feld: 'id',
     },
     {
+      // Kontingent samt Event über die Finanzen-Übersicht (Elemente tragen `eventId`).
+      routen: ['/kalender/events/:id/kontingente/:kontingentId'],
+      param: 'kontingentId',
+      abfragen: [{ api: '/api/finanzen/kontingente', query: { status: 'alle' } }],
+      feld: 'id',
+      zusatz: { id: 'eventId' },
+    },
+    {
       routen: ['/finanzen/journal/:id'],
       param: 'id',
       abfragen: [{ api: '/api/finanzen/buchungen', liste: 'buchungen' }],
@@ -221,6 +231,16 @@ export function idQuellen(): IdQuelle[] {
       ],
       feld: 'id',
       filter: entwurf,
+    },
+    {
+      // Offene Mail-Eingänge zuerst, sonst verworfene; ohne Eingänge wird die Route übersprungen.
+      routen: ['/finanzen/posteingang/:id'],
+      param: 'id',
+      abfragen: [
+        { api: '/api/finanzen/posteingang', query: { ansicht: 'offen' }, liste: 'eintraege' },
+        { api: '/api/finanzen/posteingang', query: { ansicht: 'verworfen' }, liste: 'eintraege' },
+      ],
+      feld: 'id',
     },
     {
       routen: ['/belege/:id'],

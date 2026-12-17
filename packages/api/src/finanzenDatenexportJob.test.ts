@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { describe, expect, it, vi } from 'vitest';
-import { strFromU8, unzipSync } from 'fflate';
+import { strFromU8, strToU8, unzipSync } from 'fflate';
 import type { DatenexportDaten, ExportBeleg } from '@c4/shared';
 import { datenexportMitBelegdateien, type DatenexportJobDeps } from './finanzenDatenexportJob';
 
@@ -27,6 +27,9 @@ const beleg = (nummer: string, inhalt: Uint8Array): ExportBeleg => ({
   buchungId: 'bu1',
   erstelltVon: 'a',
   erstelltAm: '2025-03-01T10:00:00.000Z',
+  fremdNummer: null,
+  privatCent: null,
+  eRechnungPruefung: null,
 });
 
 const leer: DatenexportDaten = {
@@ -36,6 +39,7 @@ const leer: DatenexportDaten = {
   stueckelung: [],
   belege: [],
   belegposten: [],
+  belegEingaenge: [],
   rechnungssteller: [],
   rechnungen: [],
   rechnungsposten: [],
@@ -43,13 +47,17 @@ const leer: DatenexportDaten = {
   festschreibungen: [],
 } as unknown as DatenexportDaten;
 
-function aufbau(belege: ExportBeleg[], dateien: Map<string, Uint8Array>) {
+function aufbau(
+  belege: ExportBeleg[],
+  dateien: Map<string, Uint8Array>,
+  belegEingaenge: DatenexportDaten['belegEingaenge'] = [],
+) {
   const geschrieben = new Map<string, Uint8Array>();
   const senden = vi.fn<(s: unknown) => Promise<number>>(async () => 1);
   const eintragen = vi.fn<(e: unknown) => Promise<string>>(async () => 'id');
   const deps: DatenexportJobDeps = {
     store: {
-      datenexportDaten: async () => ({ ...leer, belege }),
+      datenexportDaten: async () => ({ ...leer, belege, belegEingaenge }),
       datenexportEintragen: eintragen,
     },
     archiv: {
@@ -120,6 +128,39 @@ describe('datenexportMitBelegdateien', () => {
         url: '/app/finanzen/datenexport',
       }),
     );
+  });
+
+  it('adds the raw mail (.eml) of inbox decisions with its path in beleg_eingang.csv', async () => {
+    const mail = strToU8('From: a@b.de\r\nSubject: Rechnung\r\n\r\nText ohne Anhang');
+    const mailSchluessel = `belege/eingang/${sha(mail)}.eml`;
+    const eingang = {
+      id: 'x1',
+      entwurfId: 'w1',
+      entscheidung: 'verworfen',
+      grund: 'Privateinkauf',
+      von: 'a',
+      am: '2025-03-01T10:00:00.000Z',
+      dateiSha256: null,
+      dateiSchluessel: null,
+      mailSchluessel,
+      absender: 'a@b.de',
+      betreff: 'Rechnung',
+      eingang: '2025-03-01T09:00:00.000Z',
+      belegId: null,
+      belegNummer: null,
+    };
+    // Two decisions about the same mail: the file is in the ZIP once.
+    const t = aufbau([], new Map([[mailSchluessel, mail]]), [eingang, { ...eingang, id: 'x2' }]);
+    expect(await datenexportMitBelegdateien(t.deps, auftrag, jetzt)).toEqual({
+      ok: true,
+      id: 'e1',
+    });
+    const dateien = unzipSync([...t.geschrieben][0]![1]);
+    expect(dateien[mailSchluessel]).toEqual(mail);
+    expect(Object.keys(dateien).filter((n) => n.endsWith('.eml'))).toHaveLength(1);
+    const csv = strFromU8(dateien['beleg_eingang.csv']!);
+    expect(csv.split('\n')[0]).toContain('mail_pfad');
+    expect(csv).toContain(mailSchluessel);
   });
 
   it('fails without a row when a Beleg file is missing, naming the Beleg', async () => {

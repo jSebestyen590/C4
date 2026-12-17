@@ -375,10 +375,12 @@ grün; „Archiv löschen“ importiert sein PDF selbst per Import-Skript, brauc
 
 ### Offene Punkte
 
-- Echter Bestandsimport durch den Nutzer: erst dev, dann prod (Befehle in `docs/protokolle.md`, „Archiv-Import“). Danach
-  `pnpm --filter @c4/api suchindex-messen` wiederholen, Ladezeit (`suchindex geladen`) und `Max Memory Used` des Neuaufbaus in
-  CloudWatch prüfen; gzip nur bei Ladezeiten deutlich über 1 s.
-- Bestand: Bei Terminen mit mehreren Fassungen (`_offiziell`/`_inoffiziell`) nur eine importieren (Nutzer entscheidet).
+- Bestandsimport dev erledigt (2026-12-11): 241 PDFs (eine Fassung je Termin; Scan 2014-09-02 ohne Text, `--ohne-text`).
+  `suchindex-messen` danach: 925 Dokumente, 1,52 MB (gzip 0,38 MB), Aufbau aus der DB 2,8 s, Laden 56 ms, heap lokal 248 MB.
+  Lambda (dev, warmer Container, 2026-12-12): `suchindex geladen: 1092 ms` (1,6 MB aus S3), Request 2,2 s, Max Memory Used
+  178 → 213 MB von 512 MB. Die Zeit geht fast ganz in den S3-Download (Parsen lokal 56 ms); gzip (0,38 MB) würde vor allem den
+  verkürzen. Vorerst nicht nötig, nur das erste Suchen je Container wartet; bei spürbarer Wartezeit gzip ergänzen.
+- Bestandsimport prod durch den Nutzer, sobald prod aufgesetzt ist (README Schritt 10, `pnpm dev:env prod`); danach dieselbe Messung.
 - Archivseite zeigt bei unbekannter Id nur „Das Protokoll konnte nicht geladen werden.“ (generisch, kein eigenes „nicht gefunden“).
 - Flow-Specs für die vier Prüfabläufe sind geschrieben (`packages/e2e/protokoll-suche.spec.ts`, Helfer `helfer/protokollArchiv.ts`);
   „Archiv löschen“ importiert sein E2E-PDF selbst per Import-Skript.
@@ -394,7 +396,7 @@ Vorbedingung: Archiv-Protokolle „E2E Sitzung 12.03.2008" (2 Seiten; Seite 1 �
 1. Seite /protokolle öffnen
 2. Erwartet sichtbar: Link „Suchen"; Überschriften „2010", „2009", „2008" mit je einem Eintrag mit Badge „Archiv"
 3. Klick Link "Suchen"
-4. Feld "Suchbegriff" = "vorstand" (nicht absenden, Debounce abwarten)
+4. Öffne /protokolle/suche?von=2008&bis=2009 (dev hat viele echte Archiv-PDFs, die E2E-Sitzung läge sonst hinter der ersten Seite), Feld "Suchbegriff" = "vorstand" (nicht absenden, Debounce abwarten)
 5. Erwartet: URL enthält `q=vorstand`; Treffer „E2E Sitzung 12.03.2008" mit Badge „Archiv", „Seite 1", Text „Erste Seite Sitzung Vorstand"; „Vorstand" hervorgehoben (mark)
 6. Feld "Suchbegriff" = "Vorsta", Erwartet: gleicher Archiv-Treffer; Feld = "Vorstnad", Erwartet: gleicher Archiv-Treffer
 7. Feld "Suchbegriff" = "\"zweite seite\"", Erwartet: Treffer „E2E Sitzung 12.03.2008" mit „Seite 2"
@@ -407,6 +409,8 @@ Vorbedingung: Archiv-Protokolle „E2E Sitzung 12.03.2008" (2 Seiten; Seite 1 �
 14. Feld "Suchbegriff" = "*stand". Erwartet: Treffer „E2E Sitzung 12.03.2008“, im Ausschnitt nur „stand“ in „Vorstand“ markiert; Feld = "stand" (ohne Sternchen) liefert diesen Treffer nicht
 15. Feld "Suchbegriff" = "\"sitzung *stand\"" (Phrase mit Wortteil). Erwartet: Treffer „E2E Sitzung 12.03.2008“, „Sitzung Vorstand“ markiert; Feld = "\"seite *stand\"" liefert keinen Treffer (zwischen „Seite“ und „Vorstand“ steht „Sitzung“)
 16. Feld "Suchbegriff" = "Vorstnad". Erwartet: „Vorstand“ im Ausschnitt markiert (Tippfehler-Treffer)
+17. Feld "Suchbegriff" = "vorstand" (App- und Archiv-Treffer). Erwartet: über der Trefferliste ein Segment „Sortierung“ (Neueste zuerst / Älteste zuerst), „Neueste zuerst“ aktiv, das App-Protokoll steht vor dem Archiv-Treffer 2008. Klick „Älteste zuerst“: URL `sortierung=alt`, Archiv-Treffer zuerst; zurück auf „Neueste zuerst“: kein `sortierung` in der URL. Das Segment steht nur bei mehr als einem Treffer da. Die Vorschau-Pfeile folgen der angezeigten Reihenfolge.
+18. Feld "Suchbegriff" = "vorstand" ohne Filter (mehr als 20 Treffer). Erwartet: über der Liste „20 von N Protokollen“, 20 Karten, unter der Liste Button „Weitere Treffer laden“ (volle Breite); Klick lädt weiter (40 Karten bzw. alle, Zähler „40 von N Protokollen“, bei allen „N Protokolle“), der Button verschwindet, wenn alles geladen ist. In der Vorschau steht „n / N“ (N = Gesamtzahl); „Nächster Treffer“ bei der letzten geladenen Karte lädt die nächste Seite und springt auf deren ersten Treffer.
     Erwartet insgesamt: kein horizontales Scrollen, Eingabe-Schrift ≥ 16px, Touch-Ziele ≥ 42px, keine Konsolenfehler.
     Das Öffnen der Treffer (Overlay) deckt der Ablauf „Protokoll-Suche mit Treffer-Vorschau“ ab.
 
@@ -415,7 +419,7 @@ Vorbedingung: Archiv-Protokolle „E2E Sitzung 12.03.2008" (2 Seiten; Seite 1 �
 Route: /protokolle/suche · Breite: Telefon · Spec: protokoll-suche.spec.ts (ändert keine Daten, aber URL-/Overlay-Verhalten mit Browser-Zurück ist fehleranfällig; läuft gegen feste E2E-Testdaten)
 Vorbedingung: Archiv-Eintrag „E2E Sitzung 12.03.2008“ (PDF mit Seite 1 „Erste Seite Sitzung Vorstand“, Seite 2 „Zweite Seite“) und mindestens ein App-Protokoll mit „Vorstand“ im Text. Login als Testuser2.
 
-1. Öffne /protokolle/suche, Feld „Suchbegriff“ = „vorstand“ (Debounce abwarten)
+1. Öffne /protokolle/suche?von=2008&bis=2009 (dev hat viele echte Archiv-PDFs; die E2E-Sitzungen liegen sonst hinter der ersten Seite), Feld „Suchbegriff“ = „vorstand“ (Debounce abwarten)
 2. Klick auf die Trefferkarte „E2E Sitzung 12.03.2008“ (Titel)
 3. Prüfe: URL enthält `offen=archiv:`; Dialog mit Titel „E2E Sitzung 12.03.2008“, Button „Vorschau schließen“, Link „Protokoll öffnen“, Zähler „n / m“; Fundstellen-Zeile „Seite 1“ im Kopf
 4. Klick Button „Nächster Treffer“, prüfe Zähler +1 und URL enthält `offen=app:`; Fundstellen-Zeile „Ort · Pfad“; Markierung (`CSS.highlights.get('protokoll-treffer').size` > 0) im Sichtfeld und nicht vom Kopf verdeckt; Klick „Vorheriger Treffer“, prüfe Zähler wieder wie vorher

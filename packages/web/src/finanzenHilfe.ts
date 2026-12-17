@@ -4,6 +4,10 @@
  * docs/finanzen.md; keep them short and factual.
  */
 export const HILFE = {
+  posteingang: {
+    ansichten:
+      'Offen: per Mail eingegangen, noch nicht geprüft. Du übernimmst den Eingang oder verwirfst ihn mit Grund.\nÜbernommen: als Beleg des Vereins angenommen, der Entwurf ist noch nicht gebucht. Er lässt sich bearbeiten (die Datei aus der Mail bleibt fest) und noch verwerfen, aber nicht löschen.\nGebucht: als Beleg mit Nummer im Journal. Korrigieren geht nur noch per Storno.\nVerworfen: mit Grund abgelehnt, z. B. Privateinkauf. Datei und Mail bleiben archiviert. Mit Begründung lässt sich der Eintrag wieder öffnen und steht dann wieder unter „Offen“. Auch ein übernommener Entwurf, den du verwirfst, landet hier.',
+  },
   sumup: {
     guthaben:
       'Karten-Einnahmen liegen zuerst als SumUp-Guthaben, bis SumUp sie aufs Bankkonto auszahlt. Beim Buchen einer Gruppe steigt das Guthaben um den Bruttobetrag, die Kartenerlöse buchen den Betrag samt 19 % USt. Die Gebühren werden erst mit der Auszahlung gebucht.',
@@ -188,13 +192,13 @@ export const HILFE = {
     nummer:
       'Die Belegnummer (B-Jahr-Nummer, z. B. B-2027-0001) wird beim Buchen vergeben, lückenlos je Jahr. Das Jahr ist das des Buchens, nicht das Belegdatum. Entwürfe haben noch keine Nummer.',
     datei:
-      'Das Original wird unverändert archiviert (PDF, JPEG, PNG oder HEIC, höchstens 20 MB) und lässt sich danach nicht mehr ändern oder löschen. Auch ein verworfener Entwurf hinterlässt die Datei im Archiv. Die gleiche Datei erkennt die App an ihrem Fingerabdruck und warnt vor Dubletten.',
+      'Das Original wird unverändert archiviert (PDF, JPEG, PNG, HEIC oder XML, höchstens 20 MB) und lässt sich danach nicht mehr ändern oder löschen. Auch ein verworfener Entwurf hinterlässt die Datei im Archiv. Eine E-Rechnung (XML oder ZUGFeRD-PDF) liest die App und füllt den Entwurf damit vor. Die gleiche Datei erkennt die App an ihrem Fingerabdruck und warnt vor Dubletten.',
     eigenbeleg:
       'Gibt es keinen Beleg (z. B. Bon verloren), erfasst du einen Eigenbeleg ohne Datei. Dann ist die Begründung Pflicht; sie wird mit dem Beleg gespeichert. Ein Eigenbeleg wird ohne Vorsteuer gebucht: Der volle Betrag ist Aufwand.',
     kategorie:
       'Kategorien sind die Aufwandskonten im Kontenplan, auf die die Ausgabe gebucht wird.',
     preisRechnen:
-      'Im Preisfeld darfst du rechnen mit + - * / und Klammern, z. B. (7,99 + 4,50)/12. Meist teilst du den Gesamtpreis durch die Anzahl. Das Feld zeigt das Ergebnis auf Cent gerundet; der Betrag der Zeile wird mit dem exakten Preis gerechnet (Preis mal Anzahl, gerundet).',
+      'Im Preisfeld darfst du rechnen mit + - * / und Klammern, z. B. (7,99 + 4,50)/12. Meist teilst du den Gesamtpreis durch die Anzahl. Am Handy erscheint dafür ein Tastenfeld mit den Rechenzeichen. Das Feld zeigt das Ergebnis auf Cent gerundet; der Betrag der Zeile wird mit dem exakten Preis gerechnet (Preis mal Anzahl, gerundet).',
     serienerfassung:
       'Neuer Beleg: Nach dem Buchen öffnet sich gleich ein leerer Beleg. Eingereichter Beleg: Nach dem Buchen oder Verwerfen geht es mit der nächsten Einreichung weiter (älteste zuerst). Ausgeschaltet kommst du zur Beleg-Seite.',
     modus:
@@ -222,6 +226,8 @@ export const HILFE = {
       'Das ist eine Einlage: Bar zählst du die erhaltenen Münzen und Scheine ins Fach, per Bank erwartest du eine Überweisung an den Verein.',
     betragNegativ:
       'Ein negativer Betrag bedeutet, dass du Geld zurückbekommen hast (z. B. reine Pfandrückgabe). Die Finanzer:innen buchen das als Einlage, bis das Geld beim Verein ist.',
+    leergutAnzahl:
+      'Eine positive Anzahl ist eine Rückgabe (negativer Betrag), eine negative Anzahl ist bezahltes Pfand (positiver Betrag, Zugang auf „Pfand/Leergut“).',
     leergutMitglied:
       'Leergut ist eine Rückgabe: „Anzahl zurück“ mal Pfand je Stück ergibt einen negativen Betrag.',
     kopieren:
@@ -256,6 +262,14 @@ export const HILFE = {
       'Ein Artikel ist ein Name, der auf gebuchten Posten vorkommt (Kategorie-Posten). Seine Steuersatz-Vorgabe wird beim Erfassen eines Postens mit diesem Namen vorausgewählt; im Beleg kannst du sie weiter ändern. Gebuchte Belege bleiben unverändert.',
     steuersatz:
       'Standard-Steuersatz des Artikels: wird bei einem neuen Posten mit diesem Namen vorausgewählt.',
+  },
+  kontingente: {
+    erklaerung:
+      'Ein Kontingent ist ein Getränke-Konto eines Events für eine Person: Bei einer Vorauszahlung zahlt sie vorab bar in die Eventkasse ein und es wird davon abgestrichen, bis der Rest zurückgezahlt wird. Bei „Nachträglich“ wird abgestrichen und am Ende bar bezahlt oder per Rechnung abgerechnet. Das Bargeld läuft über die Zählung der Eventkasse.',
+    rechnung:
+      'Kontingente, die per Rechnung abgeschlossen wurden. Der Rechnungsentwurf wird mit dem Abschlussbetrag vorbelegt und kann vor dem Stellen noch geändert werden. Pro Abschluss gibt es nur einen Entwurf.',
+    betraege:
+      'Diese Beträge erscheinen als große Tasten beim Abstreichen, in der hier gezeigten Reihenfolge. Die Bezeichnung ist optional. Speichern ersetzt die ganze Liste; bereits abgestrichene Einträge ändern sich nicht.',
   },
   rechnungen: {
     istVersteuerung:

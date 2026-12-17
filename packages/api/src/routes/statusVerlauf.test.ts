@@ -193,7 +193,7 @@ describe('Status-Verlauf', () => {
       username: 'u',
       email: 'x@example.de',
       sub: 'neu',
-      status: 'FORCE_CHANGE_PASSWORD',
+      status: 'CONFIRMED',
       enabled: true,
       groups: [],
     });
