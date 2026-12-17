@@ -2479,12 +2479,17 @@ export const angebote = pgTable('angebote', {
 });
 export type AngebotRow = typeof angebote.$inferSelect;
 
-/** A Ware on the Merkliste; `suchbegriffe` is a JSON list (`text`); empty = name and aliases of the Ware. */
+/**
+ * Override of a Ware for the Angebote comparison. Every active Ware is compared by default; a row only exists
+ * once search terms were set or the Ware was opted out. `suchbegriffe` is a JSON list (`text`); empty = name and
+ * aliases of the Ware. `vergleichen` null or true = compared, false = opted out.
+ */
 export const angebotMerkliste = pgTable('angebot_merkliste', {
   wareId: text('ware_id')
     .primaryKey()
     .references(() => waren.id),
   suchbegriffe: text('suchbegriffe').notNull().default('[]'),
+  vergleichen: boolean('vergleichen'),
   angelegtAm: timestamp('angelegt_am', { withTimezone: true }).notNull(),
   angelegtVon: text('angelegt_von').notNull(),
 });

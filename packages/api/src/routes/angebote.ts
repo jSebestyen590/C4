@@ -57,7 +57,7 @@ export const angeboteRoutes = (ctx: RoutenKontext) => {
       ]);
       const eintrag = gefunden(
         merkliste.find((e) => e.ware.id === c.req.param('wareId')),
-        'Die Ware steht nicht auf der Merkliste.',
+        'Die Ware gibt es nicht oder sie ist archiviert.',
       );
       // All current matches of the Ware (not only the best per market), cheapest first.
       const heute = heuteBerlin();
@@ -82,19 +82,13 @@ export const angeboteRoutes = (ctx: RoutenKontext) => {
         const ok = await deps.angebote.merklisteSetzen(
           c.req.param('wareId'),
           c.req.valid('json').suchbegriffe,
+          c.req.valid('json').vergleichen,
           c.get('user').sub,
         );
         gefunden(ok, 'Die Ware wurde nicht gefunden.');
         return c.json({ ok: true });
       },
     )
-    .delete('/angebote/merkliste/:wareId', auth, angeboteVerwalten, async (c) => {
-      gefunden(
-        await deps.angebote.merklisteLoeschen(c.req.param('wareId')),
-        'Die Ware steht nicht auf der Merkliste.',
-      );
-      return c.body(null, 204);
-    })
     .post(
       '/angebote/zuordnungen',
       auth,

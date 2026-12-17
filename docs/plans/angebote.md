@@ -199,19 +199,32 @@ Anschließend folgen PR und Deploy nach dev; nach dem Deploy einmal „Jetzt abr
 
 ## Prüfabläufe
 
-### Ware auf Merkliste setzen und Suchbegriff pflegen
+### Suchbegriff einer Ware pflegen
 
 Route: /angebote/merkliste · Breite: Telefon · Spec: ja (ändert Daten)
-Vorbedingung: Abruf gelaufen (Stand je Markt vorhanden); Ware "Coca Cola" existiert und hat ein Gebinde 1l
+Vorbedingung: Abruf gelaufen (Stand je Markt vorhanden); Ware "Coca Cola" existiert, ist aktiv und hat ein Gebinde 1l
 
-1. Klick Combobox "Ware hinzufügen" (Platzhalter "Name oder Alias suchen"), Eingabe "Cola"
-2. Klick Option "Coca Cola"
-3. Klick Button "Hinzufügen"
-   Erwartet: Weiterleitung auf /angebote/merkliste/:wareId mit Überschrift "Coca Cola" und Abschnitt "Aktuelle Treffer"
-4. Feld "Suchbegriffe" = "Coca-Cola 1L", Enter
-5. Klick Button "Speichern"
+1. Feld "Ware suchen" = "Cola"
+2. Klick Karte "Coca Cola"
+   Erwartet: Weiterleitung auf /angebote/merkliste/:wareId mit Überschrift "Coca Cola", Schalter "In Angeboten vergleichen" (an) und Abschnitt "Aktuelle Treffer"
+3. Feld "Suchbegriffe" = "Coca-Cola 1L", Enter
+4. Klick Button "Speichern"
    Erwartet: Treffer enthalten nur Titel mit "1L" (z. B. "Coca Cola 1L")
    Erwartet: Info "Inhalt laut Gebinden der Ware: 1 l"; keine Treffer mit 1,25 l
+
+### Ware vom Vergleich ausnehmen
+
+Route: /angebote/merkliste/:wareId · Breite: Telefon · Spec: ja (ändert Daten)
+Vorbedingung: Ware "Coca Cola" mit aktuellen Treffern; Detailseite der Ware geöffnet
+
+1. Schalter "In Angeboten vergleichen" ausschalten
+   Erwartet: Meldung "Die Einstellungen sind gespeichert."; Schalter aus
+2. Öffne /angebote
+   Erwartet: Karte "Coca Cola" fehlt unter "Waren im Angebot"
+3. Öffne /angebote/merkliste, Filter "Nicht verglichen"
+   Erwartet: Karte "Coca Cola" mit "nicht verglichen"
+4. Öffne die Karte, Schalter "In Angeboten vergleichen" wieder einschalten
+   Erwartet: Karte "Coca Cola" ist auf /angebote wieder da
 
 ### Treffer fest zuordnen, ausschließen, aufheben
 
@@ -228,9 +241,9 @@ Vorbedingung: Ware mit Treffern, z. B. "Coca Cola"
 ### Vergleich und freie Suche
 
 Route: /angebote · Breite: Telefon · Spec: nein (reine Anzeige; Layout deckt der Smoke ab)
-Vorbedingung: Ware "Coca Cola" auf der Merkliste, Abruf vorhanden
+Vorbedingung: Ware "Coca Cola" aktiv und nicht vom Vergleich ausgenommen, Abruf vorhanden
 
-1. Abschnitt "Merkliste": Karte "Coca Cola" mit Markt, "N TREFFER", Preis je Kasten (z. B. "11,28 € je Kasten" mit Herkunft "hochgerechnet aus 0,94 € je 1 l"), "Angebot: … statt …", Zeitraum (z. B. "Mo 14.12.–Sa 19.12.", bei künftigem Beginn zusätzlich Badge "Ab Mo 21.12.")
+1. Abschnitt "Waren im Angebot": Karte "Coca Cola" mit Markt, "N TREFFER", Preis je Kasten (z. B. "11,28 € je Kasten" mit Herkunft "hochgerechnet aus 0,94 € je 1 l"), "Angebot: … statt …", Zeitraum (z. B. "Mo 14.12.–Sa 19.12.", bei künftigem Beginn zusätzlich Badge "Ab Mo 21.12.")
 2. Feld "Angebote durchsuchen" = "Milch"
    Erwartet: Treffer aller vier Märkte, aufsteigend nach Preis
 3. Filter-Chips "Selgros", "Globus", "Kaufland" abwählen
@@ -239,10 +252,10 @@ Vorbedingung: Ware "Coca Cola" auf der Merkliste, Abruf vorhanden
 ### Tagesübersicht der Merkliste
 
 Route: /angebote?ansicht=tag · Breite: Telefon · Spec: nein (reine Anzeige, Umschalten ändert keine Daten)
-Vorbedingung: Abruf vorhanden; Merkliste enthält eine Ware (z. B. "Coca Cola") mit Angeboten, die über mehrere Tage gelten
+Vorbedingung: Abruf vorhanden; eine aktive Ware (z. B. "Coca Cola") mit Angeboten, die über mehrere Tage gelten
 
 1. Öffne /angebote
-2. Abschnitt "Merkliste": Umschalter "Nach Ware" ist aktiv und zeigt Karten mit Zeitraum je Angebot (z. B. "Do 17.12.–Do 24.12."), ohne Bilder
+2. Abschnitt "Waren im Angebot": Umschalter "Nach Ware" ist aktiv und zeigt Karten mit Zeitraum je Angebot (z. B. "Do 17.12.–Do 24.12."), ohne Bilder
 3. Klick auf "Nach Tag"
    Erwartet: URL enthält `?ansicht=tag`; Überschrift "Heute, <Wochentag> <TT.MM.>", danach je Tag eine Überschrift ohne Sonntage; je Tag eine Karte pro Ware mit Markt und Preis je Kasten (z. B. "Selgros 11,28 € je Kasten"), günstigster Markt zuerst; bei unbekanntem Inhalt Badge "INHALT UNBEKANNT"; kein horizontaler Scroll
 4. Klick auf "Nach Ware"

@@ -143,6 +143,8 @@ export const merklisteEintragDtoSchema = z.object({
     standardGebinde: standardGebindeSchema.nullable(),
   }),
   suchbegriffe: z.array(z.string()),
+  /** False: the Ware is excluded from the comparison (opt-out). */
+  vergleichen: z.boolean(),
   zuordnungen: z.array(zuordnungDtoSchema),
 });
 export type MerklisteEintragDto = z.infer<typeof merklisteEintragDtoSchema>;
@@ -208,6 +210,7 @@ export const merklisteSetzenSchema = z.object({
         .max(SUCHBEGRIFF_MAX_LAENGE, 'Der Suchbegriff ist zu lang.'),
     )
     .max(SUCHBEGRIFFE_MAX, 'Es sind höchstens 20 Suchbegriffe möglich.'),
+  vergleichen: z.boolean(),
 });
 export type MerklisteSetzenEingabe = z.infer<typeof merklisteSetzenSchema>;
 
@@ -506,7 +509,8 @@ function sortiereMaerkte<T extends MitGebindePreis>(liste: T[]): T[] {
 }
 
 /**
- * Comparison of the Merkliste: per Ware (archived ones are skipped) the cheapest match of each market,
+ * Comparison of the Merkliste: per Ware (archived and opted-out ones are skipped, Waren without a match are
+ * left out) the cheapest match of each market,
  * cheapest market first. Expired offers are dropped. Per market the offers valid on `heute` come first; if
  * there are none, the cheapest of those starting earliest. Markets are ranked by price per standard Gebinde
  * when every best offer has one, else by Grundpreis when every one has it in the same unit, else by price.
@@ -519,8 +523,9 @@ export function vergleich(
   const mitNorm = angebote.filter((a) => !angebotAbgelaufen(a, heute)).map(mitTitelNorm);
   const ergebnis: VergleichDto[] = [];
   for (const e of eintraege) {
-    if (e.ware.archiviert) continue;
+    if (e.ware.archiviert || !e.vergleichen) continue;
     const gefunden = treffer(e.ware, e.suchbegriffe, e.zuordnungen, mitNorm);
+    if (gefunden.length === 0) continue;
     const jeMarkt = new Map<MarktId, AngebotMitNorm[]>();
     for (const a of gefunden) jeMarkt.set(a.markt, [...(jeMarkt.get(a.markt) ?? []), a]);
     const beste: VergleichTreffer[] = [];

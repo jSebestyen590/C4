@@ -52,6 +52,7 @@ import {
   ausleihen,
   ausleihePositionen,
   angebotMerkliste,
+  angebotZuordnungen,
   bestandsbuchungen,
   bestandsvorgaenge,
   gebinde,
@@ -112,10 +113,6 @@ export type EintragArt =
   | 'Gegenstand'
   | 'IFCO'
   | 'IFCO-Typ';
-
-/** The Ware is on the Merkliste of the Angebote (must be removed there first). */
-export const WARE_AUF_MERKLISTE =
-  'Die Ware steht auf der Merkliste der Angebote. Nimm sie zuerst von der Merkliste.';
 
 /** `Der Lagerort wird noch verwendet, archiviere ihn stattdessen.` */
 export function verwendetMeldung(art: EintragArt): string {
@@ -1523,9 +1520,8 @@ export function createWarenStore(db: Db): WarenStore {
           gibtEs(tx, inventurZaehlungen, eq(inventurZaehlungen.wareId, id)),
         ]);
         if (verwendet.some(Boolean)) throw new WarenKonflikt(verwendetMeldung('Ware'));
-        if (await gibtEs(tx, angebotMerkliste, eq(angebotMerkliste.wareId, id))) {
-          throw new WarenKonflikt(WARE_AUF_MERKLISTE);
-        }
+        await tx.delete(angebotZuordnungen).where(eq(angebotZuordnungen.wareId, id));
+        await tx.delete(angebotMerkliste).where(eq(angebotMerkliste.wareId, id));
         await tx.delete(wareAliase).where(eq(wareAliase.wareId, id));
         await tx.delete(wareGebinde).where(eq(wareGebinde.wareId, id));
         await tx.delete(waren).where(eq(waren.id, id));

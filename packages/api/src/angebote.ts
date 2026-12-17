@@ -135,11 +135,15 @@ export interface AngebotStore {
   aktuelleAngebote(): Promise<AngebotDto[]>;
   /** Free search over the current offers: every word must be in the normalised title; at most 100 hits. */
   suche(q: string, maerkte: readonly MarktId[]): Promise<AngebotDto[]>;
+  /** All active Waren with their override (search terms, opt-out) and assignments, by name. */
   merkliste(): Promise<MerklisteEintragDto[]>;
-  /** Puts the Ware on the Merkliste or replaces its search terms. False for an unknown Ware. */
-  merklisteSetzen(wareId: string, suchbegriffe: readonly string[], von: string): Promise<boolean>;
-  /** Removes the Ware and its assignments from the Merkliste. False if it was not on it. */
-  merklisteLoeschen(wareId: string): Promise<boolean>;
+  /** Sets the search terms and the opt-out (`vergleichen`) of a Ware. False for an unknown Ware. */
+  merklisteSetzen(
+    wareId: string,
+    suchbegriffe: readonly string[],
+    vergleichen: boolean,
+    von: string,
+  ): Promise<boolean>;
   /** Sets (or changes the `art` of) an assignment. Undefined for an unknown Ware. */
   zuordnungAnlegen(eingabe: ZuordnungEingabe, von: string): Promise<ZuordnungDto | undefined>;
   /** False for an unknown assignment. */
@@ -365,9 +369,11 @@ export function createAngebotStore(db: Db, jetzt: () => Date = () => new Date())
           archiviert: waren.archiviert,
           standardGebindeId: waren.standardGebindeId,
           suchbegriffe: angebotMerkliste.suchbegriffe,
+          vergleichen: angebotMerkliste.vergleichen,
         })
-        .from(angebotMerkliste)
-        .innerJoin(waren, eq(waren.id, angebotMerkliste.wareId));
+        .from(waren)
+        .leftJoin(angebotMerkliste, eq(angebotMerkliste.wareId, waren.id))
+        .where(eq(waren.archiviert, false));
       if (eintraege.length === 0) return [];
       const ids = eintraege.map((e) => e.id);
       const [aliase, zuordnungen, wareGebindeRows] = await Promise.all([
@@ -410,7 +416,8 @@ export function createAngebotStore(db: Db, jetzt: () => Date = () => new Date())
             ),
             standardGebinde: wareStandardGebinde(e.standardGebindeId, alleGebinde),
           },
-          suchbegriffe: suchbegriffeLesen(e.suchbegriffe),
+          suchbegriffe: suchbegriffeLesen(e.suchbegriffe ?? '[]'),
+          vergleichen: e.vergleichen !== false,
           zuordnungen: zuordnungen
             .filter((z) => z.wareId === e.id)
             .sort((a, b) => a.angelegtAm.getTime() - b.angelegtAm.getTime())
@@ -418,32 +425,28 @@ export function createAngebotStore(db: Db, jetzt: () => Date = () => new Date())
         }))
         .sort(nachName);
     },
-    async merklisteSetzen(wareId, suchbegriffe, von) {
+    async merklisteSetzen(wareId, suchbegriffe, vergleichen, von) {
       return db.transaction(async (tx) => {
         const [ware] = await tx.select({ id: waren.id }).from(waren).where(eq(waren.id, wareId));
         if (!ware) return false;
         const text = JSON.stringify(suchbegriffe);
         const geaendert = await tx
           .update(angebotMerkliste)
-          .set({ suchbegriffe: text })
+          .set({ suchbegriffe: text, vergleichen })
           .where(eq(angebotMerkliste.wareId, wareId))
           .returning({ id: angebotMerkliste.wareId });
         if (geaendert.length === 0) {
           await tx
             .insert(angebotMerkliste)
-            .values({ wareId, suchbegriffe: text, angelegtAm: jetzt(), angelegtVon: von });
+            .values({
+              wareId,
+              suchbegriffe: text,
+              vergleichen,
+              angelegtAm: jetzt(),
+              angelegtVon: von,
+            });
         }
         return true;
-      });
-    },
-    async merklisteLoeschen(wareId) {
-      return db.transaction(async (tx) => {
-        await tx.delete(angebotZuordnungen).where(eq(angebotZuordnungen.wareId, wareId));
-        const weg = await tx
-          .delete(angebotMerkliste)
-          .where(eq(angebotMerkliste.wareId, wareId))
-          .returning({ id: angebotMerkliste.wareId });
-        return weg.length > 0;
       });
     },
     async zuordnungAnlegen(eingabe, von) {

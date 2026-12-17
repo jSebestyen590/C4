@@ -28,7 +28,7 @@ import { AKTIVE_MAERKTE, angeboteKeys, gueltigText, grundpreisText } from '../an
 import { AngebotTagesUebersicht } from '../AngebotTagesUebersicht';
 import { KartenOderTabelle } from '../KartenOderTabelle';
 
-/** Offers of the markets: Merkliste comparison and a free search. */
+/** Offers of the markets: comparison of the Waren and a free search. */
 export function AngebotePage() {
   const api = useApi();
   const darfVerwalten = useAuth().can('angebote:verwalten');
@@ -47,7 +47,7 @@ export function AngebotePage() {
         <Title order={2}>Angebote</Title>
         {darfVerwalten && (
           <Button component={Link} to="/angebote/merkliste" variant="light">
-            Merkliste pflegen
+            Waren pflegen
           </Button>
         )}
       </Group>
@@ -58,13 +58,13 @@ export function AngebotePage() {
       ) : (
         <>
           <AbrufStand stand={vergleich.data.stand} />
-          <Title order={3}>Merkliste</Title>
+          <Title order={3}>Waren im Angebot</Title>
           {vergleich.data.vergleich.length === 0 ? (
             <Text c="dimmed">
-              Auf der Merkliste stehen noch keine Waren.{' '}
+              Gerade ist keine Ware aus dem Warensystem im Angebot.{' '}
               {darfVerwalten && (
                 <Anchor component={Link} to="/angebote/merkliste">
-                  Merkliste pflegen
+                  Waren pflegen
                 </Anchor>
               )}
             </Text>
@@ -110,10 +110,8 @@ function MerklisteKarte({ eintrag }: Readonly<{ eintrag: VergleichDto }>) {
         <Text fw={600} style={{ overflowWrap: 'anywhere' }}>
           {eintrag.name}
         </Text>
-        {bester ? (
+        {bester && (
           <TrefferZeile treffer={bester} standardGebinde={eintrag.standardGebinde} gross />
-        ) : (
-          <Text c="dimmed">Aktuell kein Angebot.</Text>
         )}
         {weitere.length > 0 && (
           <>

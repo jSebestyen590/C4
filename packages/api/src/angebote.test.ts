@@ -140,29 +140,32 @@ describe('wareInhalte', () => {
 });
 
 describe('Merkliste', () => {
-  it('sets, lists and deletes entries with their assignments', async () => {
+  it('lists every active Ware with override and assignments', async () => {
     const s = createFakeAngebotStore();
     s.wareSetzen('w1', { name: 'Milch', aliase: ['Vollmilch'] });
     s.wareSetzen('w0', { name: 'Apfel', archiviert: true });
-    expect(await s.merklisteSetzen('unbekannt', [], 'u')).toBe(false);
-    expect(await s.merklisteSetzen('w1', ['milch bio'], 'u')).toBe(true);
-    expect(await s.merklisteSetzen('w0', [], 'u')).toBe(true);
-    expect(await s.merklisteSetzen('w1', ['milch'], 'u')).toBe(true);
+    s.wareSetzen('w2', { name: 'Birne' });
+    expect(await s.merklisteSetzen('unbekannt', [], true, 'u')).toBe(false);
+    expect(await s.merklisteSetzen('w1', ['milch bio'], true, 'u')).toBe(true);
+    expect(await s.merklisteSetzen('w1', ['milch'], true, 'u')).toBe(true);
     const z = await s.zuordnungAnlegen(
       { wareId: 'w1', markt: 'hit', marktArtikelId: '7', art: 'fest', titel: 'H-Milch' },
       'u',
     );
     expect(z).toMatchObject({ art: 'fest' });
     const liste = await s.merkliste();
-    expect(liste.map((e) => e.ware.name)).toEqual(['Apfel', 'Milch']);
-    expect(liste[0]!.ware.archiviert).toBe(true);
-    expect(liste[1]).toMatchObject({ suchbegriffe: ['milch'], ware: { aliase: ['Vollmilch'] } });
+    expect(liste.map((e) => e.ware.name)).toEqual(['Birne', 'Milch']);
+    expect(liste[1]).toMatchObject({
+      suchbegriffe: ['milch'],
+      vergleichen: true,
+      ware: { aliase: ['Vollmilch'] },
+    });
     expect(liste[1]!.zuordnungen).toHaveLength(1);
     expect(liste[1]!.ware.inhalte).toEqual([]);
+    expect(liste[0]).toMatchObject({ suchbegriffe: [], vergleichen: true });
 
-    expect(await s.merklisteLoeschen('w1')).toBe(true);
-    expect(await s.merklisteLoeschen('w1')).toBe(false);
-    expect((await s.merkliste()).map((e) => e.ware.id)).toEqual(['w0']);
+    await s.merklisteSetzen('w2', [], false, 'u');
+    expect((await s.merkliste()).find((e) => e.ware.id === 'w2')?.vergleichen).toBe(false);
   });
 
   it('an assignment is unique per Ware and article; a second one changes its art', async () => {

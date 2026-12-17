@@ -1,7 +1,7 @@
 # Angebote
 
 Preise und Angebote von Selgros, Globus, Kaufland und HIT: ein täglicher Job ruft sie ab, die App gleicht sie mit einer
-Merkliste aus dem Warensystem ab und zeigt den günstigsten Markt je Ware. Plan: `docs/plans/angebote.md`.
+Waren aus dem Warensystem ab (alle aktiven Waren, einzelne lassen sich ausnehmen) und zeigt den günstigsten Markt je Ware. Plan: `docs/plans/angebote.md`.
 
 ## Überblick
 
@@ -41,10 +41,10 @@ Der Statt-Preis wird nur gespeichert, wenn er höher als der Angebotspreis ist.
 | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `angebot_abrufe`      | Ein Abruf je Markt und Lauf: `markt`, `status` (`laeuft`/`ok`/`fehler`), `gestartet_am`, `beendet_am`, `anzahl`, `fehler`                                                                                                                                                                                                                                                                                      |
 | `angebote`            | Aktuelle Angebote: `markt`, `markt_artikel_id`, `titel`, `marke`, `menge_text`, `preis_cent`, `statt_preis_cent`, `grundpreis_cent` und `-einheit` (`l`/`kg`/`stk`), `app_preis_cent`, `app_grundpreis_cent`, `gebinde_preise` (`text` mit JSON), `gueltig_von`/`_bis`, `ean`, `abruf_id`. `bild_url` ist veraltet (DSQL kennt kein `DROP COLUMN`), wird nicht mehr geschrieben und von Migration 0380 geleert |
-| `angebot_merkliste`   | Waren auf der Merkliste: `ware_id`, `suchbegriffe` (`text` mit JSON), angelegt von und am                                                                                                                                                                                                                                                                                                                      |
+| `angebot_merkliste`   | Overrides je Ware (nur wenn gesetzt): `ware_id`, `suchbegriffe` (`text` mit JSON), `vergleichen` (`boolean`, null/true = verglichen, false = Opt-out), angelegt von und am                                                                                                                                                                                                                                     |
 | `angebot_zuordnungen` | Feste oder ausgeschlossene Marktartikel je Ware: `ware_id`, `markt`, `markt_artikel_id`, `art` (`fest`/`ausgeschlossen`), `titel`                                                                                                                                                                                                                                                                              |
 
-Waren, die auf der Merkliste stehen, lassen sich nicht löschen (409, siehe [waren.md](./waren.md)). Das Löschen eines Merklisteneintrags entfernt auch dessen Zuordnungen.
+Alle aktiven (nicht archivierten) Waren stehen automatisch auf der „Merkliste“, Suchbegriffe standardmäßig Name und Aliase. Die Tabelle hält nur Overrides; Zeilen entstehen beim ersten Speichern von Suchbegriffen oder Opt-out. Beim Löschen einer Ware räumt `wareLoeschen` Override und Zuordnungen mit ab (siehe [waren.md](./waren.md)). Der Vergleich (`vergleich()`) und die Tagesübersicht zeigen nur Waren mit Treffern; archivierte und ausgenommene Waren fehlen.
 
 ## Treffer und Vergleich
 
@@ -60,34 +60,34 @@ Die Logik liegt in `packages/shared/src/angebote.ts` (`treffer`, `vergleich`, `v
 
 ## Rechte
 
-| Recht                | Wer                                                                                        | Wofür                                           |
-| -------------------- | ------------------------------------------------------------------------------------------ | ----------------------------------------------- |
-| `angebote:lesen`     | Alle aktiven Mitglieder (Status wie bei `waren:lesen`)                                     | Vergleich, Suche, Stand                         |
-| `angebote:verwalten` | Rollen wie bei `waren:verwalten`; überlassbar über Posten (siehe [posten.md](./posten.md)) | Merkliste pflegen, Zuordnungen, „Jetzt abrufen“ |
+| Recht                | Wer                                                                                        | Wofür                                                          |
+| -------------------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------- |
+| `angebote:lesen`     | Alle aktiven Mitglieder (Status wie bei `waren:lesen`)                                     | Vergleich, Suche, Stand                                        |
+| `angebote:verwalten` | Rollen wie bei `waren:verwalten`; überlassbar über Posten (siehe [posten.md](./posten.md)) | Suchbegriffe und Opt-out pflegen, Zuordnungen, „Jetzt abrufen“ |
 
 Deutsche Labels in `PERMISSION_LABELS` („Angebote ansehen“, „Angebote verwalten“). Es gibt keine Push-Benachrichtigung.
 
 ## API
 
-| Route                                                                    | Recht     | Zweck                                                                              |
-| ------------------------------------------------------------------------ | --------- | ---------------------------------------------------------------------------------- |
-| `GET /api/angebote/vergleich`                                            | lesen     | `{ vergleich, stand }`: Vergleich der Merkliste und Stand je Markt                 |
-| `GET /api/angebote/stand`                                                | lesen     | Letzter und letzter erfolgreicher Abruf je Markt                                   |
-| `GET /api/angebote?q=&markt=`                                            | lesen     | Suche in allen gespeicherten Angeboten (leeres `q` liefert `[]`), `markt` mehrfach |
-| `GET /api/angebote/merkliste`                                            | verwalten | Merkliste mit Suchbegriffen und Zuordnungen                                        |
-| `GET /api/angebote/merkliste/:wareId/treffer`                            | verwalten | Alle aktuellen Treffer der Ware (nicht nur der beste je Markt), günstigste zuerst  |
-| `PUT /api/angebote/merkliste/:wareId`                                    | verwalten | Ware aufnehmen oder Suchbegriffe ändern                                            |
-| `DELETE /api/angebote/merkliste/:wareId`                                 | verwalten | Eintrag samt Zuordnungen löschen                                                   |
-| `POST /api/angebote/zuordnungen`, `DELETE /api/angebote/zuordnungen/:id` | verwalten | `fest` bzw. `ausgeschlossen` setzen oder aufheben                                  |
-| `POST /api/angebote/abruf`                                               | verwalten | Abruf jetzt starten (`202`, `409` bei laufendem Abruf)                             |
+| Route                                                                    | Recht     | Zweck                                                                                                                         |
+| ------------------------------------------------------------------------ | --------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/angebote/vergleich`                                            | lesen     | `{ vergleich, stand }`: Vergleich der Merkliste und Stand je Markt                                                            |
+| `GET /api/angebote/stand`                                                | lesen     | Letzter und letzter erfolgreicher Abruf je Markt                                                                              |
+| `GET /api/angebote?q=&markt=`                                            | lesen     | Suche in allen gespeicherten Angeboten (leeres `q` liefert `[]`), `markt` mehrfach                                            |
+| `GET /api/angebote/merkliste`                                            | verwalten | Alle aktiven Waren mit Suchbegriffen, `vergleichen` und Zuordnungen                                                           |
+| `GET /api/angebote/merkliste/:wareId/treffer`                            | verwalten | Alle aktuellen Treffer der Ware (404 bei unbekannter oder archivierter Ware; nicht nur der beste je Markt), günstigste zuerst |
+| `PUT /api/angebote/merkliste/:wareId`                                    | verwalten | Suchbegriffe und `vergleichen` setzen (Upsert des Overrides)                                                                  |
+| `POST /api/angebote/zuordnungen`, `DELETE /api/angebote/zuordnungen/:id` | verwalten | `fest` bzw. `ausgeschlossen` setzen oder aufheben                                                                             |
+| `POST /api/angebote/abruf`                                               | verwalten | Abruf jetzt starten (`202`, `409` bei laufendem Abruf)                                                                        |
 
 ## Oberfläche
 
 Navigation: Gruppe „Lager“ in `AppLayout` (neben Inventar, Verleih, Waren). Routen in `routes/angeboteRouten.tsx`.
 
-- **`/angebote`** (`angebote:lesen`, mobile first): Standzeile je Markt („Selgros · Stand 16.12., 06:02“); ist der letzte Abruf fehlgeschlagen oder der letzte erfolgreiche älter als 2 Tage, steht ein gelber Hinweis mit dessen Datum da. Darunter die Merkliste als Karten (günstigster Treffer groß mit Markt, Preis je Standard-Gebinde („11,28 € je Kasten“, darunter klein die Herkunft „hochgerechnet aus 0,94 € je 1 l“ bzw. „aus 0,83 €/l“ und „Angebot: 0,94 € statt 1,30 €“; ohne Gebindepreis der Angebotspreis), durchgestrichenem Statt-Preis, bei App-Preis dem Badge „mit App“ (der große Preis ist der App-Preis) und klein „ohne App 4,49 €“, Zeitraum („Mo 14.12.–Sa 19.12.“, „ab …“, „bis …“) und Grundpreis; beginnt ein Angebot erst später, zusätzlich das Badge „Ab Mo 21.12.“; die übrigen Märkte aufklappbar; keine Bilder). Ein Umschalter „Nach Ware“ / „Nach Tag“ (`?ansicht=tag`) wechselt zur Tagesübersicht: je Tag („Heute, Do 17.12.“, „Mo 21.12.“) eine Karte je Ware mit „Markt Preis“ (je Kasten, wenn ein Gebindepreis vorliegt) je Markt, bei App-Preis mit Badge „App“ (`AngebotTagesUebersicht.tsx`) und die Suche (Textfeld, Marktfilter, Ergebnisse als Karten, ab `sm` als Tabelle). Ohne Merkliste gibt es einen Hinweis, für Verwaltende mit Link zur Pflege.
-- **`/angebote/merkliste`** (`angebote:verwalten`): Waren der Merkliste mit der Zahl aktueller Treffer, „Ware hinzufügen“, „Jetzt abrufen“ mit Stand.
-- **`/angebote/merkliste/:wareId`** (`angebote:verwalten`): Suchbegriffe (Platzhalter: Name und Aliase), aktuelle Treffer je Markt mit „Fest zuordnen“ und „Ausschließen“, Liste der Zuordnungen mit „Aufheben“, Eintrag löschen.
+- **`/angebote`** (`angebote:lesen`, mobile first): Standzeile je Markt („Selgros · Stand 16.12., 06:02“); ist der letzte Abruf fehlgeschlagen oder der letzte erfolgreiche älter als 2 Tage, steht ein gelber Hinweis mit dessen Datum da. Darunter „Waren im Angebot“ als Karten (nur Waren mit Treffern) (günstigster Treffer groß mit Markt, Preis je Standard-Gebinde („11,28 € je Kasten“, darunter klein die Herkunft „hochgerechnet aus 0,94 € je 1 l“ bzw. „aus 0,83 €/l“ und „Angebot: 0,94 € statt 1,30 €“; ohne Gebindepreis der Angebotspreis), durchgestrichenem Statt-Preis, bei App-Preis dem Badge „mit App“ (der große Preis ist der App-Preis) und klein „ohne App 4,49 €“, Zeitraum („Mo 14.12.–Sa 19.12.“, „ab …“, „bis …“) und Grundpreis; beginnt ein Angebot erst später, zusätzlich das Badge „Ab Mo 21.12.“; die übrigen Märkte aufklappbar; keine Bilder). Ein Umschalter „Nach Ware“ / „Nach Tag“ (`?ansicht=tag`) wechselt zur Tagesübersicht: je Tag („Heute, Do 17.12.“, „Mo 21.12.“) eine Karte je Ware mit „Markt Preis“ (je Kasten, wenn ein Gebindepreis vorliegt) je Markt, bei App-Preis mit Badge „App“ (`AngebotTagesUebersicht.tsx`) und die Suche (Textfeld, Marktfilter, Ergebnisse als Karten, ab `sm` als Tabelle). Ohne Treffer steht „Gerade ist keine Ware aus dem Warensystem im Angebot.“, für Verwaltende mit Link „Waren pflegen“.
+- **`/angebote/merkliste`** (`angebote:verwalten`, „Waren im Angebotsvergleich“): alle aktiven Waren als Karten mit Suchbegriffen und Zahl aktueller Treffer („nicht verglichen“ bei Opt-out), Suchfeld „Ware suchen“ (Name/Alias, clientseitig) und Filter „Alle“ (Standard) / „Mit Treffern“ / „Nicht verglichen“, „Jetzt abrufen“ mit Stand. Kein Hinzufügen mehr.
+- **`/angebote/merkliste/:wareId`** (`angebote:verwalten`): Suchbegriffe (Platzhalter: Name und Aliase), aktuelle Treffer je Markt mit „Fest zuordnen“ und „Ausschließen“, Liste der Zuordnungen mit „Aufheben“. Suchbegriffe und der Schalter „In Angeboten vergleichen“ (speichert sofort) stehen in `AngebotWareEinstellungen.tsx`.
+- **`/waren/:id`** (Abschnitt „Angebote“, `angebote:verwalten`, nicht für archivierte Waren): dieselben Einstellungen, die drei günstigsten aktuellen Treffer und der Link „Alle Treffer und Zuordnungen“.
 
 ## Rechtliches
 

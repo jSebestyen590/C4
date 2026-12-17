@@ -34,7 +34,7 @@ export function createFakeAngebotStore(jetzt: () => Date = () => new Date()) {
   const waren = new Map<string, FakeAngebotWare>();
   const merklisteRows = new Map<
     string,
-    { suchbegriffe: string; angelegtAm: Date; angelegtVon: string }
+    { suchbegriffe: string; vergleichen: boolean; angelegtAm: Date; angelegtVon: string }
   >();
   let zuordnungen: AngebotZuordnungRow[] = [];
   /** Sizes of the insert/delete batches, in order (to check the chunking). */
@@ -102,19 +102,21 @@ export function createFakeAngebotStore(jetzt: () => Date = () => new Date()) {
         .map(angebotDto);
     },
     async merkliste() {
-      return [...merklisteRows.entries()]
-        .map(([wareId, m]) => {
-          const w = waren.get(wareId);
+      return [...waren.entries()]
+        .filter(([, w]) => !w.archiviert)
+        .map(([wareId, w]) => {
+          const m = merklisteRows.get(wareId);
           return {
             ware: {
               id: wareId,
-              name: w?.name ?? wareId,
-              aliase: [...(w?.aliase ?? [])].sort(),
-              archiviert: w?.archiviert ?? false,
-              inhalte: [...(w?.inhalte ?? [])],
-              standardGebinde: w?.standardGebinde ?? null,
+              name: w.name,
+              aliase: [...(w.aliase ?? [])].sort(),
+              archiviert: false,
+              inhalte: [...(w.inhalte ?? [])],
+              standardGebinde: w.standardGebinde ?? null,
             },
-            suchbegriffe: suchbegriffeLesen(m.suchbegriffe),
+            suchbegriffe: suchbegriffeLesen(m?.suchbegriffe ?? '[]'),
+            vergleichen: m?.vergleichen ?? true,
             zuordnungen: zuordnungen
               .filter((z) => z.wareId === wareId)
               .sort((a, b) => a.angelegtAm.getTime() - b.angelegtAm.getTime())
@@ -123,17 +125,19 @@ export function createFakeAngebotStore(jetzt: () => Date = () => new Date()) {
         })
         .sort(nachName);
     },
-    async merklisteSetzen(wareId, suchbegriffe, von) {
+    async merklisteSetzen(wareId, suchbegriffe, vergleichen, von) {
       if (!waren.has(wareId)) return false;
       const text = JSON.stringify(suchbegriffe);
       const vorhanden = merklisteRows.get(wareId);
-      if (vorhanden) vorhanden.suchbegriffe = text;
-      else merklisteRows.set(wareId, { suchbegriffe: text, angelegtAm: jetzt(), angelegtVon: von });
+      if (vorhanden) Object.assign(vorhanden, { suchbegriffe: text, vergleichen });
+      else
+        merklisteRows.set(wareId, {
+          suchbegriffe: text,
+          vergleichen,
+          angelegtAm: jetzt(),
+          angelegtVon: von,
+        });
       return true;
-    },
-    async merklisteLoeschen(wareId) {
-      zuordnungen = zuordnungen.filter((z) => z.wareId !== wareId);
-      return merklisteRows.delete(wareId);
     },
     async zuordnungAnlegen(eingabe, von) {
       if (!waren.has(eingabe.wareId)) return undefined;

@@ -89,8 +89,7 @@ describe('Angebote: Rechte', () => {
     for (const token of ['member-token', 'reader-token', 'vorstand-token']) {
       const antworten = [
         await anfrage(t, token, '/merkliste'),
-        await anfrage(t, token, '/merkliste/w1', 'PUT', { suchbegriffe: [] }),
-        await anfrage(t, token, '/merkliste/w1', 'DELETE'),
+        await anfrage(t, token, '/merkliste/w1', 'PUT', { suchbegriffe: [], vergleichen: true }),
         await anfrage(t, token, '/zuordnungen', 'POST', zuordnung),
         await anfrage(t, token, '/zuordnungen/x', 'DELETE'),
       ];
@@ -100,29 +99,37 @@ describe('Angebote: Rechte', () => {
 });
 
 describe('Angebote: Merkliste und Zuordnungen', () => {
-  it('sets, lists and deletes a Merkliste entry', async () => {
+  it('lists every active Ware and stores search terms and opt-out', async () => {
     const t = makeApp();
     t.angebote.wareSetzen('w1', { name: 'Milch' });
+    t.angebote.wareSetzen('w2', { name: 'Apfel', archiviert: true });
     const put = await anfrage(t, 'admin-token', '/merkliste/w1', 'PUT', {
       suchbegriffe: ['vollmilch'],
+      vergleichen: false,
     });
     expect(put.status).toBe(200);
     const liste = (await (await anfrage(t, 'admin-token', '/merkliste')).json()) as {
       ware: { id: string };
       suchbegriffe: string[];
+      vergleichen: boolean;
     }[];
     expect(liste.map((e) => e.ware.id)).toEqual(['w1']);
     expect(liste[0]!.suchbegriffe).toEqual(['vollmilch']);
-    expect((await anfrage(t, 'admin-token', '/merkliste/w1', 'DELETE')).status).toBe(204);
-    expect((await anfrage(t, 'admin-token', '/merkliste/w1', 'DELETE')).status).toBe(404);
+    expect(liste[0]!.vergleichen).toBe(false);
   });
 
   it('answers 404 for an unknown Ware and 400 for invalid input', async () => {
     const t = makeApp();
-    const put = await anfrage(t, 'admin-token', '/merkliste/nix', 'PUT', { suchbegriffe: [] });
+    const put = await anfrage(t, 'admin-token', '/merkliste/nix', 'PUT', {
+      suchbegriffe: [],
+      vergleichen: true,
+    });
     expect(put.status).toBe(404);
     expect(((await put.json()) as { error: string }).error).toContain('Ware');
-    const leer = await anfrage(t, 'admin-token', '/merkliste/nix', 'PUT', { suchbegriffe: [' '] });
+    const leer = await anfrage(t, 'admin-token', '/merkliste/nix', 'PUT', {
+      suchbegriffe: [' '],
+      vergleichen: true,
+    });
     expect(leer.status).toBe(400);
     const zuordnung = { wareId: 'nix', markt: 'hit', marktArtikelId: '1', art: 'fest', titel: 'X' };
     expect((await anfrage(t, 'admin-token', '/zuordnungen', 'POST', zuordnung)).status).toBe(404);
@@ -156,7 +163,10 @@ describe('GET /api/angebote/vergleich', () => {
     t.angebote.wareSetzen('w1', { name: 'Milch' });
     await abrufen(t, 'hit', [eingabe(1, 'Vollmilch', 120), eingabe(2, 'Milchreis', 80)]);
     await abrufen(t, 'selgros', [eingabe(3, 'Milch frisch', 100)]);
-    await anfrage(t, 'admin-token', '/merkliste/w1', 'PUT', { suchbegriffe: ['milch'] });
+    await anfrage(t, 'admin-token', '/merkliste/w1', 'PUT', {
+      suchbegriffe: ['milch'],
+      vergleichen: true,
+    });
     type V = {
       vergleich: { wareId: string; treffer: { markt: string; angebot: { preisCent: number } }[] }[];
       stand: unknown[];
@@ -199,7 +209,10 @@ describe('GET /api/angebote/vergleich', () => {
     t.angebote.wareSetzen('w1', { name: 'Milch' });
     await abrufen(t, 'hit', [eingabe(1, 'Vollmilch', 120), eingabe(2, 'Milchreis', 80)]);
     await abrufen(t, 'selgros', [eingabe(3, 'Milch frisch', 100)]);
-    await anfrage(t, 'admin-token', '/merkliste/w1', 'PUT', { suchbegriffe: ['milch'] });
+    await anfrage(t, 'admin-token', '/merkliste/w1', 'PUT', {
+      suchbegriffe: ['milch'],
+      vergleichen: true,
+    });
     const res = await anfrage(t, 'admin-token', '/merkliste/w1/treffer');
     const liste = (await res.json()) as { preisCent: number; titelNorm?: string }[];
     expect(liste.map((a) => a.preisCent)).toEqual([80, 100, 120]);

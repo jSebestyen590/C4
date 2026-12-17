@@ -56,6 +56,7 @@ const eintrag = (p: Partial<MerklisteEintragDto> = {}): MerklisteEintragDto => (
     standardGebinde: null,
   },
   suchbegriffe: [],
+  vergleichen: true,
   zuordnungen: [],
   ...p,
 });
@@ -268,7 +269,7 @@ describe('vergleich', () => {
     );
     expect(r[0]!.treffer.map((t) => t.angebot.id)).toEqual(['a', 'b']);
   });
-  it('skips archived Waren and keeps Waren without a match', () => {
+  it('skips archived Waren and Waren without a match', () => {
     const r = vergleich(
       [
         eintrag({
@@ -295,9 +296,11 @@ describe('vergleich', () => {
       [angebot({})],
       HEUTE,
     );
-    expect(r).toEqual([
-      { wareId: 'w2', name: 'Quark', standardGebinde: null, treffer: [], angebote: [] },
-    ]);
+    expect(r).toEqual([]);
+  });
+  it('skips opted-out Waren', () => {
+    expect(vergleich([eintrag({ vergleichen: false })], [angebot({})], HEUTE)).toEqual([]);
+    expect(vergleich([eintrag()], [angebot({})], HEUTE)).toHaveLength(1);
   });
   it('drops expired offers and prefers offers valid today', () => {
     const r = vergleich(
@@ -423,10 +426,12 @@ describe('parseGrundpreis', () => {
 
 describe('merklisteSetzenSchema', () => {
   it('trims and rejects empty terms', () => {
-    expect(merklisteSetzenSchema.parse({ suchbegriffe: [' Milch '] }).suchbegriffe).toEqual([
-      'Milch',
-    ]);
-    expect(merklisteSetzenSchema.safeParse({ suchbegriffe: [' '] }).success).toBe(false);
+    expect(
+      merklisteSetzenSchema.parse({ suchbegriffe: [' Milch '], vergleichen: true }).suchbegriffe,
+    ).toEqual(['Milch']);
+    expect(
+      merklisteSetzenSchema.safeParse({ suchbegriffe: [' '], vergleichen: true }).success,
+    ).toBe(false);
   });
 });
 

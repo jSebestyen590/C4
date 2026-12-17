@@ -115,7 +115,7 @@ export function idQuellen(): IdQuelle[] {
     },
     { routen: ['/waren/:id'], param: 'id', abfragen: [{ api: '/api/waren' }], feld: 'id' },
     {
-      // Ist die Merkliste leer, liefert das `null` und die Route wird übersprungen.
+      // Alle aktiven Waren stehen auf der Merkliste.
       routen: ['/angebote/merkliste/:wareId'],
       param: 'wareId',
       abfragen: [{ api: '/api/angebote/merkliste' }],

@@ -1,26 +1,10 @@
-import {
-  Alert,
-  Badge,
-  Button,
-  Group,
-  Loader,
-  Paper,
-  Stack,
-  TagsInput,
-  Text,
-  Title,
-} from '@mantine/core';
-import { notifications } from '@mantine/notifications';
-import { IconCheck, IconPinned, IconTrash, IconBan } from '@tabler/icons-react';
+import { Alert, Badge, Button, Group, Loader, Paper, Stack, Text, Title } from '@mantine/core';
+import { IconCheck, IconPinned, IconBan } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import {
-  formatInhalt,
   gebindePreis,
   inhaltUnbekannt,
-  SUCHBEGRIFF_MAX_LAENGE,
-  SUCHBEGRIFFE_MAX,
   marktVon,
   type AngebotDto,
   type MerklisteEintragDto,
@@ -28,13 +12,13 @@ import {
 } from '@c4/shared';
 import { unwrap, useApi } from '../api';
 import { AngebotPreis, AngebotTitel } from '../AngebotAnzeige';
-import { angeboteKeys, standardGebindeText } from '../angeboteDaten';
+import { angeboteKeys } from '../angeboteDaten';
 import { AktionsMenue } from '../AktionsMenue';
-import { BestaetigenDialog } from '../BestaetigenDialog';
+import { AngebotWareEinstellungen } from '../AngebotWareEinstellungen';
 import { fehlerAnzeigen, pruefen } from '../warenApi';
 import { ZurueckLink } from '../ZurueckLink';
 
-/** One Ware of the Merkliste: search terms, current matches with assignments, removal. */
+/** One Ware of the Angebote comparison: search terms, opt-out, current matches with assignments. */
 export function AngebotMerklisteDetailPage() {
   const { wareId } = useParams<{ wareId: string }>();
   const api = useApi();
@@ -42,7 +26,7 @@ export function AngebotMerklisteDetailPage() {
     queryKey: angeboteKeys.merkliste,
     queryFn: async () => unwrap(await api.angebote.merkliste.$get()),
   });
-  const zurueck = <ZurueckLink to="/angebote/merkliste">Merkliste</ZurueckLink>;
+  const zurueck = <ZurueckLink to="/angebote/merkliste">Waren im Vergleich</ZurueckLink>;
 
   if (merkliste.isPending) return <Loader m="md" aria-label="Ware wird geladen" />;
   const eintrag = merkliste.data?.find((e) => e.ware.id === wareId);
@@ -50,7 +34,7 @@ export function AngebotMerklisteDetailPage() {
     return (
       <Stack>
         {zurueck}
-        <Alert color="red">Die Ware steht nicht auf der Merkliste.</Alert>
+        <Alert color="red">Die Ware gibt es nicht oder sie ist archiviert.</Alert>
       </Stack>
     );
   return <Detail key={wareId} eintrag={eintrag} zurueck={zurueck} />;
@@ -62,11 +46,7 @@ function Detail({
 }: Readonly<{ eintrag: MerklisteEintragDto; zurueck: React.ReactNode }>) {
   const api = useApi();
   const qc = useQueryClient();
-  const navigate = useNavigate();
   const wareId = eintrag.ware.id;
-  const [begriffe, setBegriffe] = useState<string[]>(eintrag.suchbegriffe);
-  const [loeschen, setLoeschen] = useState(false);
-  const geaendert = begriffe.join('\n') !== eintrag.suchbegriffe.join('\n');
 
   const treffer = useQuery({
     queryKey: angeboteKeys.treffer(wareId),
@@ -74,22 +54,6 @@ function Detail({
       unwrap(await api.angebote.merkliste[':wareId'].treffer.$get({ param: { wareId } })),
   });
   const neuLaden = () => qc.invalidateQueries({ queryKey: angeboteKeys.alle });
-
-  const speichern = useMutation({
-    meta: { eigeneFehlermeldung: true },
-    mutationFn: async () =>
-      pruefen(
-        await api.angebote.merkliste[':wareId'].$put({
-          param: { wareId },
-          json: { suchbegriffe: begriffe },
-        }),
-      ),
-    onSuccess: async () => {
-      await neuLaden();
-      notifications.show({ color: 'green', message: 'Die Suchbegriffe sind gespeichert.' });
-    },
-    onError: (e) => fehlerAnzeigen(e),
-  });
 
   const zuordnen = useMutation({
     meta: { eigeneFehlermeldung: true },
@@ -129,46 +93,7 @@ function Detail({
         {eintrag.ware.name}
       </Title>
 
-      <Stack gap="xs">
-        <TagsInput
-          label="Suchbegriffe"
-          description="Ein Angebot passt, wenn alle Wörter eines Suchbegriffs im Titel oder in der Marke stehen."
-          placeholder={
-            eintrag.suchbegriffe.length > 0
-              ? undefined
-              : [eintrag.ware.name, ...eintrag.ware.aliase].join(', ')
-          }
-          value={begriffe}
-          onChange={setBegriffe}
-          maxTags={SUCHBEGRIFFE_MAX}
-          maxLength={SUCHBEGRIFF_MAX_LAENGE}
-          splitChars={[',']}
-        />
-        {eintrag.suchbegriffe.length === 0 && begriffe.length === 0 && (
-          <Text size="sm" c="dimmed">
-            Ohne eigene Suchbegriffe wird nach dem Namen und den Aliasen der Ware gesucht.
-          </Text>
-        )}
-        <Text size="sm" c="dimmed">
-          {eintrag.ware.inhalte.length > 0
-            ? `Inhalt laut Gebinden der Ware: ${eintrag.ware.inhalte.map(formatInhalt).join(', ')}`
-            : 'Kein Inhalt-Filter (die Ware hat keine Gebinde in l oder kg).'}
-        </Text>
-        <Text size="sm" c="dimmed">
-          {eintrag.ware.standardGebinde
-            ? `Preise je Standard-Gebinde: ${standardGebindeText(eintrag.ware.standardGebinde)}`
-            : 'Kein Standard-Gebinde in l oder kg, Preise je Angebot.'}
-        </Text>
-        <Group>
-          <Button
-            disabled={!geaendert}
-            loading={speichern.isPending}
-            onClick={() => speichern.mutate()}
-          >
-            Speichern
-          </Button>
-        </Group>
-      </Stack>
+      <AngebotWareEinstellungen eintrag={eintrag} />
 
       <Title order={3}>Aktuelle Treffer</Title>
       {treffer.isPending ? (
@@ -267,34 +192,6 @@ function Detail({
             ))}
           </Stack>
         </>
-      )}
-
-      <Group>
-        <Button
-          variant="light"
-          color="red"
-          leftSection={<IconTrash size={18} />}
-          onClick={() => setLoeschen(true)}
-        >
-          Von der Merkliste nehmen
-        </Button>
-      </Group>
-      {loeschen && (
-        <BestaetigenDialog
-          titel="Von der Merkliste nehmen?"
-          bestaetigenText="Von der Merkliste nehmen"
-          onClose={() => setLoeschen(false)}
-          onBestaetigt={async () => {
-            await pruefen(await api.angebote.merkliste[':wareId'].$delete({ param: { wareId } }));
-            await neuLaden();
-            void navigate('/angebote/merkliste');
-          }}
-        >
-          <Text>
-            „{eintrag.ware.name}“ wird nicht mehr mit den Angeboten verglichen. Die Suchbegriffe und
-            Zuordnungen gehen verloren. Die Ware selbst bleibt erhalten.
-          </Text>
-        </BestaetigenDialog>
       )}
     </Stack>
   );

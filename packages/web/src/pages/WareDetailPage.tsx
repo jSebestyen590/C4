@@ -24,6 +24,8 @@ import { WareVerlauf } from '../WareVerlauf';
 import { fehlerAnzeigen, pruefen } from '../warenApi';
 import { useWarenStammdaten, type WareEintrag } from '../warenDaten';
 import { lagerAbgleichPfad, useAbgleichRechte, useLagerAbgleich } from '../lagerAbgleichDaten';
+import { AngebotWareAbschnitt } from '../AngebotWareEinstellungen';
+import { angeboteKeys } from '../angeboteDaten';
 import { ZurueckLink } from '../ZurueckLink';
 import { warenKeys } from '../warenDaten';
 
@@ -36,6 +38,7 @@ export function WareDetailPage() {
   const { can } = useAuth();
   const darfVerwalten = can('waren:verwalten');
   const darfBuchen = can('bestand:buchen');
+  const darfAngebote = can('angebote:verwalten');
   const stamm = useWarenStammdaten();
   const abgleichRechte = useAbgleichRechte();
   const abgleich = useLagerAbgleich(abgleichRechte.lesen);
@@ -52,6 +55,7 @@ export function WareDetailPage() {
   const archivieren = async (archiviert: boolean) => {
     await pruefen(await api.waren[':id'].archiv.$put({ param: { id }, json: { archiviert } }));
     await qc.invalidateQueries({ queryKey: warenKeys.alle });
+    await qc.invalidateQueries({ queryKey: angeboteKeys.alle });
   };
   const archivMutation = useMutation({
     meta: { eigeneFehlermeldung: true },
@@ -178,6 +182,13 @@ export function WareDetailPage() {
 
       <Title order={3}>Bestandsverlauf</Title>
       <WareVerlauf wareId={ware.id} gebinde={stamm.gebinde} />
+
+      {darfAngebote && !ware.archiviert && (
+        <>
+          <Title order={3}>Angebote</Title>
+          <AngebotWareAbschnitt wareId={ware.id} />
+        </>
+      )}
 
       <Title order={3}>Vorgänge</Title>
       <WareHistorie
