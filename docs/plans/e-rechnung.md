@@ -222,8 +222,8 @@ Branch `e-rechnung-postfach`, PR #163 gegen `main` (E1/#162 ist gemergt, `main` 
 - **Offen:**
   - Postfach und Secret fehlen. Der Vorstand legt an: Postfach `rechnung@c4-leipzig.de`; im Secret `c4-<env>-secrets` den Abschnitt
     `rechnungsmail` (`adresse`, `benutzer`, `passwort`, `imapHost`; optional `imapPort`, `imapTls`, `ordnerEingang`, `ordnerVerarbeitet`).
-  - Browser-Check und Prüfabläufe (unten) auf dev; danach die Flow-Specs. Für Specs braucht es einen Test-Weg, der Eingänge ohne echtes Postfach
-    anlegt (z. B. Test-Route oder Seed); bis dahin entstehen Eingänge nur per Mail.
+  - Browser-Check und Prüfabläufe (unten) auf dev; danach die Flow-Specs. Erledigt: `posteingang.spec.ts` legt die Testmails per IMAP APPEND ins
+    dev-Postfach (`helfer/rechnungsmail.ts`, siehe `docs/e2e.md`).
 
 ## E3: Positions-Zuordnung je Rechnungssteller
 
@@ -484,8 +484,7 @@ Vorbedingung: Datei 15-grosshandel-pfand-leergut.xml aus den Beispieldateien (`e
 
 ### Posteingang: Eingang übernehmen und buchen
 
-Hinweis: aus dem Code abgeleitet, noch nicht im Browser geprüft.
-Route: /finanzen/belege?reiter=posteingang · Breite: Desktop · Spec: ja (ändert Daten, Finanzen-Pfad; braucht einen Test-Weg, der einen Eingang anlegt, siehe „Stand der Umsetzung (E2)“)
+Route: /finanzen/belege?reiter=posteingang · Breite: Desktop · Spec: posteingang.spec.ts
 Vorbedingung: Testuser2 (Admin) angemeldet; Postfach eingerichtet; ein offener Eingang „E2E Rechnung“ mit PDF-Anhang (Mail-Betreff mit Präfix `E2E`), Datei noch kein Entwurf und kein Beleg.
 
 1. /finanzen/belege?reiter=posteingang öffnen, Umschalter „Offen“ (Umschalter: Offen / Übernommen / Gebucht / Verworfen)
@@ -503,8 +502,7 @@ Vorbedingung: Testuser2 (Admin) angemeldet; Postfach eingerichtet; ein offener E
 
 ### Posteingang: Eingang verwerfen (Privateinkauf) und wieder öffnen
 
-Hinweis: aus dem Code abgeleitet, noch nicht im Browser geprüft.
-Route: /finanzen/posteingang/<id> · Breite: Desktop · Spec: ja (ändert Daten; braucht einen Test-Weg, der einen Eingang anlegt)
+Route: /finanzen/posteingang/<id> · Breite: Desktop · Spec: posteingang.spec.ts
 Vorbedingung: Testuser2 (Admin) angemeldet; ein offener Eingang „E2E Privat“.
 
 1. Eingang auf /finanzen/posteingang/<id> öffnen, Klick Button „Verwerfen“
@@ -520,8 +518,7 @@ Vorbedingung: Testuser2 (Admin) angemeldet; ein offener Eingang „E2E Privat“
 
 ### Posteingang: Datei im übernommenen Entwurf gesperrt
 
-Hinweis: aus dem Code abgeleitet, noch nicht im Browser geprüft.
-Route: /finanzen/belege/entwurf/<id> · Breite: Desktop · Spec: ja (ändert Daten; braucht einen Test-Weg, der einen Eingang anlegt)
+Route: /finanzen/belege/entwurf/<id> · Breite: Desktop · Spec: posteingang.spec.ts
 Vorbedingung: Testuser2 (Admin) angemeldet; ein offener Eingang „E2E Sperre“ mit Datei.
 
 1. Eingang übernehmen (Button „Übernehmen“ auf /finanzen/posteingang/<id>), Entwurf-Seite öffnet sich
@@ -534,8 +531,7 @@ Vorbedingung: Testuser2 (Admin) angemeldet; ein offener Eingang „E2E Sperre“
 
 ### Posteingang: Ansichten Übernommen/Gebucht
 
-Hinweis: aus dem Code abgeleitet, noch nicht im Browser geprüft.
-Route: /finanzen/belege?reiter=posteingang · Breite: Desktop · Spec: ja (ändert Daten; braucht einen Test-Weg, der einen Eingang anlegt)
+Route: /finanzen/belege?reiter=posteingang · Breite: Desktop · Spec: posteingang.spec.ts
 Vorbedingung: Testuser2 (Admin) angemeldet; ein offener Eingang „E2E Ansichten“ mit Datei.
 
 1. Eingang übernehmen, Umschalter „Übernommen“ wählen
@@ -549,9 +545,8 @@ Vorbedingung: Testuser2 (Admin) angemeldet; ein offener Eingang „E2E Ansichten
 
 ### Posteingang: Mail mit mehreren Anhängen
 
-Hinweis: aus dem Code abgeleitet, noch nicht im Browser geprüft.
-Route: /finanzen/posteingang/<id> · Breite: Desktop · Spec: ja (ändert Daten; braucht einen Test-Weg, der einen Eingang mit mehreren Anhängen anlegt)
-Vorbedingung: Testuser2 (Admin) angemeldet; eine Mail „E2E Mehrere Anhänge“ mit zwei Rechnungs-PDFs und einer E-Rechnung als PDF und XML.
+Route: /finanzen/posteingang/<id> · Breite: Desktop · Spec: posteingang.spec.ts
+Vorbedingung: Testuser2 (Admin) angemeldet; eine Mail „E2E Rechnung <Lauf>“ mit einer ZUGFeRD-PDF (schon gebucht), derselben E-Rechnung als XML und einer weiteren PDF (Beilage), die die Spec per IMAP ins dev-Postfach legt.
 
 1. Reiter „Posteingang“, Umschalter „Offen“: Zeilen der Mail ansehen
 2. Einen Eintrag öffnen, „Weitere Einträge aus dieser Mail“ und die Anhangsliste ansehen
@@ -561,6 +556,18 @@ Vorbedingung: Testuser2 (Admin) angemeldet; eine Mail „E2E Mehrere Anhänge“
 - Nach 1: Jede Zeile trägt ein Badge „Anhang n von m“; eine bereits bekannte Rechnungsnummer zeigt „Rechnungsnr. doppelt“.
 - Nach 2: Die Geschwister stehen mit Dateiname und Status-Badge; das XML mit gleicher E-Rechnung steht als „Nicht verwertet“ mit „gleiche E-Rechnung wie <Datei>“; bei doppelter Nummer ein gelber Alert mit Link.
 - Nach 3: Der Beleg öffnet sich.
+
+### Posteingang: Mail ohne Anhang und doppelte Rechnungsnummer
+
+Route: /finanzen/belege?reiter=posteingang und /finanzen/posteingang/<id> · Breite: Desktop · Spec: posteingang.spec.ts
+Vorbedingung: Testuser2 (Admin) angemeldet; eine Mail „E2E Ohne Anhang“ ohne Anhang; eine Mail „E2E Doppelt“ mit XML-E-Rechnung, deren Rechnungsnummer und Rechnungssteller schon als gebuchter Beleg existieren (andere Bytes, also keine Datei-Dublette).
+
+1. Eintrag „E2E Ohne Anhang“ öffnen
+2. In „Offen“ die Zeile der Mail „E2E Doppelt“ ansehen, öffnen, Link im Hinweis klicken
+   Erwartet:
+
+- Nach 1: Zeile zeigt „ohne Anhang“; Hinweis „Die Mail hat keinen verwertbaren Anhang. Du kannst sie nur verwerfen.“; kein Button „Übernehmen“, „Verwerfen“ vorhanden; „Die Mail hat keine Anhänge.“
+- Nach 2: Die Zeile trägt „Rechnungsnr. doppelt“; die Detailseite zeigt den gelben Alert „Rechnungsnummer doppelt“ („Diese Rechnungsnummer gibt es schon als Beleg <Nr>.“); der Link „Beleg <Nr> öffnen“ öffnet den Beleg.
 
 ### Posteingang: Postfach nicht eingerichtet / Jetzt abrufen
 
