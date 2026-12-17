@@ -8,6 +8,7 @@ import {
   heuteBerlin,
   marktSchema,
   merklisteSetzenSchema,
+  merklisteVergleichenSchema,
   mitTitelNorm,
   treffer,
   vergleich,
@@ -73,6 +74,20 @@ export const angeboteRoutes = (ctx: RoutenKontext) => {
       });
       return c.json(liste.sort(vergleichePreis));
     })
+    .patch(
+      '/angebote/merkliste',
+      auth,
+      angeboteVerwalten,
+      zValidator('json', merklisteVergleichenSchema),
+      async (c) => {
+        const ok = await deps.angebote.vergleichenSetzen(
+          c.req.valid('json').aenderungen,
+          c.get('user').sub,
+        );
+        gefunden(ok, 'Mindestens eine Ware wurde nicht gefunden.');
+        return c.json({ ok: true });
+      },
+    )
     .put(
       '/angebote/merkliste/:wareId',
       auth,

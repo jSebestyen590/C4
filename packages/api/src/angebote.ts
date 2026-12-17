@@ -144,6 +144,11 @@ export interface AngebotStore {
     vergleichen: boolean,
     von: string,
   ): Promise<boolean>;
+  /** Sets only `vergleichen` of several Waren in one go. False (nothing written) if one Ware is unknown or archived. */
+  vergleichenSetzen(
+    aenderungen: readonly { wareId: string; vergleichen: boolean }[],
+    von: string,
+  ): Promise<boolean>;
   /** Sets (or changes the `art` of) an assignment. Undefined for an unknown Ware. */
   zuordnungAnlegen(eingabe: ZuordnungEingabe, von: string): Promise<ZuordnungDto | undefined>;
   /** False for an unknown assignment. */
@@ -451,6 +456,33 @@ export function createAngebotStore(db: Db, jetzt: () => Date = () => new Date())
             angelegtAm: jetzt(),
             angelegtVon: von,
           });
+        }
+        return true;
+      });
+    },
+    async vergleichenSetzen(aenderungen, von) {
+      return db.transaction(async (tx) => {
+        const ids = [...new Set(aenderungen.map((a) => a.wareId))];
+        const vorhanden = await tx
+          .select({ id: waren.id, archiviert: waren.archiviert })
+          .from(waren)
+          .where(inArray(waren.id, ids));
+        if (vorhanden.length !== ids.length || vorhanden.some((w) => w.archiviert)) return false;
+        for (const a of aenderungen) {
+          const geaendert = await tx
+            .update(angebotMerkliste)
+            .set({ vergleichen: a.vergleichen })
+            .where(eq(angebotMerkliste.wareId, a.wareId))
+            .returning({ id: angebotMerkliste.wareId });
+          if (geaendert.length === 0) {
+            await tx.insert(angebotMerkliste).values({
+              wareId: a.wareId,
+              suchbegriffe: '[]',
+              vergleichen: a.vergleichen,
+              angelegtAm: jetzt(),
+              angelegtVon: von,
+            });
+          }
         }
         return true;
       });

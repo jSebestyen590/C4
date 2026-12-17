@@ -139,6 +139,22 @@ export function createFakeAngebotStore(jetzt: () => Date = () => new Date()) {
         });
       return true;
     },
+    async vergleichenSetzen(aenderungen, von) {
+      if (aenderungen.some((a) => !waren.get(a.wareId) || waren.get(a.wareId)?.archiviert))
+        return false;
+      for (const a of aenderungen) {
+        const vorhanden = merklisteRows.get(a.wareId);
+        if (vorhanden) vorhanden.vergleichen = a.vergleichen;
+        else
+          merklisteRows.set(a.wareId, {
+            suchbegriffe: '[]',
+            vergleichen: a.vergleichen,
+            angelegtAm: jetzt(),
+            angelegtVon: von,
+          });
+      }
+      return true;
+    },
     async zuordnungAnlegen(eingabe, von) {
       if (!waren.has(eingabe.wareId)) return undefined;
       const vorhanden = zuordnungen.find(

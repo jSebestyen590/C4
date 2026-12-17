@@ -90,6 +90,9 @@ describe('Angebote: Rechte', () => {
       const antworten = [
         await anfrage(t, token, '/merkliste'),
         await anfrage(t, token, '/merkliste/w1', 'PUT', { suchbegriffe: [], vergleichen: true }),
+        await anfrage(t, token, '/merkliste', 'PATCH', {
+          aenderungen: [{ wareId: 'w1', vergleichen: false }],
+        }),
         await anfrage(t, token, '/zuordnungen', 'POST', zuordnung),
         await anfrage(t, token, '/zuordnungen/x', 'DELETE'),
       ];
@@ -116,6 +119,51 @@ describe('Angebote: Merkliste und Zuordnungen', () => {
     expect(liste.map((e) => e.ware.id)).toEqual(['w1']);
     expect(liste[0]!.suchbegriffe).toEqual(['vollmilch']);
     expect(liste[0]!.vergleichen).toBe(false);
+  });
+
+  it('sets several opt-outs in one request and keeps the search terms', async () => {
+    const t = makeApp();
+    t.angebote.wareSetzen('w1', { name: 'Milch' });
+    t.angebote.wareSetzen('w2', { name: 'Apfel' });
+    await anfrage(t, 'admin-token', '/merkliste/w1', 'PUT', {
+      suchbegriffe: ['vollmilch'],
+      vergleichen: true,
+    });
+    const res = await anfrage(t, 'admin-token', '/merkliste', 'PATCH', {
+      aenderungen: [
+        { wareId: 'w1', vergleichen: false },
+        { wareId: 'w2', vergleichen: false },
+      ],
+    });
+    expect(res.status).toBe(200);
+    const liste = (await (await anfrage(t, 'admin-token', '/merkliste')).json()) as {
+      ware: { id: string };
+      suchbegriffe: string[];
+      vergleichen: boolean;
+    }[];
+    expect(liste.map((e) => [e.ware.id, e.vergleichen])).toEqual([
+      ['w2', false],
+      ['w1', false],
+    ]);
+    expect(liste.find((e) => e.ware.id === 'w1')!.suchbegriffe).toEqual(['vollmilch']);
+  });
+
+  it('writes nothing for an unknown Ware in a bulk change and rejects an empty list', async () => {
+    const t = makeApp();
+    t.angebote.wareSetzen('w1', { name: 'Milch' });
+    const res = await anfrage(t, 'admin-token', '/merkliste', 'PATCH', {
+      aenderungen: [
+        { wareId: 'w1', vergleichen: false },
+        { wareId: 'nix', vergleichen: false },
+      ],
+    });
+    expect(res.status).toBe(404);
+    const liste = (await (await anfrage(t, 'admin-token', '/merkliste')).json()) as {
+      vergleichen: boolean;
+    }[];
+    expect(liste[0]!.vergleichen).toBe(true);
+    const leer = await anfrage(t, 'admin-token', '/merkliste', 'PATCH', { aenderungen: [] });
+    expect(leer.status).toBe(400);
   });
 
   it('answers 404 for an unknown Ware and 400 for invalid input', async () => {

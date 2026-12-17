@@ -214,6 +214,20 @@ export const merklisteSetzenSchema = z.object({
 });
 export type MerklisteSetzenEingabe = z.infer<typeof merklisteSetzenSchema>;
 
+/** Several opt-out switches of the Merkliste at once (search terms stay as they are). */
+export const merklisteVergleichenSchema = z.object({
+  aenderungen: z
+    .array(
+      z.object({
+        wareId: z.string('Bitte gib eine Ware an.').min(1, 'Bitte gib eine Ware an.'),
+        vergleichen: z.boolean('Bitte gib an, ob die Ware verglichen wird.'),
+      }),
+    )
+    .min(1, 'Bitte gib mindestens eine Änderung an.')
+    .max(1000, 'Es sind höchstens 1000 Änderungen möglich.'),
+});
+export type MerklisteVergleichenEingabe = z.infer<typeof merklisteVergleichenSchema>;
+
 export const zuordnungEingabeSchema = z.object({
   wareId: z.string('Bitte wähle eine Ware.').min(1, 'Bitte wähle eine Ware.'),
   markt: marktSchema,

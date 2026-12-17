@@ -1,12 +1,14 @@
 import {
   Alert,
   Anchor,
+  Badge,
   Button,
   Group,
   Loader,
   Paper,
   SegmentedControl,
   Stack,
+  Switch,
   Table,
   Text,
   TextInput,
@@ -20,9 +22,10 @@ import { Link, useNavigate } from 'react-router-dom';
 import { unwrap, useApi } from '../api';
 import { AbrufStand } from '../AngebotAnzeige';
 import { angeboteKeys } from '../angeboteDaten';
-import { VergleichenSchalter } from '../AngebotWareEinstellungen';
+import { InventurLeiste } from '../InventurLeiste';
 import { KartenOderTabelle } from '../KartenOderTabelle';
 import { ApiFehler, fehlerAnzeigen, pruefen } from '../warenApi';
+import { useVerwerfenWarnung } from '../useVerwerfenWarnung';
 import { ZurueckLink } from '../ZurueckLink';
 
 type Filter = 'alle' | 'treffer' | 'aus';
@@ -34,6 +37,10 @@ export function AngebotMerklistePage() {
   const qc = useQueryClient();
   const [suche, setSuche] = useState('');
   const [filter, setFilter] = useState<Filter>('alle');
+  // Unsaved switch changes (only entries that differ from the server value).
+  const [aenderungen, setAenderungen] = useState<Record<string, boolean>>({});
+  const anzahlAenderungen = Object.keys(aenderungen).length;
+  const warnung = useVerwerfenWarnung(anzahlAenderungen > 0);
 
   const merkliste = useQuery({
     queryKey: angeboteKeys.merkliste,
@@ -60,6 +67,27 @@ export function AngebotMerklistePage() {
     },
   });
 
+  const speichern = useMutation({
+    meta: { eigeneFehlermeldung: true },
+    mutationFn: async () =>
+      pruefen(
+        await api.angebote.merkliste.$patch({
+          json: {
+            aenderungen: Object.entries(aenderungen).map(([wareId, vergleichen]) => ({
+              wareId,
+              vergleichen,
+            })),
+          },
+        }),
+      ),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: angeboteKeys.alle });
+      setAenderungen({});
+      notifications.show({ color: 'green', message: 'Die Einstellungen sind gespeichert.' });
+    },
+    onError: (e) => fehlerAnzeigen(e),
+  });
+
   const eintraege = merkliste.data ?? [];
   const anzahl = (id: string) =>
     vergleich.data?.vergleich
@@ -73,8 +101,28 @@ export function AngebotMerklistePage() {
       : anzahl(e.ware.id) === 1
         ? '1 Treffer'
         : `${anzahl(e.ware.id)} Treffer`;
+  const umschalten = (e: (typeof eintraege)[number], an: boolean) =>
+    setAenderungen((alt) => {
+      const neu = { ...alt };
+      if (an === e.vergleichen) delete neu[e.ware.id];
+      else neu[e.ware.id] = an;
+      return neu;
+    });
+  const geaendert = (e: (typeof eintraege)[number]) => e.ware.id in aenderungen;
+  const geaendertBadge = (e: (typeof eintraege)[number]) =>
+    geaendert(e) && (
+      <Badge color="yellow" variant="light" size="sm">
+        geändert
+      </Badge>
+    );
   const schalter = (e: (typeof eintraege)[number]) => (
-    <VergleichenSchalter eintrag={e} ariaLabel={`${e.ware.name} in Angeboten vergleichen`} />
+    <Switch
+      size="md"
+      aria-label={`${e.ware.name} in Angeboten vergleichen`}
+      checked={aenderungen[e.ware.id] ?? e.vergleichen}
+      disabled={speichern.isPending}
+      onChange={(ev) => umschalten(e, ev.currentTarget.checked)}
+    />
   );
   const q = suche.trim().toLowerCase();
   const sichtbar = eintraege.filter(
@@ -159,9 +207,12 @@ export function AngebotMerklistePage() {
                     <Text size="sm" c="dimmed" style={{ overflowWrap: 'anywhere' }}>
                       {suchbegriffeText(e)}
                     </Text>
-                    <Text size="sm" c={e.vergleichen ? undefined : 'dimmed'}>
-                      {trefferText(e)}
-                    </Text>
+                    <Group gap="xs" wrap="wrap">
+                      <Text size="sm" c={e.vergleichen ? undefined : 'dimmed'}>
+                        {trefferText(e)}
+                      </Text>
+                      {geaendertBadge(e)}
+                    </Group>
                   </div>
                   <div style={{ flex: '0 0 auto' }} onClick={(ev) => ev.stopPropagation()}>
                     {schalter(e)}
@@ -196,12 +247,33 @@ export function AngebotMerklistePage() {
                   {suchbegriffeText(e)}
                 </Table.Td>
                 <Table.Td c={e.vergleichen ? undefined : 'dimmed'}>{trefferText(e)}</Table.Td>
-                <Table.Td onClick={(ev) => ev.stopPropagation()}>{schalter(e)}</Table.Td>
+                <Table.Td onClick={(ev) => ev.stopPropagation()}>
+                  <Group gap="xs" wrap="nowrap">
+                    {schalter(e)}
+                    {geaendertBadge(e)}
+                  </Group>
+                </Table.Td>
               </Table.Tr>
             )}
           />
         </Stack>
       )}
+      {anzahlAenderungen > 0 && (
+        <InventurLeiste>
+          <Button
+            size="md"
+            variant="default"
+            disabled={speichern.isPending}
+            onClick={() => setAenderungen({})}
+          >
+            Verwerfen
+          </Button>
+          <Button size="md" loading={speichern.isPending} onClick={() => speichern.mutate()}>
+            Speichern ({anzahlAenderungen})
+          </Button>
+        </InventurLeiste>
+      )}
+      {warnung.dialog}
     </Stack>
   );
 }

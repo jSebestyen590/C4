@@ -224,7 +224,11 @@ Vorbedingung: Ware "Coca Cola" mit aktuellen Treffern; Detailseite der Ware geö
 3. Öffne /angebote/merkliste, Filter "Nicht verglichen"
    Erwartet: Karte "Coca Cola" mit "nicht verglichen", Schalter "Coca Cola in Angeboten vergleichen" aus
 4. In der Karte Schalter "Coca Cola in Angeboten vergleichen" einschalten
-   Erwartet: Meldung "Die Einstellungen sind gespeichert."; keine Navigation; Karte "Coca Cola" ist auf /angebote wieder da
+   Erwartet: Badge "geändert", Leiste unten mit "Speichern (1)" und "Verwerfen"; Karte bleibt in der Liste
+5. Versuche die Karte zu öffnen
+   Erwartet: Dialog "Eingabe verwerfen?"; "Weiter bearbeiten" schließt ihn, keine Navigation
+6. "Speichern (1)" klicken
+   Erwartet: Meldung "Die Einstellungen sind gespeichert."; Leiste weg; Karte "Coca Cola" ist auf /angebote wieder da
 
 ### Treffer fest zuordnen, ausschließen, aufheben
 
@@ -325,6 +329,9 @@ Typecheck, Lint, Format und Build grün. Auf dev deployt (17.12.); `pnpm e2e` ge
 - „Waren im Angebotsvergleich“: Schalter „In Angeboten vergleichen“ je Eintrag (Karte rechts, Tabelle Spalte „Vergleichen“),
   gemeinsame Komponente `VergleichenSchalter` in `AngebotWareEinstellungen.tsx`. Die Karte ist dafür kein `KlickKarte`-Link mehr,
   sondern `Paper` mit Klick (Name bleibt Link). Der Schalter zeigt den neuen Zustand sofort (optimistisch).
+- Sammel-Speichern statt Sofort-Speichern in der Liste: Die Schalter auf `/angebote/merkliste` sammeln Änderungen lokal (Badge „geändert“),
+  `InventurLeiste` mit „Speichern (n)“ / „Verwerfen“, ein Request `PATCH /api/angebote/merkliste` (`vergleichenSetzen`), Warnung beim
+  Verlassen über `useVerwerfenWarnung`. Detail- und Waren-Seite speichern weiter sofort (`VergleichenSchalter`).
 - Ladezeit `/angebote` auf dev gemessen: Inhalt nach ca. 2,7 s (Median), `/api/angebote/vergleich` ca. 1,9 s.
 - „Coca Cola light“ bei Selgros und „1.350 g“: bleiben so (Entscheid Nutzer).
 
