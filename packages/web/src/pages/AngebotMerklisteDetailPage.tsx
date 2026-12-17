@@ -229,6 +229,7 @@ function Detail({
                   </div>
                   <Button
                     variant="default"
+                    style={{ flexShrink: 0 }}
                     loading={aufheben.isPending && aufheben.variables === z.id}
                     onClick={() => aufheben.mutate(z.id)}
                   >

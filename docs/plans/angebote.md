@@ -363,6 +363,9 @@ Typecheck, Lint, Format und Build grün. Auf dev deployt (17.12.); `pnpm e2e` ge
   Text `gebindeRechnungText` (`web/src/angeboteDaten.ts`), angezeigt in `AngebotPreis` und der Tagesübersicht (Karten und
   Tabelle). Die freie Suche hat keine Ware und daher keinen Gebindepreis.
 
+- Detailseite: Button „Aufheben“ bei festen/ausgeschlossenen Angeboten schrumpfte neben langen Titeln (`Group nowrap`) und
+  wurde abgeschnitten; jetzt `flexShrink: 0`.
+
 ### Ergebnis Phase 0 (Spike per curl, ohne Login)
 
 - **Kaufland Paunsdorf:** Filiale `DE3140` (aus `https://filiale.kaufland.de/.klstorefinder.json`), Auswahl per Cookie
