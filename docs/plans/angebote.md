@@ -199,12 +199,47 @@ Anschließend folgen PR und Deploy nach dev; nach dem Deploy einmal „Jetzt abr
 
 ## Prüfabläufe
 
-(werden bei der Umsetzung von `browser-check` geliefert)
+### Ware auf Merkliste setzen und Suchbegriff pflegen
+
+Route: /angebote/merkliste · Breite: Telefon · Spec: ja (ändert Daten)
+Vorbedingung: Abruf gelaufen (Stand je Markt vorhanden); Ware "Coca Cola" existiert
+
+1. Klick Combobox "Ware hinzufügen" (Platzhalter "Name oder Alias suchen"), Eingabe "Cola"
+2. Klick Option "Coca Cola"
+3. Klick Button "Hinzufügen"
+   Erwartet: Weiterleitung auf /angebote/merkliste/:wareId mit Überschrift "Coca Cola" und Abschnitt "Aktuelle Treffer"
+4. Feld "Suchbegriffe" = "Coca-Cola 1L", Enter
+5. Klick Button "Speichern"
+   Erwartet: Treffer enthalten nur Titel mit "1L" (z. B. "Coca Cola 1L")
+
+### Treffer fest zuordnen, ausschließen, aufheben
+
+Route: /angebote/merkliste/:wareId · Breite: Telefon · Spec: ja (ändert Daten)
+Vorbedingung: Ware mit Treffern, z. B. "Coca Cola"
+
+1. Klick Button "Aktionen für Coca Cola 1L", Klick Menüpunkt "Fest zuordnen"
+   Erwartet: Treffer mit Marke "FEST ZUGEORDNET"; Abschnitt "Feste und ausgeschlossene Angebote" mit "Coca Cola 1L" · "FEST"
+2. Klick Button "Aktionen für Coca Cola Zero 1L", Klick Menüpunkt "Ausschließen"
+   Erwartet: "Coca Cola Zero 1L" nicht mehr in den Treffern; im Abschnitt "AUSGESCHLOSSEN"
+3. Klick Button "Aufheben" bei beiden Einträgen
+   Erwartet: Abschnitt "Feste und ausgeschlossene Angebote" verschwindet; "Coca Cola Zero 1L" ist wieder unter den Treffern
+
+### Vergleich und freie Suche
+
+Route: /angebote · Breite: Telefon · Spec: nein (reine Anzeige; Layout deckt der Smoke ab)
+Vorbedingung: Ware "Coca Cola" auf der Merkliste, Abruf vorhanden
+
+1. Abschnitt "Merkliste": Karte "Coca Cola" mit Markt, "N TREFFER", Preis, Statt-Preis, "bis <Datum>"
+2. Feld "Angebote durchsuchen" = "Milch"
+   Erwartet: Treffer aller vier Märkte, aufsteigend nach Preis
+3. Filter-Chips "Selgros", "Globus", "Kaufland" abwählen
+   Erwartet: nur Treffer mit Markt "HIT"
 
 ## Stand der Umsetzung
 
-Stand 16.12.2026, Branch `angebote`, Draft-PR #165. Alle Phasen 0–5 umgesetzt; Tests, Typecheck, Lint, Format und Build lokal
-grün. **Nicht** auf dev deployt und nicht im Browser geprüft (wartet auf den Merge von E-Rechnung E2, PR #163).
+Stand 17.12.2026, Branch `angebote`, Draft-PR #165, `main` (mit E2) eingemergt. Alle Phasen 0–5 umgesetzt; Tests,
+Typecheck, Lint, Format und Build grün. Auf dev deployt (17.12.); `pnpm e2e` gegen dev grün für die Angebote-Routen (Smoke `phone` inkl. Detailroute 7/7),
+`browser-check` am Handy ok, erster „Jetzt abrufen“ auf dev lief für alle vier Märkte ohne Fehler.
 
 ### Ergebnis Phase 0 (Spike per curl, ohne Login)
 
@@ -248,9 +283,10 @@ grün. **Nicht** auf dev deployt und nicht im Browser geprüft (wartet auf den M
 
 ### Offene Punkte
 
-- E2 (#163) ist in `main` gemergt; offen sind lokaler Stack gegen dev, `pnpm e2e`, `browser-check` (`/angebote` am Handy, Merklisten-Pflege) mit Prüfabläufen,
-  einmaliger Job-Lauf gegen die echten Märkte, Deploy nach dev (vorher `gh run list --workflow deploy.yml --limit 5`), dort
-  „Jetzt abrufen“.
-- Browser-ungeprüft: Chips (42 px), Bildgröße, Collapse der weiteren Märkte, Layout am Handy.
-- Store-SQL (`abrufErfolg`, `suche`, `stand`) ist nur per Typecheck und Fake getestet, nicht gegen DSQL.
+- Nach „Speichern“ der Suchbegriffe, „Fest zuordnen“ und „Ausschließen“ fiel im Browser-Check keine Rückmeldung auf
+  (Änderung wird sofort sichtbar); prüfen, ob eine Meldung gewünscht ist.
+- Die Standzeile zeigt je Markt nur den Stand, nicht die Anzahl der Angebote.
 - Bei Kaufland ist `marke` gleich dem Titel-Anfang (Kaufland liefert keine eigene Marke).
+- Auf dev steht „Coca Cola“ (Suchbegriff „Coca-Cola 1L“) auf der Merkliste von Testuser2; der Smoke der Detailroute braucht
+  mindestens einen Eintrag, sonst wird sie übersprungen.
+- Flow-Specs für die Prüfabläufe mit `Spec: ja` stehen noch aus (letzte Feedback-Runde).
