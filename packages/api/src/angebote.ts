@@ -400,26 +400,34 @@ export function createAngebotStore(db: Db, jetzt: () => Date = () => new Date())
           ? []
           : await db.select().from(gebinde).where(inArray(gebinde.id, untenIds));
       const alleGebinde = [...gebindeRows, ...untenRows];
+      const jeWare = <T extends { wareId: string }>(rows: readonly T[]) => {
+        const map = new Map<string, T[]>();
+        for (const r of rows) {
+          const liste = map.get(r.wareId);
+          if (liste) liste.push(r);
+          else map.set(r.wareId, [r]);
+        }
+        return map;
+      };
+      const aliaseJeWare = jeWare(aliase);
+      const gebindeJeWare = jeWare(wareGebindeRows);
+      const zuordnungenJeWare = jeWare(zuordnungen);
       return eintraege
         .map((e) => ({
           ware: {
             id: e.id,
             name: e.name,
-            aliase: aliase
-              .filter((a) => a.wareId === e.id)
-              .map((a) => a.alias)
-              .sort(),
+            aliase: (aliaseJeWare.get(e.id) ?? []).map((a) => a.alias).sort(),
             archiviert: e.archiviert,
             inhalte: wareInhalte(
-              wareGebindeRows.filter((r) => r.wareId === e.id).map((r) => r.gebindeId),
+              (gebindeJeWare.get(e.id) ?? []).map((r) => r.gebindeId),
               alleGebinde,
             ),
             standardGebinde: wareStandardGebinde(e.standardGebindeId, alleGebinde),
           },
           suchbegriffe: suchbegriffeLesen(e.suchbegriffe ?? '[]'),
           vergleichen: e.vergleichen !== false,
-          zuordnungen: zuordnungen
-            .filter((z) => z.wareId === e.id)
+          zuordnungen: [...(zuordnungenJeWare.get(e.id) ?? [])]
             .sort((a, b) => a.angelegtAm.getTime() - b.angelegtAm.getTime())
             .map(zuordnungDto),
         }))

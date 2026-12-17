@@ -242,18 +242,46 @@ type Durchsuchbar = Pick<AngebotDto, 'marke'> & { titelNorm: string };
 
 /** Whether all words of the search term occur in the normalised title plus brand. */
 export function trifft(suchbegriff: string, angebot: Durchsuchbar): boolean {
-  const woerter = titelNorm(suchbegriff).split(' ').filter(Boolean);
+  return trifftWoerter(suchbegriffWoerter(suchbegriff), angebot);
+}
+
+const woerterCache = new Map<string, string[]>();
+function suchbegriffWoerter(suchbegriff: string): string[] {
+  let woerter = woerterCache.get(suchbegriff);
+  if (!woerter) {
+    woerter = titelNorm(suchbegriff).split(' ').filter(Boolean);
+    if (woerterCache.size > 5000) woerterCache.clear();
+    woerterCache.set(suchbegriff, woerter);
+  }
+  return woerter;
+}
+
+// Haystack (title plus brand) per offer object, computed once.
+const heuCache = new WeakMap<object, string>();
+function heuhaufen(angebot: Durchsuchbar): string {
+  let heu = heuCache.get(angebot);
+  if (heu === undefined) {
+    heu = `${angebot.titelNorm} ${titelNorm(angebot.marke ?? '')}`;
+    heuCache.set(angebot, heu);
+  }
+  return heu;
+}
+
+function trifftWoerter(woerter: readonly string[], angebot: Durchsuchbar): boolean {
   if (woerter.length === 0) return false;
-  const heu = `${angebot.titelNorm} ${titelNorm(angebot.marke ?? '')}`;
+  const heu = heuhaufen(angebot);
   return woerter.every((w) => heu.includes(w));
 }
 
 /** An offer as the logic sees it: the DTO plus its normalised title. */
 export type AngebotMitNorm = AngebotDto & { titelNorm: string };
-export const mitTitelNorm = (a: AngebotDto): AngebotMitNorm => ({
-  ...a,
-  titelNorm: titelNorm(a.titel),
-});
+export const mitTitelNorm = (a: AngebotDto): AngebotMitNorm => {
+  const mitNorm = { ...a, titelNorm: titelNorm(a.titel) };
+  originale.set(mitNorm, a);
+  return mitNorm;
+};
+// The plain DTO behind an `AngebotMitNorm`, so results don't copy the offer again for every Ware.
+const originale = new WeakMap<object, AngebotDto>();
 
 export interface TrefferWare {
   id: string;
@@ -306,9 +334,21 @@ function packungenAus(text: string): Packung[] {
 
 /** The packs of an offer (count and single content): from `mengeText`, only if none is found there from the title. */
 export function angebotPackungen(a: Pick<AngebotDto, 'titel' | 'mengeText'>): Packung[] {
+  const gemerkt = packungenCache.get(a);
+  if (gemerkt && gemerkt.titel === a.titel && gemerkt.mengeText === a.mengeText) {
+    return gemerkt.packungen;
+  }
   const ausMenge = a.mengeText ? packungenAus(a.mengeText) : [];
-  return ausMenge.length > 0 ? ausMenge : packungenAus(a.titel);
+  const packungen = ausMenge.length > 0 ? ausMenge : packungenAus(a.titel);
+  packungenCache.set(a, { titel: a.titel, mengeText: a.mengeText, packungen });
+  return packungen;
 }
+
+// Packs per offer object (the regex runs once per offer, not once per Ware); callers must not mutate the result.
+const packungenCache = new WeakMap<
+  object,
+  { titel: string; mengeText: string | null; packungen: Packung[] }
+>();
 
 /**
  * The single filling quantities of an offer: from `mengeText`, only if none is found there from the title.
@@ -427,12 +467,16 @@ export function treffer<A extends AngebotMitNorm>(
       .filter((z) => z.art === 'ausgeschlossen')
       .map((z) => schluessel(z.markt, z.marktArtikelId)),
   );
-  const begriffe = suchbegriffe.length > 0 ? suchbegriffe : [ware.name, ...ware.aliase];
+  const begriffe = (suchbegriffe.length > 0 ? suchbegriffe : [ware.name, ...ware.aliase]).map(
+    suchbegriffWoerter,
+  );
   return angebote.filter((a) => {
-    const k = schluessel(a.markt, a.marktArtikelId);
-    if (fest.has(k)) return true;
-    if (aus.has(k)) return false;
-    return begriffe.some((b) => trifft(b, a)) && inhaltPasst(ware, a);
+    if (fest.size > 0 || aus.size > 0) {
+      const k = schluessel(a.markt, a.marktArtikelId);
+      if (fest.has(k)) return true;
+      if (aus.has(k)) return false;
+    }
+    return begriffe.some((b) => trifftWoerter(b, a)) && inhaltPasst(ware, a);
   });
 }
 
@@ -468,6 +512,8 @@ export const angebotAbgelaufen = (a: Pick<AngebotDto, 'gueltigBis'>, heute: stri
   a.gueltigBis !== null && a.gueltigBis < heute;
 
 const ohneNorm = (a: AngebotMitNorm): AngebotDto => {
+  const original = originale.get(a);
+  if (original) return original;
   const angebot: AngebotDto = { ...a };
   delete (angebot as Partial<AngebotMitNorm>).titelNorm;
   return angebot;
