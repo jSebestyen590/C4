@@ -4,6 +4,7 @@ import {
   Button,
   Group,
   Loader,
+  Paper,
   SegmentedControl,
   Stack,
   Table,
@@ -19,7 +20,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { unwrap, useApi } from '../api';
 import { AbrufStand } from '../AngebotAnzeige';
 import { angeboteKeys } from '../angeboteDaten';
-import { KartenOderTabelle, KlickKarte } from '../KartenOderTabelle';
+import { VergleichenSchalter } from '../AngebotWareEinstellungen';
+import { KartenOderTabelle } from '../KartenOderTabelle';
 import { ApiFehler, fehlerAnzeigen, pruefen } from '../warenApi';
 import { ZurueckLink } from '../ZurueckLink';
 
@@ -71,6 +73,9 @@ export function AngebotMerklistePage() {
       : anzahl(e.ware.id) === 1
         ? '1 Treffer'
         : `${anzahl(e.ware.id)} Treffer`;
+  const schalter = (e: (typeof eintraege)[number]) => (
+    <VergleichenSchalter eintrag={e} ariaLabel={`${e.ware.name} in Angeboten vergleichen`} />
+  );
   const q = suche.trim().toLowerCase();
   const sichtbar = eintraege.filter(
     (e) =>
@@ -133,31 +138,43 @@ export function AngebotMerklistePage() {
             kartenAlsStapel
             minWidth={560}
             karte={(e) => (
-              <KlickKarte to={`/angebote/merkliste/${e.ware.id}`}>
+              <Paper
+                withBorder
+                p="md"
+                style={{ cursor: 'pointer' }}
+                onClick={() => void navigate(`/angebote/merkliste/${e.ware.id}`)}
+              >
                 <Group justify="space-between" wrap="nowrap" gap="sm">
                   <div style={{ minWidth: 0 }}>
-                    <Text fw={600} style={{ overflowWrap: 'anywhere' }}>
+                    <Anchor
+                      component={Link}
+                      to={`/angebote/merkliste/${e.ware.id}`}
+                      c="inherit"
+                      fw={600}
+                      style={{ overflowWrap: 'anywhere' }}
+                      onClick={(ev) => ev.stopPropagation()}
+                    >
                       {e.ware.name}
-                    </Text>
+                    </Anchor>
                     <Text size="sm" c="dimmed" style={{ overflowWrap: 'anywhere' }}>
                       {suchbegriffeText(e)}
                     </Text>
+                    <Text size="sm" c={e.vergleichen ? undefined : 'dimmed'}>
+                      {trefferText(e)}
+                    </Text>
                   </div>
-                  <Text
-                    size="sm"
-                    c={e.vergleichen ? undefined : 'dimmed'}
-                    style={{ flex: '0 0 auto' }}
-                  >
-                    {trefferText(e)}
-                  </Text>
+                  <div style={{ flex: '0 0 auto' }} onClick={(ev) => ev.stopPropagation()}>
+                    {schalter(e)}
+                  </div>
                 </Group>
-              </KlickKarte>
+              </Paper>
             )}
             kopf={
               <Table.Tr>
                 <Table.Th>Ware</Table.Th>
                 <Table.Th>Suchbegriffe</Table.Th>
                 <Table.Th>Treffer</Table.Th>
+                <Table.Th>Vergleichen</Table.Th>
               </Table.Tr>
             }
             zeile={(e) => (
@@ -179,6 +196,7 @@ export function AngebotMerklistePage() {
                   {suchbegriffeText(e)}
                 </Table.Td>
                 <Table.Td c={e.vergleichen ? undefined : 'dimmed'}>{trefferText(e)}</Table.Td>
+                <Table.Td onClick={(ev) => ev.stopPropagation()}>{schalter(e)}</Table.Td>
               </Table.Tr>
             )}
           />

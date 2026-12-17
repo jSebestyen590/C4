@@ -222,9 +222,9 @@ Vorbedingung: Ware "Coca Cola" mit aktuellen Treffern; Detailseite der Ware geö
 2. Öffne /angebote
    Erwartet: Karte "Coca Cola" fehlt unter "Waren im Angebot"
 3. Öffne /angebote/merkliste, Filter "Nicht verglichen"
-   Erwartet: Karte "Coca Cola" mit "nicht verglichen"
-4. Öffne die Karte, Schalter "In Angeboten vergleichen" wieder einschalten
-   Erwartet: Karte "Coca Cola" ist auf /angebote wieder da
+   Erwartet: Karte "Coca Cola" mit "nicht verglichen", Schalter "Coca Cola in Angeboten vergleichen" aus
+4. In der Karte Schalter "Coca Cola in Angeboten vergleichen" einschalten
+   Erwartet: Meldung "Die Einstellungen sind gespeichert."; keine Navigation; Karte "Coca Cola" ist auf /angebote wieder da
 
 ### Treffer fest zuordnen, ausschließen, aufheben
 
@@ -319,6 +319,14 @@ Typecheck, Lint, Format und Build grün. Auf dev deployt (17.12.); `pnpm e2e` ge
   Preis unverändert, ±5 % zum Einzelinhalt → × Anzahl, sonst Grundpreis-Hochrechnung mit „≈“ / „ca. aus …“.
 - Desktop: ab `md` volle Breite und Tabellen (`KartenOderTabelle` mit neuer Prop `ab="md"`): Vergleich mit Zeile je Ware und
   Spalte je Markt (günstigste grün, bei Gleichstand alle), Tagesübersicht, Suche, Trefferliste, Warenliste. Darunter Karten.
+
+### Feedback-Runde 5 (17.12.)
+
+- „Waren im Angebotsvergleich“: Schalter „In Angeboten vergleichen“ je Eintrag (Karte rechts, Tabelle Spalte „Vergleichen“),
+  gemeinsame Komponente `VergleichenSchalter` in `AngebotWareEinstellungen.tsx`. Die Karte ist dafür kein `KlickKarte`-Link mehr,
+  sondern `Paper` mit Klick (Name bleibt Link).
+- Ladezeit `/angebote` auf dev gemessen: Inhalt nach ca. 2,7 s (Median), `/api/angebote/vergleich` ca. 1,9 s.
+- „Coca Cola light“ bei Selgros und „1.350 g“: bleiben so (Entscheid Nutzer).
 
 ### Ergebnis Phase 0 (Spike per curl, ohne Login)
 

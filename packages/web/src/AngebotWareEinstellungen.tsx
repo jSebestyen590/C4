@@ -27,6 +27,48 @@ import { AngebotPreis, AngebotTitel } from './AngebotAnzeige';
 import { angeboteKeys, standardGebindeText } from './angeboteDaten';
 import { fehlerAnzeigen, pruefen } from './warenApi';
 
+/** Opt-out switch of a Ware in the Angebote comparison; saves on change (Ware page, Merkliste detail and list). */
+export function VergleichenSchalter({
+  eintrag,
+  label,
+  description,
+  ariaLabel,
+}: Readonly<{
+  eintrag: MerklisteEintragDto;
+  label?: string;
+  description?: string;
+  ariaLabel?: string;
+}>) {
+  const api = useApi();
+  const qc = useQueryClient();
+  const speichern = useMutation({
+    meta: { eigeneFehlermeldung: true },
+    mutationFn: async (vergleichen: boolean) =>
+      pruefen(
+        await api.angebote.merkliste[':wareId'].$put({
+          param: { wareId: eintrag.ware.id },
+          json: { suchbegriffe: eintrag.suchbegriffe, vergleichen },
+        }),
+      ),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: angeboteKeys.alle });
+      notifications.show({ color: 'green', message: 'Die Einstellungen sind gespeichert.' });
+    },
+    onError: (e) => fehlerAnzeigen(e),
+  });
+  return (
+    <Switch
+      size="md"
+      label={label}
+      description={description}
+      aria-label={ariaLabel}
+      checked={eintrag.vergleichen}
+      disabled={speichern.isPending}
+      onChange={(e) => speichern.mutate(e.currentTarget.checked)}
+    />
+  );
+}
+
 /** Search terms and the opt-out switch of a Ware in the Angebote comparison (Merkliste detail and Ware page). */
 export function AngebotWareEinstellungen({ eintrag }: Readonly<{ eintrag: MerklisteEintragDto }>) {
   const api = useApi();
@@ -48,18 +90,10 @@ export function AngebotWareEinstellungen({ eintrag }: Readonly<{ eintrag: Merkli
 
   return (
     <Stack gap="xs">
-      <Switch
-        size="md"
+      <VergleichenSchalter
+        eintrag={eintrag}
         label="In Angeboten vergleichen"
         description="Aus: Die Ware taucht im Angebotsvergleich nicht auf."
-        checked={eintrag.vergleichen}
-        disabled={speichern.isPending}
-        onChange={(e) =>
-          speichern.mutate({
-            suchbegriffe: eintrag.suchbegriffe,
-            vergleichen: e.currentTarget.checked,
-          })
-        }
       />
       <TagsInput
         label="Suchbegriffe"
