@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { kennungNormalisieren, rechnungsstellerFinden } from './rechnungssteller';
+import { kennungNormalisieren, rechnungsstellerFinden, verkaeuferGleich } from './rechnungssteller';
 
 const r = (
   id: string,
@@ -49,5 +49,22 @@ describe('rechnungsstellerFinden', () => {
     expect(rechnungsstellerFinden(liste, verkaeufer('Alt GmbH', 'DE111111111'))).toBeNull();
     expect(rechnungsstellerFinden(liste, verkaeufer('Neu', 'DE999999999'))).toBeNull();
     expect(rechnungsstellerFinden(liste, verkaeufer(null, null))).toBeNull();
+  });
+});
+
+describe('verkaeuferGleich', () => {
+  const partei = (name: string, ustIdNr: string | null, steuernummer: string | null) => ({
+    name,
+    ustIdNr,
+    steuernummer,
+  });
+  it('matches by USt-IdNr., Steuernummer or normalised name', () => {
+    expect(verkaeuferGleich(partei('A', 'DE 123', null), partei('B', 'de123', null))).toBe(true);
+    expect(verkaeuferGleich(partei('A', null, '12/345'), partei('B', null, '12345'))).toBe(true);
+    expect(
+      verkaeuferGleich(partei(' Muster  GmbH', null, null), partei('muster gmbh', null, null)),
+    ).toBe(true);
+    expect(verkaeuferGleich(partei('A', 'DE1', null), partei('B', 'DE2', null))).toBe(false);
+    expect(verkaeuferGleich(partei('', null, null), partei('', null, null))).toBe(false);
   });
 });

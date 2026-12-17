@@ -1189,6 +1189,7 @@ describe('kalender', () => {
         'feedback.kommentar',
         'feedback.status',
         'belege.eingereicht',
+        'belege.posteingang',
         'belege.status',
         'finanzen.festgeschrieben',
         'finanzen.festschreibung_faellig',

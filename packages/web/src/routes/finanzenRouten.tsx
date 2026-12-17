@@ -4,6 +4,7 @@ import { FinanzenArtikelPage } from '../pages/FinanzenArtikelPage';
 import { FinanzenSteuersaetzePage } from '../pages/FinanzenSteuersaetzePage';
 import { FinanzenBelegDetailPage } from '../pages/FinanzenBelegDetailPage';
 import { FinanzenBelegePage } from '../pages/FinanzenBelegePage';
+import { FinanzenPosteingangPage } from '../pages/FinanzenPosteingangPage';
 import { FinanzenBelegPage } from '../pages/FinanzenBelegPage';
 import { FinanzenWarengruppenKategorienPage } from '../pages/FinanzenWarengruppenKategorienPage';
 import { FinanzenRechnungsstellerPage } from '../pages/FinanzenRechnungsstellerPage';
@@ -260,6 +261,16 @@ export function finanzenRouten() {
           <Protected anyOf={['finanzen:lesen', 'waren:verwalten']}>
             <RequireUsername>
               <LagerAbgleichWarePage />
+            </RequireUsername>
+          </Protected>
+        }
+      />
+      <Route
+        path="/finanzen/posteingang/:id"
+        element={
+          <Protected permission="finanzen:lesen">
+            <RequireUsername>
+              <FinanzenPosteingangPage />
             </RequireUsername>
           </Protected>
         }

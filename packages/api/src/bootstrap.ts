@@ -33,6 +33,9 @@ import { registriereKontingentAufgaben } from './kontingentBenachrichtigungen';
 import { registriereKalenderSerien } from './kalenderSerien';
 import { createSecretLeser } from './secrets';
 import { createPartyMail } from './partymail';
+import { createRechnungsMail } from './rechnungsmail';
+import { rechnungsmailJob } from './rechnungsmailJob';
+import { createMailAbrufStore, RECHNUNGSMAIL_ABRUF_ID } from './mailAbrufStand';
 import { mailJob as mailJobAusfuehren } from './privatpartyMail';
 import { createPrivatpartysStore } from './privatpartys';
 import { createSchulungenStore } from './schulungen';
@@ -157,6 +160,11 @@ export function createProduction(optionen: { verifyToken?: TokenVerifier } = {})
     region: config.region,
     ...(config.secretsArn && { secretArn: config.secretsArn }),
   });
+  const rechnungsmail = createRechnungsMail({
+    region: config.region,
+    ...(config.secretsArn && { secretArn: config.secretsArn }),
+  });
+  const rechnungsmailStand = createMailAbrufStore(db, RECHNUNGSMAIL_ABRUF_ID);
   const privatpartys = createPrivatpartysStore(db);
   const schulungen = createSchulungenStore(db);
   registriereSchulungAufgaben(benachrichtigungen, {
@@ -197,6 +205,20 @@ export function createProduction(optionen: { verifyToken?: TokenVerifier } = {})
     const zeile = rows.find((r) => r.sub === sub);
     return konten.get(sub)?.username ?? (zeile ? `${zeile.vorname} ${zeile.nachname}` : sub);
   };
+  const rechnungsmailAbrufen = (jetzt: Date) =>
+    rechnungsmailJob(
+      {
+        rechnungsmail,
+        belege: finanzen,
+        finanzarchiv,
+        abrufStand: rechnungsmailStand,
+        benachrichtigungen,
+        posten,
+        rechteUeberlassungen,
+        userAdmin,
+      },
+      jetzt,
+    );
   const datenexportJob = (auftrag: DatenexportAuftrag) =>
     datenexportMitBelegdateien(
       { store: finanzen, archiv: finanzarchiv, benachrichtigungen, erstellerName },
@@ -311,6 +333,9 @@ export function createProduction(optionen: { verifyToken?: TokenVerifier } = {})
     schulungen,
     schulungNachAbschluss: (e) => schulungSofortPush(benachrichtigungen, e),
     partymail,
+    rechnungsmail,
+    rechnungsmailStand,
+    rechnungsmailAbrufen,
     benachrichtigungen,
     onedrive,
     freigaben,
@@ -359,6 +384,7 @@ export function createProduction(optionen: { verifyToken?: TokenVerifier } = {})
     angeboteJob,
     pushJob: (jetzt: Date, nachAufgabe?: (name: string) => void) =>
       benachrichtigungen.pushJob(jetzt, nachAufgabe),
+    rechnungsmailJob: rechnungsmailAbrufen,
     mailJob: (jetzt: Date) =>
       mailJobAusfuehren(
         { partymail, privatpartys, benachrichtigungen, posten, rechteUeberlassungen, userAdmin },

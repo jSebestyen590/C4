@@ -43,7 +43,7 @@ Nutzungsbedingungen der Märkte vermutlich nicht gedeckt. Deshalb gilt: nur inte
 | Kaufland Paunsdorf     | `https://filiale.kaufland.de/angebote/uebersicht.html?kloffer-week=current` (HTML, ~3 MB)                                                                                                                                                      | rund 700 Kacheln `k-product-tile` mit `__title`, `__subtitle`, `__unit-price`, `__base-price` und `k-price-tag__price` / `__discount` (statt-Preis). **Offen:** wie man die Filiale Paunsdorf wählt (Cookie oder Parameter), siehe Umsetzung, Phase 0.                                                                                                                                                                       |
 | Hit Leipzig            | `GET https://www.hit.de/api/v2/leaflets/lastactive?session=…&for_store=…` (JSON)                                                                                                                                                               | **Offen:** Ohne Session und Markt-ID antwortet die API mit 400 „Invalid Customer“. Wie man an Session und Markt-ID kommt, klärt Phase 0.                                                                                                                                                                                                                                                                                     |
 
-## Datenmodell (Migrationen ab 0380, je Statement eine Datei und eine Down-Datei, IDs `text` aus dem Code)
+## Datenmodell (Migrationen ab 0374 (geplant 0380), je Statement eine Datei und eine Down-Datei, IDs `text` aus dem Code)
 
 - **`angebot_abrufe`:** `id, markt, gestartet_am, beendet_am, status ('laeuft'|'ok'|'fehler'), anzahl, fehler text`.
   - Gelesen wird je Markt immer der neueste Abruf mit `ok`.
@@ -160,8 +160,7 @@ Routen-Tests in `routes/angebote.test.ts`. Vorlage ist das Feature Schlüssel bz
 
 ## Abstimmung mit E-Rechnung E2 (PR #163, Branch `e-rechnung-postfach`)
 
-- **Migrationen:** E2 belegt 0366–0373. Angebote beginnt deshalb bei **0380**. Vor dem Merge noch einmal prüfen, ob
-  inzwischen etwas 0380+ belegt.
+- **Migrationen:** E2 belegt 0366–0373. Angebote war ab **0380** geplant und liegt nach dem Merge von E2 auf 0374–0379.
 - **Gemeinsame Dateien:** `app.ts`, `bootstrap.ts`, `lambda.ts`, `infra/modules/app/main.tf`, `db/schema.ts`,
   `test/appTestHelfer.ts` und `packages/e2e/routen.ts` ändert E2 ebenfalls. Neue Blöcke kommen deshalb als eigene,
   zusammenhängende Abschnitte dazu (nicht mitten in fremde Blöcke). Bestehende Zeilen werden nicht umsortiert. Ist E2
@@ -225,7 +224,7 @@ grün. **Nicht** auf dev deployt und nicht im Browser geprüft (wartet auf den M
 - Shared: `packages/shared/src/angebote.ts` (MAERKTE, `titelNorm`, `trifft`, `treffer`, `vergleich`, Parser, Schemas), Rechte in
   `roles.ts`.
 - API: Store `packages/api/src/angebote.ts` (+ `angebote.fake.ts`), Clients `packages/api/src/angebote/*.ts` mit Fixtures in
-  `angebote/fixtures/`, Job `angeboteJob.ts`, Routen `routes/angebote.ts`, Migrationen `0380`–`0385`, Verdrahtung in
+  `angebote/fixtures/`, Job `angeboteJob.ts`, Routen `routes/angebote.ts`, Migrationen `0374`–`0379`, Verdrahtung in
   `lambda.ts`, `bootstrap.ts`, `app.ts`, `test/appTestHelfer.ts`, Schedule `aws_scheduler_schedule.angebote_job` in
   `infra/modules/app/main.tf`.
 - Web: `pages/AngebotePage.tsx`, `pages/AngebotMerklistePage.tsx`, `pages/AngebotMerklisteDetailPage.tsx`,
@@ -245,13 +244,11 @@ grün. **Nicht** auf dev deployt und nicht im Browser geprüft (wartet auf den M
   den besten Treffer liefert.
 - Selgros hat keinen Grundpreis; `mengeText` kommt aus `productDetails` (`Z102`). Globus hat weder Bild noch EAN.
 - Der Ware-Select der Merklistenseite bleibt lokal (kein allgemeiner `WareSelect`).
-- `packages/api/src/db/migrations.test.ts` erlaubt vorübergehend die Lücke 0366–0379 (`RESERVIERT`) für E2.
+- Migrationen nach dem Merge von E2 auf `0374`–`0379` umnummeriert (geplant waren 0380+).
 
 ### Offene Punkte
 
-- **Nach dem Merge von E2 (#163):** `main` in `angebote` mergen (kein Rebase), Angebote-Migrationen lückenlos hinter die
-  letzte Nummer in `main` umbenennen (inkl. `down/`) und `RESERVIERT` in `migrations.test.ts` entfernen.
-- Danach lokaler Stack gegen dev, `pnpm e2e`, `browser-check` (`/angebote` am Handy, Merklisten-Pflege) mit Prüfabläufen,
+- E2 (#163) ist in `main` gemergt; offen sind lokaler Stack gegen dev, `pnpm e2e`, `browser-check` (`/angebote` am Handy, Merklisten-Pflege) mit Prüfabläufen,
   einmaliger Job-Lauf gegen die echten Märkte, Deploy nach dev (vorher `gh run list --workflow deploy.yml --limit 5`), dort
   „Jetzt abrufen“.
 - Browser-ungeprüft: Chips (42 px), Bildgröße, Collapse der weiteren Märkte, Layout am Handy.

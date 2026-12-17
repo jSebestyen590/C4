@@ -169,6 +169,13 @@ export const BENACHRICHTIGUNGS_ARTEN = [
     minuten: null,
   },
   {
+    // New mails with invoices arrived in the Rechnungs-Mail inbox; one push per run, goes to holders of `finanzen:buchen`.
+    key: 'belege.posteingang',
+    bereich: 'belege',
+    standardAktiv: true,
+    minuten: null,
+  },
+  {
     // Status of a submitted Beleg changed (booked, rejected, reimbursed); goes to the submitter.
     key: 'belege.status',
     bereich: 'belege',

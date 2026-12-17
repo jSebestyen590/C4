@@ -65,6 +65,9 @@ import { UebergabeKonflikt, type SchluesselDetails, type SchluesselStore } from 
 import { createFakeOneDrive } from '../onedrive.fake';
 import { createMemoryFreigabenStore, createMemoryOrdnerCacheStore } from '../onedrive';
 import { createFakePartyMail } from '../partymail.fake';
+import { createFakeRechnungsMail } from '../rechnungsmail.fake';
+import { createFakeMailAbrufStore } from '../mailAbrufStand';
+import { rechnungsmailJob } from '../rechnungsmailJob';
 import { createFakePrivatpartysStore } from '../privatpartys.fake';
 import { createFakeSchulungenStore } from '../schulungen.fake';
 import type { EventDaten } from '../schulungen';
@@ -991,6 +994,8 @@ export function makeApp(pingDb = async () => {}, appUrl?: string, authCacheTtlMs
     return id;
   });
   const partymail = createFakePartyMail();
+  const rechnungsmail = createFakeRechnungsMail();
+  const rechnungsmailStand = createFakeMailAbrufStore();
   const profilbilder = {
     uploadVorbereiten: vi.fn(async (sub: string) => ({
       uploadUrl: 'https://s3.example/upload',
@@ -1066,6 +1071,13 @@ export function makeApp(pingDb = async () => {}, appUrl?: string, authCacheTtlMs
         new TextDecoder().decode(bytes),
       ]);
     }),
+    dateiSchreiben: vi.fn(async (schluessel: string, inhalt: Uint8Array) => {
+      archivBytes.set(schluessel, inhalt);
+      archivObjekte.set(schluessel, [
+        ...(archivObjekte.get(schluessel) ?? []),
+        new TextDecoder().decode(inhalt),
+      ]);
+    }),
     // By default a Beleg file has the checksum its key (`belege/<sha256>.<ext>`) promises.
     dateiPruefsumme: vi.fn(async (schluessel: string): Promise<string | null> => {
       if (archivPruefsummen.has(schluessel)) return archivPruefsummen.get(schluessel)!;
@@ -1109,6 +1121,20 @@ export function makeApp(pingDb = async () => {}, appUrl?: string, authCacheTtlMs
     // Every rebuild gets a later start than the one before (as in real time).
     jetzt: () => new Date(Date.now() + (suchindexTakt += 1000)),
   });
+  const rechnungsmailAbrufen = (jetzt: Date) =>
+    rechnungsmailJob(
+      {
+        rechnungsmail: rechnungsmail.mail,
+        belege: finanzen,
+        finanzarchiv,
+        abrufStand: rechnungsmailStand.store,
+        benachrichtigungen,
+        posten,
+        rechteUeberlassungen,
+        userAdmin,
+      },
+      jetzt,
+    );
   const app = createApp({
     // Tests change the fake stores directly between requests, so they run without the auth cache by default.
     authCacheTtlMs,
@@ -1147,6 +1173,9 @@ export function makeApp(pingDb = async () => {}, appUrl?: string, authCacheTtlMs
     privatpartys,
     schulungen: schulungenFake.store,
     partymail: partymail.mail,
+    rechnungsmail: rechnungsmail.mail,
+    rechnungsmailStand: rechnungsmailStand.store,
+    rechnungsmailAbrufen,
     benachrichtigungen,
     onedrive,
     freigaben,
@@ -1235,6 +1264,9 @@ export function makeApp(pingDb = async () => {}, appUrl?: string, authCacheTtlMs
     schulungenFake,
     schulungEvents,
     partymail: partymail.zustand,
+    rechnungsmail: rechnungsmail.zustand,
+    rechnungsmailStand: rechnungsmailStand.zustand,
+    rechnungsmailAbrufen,
     push,
     pushMitglieder,
     gesendet,

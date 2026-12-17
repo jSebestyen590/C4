@@ -1,0 +1,1 @@
+CREATE INDEX ASYNC IF NOT EXISTS fin_beleg_eingang_entscheidungen_mail_idx ON fin_beleg_eingang_entscheidungen (mail_schluessel)

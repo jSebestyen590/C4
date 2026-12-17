@@ -28,6 +28,11 @@ import {
   type BelegPrivat,
   type ERechnung,
   type ERechnungPruefung,
+  type BelegMail,
+  type EntwurfStatus,
+  type PosteingangEntscheidung,
+  type PosteingangStatus,
+  RECHNUNGSMAIL_SYSTEM_SUB,
   type Gebinde,
   type BelegStatus,
   type BestandKonto,
@@ -53,9 +58,12 @@ import {
   planeBeleg,
   planeErstattung,
   type BelegeStore,
+  type PosteingangAktion,
+  type PosteingangEintrag,
   type EinreichungEintrag,
   type BelegKonto,
 } from './finanzenBelege';
+import { rechnungsnummerNormalisieren, verkaeuferGleich } from './eRechnung/rechnungssteller';
 import { BuchungUngueltig, type BuchungsEntwurf } from './finanzen';
 import type { AuswertungenStore } from './finanzenAuswertungen';
 
@@ -157,6 +165,26 @@ export function createFakeBelegeStore(
     }
   >();
   const entwuerfe = new Map<string, BelegEntwurfEintrag>();
+  /** Mail head and archive key of the drafts that came from a mail. */
+  const mailInfo = new Map<
+    string,
+    { mail: BelegMail; mailSchluessel: string; verworfenAm: string | null }
+  >();
+  const entscheidungen: {
+    id: string;
+    entwurfId: string;
+    entscheidung: PosteingangEntscheidung;
+    grund: string | null;
+    von: string;
+    am: string;
+    dateiSha256: string | null;
+    dateiSchluessel: string | null;
+    mailSchluessel: string | null;
+    absender: string | null;
+    betreff: string | null;
+    eingang: string | null;
+    belegId: string | null;
+  }[] = [];
   const belege: FakeBeleg[] = [];
   const artikelListe = new Map<
     string,
@@ -279,6 +307,143 @@ export function createFakeBelegeStore(
     return offeneAuslagen(eintraege, erstattungen, storniert());
   };
 
+  const posteingangEintrag = (e: BelegEntwurfEintrag): PosteingangEintrag => {
+    const schluessel = mailInfo.get(e.id)?.mailSchluessel ?? null;
+    const ids = schluessel ? mailIds(schluessel) : [];
+    const modell = e.eRechnung;
+    const nummer = modell ? rechnungsnummerNormalisieren(modell.nummer) : '';
+    let doppelteNummer: PosteingangEintrag['doppelteNummer'] = null;
+    if (modell && nummer) {
+      const storno = storniert();
+      const beleg = belege.find((b) => {
+        if (storno.has(b.buchungId) || rechnungsnummerNormalisieren(b.fremdNummer) !== nummer)
+          return false;
+        const rs = steller.get(b.rechnungsstellerId);
+        return (
+          !!rs &&
+          verkaeuferGleich(modell.verkaeufer, {
+            name: rs.name,
+            ustIdNr: rs.ustId,
+            steuernummer: rs.steuernummer,
+          })
+        );
+      });
+      if (beleg) doppelteNummer = { art: 'beleg', belegId: beleg.id, nummer: beleg.nummer };
+      else {
+        const anderer = [...entwuerfe.values()].find(
+          (o) =>
+            o.id !== e.id &&
+            mailInfo.has(o.id) &&
+            (o.status === 'eingegangen' || o.status === 'entwurf') &&
+            !!o.eRechnung &&
+            rechnungsnummerNormalisieren(o.eRechnung.nummer) === nummer &&
+            verkaeuferGleich(modell.verkaeufer, o.eRechnung.verkaeufer),
+        );
+        if (anderer) doppelteNummer = { art: 'eingang', id: anderer.id };
+      }
+    }
+    return {
+      id: e.id,
+      status: e.status,
+      daten: structuredClone(e.daten),
+      mail: structuredClone(mailInfo.get(e.id)?.mail ?? null),
+      mailSchluessel: schluessel,
+      eRechnung: e.eRechnung && structuredClone(e.eRechnung),
+      eRechnungPruefung: e.eRechnungPruefung && structuredClone(e.eRechnungPruefung),
+      erstelltAm: e.erstelltAm,
+      verworfenGrund: e.verworfenGrund,
+      verworfenAm: mailInfo.get(e.id)?.verworfenAm ?? null,
+      anhangNr: ids.indexOf(e.id) + 1 || null,
+      anhaengeGesamt: schluessel ? ids.length : null,
+      doppelteNummer,
+      gebucht: null,
+    };
+  };
+
+  /** Ids of the entries of one mail (drafts and booked ones), sorted. */
+  const mailIds = (mailSchluessel: string): string[] =>
+    [
+      ...[...mailInfo].filter(([, m]) => m.mailSchluessel === mailSchluessel).map(([id]) => id),
+      ...entscheidungen
+        .filter((x) => x.entscheidung === 'gebucht' && x.mailSchluessel === mailSchluessel)
+        .map((x) => x.entwurfId),
+    ].sort();
+
+  const gebuchterEintrag = (
+    x: (typeof entscheidungen)[number],
+    b: FakeBeleg,
+  ): PosteingangEintrag => ({
+    id: x.entwurfId,
+    status: 'gebucht',
+    daten: belegEntwurfDatenSchema.parse({}),
+    mail: null,
+    mailSchluessel: x.mailSchluessel,
+    eRechnung: null,
+    eRechnungPruefung: null,
+    erstelltAm: x.eingang ?? x.am,
+    verworfenGrund: null,
+    verworfenAm: null,
+    anhangNr: null,
+    anhaengeGesamt: null,
+    doppelteNummer: null,
+    gebucht: {
+      belegId: b.id,
+      belegNummer: b.nummer,
+      am: x.am,
+      von: x.von,
+      absender: x.absender,
+      betreff: x.betreff,
+      eingang: x.eingang,
+      dateiName: b.datei?.name ?? null,
+      lieferant: steller.get(b.rechnungsstellerId)?.name ?? null,
+      betragCent: b.summeCent,
+      rechnungsdatum: b.belegdatum,
+      pruefstufe: b.eRechnungPruefung?.stufe ?? null,
+    },
+  });
+
+  const wechsel = (
+    id: string,
+    sub: string,
+    jetzt: Date,
+    von: EntwurfStatus[],
+    nach: EntwurfStatus,
+    entscheidung: PosteingangEntscheidung,
+    grund: string | null,
+  ): PosteingangAktion => {
+    const e = entwuerfe.get(id);
+    const info = mailInfo.get(id);
+    if (!e || !info) return 'fehlt';
+    if (!von.includes(e.status)) return 'falscher_status';
+    if (entscheidung === 'uebernommen' && !e.daten.datei) return 'ohne_datei';
+    const verwerfen = nach === 'verworfen';
+    entwuerfe.set(id, {
+      ...e,
+      status: nach,
+      verworfenGrund: verwerfen ? grund : null,
+      geaendertAm: jetzt.toISOString(),
+    });
+    info.verworfenAm = verwerfen ? jetzt.toISOString() : null;
+    const { mail } = info;
+    entscheidungen.push({
+      id: randomUUID(),
+      entwurfId: id,
+      entscheidung,
+      grund,
+      von: sub,
+      am: jetzt.toISOString(),
+      dateiSha256: e.daten.datei?.sha256 ?? null,
+      dateiSchluessel: e.daten.datei?.schluessel ?? null,
+      mailSchluessel: info.mailSchluessel,
+      absender:
+        mail.vonName && mail.von ? `${mail.vonName} <${mail.von}>` : (mail.vonName ?? mail.von),
+      betreff: mail.betreff,
+      eingang: mail.eingang,
+      belegId: null,
+    });
+    return 'ok';
+  };
+
   const store: BelegeStore & Pick<AuswertungenStore, 'auswertungAuslagen'> = {
     async auswertungAuslagen({ von, bis, mitgliedId }) {
       const storno = storniert();
@@ -307,6 +472,12 @@ export function createFakeBelegeStore(
         });
     },
     async datenexportBelege(von, bis) {
+      const belegEingaenge = entscheidungen
+        .filter((e) => datumBerlin(new Date(e.am)) >= von && datumBerlin(new Date(e.am)) <= bis)
+        .map(({ ...e }) => ({
+          ...e,
+          belegNummer: belege.find((b) => b.id === e.belegId)?.nummer ?? null,
+        }));
       const buchungIds = new Set(
         k.buchungen.filter((b) => b.datum >= von && b.datum <= bis).map((b) => b.id),
       );
@@ -336,6 +507,7 @@ export function createFakeBelegeStore(
           privatCent: b.privat?.privatCent ?? null,
           eRechnungPruefung: b.eRechnungPruefung?.stufe ?? null,
         })),
+        belegEingaenge,
         belegposten: imZeitraum.flatMap((b) =>
           b.posten.map((p) => ({
             belegId: b.id,
@@ -425,7 +597,7 @@ export function createFakeBelegeStore(
         for (const e of [...entwuerfe.values()].sort((a, b) =>
           b.geaendertAm.localeCompare(a.geaendertAm),
         )) {
-          if (e.status === 'verworfen') continue;
+          if (e.status === 'verworfen' || e.status === 'eingegangen') continue;
           const d = e.daten;
           const eintrag: BelegListeEintrag = {
             id: e.id,
@@ -548,6 +720,7 @@ export function createFakeBelegeStore(
         erstelltVon: sub,
         erstelltAm: jetzt,
         geaendertAm: jetzt,
+        posteingang: false,
       });
       return id;
     },
@@ -567,7 +740,110 @@ export function createFakeBelegeStore(
       return true;
     },
     async entwurfLoeschen(id) {
+      const e = entwuerfe.get(id);
+      if (e && mailInfo.has(id)) return false;
       return entwuerfe.delete(id);
+    },
+    async eingangAnlegen(eingabe) {
+      const id = randomUUID();
+      const jetzt = new Date().toISOString();
+      entwuerfe.set(id, {
+        id,
+        daten: eingabe.daten,
+        eRechnung: eingabe.eRechnung?.modell ?? null,
+        eRechnungPruefung: eingabe.eRechnung?.pruefung ?? null,
+        status: 'eingegangen',
+        eingereichtVon: null,
+        eingereichtAm: null,
+        verworfenGrund: null,
+        erstelltVon: RECHNUNGSMAIL_SYSTEM_SUB,
+        erstelltAm: jetzt,
+        geaendertAm: jetzt,
+        posteingang: true,
+      });
+      mailInfo.set(id, {
+        mail: structuredClone(eingabe.mail),
+        mailSchluessel: eingabe.mailSchluessel,
+        verworfenAm: null,
+      });
+      return id;
+    },
+    async posteingang(ansicht) {
+      if (ansicht === 'gebucht')
+        return entscheidungen
+          .filter((x) => x.entscheidung === 'gebucht' && x.belegId)
+          .sort((a, b) => b.am.localeCompare(a.am))
+          .flatMap((x) => {
+            const b = belege.find((y) => y.id === x.belegId);
+            return b ? [gebuchterEintrag(x, b)] : [];
+          });
+      const status =
+        ansicht === 'offen' ? 'eingegangen' : ansicht === 'uebernommen' ? 'entwurf' : 'verworfen';
+      return [...entwuerfe.values()]
+        .filter((e) => mailInfo.has(e.id) && e.status === status)
+        .sort((a, b) => b.erstelltAm.localeCompare(a.erstelltAm))
+        .map(posteingangEintrag);
+    },
+    async posteingangEintrag(id) {
+      const e = entwuerfe.get(id);
+      const info = mailInfo.get(id);
+      if (!e || !info) return undefined;
+      return {
+        ...posteingangEintrag(e),
+        entscheidungen: entscheidungen
+          .filter((x) => x.entwurfId === id)
+          .map((x) => ({
+            id: x.id,
+            entscheidung: x.entscheidung,
+            grund: x.grund,
+            von: x.von,
+            am: x.am,
+          })),
+        geschwister: mailIds(info.mailSchluessel)
+          .filter((x) => x !== id)
+          .map((x) => {
+            const g = entwuerfe.get(x);
+            if (g)
+              return {
+                id: x,
+                dateiName: g.daten.datei?.name ?? null,
+                status: g.status as PosteingangStatus,
+                belegId: null,
+              };
+            const ent = entscheidungen.find(
+              (y) => y.entwurfId === x && y.entscheidung === 'gebucht',
+            );
+            const b = belege.find((y) => y.id === ent?.belegId);
+            return {
+              id: x,
+              dateiName: b?.datei?.name ?? null,
+              status: 'gebucht' as PosteingangStatus,
+              belegId: b?.id ?? null,
+            };
+          }),
+      };
+    },
+    async posteingangOffen() {
+      return [...entwuerfe.values()].filter((e) => e.status === 'eingegangen').length;
+    },
+    async posteingangUebernehmen(id, sub, jetzt) {
+      return wechsel(id, sub, jetzt, ['eingegangen'], 'entwurf', 'uebernommen', null);
+    },
+    async posteingangVerwerfen(id, grund, sub, jetzt) {
+      return wechsel(id, sub, jetzt, ['eingegangen', 'entwurf'], 'verworfen', 'verworfen', grund);
+    },
+    async posteingangWiederOeffnen(id, grund, sub, jetzt) {
+      return wechsel(id, sub, jetzt, ['verworfen'], 'eingegangen', 'wieder_geoeffnet', grund);
+    },
+    async dateiAlsEntwurfVorhanden(sha256) {
+      const e = [...entwuerfe.values()].find((x) => x.daten.datei?.sha256 === sha256);
+      return e ? { id: e.id } : null;
+    },
+    async mailVerarbeitet(mailSchluessel) {
+      return (
+        [...mailInfo.values()].some((m) => m.mailSchluessel === mailSchluessel) ||
+        entscheidungen.some((x) => x.mailSchluessel === mailSchluessel)
+      );
     },
     async einreichungAnlegen(eingabe, sub, eRechnung) {
       const l = k.lager;
@@ -698,6 +974,8 @@ export function createFakeBelegeStore(
       if (!e) return undefined;
       if (e.status === 'verworfen')
         throw new BuchungUngueltig(['Die Einreichung wurde verworfen.']);
+      if (e.status === 'eingegangen')
+        throw new BuchungUngueltig(['Der Eingang ist noch nicht aus dem Posteingang übernommen.']);
       const eingabeDaten = belegEntwurfDatenSchema.parse(e.daten);
       const plan = planeBeleg(eingabeDaten, kontext(eingabeDaten, e.eRechnung));
       if (!plan.buchung) throw new BuchungUngueltig(plan.fehler);
@@ -788,6 +1066,27 @@ export function createFakeBelegeStore(
             steuersatzArt: zeitraum ? steuersatzArtVon(p.steuersatz, zeitraum) : null,
           });
       });
+      const mailKopf = mailInfo.get(id);
+      if (mailKopf) {
+        const { mail } = mailKopf;
+        entscheidungen.push({
+          id: randomUUID(),
+          entwurfId: id,
+          entscheidung: 'gebucht',
+          grund: null,
+          von: sub,
+          am: new Date().toISOString(),
+          dateiSha256: daten.datei?.sha256 ?? null,
+          dateiSchluessel: daten.datei?.schluessel ?? null,
+          mailSchluessel: mailKopf.mailSchluessel,
+          absender:
+            mail.vonName && mail.von ? `${mail.vonName} <${mail.von}>` : (mail.vonName ?? mail.von),
+          betreff: mail.betreff,
+          eingang: mail.eingang,
+          belegId,
+        });
+        mailInfo.delete(id);
+      }
       entwuerfe.delete(id);
       return { id: belegId, nummer, buchungId: gebucht.id, buchungSeq: gebucht.seq };
     },
