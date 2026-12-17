@@ -417,7 +417,15 @@ export function gebindePreis(
     };
   }
   const grund = wirksamerGrundpreis(a);
-  if (grund !== null && a.grundpreisEinheit === standard.inhalt.einheit) {
+  if (grund !== null && grund > 0 && a.grundpreisEinheit === standard.inhalt.einheit) {
+    // No pack recognised: the quantity the price covers, from price / Grundpreis. The Grundpreis is rounded, so
+    // within 5 % it is the Gebinde (or the single unit) after all; only otherwise scale by the Grundpreis.
+    const menge = wirksamerPreis(a) / grund;
+    const nah = (soll: number) => Math.abs(menge - soll) <= soll * 0.05;
+    if (nah(gesamt)) return { cent: wirksamerPreis(a), quelle: 'gebinde' };
+    if (standard.anzahl > 1 && nah(standard.inhalt.menge)) {
+      return { cent: wirksamerPreis(a) * standard.anzahl, quelle: 'hochgerechnet' };
+    }
     return { cent: Math.round(grund * gesamt), quelle: 'grundpreis' };
   }
   return null;
@@ -721,4 +729,52 @@ export function parseGrundpreis(text: string): Grundpreis | undefined {
   if (preise.length === 0) return undefined;
   const cent = Math.min(...preise);
   return { cent: Math.round(cent / (menge * einheit.faktor)), einheit: einheit.einheit };
+}
+
+const GRUNDPREIS_AUSDRUCK =
+  /(\d{1,5}(?:[.,]\d{1,3})?)\s{0,3}(kg|ml|g|l|stück|stk|st)(?![a-zäöüß])\.?\s{0,3}[=:]\s{0,3}(\d{1,7}(?:[.,]\d{1,3}){0,2}(?:\s{0,3}[-\u2013\u2014]\s{0,3}\d{1,7}(?:[.,]\d{1,3}){0,2})?)/gi;
+
+/** Matches of the Grundpreis expressions in `text` (see `parseGrundpreise`), with their position. */
+function grundpreisTreffer(text: string): { grund: Grundpreis; start: number; ende: number }[] {
+  const treffer: { grund: Grundpreis; start: number; ende: number }[] = [];
+  for (const m of text.matchAll(GRUNDPREIS_AUSDRUCK)) {
+    const menge = Number(m[1]!.replace(',', '.'));
+    const einheit = EINHEIT_FAKTOR[m[2]!.toLowerCase()];
+    if (!einheit || !(menge > 0)) continue;
+    const preise = (m[3]!.match(ZAHL) ?? [])
+      .map(zahlZuCent)
+      .filter((c): c is number => c !== undefined);
+    if (preise.length === 0) continue;
+    treffer.push({
+      grund: {
+        cent: Math.round(Math.min(...preise) / (menge * einheit.faktor)),
+        einheit: einheit.einheit,
+      },
+      start: m.index,
+      ende: m.index + m[0].length,
+    });
+  }
+  return treffer;
+}
+
+/**
+ * All Grundpreis expressions of a text in order ("1 l = 0.92 1 l = 0.83", "1 kg: 8.80-10.12"), `=` or `:`, a range
+ * takes the lower value.
+ */
+export const parseGrundpreise = (text: string): Grundpreis[] =>
+  grundpreisTreffer(text).map((t) => t.grund);
+
+/** The text without its Grundpreis expressions and a "+ Pfand 3.30" part; trimmed, no dangling commas. */
+export function ohneGrundpreise(text: string): string {
+  let rest = '';
+  let pos = 0;
+  for (const t of grundpreisTreffer(text)) {
+    rest += text.slice(pos, t.start);
+    pos = t.ende;
+  }
+  rest += text.slice(pos);
+  return rest
+    .replace(/\+\s*Pfand\s*\d[\d.,]*/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/^[\s,;]+|[\s,;]+$/g, '');
 }

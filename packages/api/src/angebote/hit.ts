@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { marktVon, parseGrundpreis, parsePreisCent } from '@c4/shared';
 import type { AngebotEingabe } from '../angebote';
 import {
+  entitiesDekodieren,
   appFelder,
   datumBerlin,
   marktAnfrage,
@@ -10,6 +11,8 @@ import {
   type MarktClient,
   type MarktClientDeps,
 } from './gemeinsam';
+
+export { entitiesDekodieren };
 
 const angebotSchema = z.object({
   id: z.union([z.string(), z.number()]),
@@ -27,24 +30,6 @@ const angebotSchema = z.object({
 });
 
 type Angebot = z.infer<typeof angebotSchema>;
-
-const ENTITIES: Record<string, string> = {
-  quot: '"',
-  amp: '&',
-  lt: '<',
-  gt: '>',
-  apos: "'",
-  nbsp: ' ',
-};
-
-/** Decodes the few HTML entities of an attribute value (named, `&#x7B;`, `&#123;`). */
-export function entitiesDekodieren(text: string): string {
-  return text.replace(/&(?:#x([0-9a-f]+)|#(\d+)|([a-z]+));/gi, (voll, hex, dez, name) => {
-    if (hex) return String.fromCodePoint(parseInt(hex, 16));
-    if (dez) return String.fromCodePoint(parseInt(dez, 10));
-    return ENTITIES[String(name).toLowerCase()] ?? voll;
-  });
-}
 
 export function hitAngebot(a: Angebot): AngebotEingabe | undefined {
   const preisCent = a.price ? parsePreisCent(a.price) : undefined;

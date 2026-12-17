@@ -137,6 +137,60 @@ describe('Globus', () => {
     expect(globusAngebot({ article_id: 2, title: 'Nix', price: 'ab sofort' })).toBeUndefined();
   });
 
+  it('reads the app price (mgprice) and both Grundpreise of the Coca-Cola crate', () => {
+    const cola = globusAngebot({
+      article_id: 10,
+      title: 'Coca-Cola Limonade ',
+      subtitle: 'Verschiedene Sorten, je 12 x 1 l-PET-Flasche, 1 l = 0.92 1 l = 0.83 + Pfand 3.30',
+      menge: 'je Kiste',
+      dsp: '',
+      price: '10,99 €',
+      mgprice: '9,99 €',
+    });
+    expect(cola).toMatchObject({
+      titel: 'Coca-Cola Limonade',
+      preisCent: 1099,
+      appPreisCent: 999,
+      grundpreisCent: 92,
+      grundpreisEinheit: 'l',
+      appGrundpreisCent: 83,
+    });
+    expect(cola!.mengeText).toContain('12 x 1 l');
+    expect(cola!.mengeText).not.toContain('Pfand');
+    expect(cola!.mengeText).not.toContain('0.92');
+  });
+
+  it('reads a Grundpreis range with colon and decodes entities (Milka)', () => {
+    const milka = globusAngebot({
+      article_id: 11,
+      title: 'Milka Schokolade',
+      subtitle: '1 kg: 8.80&#x2013;10.12 1 kg: 7.90&#x2013;9.08',
+      menge: 'je 87&#x2013;100 g',
+      price: '0,88 €',
+      mgprice: '0,79 €',
+    });
+    expect(milka).toMatchObject({
+      preisCent: 88,
+      appPreisCent: 79,
+      grundpreisCent: 880,
+      grundpreisEinheit: 'kg',
+      appGrundpreisCent: 790,
+      mengeText: 'je 87–100 g',
+    });
+  });
+
+  it('leaves articles without mgprice without app price', () => {
+    expect(
+      globusAngebot({
+        article_id: 12,
+        title: 'Pril',
+        subtitle: '1 l: 2.06–3.09',
+        menge: 'je 450 ml',
+        price: '1,39 €',
+      }),
+    ).toMatchObject({ appPreisCent: null, appGrundpreisCent: null, grundpreisCent: 206 });
+  });
+
   it('throws on errors and a broken format', async () => {
     const fehler = fakeFetch(() => new Response('x', { status: 500 }));
     await expect(createGlobus({ fetch: fehler.fetch })()).rejects.toThrow('Globus answered 500');

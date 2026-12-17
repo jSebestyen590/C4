@@ -246,7 +246,7 @@ Vorbedingung: Angebote abgerufen (Stand aller vier Märkte aktuell), Ware "Coca 
 1. Seite /angebote öffnen, warten bis Abschnitt "Waren im Angebot" geladen ist
 2. Tab "Nach Ware" (Standard) prüfen: Karte "Coca Cola" zeigt großen Preis "… € je Kasten" des günstigsten Markts. Keine Karten "Aktuell kein Angebot".
 3. Klick "Weitere Märkte (2)" in der Karte "Coca Cola"
-   Erwartet: Märkte aufsteigend nach Preis (Globus 9,96 € je Kasten, HIT 9,99 € je Kasten, Selgros 11,28 € je Kasten "hochgerechnet aus 0,94 € je 1 l")
+   Erwartet: Märkte aufsteigend nach Preis (Globus 9,99 € je Kasten, Badge MIT APP, HIT 9,99 € je Kasten, Selgros 11,28 € je Kasten "hochgerechnet aus 0,94 € je 1 l")
 4. Klick Tab "Nach Tag"
    Erwartet: Überschrift "Heute, …", Preise je Kasten bzw. je Flasche, Badge "APP" bei Waren mit App-Preis (z. B. Baileys, Butter)
 5. Feld "Angebote durchsuchen" = "Goldkrone"

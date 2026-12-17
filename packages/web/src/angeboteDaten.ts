@@ -74,9 +74,9 @@ export function standVeraltet(s: AbrufStandDto, jetzt = Date.now()): boolean {
 export const standardGebindeText = (g: StandardGebinde) =>
   `${g.anzahl} × ${formatInhalt(g.inhalt)} ${VERPACKUNGSEINHEIT_LABELS[g.verpackungseinheit].einzahl}`;
 
-/** `11,28 € je Kasten` */
+/** `11,28 € je Kasten`; `≈ 9,96 € je Kasten` when scaled by the (rounded) Grundpreis */
 export const gebindePreisText = (p: AngebotGebindePreis, g: StandardGebinde) =>
-  `${formatEuro(p.cent)} je ${VERPACKUNGSEINHEIT_LABELS[g.verpackungseinheit].einzahl}`;
+  `${p.quelle === 'grundpreis' ? '≈ ' : ''}${formatEuro(p.cent)} je ${VERPACKUNGSEINHEIT_LABELS[g.verpackungseinheit].einzahl}`;
 
 /** Where a Gebindepreis comes from: `hochgerechnet aus 0,94 € je 1 l`, `aus 0,83 €/l`; null when the offer is the Gebinde. */
 export function gebindeHerkunftText(
@@ -94,7 +94,7 @@ export function gebindeHerkunftText(
   g: StandardGebinde,
 ): string | null {
   if (p.quelle === 'gebinde') return null;
-  if (p.quelle === 'grundpreis') return `aus ${grundpreisText(a)}`;
+  if (p.quelle === 'grundpreis') return `ca. aus ${grundpreisText(a)}`;
   const packung = gebindePackung(a, g);
   if (!packung) return null;
   const je = `${packung.anzahl > 1 ? `${packung.anzahl} × ` : ''}${formatInhalt(packung.inhalt)}`;

@@ -478,6 +478,27 @@ describe('gebindePreis', () => {
       }),
     ).toEqual({ cent: 996, quelle: 'grundpreis' });
   });
+  it('derives the filling quantity from price and rounded Grundpreis (Globus crate)', () => {
+    expect(
+      g({
+        titel: 'Coca-Cola Limonade',
+        mengeText: 'je Kiste',
+        preisCent: 1099,
+        appPreisCent: 999,
+        grundpreisCent: 92,
+        appGrundpreisCent: 83,
+        grundpreisEinheit: 'l',
+      }),
+    ).toEqual({ cent: 999, quelle: 'gebinde' });
+    expect(g({ titel: 'Cola', preisCent: 94, grundpreisCent: 94, grundpreisEinheit: 'l' })).toEqual(
+      { cent: 1128, quelle: 'hochgerechnet' },
+    );
+  });
+  it('scales by the Grundpreis when the derived quantity is off by more than 5 %', () => {
+    expect(
+      g({ titel: 'Cola', preisCent: 1099, grundpreisCent: 83, grundpreisEinheit: 'l' }),
+    ).toEqual({ cent: 996, quelle: 'grundpreis' });
+  });
   it('is null without a usable pack, Grundpreis in another unit or standard Gebinde', () => {
     expect(g({ titel: 'Cola', grundpreisCent: 83, grundpreisEinheit: 'kg' })).toBeNull();
     expect(g({ titel: 'Cola 1 kg', preisCent: 100 })).toBeNull();
