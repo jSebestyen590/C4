@@ -245,11 +245,11 @@ Vorbedingung: Mindestens zwei aktive Waren im Vergleich (z. B. „Coca Cola" und
 8. Klick Button „Weiter bearbeiten"
 9. Erwartet: Dialog zu, Seite bleibt /angebote/merkliste, „Speichern (1)" noch da
 10. Klick Button „Speichern (1)" (genau ein `PATCH /api/angebote/merkliste`)
-   Erwartet: Meldung „Die Einstellungen sind gespeichert."; Leiste („Speichern", „Verwerfen") weg; Eintrag „Coca Cola" zeigt „nicht verglichen"
+    Erwartet: Meldung „Die Einstellungen sind gespeichert."; Leiste („Speichern", „Verwerfen") weg; Eintrag „Coca Cola" zeigt „nicht verglichen"
 11. Klick Schalter „Coca Cola in Angeboten vergleichen" (an), dann Klick Button „Verwerfen"
-   Erwartet: Schalter wieder aus, kein Badge, Leiste weg
+    Erwartet: Schalter wieder aus, kein Badge, Leiste weg
 12. Klick Schalter „Coca Cola in Angeboten vergleichen" (an), Klick Button „Speichern (1)"
-   Erwartet: Meldung „Die Einstellungen sind gespeichert."; „Coca Cola" ohne „nicht verglichen" (Endzustand an)
+    Erwartet: Meldung „Die Einstellungen sind gespeichert."; „Coca Cola" ohne „nicht verglichen" (Endzustand an)
 
 Hinweis für die Spec: Karten und Tabelle stehen beide im DOM; nur sichtbare Schalter ansprechen.
 
