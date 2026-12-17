@@ -234,6 +234,8 @@ export interface ExportBelegEingang {
   belegNummer: string | null;
   /** Path of the file in the ZIP; set by the export job when the files are included. */
   dateiPfad?: string | null;
+  /** Path of the raw mail (.eml) in the ZIP; set by the export job when the files are included. */
+  mailPfad?: string | null;
 }
 
 export interface ExportFestschreibung {
@@ -827,6 +829,12 @@ export const DATENEXPORT_TABELLEN: readonly ExportTabelle[] = [
         'text',
         'Archivschlüssel der Roh-Mail (.eml)',
         (r) => r.mailSchluessel,
+      ),
+      sp<ExportBelegEingang>(
+        'mail_pfad',
+        'text',
+        'Pfad der Roh-Mail (.eml) im ZIP (nur mit Belegdateien)',
+        (r) => r.mailPfad ?? null,
       ),
       sp<ExportBelegEingang>('absender', 'text', 'Absender der Mail', (r) => r.absender),
       sp<ExportBelegEingang>('betreff', 'text', 'Betreff der Mail', (r) => r.betreff),

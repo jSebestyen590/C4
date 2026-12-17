@@ -203,7 +203,7 @@ Branch `e-rechnung-postfach`, PR #163 gegen `main` (E1/#162 ist gemergt, `main` 
 - **Abweichungen von den Umsetzungsentscheidungen:**
   - Kein UID-Stand: Der Job verarbeitet alle Mails im Eingangsordner; `mail_abruf` hält nur Lease, Status und Fehler (Store `mailAbrufStand.ts`).
   - Verschieben nach `Verarbeitet` gebündelt am Ende des Laufs; der Ordner liegt auf oberster Ebene, Fallback `INBOX<Trenner>Verarbeitet`.
-  - `fin_beleg_eingang_entscheidungen` hat zusätzlich `datei_schluessel`, `absender`, `betreff`, `eingang`; `beleg_eingang.csv` hat `datei_pfad`.
+  - `fin_beleg_eingang_entscheidungen` hat zusätzlich `datei_schluessel`, `absender`, `betreff`, `eingang`; `beleg_eingang.csv` hat `datei_pfad` und `mail_pfad` (die .eml liegt im ZIP).
   - Mail-Eingänge werden nie gelöscht, auch nicht nach dem Übernehmen (Löschen: 409); Verwerfen geht auch aus `entwurf`.
   - Entwurf-DTO mit `posteingang: boolean`.
   - Mails, deren Anhänge alle Dubletten sind, ergeben keinen Eintrag (nur Log).

@@ -280,7 +280,7 @@ Für das Finanzamt (Betriebsprüfung, Z3-Zugriff) erzeugt `POST /api/finanzen/da
 
 - `konten.csv`, `buchungen.csv` (mit `seq`, Hashes, Storno-Bezug, Quelle; nach Buchungsdatum im Zeitraum),
   `buchungszeilen.csv`, `stueckelung.csv`, `belege.csv` (mit `sha256` und Archivschlüssel; die Belegdateien selbst
-  liegen nicht im ZIP; dazu `rechnungsnummer`, `privatanteil` einer Teilübernahme und `e_rechnung_pruefung`), `belegposten.csv`, `rechnungssteller.csv` (mit `ust_id`, `steuernummer`), `rechnungen.csv` (mit `sha256` und Archivschlüssel des PDFs, Storno-Bezug und Begründung), `rechnungsposten.csv`, `rechnungszahlungen.csv`, `festschreibungen.csv`, `beleg_eingang.csv` (Entscheidungen des Posteingangs im Zeitraum mit Mail-Kopf, `datei_sha256` und Archivschlüssel, Spalte `datei_pfad` beim Export mit Belegdateien)
+  liegen nicht im ZIP; dazu `rechnungsnummer`, `privatanteil` einer Teilübernahme und `e_rechnung_pruefung`), `belegposten.csv`, `rechnungssteller.csv` (mit `ust_id`, `steuernummer`), `rechnungen.csv` (mit `sha256` und Archivschlüssel des PDFs, Storno-Bezug und Begründung), `rechnungsposten.csv`, `rechnungszahlungen.csv`, `festschreibungen.csv`, `beleg_eingang.csv` (Entscheidungen des Posteingangs im Zeitraum mit Mail-Kopf, `datei_sha256` und Archivschlüssel, Spalten `datei_pfad` und `mail_pfad` beim Export mit Belegdateien)
 - `index.xml`: Beschreibungsstandard GDPdU Version 1.6 vom 01.03.2019, die DTD `gdpdu-01-03-2019.dtd` liegt im ZIP neben der `index.xml`: je Tabelle Datei, Name, Spalten mit Typ, Schlüssel
 - `beschreibung.txt`: Zeitraum, Ersteller, Spaltenbedeutung, Hinweis auf die Hash-Kette
 
@@ -300,7 +300,7 @@ selbst auf (`InvocationType: Event`, Ereignis `{ c4: 'datenexport', id, von, bis
 (`finanzenDatenexportJob.ts`) schreibt das ZIP als Strom (fflate `Zip`: CSV/XML/TXT komprimiert, Belegdateien
 unkomprimiert) direkt in einen Multipart-Upload ins Archiv (`@aws-sdk/lib-storage`); der Speicherbedarf bleibt klein,
 egal wie groß das ZIP wird. Die Belegdateien liegen als `belege/<sha256>.<Endung>` im ZIP (jede Datei einmal), ihr
-Pfad steht in `belege.csv` (Spalte `datei_pfad`, leer beim Export ohne Dateien), `beschreibung.txt` nennt den Ordner. Die Dateien der Posteingang-Einträge (auch verworfener, es sind empfangene Geschäftsbriefe) liegen ebenfalls dort; ihr Pfad steht in `beleg_eingang.csv` (mit `beleg_id`/`beleg_nummer` bei der Entscheidung `gebucht`). Die Rechnungs-PDFs liegen entsprechend als `rechnungen/<sha256>.pdf` im ZIP (Pfad in `rechnungen.csv`).
+Pfad steht in `belege.csv` (Spalte `datei_pfad`, leer beim Export ohne Dateien), `beschreibung.txt` nennt den Ordner. Die Dateien der Posteingang-Einträge (auch verworfener, es sind empfangene Geschäftsbriefe) liegen ebenfalls dort; ihr Pfad steht in `beleg_eingang.csv` (mit `beleg_id`/`beleg_nummer` bei der Entscheidung `gebucht`). Auch die Original-Mail (.eml) jeder exportierten Entscheidung liegt einmal im ZIP (`belege/eingang/<sha256>.eml`, Prüfsumme gegen den Namen geprüft, Spalte `mail_pfad`), denn eine Mail kann selbst der Geschäftsbrief sein, etwa ohne Anhang. Die Rechnungs-PDFs liegen entsprechend als `rechnungen/<sha256>.pdf` im ZIP (Pfad in `rechnungen.csv`).
 Der Job prüft den SHA-256 jeder Datei. Fehlt oder stimmt eine Datei nicht, scheitert der ganze Export (kein
 unvollständiges ZIP, keine Zeile) und die Meldung nennt die Belegnummer. Ein ZIP über 4 GB wird abgelehnt (fflate
 schreibt kein Zip64): dann den Zeitraum verkürzen. Am Ende steht eine Zeile in `fin_datenexporte`
