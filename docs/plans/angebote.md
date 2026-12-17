@@ -202,7 +202,7 @@ Anschließend folgen PR und Deploy nach dev; nach dem Deploy einmal „Jetzt abr
 ### Ware auf Merkliste setzen und Suchbegriff pflegen
 
 Route: /angebote/merkliste · Breite: Telefon · Spec: ja (ändert Daten)
-Vorbedingung: Abruf gelaufen (Stand je Markt vorhanden); Ware "Coca Cola" existiert
+Vorbedingung: Abruf gelaufen (Stand je Markt vorhanden); Ware "Coca Cola" existiert und hat ein Gebinde 1l
 
 1. Klick Combobox "Ware hinzufügen" (Platzhalter "Name oder Alias suchen"), Eingabe "Cola"
 2. Klick Option "Coca Cola"
@@ -211,6 +211,7 @@ Vorbedingung: Abruf gelaufen (Stand je Markt vorhanden); Ware "Coca Cola" existi
 4. Feld "Suchbegriffe" = "Coca-Cola 1L", Enter
 5. Klick Button "Speichern"
    Erwartet: Treffer enthalten nur Titel mit "1L" (z. B. "Coca Cola 1L")
+   Erwartet: Info "Inhalt laut Gebinden der Ware: 1 l"; keine Treffer mit 1,25 l
 
 ### Treffer fest zuordnen, ausschließen, aufheben
 

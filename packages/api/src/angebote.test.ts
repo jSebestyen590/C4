@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createFakeAngebotStore } from './angebote.fake';
-import { inBatches, standVon, type AngebotEingabe } from './angebote';
+import { inBatches, standVon, wareInhalte, type AngebotEingabe } from './angebote';
 
 const eingabe = (n: number, titel = `Artikel ${n}`): AngebotEingabe => ({
   marktArtikelId: String(n),
@@ -112,6 +112,32 @@ describe('suche', () => {
   });
 });
 
+describe('wareInhalte', () => {
+  const g = (id: string, menge: number | null, einheit: 'l' | 'kg' | 'stk' | null, extra = {}) => ({
+    id,
+    menge,
+    einheit,
+    unterGebindeId: null as string | null,
+    archiviert: false,
+    ...extra,
+  });
+  it('takes Basisgebinde and Obergebinde via Untergebinde, skips Stk and archived, dedups, sorts', () => {
+    const alle = [
+      g('a', 1, 'l'),
+      g('b', null, null, { unterGebindeId: 'a' }),
+      g('c', 0.5, 'l'),
+      g('d', 6, 'stk'),
+      g('e', 2, 'l', { archiviert: true }),
+      g('f', 0.5, 'kg'),
+    ];
+    expect(wareInhalte(['a', 'b', 'c', 'd', 'e', 'f', 'x'], alle)).toEqual([
+      { menge: 0.5, einheit: 'kg' },
+      { menge: 0.5, einheit: 'l' },
+      { menge: 1, einheit: 'l' },
+    ]);
+  });
+});
+
 describe('Merkliste', () => {
   it('sets, lists and deletes entries with their assignments', async () => {
     const s = createFakeAngebotStore();
@@ -131,6 +157,7 @@ describe('Merkliste', () => {
     expect(liste[0]!.ware.archiviert).toBe(true);
     expect(liste[1]).toMatchObject({ suchbegriffe: ['milch'], ware: { aliase: ['Vollmilch'] } });
     expect(liste[1]!.zuordnungen).toHaveLength(1);
+    expect(liste[1]!.ware.inhalte).toEqual([]);
 
     expect(await s.merklisteLoeschen('w1')).toBe(true);
     expect(await s.merklisteLoeschen('w1')).toBe(false);

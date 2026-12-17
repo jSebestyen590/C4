@@ -6,6 +6,7 @@ import {
   type AbrufStandDto,
   type AngebotDto,
   type GebindePreis,
+  type Inhalt,
   type GrundpreisEinheit,
   type MarktId,
   type MerklisteEintragDto,
@@ -19,16 +20,43 @@ import {
   angebotMerkliste,
   angebotZuordnungen,
   angebote,
+  gebinde,
   wareAliase,
+  wareGebinde,
   waren,
   type AngebotAbrufRow,
   type AngebotRow,
   type AngebotZuordnungRow,
+  type GebindeRow,
 } from './db/schema';
 
 // Angebote der Märkte (docs/plans/angebote.md). A fetch writes its rows under a new `abruf_id`, then marks
 // the fetch `ok`, and only then deletes the rows of older fetches of that market: readers always see the
 // newest `ok` fetch per market, so there is no gap and a failure leaves the old data in place.
+
+/**
+ * The l/kg contents of a Ware's Gebinde: a Basisgebinde directly, an Obergebinde via its Untergebinde; Stk
+ * and archived Gebinde are ignored. Without duplicates, sorted.
+ */
+export function wareInhalte(
+  gebindeIds: readonly string[],
+  alle: readonly Pick<GebindeRow, 'id' | 'menge' | 'einheit' | 'unterGebindeId' | 'archiviert'>[],
+): Inhalt[] {
+  const index = new Map(alle.map((g) => [g.id, g]));
+  const ergebnis: Inhalt[] = [];
+  for (const id of gebindeIds) {
+    const g = index.get(id);
+    if (!g || g.archiviert) continue;
+    const basis = g.unterGebindeId ? index.get(g.unterGebindeId) : g;
+    if (!basis || basis.menge === null || (basis.einheit !== 'l' && basis.einheit !== 'kg'))
+      continue;
+    const einheit = basis.einheit;
+    if (!ergebnis.some((i) => i.einheit === einheit && i.menge === basis.menge)) {
+      ergebnis.push({ menge: basis.menge, einheit });
+    }
+  }
+  return ergebnis.sort((a, b) => a.einheit.localeCompare(b.einheit) || a.menge - b.menge);
+}
 
 /** Rows per transaction; DSQL allows at most 3,000 changed rows per transaction. */
 export const ANGEBOTE_BATCH = 500;
@@ -300,10 +328,25 @@ export function createAngebotStore(db: Db, jetzt: () => Date = () => new Date())
         .innerJoin(waren, eq(waren.id, angebotMerkliste.wareId));
       if (eintraege.length === 0) return [];
       const ids = eintraege.map((e) => e.id);
-      const [aliase, zuordnungen] = await Promise.all([
+      const [aliase, zuordnungen, wareGebindeRows] = await Promise.all([
         db.select().from(wareAliase).where(inArray(wareAliase.wareId, ids)),
         db.select().from(angebotZuordnungen).where(inArray(angebotZuordnungen.wareId, ids)),
+        db.select().from(wareGebinde).where(inArray(wareGebinde.wareId, ids)),
       ]);
+      const gebindeIds = [...new Set(wareGebindeRows.map((r) => r.gebindeId))];
+      const gebindeRows =
+        gebindeIds.length === 0
+          ? []
+          : await db.select().from(gebinde).where(inArray(gebinde.id, gebindeIds));
+      // An Obergebinde shows the content of its Untergebinde (which is not necessarily one of the Ware's).
+      const untenIds = [
+        ...new Set(gebindeRows.flatMap((g) => (g.unterGebindeId ? [g.unterGebindeId] : []))),
+      ].filter((id) => !gebindeIds.includes(id));
+      const untenRows =
+        untenIds.length === 0
+          ? []
+          : await db.select().from(gebinde).where(inArray(gebinde.id, untenIds));
+      const alleGebinde = [...gebindeRows, ...untenRows];
       return eintraege
         .map((e) => ({
           ware: {
@@ -314,6 +357,10 @@ export function createAngebotStore(db: Db, jetzt: () => Date = () => new Date())
               .map((a) => a.alias)
               .sort(),
             archiviert: e.archiviert,
+            inhalte: wareInhalte(
+              wareGebindeRows.filter((r) => r.wareId === e.id).map((r) => r.gebindeId),
+              alleGebinde,
+            ),
           },
           suchbegriffe: suchbegriffeLesen(e.suchbegriffe),
           zuordnungen: zuordnungen

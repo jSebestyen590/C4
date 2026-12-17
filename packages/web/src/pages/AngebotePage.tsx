@@ -135,6 +135,11 @@ function TrefferZeile({
               {treffer.anzahl} Treffer
             </Badge>
           )}
+          {treffer.inhaltUnbekannt && (
+            <Badge variant="light" color="gray">
+              Inhalt unbekannt
+            </Badge>
+          )}
         </Group>
         <AngebotPreis angebot={angebot} gross={gross} />
         <Text size="sm" c="dimmed" style={{ overflowWrap: 'anywhere' }}>

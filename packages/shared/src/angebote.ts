@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { mengeAnzeigen } from './waren';
 
 // Angebote der Märkte (see docs/plans/angebote.md): weekly offers of a few supermarkets, a Merkliste of
 // Waren and a price comparison. Prices are always gross, in cents. Dates are `YYYY-MM-DD`.
@@ -109,12 +110,18 @@ export const zuordnungDtoSchema = z.object({
 });
 export type ZuordnungDto = z.infer<typeof zuordnungDtoSchema>;
 
+export const inhaltSchema = z.object({ menge: z.number(), einheit: z.enum(['l', 'kg']) });
+/** A filling quantity in base units (l or kg). */
+export type Inhalt = z.infer<typeof inhaltSchema>;
+
 export const merklisteEintragDtoSchema = z.object({
   ware: z.object({
     id: z.string(),
     name: z.string(),
     aliase: z.array(z.string()),
     archiviert: z.boolean(),
+    /** Filling quantities of the Ware's Gebinde (l/kg); empty means no content filter. */
+    inhalte: z.array(inhaltSchema),
   }),
   suchbegriffe: z.array(z.string()),
   zuordnungen: z.array(zuordnungDtoSchema),
@@ -127,6 +134,8 @@ export const vergleichTrefferSchema = z.object({
   angebot: angebotDtoSchema,
   /** Number of matching offers of this market. */
   anzahl: z.number().int(),
+  /** The Ware has a content filter but the offer shows no recognisable content. */
+  inhaltUnbekannt: z.boolean(),
 });
 export type VergleichTreffer = z.infer<typeof vergleichTrefferSchema>;
 
@@ -214,11 +223,78 @@ export interface TrefferWare {
   id: string;
   name: string;
   aliase: readonly string[];
+  /** Filling quantities of the Ware's Gebinde; empty means no content filter. */
+  inhalte: readonly Inhalt[];
+}
+
+const INHALT_ZAHL = String.raw`(\d+(?:[.,]\d+)?)`;
+const INHALT_RE = new RegExp(
+  String.raw`${INHALT_ZAHL}(?:\s*[/-]\s*${INHALT_ZAHL})?\s*-?\s*(ml|cl|liter|ltr|kg|g|l)(?![a-zäöüß])`,
+  'gi',
+);
+const INHALT_FAKTOR: Record<string, [Inhalt['einheit'], number]> = {
+  ml: ['l', 1000],
+  cl: ['l', 100],
+  l: ['l', 1],
+  liter: ['l', 1],
+  ltr: ['l', 1],
+  g: ['kg', 1000],
+  kg: ['kg', 1],
+};
+
+function inhalteAus(text: string): Inhalt[] {
+  const gefunden: Inhalt[] = [];
+  for (const m of text.matchAll(INHALT_RE)) {
+    const [einheit, teiler] = INHALT_FAKTOR[m[3]!.toLowerCase()]!;
+    for (const zahl of [m[1], m[2]]) {
+      if (zahl === undefined) continue;
+      const menge = Math.round((Number(zahl.replace(',', '.')) / teiler) * 1e6) / 1e6;
+      if (menge > 0 && !gefunden.some((i) => i.einheit === einheit && i.menge === menge)) {
+        gefunden.push({ menge, einheit });
+      }
+    }
+  }
+  return gefunden;
+}
+
+/**
+ * The single filling quantities of an offer: from `mengeText`, only if none is found there from the title.
+ * `12 x 1 l` gives 1 l (the count has no unit); `0,7/0,5 l` gives both.
+ */
+export function angebotInhalte(a: Pick<AngebotDto, 'titel' | 'mengeText'>): Inhalt[] {
+  const ausMenge = a.mengeText ? inhalteAus(a.mengeText) : [];
+  return ausMenge.length > 0 ? ausMenge : inhalteAus(a.titel);
+}
+
+/** `{1, 'l'}` -> `1 l`, `{0.33, 'l'}` -> `0,33 l` */
+export function formatInhalt(i: Inhalt): string {
+  return `${mengeAnzeigen(i.menge)} ${i.einheit}`;
+}
+
+/** The Ware filters by content but the offer shows none we can read. */
+export function inhaltUnbekannt(
+  ware: Pick<TrefferWare, 'inhalte'>,
+  angebot: Pick<AngebotDto, 'titel' | 'mengeText'>,
+): boolean {
+  return ware.inhalte.length > 0 && angebotInhalte(angebot).length === 0;
+}
+
+function inhaltPasst(
+  ware: Pick<TrefferWare, 'inhalte'>,
+  angebot: Pick<AngebotDto, 'titel' | 'mengeText'>,
+) {
+  if (ware.inhalte.length === 0) return true;
+  const inhalte = angebotInhalte(angebot);
+  if (inhalte.length === 0) return true;
+  return inhalte.some((a) =>
+    ware.inhalte.some((w) => w.einheit === a.einheit && Math.abs(w.menge - a.menge) < 0.0005),
+  );
 }
 
 /**
  * The offers matching a Ware: `fest` assignments always match, `ausgeschlossen` never, the rest is decided
- * by the search terms (the Ware's name and aliases when there are none).
+ * by the search terms (the Ware's name and aliases when there are none) and, if the Ware has Gebinde in
+ * l/kg, by the content (offers without a recognisable content stay).
  */
 export function treffer<A extends AngebotMitNorm>(
   ware: TrefferWare,
@@ -241,7 +317,7 @@ export function treffer<A extends AngebotMitNorm>(
     const k = schluessel(a.markt, a.marktArtikelId);
     if (fest.has(k)) return true;
     if (aus.has(k)) return false;
-    return begriffe.some((b) => trifft(b, a));
+    return begriffe.some((b) => trifft(b, a)) && inhaltPasst(ware, a);
   });
 }
 
@@ -281,7 +357,12 @@ export function vergleich(
       const guenstigster = liste.reduce((x, y) => (vergleichePreis(y, x) < 0 ? y : x));
       const angebot: AngebotDto = { ...guenstigster };
       delete (angebot as Partial<AngebotMitNorm>).titelNorm;
-      beste.push({ markt, angebot, anzahl: liste.length });
+      beste.push({
+        markt,
+        angebot,
+        anzahl: liste.length,
+        inhaltUnbekannt: inhaltUnbekannt(e.ware, angebot),
+      });
     }
     const gleicheEinheit =
       beste.length > 0 &&

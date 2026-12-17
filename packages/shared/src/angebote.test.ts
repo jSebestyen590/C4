@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   MAERKTE,
+  angebotInhalte,
+  formatInhalt,
+  inhaltUnbekannt,
   merklisteSetzenSchema,
   mitTitelNorm,
   parseGrundpreis,
@@ -33,7 +36,7 @@ const angebot = (p: Partial<AngebotDto>): AngebotDto => ({
 });
 
 const eintrag = (p: Partial<MerklisteEintragDto> = {}): MerklisteEintragDto => ({
-  ware: { id: 'w1', name: 'Milch', aliase: [], archiviert: false },
+  ware: { id: 'w1', name: 'Milch', aliase: [], archiviert: false, inhalte: [] },
   suchbegriffe: [],
   zuordnungen: [],
   ...p,
@@ -74,7 +77,7 @@ describe('treffer', () => {
   const a1 = mitTitelNorm(angebot({ marktArtikelId: '1', titel: 'Vollmilch' }));
   const a2 = mitTitelNorm(angebot({ marktArtikelId: '2', titel: 'Haferdrink' }));
   const a3 = mitTitelNorm(angebot({ marktArtikelId: '3', titel: 'Milch Fettarm' }));
-  const ware = { id: 'w1', name: 'Milch', aliase: ['Haferdrink'] };
+  const ware = { id: 'w1', name: 'Milch', aliase: ['Haferdrink'], inhalte: [] };
   it('uses name and aliases without search terms', () => {
     expect(treffer(ware, [], [], [a1, a2, a3])).toEqual([a1, a2, a3]);
   });
@@ -95,6 +98,89 @@ describe('treffer', () => {
       [a1, a2, a3],
     );
     expect(r).toEqual([a2]);
+  });
+});
+
+describe('angebotInhalte', () => {
+  const l = (menge: number) => ({ menge, einheit: 'l' as const });
+  const kg = (menge: number) => ({ menge, einheit: 'kg' as const });
+  const aus = (mengeText: string | null, titel = 'Artikel') => angebotInhalte({ titel, mengeText });
+  it('reads single quantities', () => {
+    expect(aus('1L')).toEqual([l(1)]);
+    expect(aus('0,25l')).toEqual([l(0.25)]);
+    expect(aus(null, 'Cola Drink Mix 440ml')).toEqual([l(0.44)]);
+    expect(aus('je 1,25-l-PET-Fl.')).toEqual([l(1.25)]);
+    expect(aus('je Ka. 12 x 1-l-PET-Fl.')).toEqual([l(1)]);
+    expect(aus('je 10 St. = 280-g-Packg.')).toEqual([kg(0.28)]);
+    expect(aus('je 500-g-Becher oder -Fl.')).toEqual([kg(0.5)]);
+    expect(aus('versch. Sorten Kasten: 12 x 1 l PET Flaschen *koffeinhaltig')).toEqual([l(1)]);
+    expect(aus('1 l Packung')).toEqual([l(1)]);
+    expect(aus('je 1 l')).toEqual([l(1)]);
+    expect(aus('je 6 x 0,33 l')).toEqual([l(0.33)]);
+    expect(aus('6 x 1,5 l')).toEqual([l(1.5)]);
+    expect(aus('2 kg')).toEqual([kg(2)]);
+    expect(aus('33 cl')).toEqual([l(0.33)]);
+  });
+  it('counts both values of alternatives', () => {
+    expect(aus('nur für kurze Zeit 0,7/0,5 l Flasche')).toEqual([l(0.7), l(0.5)]);
+    expect(aus('versch. Sorten 200-180 g Becher')).toEqual([kg(0.2), kg(0.18)]);
+  });
+  it('ignores things that are no quantity', () => {
+    expect(aus('je Kiste')).toEqual([]);
+    expect(aus('1,5 oder 3,5 % Fett')).toEqual([]);
+    expect(aus('3,8/1,8 % Fett')).toEqual([]);
+    expect(aus('1.350 W')).toEqual([]);
+    expect(aus('10 bar')).toEqual([]);
+  });
+  it('takes the title only when mengeText has none; removes duplicates', () => {
+    expect(aus('je Kiste', 'Cola 1,5 l')).toEqual([l(1.5)]);
+    expect(aus('1 l', 'Cola 2 l')).toEqual([l(1)]);
+    expect(aus('1 l / 1 l')).toEqual([l(1)]);
+  });
+  it('formats and flags unknown content', () => {
+    expect(formatInhalt(l(0.33))).toBe('0,33 l');
+    expect(formatInhalt(kg(1))).toBe('1 kg');
+    expect(inhaltUnbekannt({ inhalte: [l(1)] }, { titel: 'Cola', mengeText: null })).toBe(true);
+    expect(inhaltUnbekannt({ inhalte: [] }, { titel: 'Cola', mengeText: null })).toBe(false);
+    expect(inhaltUnbekannt({ inhalte: [l(1)] }, { titel: 'Cola', mengeText: '1 l' })).toBe(false);
+  });
+});
+
+describe('treffer mit Inhalt-Filter', () => {
+  const cola = {
+    id: 'w1',
+    name: 'Cola',
+    aliase: [],
+    inhalte: [{ menge: 1, einheit: 'l' as const }],
+  };
+  const a = (id: string, mengeText: string | null, titel = 'Cola') =>
+    mitTitelNorm(angebot({ marktArtikelId: id, titel, mengeText }));
+  const ids = (r: { marktArtikelId: string }[]) => r.map((x) => x.marktArtikelId);
+  const alle = [
+    a('1', '1 l'),
+    a('2', 'je 1,25-l-PET-Fl.'),
+    a('3', 'je Ka. 12 x 1-l-PET-Fl.'),
+    a('4', null),
+    a('5', '0,5 kg'),
+  ];
+  it('keeps matching and unknown content, drops other quantities', () => {
+    expect(ids(treffer(cola, [], [], alle))).toEqual(['1', '3', '4']);
+  });
+  it('fest stays despite a wrong quantity, ausgeschlossen still drops', () => {
+    const z = (id: string, art: 'fest' | 'ausgeschlossen') => ({
+      wareId: 'w1',
+      markt: 'selgros' as const,
+      marktArtikelId: id,
+      art,
+    });
+    expect(ids(treffer(cola, [], [z('2', 'fest'), z('1', 'ausgeschlossen')], alle))).toEqual([
+      '2',
+      '3',
+      '4',
+    ]);
+  });
+  it('does not filter a Ware without content', () => {
+    expect(ids(treffer({ ...cola, inhalte: [] }, [], [], alle))).toEqual(['1', '2', '3', '4', '5']);
   });
 });
 
@@ -164,8 +250,8 @@ describe('vergleich', () => {
   it('skips archived Waren and keeps Waren without a match', () => {
     const r = vergleich(
       [
-        eintrag({ ware: { id: 'w1', name: 'Milch', aliase: [], archiviert: true } }),
-        eintrag({ ware: { id: 'w2', name: 'Quark', aliase: [], archiviert: false } }),
+        eintrag({ ware: { id: 'w1', name: 'Milch', aliase: [], archiviert: true, inhalte: [] } }),
+        eintrag({ ware: { id: 'w2', name: 'Quark', aliase: [], archiviert: false, inhalte: [] } }),
       ],
       [angebot({})],
     );

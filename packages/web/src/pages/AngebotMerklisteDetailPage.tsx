@@ -16,6 +16,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
+  formatInhalt,
+  inhaltUnbekannt,
   SUCHBEGRIFF_MAX_LAENGE,
   SUCHBEGRIFFE_MAX,
   marktVon,
@@ -146,6 +148,11 @@ function Detail({
             Ohne eigene Suchbegriffe wird nach dem Namen und den Aliasen der Ware gesucht.
           </Text>
         )}
+        <Text size="sm" c="dimmed">
+          {eintrag.ware.inhalte.length > 0
+            ? `Inhalt laut Gebinden der Ware: ${eintrag.ware.inhalte.map(formatInhalt).join(', ')}`
+            : 'Kein Inhalt-Filter (die Ware hat keine Gebinde in l oder kg).'}
+        </Text>
         <Group>
           <Button
             disabled={!geaendert}
@@ -181,6 +188,11 @@ function Detail({
                       {istFest && (
                         <Badge variant="light" color="green">
                           Fest zugeordnet
+                        </Badge>
+                      )}
+                      {inhaltUnbekannt(eintrag.ware, a) && (
+                        <Badge variant="light" color="gray">
+                          Inhalt unbekannt
                         </Badge>
                       )}
                     </Group>
