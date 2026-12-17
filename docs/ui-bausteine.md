@@ -113,7 +113,7 @@ Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und 
 - `KennzahlKachel`, `tageAnzeige` (`KennzahlKachel.tsx`): kleine Karte mit Bezeichnung, großem Wert und Zusatzzeile in einem
   `SimpleGrid` (Auswertung „Auslagen“, „Meine Belege“); `tageAnzeige` formatiert „12,5 Tage“.
 - `KartenOderTabelle` (`KartenOderTabelle.tsx`): Karten unter `sm`, Tabelle (in `Table.ScrollContainer` mit `minWidth`) ab
-  `sm`; die Seite liefert `karte`, `kopf`, `zeile`. Ohne `minWidth` ohne Scroll-Container (Finanzen-Arbeitsseiten).
+  `sm` (Prop `ab="md"` verschiebt die Grenze auf `md`, z. B. Angebote); die Seite liefert `karte`, `kopf`, `zeile`. Ohne `minWidth` ohne Scroll-Container (Finanzen-Arbeitsseiten).
   Handgeschrieben, weil nicht passend: Journal, Kontenplan, Bargeld. `KlickKarte`: ganze Karte als Link (`to`).
 - `RechteUeberlassungListe` (`RechteUeberlassungListe.tsx`): Überlassungen als Karten (Handy) bzw. Tabelle ab `sm` über
   `KartenOderTabelle`; nicht wirksame Rechte grau mit Hinweis, ganze Karte/Zeile öffnet den Dialog bei `darfBearbeiten`.

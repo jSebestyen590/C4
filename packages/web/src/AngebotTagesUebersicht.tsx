@@ -1,4 +1,4 @@
-import { Badge, Group, Paper, Stack, Text, Title } from '@mantine/core';
+import { Badge, Group, Paper, Stack, Table, Text, Title } from '@mantine/core';
 import {
   formatEuro,
   heuteBerlin,
@@ -9,7 +9,7 @@ import {
 } from '@c4/shared';
 import { formatTagKurz } from './datum';
 import { AppBadge } from './AngebotAnzeige';
-import { gebindePreisText } from './angeboteDaten';
+import { AKTIVE_MAERKTE, gebindePreisText } from './angeboteDaten';
 
 /** Merkliste by day: per day the Waren with the offers valid that day, per market the cheapest. */
 export function AngebotTagesUebersicht({ vergleiche }: Readonly<{ vergleiche: VergleichDto[] }>) {
@@ -24,8 +24,63 @@ export function AngebotTagesUebersicht({ vergleiche }: Readonly<{ vergleiche: Ve
           <Title order={4}>
             {t.tag === heute ? `Heute, ${formatTagKurz(t.tag)}` : formatTagKurz(t.tag)}
           </Title>
+          <Table.ScrollContainer minWidth={560} visibleFrom="md">
+            <Table verticalSpacing="xs">
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>Ware</Table.Th>
+                  {AKTIVE_MAERKTE.map((m) => (
+                    <Table.Th key={m.id}>{m.label}</Table.Th>
+                  ))}
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {t.waren.map((w) => {
+                  const guenstigster = w.maerkte.length > 1 ? w.maerkte[0]?.markt : undefined;
+                  return (
+                    <Table.Tr key={w.wareId}>
+                      <Table.Td fw={600} style={{ overflowWrap: 'anywhere' }}>
+                        {w.name}
+                      </Table.Td>
+                      {AKTIVE_MAERKTE.map((mk) => {
+                        const m = w.maerkte.find((x) => x.markt === mk.id);
+                        return (
+                          <Table.Td
+                            key={mk.id}
+                            style={
+                              m && mk.id === guenstigster
+                                ? { background: 'var(--mantine-color-green-light)' }
+                                : undefined
+                            }
+                          >
+                            {m ? (
+                              <Group gap="xs" wrap="wrap">
+                                <Text fw={700}>
+                                  {m.gebindePreis && w.standardGebinde
+                                    ? gebindePreisText(m.gebindePreis, w.standardGebinde)
+                                    : formatEuro(wirksamerPreis(m.angebot))}
+                                </Text>
+                                {m.angebot.appPreisCent !== null && <AppBadge kurz />}
+                                {m.inhaltUnbekannt && (
+                                  <Badge variant="light" color="gray">
+                                    Inhalt unbekannt
+                                  </Badge>
+                                )}
+                              </Group>
+                            ) : (
+                              '–'
+                            )}
+                          </Table.Td>
+                        );
+                      })}
+                    </Table.Tr>
+                  );
+                })}
+              </Table.Tbody>
+            </Table>
+          </Table.ScrollContainer>
           {t.waren.map((w) => (
-            <Paper key={w.wareId} withBorder p="sm">
+            <Paper hiddenFrom="md" key={w.wareId} withBorder p="sm">
               <Stack gap={4}>
                 <Text fw={600} style={{ overflowWrap: 'anywhere' }}>
                   {w.name}

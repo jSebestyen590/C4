@@ -1,4 +1,15 @@
-import { Alert, Badge, Button, Group, Loader, Paper, Stack, Text, Title } from '@mantine/core';
+import {
+  Alert,
+  Badge,
+  Button,
+  Group,
+  Loader,
+  Paper,
+  Stack,
+  Table,
+  Text,
+  Title,
+} from '@mantine/core';
 import { IconCheck, IconPinned, IconBan } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
@@ -14,6 +25,7 @@ import { unwrap, useApi } from '../api';
 import { AngebotPreis, AngebotTitel } from '../AngebotAnzeige';
 import { angeboteKeys } from '../angeboteDaten';
 import { AktionsMenue } from '../AktionsMenue';
+import { KartenOderTabelle } from '../KartenOderTabelle';
 import { AngebotWareEinstellungen } from '../AngebotWareEinstellungen';
 import { fehlerAnzeigen, pruefen } from '../warenApi';
 import { ZurueckLink } from '../ZurueckLink';
@@ -86,8 +98,28 @@ function Detail({
       .map((z) => `${z.markt}:${z.marktArtikelId}`),
   );
 
+  const trefferAktionen = (angebot: AngebotDto, istFest: boolean) => (
+    <AktionsMenue
+      label={`Aktionen für ${angebot.titel}`}
+      aktionen={[
+        {
+          text: 'Fest zuordnen',
+          icon: <IconPinned size={18} />,
+          sichtbar: !istFest,
+          onClick: () => zuordnen.mutate({ angebot, art: 'fest' }),
+        },
+        {
+          text: 'Ausschließen',
+          icon: <IconBan size={18} />,
+          color: 'red',
+          onClick: () => zuordnen.mutate({ angebot, art: 'ausgeschlossen' }),
+        },
+      ]}
+    />
+  );
+
   return (
-    <Stack maw={900}>
+    <Stack maw={{ base: 900, md: 'none' }}>
       {zurueck}
       <Title order={2} style={{ overflowWrap: 'anywhere' }}>
         {eintrag.ware.name}
@@ -103,11 +135,16 @@ function Detail({
       ) : treffer.data.length === 0 ? (
         <Text c="dimmed">Aktuell gibt es keine passenden Angebote.</Text>
       ) : (
-        <Stack gap="xs">
-          {treffer.data.map((a) => {
+        <KartenOderTabelle
+          ab="md"
+          zeilen={treffer.data}
+          zeilenKey={(a) => a.id}
+          kartenAlsStapel
+          minWidth={640}
+          karte={(a) => {
             const istFest = fest.has(`${a.markt}:${a.marktArtikelId}`);
             return (
-              <Paper key={a.id} withBorder p="sm">
+              <Paper withBorder p="sm">
                 <Group wrap="nowrap" align="flex-start" gap="sm">
                   <Stack gap={4} style={{ minWidth: 0, flex: 1 }}>
                     <AngebotTitel angebot={a} />
@@ -115,16 +152,10 @@ function Detail({
                       <Text size="sm" fw={600}>
                         {marktVon(a.markt).label}
                       </Text>
-                      {istFest && (
-                        <Badge variant="light" color="green">
-                          Fest zugeordnet
-                        </Badge>
-                      )}
-                      {inhaltUnbekannt(eintrag.ware, a) && (
-                        <Badge variant="light" color="gray">
-                          Inhalt unbekannt
-                        </Badge>
-                      )}
+                      <TrefferBadges
+                        istFest={istFest}
+                        unbekannt={inhaltUnbekannt(eintrag.ware, a)}
+                      />
                     </Group>
                     <AngebotPreis
                       angebot={a}
@@ -132,28 +163,44 @@ function Detail({
                       standardGebinde={eintrag.ware.standardGebinde}
                     />
                   </Stack>
-                  <AktionsMenue
-                    label={`Aktionen für ${a.titel}`}
-                    aktionen={[
-                      {
-                        text: 'Fest zuordnen',
-                        icon: <IconPinned size={18} />,
-                        sichtbar: !istFest,
-                        onClick: () => zuordnen.mutate({ angebot: a, art: 'fest' }),
-                      },
-                      {
-                        text: 'Ausschließen',
-                        icon: <IconBan size={18} />,
-                        color: 'red',
-                        onClick: () => zuordnen.mutate({ angebot: a, art: 'ausgeschlossen' }),
-                      },
-                    ]}
-                  />
+                  {trefferAktionen(a, istFest)}
                 </Group>
               </Paper>
             );
-          })}
-        </Stack>
+          }}
+          kopf={
+            <Table.Tr>
+              <Table.Th>Markt</Table.Th>
+              <Table.Th>Angebot</Table.Th>
+              <Table.Th>Preis</Table.Th>
+              <Table.Th w={1} aria-label="Aktionen" />
+            </Table.Tr>
+          }
+          zeile={(a) => {
+            const istFest = fest.has(`${a.markt}:${a.marktArtikelId}`);
+            return (
+              <Table.Tr>
+                <Table.Td>
+                  <Stack gap={4} align="flex-start">
+                    <Text fw={600}>{marktVon(a.markt).label}</Text>
+                    <TrefferBadges istFest={istFest} unbekannt={inhaltUnbekannt(eintrag.ware, a)} />
+                  </Stack>
+                </Table.Td>
+                <Table.Td>
+                  <AngebotTitel angebot={a} />
+                </Table.Td>
+                <Table.Td>
+                  <AngebotPreis
+                    angebot={a}
+                    gebindePreis={gebindePreis(a, eintrag.ware.standardGebinde)}
+                    standardGebinde={eintrag.ware.standardGebinde}
+                  />
+                </Table.Td>
+                <Table.Td>{trefferAktionen(a, istFest)}</Table.Td>
+              </Table.Tr>
+            );
+          }}
+        />
       )}
 
       {eintrag.zuordnungen.length > 0 && (
@@ -194,5 +241,22 @@ function Detail({
         </>
       )}
     </Stack>
+  );
+}
+
+function TrefferBadges({ istFest, unbekannt }: Readonly<{ istFest: boolean; unbekannt: boolean }>) {
+  return (
+    <>
+      {istFest && (
+        <Badge variant="light" color="green">
+          Fest zugeordnet
+        </Badge>
+      )}
+      {unbekannt && (
+        <Badge variant="light" color="gray">
+          Inhalt unbekannt
+        </Badge>
+      )}
+    </>
   );
 }

@@ -1,10 +1,12 @@
 import {
   Alert,
+  Anchor,
   Button,
   Group,
   Loader,
   SegmentedControl,
   Stack,
+  Table,
   Text,
   TextInput,
   Title,
@@ -13,10 +15,11 @@ import { IconSearch } from '@tabler/icons-react';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { unwrap, useApi } from '../api';
 import { AbrufStand } from '../AngebotAnzeige';
 import { angeboteKeys } from '../angeboteDaten';
-import { KlickKarte } from '../KartenOderTabelle';
+import { KartenOderTabelle, KlickKarte } from '../KartenOderTabelle';
 import { ApiFehler, fehlerAnzeigen, pruefen } from '../warenApi';
 import { ZurueckLink } from '../ZurueckLink';
 
@@ -25,6 +28,7 @@ type Filter = 'alle' | 'treffer' | 'aus';
 /** Waren of the Angebote comparison (all active ones): search, filter, start a fetch by hand. */
 export function AngebotMerklistePage() {
   const api = useApi();
+  const navigate = useNavigate();
   const qc = useQueryClient();
   const [suche, setSuche] = useState('');
   const [filter, setFilter] = useState<Filter>('alle');
@@ -59,6 +63,14 @@ export function AngebotMerklistePage() {
     vergleich.data?.vergleich
       .find((v) => v.wareId === id)
       ?.treffer.reduce((summe, t) => summe + t.anzahl, 0) ?? 0;
+  const suchbegriffeText = (e: (typeof eintraege)[number]) =>
+    e.suchbegriffe.length > 0 ? e.suchbegriffe.join(', ') : 'Suche nach Name und Aliasen';
+  const trefferText = (e: (typeof eintraege)[number]) =>
+    !e.vergleichen
+      ? 'nicht verglichen'
+      : anzahl(e.ware.id) === 1
+        ? '1 Treffer'
+        : `${anzahl(e.ware.id)} Treffer`;
   const q = suche.trim().toLowerCase();
   const sichtbar = eintraege.filter(
     (e) =>
@@ -70,7 +82,7 @@ export function AngebotMerklistePage() {
   );
 
   return (
-    <Stack maw={900}>
+    <Stack maw={{ base: 900, md: 'none' }}>
       <ZurueckLink to="/angebote">Angebote</ZurueckLink>
       <Title order={2}>Waren im Angebotsvergleich</Title>
       <Text c="dimmed" size="sm">
@@ -114,33 +126,62 @@ export function AngebotMerklistePage() {
             ]}
           />
           {sichtbar.length === 0 && <Text c="dimmed">Keine Ware gefunden.</Text>}
-          {sichtbar.map((e) => (
-            <KlickKarte key={e.ware.id} to={`/angebote/merkliste/${e.ware.id}`}>
-              <Group justify="space-between" wrap="nowrap" gap="sm">
-                <div style={{ minWidth: 0 }}>
-                  <Text fw={600} style={{ overflowWrap: 'anywhere' }}>
+          <KartenOderTabelle
+            ab="md"
+            zeilen={sichtbar}
+            zeilenKey={(e) => e.ware.id}
+            kartenAlsStapel
+            minWidth={560}
+            karte={(e) => (
+              <KlickKarte to={`/angebote/merkliste/${e.ware.id}`}>
+                <Group justify="space-between" wrap="nowrap" gap="sm">
+                  <div style={{ minWidth: 0 }}>
+                    <Text fw={600} style={{ overflowWrap: 'anywhere' }}>
+                      {e.ware.name}
+                    </Text>
+                    <Text size="sm" c="dimmed" style={{ overflowWrap: 'anywhere' }}>
+                      {suchbegriffeText(e)}
+                    </Text>
+                  </div>
+                  <Text
+                    size="sm"
+                    c={e.vergleichen ? undefined : 'dimmed'}
+                    style={{ flex: '0 0 auto' }}
+                  >
+                    {trefferText(e)}
+                  </Text>
+                </Group>
+              </KlickKarte>
+            )}
+            kopf={
+              <Table.Tr>
+                <Table.Th>Ware</Table.Th>
+                <Table.Th>Suchbegriffe</Table.Th>
+                <Table.Th>Treffer</Table.Th>
+              </Table.Tr>
+            }
+            zeile={(e) => (
+              <Table.Tr
+                style={{ cursor: 'pointer' }}
+                onClick={() => void navigate(`/angebote/merkliste/${e.ware.id}`)}
+              >
+                <Table.Td fw={600} style={{ overflowWrap: 'anywhere' }}>
+                  <Anchor
+                    component={Link}
+                    to={`/angebote/merkliste/${e.ware.id}`}
+                    c="inherit"
+                    onClick={(ev) => ev.stopPropagation()}
+                  >
                     {e.ware.name}
-                  </Text>
-                  <Text size="sm" c="dimmed" style={{ overflowWrap: 'anywhere' }}>
-                    {e.suchbegriffe.length > 0
-                      ? e.suchbegriffe.join(', ')
-                      : 'Suche nach Name und Aliasen'}
-                  </Text>
-                </div>
-                <Text
-                  size="sm"
-                  c={e.vergleichen ? undefined : 'dimmed'}
-                  style={{ flex: '0 0 auto' }}
-                >
-                  {!e.vergleichen
-                    ? 'nicht verglichen'
-                    : anzahl(e.ware.id) === 1
-                      ? '1 Treffer'
-                      : `${anzahl(e.ware.id)} Treffer`}
-                </Text>
-              </Group>
-            </KlickKarte>
-          ))}
+                  </Anchor>
+                </Table.Td>
+                <Table.Td c="dimmed" style={{ overflowWrap: 'anywhere' }}>
+                  {suchbegriffeText(e)}
+                </Table.Td>
+                <Table.Td c={e.vergleichen ? undefined : 'dimmed'}>{trefferText(e)}</Table.Td>
+              </Table.Tr>
+            )}
+          />
         </Stack>
       )}
     </Stack>

@@ -42,7 +42,7 @@ export function AngebotePage() {
   });
 
   return (
-    <Stack maw={900}>
+    <Stack maw={{ base: 900, md: 'none' }}>
       <Group justify="space-between" align="flex-start" wrap="nowrap" gap="xs">
         <Title order={2}>Angebote</Title>
         {darfVerwalten && (
@@ -85,11 +85,23 @@ export function AngebotePage() {
               {nachTag ? (
                 <AngebotTagesUebersicht vergleiche={vergleich.data.vergleich} />
               ) : (
-                <Stack gap="xs">
-                  {vergleich.data.vergleich.map((v) => (
-                    <MerklisteKarte key={v.wareId} eintrag={v} />
-                  ))}
-                </Stack>
+                <KartenOderTabelle
+                  ab="md"
+                  zeilen={vergleich.data.vergleich}
+                  zeilenKey={(v) => v.wareId}
+                  kartenAlsStapel
+                  minWidth={640}
+                  karte={(v) => <MerklisteKarte eintrag={v} />}
+                  kopf={
+                    <Table.Tr>
+                      <Table.Th>Ware</Table.Th>
+                      {AKTIVE_MAERKTE.map((m) => (
+                        <Table.Th key={m.id}>{m.label}</Table.Th>
+                      ))}
+                    </Table.Tr>
+                  }
+                  zeile={(v) => <WarenZeile eintrag={v} />}
+                />
               )}
             </>
           )}
@@ -140,6 +152,66 @@ function MerklisteKarte({ eintrag }: Readonly<{ eintrag: VergleichDto }>) {
         )}
       </Stack>
     </Paper>
+  );
+}
+
+/** Table row of a Ware: one column per active market with its best offer, the cheapest market highlighted. */
+function WarenZeile({ eintrag }: Readonly<{ eintrag: VergleichDto }>) {
+  const guenstigster = eintrag.treffer.length > 1 ? eintrag.treffer[0]?.markt : undefined;
+  return (
+    <Table.Tr>
+      <Table.Td fw={600} style={{ overflowWrap: 'anywhere' }}>
+        {eintrag.name}
+      </Table.Td>
+      {AKTIVE_MAERKTE.map((m) => {
+        const t = eintrag.treffer.find((x) => x.markt === m.id);
+        return (
+          <Table.Td
+            key={m.id}
+            style={
+              t && m.id === guenstigster
+                ? { background: 'var(--mantine-color-green-light)' }
+                : undefined
+            }
+          >
+            {t ? <MarktZelle treffer={t} standardGebinde={eintrag.standardGebinde} /> : '–'}
+          </Table.Td>
+        );
+      })}
+    </Table.Tr>
+  );
+}
+
+function MarktZelle({
+  treffer,
+  standardGebinde,
+}: Readonly<{
+  treffer: VergleichDto['treffer'][number];
+  standardGebinde: VergleichDto['standardGebinde'];
+}>) {
+  return (
+    <Stack gap={2}>
+      <AngebotPreis
+        angebot={treffer.angebot}
+        gebindePreis={treffer.gebindePreis}
+        standardGebinde={standardGebinde}
+      />
+      <Group gap="xs">
+        {treffer.anzahl > 1 && (
+          <Badge variant="light" color="gray">
+            {treffer.anzahl} Treffer
+          </Badge>
+        )}
+        {treffer.inhaltUnbekannt && (
+          <Badge variant="light" color="gray">
+            Inhalt unbekannt
+          </Badge>
+        )}
+      </Group>
+      <Text size="sm" c="dimmed" style={{ overflowWrap: 'anywhere' }}>
+        {treffer.angebot.titel}
+      </Text>
+    </Stack>
   );
 }
 
@@ -238,6 +310,7 @@ function AngebotSuche() {
           zeilen={ergebnisse}
           zeilenKey={(a) => a.id}
           kartenAlsStapel
+          ab="md"
           minWidth={640}
           karte={(a) => (
             <Paper withBorder p="sm">
@@ -263,7 +336,6 @@ function AngebotSuche() {
           }
           zeile={(a) => (
             <Table.Tr>
-              <Table.Td></Table.Td>
               <Table.Td>
                 <AngebotTitel angebot={a} />
               </Table.Td>
