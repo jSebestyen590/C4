@@ -3,6 +3,7 @@ import { HTTPException } from 'hono/http-exception';
 import { zValidator } from '@hono/zod-validator';
 import {
   RECHNUNGEN_MAX,
+  adresseZerlegen,
   rechnungDateiSchema,
   rechnungDateiSchluessel,
   rechnungDateiUploadSchema,
@@ -63,7 +64,19 @@ export const finanzenRechnungenRoutes = (ctx: RoutenKontext) => {
       return {
         fehler: `Für ${mitglied(sub)?.username ?? name} ist im Profil keine Adresse hinterlegt.`,
       };
-    return { mitgliedSub: sub, empfaengerId: null, name, anschrift: adresse, ustId: null };
+    const teile = adresseZerlegen(adresse);
+    return {
+      mitgliedSub: sub,
+      empfaengerId: null,
+      name,
+      anschrift: adresse,
+      strasse: teile.strasse,
+      plz: teile.plz,
+      ort: teile.ort,
+      land: teile.land,
+      ustId: null,
+      kaeuferreferenz: null,
+    };
   };
 
   const empfaengerAnzeige = async (

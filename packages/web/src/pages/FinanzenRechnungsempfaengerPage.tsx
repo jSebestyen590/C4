@@ -102,6 +102,11 @@ export function FinanzenRechnungsempfaengerPage() {
                   USt-IdNr.: {e.ustId}
                 </Text>
               )}
+              {e.kaeuferreferenz && (
+                <Text size="sm" c="dimmed" style={{ overflowWrap: 'anywhere' }}>
+                  Käuferreferenz: {e.kaeuferreferenz}
+                </Text>
+              )}
             </Stack>
             {darf && (
               <Stack gap="xs" align="stretch">

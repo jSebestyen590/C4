@@ -4679,7 +4679,9 @@ describe('finanzen', () => {
     };
     const einstellungen = {
       vereinsname: 'C4 e. V.',
-      anschrift: 'Musterweg 1\n04109 Leipzig',
+      strasse: 'Musterweg 1',
+      plz: '04109',
+      ort: 'Leipzig',
       steuernummer: '232/123/45678',
       bankName: 'Fyrst',
       iban: 'DE02120300000000202051',
@@ -4702,7 +4704,10 @@ describe('finanzen', () => {
       const extern = (
         await post('/rechnungsempfaenger', {
           name: 'Muster GmbH',
-          anschrift: 'Hauptstr. 5\n10115 Berlin',
+          strasse: 'Hauptstr. 5',
+          plz: '10115',
+          ort: 'Berlin',
+          kaeuferreferenz: '04011000-12345-34',
         })
       ).id as string;
       const fach = await t.fach();
@@ -4868,13 +4873,15 @@ describe('finanzen', () => {
       const t = await rechnungSetup();
       const dup = await t.roh('admin-token', 'POST', '/rechnungsempfaenger', {
         name: ' muster gmbh ',
-        anschrift: 'x',
+        strasse: 'x',
+        plz: '1',
+        ort: 'y',
       });
       expect(dup.status).toBe(400);
       expect(
         (
           await t.roh('admin-token', 'PUT', `/rechnungsempfaenger/${t.extern}`, {
-            anschrift: 'Neue Str. 1',
+            strasse: 'Neue Str. 1',
             archiviert: true,
           })
         ).status,
@@ -4882,11 +4889,91 @@ describe('finanzen', () => {
       expect(await t.lesen<Dto[]>('admin-token', '/rechnungsempfaenger')).toEqual([]);
       const alle = await t.lesen<Dto[]>('admin-token', '/rechnungsempfaenger?archiviert=1');
       expect(alle).toMatchObject([
-        { name: 'Muster GmbH', anschrift: 'Neue Str. 1', archiviert: true },
+        {
+          name: 'Muster GmbH',
+          anschrift: 'Neue Str. 1\n10115 Berlin',
+          strasse: 'Neue Str. 1',
+          plz: '10115',
+          ort: 'Berlin',
+          land: 'DE',
+          kaeuferreferenz: '04011000-12345-34',
+          archiviert: true,
+        },
       ]);
       expect(
         (await t.roh('admin-token', 'PUT', '/rechnungsempfaenger/nope', { name: 'X' })).status,
       ).toBe(404);
+    });
+
+    it('derives the Anschrift of the Einstellungen and snapshots the parts with the Rechnung', async () => {
+      const t = await rechnungSetup(false);
+      const bad = await t.roh('admin-token', 'POST', '/rechnung-einstellungen', {
+        ...einstellungen,
+        rechnungEmail: 'kein-mail',
+      });
+      expect(bad.status).toBe(400);
+      const res = await t.roh('admin-token', 'POST', '/rechnung-einstellungen', {
+        ...einstellungen,
+        land: 'AT',
+        kontaktName: 'Anna',
+        kontaktTelefon: '0341 1',
+        rechnungEmail: 'rechnung@c4.de',
+        versandBetreff: 'Re {nummer}',
+      });
+      expect(res.status).toBe(201);
+      const e = await t.lesen<Dto>('admin-token', '/rechnung-einstellungen');
+      expect(e).toMatchObject({
+        anschrift: 'Musterweg 1\n04109 Leipzig\nAT',
+        kontakt: 'Anna\nTel. 0341 1',
+        strasse: 'Musterweg 1',
+        land: 'AT',
+        rechnungEmail: 'rechnung@c4.de',
+        versandBetreff: 'Re {nummer}',
+        versandText: null,
+      });
+      const r = await t.gestellt();
+      const detail = await t.lesen<Dto>('admin-token', `/rechnungen/${r.id}`);
+      expect(detail.verein).toMatchObject({
+        anschrift: 'Musterweg 1\n04109 Leipzig\nAT',
+        strasse: 'Musterweg 1',
+        plz: '04109',
+        ort: 'Leipzig',
+        land: 'AT',
+        kontaktName: 'Anna',
+        kontaktEmail: null,
+        rechnungEmail: 'rechnung@c4.de',
+      });
+      expect(detail.verein).not.toHaveProperty('versandBetreff');
+      expect(detail).toMatchObject({
+        empfaengerStrasse: 'Hauptstr. 5',
+        empfaengerPlz: '10115',
+        empfaengerOrt: 'Berlin',
+        empfaengerLand: 'DE',
+        empfaengerKaeuferreferenz: '04011000-12345-34',
+      });
+      expect(detail.posten[0]).toMatchObject({ einheitCode: 'C62' });
+    });
+
+    it('stores the unit code of an item and copies the address parts into the Storno', async () => {
+      const t = await rechnungSetup();
+      const r = await t.gestellt({ posten: [{ ...t.posten(), einheitCode: 'HUR' }] });
+      const storno = await t.storno(r.id);
+      expect(storno.status).toBe(201);
+      const detail = await t.lesen<Dto>(
+        'admin-token',
+        `/rechnungen/${((await storno.json()) as Dto).id}`,
+      );
+      expect(detail.posten[0]).toMatchObject({ einheitCode: 'HUR' });
+      expect(detail).toMatchObject({
+        empfaengerPlz: '10115',
+        empfaengerKaeuferreferenz: '04011000-12345-34',
+      });
+    });
+
+    it('rejects a 0 % item when issuing', async () => {
+      const t = await rechnungSetup();
+      const id = await t.entwurf({ posten: [t.posten({ steuersatz: 0 })] });
+      expect((await t.stellenE(id)).status).toBe(400);
     });
 
     it('issues a Rechnung: number, claim against open revenue, no revenue and no VAT yet', async () => {
@@ -5085,6 +5172,11 @@ describe('finanzen', () => {
       expect(detail).toMatchObject({
         empfaengerName: 'Erika Muster',
         empfaengerAnschrift: 'Weg 3\n04109 Leipzig',
+        empfaengerStrasse: 'Weg 3',
+        empfaengerPlz: '04109',
+        empfaengerOrt: 'Leipzig',
+        empfaengerLand: 'DE',
+        empfaengerKaeuferreferenz: null,
         mitglied: { sub: 'm2', username: 'user-m2' },
       });
     });

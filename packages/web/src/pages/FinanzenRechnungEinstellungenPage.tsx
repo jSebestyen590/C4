@@ -18,18 +18,22 @@ import { Link } from 'react-router-dom';
 import {
   RECHNUNG_TEXT_PLATZHALTER,
   RECHNUNG_TEXT_STANDARD,
+  RECHNUNG_VERSAND_BETREFF_STANDARD,
+  RECHNUNG_VERSAND_PLATZHALTER,
+  RECHNUNG_VERSAND_TEXT_STANDARD,
   RECHNUNG_ZAHLUNGSZIEL_STANDARD,
   rechnungEinstellungenEingabeSchema,
   type RechnungEinstellungenDto,
   type RechnungVorstandDto,
 } from '@c4/shared';
+import { AdressFelder } from '../AdressFelder';
 import { useApi } from '../api';
 import { useAuth } from '../auth';
 import { formatDatumZeit } from '../datum';
 import { FeldZeile } from '../FeldZeile';
 import { jsonOderFehler, useKonten, useRechnungEinstellungen } from '../finanzenDaten';
 import { HILFE } from '../finanzenHilfe';
-import { InfoHinweis } from '../InfoHinweis';
+import { FeldLabel, InfoHinweis } from '../InfoHinweis';
 import { mitgliedLink, mitgliedName } from '../mitglied';
 import { erloesKonten } from '../rechnungFormular';
 import { StatusName } from '../StatusAnzeige';
@@ -38,14 +42,22 @@ import { ZurueckLink } from '../ZurueckLink';
 
 interface Werte {
   vereinsname: string;
-  anschrift: string;
+  strasse: string;
+  plz: string;
+  ort: string;
+  land: string;
   steuernummer: string;
   ustId: string;
   bankName: string;
   iban: string;
   bic: string;
   register: string;
-  kontakt: string;
+  kontaktName: string;
+  kontaktTelefon: string;
+  kontaktEmail: string;
+  rechnungEmail: string;
+  versandBetreff: string;
+  versandText: string;
   fusstext: string;
   zahlungszielTage: string;
   erloesKontoWaren: string | null;
@@ -53,14 +65,22 @@ interface Werte {
 
 const werteVon = (e: RechnungEinstellungenDto | null | undefined): Werte => ({
   vereinsname: e?.vereinsname ?? '',
-  anschrift: e?.anschrift ?? '',
+  strasse: e?.strasse ?? '',
+  plz: e?.plz ?? '',
+  ort: e?.ort ?? '',
+  land: e?.land ?? 'DE',
   steuernummer: e?.steuernummer ?? '',
   ustId: e?.ustId ?? '',
   bankName: e?.bankName ?? '',
   iban: e?.iban ?? '',
   bic: e?.bic ?? '',
   register: e?.register ?? '',
-  kontakt: e?.kontakt ?? '',
+  kontaktName: e?.kontaktName ?? '',
+  kontaktTelefon: e?.kontaktTelefon ?? '',
+  kontaktEmail: e?.kontaktEmail ?? '',
+  rechnungEmail: e?.rechnungEmail ?? '',
+  versandBetreff: e?.versandBetreff ?? RECHNUNG_VERSAND_BETREFF_STANDARD,
+  versandText: e?.versandText ?? RECHNUNG_VERSAND_TEXT_STANDARD,
   fusstext: e?.fusstext ?? RECHNUNG_TEXT_STANDARD,
   zahlungszielTage: String(e?.zahlungszielTage ?? RECHNUNG_ZAHLUNGSZIEL_STANDARD),
   erloesKontoWaren: e?.erloesKontoWaren ?? null,
@@ -164,10 +184,18 @@ function Formular({ aktuell }: Readonly<{ aktuell: RechnungEinstellungenDto | nu
   const text = (
     feld: keyof Werte,
     label: string,
-    extra: { maxLength: number; optional?: boolean },
+    extra: { maxLength: number; optional?: boolean; hilfe?: string },
   ) => (
     <TextInput
-      label={extra.optional ? `${label} (optional)` : label}
+      label={
+        extra.hilfe ? (
+          <FeldLabel text={extra.optional ? `${label} (optional)` : label} hilfe={extra.hilfe} />
+        ) : extra.optional ? (
+          `${label} (optional)`
+        ) : (
+          label
+        )
+      }
       maxLength={extra.maxLength}
       value={werte[feld] as string}
       onChange={(e) => setze(feld, e.currentTarget.value as never)}
@@ -229,22 +257,59 @@ function Formular({ aktuell }: Readonly<{ aktuell: RechnungEinstellungenDto | nu
         <FeldZeile cols={{ base: 1, sm: 2 }} spacing="md" verticalSpacing={0}>
           {text('vereinsname', 'Vereinsname', { maxLength: 120 })}
           {text('steuernummer', 'Steuernummer', { maxLength: 40 })}
-          {mehrzeilig('anschrift', 'Anschrift', {
-            maxLength: 300,
-            beschreibung: 'Mehrzeilig, wie sie auf der Rechnung stehen soll.',
-          })}
           {text('ustId', 'USt-IdNr.', { maxLength: 40, optional: true })}
           {text('bankName', 'Bank', { maxLength: 120 })}
           {text('iban', 'IBAN', { maxLength: 40 })}
           {text('bic', 'BIC', { maxLength: 20 })}
           {text('register', 'Vereinsregister', { maxLength: 200, optional: true })}
-          {mehrzeilig('kontakt', 'Kontakt', { maxLength: 300, optional: true })}
         </FeldZeile>
+        <Stack gap="xs">
+          <Text fw={500}>Anschrift des Vereins</Text>
+          <AdressFelder
+            werte={werte}
+            onAendern={(patch) => {
+              setGespeichert(false);
+              setWerte((w) => ({ ...w, ...patch }));
+            }}
+            fehler={{
+              strasse: fehler('strasse'),
+              plz: fehler('plz'),
+              ort: fehler('ort'),
+              land: fehler('land'),
+            }}
+            disabled={!darf}
+          />
+        </Stack>
+        <Stack gap="xs">
+          <FeldLabel
+            text="Ansprechpartner:in (optional)"
+            hilfe={HILFE.rechnungen.kontaktpersonEinstellung}
+          />
+          <FeldZeile cols={{ base: 1, sm: 3 }} spacing="md" verticalSpacing={0}>
+            {text('kontaktName', 'Name', { maxLength: 120, optional: true })}
+            {text('kontaktTelefon', 'Telefon', { maxLength: 40, optional: true })}
+            {text('kontaktEmail', 'E-Mail', { maxLength: 200, optional: true })}
+          </FeldZeile>
+          {text('rechnungEmail', 'E-Mail-Absender für Rechnungen', {
+            maxLength: 200,
+            optional: true,
+            hilfe: HILFE.rechnungen.absenderMail,
+          })}
+        </Stack>
         {mehrzeilig('fusstext', 'Text unter den Posten', {
           maxLength: 1000,
           optional: true,
           beschreibung: `Steht unter der Summe jeder Rechnung. Platzhalter: ${RECHNUNG_TEXT_PLATZHALTER.map((p) => `${p.platzhalter} (${p.beschreibung})`).join(', ')}. Leer: Standardtext.`,
         })}
+        <Stack gap="xs">
+          <FeldLabel text="Versand per Mail" hilfe={HILFE.rechnungen.versand} />
+          {text('versandBetreff', 'Betreff', { maxLength: 200, optional: true })}
+          {mehrzeilig('versandText', 'Text', {
+            maxLength: 2000,
+            optional: true,
+            beschreibung: `Platzhalter: ${RECHNUNG_VERSAND_PLATZHALTER.map((p) => `${p.platzhalter} (${p.beschreibung})`).join(', ')}. Leer: Standardtext. Der Versand selbst folgt noch.`,
+          })}
+        </Stack>
         <FeldZeile cols={{ base: 1, sm: 2 }} spacing="md" verticalSpacing={0}>
           <TextInput
             label="Zahlungsziel in Tagen"

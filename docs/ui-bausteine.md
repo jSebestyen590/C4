@@ -55,6 +55,7 @@ Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und 
   `useUeberlassungBeenden` und `useUeberlassungenAktualisieren` (Queries, `me` und `can()` neu laden).
 - `PersonenKnopf` (`PersonenKnopf.tsx`): Icon-Knopf mit Anzahl, öffnet einen Dialog zum Eintragen der Personen eines
   Dienstes (Mitglieder, Anwärter:innen, EMs); im Schicht-Editor des Protokolls und beim Anlegen eines Events.
+- `AdressFelder` (`AdressFelder.tsx`): Gruppe Straße, PLZ + Ort + Land (Ländercode, wird groß geschrieben) mit `werte`, `onAendern(patch)`, `fehler`, `disabled`; PLZ/Ort/Land stehen unten ausgerichtet in einer Zeile und brechen am Handy um. Rechnungs-Einstellungen und Empfänger-Dialog.
 - `PfadSelect` (`PfadSelect.tsx`): Select für lange Pfad-Labels („Lager › Regal › Brett“), gewähltes Label umbrochen darunter.
 - Häufige Props am rohen `Select`: `searchable`, `allowDeselect={false}`, `nothingFoundMessage`, `selectFirstOptionOnChange`.
 

@@ -2025,7 +2025,13 @@ export const finErstattungBelege = pgTable(
 export const finRechnungEinstellungen = pgTable('fin_rechnung_einstellungen', {
   id: text('id').primaryKey(),
   vereinsname: text('vereinsname').notNull(),
+  /** Derived from `strasse`, `plz`, `ort`, `land` when saved. */
   anschrift: text('anschrift').notNull(),
+  // The address parts are nullable in the database (columns added later); the API always writes them.
+  strasse: text('strasse'),
+  plz: text('plz'),
+  ort: text('ort'),
+  land: text('land'),
   steuernummer: text('steuernummer').notNull(),
   ustId: text('ust_id'),
   bankName: text('bank_name').notNull(),
@@ -2033,7 +2039,14 @@ export const finRechnungEinstellungen = pgTable('fin_rechnung_einstellungen', {
   bic: text('bic').notNull(),
   vorstand: text('vorstand').notNull(),
   register: text('register'),
+  /** Derived from the contact parts when saved. */
   kontakt: text('kontakt'),
+  kontaktName: text('kontakt_name'),
+  kontaktTelefon: text('kontakt_telefon'),
+  kontaktEmail: text('kontakt_email'),
+  rechnungEmail: text('rechnung_email'),
+  versandBetreff: text('versand_betreff'),
+  versandText: text('versand_text'),
   zahlungszielTage: integer('zahlungsziel_tage').notNull(),
   fusstext: text('fusstext'),
   erloesKontoWaren: text('erloes_konto_waren'),
@@ -2045,9 +2058,16 @@ export const finRechnungEinstellungen = pgTable('fin_rechnung_einstellungen', {
 export const finRechnungsempfaenger = pgTable('fin_rechnungsempfaenger', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
+  /** Derived from `strasse`, `plz`, `ort`, `land` when saved. */
   anschrift: text('anschrift').notNull(),
+  strasse: text('strasse'),
+  plz: text('plz'),
+  ort: text('ort'),
+  land: text('land'),
   email: text('email'),
   ustId: text('ust_id'),
+  /** Leitweg-ID or order reference of the buyer (BT-10). */
+  kaeuferreferenz: text('kaeuferreferenz'),
   archiviert: boolean('archiviert').notNull().default(false),
 });
 
@@ -2074,7 +2094,12 @@ export const finRechnungen = pgTable('fin_rechnungen', {
   empfaengerId: text('empfaenger_id').references(() => finRechnungsempfaenger.id),
   empfaengerName: text('empfaenger_name').notNull(),
   empfaengerAnschrift: text('empfaenger_anschrift').notNull(),
+  empfaengerStrasse: text('empfaenger_strasse'),
+  empfaengerPlz: text('empfaenger_plz'),
+  empfaengerOrt: text('empfaenger_ort'),
+  empfaengerLand: text('empfaenger_land'),
   empfaengerUstId: text('empfaenger_ust_id'),
+  empfaengerKaeuferreferenz: text('empfaenger_kaeuferreferenz'),
   /** JSON snapshot of the club data (`RechnungVerein`). */
   verein: text('verein').notNull(),
   modus: text('modus').$type<'brutto' | 'netto'>().notNull(),
@@ -2107,6 +2132,8 @@ export const finRechnungsposten = pgTable(
     gebindeId: text('gebinde_id'),
     /** Gebinde designation at the time of Stellen. */
     einheit: text('einheit'),
+    /** UN/ECE unit code of the item (e-invoice). */
+    einheitCode: text('einheit_code'),
     text: text('text').notNull(),
     anzahlMilli: integer('anzahl_milli').notNull(),
     einzelpreisCent: bigint('einzelpreis_cent', { mode: 'number' }).notNull(),

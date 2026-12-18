@@ -5,6 +5,9 @@ import {
   type BelegZeile,
   type DatenexportDaten,
   type RechnungDetailDto,
+  type RechnungEinheitCode,
+  anschriftBilden,
+  einstellungenAbgeleitet,
   type RechnungDateiEingabe,
   type RechnungEinstellungenEingabe,
   type RechnungEntwurfDaten,
@@ -106,12 +109,21 @@ export interface RechnungEmpfaengerAufgeloest {
   empfaengerId: string | null;
   name: string;
   anschrift: string;
+  /** Address parts for the e-invoice; a member's free-text address may lack `plz` or `ort`. */
+  strasse: string | null;
+  plz: string | null;
+  ort: string | null;
+  land: string;
   ustId: string | null;
+  /** Leitweg-ID or order reference (BT-10), external recipients only. */
+  kaeuferreferenz: string | null;
 }
 export type RechnungEmpfaengerErgebnis = RechnungEmpfaengerAufgeloest | { fehler: string };
 
 export interface RechnungEinstellungenEintrag extends Omit<RechnungVerein, 'vorstand'> {
   id: string;
+  versandBetreff: string | null;
+  versandText: string | null;
   zahlungszielTage: number;
   erloesKontoWaren: string | null;
   /** Cognito sub. */
@@ -145,6 +157,7 @@ export interface RechnungPostenZeile {
   wareId: string | null;
   gebindeId: string | null;
   einheit: string | null;
+  einheitCode: RechnungEinheitCode;
   text: string;
   anzahlMilli: number;
   einzelpreisCent: number;
@@ -173,6 +186,10 @@ export interface RechnungPlan {
 export const VEREIN_FELDER = [
   'vereinsname',
   'anschrift',
+  'strasse',
+  'plz',
+  'ort',
+  'land',
   'steuernummer',
   'ustId',
   'bankName',
@@ -180,6 +197,10 @@ export const VEREIN_FELDER = [
   'bic',
   'register',
   'kontakt',
+  'kontaktName',
+  'kontaktTelefon',
+  'kontaktEmail',
+  'rechnungEmail',
   'fusstext',
 ] as const satisfies readonly (keyof RechnungVerein)[];
 
@@ -197,6 +218,10 @@ export const vereinAus = (
 ): RechnungVerein => ({
   vereinsname: e.vereinsname,
   anschrift: e.anschrift,
+  strasse: e.strasse,
+  plz: e.plz,
+  ort: e.ort,
+  land: e.land,
   steuernummer: e.steuernummer,
   ustId: e.ustId,
   bankName: e.bankName,
@@ -205,6 +230,10 @@ export const vereinAus = (
   vorstand: vorstandText(vorstand),
   register: e.register,
   kontakt: e.kontakt,
+  kontaktName: e.kontaktName,
+  kontaktTelefon: e.kontaktTelefon,
+  kontaktEmail: e.kontaktEmail,
+  rechnungEmail: e.rechnungEmail,
   fusstext: e.fusstext,
 });
 
@@ -214,6 +243,10 @@ export function planeRechnung(daten: RechnungEntwurfDaten, k: RechnungPlanKontex
     (f) => f.meldung,
   );
   if (!k.einstellungen) fehler.push('Bitte erst die Rechnungs-Einstellungen ausfüllen.');
+  else if (!k.einstellungen.strasse || !k.einstellungen.plz || !k.einstellungen.ort)
+    fehler.push(
+      'Bitte erst Straße, PLZ und Ort in den Rechnungs-Einstellungen angeben (für die E-Rechnung).',
+    );
   if (k.vorstand.length === 0) fehler.push(VORSTAND_FEHLT);
   if (k.empfaenger && 'fehler' in k.empfaenger) fehler.push(k.empfaenger.fehler);
   const konten = new Map(k.konten.map((x) => [x.id, x]));
@@ -263,6 +296,7 @@ export function planeRechnung(daten: RechnungEntwurfDaten, k: RechnungPlanKontex
         wareId: p.art === 'ware' ? p.wareId : null,
         gebindeId: p.art === 'ware' ? p.gebindeId : null,
         einheit: einheiten.get(i) ?? null,
+        einheitCode: p.einheitCode,
         text:
           p.art === 'ware' ? p.text.trim() || (waren.get(p.wareId!)?.name ?? '') : p.text.trim(),
         anzahlMilli: p.anzahlMilli,
@@ -437,15 +471,25 @@ export const empfaengerDto = (r: {
   id: string;
   name: string;
   anschrift: string;
+  strasse: string | null;
+  plz: string | null;
+  ort: string | null;
+  land: string | null;
   email: string | null;
   ustId: string | null;
+  kaeuferreferenz: string | null;
   archiviert: boolean;
 }): RechnungsempfaengerDto => ({
   id: r.id,
   name: r.name,
   anschrift: r.anschrift,
+  strasse: r.strasse ?? '',
+  plz: r.plz ?? '',
+  ort: r.ort ?? '',
+  land: r.land ?? 'DE',
   email: r.email,
   ustId: r.ustId,
+  kaeuferreferenz: r.kaeuferreferenz,
   archiviert: r.archiviert,
 });
 
@@ -481,6 +525,7 @@ export const entwurfAusRechnung = (r: {
             pfandCent: p.pfandCent,
             steuersatz: p.steuersatz,
             erloesKontoId: p.erloesKontoId,
+            einheitCode: p.einheitCode,
           }
         : {
             art: 'frei',
@@ -489,6 +534,7 @@ export const entwurfAusRechnung = (r: {
             einzelpreisCent: p.einzelpreisCent,
             steuersatz: p.steuersatz,
             erloesKontoId: p.erloesKontoId,
+            einheitCode: p.einheitCode,
           },
     ),
   });
@@ -549,7 +595,16 @@ export function createRechnungenStore(db: Db, kern: RechnungenKern): RechnungenS
       .orderBy(desc(finRechnungEinstellungen.erstelltAm))
       .limit(1);
     // The legacy `vorstand` column rides along but is never read: the Vorstand comes from the Posten.
-    return row ? { ...row, erstelltAm: row.erstelltAm.toISOString() } : null;
+    return row
+      ? {
+          ...row,
+          strasse: row.strasse ?? '',
+          plz: row.plz ?? '',
+          ort: row.ort ?? '',
+          land: row.land ?? 'DE',
+          erstelltAm: row.erstelltAm.toISOString(),
+        }
+      : null;
   };
 
   const stornierte = async (q: Q, buchungIds: string[]): Promise<Set<string>> => {
@@ -603,6 +658,7 @@ export function createRechnungenStore(db: Db, kern: RechnungenKern): RechnungenS
     wareId: p.wareId,
     gebindeId: p.gebindeId,
     einheit: p.einheit,
+    einheitCode: (p.einheitCode ?? 'C62') as RechnungEinheitCode,
     text: p.text,
     anzahlMilli: p.anzahlMilli,
     einzelpreisCent: p.einzelpreisCent,
@@ -656,7 +712,12 @@ export function createRechnungenStore(db: Db, kern: RechnungenKern): RechnungenS
               empfaengerId: e.id,
               name: e.name,
               anschrift: e.anschrift,
+              strasse: e.strasse,
+              plz: e.plz,
+              ort: e.ort,
+              land: e.land ?? 'DE',
               ustId: e.ustId,
+              kaeuferreferenz: e.kaeuferreferenz,
             };
     }
     return {
@@ -750,7 +811,12 @@ export function createRechnungenStore(db: Db, kern: RechnungenKern): RechnungenS
           empfaengerId: b.empfaenger.empfaengerId,
           empfaengerName: b.empfaenger.name,
           empfaengerAnschrift: b.empfaenger.anschrift,
+          empfaengerStrasse: b.empfaenger.strasse,
+          empfaengerPlz: b.empfaenger.plz,
+          empfaengerOrt: b.empfaenger.ort,
+          empfaengerLand: b.empfaenger.land,
           empfaengerUstId: b.empfaenger.ustId,
+          empfaengerKaeuferreferenz: b.empfaenger.kaeuferreferenz,
           verein: JSON.stringify(b.verein),
           modus: daten.modus,
           betreff: daten.betreff.trim(),
@@ -1045,6 +1111,7 @@ export function createRechnungenStore(db: Db, kern: RechnungenKern): RechnungenS
       await db.insert(finRechnungEinstellungen).values({
         id,
         ...eingabe,
+        ...einstellungenAbgeleitet(eingabe),
         vorstand: '', // legacy column (NOT NULL, cannot be dropped), never read
         erloesKontoWaren: eingabe.erloesKontoWaren,
         erstelltVon: sub,
@@ -1072,9 +1139,14 @@ export function createRechnungenStore(db: Db, kern: RechnungenKern): RechnungenS
           await tx.insert(finRechnungsempfaenger).values({
             id,
             name: eingabe.name.trim(),
-            anschrift: eingabe.anschrift,
+            anschrift: anschriftBilden(eingabe),
+            strasse: eingabe.strasse,
+            plz: eingabe.plz,
+            ort: eingabe.ort,
+            land: eingabe.land,
             email: eingabe.email,
             ustId: eingabe.ustId,
+            kaeuferreferenz: eingabe.kaeuferreferenz,
           });
           return id;
         }),
@@ -1086,19 +1158,36 @@ export function createRechnungenStore(db: Db, kern: RechnungenKern): RechnungenS
         db.transaction(async (tx) => {
           await sperreBeruehren(tx, 'rechnungsempfaenger');
           const alle = await tx.select().from(finRechnungsempfaenger);
-          if (!alle.some((r) => r.id === id)) return false;
+          const bestehend = alle.find((r) => r.id === id);
+          if (!bestehend) return false;
           if (
             daten.name !== undefined &&
             alle.some((r) => r.id !== id && gleicherName(r.name, daten.name!))
           )
             throw new BuchungUngueltig(['Diesen Empfänger gibt es schon.']);
+          const anschriftTeile = ['strasse', 'plz', 'ort', 'land'] as const;
+          const teile = {
+            strasse: daten.strasse ?? bestehend.strasse ?? '',
+            plz: daten.plz ?? bestehend.plz ?? '',
+            ort: daten.ort ?? bestehend.ort ?? '',
+            land: daten.land ?? bestehend.land ?? 'DE',
+          };
           await tx
             .update(finRechnungsempfaenger)
             .set({
               ...(daten.name !== undefined && { name: daten.name.trim() }),
-              ...(daten.anschrift !== undefined && { anschrift: daten.anschrift }),
+              ...(anschriftTeile.some((t) => daten[t] !== undefined) && {
+                strasse: teile.strasse,
+                plz: teile.plz,
+                ort: teile.ort,
+                land: teile.land,
+                anschrift: anschriftBilden(teile),
+              }),
               ...(daten.email !== undefined && { email: daten.email }),
               ...(daten.ustId !== undefined && { ustId: daten.ustId }),
+              ...(daten.kaeuferreferenz !== undefined && {
+                kaeuferreferenz: daten.kaeuferreferenz,
+              }),
               ...(daten.archiviert !== undefined && { archiviert: daten.archiviert }),
             })
             .where(eq(finRechnungsempfaenger.id, id));
@@ -1282,7 +1371,12 @@ export function createRechnungenStore(db: Db, kern: RechnungenKern): RechnungenS
         empfaengerId: row.empfaengerId,
         empfaengerName: row.empfaengerName,
         empfaengerAnschrift: row.empfaengerAnschrift,
+        empfaengerStrasse: row.empfaengerStrasse,
+        empfaengerPlz: row.empfaengerPlz,
+        empfaengerOrt: row.empfaengerOrt,
+        empfaengerLand: row.empfaengerLand ?? 'DE',
         empfaengerUstId: row.empfaengerUstId,
+        empfaengerKaeuferreferenz: row.empfaengerKaeuferreferenz,
         verein: vereinAusRow(row.verein),
         modus: row.modus,
         betreff: row.betreff,

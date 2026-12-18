@@ -6,6 +6,7 @@ import {
   type RechnungDetailDto,
 } from '@c4/shared';
 import { anzahlText } from '../../belegFormular';
+import { RECHNUNG_EINHEIT_LABELS } from '../../i18n';
 import { PDF_SCHRIFT } from '../../protokoll/pdf/schriften';
 import { rechnungTitel } from '../rechnungDatei';
 
@@ -132,6 +133,12 @@ export function RechnungPdf({
               <Text>{r.istStorno ? 'Stornorechnung Nr.' : 'Rechnungsnummer'}</Text>
               <Text style={{ fontWeight: 700 }}>{r.nummer}</Text>
             </View>
+            {r.empfaengerKaeuferreferenz && (
+              <View style={stile.infoZeile}>
+                <Text>Ihre Referenz</Text>
+                <Text>{r.empfaengerKaeuferreferenz}</Text>
+              </View>
+            )}
             <View style={stile.infoZeile}>
               <Text>Rechnungsdatum</Text>
               <Text>{datumAnzeigen(r.rechnungsdatum)}</Text>
@@ -178,7 +185,13 @@ export function RechnungPdf({
               <Text style={stile.spPos}>{p.pos}</Text>
               <View style={stile.spText}>
                 <Text>{p.text}</Text>
-                {p.einheit && <Text style={stile.klein}>{p.einheit}</Text>}
+                {p.einheit ? (
+                  <Text style={stile.klein}>{p.einheit}</Text>
+                ) : (
+                  p.einheitCode !== 'C62' && (
+                    <Text style={stile.klein}>{RECHNUNG_EINHEIT_LABELS[p.einheitCode]}</Text>
+                  )
+                )}
               </View>
               <Text style={stile.spAnzahl}>{anzahlText(p.anzahlMilli)}</Text>
               <Text style={stile.spPreis}>{centAnzeigen(p.einzelpreisCent)}</Text>
