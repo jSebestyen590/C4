@@ -91,10 +91,7 @@ export function AngebotePage() {
                 ]}
               />
               {nachTag ? (
-                <AngebotTagesUebersicht
-                  vergleiche={vergleich.data.vergleich}
-                  darfVerwalten={darfVerwalten}
-                />
+                <AngebotTagesUebersicht vergleiche={vergleich.data.vergleich} />
               ) : (
                 <KartenOderTabelle
                   ab="md"

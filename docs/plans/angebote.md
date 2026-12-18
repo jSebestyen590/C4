@@ -270,10 +270,10 @@ Vorbedingung: Ware „Jameson“ mit mindestens zwei Märkten im Angebot (Treffe
    Erwartet: Eintrag und „AUSGESCHLOSSEN“ verschwinden, der Treffer steht wieder unter „Aktuelle Treffer“
 7. Browser-Zurück
    Erwartet: URL /angebote
-8. Klick auf Reiter „Nach Tag“, dann Klick auf Karte „Bitburger 0,0“
-   Erwartet: URL /angebote/merkliste/<id>, Überschrift „Bitburger 0,0“
+8. Klick auf Reiter „Nach Tag“, dann Klick auf eine Karte
+   Erwartet: keine Navigation (Tagesansicht ist nicht klickbar), URL bleibt /angebote?ansicht=tag
 
-Zusätzlich Breite Desktop (ab 768 px), Zeilenklick in Nach Ware und Nach Tag: öffnet jeweils die Detailseite.
+Zusätzlich Breite Desktop (ab 768 px), Zeilenklick in Nach Ware öffnet die Detailseite, in Nach Tag passiert nichts.
 
 ### Treffer fest zuordnen, ausschließen, aufheben
 
@@ -388,8 +388,8 @@ Typecheck, Lint, Format und Build grün. Auf dev deployt (17.12.); `pnpm e2e` ge
 - Detailseite: Button „Aufheben“ bei festen/ausgeschlossenen Angeboten schrumpfte neben langen Titeln (`Group nowrap`) und
   wurde abgeschnitten; jetzt `flexShrink: 0`.
 
-- `/angebote` „Nach Ware“ und „Nach Tag“: Karte/Zeile öffnet mit `angebote:verwalten` die Angebote-Detailseite der Ware
-  (Kuratieren direkt aus dem Vergleich), Name als Link, „Weitere Märkte“ navigiert nicht.
+- `/angebote` „Nach Ware“: Karte/Zeile öffnet mit `angebote:verwalten` die Angebote-Detailseite der Ware (Kuratieren direkt
+  aus dem Vergleich), Name als Link, „Weitere Märkte“ navigiert nicht. „Nach Tag“ bleibt bewusst nicht klickbar (Nutzer).
 
 ### Ergebnis Phase 0 (Spike per curl, ohne Login)
 
