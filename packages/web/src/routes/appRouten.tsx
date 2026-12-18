@@ -1,6 +1,7 @@
 import { Navigate, Route } from 'react-router-dom';
 import type { AppConfig } from '@c4/shared';
 import { CallbackPage } from '../pages/CallbackPage';
+import { angeboteRouten } from './angeboteRouten';
 import { anleitungenRouten } from './anleitungenRouten';
 import { bilderRouten } from './bilderRouten';
 import { buchRouten } from './buchRouten';
@@ -44,6 +45,7 @@ export function appRouten(config: AppConfig) {
       {anleitungenRouten()}
       {umfragenRouten()}
       {lagerRouten()}
+      {angeboteRouten()}
       {inventarRouten()}
       {monitorRouten()}
       {kalenderRouten()}

@@ -51,6 +51,8 @@ import type { Db } from './db/client';
 import {
   ausleihen,
   ausleihePositionen,
+  angebotMerkliste,
+  angebotZuordnungen,
   bestandsbuchungen,
   bestandsvorgaenge,
   gebinde,
@@ -1518,6 +1520,8 @@ export function createWarenStore(db: Db): WarenStore {
           gibtEs(tx, inventurZaehlungen, eq(inventurZaehlungen.wareId, id)),
         ]);
         if (verwendet.some(Boolean)) throw new WarenKonflikt(verwendetMeldung('Ware'));
+        await tx.delete(angebotZuordnungen).where(eq(angebotZuordnungen.wareId, id));
+        await tx.delete(angebotMerkliste).where(eq(angebotMerkliste.wareId, id));
         await tx.delete(wareAliase).where(eq(wareAliase.wareId, id));
         await tx.delete(wareGebinde).where(eq(wareGebinde.wareId, id));
         await tx.delete(waren).where(eq(waren.id, id));

@@ -12,7 +12,7 @@ import {
 } from '@mantine/core';
 
 /**
- * A list as cards on phones (below `sm`) and as a table from `sm` upward. The caller renders the
+ * A list as cards on phones (below `ab`, default `sm`) and as a table from `ab` upward. The caller renders the
  * card, the head row and one table row per entry; the component only owns the breakpoint switch,
  * the card list and the scrollable table. Renders nothing for an empty list.
  */
@@ -25,6 +25,7 @@ export function KartenOderTabelle<T>({
   minWidth,
   kartenAbstand,
   kartenAlsStapel = false,
+  ab = 'sm',
   tabelle,
   spalten,
 }: Readonly<{
@@ -42,6 +43,8 @@ export function KartenOderTabelle<T>({
   kartenAbstand?: MantineSpacing;
   /** Lay out the cards with a `Stack` instead of a one-column `SimpleGrid`. */
   kartenAlsStapel?: boolean;
+  /** Breakpoint from which the table replaces the cards (default `sm`). */
+  ab?: 'sm' | 'md';
   /** Extra props of the Mantine `Table`. */
   tabelle?: TableProps;
   /** Optional `<colgroup>` of the table. */
@@ -63,18 +66,18 @@ export function KartenOderTabelle<T>({
   return (
     <>
       {kartenAlsStapel ? (
-        <Stack gap={kartenAbstand ?? 'xs'} hiddenFrom="sm">
+        <Stack gap={kartenAbstand ?? 'xs'} hiddenFrom={ab}>
           {karten}
         </Stack>
       ) : (
-        <SimpleGrid cols={1} spacing={kartenAbstand} hiddenFrom="sm">
+        <SimpleGrid cols={1} spacing={kartenAbstand} hiddenFrom={ab}>
           {karten}
         </SimpleGrid>
       )}
       {minWidth === undefined ? (
-        <Box visibleFrom="sm">{tabelleNode}</Box>
+        <Box visibleFrom={ab}>{tabelleNode}</Box>
       ) : (
-        <Table.ScrollContainer minWidth={minWidth} visibleFrom="sm">
+        <Table.ScrollContainer minWidth={minWidth} visibleFrom={ab}>
           {tabelleNode}
         </Table.ScrollContainer>
       )}

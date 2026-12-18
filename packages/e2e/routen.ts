@@ -147,6 +147,9 @@ const pfade: string[] = [
   '/umfragen/neu',
   '/waren',
   '/waren/:id',
+  '/angebote',
+  '/angebote/merkliste',
+  '/angebote/merkliste/:wareId',
 ];
 
 // Geprüft: Weder die `…/neu`- noch die `…/entwurf/…`-Seiten legen beim Öffnen Daten an. Die Beleg- und

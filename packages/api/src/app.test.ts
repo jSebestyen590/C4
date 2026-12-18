@@ -105,6 +105,7 @@ describe('api', () => {
         'profil:bearbeiten',
         'posten:lesen',
         'waren:lesen',
+        'angebote:lesen',
         'bestand:buchen',
         'inventar:lesen',
         'inventar:umraeumen',

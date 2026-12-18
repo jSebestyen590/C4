@@ -97,7 +97,7 @@ Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und 
 - `DatumFeld` (`DatumFeld.tsx`): Wert als ISO-String, `onWert`, `loeschbar` (Default true), `tippbar` (TT.MM.JJJJ mit
   Kalender-Popover, für Desktop-Seiten), `min`. Dazu `datumParsen`, `datumAlsIso`, `datumTextAlsIso`, `datumWertAlsIso`.
 - `ZeitFeld` (`ZeitFeld.tsx`): Uhrzeit als String; `ZeitraumFeld` (`ZeitraumFeld.tsx`): Von/bis-Paar mit Handy-Layout.
-- `datum.ts`: `formatDatum`, `formatDatumZeit` (Stile z. B. `ohneJahr`, `mittel`), `formatZeit` in `Europe/Berlin`.
+- `datum.ts`: `formatDatum`, `formatDatumZeit` (Stile z. B. `ohneJahr`, `mittel`), `formatZeit` in `Europe/Berlin`, `formatTagKurz` (`YYYY-MM-DD` als „Sa 19.12.“).
   Reine Datumsstrings (`YYYY-MM-DD`) über `datumAnzeigen` aus `@c4/shared`.
 
 ## Mitglieder und Status
@@ -113,7 +113,7 @@ Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und 
 - `KennzahlKachel`, `tageAnzeige` (`KennzahlKachel.tsx`): kleine Karte mit Bezeichnung, großem Wert und Zusatzzeile in einem
   `SimpleGrid` (Auswertung „Auslagen“, „Meine Belege“); `tageAnzeige` formatiert „12,5 Tage“.
 - `KartenOderTabelle` (`KartenOderTabelle.tsx`): Karten unter `sm`, Tabelle (in `Table.ScrollContainer` mit `minWidth`) ab
-  `sm`; die Seite liefert `karte`, `kopf`, `zeile`. Ohne `minWidth` ohne Scroll-Container (Finanzen-Arbeitsseiten).
+  `sm` (Prop `ab="md"` verschiebt die Grenze auf `md`, z. B. Angebote); die Seite liefert `karte`, `kopf`, `zeile`. Ohne `minWidth` ohne Scroll-Container (Finanzen-Arbeitsseiten).
   Handgeschrieben, weil nicht passend: Journal, Kontenplan, Bargeld. `KlickKarte`: ganze Karte als Link (`to`).
 - `RechteUeberlassungListe` (`RechteUeberlassungListe.tsx`): Überlassungen als Karten (Handy) bzw. Tabelle ab `sm` über
   `KartenOderTabelle`; nicht wirksame Rechte grau mit Hinweis, ganze Karte/Zeile öffnet den Dialog bei `darfBearbeiten`.
@@ -131,6 +131,7 @@ Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und 
   (Von, Eingang, Betreff, Rechnungszusammenfassung, Original-Mail herunterladen); mit `zumEintrag` zusätzlich „Zum Posteingang-Eintrag“. Auf
   der Posteingang-Detailseite und auf der Entwurf-Seite eines Mail-Eingangs. Dazu in `posteingangLogik.ts`: `STATUS_BADGE`, `eintragZiel`
   (gebuchte Einträge verlinken den Beleg), `anhangText` („Anhang n von m“), `doppelteNummerText`.
+- `AngebotAnzeige.tsx` (Angebote): `AngebotPreis` (Preis, bei App-Preis der App-Preis mit `AppBadge` „mit App“ und klein „ohne App …“, durchgestrichener statt-Preis, Grundpreis, „bis Sa 19.12.“; `gross`; mit `gebindePreis` + `standardGebinde` groß „11,28 € je Kasten“ samt Herkunftszeile), `AngebotBild`, `AngebotTitel`, `AbrufStand` (Standzeile je Markt mit gelbem Hinweis bei Fehler oder Daten älter als 2 Tage); Helfer in `angeboteDaten.ts`.
 - `FeldZeile` (`FeldZeile.tsx`): Felder einer Zeile gleich hoch, unten ausgerichtet, Platz für Fehlertexte (`platz`).
 - `BereichLink` (`BereichLink.tsx`): Link von einer Finanzen-Seite in einen anderen Bereich (Event, Ware, Mitglied), öffnet
   in neuem Tab mit kleinem Pfeil-Symbol; `to` plus Anchor-Props (`inherit`, `fw`, `underline`). Links innerhalb der
@@ -181,6 +182,8 @@ Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und 
   von … Monaten abläuft“ und Checkbox „Auch EMs mit ablaufender Schulung einladen“; zusammen mit `useEinladungsvorschlag`
   (`schulungDaten.ts`) im Event- und im Umfrage-Formular.
 - Kopieren-Knopf: Mantine `CopyButton` mit `ActionIcon size={42}`, `IconCopy`/`IconCheck` (`timeout={1500}`; der Icon-Wechsel zum Haken ist die Rückmeldung, ein Tooltip erscheint auf dem iPhone nicht). Vorbild `HashAnzeige.tsx` (dort mit Tooltip), genutzt auch in den Status-Kacheln auf `/mitglieder` (E-Mail-Adressen für Admins) und als Monitor-Link (`MonitorLink`: readOnly-`TextInput` mit dem Knopf als `rightSection`; in der Monitor-Liste als eigener Knopf, der die Klick-Karte nicht öffnet).
+- `useVerwerfenWarnung(ungespeichert, speichern?)` (`useVerwerfenWarnung.tsx`): warnt beim Verlassen mit ungespeicherten Eingaben (`useBlocker` für Navigation in der App, `beforeunload` für Reload/Schließen). Gibt `dialog` (in die Seite rendern; ohne `speichern` „Eingabe verwerfen?“ mit „Verwerfen“ / „Weiter bearbeiten“), `abgeschlossen()` (nach erfolgreichem Speichern aufrufen, wenn danach noch navigiert wird) und `ohneWarnung` zurück. Mit `speichern` (Autosave-Variante) speichert eine Navigation zuerst und fragt nur bei Fehlschlag. Genutzt beim Bargeld zählen/umbuchen und in der Angebote-Merkliste.
+- `InventurLeiste` (`InventurLeiste.tsx`): allgemein nutzbare Leiste unten (sticky, Safe-Area) für die Hauptaktionen einer Seite, `Group grow`, Buttons Größe `md`; Inventur, Bargeld zählen, Angebote-Merkliste („Speichern (n)“ / „Verwerfen“).
 - `LoeschenDialog` (`LoeschenDialog.tsx`): Löschen mit Angebot „stattdessen archivieren“ bei 409.
 - `InfoHinweis` / `FeldLabel` (`InfoHinweis.tsx`): Hilfetext per Info-Icon an einem Feld bzw. Label mit Hilfe (Popover, antippbar; auch für die Such-Syntax der Protokoll-Suche). Breite nach Inhalt, höchstens `min(36rem, 100vw - 2rem)`; `\n` im Text wird als Zeilenumbruch gezeigt.
 - Fehlertexte: `fehlerText(e, standard)` und `fehlerAnzeigen(e)` aus `warenApi.ts`; Feldfehler aus zod über

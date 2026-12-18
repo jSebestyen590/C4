@@ -42,6 +42,7 @@ import {
   IconListCheck,
   IconArrowsExchange,
   IconBox,
+  IconDiscount,
   IconDeviceTv,
   IconPackage,
   IconLogout,
@@ -397,6 +398,12 @@ export function AppLayout({ children }: Readonly<{ children: ReactNode }>) {
           show: can('inventar:lesen'),
         },
         { to: '/waren', label: 'Waren', icon: <IconPackage size={18} />, show: can('waren:lesen') },
+        {
+          to: '/angebote',
+          label: 'Angebote',
+          icon: <IconDiscount size={18} />,
+          show: can('angebote:lesen'),
+        },
       ],
     },
     {

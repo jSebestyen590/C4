@@ -115,6 +115,8 @@ Down-Dateien liegen getrennt in `packages/api/src/db/migrations/down/`:
 - 0333–0335 (Protokoll-Archiv): `protokoll_archiv`, Unique-Index `protokoll_archiv_sha_idx` auf `sha256` (`CREATE INDEX ASYNC`) und `protokoll_archiv_seiten` (PK `(archiv_id, seite)`); Down löscht jeweils Tabelle bzw. Index. Rein additiv, Rollback-Ziel nur dafür: `0332_push_abos_mitglied_idx`.
 - 0336 (Protokoll-Archiv, Gliederung): `protokoll_archiv_seiten.ueberschriften` (`text` mit JSON, nullable, `ADD COLUMN IF NOT EXISTS`); die Down-Datei leert nur die Werte (DSQL kann keine Spalten löschen). Additiv.
 - 0337–0355 (Kontingente, siehe [kontingente.md](./kontingente.md)): 0337, 0338, 0341, 0345, 0349, 0351 und 0354 legen `kontingent_betraege`, `kontingente`, `kontingent_eintraege`, `kontingent_abschluesse`, `kontingent_rechnungsentwuerfe`, `kontingent_tasten` und `kontingent_entwurf_verworfen` an, die übrigen sind ihre Indizes (`CREATE INDEX ASYNC`, teils unique; 0353 entfernt den Unique-Index auf `abschluss_id`); Down löscht jeweils Tabelle bzw. Index. Rein additiv, Rollback-Ziel nur dafür: `0336_protokoll_archiv_ueberschriften`.
+- 0381–0382 (Angebote, App-Preise): `angebote.app_preis_cent` und `app_grundpreis_cent` per `ALTER TABLE … ADD COLUMN IF NOT EXISTS`; die Down-Dateien leeren nur die Werte (DSQL kann keine Spalten löschen). Siehe [angebote.md](./angebote.md).
+- 0383 (Angebote, Opt-out): `angebot_merkliste.vergleichen boolean` (null = verglichen) per `ADD COLUMN IF NOT EXISTS`; die Down-Datei leert nur die Werte. Siehe [angebote.md](./angebote.md).
 - 0110–0113 (Protokolle): 0110 löscht die Tabelle `protokolle`, 0111 den Index `protokolle_event_idx`; 0112 und 0113 fügen
   `event_kategorien.protokoll` und `protokoll_art` per `ALTER` hinzu, die Down-Dateien leeren nur die Werte. Rollback-Ziel nur für die Protokolle:
   `0109_bilder_ordner_cache`.
@@ -253,6 +255,12 @@ nicht eindeutig. Der Code verlässt sich deshalb nicht darauf:
 - Weiche Verweise ohne Fremdschlüssel (z. B. `privatpartys.umfrage_id`, `umfrage_termine.event_id`, `protokolle.event_id`)
   prüft der Code beim Lesen oder Löschen selbst; ein hängender Verweis ist dort zulässig und wird toleriert.
 - Greift ein Fremdschlüssel doch (`23503`), antwortet die API mit dem allgemeinen 409 (siehe oben).
+
+## Große Schreibvorgänge (Batches)
+
+Eine Transaktion in DSQL darf höchstens 3.000 Zeilen ändern. Massenschreibvorgänge teilen ihre Zeilen deshalb in Batches von
+höchstens 500 Zeilen je Transaktion (`inBatches` in `packages/api/src/angebote.ts`, Beispiel: Austausch der Angebote eines
+Marktes, siehe [angebote.md](./angebote.md)).
 
 ## Backups
 

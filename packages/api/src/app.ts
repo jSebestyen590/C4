@@ -35,6 +35,7 @@ import { type LagerAbgleichStore } from './lagerAbgleich';
 import { type FinanzenStore } from './finanzen';
 import { type BuchStore } from './buch';
 import { type KontingentStore } from './kontingente';
+import { type AngebotStore } from './angebote';
 import { type ProtokollStore } from './protokolle';
 import { type UmfragenStore } from './umfragen';
 import { type MitgliederStore } from './mitglieder';
@@ -67,6 +68,7 @@ import { finanzenSumupRoutes } from './routes/finanzenSumup';
 import { lagerAbgleichRoutes } from './routes/lagerAbgleich';
 import { buchRoutes } from './routes/buch';
 import { kontingenteRoutes } from './routes/kontingente';
+import { angeboteRoutes } from './routes/angebote';
 import { umfragenRoutes } from './routes/umfragen';
 import { warenRoutes } from './routes/waren';
 import { inventarRoutes } from './routes/inventar';
@@ -143,6 +145,10 @@ export interface AppDeps {
   datenexportStarten: (auftrag: DatenexportAuftrag) => Promise<void>;
   /** Fetches the new SumUp transactions and payouts (the same job the schedule runs). */
   sumupAbrufen: (jetzt: Date) => Promise<SumupAbrufErgebnis>;
+  /** Angebote der Märkte (docs/plans/angebote.md). */
+  angebote: AngebotStore;
+  /** Starts the offer fetch asynchronously (Lambda self-invoke; locally in the background). */
+  angeboteAbrufStarten: () => Promise<void>;
   /** Resolves when the database answers `select 1`. */
   pingDb: () => Promise<void>;
   /** TTL of the auth cache in ms (default 30 s; 0 = off). */
@@ -203,6 +209,7 @@ export function createApp(deps: AppDeps) {
       .route('/', lagerAbgleichRoutes(ctx))
       .route('/', buchRoutes(ctx))
       .route('/', kontingenteRoutes(ctx))
+      .route('/', angeboteRoutes(ctx))
       .route('/', umfragenRoutes(ctx))
       .route('/', warenRoutes(ctx))
       .route('/', inventarRoutes(ctx))
