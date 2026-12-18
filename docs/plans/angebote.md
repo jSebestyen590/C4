@@ -253,6 +253,28 @@ Vorbedingung: Mindestens zwei aktive Waren im Vergleich (z. B. „Coca Cola" und
 
 Hinweis für die Spec: Karten und Tabelle stehen beide im DOM; nur sichtbare Schalter ansprechen.
 
+### Aus dem Vergleich kuratieren
+
+Route: /angebote · Breite: Telefon · Spec: ja (ändert Daten: Ausschluss anlegen und aufheben)
+Vorbedingung: Ware „Jameson“ mit mindestens zwei Märkten im Angebot (Treffer von Globus, Selgros und HIT), Nutzer mit Admin-Recht. Bei einem Spec-Lauf eine eigene Ware mit Präfix E2E anlegen, falls die dev-Daten nicht stabil sind.
+
+1. Klick auf Reiter „Nach Ware“ (Standard)
+2. Klick auf „Weitere Märkte (2)“ in der Karte „Jameson“
+   Erwartet: Karte klappt auf, URL bleibt /angebote
+3. Klick auf den Preisbereich der Karte „Jameson“ (z. B. Text „13,99 € je Flasche“)
+   Erwartet: URL /angebote/merkliste/<id>, Überschrift „Jameson“, Abschnitt „Aktuelle Treffer“
+4. Klick Button „Aktionen für Jameson Select Reserve 40% 0,7L“
+5. Klick Menüpunkt „Ausschließen“
+   Erwartet: Abschnitt „Feste und ausgeschlossene Angebote“ enthält „Jameson Select Reserve 40% 0,7L“ mit Badge „AUSGESCHLOSSEN“ und Button „Aufheben“; der Treffer fehlt unter „Aktuelle Treffer“
+6. Klick Button „Aufheben“
+   Erwartet: Eintrag und „AUSGESCHLOSSEN“ verschwinden, der Treffer steht wieder unter „Aktuelle Treffer“
+7. Browser-Zurück
+   Erwartet: URL /angebote
+8. Klick auf Reiter „Nach Tag“, dann Klick auf Karte „Bitburger 0,0“
+   Erwartet: URL /angebote/merkliste/<id>, Überschrift „Bitburger 0,0“
+
+Zusätzlich Breite Desktop (ab 768 px), Zeilenklick in Nach Ware und Nach Tag: öffnet jeweils die Detailseite.
+
 ### Treffer fest zuordnen, ausschließen, aufheben
 
 Route: /angebote/merkliste/:wareId · Breite: Telefon · Spec: ja (ändert Daten)
