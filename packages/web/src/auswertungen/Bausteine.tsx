@@ -1,4 +1,5 @@
 import { Alert, Button, Group, Input, Select, SegmentedControl, Table, Text } from '@mantine/core';
+import { useTextParam } from '../urlParameter';
 import { IconDownload } from '@tabler/icons-react';
 import type { CSSProperties, ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -140,23 +141,6 @@ export function useJahreFilter() {
     fehler: parsed.success ? null : (parsed.error.issues[0]?.message ?? 'Ungültiger Zeitraum.'),
     setze: setzer(setParams),
   };
-}
-
-/** A query parameter as a string; the default value is removed from the URL instead of written. */
-export function useTextParam(name: string, standard = '') {
-  const [params, setParams] = useSearchParams();
-  const wert = params.get(name) ?? standard;
-  const setze = (neu: string) =>
-    setParams(
-      (prev) => {
-        const n = new URLSearchParams(prev);
-        if (neu === standard) n.delete(name);
-        else n.set(name, neu);
-        return n;
-      },
-      { replace: true },
-    );
-  return [wert, setze] as const;
 }
 
 /** Brutto/netto switch state in the URL (`betrag`, default brutto). */
@@ -326,3 +310,6 @@ export function JahreLeiste({
     </>
   );
 }
+
+/** Re-export: the hook lives in `urlParameter.ts` (also used outside Auswertungen). */
+export { useTextParam };

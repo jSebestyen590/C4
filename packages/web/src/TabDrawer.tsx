@@ -12,10 +12,19 @@ interface TabDrawerKontext {
 
 const Kontext = createContext<TabDrawerKontext | null>(null);
 const ImDrawer = createContext(false);
+const StapelTiefe = createContext(0);
 
 /** Opens an internal path in the right-hand drawer (side view next to the current page). */
 export function useTabDrawer(): TabDrawerKontext | null {
   return useContext(Kontext);
+}
+
+/**
+ * Number of open drawer levels (a level still counts while its slide-out runs). Overlays below the TabDrawer use
+ * it to ignore Escape while a TabDrawer level is above them.
+ */
+export function useTabDrawerTiefe(): number {
+  return useContext(StapelTiefe);
 }
 
 /** True inside the drawer, e.g. to hide links that navigate the main history. */
@@ -47,7 +56,7 @@ export function TabDrawerProvider({
 
   return (
     <Kontext.Provider value={wert}>
-      {children}
+      <StapelTiefe.Provider value={stapel.length}>{children}</StapelTiefe.Provider>
       {stapel.map((pfad, i) => (
         <TabDrawerEbene
           key={i}

@@ -32,6 +32,7 @@ import {
   IconConfetti,
   IconCalendar,
   IconNotes,
+  IconUserCheck,
   IconPhoto,
   IconCheck,
   IconCoin,
@@ -356,6 +357,18 @@ export function AppLayout({ children }: Readonly<{ children: ReactNode }>) {
           to: '/protokolle',
           label: 'Protokolle',
           icon: <IconNotes size={18} />,
+          show: can('protokolle:lesen'),
+        },
+        {
+          to: '/beschluesse',
+          label: 'Beschlüsse',
+          icon: <IconGavel size={18} />,
+          show: can('protokolle:lesen'),
+        },
+        {
+          to: '/wahlen',
+          label: 'Wahlen',
+          icon: <IconUserCheck size={18} />,
           show: can('protokolle:lesen'),
         },
         {

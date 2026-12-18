@@ -42,6 +42,7 @@ export * from './status';
 export * from './steuersaetze';
 export * from './statusVerlauf';
 export * from './themen';
+export * from './protokollBausteinListen';
 export * from './todos';
 export * from './trichter';
 export * from './umfragen';
