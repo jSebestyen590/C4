@@ -165,7 +165,8 @@ export function WareName({ name, to }: Readonly<{ name: ReactNode; to: string | 
       to={to}
       c="inherit"
       fw={600}
-      style={{ overflowWrap: 'anywhere' }}
+      // own line in the card: a block of at least 42px so it is a proper touch target
+      style={{ overflowWrap: 'anywhere', display: 'flex', alignItems: 'center', minHeight: 42 }}
       onClick={(e) => e.stopPropagation()}
     >
       {name}

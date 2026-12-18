@@ -1,15 +1,4 @@
-import {
-  Alert,
-  Anchor,
-  Button,
-  Group,
-  Loader,
-  Paper,
-  Stack,
-  Switch,
-  TagsInput,
-  Text,
-} from '@mantine/core';
+import { Alert, Button, Group, Loader, Paper, Stack, Switch, TagsInput, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -160,9 +149,9 @@ export function AngebotWareAbschnitt({ wareId }: Readonly<{ wareId: string }>) {
     <Stack>
       <AngebotWareEinstellungen key={wareId} eintrag={eintrag} />
       <AngebotTrefferKompakt eintrag={eintrag} />
-      <Anchor component={Link} to={`/angebote/merkliste/${wareId}`}>
+      <Button component={Link} to={`/angebote/merkliste/${wareId}`} variant="default">
         Alle Treffer und Zuordnungen
-      </Anchor>
+      </Button>
     </Stack>
   );
 }

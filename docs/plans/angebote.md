@@ -201,7 +201,7 @@ Anschließend folgen PR und Deploy nach dev; nach dem Deploy einmal „Jetzt abr
 
 ### Suchbegriff einer Ware pflegen
 
-Route: /angebote/merkliste · Breite: Telefon · Spec: ja (ändert Daten)
+Route: /angebote/merkliste · Breite: Telefon · Spec: angebote.spec.ts
 Vorbedingung: Abruf gelaufen (Stand je Markt vorhanden); Ware "Coca Cola" existiert, ist aktiv und hat ein Gebinde 1l
 
 1. Feld "Ware suchen" = "Cola"
@@ -214,7 +214,7 @@ Vorbedingung: Abruf gelaufen (Stand je Markt vorhanden); Ware "Coca Cola" existi
 
 ### Ware vom Vergleich ausnehmen
 
-Route: /angebote/merkliste/:wareId · Breite: Telefon · Spec: ja (ändert Daten)
+Route: /angebote/merkliste/:wareId · Breite: Telefon · Spec: angebote.spec.ts
 Vorbedingung: Ware "Coca Cola" mit aktuellen Treffern; Detailseite der Ware geöffnet
 
 1. Schalter "In Angeboten vergleichen" ausschalten
@@ -232,7 +232,7 @@ Vorbedingung: Ware "Coca Cola" mit aktuellen Treffern; Detailseite der Ware geö
 
 ### Merkliste: Vergleich sammeln und speichern
 
-Route: /angebote/merkliste · Breite: Telefon · Spec: ja (ändert Daten)
+Route: /angebote/merkliste · Breite: Telefon · Spec: angebote.spec.ts
 Vorbedingung: Mindestens zwei aktive Waren im Vergleich (z. B. „Coca Cola" und „Apfelsaft"), beide Schalter an. Keine ungespeicherten Änderungen. Zum Aufräumen am Ende Schalter wieder an und speichern.
 
 1. Klick Schalter „Coca Cola in Angeboten vergleichen" (aus)
@@ -255,7 +255,7 @@ Hinweis für die Spec: Karten und Tabelle stehen beide im DOM; nur sichtbare Sch
 
 ### Aus dem Vergleich kuratieren
 
-Route: /angebote · Breite: Telefon · Spec: ja (ändert Daten: Ausschluss anlegen und aufheben)
+Route: /angebote · Breite: Telefon · Spec: angebote.spec.ts
 Vorbedingung: Ware „Jameson“ mit mindestens zwei Märkten im Angebot (Treffer von Globus, Selgros und HIT), Nutzer mit Admin-Recht. Bei einem Spec-Lauf eine eigene Ware mit Präfix E2E anlegen, falls die dev-Daten nicht stabil sind.
 
 1. Klick auf Reiter „Nach Ware“ (Standard)
@@ -277,7 +277,7 @@ Zusätzlich Breite Desktop (ab 768 px), Zeilenklick in Nach Ware öffnet die Det
 
 ### Treffer fest zuordnen, ausschließen, aufheben
 
-Route: /angebote/merkliste/:wareId · Breite: Telefon · Spec: ja (ändert Daten)
+Route: /angebote/merkliste/:wareId · Breite: Telefon · Spec: angebote.spec.ts
 Vorbedingung: Ware mit Treffern, z. B. "Coca Cola"
 
 1. Klick Button "Aktionen für Coca Cola 1L", Klick Menüpunkt "Fest zuordnen"
@@ -439,4 +439,4 @@ Typecheck, Lint, Format und Build grün. Auf dev deployt (17.12.); `pnpm e2e` ge
 - Bei Kaufland ist `marke` gleich dem Titel-Anfang (Kaufland liefert keine eigene Marke).
 - Auf dev steht „Coca Cola“ (Suchbegriff „Coca-Cola 1L“) auf der Merkliste von Testuser2; der Smoke der Detailroute braucht
   mindestens einen Eintrag, sonst wird sie übersprungen.
-- Flow-Specs für die Prüfabläufe mit `Spec: ja` stehen noch aus (letzte Feedback-Runde).
+- Flow-Specs: `packages/e2e/angebote.spec.ts` (fünf Abläufe, grün auf dev).
