@@ -317,7 +317,7 @@ Vorbedingung: Abruf vorhanden; eine aktive Ware (z. B. "Coca Cola") mit Angebote
 
 ## Stand der Umsetzung
 
-Stand 17.12.2026, Branch `angebote`, Draft-PR #165, `main` (mit E2) eingemergt. Alle Phasen 0–5 umgesetzt; Tests,
+Stand 18.12.2026 (zuletzt 7a5228e, auf dev deployt), Branch `angebote`, Draft-PR #165, `main` (mit E2) eingemergt. Alle Phasen 0–5 umgesetzt; Tests,
 Typecheck, Lint, Format und Build grün. Auf dev deployt (17.12.); `pnpm e2e` gegen dev grün für die Angebote-Routen (Smoke `phone` inkl. Detailroute 7/7),
 `browser-check` am Handy ok, erster „Jetzt abrufen“ auf dev lief für alle vier Märkte ohne Fehler.
 
@@ -439,4 +439,7 @@ Typecheck, Lint, Format und Build grün. Auf dev deployt (17.12.); `pnpm e2e` ge
 - Bei Kaufland ist `marke` gleich dem Titel-Anfang (Kaufland liefert keine eigene Marke).
 - Auf dev steht „Coca Cola“ (Suchbegriff „Coca-Cola 1L“) auf der Merkliste von Testuser2; der Smoke der Detailroute braucht
   mindestens einen Eintrag, sonst wird sie übersprungen.
-- Flow-Specs: `packages/e2e/angebote.spec.ts` (fünf Abläufe, grün auf dev).
+- Flow-Specs: `packages/e2e/angebote.spec.ts` (fünf Abläufe mit eigenen E2E-Waren, räumen auf; grün auf dev). Voller `pnpm e2e`
+  gegen dev (18.12., Stand 7a5228e): 336 grün, `schulungen.spec.ts` einmal flaky, `passwort.spec.ts` rot wegen
+  Cognito-Drosselung („Zu viele Versuche“) nach wiederholten Läufen, nicht Angebote. Merge-Gate für Angebote leer.
+- Letzte Feedback-Runde abgeschlossen (Nutzer: „Passt alles“); bereit zum Merge nach OK und grüner CI.
