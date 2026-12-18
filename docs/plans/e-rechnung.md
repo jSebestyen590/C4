@@ -624,3 +624,66 @@ Route: /finanzen/belege?reiter=posteingang und /finanzen/posteingang/<id> · Bre
 
 1. Reiter „Posteingang“ öffnen, dann einen Eintrag öffnen
    Erwartet: Liste als Karten (ganze Karte klickbar), kein horizontales Scrollen (scrollWidth 375), Buttons und Reiter ≥42 px hoch; das Info-Symbol neben der Ansicht-Auswahl öffnet per Tippen die Erklärung der vier Ansichten; auf der Detailseite stehen Aktionen und Dateivorschau untereinander.
+
+### Rechnungs-Einstellungen mit Anschriftsfeldern speichern
+
+Route: /finanzen/rechnungen/einstellungen · Breite: Desktop (Telefon nur Layoutprüfung, deckt der Smoke-Test ab) · Spec: ja (ändert Daten, Finanzen-Pfad)
+Vorbedingung: Angemeldet als Admin (Testuser2). Die übrigen Pflichtfelder (Vereinsname, Steuernummer, Bank, IBAN, BIC) sind gefüllt. Straße, PLZ und Ort sind zuvor leer, oder es läuft der Fehlerfall zuerst.
+
+1. Feld "Straße und Hausnummer" leeren, Feld "PLZ" leeren, Feld "Ort" leeren
+2. Klick Button "Speichern"
+   Erwartet: Fehler "Bitte gib die Straße an.", "Bitte gib die PLZ an.", "Bitte gib den Ort an." und "Bitte prüfe die markierten Felder."; nichts gespeichert
+3. Feld "Land" = "d"
+   Erwartet: Feld zeigt "D"
+4. Feld "Straße und Hausnummer" = "Musterstraße 1", Feld "PLZ" = "04109", Feld "Ort" = "Leipzig"
+5. Klick Button "Speichern"
+   Erwartet: Fehler "Bitte gib den Ländercode mit zwei Großbuchstaben an (z. B. DE)."
+6. Feld "Land" = "DE"
+7. Feld "Name (optional)" (unter "Ansprechpartner:in (optional)") = "E2E Kontakt"
+8. Feld "Telefon (optional)" = "0341 123456"
+9. Feld "E-Mail (optional)" = "kontakt@example.org"
+10. Feld "E-Mail-Absender für Rechnungen (optional)" = "rechnung@example.org"
+11. Klick Button "Speichern"
+12. Seite neu laden
+    Erwartet: Keine Fehlermeldung. Nach dem Neuladen enthalten die Felder die eingegebenen Werte (Straße "Musterstraße 1", PLZ "04109", Ort "Leipzig", Land "DE", Name "E2E Kontakt", Telefon, E-Mail, Absender). "Betreff (optional)" enthält "Rechnung {nummer}" und "Text (optional)" beginnt mit "Guten Tag,". Der Stand zeigt das aktuelle Datum und "zuletzt geändert von Testuser2". Hinweis: Die Erfolgs-Meldung nach dem Speichern wurde nicht beobachtet, vor dem Spec prüfen, ob sie existiert und wie sie lautet.
+
+### Rechnungsempfänger mit Anschriftsfeldern und Käuferreferenz anlegen und bearbeiten
+
+Route: /finanzen/rechnungsempfaenger · Breite: Desktop (Telefon nur Layout) · Spec: ja (ändert Daten, Finanzen-Pfad)
+Vorbedingung: Testuser2 (Admin) angemeldet; kein Empfänger "E2E Empfänger A1" vorhanden, sonst Namen mit Suffix verwenden oder den vorhandenen archivieren.
+
+1. Klick Button "Neuer Empfänger"
+2. Klick Button "Anlegen" bei leeren Feldern
+   Erwartet: Fehlermeldungen "Bitte gib einen Namen ein.", "Bitte gib die Straße an.", "Bitte gib die PLZ an.", "Bitte gib den Ort an."; Dialog bleibt offen
+3. Feld "Name" = "E2E Empfänger A1"; Feld "Straße und Hausnummer" = "Hauptstraße 5"; Feld "PLZ" = "10115"; Feld "Ort" = "Berlin"; Feld "Land" bleibt "DE"
+4. Feld "Käuferreferenz (optional)" = "E2E-REF-1"; Feld "E-Mail (optional)" = "einkauf@example.org"
+5. Klick Button "Anlegen"
+   Erwartet: Dialog schließt; Liste enthält "E2E Empfänger A1" mit "Hauptstraße 5", "10115 Berlin", "einkauf@example.org" und "Käuferreferenz: E2E-REF-1"; "DE" wird nicht angezeigt.
+6. Klick Button "Bearbeiten" in der Karte "E2E Empfänger A1"
+   Erwartet: Felder vorbelegt mit "E2E Empfänger A1", "Hauptstraße 5", "10115", "Berlin", "DE", "E2E-REF-1", "einkauf@example.org"
+7. Feld "Land" = "AT"; Feld "PLZ" = "1010"; Feld "Ort" = "Wien"; Feld "Käuferreferenz (optional)" leeren; Klick Button "Speichern"
+   Erwartet: Karte zeigt "Hauptstraße 5", "1010 Wien", "AT"; kein "Käuferreferenz:" mehr
+8. Klick Button "Bearbeiten"; Land = "DE", PLZ = "10115", Ort = "Berlin", Käuferreferenz = "E2E-REF-1"; Klick Button "Speichern"
+   Erwartet: Karte zeigt "10115 Berlin" und "Käuferreferenz: E2E-REF-1", ohne "AT"-Zeile
+9. Route /finanzen/rechnungen/neu: Feld "Mitglied oder externen Empfänger suchen" anklicken, "E2E Empf" tippen
+   Erwartet: Option „E2E Empf“ als neuen Empfänger anlegen und Option "E2E Empfänger A1" erscheinen
+10. Klick Option „E2E Empf“ als neuen Empfänger anlegen
+    Erwartet: Dialog "Neuer Empfänger" mit Name "E2E Empf" vorbelegt und denselben Feldern
+11. Klick Button "Abbrechen"; im Empfänger-Feld "E2E Empfänger A1" wählen
+    Erwartet: Empfängerblock zeigt "E2E Empfänger A1", "Hauptstraße 5", "10115 Berlin"; URL wechselt auf /finanzen/rechnungen/entwurf/<id>
+
+### Rechnung mit Freitext-Einheit und Käuferreferenz stellen
+
+Route: /finanzen/rechnungen/neu (oder Entwurf) · Breite: Desktop (Telefon nur Layout) · Spec: ja (ändert Daten, Finanzen)
+Vorbedingung: Externer Empfänger "E2E Empfänger A1" mit Käuferreferenz "E2E-REF-1", Adresse Hauptstraße 5, 10115 Berlin; Einstellungen mit Absender-Straße/PLZ/Ort und Ansprechpartner "E2E Kontakt"; Erlös-Kategorie "Erlöse Test"
+
+1. Combobox "Mitglied oder externen Empfänger suchen" = "E2E Empfänger A1" wählen
+2. Feld "Leistungsdatum" = heutiges Datum (TT.MM.JJJJ)
+3. Feld "Betreff" = "E2E Rechnung Einheit"
+4. Umschalter "Preise sind" auf "Brutto"
+5. Freitext Zeile 1: Textfeld "Text" = "E2E Aufbauhilfe", "Anzahl" = 3, Combobox "Einheit" = "Stunde", "Einzelpreis (brutto)" = "19,99", "Steuersatz" = 19, "Erlös-Kategorie" = "Erlöse Test"
+6. Freitext Zeile 2: "Text" = "E2E Pauschale", "Anzahl" = 1, "Einheit" bleibt "Stück", "Einzelpreis" = "0,16", "Steuersatz" = 7, "Erlös-Kategorie" = "Erlöse Test"
+7. Prüfen: Steuersatz-Auswahl bietet nur "19" und "7" (kein 0); Einheit-Auswahl enthält Stück, Liter, Kilogramm, Stunde, Tag, Pauschale, Kasten; Ware-Zeile hat keine Einheit; Summe "60,13 €"
+8. Seite neu laden (Autosave): Zeile 1 zeigt Einheit "Stunde"
+9. Klick Button "Prüfen und stellen", im Dialog Klick Button "Rechnung stellen"
+   Erwartet: Weiterleitung auf /finanzen/rechnungen/<id>; Überschrift "Rechnung NNN-2026" mit "GESTELLT"; Empfänger mit "Hauptstraße 5", "10115 Berlin", "Ihre Referenz: E2E-REF-1"; Posten 1 enthält "E2E Aufbauhilfe" und darunter "Stunde", Posten 2 ohne Einheitenzeile; Summe "60,13 €" (Netto 19 % 50,39 €, USt 9,58 €; 7 % 0,15 € und 0,01 €); Abschnitt PDF mit Button "Rechnung-NNN-2026.pdf öffnen" (kein Hinweis "PDF erzeugen"); PDF zeigt Absenderzeile mit "Musterstraße 1, 04109 Leipzig", "Ihre Referenz E2E-REF-1", "Stunde" unter Posten 1 und Fußzeile "E2E Kontakt" (PDF-Text nur visuell geprüft)
