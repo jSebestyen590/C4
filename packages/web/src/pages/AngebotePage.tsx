@@ -23,7 +23,15 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { formatEuro, marktVon, wirksamerPreis, type VergleichDto } from '@c4/shared';
 import { unwrap, useApi } from '../api';
 import { useAuth } from '../auth';
-import { AbrufStand, AngebotPreis, AngebotTitel, AppBadge } from '../AngebotAnzeige';
+import {
+  AbrufStand,
+  AngebotPreis,
+  AngebotTitel,
+  AppBadge,
+  useKlickZu,
+  wareDetailLink,
+  WareName,
+} from '../AngebotAnzeige';
 import { AKTIVE_MAERKTE, angeboteKeys, gueltigText, grundpreisText } from '../angeboteDaten';
 import { AngebotTagesUebersicht } from '../AngebotTagesUebersicht';
 import { KartenOderTabelle } from '../KartenOderTabelle';
@@ -83,7 +91,10 @@ export function AngebotePage() {
                 ]}
               />
               {nachTag ? (
-                <AngebotTagesUebersicht vergleiche={vergleich.data.vergleich} />
+                <AngebotTagesUebersicht
+                  vergleiche={vergleich.data.vergleich}
+                  darfVerwalten={darfVerwalten}
+                />
               ) : (
                 <KartenOderTabelle
                   ab="md"
@@ -91,7 +102,9 @@ export function AngebotePage() {
                   zeilenKey={(v) => v.wareId}
                   kartenAlsStapel
                   minWidth={640}
-                  karte={(v) => <MerklisteKarte eintrag={v} />}
+                  karte={(v) => (
+                    <MerklisteKarte eintrag={v} to={wareDetailLink(v.wareId, darfVerwalten)} />
+                  )}
                   kopf={
                     <Table.Tr>
                       <Table.Th>Ware</Table.Th>
@@ -100,7 +113,9 @@ export function AngebotePage() {
                       ))}
                     </Table.Tr>
                   }
-                  zeile={(v) => <WarenZeile eintrag={v} />}
+                  zeile={(v) => (
+                    <WarenZeile eintrag={v} to={wareDetailLink(v.wareId, darfVerwalten)} />
+                  )}
                 />
               )}
             </>
@@ -113,14 +128,19 @@ export function AngebotePage() {
   );
 }
 
-function MerklisteKarte({ eintrag }: Readonly<{ eintrag: VergleichDto }>) {
+/** Card of a Ware; with `to` the whole card opens the Ware's Angebote detail page. */
+function MerklisteKarte({
+  eintrag,
+  to,
+}: Readonly<{ eintrag: VergleichDto; to: string | undefined }>) {
   const [offen, setOffen] = useState(false);
+  const klickZu = useKlickZu();
   const [bester, ...weitere] = eintrag.treffer;
   return (
-    <Paper withBorder p="md">
+    <Paper withBorder p="md" {...klickZu(to)}>
       <Stack gap="xs">
         <Text fw={600} style={{ overflowWrap: 'anywhere' }}>
-          {eintrag.name}
+          <WareName name={eintrag.name} to={to} />
         </Text>
         {bester && (
           <TrefferZeile treffer={bester} standardGebinde={eintrag.standardGebinde} gross />
@@ -132,7 +152,10 @@ function MerklisteKarte({ eintrag }: Readonly<{ eintrag: VergleichDto }>) {
               color="gray"
               justify="space-between"
               rightSection={offen ? <IconChevronUp size={18} /> : <IconChevronDown size={18} />}
-              onClick={() => setOffen(!offen)}
+              onClick={(e) => {
+                e.stopPropagation();
+                setOffen(!offen);
+              }}
               aria-expanded={offen}
             >
               Weitere Märkte ({weitere.length})
@@ -156,7 +179,8 @@ function MerklisteKarte({ eintrag }: Readonly<{ eintrag: VergleichDto }>) {
 }
 
 /** Table row of a Ware: one column per active market with its best offer, the cheapest market highlighted. */
-function WarenZeile({ eintrag }: Readonly<{ eintrag: VergleichDto }>) {
+function WarenZeile({ eintrag, to }: Readonly<{ eintrag: VergleichDto; to: string | undefined }>) {
+  const klickZu = useKlickZu();
   // Treffer come cheapest first; every market tied with the first one is highlighted.
   const preis = (t: VergleichDto['treffer'][number]) =>
     t.gebindePreis?.cent ?? wirksamerPreis(t.angebot);
@@ -165,9 +189,9 @@ function WarenZeile({ eintrag }: Readonly<{ eintrag: VergleichDto }>) {
     bester ? eintrag.treffer.filter((t) => preis(t) === preis(bester)).map((t) => t.markt) : [],
   );
   return (
-    <Table.Tr>
+    <Table.Tr {...klickZu(to)}>
       <Table.Td fw={600} miw={160}>
-        {eintrag.name}
+        <WareName name={eintrag.name} to={to} />
       </Table.Td>
       {AKTIVE_MAERKTE.map((m) => {
         const t = eintrag.treffer.find((x) => x.markt === m.id);

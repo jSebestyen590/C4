@@ -11,10 +11,9 @@ import {
   type VergleichDto,
 } from '@c4/shared';
 import { formatTagKurz } from './datum';
-import { AppBadge } from './AngebotAnzeige';
+import { AppBadge, useKlickZu, wareDetailLink, WareName } from './AngebotAnzeige';
 import { AKTIVE_MAERKTE, gebindePreisText, gebindeRechnungText } from './angeboteDaten';
 
-/** Merkliste by day: per day the Waren with the offers valid that day, per market the cheapest. */
 /** Small calculation of a scaled Gebindepreis (`6 × 3,99 € = 23,94 €`), wraps below the price. */
 function rechnung(
   m: { angebot: AngebotDto; gebindePreis: AngebotGebindePreis | null },
@@ -30,7 +29,15 @@ function rechnung(
   );
 }
 
-export function AngebotTagesUebersicht({ vergleiche }: Readonly<{ vergleiche: VergleichDto[] }>) {
+/**
+ * Merkliste by day: per day the Waren with the offers valid that day, per market the cheapest. With
+ * `darfVerwalten` a card/row opens the Ware's Angebote detail page.
+ */
+export function AngebotTagesUebersicht({
+  vergleiche,
+  darfVerwalten,
+}: Readonly<{ vergleiche: VergleichDto[]; darfVerwalten: boolean }>) {
+  const klickZu = useKlickZu();
   const heute = heuteBerlin();
   const tage = tagesUebersicht(vergleiche, heute);
   if (tage.length === 0)
@@ -56,9 +63,9 @@ export function AngebotTagesUebersicht({ vergleiche }: Readonly<{ vergleiche: Ve
                 {t.waren.map((w) => {
                   const guenstigster = w.maerkte.length > 1 ? w.maerkte[0]?.markt : undefined;
                   return (
-                    <Table.Tr key={w.wareId}>
+                    <Table.Tr key={w.wareId} {...klickZu(wareDetailLink(w.wareId, darfVerwalten))}>
                       <Table.Td fw={600} style={{ overflowWrap: 'anywhere' }}>
-                        {w.name}
+                        <WareName name={w.name} to={wareDetailLink(w.wareId, darfVerwalten)} />
                       </Table.Td>
                       {AKTIVE_MAERKTE.map((mk) => {
                         const m = w.maerkte.find((x) => x.markt === mk.id);
@@ -99,10 +106,16 @@ export function AngebotTagesUebersicht({ vergleiche }: Readonly<{ vergleiche: Ve
             </Table>
           </Table.ScrollContainer>
           {t.waren.map((w) => (
-            <Paper hiddenFrom="md" key={w.wareId} withBorder p="sm">
+            <Paper
+              hiddenFrom="md"
+              key={w.wareId}
+              withBorder
+              p="sm"
+              {...klickZu(wareDetailLink(w.wareId, darfVerwalten))}
+            >
               <Stack gap={4}>
                 <Text fw={600} style={{ overflowWrap: 'anywhere' }}>
-                  {w.name}
+                  <WareName name={w.name} to={wareDetailLink(w.wareId, darfVerwalten)} />
                 </Text>
                 {w.maerkte.map((m) => (
                   <Group key={m.markt} gap="xs" align="center">

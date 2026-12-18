@@ -1,4 +1,6 @@
-import { Alert, Badge, Group, Stack, Text } from '@mantine/core';
+import { Alert, Anchor, Badge, Group, Stack, Text } from '@mantine/core';
+import type { ReactNode } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   formatEuro,
   marktVon,
@@ -137,5 +139,36 @@ export function AbrufStand({ stand }: Readonly<{ stand: AbrufStandDto[] }>) {
         </Alert>
       )}
     </Stack>
+  );
+}
+
+/**
+ * Link of a Ware's Angebote detail page (Fest zuordnen, Ausschließen) for whoever may manage them, else undefined.
+ * Cards and rows of the comparison open it on click (`useKlickZu`), the name is the keyboard-reachable link.
+ */
+export const wareDetailLink = (wareId: string, darfVerwalten: boolean) =>
+  darfVerwalten ? `/angebote/merkliste/${wareId}` : undefined;
+
+/** Props that make a card or table row open `to` on click (nothing without `to`). */
+export function useKlickZu() {
+  const navigate = useNavigate();
+  return (to: string | undefined) =>
+    to ? { style: { cursor: 'pointer' }, onClick: () => void navigate(to) } : {};
+}
+
+/** Ware name, with `to` as a link that does not also trigger the surrounding card's click. */
+export function WareName({ name, to }: Readonly<{ name: ReactNode; to: string | undefined }>) {
+  if (!to) return <>{name}</>;
+  return (
+    <Anchor
+      component={Link}
+      to={to}
+      c="inherit"
+      fw={600}
+      style={{ overflowWrap: 'anywhere' }}
+      onClick={(e) => e.stopPropagation()}
+    >
+      {name}
+    </Anchor>
   );
 }

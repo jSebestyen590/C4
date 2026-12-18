@@ -366,6 +366,9 @@ Typecheck, Lint, Format und Build grün. Auf dev deployt (17.12.); `pnpm e2e` ge
 - Detailseite: Button „Aufheben“ bei festen/ausgeschlossenen Angeboten schrumpfte neben langen Titeln (`Group nowrap`) und
   wurde abgeschnitten; jetzt `flexShrink: 0`.
 
+- `/angebote` „Nach Ware“ und „Nach Tag“: Karte/Zeile öffnet mit `angebote:verwalten` die Angebote-Detailseite der Ware
+  (Kuratieren direkt aus dem Vergleich), Name als Link, „Weitere Märkte“ navigiert nicht.
+
 ### Ergebnis Phase 0 (Spike per curl, ohne Login)
 
 - **Kaufland Paunsdorf:** Filiale `DE3140` (aus `https://filiale.kaufland.de/.klstorefinder.json`), Auswahl per Cookie
