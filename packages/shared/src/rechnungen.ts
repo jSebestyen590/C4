@@ -203,6 +203,17 @@ export function kontaktBilden(k: {
 }
 
 /**
+ * `"04109 Leipzig"` → PLZ and Ort: five digits, whitespace, then the Ort. No regex on the user input
+ * (CodeQL: polynomial backtracking).
+ */
+function plzOrtTrennen(zeile: string): { plz: string; ort: string } | null {
+  const plz = zeile.slice(0, 5);
+  const ort = zeile.slice(5).trim();
+  const istPlz = plz.length === 5 && [...plz].every((c) => c >= '0' && c <= '9');
+  return istPlz && ort !== '' && zeile[5]!.trim() === '' ? { plz, ort } : null;
+}
+
+/**
  * Splits the free-text address of a member profile (lines, last line `PLZ Ort`) into the parts of
  * an e-invoice. Without a 5-digit PLZ in the last line `plz` is null and the last line is the `ort`;
  * a single line without PLZ is the `strasse` (no `ort`). A trailing line naming Germany is dropped.
@@ -222,18 +233,13 @@ export function adresseZerlegen(text: string): {
     zeilen = zeilen.slice(0, -1);
   if (zeilen.length === 1) {
     // "Musterstr. 5, 04109 Leipzig" on one line
-    const m = /^(.*?),\s*(\d{5})\s+(.+)$/.exec(zeilen[0]!);
-    if (m) zeilen = [m[1]!.trim(), `${m[2]} ${m[3]!.trim()}`];
+    const komma = zeilen[0]!.lastIndexOf(',');
+    const rest = komma < 0 ? '' : zeilen[0]!.slice(komma + 1).trim();
+    if (plzOrtTrennen(rest)) zeilen = [zeilen[0]!.slice(0, komma).trim(), rest];
   }
   const letzte = zeilen[zeilen.length - 1] ?? '';
-  const plzOrt = /^(\d{5})\s+(.+)$/.exec(letzte);
-  if (plzOrt)
-    return {
-      strasse: zeilen.slice(0, -1).join('\n'),
-      plz: plzOrt[1]!,
-      ort: plzOrt[2]!,
-      land: 'DE',
-    };
+  const plzOrt = plzOrtTrennen(letzte);
+  if (plzOrt) return { strasse: zeilen.slice(0, -1).join('\n'), ...plzOrt, land: 'DE' };
   if (zeilen.length <= 1) return { strasse: letzte, plz: null, ort: '', land: 'DE' };
   return { strasse: zeilen.slice(0, -1).join('\n'), plz: null, ort: letzte, land: 'DE' };
 }

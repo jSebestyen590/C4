@@ -373,6 +373,19 @@ describe('Anschrift und Kontakt', () => {
 });
 
 describe('adresseZerlegen', () => {
+  it('stays fast on long runs of whitespace (no backtracking)', () => {
+    const leer = ' '.repeat(100_000);
+    const start = performance.now();
+    adresseZerlegen(`a,${leer}12345${leer}`);
+    adresseZerlegen(`12345${leer}x${leer}\n${leer}`);
+    expect(adresseZerlegen(`Weg 1,${leer}04109${leer}Leipzig`)).toEqual({
+      strasse: 'Weg 1',
+      plz: '04109',
+      ort: 'Leipzig',
+      land: 'DE',
+    });
+    expect(performance.now() - start).toBeLessThan(500);
+  });
   it('splits street lines and PLZ Ort', () => {
     expect(adresseZerlegen('Musterstr. 5\n04109 Leipzig')).toEqual({
       strasse: 'Musterstr. 5',

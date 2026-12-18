@@ -269,6 +269,36 @@ Rechnungstext und Kategorie aus dem letzten Beleg. Gelernte Zuordnung, keine KI 
   der Positionen werden per Restverteilung so gerundet, dass ihre Summe dem Satz-Netto entspricht. Durch Schematron
   (BR-CO-10, BR-CO-17, BR-S-08) absichern; Testfälle mit krummen Brutto-Preisen.
 
+## Stand der Umsetzung (A1, 12/2026)
+
+Branch `e-rechnung-ausgang-stammdaten`, PR #166, auf dev deployt. Migrationen 0384–0404 (alle Spalten `text`,
+nullable, ohne DB-Default; `land` schreibt die API immer, Standard `DE`; down bei Insert-only-Tabellen `SELECT 1`).
+
+| Bereich | Dateien                                                                                                                                                                                                                                                                                                                 |
+| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Shared  | `packages/shared/src/rechnungen.ts`: `anschriftBilden`, `kontaktBilden`, `adresseZerlegen`, `landFeld`, `RECHNUNG_VERSAND_*`, `rechnungVersandFuellen`, `RECHNUNG_EINHEIT_CODES`, `RECHNUNG_STEUERKATEGORIE`, `rechnungBerechnen` (Typ `RechnungBerechnung` mit `nettoCent`, `pfandNettoCent`, intern `nettoVerteilen`) |
+| API     | `packages/api/src/finanzenRechnungen.ts` (+ `.fake.ts`), `routes/finanzenRechnungen.ts` (`mitgliedEmpfaenger` mit `adresseZerlegen`), `db/schema.ts`                                                                                                                                                                    |
+| Web     | `AdressFelder.tsx` (neu), `pages/FinanzenRechnungEinstellungenPage.tsx`, `RechnungsempfaengerDialog.tsx`, `RechnungPosten.tsx`, `rechnungFormular.ts`, `rechnung/pdf/RechnungPdf.tsx`, `pages/FinanzenRechnungDetailPage.tsx`, `i18n.ts` (`RECHNUNG_EINHEIT_LABELS`)                                                    |
+
+Abweichungen und Entscheidungen:
+
+- `anschrift` **und** `kontakt` des Vereins werden aus den Feldern gebildet (kein Freitext „Kontakt“ mehr), das PDF liest
+  sie unverändert. Der Snapshot `verein` trägt zusätzlich `strasse`, `plz`, `ort`, `land`, `kontaktName`,
+  `kontaktTelefon`, `kontaktEmail`, `rechnungEmail` (nicht die Versand-Vorlage).
+- Stellen wird abgelehnt, solange Straße, PLZ oder Ort des Vereins fehlen.
+- Einheit-Auswahl nur bei Freitext-Posten; Ware-Posten behalten `C62` (Menge = Anzahl Gebinde, Gebinde-Bezeichnung
+  bleibt in `einheit`). Für A2 prüfen, ob `XCS` für Kästen passender ist.
+- 0 % lehnt `rechnungPruefen` ab (nur Sätze > 0), die Zod-Schemas erlauben weiter 0..10000.
+- `adresseZerlegen`: letzte Zeile `PLZ Ort` (5 Ziffern), davor Straßenzeilen (A2: Zeile 1 → BT-50, 2 → BT-51,
+  3 → BT-163); „Deutschland“/„DE“ am Ende wird verworfen; eine Zeile „Weg 1, 04109 Leipzig“ wird am Komma getrennt;
+  ohne PLZ ist `plz` null.
+- Schematron: BR-CO-10, BR-S-08 und BR-CO-17 sind per Unit-Test gegen `rechnungBerechnen` abgesichert (BR-CO-17 mit
+  ≤ 1 ct; die CII-Schematron erlaubt ±1,00). Für A2 offen: dieselben Regeln am erzeugten XML per Schematron
+  (`packages/api/src/eRechnung/schematron.ts`), dazu BR-CO-15 und die Positions-Regeln (Preis × Menge).
+
+Offen: Datenexport enthält `einheitCode` und die neuen Empfängerfelder nicht. `RechnungEmpfaengerFeld` zeigt nur die
+Anschrift (ohne Käuferreferenz). Auto-fix am PR nicht aktiviert (Freigabe nötig).
+
 ## A2: ZUGFeRD erzeugen
 
 - Beim Stellen (und für Stornorechnungen, Typ 381 bzw. 384 mit Bezug BT-25 auf das Original) erzeugt der Browser wie
