@@ -8,6 +8,8 @@ const NEU = /^Neues Passwort\s*\*?$/;
 
 // Kein Trace: `fill` würde die Passwörter mitschreiben.
 test.use({ trace: 'off', screenshot: 'off' });
+// Gedrosseltes Speichern wartet bis ~2 Minuten; das Zurücksetzen im `finally` muss noch in die Laufzeit passen.
+test.setTimeout(240_000);
 
 /** Füllt den Abschnitt „Anmeldung“ aus und schickt ihn ab. */
 async function passwortSetzen(page: Page, aktuell: string, neu: string, wiederholung: string) {
@@ -17,19 +19,24 @@ async function passwortSetzen(page: Page, aktuell: string, neu: string, wiederho
   await page.getByRole('button', { name: 'Passwort speichern' }).click();
 }
 
-/** Drosselt Cognito kurz („Zu viele Versuche“, z. B. nach manuellen Fehlversuchen), nach einer Pause erneut abschicken. */
-async function mitDrosselung(page: Page, abschicken: () => Promise<void>) {
+/**
+ * Schickt ab und wartet auf „Passwort gespeichert.“. Drosselt Cognito („Zu viele Versuche“), nach einer Pause erneut.
+ * Alte Meldungen werden vorher geschlossen, sonst zählt die Meldung des vorigen Speicherns als Erfolg.
+ */
+async function speichernBisOk(page: Page, abschicken: () => Promise<void>) {
+  const gespeichert = page.getByText('Passwort gespeichert.', { exact: false });
   const gedrosselt = page.getByText('Zu viele Versuche', { exact: false });
   for (let versuch = 0; ; versuch++) {
+    await meldungenSchliessen(page).catch(() => undefined);
+    await expect(gespeichert).toHaveCount(0);
+    await expect(gedrosselt).toHaveCount(0);
     await abschicken();
     const ergebnis = await Promise.race([
-      gedrosselt.waitFor().then(() => 'gedrosselt' as const),
-      page
-        .getByText('Passwort gespeichert.', { exact: false })
-        .waitFor()
-        .then(() => 'ok' as const),
+      gedrosselt.waitFor({ timeout: 20_000 }).then(() => 'gedrosselt' as const),
+      gespeichert.waitFor({ timeout: 20_000 }).then(() => 'ok' as const),
     ]);
-    if (ergebnis === 'ok' || versuch === 3) return;
+    if (ergebnis === 'ok') return;
+    if (versuch === 3) throw new Error('Cognito drosselt weiterhin („Zu viele Versuche“)');
     await page.waitForTimeout(5_000 * (versuch + 1));
   }
 }
@@ -60,8 +67,7 @@ test('Passwort festlegen oder ändern', async ({ browser, baseURL }) => {
     // Erfolg
     // Vorher setzen: Eine gedrosselte Wiederholung kann schon gespeichert haben.
     geaendert = true;
-    await mitDrosselung(page, () => passwortSetzen(page, original, neu, neu));
-    await expect(page.getByText('Passwort gespeichert.', { exact: false })).toBeVisible();
+    await speichernBisOk(page, () => passwortSetzen(page, original, neu, neu));
     await expect(page.getByLabel('Aktuelles Passwort')).toHaveValue('');
     await expect(page.getByLabel(NEU)).toHaveValue('');
     await expect(page.getByLabel('Neues Passwort wiederholen')).toHaveValue('');
@@ -69,16 +75,19 @@ test('Passwort festlegen oder ändern', async ({ browser, baseURL }) => {
 
     // Zurück auf E2E_PASSWORD. Klappt nur, wenn Cognito das neue Passwort als aktuelles akzeptiert, und ersetzt
     // damit eine Anmeldung mit dem neuen Passwort (jede Managed-Login-Anmeldung verschickt eine Code-Mail).
-    await meldungenSchliessen(page).catch(() => undefined);
-    await mitDrosselung(page, () => passwortSetzen(page, neu, original, original));
-    await expect(page.getByText('Passwort gespeichert.', { exact: false })).toBeVisible();
+    await speichernBisOk(page, () => passwortSetzen(page, neu, original, original));
     geaendert = false;
   } finally {
-    // Notfall-Aufräumen, falls der Test nach dem Ändern abgebrochen ist.
-    if (geaendert && !page.isClosed()) {
-      await page.goto('profil');
-      await passwortSetzen(page, neu, original, original);
+    // Notfall-Aufräumen, falls der Test nach dem Ändern abgebrochen ist. Wartet auf die Bestätigung: Schlösse der
+    // Kontext direkt nach dem Klick, bliebe Testuser4 auf dem nur hier bekannten Zufallspasswort (Wiederherstellung:
+    // docs/e2e.md, „Testdaten“).
+    try {
+      if (geaendert && !page.isClosed()) {
+        await page.goto('profil');
+        await speichernBisOk(page, () => passwortSetzen(page, neu, original, original));
+      }
+    } finally {
+      await context.close();
     }
-    await context.close();
   }
 });

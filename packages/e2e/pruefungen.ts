@@ -91,6 +91,9 @@ export async function touchVerstoesse(page: Page, ausgenommen: string[] = []): P
       'input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file])',
       'textarea',
       'a[href]',
+      // Radio/Checkbox-Inputs sind ausgenommen; bei Umschaltern und Chips ist die Beschriftung das Tippziel.
+      '.mantine-SegmentedControl-label',
+      '.mantine-Chip-label',
     ].join(',');
     const funde: { hart: string[]; weich: string[] } = { hart: [], weich: [] };
     for (const el of document.querySelectorAll<HTMLElement>(auswahl)) {

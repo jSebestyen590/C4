@@ -171,7 +171,6 @@ export function AngebotMerklistePage() {
             aria-label="Filter"
             value={filter}
             onChange={(v) => setFilter(v as Filter)}
-            styles={{ label: { minHeight: 42, display: 'grid', placeItems: 'center' } }}
             data={[
               { value: 'alle', label: 'Alle' },
               { value: 'treffer', label: 'Mit Treffern' },
