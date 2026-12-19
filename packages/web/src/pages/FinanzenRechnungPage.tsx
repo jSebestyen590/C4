@@ -421,6 +421,7 @@ export function FinanzenRechnungPage() {
     aendern((f) => ({ ...f, posten: f.posten.filter((x) => x.key !== key) }));
 
   const pruefenOeffnen = async () => {
+    if (einstellungen.isPending) return; // Settings still loading: no false "not set up" message.
     setVersucht(true);
     if (fehler.length > 0) {
       document.getElementById('rechnung-fehler')?.scrollIntoView({ block: 'center' });
@@ -707,7 +708,11 @@ export function FinanzenRechnungPage() {
             )}
 
             <Group align="center" gap="md">
-              <Button type="button" onClick={() => void pruefenOeffnen()}>
+              <Button
+                type="button"
+                loading={einstellungen.isPending}
+                onClick={() => void pruefenOeffnen()}
+              >
                 Prüfen und stellen
               </Button>
               <Text size="sm" c="dimmed" visibleFrom="sm">

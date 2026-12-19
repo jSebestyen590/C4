@@ -741,7 +741,7 @@ Vorbedingung: Externer Empfänger "E2E Empfänger A1" mit Käuferreferenz "E2E-R
 
 ### Rechnung stellen und stornieren (ZUGFeRD)
 
-Route: /finanzen/rechnungen/neu · Breite: Desktop (Layout zusätzlich Telefon) · Spec: ja (ändert Daten, Finanzen-Pfad)
+Route: /finanzen/rechnungen/neu · Breite: Desktop (Layout zusätzlich Telefon) · Spec: rechnungen.spec.ts
 Vorbedingung: Testuser2 angemeldet; externer Empfänger „E2E Empfänger A1“ mit Anschrift (Hauptstraße 5, 10115 Berlin); Ware mit Gebinde und Pfand (z. B. „Altenburger Premium“, Gebinde „20 x 0,5l Flasche“, Pfand 4,50 €, 19 %, Preis 0, daher Preis in der Zeile); Erlös-Kategorie „Erlöse Test“; Verein mit USt-IdNr. oder Register.
 
 1. Seite /finanzen/rechnungen öffnen, Klick Link „Neue Rechnung“
