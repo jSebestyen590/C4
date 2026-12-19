@@ -395,7 +395,7 @@ Offen:
 
 ## Stand der Umsetzung (A3, 12/2026)
 
-Branch `e-rechnung-versand`, PR #?. Migrationen 0406 (`fin_rechnung_versand`) und 0407 (Index auf `rechnung_id`), je mit `down/`.
+Branch `e-rechnung-versand`, PR #172. Migrationen 0406 (`fin_rechnung_versand`) und 0407 (Index auf `rechnung_id`), je mit `down/`.
 Am 19.12.2026 auf dev deployt (Migrationen 0406/0407).
 
 | Bereich | Dateien                                                                                                                                                                                                                                                                                                                                                            |
