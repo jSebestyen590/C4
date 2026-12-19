@@ -59,8 +59,12 @@ export async function waehleMitglied(
   option: RegExp,
   suche: string,
 ): Promise<void> {
-  await feld.fill(suche);
-  await page.getByRole('option', { name: option }).first().click();
+  // In einem gerade geöffneten Modal kann der Fokus-Trap nach dem Tippen auf den Schließen-Knopf springen und die
+  // Liste schließen: dann erneut tippen.
+  await expect(async () => {
+    await feld.fill(suche);
+    await page.getByRole('option', { name: option }).first().click({ timeout: 2_000 });
+  }).toPass({ timeout: 10_000 });
   await page.keyboard.press('Escape');
 }
 

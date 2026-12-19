@@ -2,9 +2,9 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 
 // Weitere Testkonten auf dev mit demselben Passwort wie `E2E_USER`, nur die, mit denen sich eine Spec anmeldet: jede
-// Anmeldung im Setup verschickt eine Code-Mail und zählt zu Cognitos Drosselung. Testuser3: feedback.spec,
-// Testuser4: passwort.spec (ändert dessen Passwort). Testuser5 bleibt für manuelle Browser-Checks.
-export const WEITERE_BENUTZER = ['Testuser3', 'Testuser4'] as const;
+// Anmeldung im Setup verschickt eine Code-Mail und zählt zu Cognitos Drosselung. Testuser3: feedback.spec.
+// Testuser4/5 bleiben für manuelle Browser-Checks (Testuser4 u. a. für „Passwort ändern“).
+export const WEITERE_BENUTZER = ['Testuser3'] as const;
 export type WeitererBenutzer = (typeof WEITERE_BENUTZER)[number];
 
 export const BENUTZER_VERZEICHNIS = '.auth/benutzer';
