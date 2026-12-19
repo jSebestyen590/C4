@@ -28,8 +28,8 @@ Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und 
   Listen in Modal/Drawer nach dem kurzen iOS-Fokus-Scroll nicht versetzt sitzen.
 - Kein `inputMode` an Selects: Nicht durchsuchbare sind `readOnly` und öffnen keine Tastatur, durchsuchbare sollen sie
   am Handy öffnen.
-- 42px-Touch-Ziele für `CloseButton`, `InputClearButton` (aria-label „Leeren“), `Tabs`, `Switch`, Umschalter im
-  `PasswordInput`; `Pill` hat das aria-label „Entfernen“.
+- 42px-Touch-Ziele für `CloseButton`, `InputClearButton` (aria-label „Leeren“), `Tabs`, `Switch`, `SegmentedControl`
+  (Label), `Chip`, Umschalter im `PasswordInput`; `Pill` hat das aria-label „Entfernen“.
 - `Switch`: Das Label sitzt immer vertikal mittig zum Schalter (Theme, `labelWrapper` mit `justifyContent: 'center'`,
   da Mantine ihn als Spalte anlegt). Keine eigenen `mt`/`mb` zum Ausrichten; in einer Zeile mit Feldern reicht
   `Group align="flex-end"`, der Switch ist wie ein `md`-Feld 42px hoch.

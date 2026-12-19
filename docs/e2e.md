@@ -4,7 +4,7 @@
 
 Das Paket `packages/e2e` (`@c4/e2e`) prüft die App automatisiert im Browser (Playwright, nur Chromium) gegen
 `https://dev.c4-leipzig.de/app/` oder gegen den lokalen Stack mit dev-Ressourcen (siehe Einrichtung). Der Lauf ist deutlich billiger als ein `browser-check` im eingebauten Browser und
-wird vom `tester`-Agenten ausgeführt. Es gibt einen **Layout-Smoke-Test über alle Routen** und **Flow-Specs** (`schulungen.spec.ts`, `rechte-ueberlassen.spec.ts`, `feedback.spec.ts`, `themen.spec.ts`, `passwort.spec.ts`, `passkey-abfrage.spec.ts`). Die Tests laufen **nicht in CI**.
+wird vom `tester`-Agenten ausgeführt. Es gibt einen **Layout-Smoke-Test über alle Routen** und **Flow-Specs** (`schulungen.spec.ts`, `rechte-ueberlassen.spec.ts`, `feedback.spec.ts`, `themen.spec.ts`, `passkey-abfrage.spec.ts`). Die Tests laufen **nicht in CI**.
 
 Abschnitte: Einrichtung, Aufruf, Projekte und Prüfungen, Routen pflegen, Ausnahmen, Flow-Specs, Testdaten, Grenzen.
 
@@ -29,7 +29,9 @@ erzwingt es. Das Setup hat keine Retries. Außerdem löst es per API-Aufruf IDs 
 sie in `.auth/ids.json` ab, Schlüssel ist der Router-Pfad. Ist eine Liste leer, wird die Route mit Begründung
 übersprungen.
 
-Weitere Testkonten `Testuser3` bis `Testuser5` (gleiches Passwort wie `E2E_USER`) meldet das Setup parallel mit an und
+Weitere Testkonten (gleiches Passwort wie `E2E_USER`) meldet das Setup parallel mit an, aber nur die aus `WEITERE_BENUTZER`
+(derzeit nur `Testuser3` für `feedback.spec.ts`; jede Anmeldung verschickt eine Code-Mail und zählt zur Drosselung,
+`Testuser4` und `Testuser5` sind deshalb nicht dabei). Ein weiteres Konto nimmst du erst mit der ersten Spec auf, die sich damit anmeldet. Das Setup
 legt ihren Zustand in `.auth/benutzer/<name>.json` ab. Specs mit mehreren Beteiligten öffnen dafür einen eigenen
 Kontext: `const { context, page } = await alsBenutzer(browser, 'Testuser3', baseURL!)` aus `helfer/benutzer.ts`, am
 Ende `context.close()`. Selbst anmelden (`fill` mit Passwort) nur im Setup-Projekt, dort ist der Trace aus.
@@ -51,7 +53,7 @@ Projekte: `setup`, `phone` (375x812, Touch), `desktop` (1440x900) und `flows` (T
 - keine Console-Fehler, Page-Errors oder 5xx-Antworten
 - Seite rendert (kein „Kein Zugriff“, kein Redirect)
 - nur `phone`: Touch-Ziele mindestens 42 px, Input-Schrift mindestens 16 px. Bei Inputs zählt die Fläche des umgebenden
-  Feldes bzw. der Beschriftung (Schalter, Zeit-Segmente, Suchinput in Mehrfachauswahlen); Links im Fließtext (inline,
+  Feldes bzw. der Beschriftung (Schalter, Zeit-Segmente, Suchinput in Mehrfachauswahlen); bei Umschaltern (`SegmentedControl`) und Chips zählt die Beschriftung; Links im Fließtext (inline,
   Textblock enthält weiteren Text) sind ausgenommen, eigenständige Links (Logo, Zurück-Link) nicht
 
 Der Smoke-Test liest nur und legt nichts an.
@@ -122,8 +124,6 @@ Prod-Release darf der dev-Bestand gelöscht werden.
 
 `angebote.spec.ts`: Waren im Angebotsvergleich. Jeder Test legt per API eine Ware `E2E Cola <suffix>` (bzw. `E2E Saft`) mit Suchbegriff „Coca Cola“ an (`helfer/angebote.ts`; Warengruppe `… Gruppe` und das vorhandene 1-l-Flaschen-Gebinde, das stehen bleibt) und löscht sie in `finally` samt Warengruppe. Die echten Waren („Coca Cola“, „Apfelsaft“) werden nie verändert. Treffer hängen am täglichen Abruf: Titel und Preise werden nie fest erwartet, die Treffer-Titel kommen aus `GET /api/angebote/merkliste/:wareId/treffer`; „Kuratieren“ und „Fest zuordnen“ werden übersprungen, wenn zu wenige Märkte bzw. Treffer im Angebot sind. Mantine-Switches und Segmented-Controls: Switch mit `setChecked(..., { force: true })` bzw. `click({ force: true })`, Segmented-Controls über den Labeltext (`getByText(..., { exact: true })`, das Radio liegt außerhalb des Viewports).
 
-`passwort.spec.ts`: ändert kurz das Passwort von `Testuser4` (Zufallspasswort nur im Speicher, Trace und Screenshots aus) und setzt es sofort wieder auf `E2E_PASSWORD` zurück, mit dem neuen als „aktuellem“ Passwort; das ersetzt eine Anmeldung mit dem neuen Passwort (keine Code-Mail). Der Pool hat keine Passwort-Historie. Den Fall „falsches aktuelles Passwort“ prüft sie nicht: Jeder Fehlversuch erhöht Cognitos Sperrzähler, nach einigen Läufen drosselt Cognito das Konto ("Zu viele Versuche", bis ca. 15 Minuten). Kurze Drosselungen beim Speichern überbrückt die Spec mit Pausen. Bricht ein Lauf nach dem Ändern ab, setzt ein Admin das Passwort mit `aws cognito-idp admin-set-user-password --permanent` zurück.
-
 ## Grenzen
 
 Nur dev, nur Chromium (kein WebKit/iOS-Safari), nicht in CI. Visuelle Urteile (Überlappung, Farben) und neue, noch nicht
@@ -137,4 +137,4 @@ Sie bleiben Handarbeit für den `browser-check`-Agent.
 | Zurückgeben im Profil                  | `rechte-ueberlassen.md`  | Braucht eine Überlassung an Testuser2 von einem zweiten Account |
 | Einladung und erste Anmeldung per Code | `passwortloser-login.md` | Braucht ein echtes Postfach für Einladung und Code              |
 | Passkey hinzufügen                     | `passwortloser-login.md` | Braucht ein echtes Gerät mit Passkey auf der Cognito-Domain     |
-| Passwort ändern: falsches aktuelles    | `passwortloser-login.md` | Jeder Fehlversuch erhöht Cognitos Sperrzähler (Drosselung)      |
+| Passwort festlegen oder ändern         | `passwortloser-login.md` | Ändert echte Cognito-Zugangsdaten (Testuser4), Sperrrisiko      |
