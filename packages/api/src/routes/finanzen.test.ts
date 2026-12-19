@@ -4869,6 +4869,32 @@ describe('finanzen', () => {
       ]);
     });
 
+    it('lists the holders of the Posten buchhaltung with contact data', async () => {
+      const t = await rechnungSetup();
+      expect((await t.lesen<Dto>('admin-token', '/rechnung-einstellungen')).buchhaltung).toEqual(
+        [],
+      );
+      t.postenStore.vorstandAm.mockResolvedValue([
+        {
+          postenId: 'vorstandsvorsitz',
+          postenName: 'Vorsitz',
+          sub: 'a',
+          vorname: 'A',
+          nachname: 'B',
+        },
+        {
+          postenId: 'buchhaltung',
+          postenName: 'Finanzer:in',
+          sub: 'a',
+          vorname: 'A',
+          nachname: 'B',
+        },
+      ]);
+      const e = await t.lesen<Dto>('admin-token', '/rechnung-einstellungen');
+      expect(e.buchhaltung).toHaveLength(1);
+      expect(e.buchhaltung[0]).toMatchObject({ postenName: 'Finanzer:in' });
+    });
+
     it('manages external recipients without duplicate names', async () => {
       const t = await rechnungSetup();
       const dup = await t.roh('admin-token', 'POST', '/rechnungsempfaenger', {

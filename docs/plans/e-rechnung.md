@@ -296,6 +296,8 @@ Abweichungen und Entscheidungen:
   ≤ 1 ct; die CII-Schematron erlaubt ±1,00). Für A2 offen: dieselben Regeln am erzeugten XML per Schematron
   (`packages/api/src/eRechnung/schematron.ts`), dazu BR-CO-15 und die Positions-Regeln (Preis × Menge).
 
+Feedback 1: Im Block „Ansprechpartner:in“ übernimmt der Button „Von <Postenname> übernehmen“ (bei mehreren Besetzungen „Von <Username> übernehmen“) Name, Telefon und E-Mail der Inhaber:in des Postens `buchhaltung` in die Formularfelder (erst Speichern wirkt). Daten kommen als `buchhaltung` im DTO von `GET /api/finanzen/rechnung-einstellungen`.
+
 Offen: Datenexport enthält `einheitCode` und die neuen Empfängerfelder nicht. `RechnungEmpfaengerFeld` zeigt nur die
 Anschrift (ohne Käuferreferenz). Auto-fix am PR nicht aktiviert (Freigabe nötig).
 
@@ -639,6 +641,8 @@ Vorbedingung: Angemeldet als Admin (Testuser2). Die übrigen Pflichtfelder (Vere
 5. Klick Button "Speichern"
    Erwartet: Fehler "Bitte gib den Ländercode mit zwei Großbuchstaben an (z. B. DE)."
 6. Feld "Land" = "DE"
+   6a. Klick Button "Von Finanzer:in übernehmen" (unter "Ansprechpartner:in (optional)", nur wenn der Posten besetzt ist; sonst steht dort "Der Posten Finanzer:in ist derzeit nicht besetzt.")
+   Erwartet: Felder "Name", "Telefon", "E-Mail" enthalten die Daten der Buchhalter:in (fehlende Werte leer); noch nichts gespeichert
 7. Feld "Name (optional)" (unter "Ansprechpartner:in (optional)") = "E2E Kontakt"
 8. Feld "Telefon (optional)" = "0341 123456"
 9. Feld "E-Mail (optional)" = "kontakt@example.org"

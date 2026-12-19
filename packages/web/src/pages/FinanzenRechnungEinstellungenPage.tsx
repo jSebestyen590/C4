@@ -23,6 +23,7 @@ import {
   RECHNUNG_VERSAND_TEXT_STANDARD,
   RECHNUNG_ZAHLUNGSZIEL_STANDARD,
   rechnungEinstellungenEingabeSchema,
+  type RechnungBuchhaltungDto,
   type RechnungEinstellungenDto,
   type RechnungVorstandDto,
 } from '@c4/shared';
@@ -139,6 +140,40 @@ function VorstandAnzeige({ vorstand }: Readonly<{ vorstand: RechnungVorstandDto[
         Der Vorstand kommt aus den Posten, die als Vorstandsposten markiert sind. Auf der Rechnung
         steht er mit Klarnamen. {vorstand && vorstand.length > 0 && zumPosten}
       </Text>
+    </Stack>
+  );
+}
+
+/** Buttons that copy the contact data of the current Buchhaltung into the form (saving makes it count). */
+function BuchhaltungUebernehmen({
+  buchhaltung,
+  uebernehmen,
+}: Readonly<{
+  buchhaltung: RechnungBuchhaltungDto[];
+  uebernehmen: (b: RechnungBuchhaltungDto) => void;
+}>) {
+  if (buchhaltung.length === 0)
+    return (
+      <Text size="sm" c="dimmed">
+        Der Posten Finanzer:in ist derzeit nicht besetzt.
+      </Text>
+    );
+  return (
+    <Stack gap="xs">
+      {buchhaltung.map((b) => (
+        <Group key={b.mitglied.sub} gap="xs" align="center">
+          <Button variant="light" size="md" onClick={() => uebernehmen(b)}>
+            {buchhaltung.length === 1
+              ? `Von ${b.postenName} übernehmen`
+              : `Von ${mitgliedName(b.mitglied)} übernehmen`}
+          </Button>
+          {buchhaltung.length === 1 && (
+            <Text size="sm">
+              <StatusName status={b.mitglied.status}>{mitgliedName(b.mitglied)}</StatusName>
+            </Text>
+          )}
+        </Group>
+      ))}
     </Stack>
   );
 }
@@ -285,6 +320,20 @@ function Formular({ aktuell }: Readonly<{ aktuell: RechnungEinstellungenDto | nu
             text="Ansprechpartner:in (optional)"
             hilfe={HILFE.rechnungen.kontaktpersonEinstellung}
           />
+          {darf && (
+            <BuchhaltungUebernehmen
+              buchhaltung={aktuell?.buchhaltung ?? []}
+              uebernehmen={(b) => {
+                setGespeichert(false);
+                setWerte((w) => ({
+                  ...w,
+                  kontaktName: b.name,
+                  kontaktTelefon: b.telefon ?? '',
+                  kontaktEmail: b.email ?? '',
+                }));
+              }}
+            />
+          )}
           <FeldZeile cols={{ base: 1, sm: 3 }} spacing="md" verticalSpacing={0}>
             {text('kontaktName', 'Name', { maxLength: 120, optional: true })}
             {text('kontaktTelefon', 'Telefon', { maxLength: 40, optional: true })}

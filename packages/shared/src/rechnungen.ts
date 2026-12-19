@@ -826,6 +826,16 @@ export interface RechnungVorstandDto {
   mitglied: FinanzMitgliedDto;
 }
 
+/** A holder of the Posten `buchhaltung` with the contact data the Ansprechpartner:in can take over. */
+export interface RechnungBuchhaltungDto {
+  postenName: string;
+  mitglied: FinanzMitgliedDto;
+  /** "Vorname Nachname". */
+  name: string;
+  telefon: string | null;
+  email: string | null;
+}
+
 /** The club data of the newest `fin_rechnung_einstellungen` row. */
 export interface RechnungEinstellungenDto extends Omit<RechnungVerein, 'vorstand'> {
   id: string;
@@ -834,6 +844,8 @@ export interface RechnungEinstellungenDto extends Omit<RechnungVerein, 'vorstand
   versandText: string | null;
   /** Holders of the Vorstandsposten today (not stored with the Einstellungen). */
   vorstand: RechnungVorstandDto[];
+  /** Holders of the Posten `buchhaltung` today, for "Von Buchhaltung übernehmen". */
+  buchhaltung: RechnungBuchhaltungDto[];
   zahlungszielTage: number;
   erloesKontoWaren: string | null;
   erstelltVon: FinanzMitgliedDto | null;
