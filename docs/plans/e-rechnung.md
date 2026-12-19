@@ -515,6 +515,18 @@ Der Ablauf steht auch in `docs/finanzen.md` („Verfahrensdokumentation“).
 - IBAN/Fälligkeit aus Eingangsrechnungen für Überweisungen (mit Scheibe 6, Konto).
 - XRechnung-CIUS und Portal-Versand an Behörden, falls das häufiger wird.
 - Umstellung auf XRechnung 4.0 / EN 16931-1:2026, sobald final.
+- **Getrenntes Postfach für den Rechnungsausgang** (besprochen 12/2026, bewusst zurückgestellt: bei wenigen Ausgangsrechnungen im
+  Jahr akzeptabel). Heute senden wir aus dem Eingangs-Postfach `rechnungsmail`. Antworten auf eine Rechnung landen dort, sofern
+  `rechnungEmail` nicht als Reply-To woanders hinzeigt. Der Abruf-Job macht daraus normale Posteingang-Einträge: ohne Anhang
+  einen Eintrag ohne Datei, der verworfen wird („Geschäftsbrief (kein Beleg)“). Schickt jemand unser PDF zurück, entsteht ein
+  Eintrag mit unserer eigenen Rechnung, den die Dublettenprüfung nicht erkennt. Verbesserung:
+  - Eigener Secret-Abschnitt `rechnungsausgang` mit eigenem Postfach (z. B. `rechnungsversand@c4-leipzig.de`, dev
+    `rechnungsversand-dev@…`) mit SMTP- und IMAP-Zugang. `rechnungsmail` bleibt reiner Eingang, die SMTP-Felder dort entfallen.
+  - Antworten wie bei der Party-Mail abrufen und der Rechnung zuordnen: zuerst über `In-Reply-To`/`References` gegen
+    `fin_rechnung_versand.message_id`, sonst über eine bekannte Rechnungsnummer im Betreff. Die Antworten erscheinen im Verlauf
+    auf der Rechnungsseite, die Roh-Mail liegt im Archiv, und es gibt einen Push an `finanzen:buchen`.
+  - Offen: Umgang mit nicht zuordenbaren Mails (Liste mit Zuordnen oder im Postfach lassen) und ob man aus der App
+    zurückschreiben kann.
 
 ## Quellen
 
