@@ -43,6 +43,11 @@ export function BuchVerlauf({
                 {formatDatumZeit(e.erstelltAm)}
               </Text>
               <Group gap="xs" wrap="nowrap">
+                {e.art === 'uebertrag' && (
+                  <Badge color="blue" variant="light">
+                    Übertrag
+                  </Badge>
+                )}
                 {e.stornoVon && (
                   <Badge color="gray" variant="light">
                     Storno
@@ -58,8 +63,12 @@ export function BuchVerlauf({
                 </Text>
               </Group>
             </Group>
-            <Text style={{ overflowWrap: 'anywhere' }}>{eintragTeile(e).join(' · ') || '–'}</Text>
-            {e.text && (
+            <Text style={{ overflowWrap: 'anywhere' }}>
+              {eintragTeile(e).join(' · ') ||
+                (e.art === 'uebertrag' && !e.stornoVon ? e.text : null) ||
+                '–'}
+            </Text>
+            {e.text && !(e.art === 'uebertrag' && !e.stornoVon) && (
               <Text size="sm" c="dimmed" style={{ overflowWrap: 'anywhere' }}>
                 Begründung: {e.text}
               </Text>

@@ -104,6 +104,7 @@ export const buchRoutes = (ctx: RoutenKontext) => {
 
   const eintragDto = (v: BuchVerlaufEintrag, mitglied: MitgliedSuche): BuchEintragDto => ({
     id: v.row.id,
+    art: v.row.art ?? 'eintrag',
     abrechnungId: v.row.abrechnungId,
     stornoVon: v.row.stornoVon,
     storniert: v.storniert,

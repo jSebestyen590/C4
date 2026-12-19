@@ -11,6 +11,7 @@
     "reset": "tsx --env-file-if-exists=.env.local src/db/reset-cli.ts",
     "rollback": "tsx --env-file-if-exists=.env.local src/db/rollback-cli.ts",
     "seed": "tsx --env-file-if-exists=.env.local src/db/seed.ts",
+    "uebernahme": "tsx scripts/uebernahme/main.ts",
     "statements": "tsx --env-file-if-exists=.env.local src/db/statements-cli.ts",
     "suchindex-messen": "tsx --env-file-if-exists=.env.local src/db/suchindexMessen-cli.ts",
     "archiv-import": "tsx --env-file-if-exists=.env.local src/db/protokollArchiv-cli.ts"
