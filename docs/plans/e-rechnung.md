@@ -629,7 +629,7 @@ Route: /finanzen/belege?reiter=posteingang und /finanzen/posteingang/<id> · Bre
 
 ### Rechnungs-Einstellungen mit Anschriftsfeldern speichern
 
-Route: /finanzen/rechnungen/einstellungen · Breite: Desktop (Telefon nur Layoutprüfung, deckt der Smoke-Test ab) · Spec: ja (ändert Daten, Finanzen-Pfad)
+Route: /finanzen/rechnungen/einstellungen · Breite: Desktop (Telefon nur Layoutprüfung, deckt der Smoke-Test ab) · Spec: rechnungen.spec.ts
 Vorbedingung: Angemeldet als Admin (Testuser2). Die übrigen Pflichtfelder (Vereinsname, Steuernummer, Bank, IBAN, BIC) sind gefüllt. Straße, PLZ und Ort sind zuvor leer, oder es läuft der Fehlerfall zuerst.
 
 1. Feld "Straße und Hausnummer" leeren, Feld "PLZ" leeren, Feld "Ort" leeren
@@ -653,7 +653,7 @@ Vorbedingung: Angemeldet als Admin (Testuser2). Die übrigen Pflichtfelder (Vere
 
 ### Rechnungsempfänger mit Anschriftsfeldern und Käuferreferenz anlegen und bearbeiten
 
-Route: /finanzen/rechnungsempfaenger · Breite: Desktop (Telefon nur Layout) · Spec: ja (ändert Daten, Finanzen-Pfad)
+Route: /finanzen/rechnungsempfaenger · Breite: Desktop (Telefon nur Layout) · Spec: rechnungen.spec.ts
 Vorbedingung: Testuser2 (Admin) angemeldet; kein Empfänger "E2E Empfänger A1" vorhanden, sonst Namen mit Suffix verwenden oder den vorhandenen archivieren.
 
 1. Klick Button "Neuer Empfänger"
@@ -678,7 +678,7 @@ Vorbedingung: Testuser2 (Admin) angemeldet; kein Empfänger "E2E Empfänger A1" 
 
 ### Rechnung mit Freitext-Einheit und Käuferreferenz stellen
 
-Route: /finanzen/rechnungen/neu (oder Entwurf) · Breite: Desktop (Telefon nur Layout) · Spec: ja (ändert Daten, Finanzen)
+Route: /finanzen/rechnungen/neu (oder Entwurf) · Breite: Desktop (Telefon nur Layout) · Spec: rechnungen.spec.ts
 Vorbedingung: Externer Empfänger "E2E Empfänger A1" mit Käuferreferenz "E2E-REF-1", Adresse Hauptstraße 5, 10115 Berlin; Einstellungen mit Absender-Straße/PLZ/Ort und Ansprechpartner "E2E Kontakt"; Erlös-Kategorie "Erlöse Test"
 
 1. Combobox "Mitglied oder externen Empfänger suchen" = "E2E Empfänger A1" wählen
