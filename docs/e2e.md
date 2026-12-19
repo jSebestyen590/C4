@@ -29,7 +29,9 @@ erzwingt es. Das Setup hat keine Retries. Außerdem löst es per API-Aufruf IDs 
 sie in `.auth/ids.json` ab, Schlüssel ist der Router-Pfad. Ist eine Liste leer, wird die Route mit Begründung
 übersprungen.
 
-Weitere Testkonten `Testuser3` bis `Testuser5` (gleiches Passwort wie `E2E_USER`) meldet das Setup parallel mit an und
+Weitere Testkonten (gleiches Passwort wie `E2E_USER`) meldet das Setup parallel mit an, aber nur die aus `WEITERE_BENUTZER`
+(`Testuser3` für `feedback.spec.ts`, `Testuser4` für `passwort.spec.ts`; jede Anmeldung verschickt eine Code-Mail und zählt zur
+Drosselung, `Testuser5` ist deshalb nicht dabei). Ein weiteres Konto nimmst du erst mit der ersten Spec auf, die sich damit anmeldet. Das Setup
 legt ihren Zustand in `.auth/benutzer/<name>.json` ab. Specs mit mehreren Beteiligten öffnen dafür einen eigenen
 Kontext: `const { context, page } = await alsBenutzer(browser, 'Testuser3', baseURL!)` aus `helfer/benutzer.ts`, am
 Ende `context.close()`. Selbst anmelden (`fill` mit Passwort) nur im Setup-Projekt, dort ist der Trace aus.
