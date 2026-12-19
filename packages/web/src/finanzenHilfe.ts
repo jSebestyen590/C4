@@ -284,8 +284,16 @@ export const HILFE = {
       'Mitglieder bekommen die Rechnung mit Vor- und Nachname und der Adresse aus dem Profil; fehlt die Adresse, kann die Rechnung nicht gestellt werden. Externe Empfänger legst du hier oder unter „Empfänger“ an. Name und Anschrift werden beim Stellen in die Rechnung kopiert.',
     waren:
       'Waren stammen aus dem Lager. Der Preis gilt je Gebinde ohne Pfand und ist mit dem letzten Einkaufspreis vorbelegt (brutto). Das Pfand je Gebinde wird auf der Rechnung als eigene Zeile ausgewiesen.',
-    anschrift:
-      'Die Anschrift wird so auf die Rechnung gedruckt, Zeile für Zeile: z. B. Straße und Hausnummer, dann PLZ und Ort. Der Name steht schon darüber.',
+    kaeuferreferenz:
+      'Steht als „Ihre Referenz“ auf der Rechnung und in der E-Rechnung. Behörden verlangen hier ihre Leitweg-ID, andere Firmen oft ein Bestellzeichen. Leer lassen, wenn der Empfänger keine verlangt.',
+    kontaktpersonEinstellung:
+      'Der Ansprechpartner des Vereins steht in der E-Rechnung (Name, Telefon, E-Mail) und im Fuß der Rechnung. Leitweg-Empfänger von Behörden verlangen ihn meist.',
+    absenderMail:
+      'Von dieser Adresse geht die Rechnung per E-Mail raus und sie steht in der E-Rechnung als elektronische Adresse des Vereins.',
+    versand:
+      'Betreff und Text der Mail, mit der eine Rechnung verschickt wird. Die Platzhalter werden beim Versand durch die Werte der Rechnung ersetzt. Leer: Standardtext.',
+    einheit:
+      'Die Einheit steht in der E-Rechnung und, außer bei Stück, klein unter dem Text. Bei Waren gilt das Gebinde.',
     erloesKategorie:
       'Das Erlöskonto, auf das die Zahlung gebucht wird. Der Steuersatz wird mit dem Standard der Kategorie vorbelegt und lässt sich ändern.',
     modus:

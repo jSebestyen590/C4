@@ -11,6 +11,7 @@ import {
   InputClearButton,
   Pill,
   Popover,
+  SegmentedControl,
   Select,
   Switch,
   Tabs,
@@ -68,6 +69,10 @@ export const theme = createTheme({
     // UI corrects fixed positions for the visual viewport offset.
     Popover: Popover.extend({ defaultProps: { floatingStrategy: 'fixed' } }),
     Tabs: Tabs.extend({ styles: { tab: { minHeight: '2.625rem' } } }),
+    // Segments are tapped on their label: 42px touch target (Mantine's md is ~33px).
+    SegmentedControl: SegmentedControl.extend({
+      styles: { label: { minHeight: '2.625rem', display: 'grid', placeItems: 'center' } },
+    }),
     Switch: Switch.extend({
       styles: {
         body: { minHeight: '2.625rem', alignItems: 'center' },
@@ -94,6 +99,10 @@ export const theme = createTheme({
     }),
     TagsInput: TagsInput.extend({ defaultProps: { size: 'md' } }),
     Checkbox: Checkbox.extend({ defaultProps: { size: 'md' } }),
-    Chip: Chip.extend({ defaultProps: { size: 'md' } }),
+    // md is 32px high: 42px touch target.
+    Chip: Chip.extend({
+      defaultProps: { size: 'md' },
+      vars: () => ({ root: { '--chip-size': '2.625rem' } }),
+    }),
   },
 });

@@ -12,11 +12,12 @@ export function KennzahlKachel({
       <Text size="sm" c="dimmed">
         {label}
       </Text>
-      <Text fw={700} fz="lg" style={{ fontVariantNumeric: 'tabular-nums' }}>
+      {/* div: `wert`/`zusatz` may be block content (e.g. two lines), which a <p> must not contain. */}
+      <Text component="div" fw={700} fz="lg" style={{ fontVariantNumeric: 'tabular-nums' }}>
         {wert}
       </Text>
       {zusatz && (
-        <Text size="xs" c="dimmed">
+        <Text component="div" size="xs" c="dimmed">
           {zusatz}
         </Text>
       )}
