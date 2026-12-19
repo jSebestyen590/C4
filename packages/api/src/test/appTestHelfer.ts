@@ -994,6 +994,8 @@ export function makeApp(pingDb = async () => {}, appUrl?: string, authCacheTtlMs
     return id;
   });
   const partymail = createFakePartyMail();
+  /** The deployment environment the app reports; tests change it, e.g. to `prod` for real recipients. */
+  const betrieb = { umgebung: undefined as string | undefined };
   const rechnungsmail = createFakeRechnungsMail();
   const rechnungsmailStand = createFakeMailAbrufStore();
   const profilbilder = {
@@ -1181,6 +1183,9 @@ export function makeApp(pingDb = async () => {}, appUrl?: string, authCacheTtlMs
     freigaben,
     ordnerCache,
     ...(appUrl && { appUrl }),
+    get umgebung() {
+      return betrieb.umgebung;
+    },
     profilbilder,
     protokollbilder,
     protokollArchiv,
@@ -1264,6 +1269,7 @@ export function makeApp(pingDb = async () => {}, appUrl?: string, authCacheTtlMs
     schulungenFake,
     schulungEvents,
     partymail: partymail.zustand,
+    betrieb,
     rechnungsmail: rechnungsmail.zustand,
     rechnungsmailStand: rechnungsmailStand.zustand,
     rechnungsmailAbrufen,

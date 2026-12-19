@@ -23,12 +23,29 @@ export interface RechnungsMailEingang {
   text: string;
   zeitpunkt: Date;
   anhaenge: RechnungsMailAnhang[];
+  /** True for the mails this app sent itself (header `X-C4-Rechnungsversand`); the job does not file them. */
+  eigenerVersand?: boolean;
 }
 
 export interface RechnungsMailAbruf {
   mails: RechnungsMailEingang[];
   /** Messages that were too large or could not be parsed; they stay in the inbox. */
   uebersprungen: number;
+}
+
+/** One outgoing invoice mail (recipients are final: the redirect outside prod is already applied). */
+export interface RechnungsMailVersand {
+  rechnungId: string;
+  an: string[];
+  cc: string[];
+  betreff: string;
+  text: string;
+  anhang: { name: string; inhalt: Buffer };
+  /** Name in `From` when the secret has no `absenderName`. */
+  absenderNameStandard: string;
+  replyTo?: string;
+  /** Original recipients when the mail was redirected (header `X-C4-Umgeleitet-An`). */
+  umgeleitetAn?: string[];
 }
 
 export interface RechnungsMail {
@@ -41,4 +58,11 @@ export interface RechnungsMail {
   abrufen(max: number, fristMs: number): Promise<RechnungsMailAbruf>;
   /** Moves processed mails (by UID) into the folder `ordnerVerarbeitet`, which is created when missing. */
   verschieben(uids: number[]): Promise<void>;
+  /** The mailbox address, or null when not set up. */
+  absenderAdresse(): Promise<string | null>;
+  /**
+   * Sends the mail via SMTP (From = mailbox address) and files a copy into `ordnerGesendet` (best effort, within
+   * `fristMs`; a failure there is only logged). Throws a German error text when SMTP fails.
+   */
+  senden(mail: RechnungsMailVersand): Promise<{ messageId: string }>;
 }

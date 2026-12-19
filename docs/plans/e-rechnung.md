@@ -360,6 +360,39 @@ Offen:
 - Download bleibt wie heute; „Als versendet markieren“ für den Fall, dass die Finanzer:in selbst verschickt.
 - Hinweis im Dialog bei B2B-Empfänger ab 2028 ohne E-Mail: „E-Mail-Adresse fehlt“.
 
+### A3: Umsetzungsentscheidungen (12/2026)
+
+- **Branch** `e-rechnung-versand`, Migrationen **0406** (Tabelle `fin_rechnung_versand`) und **0407** (Index auf `rechnung_id`), je mit `down/`.
+- **Secret `rechnungsmail`** bekommt optionale Felder mit Default, damit das bestehende dev-Secret gültig bleibt:
+  `absenderName` (leer = Vereinsname aus den Einstellungen), `smtpHost` (Standard = `imapHost`), `smtpPort` (465),
+  `smtpSecure` (true), `ordnerGesendet` (`Sent`; wird wie `Verarbeitet` gesucht bzw. angelegt).
+- **Absender:** `From` ist immer die Postfach-Adresse (SMTP-Anmeldung, sonst lehnt netcup ab), Name = `absenderName` bzw.
+  Vereinsname. Ist `rechnungEmail` gesetzt und anders, wird sie `Reply-To`.
+- **Sperre außerhalb von prod (Umleitung, fail-closed):** Die Lambda bekommt `C4_ENV = var.env` (Infra), `config.ts` liest es
+  als `umgebung`. Nur bei `umgebung === 'prod'` geht die Mail an die eingegebenen Adressen. Sonst (dev, lokal, Variable fehlt)
+  ersetzt die API An und CC durch die Postfach-Adresse selbst (dev: `rechnungen-dev@c4-leipzig.de`); die ursprünglichen
+  Adressen stehen im Header `X-C4-Umgeleitet-An` und im Protokoll (`umgeleitet_an`). Betreff und Text bleiben unverändert.
+  Der Dialog zeigt die Umleitung als gelben Hinweis, die Vorbelegungs-Antwort trägt `umleitungAn`. Eine Allowlist wäre
+  bei vergessener Pflege offen; die Umleitung braucht keine Pflege.
+- **Eigene Mails im Posteingang:** Jede Versand-Mail trägt `X-C4-Rechnungsversand: <Rechnungs-Id>`. Der Abruf-Job legt für
+  solche Mails keinen Eintrag an und verschiebt sie nur nach `Verarbeitet` (umgeleitete dev-Mails landen sonst als
+  Eingangsrechnung im Posteingang).
+- **Protokoll `fin_rechnung_versand`** (nur INSERT): `id`, `rechnung_id`, `art` (`mail` | `manuell`), `an`, `cc` (kommagetrennt),
+  `betreff`, `text`, `umgeleitet_an`, `anhang_name`, `anhang_sha256`, `message_id`, `fehler`, `gesendet_von`, `gesendet_am`.
+  Ein fehlgeschlagener SMTP-Versand wird mit `fehler` protokolliert. „Als versendet markieren“ = `art manuell` mit optionaler
+  Notiz in `text`.
+- **API** (`finanzen:buchen`, nur gestellte Rechnungen mit registriertem PDF, auch Stornorechnungen):
+  `GET /finanzen/rechnungen/:id/versand` (Vorbelegung: `eingerichtet`, `absender`, `an` (E-Mail des externen Empfängers
+  bzw. Cognito-E-Mail des Mitglieds, sonst leer + `emailFehlt`), `betreff`/`text` aus `rechnungVersandFuellen`, `anhangName`,
+  `umleitungAn`), `POST /finanzen/rechnungen/:id/versand` `{ an: string[] (1–10), cc: string[] (0–10), betreff, text }`
+  (PDF aus dem Archiv, SMTP, danach IMAP APPEND in `ordnerGesendet` best effort; SMTP-Fehler → Protokoll mit `fehler`, 502),
+  `POST /finanzen/rechnungen/:id/versand/manuell` `{ notiz? }`. Das Detail-DTO trägt `versand[]` (neueste zuerst).
+- **Web:** `RechnungVersandDialog.tsx` (zwei Schritte: Bearbeiten → Vorschau → „Senden“), Adressen als `TagsInput`; Button
+  „Per Mail senden“ und „Als versendet markieren“ auf der Detailseite; Abschnitt „Versand“ mit dem Verlauf. Desktop first.
+- **Datenexport:** `rechnung_versand.csv` (Einträge mit `gesendet_am` im Zeitraum).
+- **E2E:** Specs senden nur auf dev (Umleitung greift dort ohnehin) und suchen die Mail per IMAP über den Betreff im Ordner
+  `Sent` des dev-Postfachs und in `INBOX`/`Verarbeitet` (Helfer `packages/e2e/helfer/rechnungsmail.ts`).
+
 ## Spikes (vor bzw. am Anfang der jeweiligen Phase)
 
 - **Spike V (Validierung, vor E1-Ende):** CEN-EN16931-Schematron (CII und UBL) mit `xslt3` zu SEF kompilieren

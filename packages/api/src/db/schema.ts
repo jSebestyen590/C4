@@ -2168,6 +2168,29 @@ export const finRechnungZahlungen = pgTable('fin_rechnung_zahlungen', {
   erstelltAm: timestamp('erstellt_am', { withTimezone: true }).notNull(),
 });
 
+/** Dispatch log of a Rechnung (insert-only): mails sent from the app (also failed ones) and manual marks. */
+export const finRechnungVersand = pgTable('fin_rechnung_versand', {
+  id: text('id').primaryKey(),
+  rechnungId: text('rechnung_id')
+    .notNull()
+    .references(() => finRechnungen.id),
+  art: text('art').$type<'mail' | 'manuell'>().notNull(),
+  /** Comma-separated addresses as entered. */
+  an: text('an').notNull(),
+  cc: text('cc').notNull(),
+  betreff: text('betreff').notNull(),
+  /** Mail text; the note on `manuell`. */
+  text: text('text').notNull(),
+  /** Entered To and CC (comma-separated) when the mail was redirected outside prod. */
+  umgeleitetAn: text('umgeleitet_an'),
+  anhangName: text('anhang_name'),
+  anhangSha256: text('anhang_sha256'),
+  messageId: text('message_id'),
+  fehler: text('fehler'),
+  gesendetVon: text('gesendet_von').notNull(),
+  gesendetAm: timestamp('gesendet_am', { withTimezone: true }).notNull(),
+});
+
 /** The PDF of a Rechnung in the archive bucket (insert-only, one file per Rechnung). */
 export const finRechnungDateien = pgTable('fin_rechnung_dateien', {
   rechnungId: text('rechnung_id')

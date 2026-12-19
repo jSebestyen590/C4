@@ -141,6 +141,8 @@ async function mailVerarbeiten(
   mail: RechnungsMailEingang,
   jetzt: Date,
 ): Promise<{ neu: number; doppelt: number }> {
+  // Mails sent by this app (invoice dispatch, possibly redirected into this inbox) are only moved away.
+  if (mail.eigenerVersand) return { neu: 0, doppelt: 0 };
   const mailSchluessel = `belege/eingang/${sha256(mail.roh)}.eml`;
   const dateien = verwertbareAnhaenge(mail.anhaenge);
   // A mail without file makes one entry; recognise it when a retry finds it filed already. Mails with files are

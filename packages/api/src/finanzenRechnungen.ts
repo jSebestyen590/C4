@@ -22,6 +22,7 @@ import {
   type RechnungStorno,
   type RechnungStornoErgebnisDto,
   type RechnungVerein,
+  type RechnungVersandDto,
   type RechnungZahlung,
   type RechnungZahlungErgebnisDto,
   type RechnungenAbfrage,
@@ -58,6 +59,7 @@ import {
   finRechnungDateien,
   finRechnungEinstellungen,
   finRechnungEntwuerfe,
+  finRechnungVersand,
   finRechnungZahlungen,
   finRechnungen,
   finRechnungsempfaenger,
@@ -388,10 +390,42 @@ export interface RechnungListeEintrag extends Omit<RechnungListeDto, 'mitglied'>
   mitgliedSub: string | null;
 }
 
+/** An entry of the dispatch log; `gesendetVon` is a Cognito sub. */
+export interface RechnungVersandEintrag extends Omit<RechnungVersandDto, 'gesendetVon'> {
+  gesendetVon: string;
+}
+
+/** A new entry of the dispatch log (insert-only). */
+export interface RechnungVersandNeu {
+  rechnungId: string;
+  art: 'mail' | 'manuell';
+  an: string[];
+  cc: string[];
+  betreff: string;
+  text: string;
+  umgeleitetAn: string[] | null;
+  anhangName: string | null;
+  anhangSha256: string | null;
+  messageId: string | null;
+  fehler: string | null;
+  gesendetVon: string;
+}
+
+/** Comma-separated storage of address lists. */
+export const adressenSpeichern = (a: readonly string[]) => a.join(', ');
+export const adressenLesen = (s: string | null): string[] =>
+  s
+    ? s
+        .split(',')
+        .map((x) => x.trim())
+        .filter((x) => x !== '')
+    : [];
+
 export interface RechnungDetailEintrag extends Omit<
   RechnungDetailDto,
-  'mitglied' | 'erstelltVon' | 'datei'
+  'mitglied' | 'erstelltVon' | 'datei' | 'versand'
 > {
+  versand: RechnungVersandEintrag[];
   mitgliedSub: string | null;
   /** Cognito sub. */
   erstelltVon: string;
@@ -405,7 +439,12 @@ export interface RechnungenStore {
     von: string,
     bis: string,
     tx?: Tx,
-  ): Promise<Pick<DatenexportDaten, 'rechnungen' | 'rechnungsposten' | 'rechnungszahlungen'>>;
+  ): Promise<
+    Pick<
+      DatenexportDaten,
+      'rechnungen' | 'rechnungsposten' | 'rechnungszahlungen' | 'rechnungVersand'
+    >
+  >;
   /** The newest version. */
   rechnungEinstellungen(): Promise<RechnungEinstellungenEintrag | undefined>;
   /** Adds a new version; returns its id. */
@@ -459,6 +498,8 @@ export interface RechnungenStore {
   ): Promise<RechnungStornoErgebnisDto | undefined>;
   /** New draft with the data of an issued Rechnung; undefined when it does not exist. */
   rechnungKopieren(id: string, sub: string): Promise<string | undefined>;
+  /** Appends an entry to the dispatch log of a Rechnung (insert-only); returns its id. */
+  versandProtokollieren(eintrag: RechnungVersandNeu): Promise<string>;
   /** Registers the PDF; 'fehlt' when the Rechnung does not exist, 'vorhanden' when it has one. */
   rechnungDateiRegistrieren(
     id: string,
@@ -1108,6 +1149,29 @@ export function createRechnungenStore(db: Db, kern: RechnungenKern): RechnungenS
             erstelltVon: z.erstelltVon,
             erstelltAm: z.erstelltAm.toISOString(),
           })),
+        rechnungVersand: (
+          await q.select().from(finRechnungVersand).orderBy(asc(finRechnungVersand.gesendetAm))
+        )
+          .filter((v) => {
+            const tag = datumBerlin(v.gesendetAm);
+            return tag >= von && tag <= bis;
+          })
+          .map((v) => ({
+            id: v.id,
+            rechnungId: v.rechnungId,
+            art: v.art,
+            an: v.an,
+            cc: v.cc,
+            betreff: v.betreff,
+            text: v.text,
+            umgeleitetAn: v.umgeleitetAn,
+            anhangName: v.anhangName,
+            anhangSha256: v.anhangSha256,
+            messageId: v.messageId,
+            fehler: v.fehler,
+            gesendetVon: v.gesendetVon,
+            gesendetAm: v.gesendetAm.toISOString(),
+          })),
       };
     },
 
@@ -1365,6 +1429,11 @@ export function createRechnungenStore(db: Db, kern: RechnungenKern): RechnungenS
         betragCent: p.gesamtCent,
       }));
       const stornorechnung = stornoZu.get(id);
+      const versand = await db
+        .select()
+        .from(finRechnungVersand)
+        .where(eq(finRechnungVersand.rechnungId, id))
+        .orderBy(desc(finRechnungVersand.gesendetAm));
       return {
         id: row.id,
         nummer: row.nummer,
@@ -1422,6 +1491,20 @@ export function createRechnungenStore(db: Db, kern: RechnungenKern): RechnungenS
         datei: datei
           ? { sha256: datei.sha256, groesse: datei.groesse, xmlSha256: datei.xmlSha256 }
           : null,
+        versand: versand.map((v) => ({
+          id: v.id,
+          art: v.art,
+          an: adressenLesen(v.an),
+          cc: adressenLesen(v.cc),
+          betreff: v.betreff,
+          text: v.text,
+          umgeleitetAn: v.umgeleitetAn === null ? null : adressenLesen(v.umgeleitetAn),
+          anhangName: v.anhangName,
+          messageId: v.messageId,
+          fehler: v.fehler,
+          gesendetVon: v.gesendetVon,
+          gesendetAm: v.gesendetAm.toISOString(),
+        })),
         erstelltVon: row.erstelltVon,
         erstelltAm: row.erstelltAm.toISOString(),
       };
@@ -1482,6 +1565,27 @@ export function createRechnungenStore(db: Db, kern: RechnungenKern): RechnungenS
         geaendertAm: jetzt,
       });
       return neu;
+    },
+
+    async versandProtokollieren(e) {
+      const id = randomUUID();
+      await db.insert(finRechnungVersand).values({
+        id,
+        rechnungId: e.rechnungId,
+        art: e.art,
+        an: adressenSpeichern(e.an),
+        cc: adressenSpeichern(e.cc),
+        betreff: e.betreff,
+        text: e.text,
+        umgeleitetAn: e.umgeleitetAn === null ? null : adressenSpeichern(e.umgeleitetAn),
+        anhangName: e.anhangName,
+        anhangSha256: e.anhangSha256,
+        messageId: e.messageId,
+        fehler: e.fehler,
+        gesendetVon: e.gesendetVon,
+        gesendetAm: new Date(),
+      });
+      return id;
     },
 
     async rechnungDateiRegistrieren(id, datei) {

@@ -948,6 +948,64 @@ export interface RechnungZahlungDto {
   buchungSeq: number;
 }
 
+export type RechnungVersandArt = 'mail' | 'manuell';
+
+/** One entry of the dispatch log of a Rechnung (newest first in `RechnungDetailDto.versand`). */
+export interface RechnungVersandDto {
+  id: string;
+  art: RechnungVersandArt;
+  an: string[];
+  cc: string[];
+  betreff: string;
+  /** Mail text; the note on `art` `manuell`. */
+  text: string;
+  /** The originally entered To and CC addresses when the mail was redirected (not prod). */
+  umgeleitetAn: string[] | null;
+  anhangName: string | null;
+  messageId: string | null;
+  /** German error text when SMTP failed (the mail was not sent). */
+  fehler: string | null;
+  gesendetVon: FinanzMitgliedDto | null;
+  gesendetAm: string;
+}
+
+/** `GET /api/finanzen/rechnungen/:id/versand`: defaults for the dialog "Rechnung senden". */
+export interface RechnungVersandVorbelegungDto {
+  /** False when the secret section `rechnungsmail` is missing; sending is then impossible. */
+  eingerichtet: boolean;
+  /** Mailbox address and sender name shown in the mail; null when not set up. */
+  absender: { adresse: string; name: string } | null;
+  /** The e-mail of the recipient (external) or of the member; empty when unknown. */
+  an: string[];
+  emailFehlt: boolean;
+  betreff: string;
+  text: string;
+  anhangName: string;
+  /** Set outside prod: the mail goes to this address instead of the entered ones. */
+  umleitungAn: string | null;
+}
+
+const versandAdressen = (max: number, min: number) =>
+  z
+    .array(z.string().trim().max(200).pipe(z.email('Bitte gib gültige E-Mail-Adressen an.')))
+    .min(min, 'Bitte gib mindestens eine E-Mail-Adresse an.')
+    .max(max, `Es sind höchstens ${max} Adressen erlaubt.`);
+
+/** Body of `POST /api/finanzen/rechnungen/:id/versand`. */
+export const rechnungVersandSchema = z.object({
+  an: versandAdressen(10, 1),
+  cc: versandAdressen(10, 0).default([]),
+  betreff: z.string().trim().min(1, 'Bitte gib einen Betreff an.').max(200),
+  text: z.string().trim().min(1, 'Bitte gib eine Nachricht an.').max(10000),
+});
+export type RechnungVersandEingabe = z.input<typeof rechnungVersandSchema>;
+
+/** Body of `POST /api/finanzen/rechnungen/:id/versand/manuell` ("Als versendet markieren"). */
+export const rechnungVersandManuellSchema = z.object({
+  notiz: optText(500),
+});
+export type RechnungVersandManuellEingabe = z.input<typeof rechnungVersandManuellSchema>;
+
 /** `GET /api/finanzen/rechnungen/:id` */
 export interface RechnungDetailDto {
   id: string;
@@ -997,6 +1055,8 @@ export interface RechnungDetailDto {
     /** The e-invoice XML embedded in the PDF; null for a PDF from before the e-invoice. */
     xml: { sha256: string; url: string } | null;
   } | null;
+  /** Dispatch log, newest first. */
+  versand: RechnungVersandDto[];
   erstelltVon: FinanzMitgliedDto | null;
   erstelltAm: string;
 }

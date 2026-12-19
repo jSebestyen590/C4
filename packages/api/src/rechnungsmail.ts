@@ -1,6 +1,9 @@
+import { randomUUID } from 'node:crypto';
 import { ImapFlow } from 'imapflow';
+import nodemailer from 'nodemailer';
+import MailComposer from 'nodemailer/lib/mail-composer';
 import { z } from 'zod';
-import { imapFehlerText, ordnerHinweis } from './partymailFehler';
+import { imapFehlerText, ordnerHinweis, smtpFehlerText } from './partymailFehler';
 import { rechnungsmailParsen } from './rechnungsmailParsen';
 import { createSecretLeser } from './secrets';
 import type { RechnungsMail, RechnungsMailEingang } from './rechnungsmailTypen';
@@ -18,6 +21,11 @@ const konfigSchema = z.object({
   imapTls: z.boolean().default(true),
   ordnerEingang: z.string().default('INBOX'),
   ordnerVerarbeitet: z.string().default('Verarbeitet'),
+  absenderName: z.string().default(''),
+  smtpHost: z.string().min(1).optional(),
+  smtpPort: z.number().int().default(465),
+  smtpSecure: z.boolean().default(true),
+  ordnerGesendet: z.string().default('Sent'),
 });
 export type RechnungsMailKonfig = z.output<typeof konfigSchema>;
 
@@ -154,6 +162,65 @@ export function createRechnungsMail(opts: { secretArn?: string; region: string }
           await client.logout().catch(() => client.close());
         }
       });
+    },
+
+    async absenderAdresse() {
+      return (await konfigLesen())?.adresse ?? null;
+    },
+
+    async senden(mail) {
+      const k = await konfig();
+      const domain = k.adresse.split('@')[1] ?? 'localhost';
+      const messageId = `<${randomUUID()}@${domain}>`;
+      const komponist = new MailComposer({
+        from: { name: k.absenderName || mail.absenderNameStandard, address: k.adresse },
+        to: mail.an,
+        ...(mail.cc.length > 0 && { cc: mail.cc }),
+        ...(mail.replyTo && { replyTo: mail.replyTo }),
+        subject: mail.betreff,
+        text: mail.text,
+        messageId,
+        headers: {
+          'X-C4-Rechnungsversand': mail.rechnungId,
+          ...(mail.umgeleitetAn && { 'X-C4-Umgeleitet-An': mail.umgeleitetAn.join(', ') }),
+        },
+        attachments: [
+          {
+            filename: mail.anhang.name,
+            content: mail.anhang.inhalt,
+            contentType: 'application/pdf',
+          },
+        ],
+      });
+      const raw = await komponist.compile().build();
+      const transport = nodemailer.createTransport({
+        host: k.smtpHost ?? k.imapHost,
+        port: k.smtpPort,
+        secure: k.smtpSecure,
+        auth: { user: k.benutzer, pass: k.passwort },
+        connectionTimeout: 5000,
+        greetingTimeout: 5000,
+        socketTimeout: 12000,
+      });
+      await transport
+        .sendMail({ envelope: { from: k.adresse, to: [...mail.an, ...mail.cc] }, raw })
+        .catch((err: unknown) => {
+          throw new Error(smtpFehlerText(err), { cause: err });
+        });
+      // Best effort: the mail is sent, a missing copy in "Sent" must not turn it into an error.
+      const client = imapClient(k);
+      await mitFrist(client, 5_000, async () => {
+        await verbinden(client);
+        try {
+          const ziel = await zielOrdner(client, k.ordnerGesendet);
+          await client.append(ziel, raw, ['\\Seen']);
+        } finally {
+          await client.logout().catch(() => client.close());
+        }
+      }).catch((err: unknown) => {
+        console.error('Rechnungs-Mail: copy into the sent folder failed', err);
+      });
+      return { messageId };
     },
 
     async verschieben(uids) {
