@@ -641,7 +641,7 @@ Vorbedingung: Angemeldet als Admin (Testuser2). Die übrigen Pflichtfelder (Vere
 5. Klick Button "Speichern"
    Erwartet: Fehler "Bitte gib den Ländercode mit zwei Großbuchstaben an (z. B. DE)."
 6. Feld "Land" = "DE"
-   6a. Klick Button "Von Finanzer:in übernehmen" (unter "Ansprechpartner:in (optional)", nur wenn der Posten besetzt ist; sonst steht dort "Der Posten Finanzer:in ist derzeit nicht besetzt.")
+   6a. Klick Button "Von Buchhaltung übernehmen" (Postenname) (unter "Ansprechpartner:in (optional)", nur wenn der Posten besetzt ist; sonst steht dort "Der Posten Buchhaltung ist derzeit nicht besetzt.")
    Erwartet: Felder "Name", "Telefon", "E-Mail" enthalten die Daten der Buchhalter:in (fehlende Werte leer); noch nichts gespeichert
 7. Feld "Name (optional)" (unter "Ansprechpartner:in (optional)") = "E2E Kontakt"
 8. Feld "Telefon (optional)" = "0341 123456"

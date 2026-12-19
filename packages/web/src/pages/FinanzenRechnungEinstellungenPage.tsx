@@ -155,7 +155,7 @@ function BuchhaltungUebernehmen({
   if (buchhaltung.length === 0)
     return (
       <Text size="sm" c="dimmed">
-        Der Posten Finanzer:in ist derzeit nicht besetzt.
+        Der Posten Buchhaltung ist derzeit nicht besetzt.
       </Text>
     );
   return (

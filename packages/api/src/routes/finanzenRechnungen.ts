@@ -135,7 +135,7 @@ export const finanzenRechnungenRoutes = (ctx: RoutenKontext) => {
                   {
                     postenName: v.postenName,
                     mitglied: m,
-                    name: `${m.vorname} ${m.nachname}`.trim(),
+                    name: `${m.vorname} ${m.nachname}`.trim() || (m.username ?? ''),
                     telefon,
                     email: konten.get(v.sub)?.email ?? null,
                   },
