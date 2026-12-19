@@ -78,7 +78,7 @@ export function BausteinDrawer({ titel }: Readonly<{ titel: string }>) {
     return () => window.removeEventListener('keydown', onKey, { capture: true });
   }, [offen]);
 
-  const pfad = ziel ? protokollLink(ziel.protokollId) : '';
+  const pfad = ziel ? protokollLink(ziel.protokollId, ziel.bausteinId) : '';
   const protokollOeffnen = () => {
     if (tabDrawer) tabDrawer.oeffnen(pfad);
     else void navigate(pfad);

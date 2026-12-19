@@ -52,7 +52,9 @@ const listenInvalidieren = async (qc: QueryClient) => {
   ]);
 };
 
-export const protokollLink = (id: string) => `/protokolle/${encodeURIComponent(id)}`;
+/** `stelle`: Baustein id the protocol page scrolls to (`?stelle=`). */
+export const protokollLink = (id: string, stelle?: string) =>
+  `/protokolle/${encodeURIComponent(id)}${stelle ? `?stelle=${encodeURIComponent(stelle)}` : ''}`;
 
 /** App protocols (`protokolle`) and archived PDFs (`archiv`). */
 export function useProtokolle() {

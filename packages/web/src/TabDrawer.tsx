@@ -13,6 +13,7 @@ interface TabDrawerKontext {
 const Kontext = createContext<TabDrawerKontext | null>(null);
 const ImDrawer = createContext(false);
 const StapelTiefe = createContext(0);
+const EbenenPfad = createContext<string | null>(null);
 
 /** Opens an internal path in the right-hand drawer (side view next to the current page). */
 export function useTabDrawer(): TabDrawerKontext | null {
@@ -25,6 +26,11 @@ export function useTabDrawer(): TabDrawerKontext | null {
  */
 export function useTabDrawerTiefe(): number {
   return useContext(StapelTiefe);
+}
+
+/** Path (incl. query) shown by the surrounding drawer level, `null` outside the drawer. */
+export function useTabDrawerPfad(): string | null {
+  return useContext(EbenenPfad);
 }
 
 /** True inside the drawer, e.g. to hide links that navigate the main history. */
@@ -122,26 +128,28 @@ function TabDrawerEbene({
     >
       <Kontext.Provider value={wert}>
         <ImDrawer.Provider value>
-          <Group
-            justify="space-between"
-            wrap="nowrap"
-            pb="xs"
-            style={{ paddingTop: 'calc(env(safe-area-inset-top) + var(--mantine-spacing-xs))' }}
-          >
-            <ActionIcon
-              variant="subtle"
-              color="gray"
-              size={42}
-              aria-label="Schließen"
-              onClick={() => setOffen(false)}
+          <EbenenPfad.Provider value={pfad}>
+            <Group
+              justify="space-between"
+              wrap="nowrap"
+              pb="xs"
+              style={{ paddingTop: 'calc(env(safe-area-inset-top) + var(--mantine-spacing-xs))' }}
             >
-              <IconX size={22} />
-            </ActionIcon>
-            <Button variant="default" onClick={hierOeffnen}>
-              Hier öffnen
-            </Button>
-          </Group>
-          <Routes location={pfad}>{appRouten(config)}</Routes>
+              <ActionIcon
+                variant="subtle"
+                color="gray"
+                size={42}
+                aria-label="Schließen"
+                onClick={() => setOffen(false)}
+              >
+                <IconX size={22} />
+              </ActionIcon>
+              <Button variant="default" onClick={hierOeffnen}>
+                Hier öffnen
+              </Button>
+            </Group>
+            <Routes location={pfad}>{appRouten(config)}</Routes>
+          </EbenenPfad.Provider>
         </ImDrawer.Provider>
       </Kontext.Provider>
     </Drawer>
