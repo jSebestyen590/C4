@@ -738,3 +738,24 @@ Vorbedingung: Externer Empfänger "E2E Empfänger A1" mit Käuferreferenz "E2E-R
 8. Seite neu laden (Autosave): Zeile 1 zeigt Einheit "Stunde"
 9. Klick Button "Prüfen und stellen", im Dialog Klick Button "Rechnung stellen"
    Erwartet: Weiterleitung auf /finanzen/rechnungen/<id>; Überschrift "Rechnung NNN-2026" mit "GESTELLT"; Empfänger mit "Hauptstraße 5", "10115 Berlin", "Ihre Referenz: E2E-REF-1"; Posten 1 enthält "E2E Aufbauhilfe" und darunter "Stunde", Posten 2 ohne Einheitenzeile; Summe "60,13 €" (Netto 19 % 50,39 €, USt 9,58 €; 7 % 0,15 € und 0,01 €); Abschnitt PDF mit Button "Rechnung-NNN-2026.pdf öffnen" (kein Hinweis "PDF erzeugen"); PDF zeigt Absenderzeile mit "Musterstraße 1, 04109 Leipzig", "Ihre Referenz E2E-REF-1", "Stunde" unter Posten 1 und Fußzeile "E2E Kontakt" (PDF-Text nur visuell geprüft)
+
+### Rechnung stellen und stornieren (ZUGFeRD)
+
+Route: /finanzen/rechnungen/neu · Breite: Desktop (Layout zusätzlich Telefon) · Spec: ja (ändert Daten, Finanzen-Pfad)
+Vorbedingung: Testuser2 angemeldet; externer Empfänger „E2E Empfänger A1“ mit Anschrift (Hauptstraße 5, 10115 Berlin); Ware mit Gebinde und Pfand (z. B. „Altenburger Premium“, Gebinde „20 x 0,5l Flasche“, Pfand 4,50 €, 19 %, Preis 0, daher Preis in der Zeile); Erlös-Kategorie „Erlöse Test“; Verein mit USt-IdNr. oder Register.
+
+1. Seite /finanzen/rechnungen öffnen, Klick Link „Neue Rechnung“
+2. Combobox „Mitglied oder externen Empfänger suchen“: „E2E“ eintippen, Option „E2E Empfänger A1“ wählen
+3. Feld „Leistungsdatum“ (erstes der beiden) = heutiges Datum (TT.MM.JJJJ)
+4. Feld „Betreff“ = „E2E ZUGFeRD Test“
+5. Tabelle „Waren“, neue Zeile: Combobox „Ware, Waren, neue Zeile“ = „Altenburger Premium“; Feld „Anzahl Gebinde, Waren, neue Zeile“ = „2“; Feld „Preis je Gebinde, Waren, neue Zeile“ = „10,00“ (Pfand 4,50 und Erlös-Kategorie vorbelegt)
+6. Abschnitt „Freitext“: Text = „E2E Aufbauhilfe“, Anzahl = „1,5“, Einheit = „Stunde“, Einzelpreis (brutto) = „25,00“, Steuer % = 19, Erlös-Kategorie = „Erlöse Test“
+7. Klick Button „Prüfen und stellen“; im Dialog „Rechnung prüfen und stellen“ Klick Button „Rechnung stellen“
+8. Klick Button „Stornorechnung“; im Dialog Feld „Begründung“ = „E2E Test Storno“, Klick Button „Stornorechnung erstellen“
+   Erwartet:
+
+- Dialog nach 7: Summe 66,50 €.
+- Nach 7: Detailseite „Rechnung <nummer>“, Status „gestellt“, Abschnitt „PDF“ mit Kennzeichen „E-Rechnung (ZUGFeRD)“, Links „PDF herunterladen“ und „XML herunterladen“; das PDF enthält den Anhang `factur-x.xml`; die XML-Antwort hat `Content-Disposition` mit `Rechnung-<nummer>.xml` und `<ram:TypeCode>380</ram:TypeCode>`.
+- Nach 8: Detailseite „Stornorechnung <nummer+1>“, Text „Stornorechnung zu Rechnung <nummer> vom <Datum>. Grund: E2E Test Storno“, wieder Kennzeichen und beide Links; XML-Antwort `Stornorechnung-<nummer+1>.xml` mit `<ram:TypeCode>381</ram:TypeCode>` und `InvoiceReferencedDocument`/`IssuerAssignedID` = Originalnummer.
+- Telefon 375×812: kein horizontales Scrollen, Buttons im Abschnitt „PDF“ umbrechen.
+- Außerhalb von Playwright (geprüft 12/2026): beide PDFs mit Mustang PDF/A-3b konform und XML valide.

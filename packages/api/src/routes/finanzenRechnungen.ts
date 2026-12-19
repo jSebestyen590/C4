@@ -331,7 +331,7 @@ export const finanzenRechnungenRoutes = (ctx: RoutenKontext) => {
                   sha256: datei.xmlSha256,
                   url: await deps.finanzarchiv.anzeigeUrl(
                     rechnungXmlSchluessel(datei.xmlSha256),
-                    `Rechnung-${rechnung.nummer}.xml`,
+                    `${rechnung.istStorno ? 'Stornorechnung' : 'Rechnung'}-${rechnung.nummer}.xml`,
                   ),
                 }
               : null,
