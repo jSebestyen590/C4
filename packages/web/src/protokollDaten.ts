@@ -7,6 +7,8 @@ import {
 } from '@tanstack/react-query';
 import {
   SUCHE_MIN_ZEICHEN,
+  type BeschlussListenAntwort,
+  type WahlListenAntwort,
   type ProtokollAktionenAntwort,
   type ProtokollAktionenAusfuehrenAntwort,
   type ProtokollArchivAendern,
@@ -31,6 +33,8 @@ export const protokollKeys = {
   alle: ['protokolle'] as const,
   liste: ['protokolle', 'liste'] as const,
   sitzungen: ['protokolle', 'sitzungen'] as const,
+  beschluesse: ['protokolle', 'beschluesse'] as const,
+  wahlen: ['protokolle', 'wahlen'] as const,
   suche: (anfrage: ProtokollSucheParameter) => ['protokolle', 'suche', anfrage] as const,
   archiv: (id: string | undefined) => ['protokolle', 'archiv', id] as const,
   detail: (id: string | undefined) => ['protokolle', 'detail', id] as const,
@@ -48,7 +52,9 @@ const listenInvalidieren = async (qc: QueryClient) => {
   ]);
 };
 
-export const protokollLink = (id: string) => `/protokolle/${encodeURIComponent(id)}`;
+/** `stelle`: Baustein id the protocol page scrolls to (`?stelle=`). */
+export const protokollLink = (id: string, stelle?: string) =>
+  `/protokolle/${encodeURIComponent(id)}${stelle ? `?stelle=${encodeURIComponent(stelle)}` : ''}`;
 
 /** App protocols (`protokolle`) and archived PDFs (`archiv`). */
 export function useProtokolle() {
@@ -367,5 +373,26 @@ export function useProtokollLoeschen() {
       await pruefen(await api.protokolle[':id'].$delete({ param: { id } }, tabKopf));
     },
     onSuccess: () => listenInvalidieren(qc),
+  });
+}
+
+/** Decisions of all closed protocols (list "Beschlüsse"). */
+export function useBeschluesse() {
+  const api = useApi();
+  return useQuery({
+    queryKey: protokollKeys.beschluesse,
+    queryFn: async () =>
+      ((await unwrap(await api.protokolle.beschluesse.$get())) as BeschlussListenAntwort)
+        .beschluesse,
+  });
+}
+
+/** Elections of all closed protocols (list "Wahlen"). */
+export function useWahlen() {
+  const api = useApi();
+  return useQuery({
+    queryKey: protokollKeys.wahlen,
+    queryFn: async () =>
+      ((await unwrap(await api.protokolle.wahlen.$get())) as WahlListenAntwort).wahlen,
   });
 }

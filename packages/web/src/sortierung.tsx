@@ -1,6 +1,7 @@
 import { Group, Select, Table, UnstyledButton } from '@mantine/core';
 import { IconArrowDown, IconArrowUp, IconArrowsSort } from '@tabler/icons-react';
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { useSearchParams } from 'react-router-dom';
 
 export type Richtung = 'auf' | 'ab';
 
@@ -65,6 +66,48 @@ export function useSortierung<T, K extends string>(
   return { sortiert, sortierung, setSortierung, umschalten };
 }
 
+/**
+ * Like `useSortierung`, but the state lives in the query parameters `sort` and `richtung` (replace, default values
+ * stay out of the URL, other parameters are kept). An unknown `sort` falls back to the default.
+ */
+export function useSortierungParam<T, K extends string>(
+  eintraege: readonly T[],
+  spalten: Record<K, SortSpalte<T>>,
+  standard: Sortierung<K>,
+) {
+  const [params, setParams] = useSearchParams();
+  const roh = params.get('sort');
+  const key = roh !== null && roh in spalten ? (roh as K) : standard.key;
+  const r = params.get('richtung');
+  const richtung: Richtung = r === 'auf' || r === 'ab' ? r : standard.richtung;
+  const sortierung: Sortierung<K> = { key, richtung };
+  const sortiert = useMemo(
+    () => sortiere(eintraege, spalten, sortierung),
+    // `spalten` is a constant object per list
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [eintraege, sortierung.key, sortierung.richtung],
+  );
+  const setSortierung = (s: Sortierung<K> | null) =>
+    setParams(
+      (prev) => {
+        const n = new URLSearchParams(prev);
+        const neu = s ?? standard;
+        if (neu.key === standard.key) n.delete('sort');
+        else n.set('sort', neu.key);
+        if (neu.richtung === standard.richtung) n.delete('richtung');
+        else n.set('richtung', neu.richtung);
+        return n;
+      },
+      { replace: true },
+    );
+  const umschalten = (k: K) =>
+    setSortierung({
+      key: k,
+      richtung: sortierung.key === k && sortierung.richtung === 'auf' ? 'ab' : 'auf',
+    });
+  return { sortiert, sortierung, setSortierung, umschalten };
+}
+
 /** Table header cell that sorts on click; shows the direction arrow and `aria-sort`. */
 export function SortierKopf<K extends string>({
   spalte,
@@ -124,11 +167,11 @@ export function SortierAuswahl<T, K extends string>({
       <Select
         label="Sortieren nach"
         placeholder="Standard"
-        clearable
+        allowDeselect={false}
         data={keys.map((k) => ({ value: k, label: spalten[k].label }))}
         value={sortierung?.key ?? null}
         onChange={(v) =>
-          onSortierung(v ? { key: v as K, richtung: sortierung?.richtung ?? 'auf' } : null)
+          v && onSortierung({ key: v as K, richtung: sortierung?.richtung ?? 'auf' })
         }
       />
       <Select

@@ -49,6 +49,11 @@ import {
   type ProtokollArchivDto,
   type ProtokollListeAntwort,
   type ProtokollVorschlagDto,
+  beschluesseAus,
+  wahlenAus,
+  type BeschlussListenAntwort,
+  type WahlListenAntwort,
+  type ProtokollKnoten,
 } from '@c4/shared';
 import { type EventKurz } from '../kalender';
 import type { ProtokollArchivEintrag } from '../protokollArchiv';
@@ -477,6 +482,49 @@ export const protokolleRoutes = (ctx: RoutenKontext) => {
     );
   };
 
+  /**
+   * Closed normal protocols whose stored text contains one of `vorfilter`, parsed, with the Sitzung's
+   * date and title (official copies are skipped: they would list everything twice).
+   */
+  const abgeschlosseneMitInhalt = async (vorfilter: readonly string[]) => {
+    const kurz = (await deps.protokolle.alle()).filter(
+      (p) => p.status === 'abgeschlossen' && p.fassung === 'normal',
+    );
+    if (kurz.length === 0) return [];
+    const [events, ganze] = await Promise.all([
+      deps.kalender.eventsKurz(kurz.map((p) => p.eventId)),
+      Promise.all(kurz.map((p) => deps.protokolle.holen(p.id))),
+    ]);
+    const eventNachId = new Map(events.map((e) => [e.id, e]));
+    const treffer: {
+      protokollId: string;
+      sitzungDatum: string;
+      sitzungTitel: string;
+      dokument: ProtokollKnoten;
+    }[] = [];
+    for (const p of ganze) {
+      if (!p || !vorfilter.some((t) => p.inhalt.includes(t))) continue;
+      let dokument: ProtokollKnoten;
+      try {
+        dokument = JSON.parse(p.inhalt) as ProtokollKnoten;
+      } catch {
+        continue;
+      }
+      const e = eventNachId.get(p.eventId);
+      treffer.push({
+        protokollId: p.id,
+        sitzungDatum: datumBerlin(e?.beginn ?? p.erstelltAm.toISOString()),
+        sitzungTitel: e?.titel ?? '',
+        dokument,
+      });
+    }
+    // Newest Sitzung first.
+    return treffer.sort(
+      (a, b) =>
+        b.sitzungDatum.localeCompare(a.sitzungDatum) || a.protokollId.localeCompare(b.protokollId),
+    );
+  };
+
   return (
     new Hono<AuthEnv>()
       .get('/protokolle', auth, protokolleLesen, async (c) => {
@@ -659,6 +707,60 @@ export const protokolleRoutes = (ctx: RoutenKontext) => {
         zValidator('query', protokollSucheAnfrageSchema),
         async (c) => c.json(await deps.protokollSuche.suchen(c.req.valid('query'))),
       )
+      // Lists of all decisions / elections of closed protocols (before `/:id`).
+      .get('/protokolle/beschluesse', auth, protokolleLesen, async (c) => {
+        const [protokolle, mitglieder] = await Promise.all([
+          abgeschlosseneMitInhalt([
+            '"bausteinBeschluss"',
+            '"bausteinAufnahme"',
+            '"bausteinEm"',
+            '"bausteinAuswahl"',
+          ]),
+          protokollMitglieder(),
+        ]);
+        const person = (sub: string | null) => {
+          const m = sub ? mitglieder.find((x) => x.sub === sub) : undefined;
+          return m ? mitgliedDto(m) : null;
+        };
+        const beschluesse = protokolle.flatMap((p) =>
+          beschluesseAus(p.dokument).map((b) => {
+            const dto = person(b.sub);
+            return {
+              protokollId: p.protokollId,
+              sitzungDatum: p.sitzungDatum,
+              sitzungTitel: p.sitzungTitel,
+              bausteinId: b.bausteinId,
+              art: b.art,
+              titel: b.titel,
+              person: dto,
+              personName: dto ? null : b.name,
+              entscheidung: b.entscheidung,
+              optionen: b.optionen,
+            };
+          }),
+        );
+        return c.json<BeschlussListenAntwort>({ beschluesse });
+      })
+      .get('/protokolle/wahlen', auth, protokolleLesen, async (c) => {
+        const [protokolle, mitglieder] = await Promise.all([
+          abgeschlosseneMitInhalt(['"bausteinWahl"']),
+          protokollMitglieder(),
+        ]);
+        const wahlen = protokolle.flatMap((p) =>
+          wahlenAus(p.dokument).map((w) => ({
+            protokollId: p.protokollId,
+            sitzungDatum: p.sitzungDatum,
+            sitzungTitel: p.sitzungTitel,
+            bausteinId: w.bausteinId,
+            posten: w.posten,
+            gewaehlt: w.gewaehlt.map((g) => {
+              const m = g.sub ? mitglieder.find((x) => x.sub === g.sub) : undefined;
+              return { person: m ? mitgliedDto(m) : null, name: g.name };
+            }),
+          })),
+        );
+        return c.json<WahlListenAntwort>({ wahlen });
+      })
       .get('/protokolle/archiv/:id', auth, protokolleLesen, async (c) => {
         const a = gefunden(
           await deps.protokollArchiv.holen(c.req.param('id')),

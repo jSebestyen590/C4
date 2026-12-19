@@ -1003,19 +1003,8 @@ function Zeile({ label, children }: Readonly<{ label: string; children?: ReactNo
   );
 }
 
-/**
- * The finished document of the minutes: title, attendance lines, opening, quorum and the four
- * sections with the Bausteine as text. Everything is derived from the given (live) data.
- */
-export function ProtokollDokumentAnsicht({
-  eingabe,
-  ohneGliederung = false,
-}: Readonly<{
-  eingabe: DokumentEingabe;
-  /** Without the outline (aside / button), e.g. inside the preview drawer. */
-  ohneGliederung?: boolean;
-}>) {
-  const kopf = dokumentKopf(eingabe);
+/** Context shared by the whole document and single Bausteine: attendance history, persons, headings, images. */
+function useDokumentKontext(eingabe: DokumentEingabe) {
   const art = eingabe.sitzung.art;
   const verlauf = anwesenheitsVerlauf(eingabe.inhalt, {
     art,
@@ -1042,6 +1031,47 @@ export function ProtokollDokumentAnsicht({
       return m ? dokumentPerson(m, eingabe.offiziell) : null;
     },
   };
+  return { ctx, eintraege, meine, art };
+}
+
+export function bausteinFinden(k: ProtokollKnoten, id: string): ProtokollKnoten | null {
+  if (BAUSTEINE.has(k.type) && k.attrs?.id === id) return k;
+  for (const c of k.content ?? []) {
+    const g = bausteinFinden(c, id);
+    if (g) return g;
+  }
+  return null;
+}
+
+/** One Baustein (with its notes) of the minutes, rendered like in the document; null if it doesn't exist. */
+export function ProtokollBausteinAnsicht({
+  eingabe,
+  bausteinId,
+}: Readonly<{ eingabe: DokumentEingabe; bausteinId: string }>) {
+  const { ctx } = useDokumentKontext(eingabe);
+  const k = bausteinFinden(eingabe.inhalt, bausteinId);
+  if (!k) return null;
+  return (
+    <article className="pk-dok" data-testid="protokoll-baustein">
+      <Baustein k={k} ctx={ctx} />
+    </article>
+  );
+}
+
+/**
+ * The finished document of the minutes: title, attendance lines, opening, quorum and the four
+ * sections with the Bausteine as text. Everything is derived from the given (live) data.
+ */
+export function ProtokollDokumentAnsicht({
+  eingabe,
+  ohneGliederung = false,
+}: Readonly<{
+  eingabe: DokumentEingabe;
+  /** Without the outline (aside / button), e.g. inside the preview drawer. */
+  ohneGliederung?: boolean;
+}>) {
+  const kopf = dokumentKopf(eingabe);
+  const { ctx, eintraege, meine, art } = useDokumentKontext(eingabe);
   const satz = eroeffnungSatz(art, kopf.leitung !== null, kopf.eroeffnung);
   const bf = kopf.beschlussfaehigkeit
     ? beschlussfaehigkeitText(art, kopf.beschlussfaehigkeit)

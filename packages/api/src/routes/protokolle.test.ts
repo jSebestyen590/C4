@@ -2288,4 +2288,83 @@ describe('protokolle', () => {
       fehler.mockRestore();
     });
   });
+  describe('Listen Beschlüsse und Wahlen', () => {
+    const lesen = (t: Awaited<ReturnType<typeof setup>>, pfad: string, token = 'reader-token') =>
+      t.app.request(`/api/protokolle/${pfad}`, json(token, 'GET'));
+
+    it('lists decisions and elections of closed protocols only, once, for readers', async () => {
+      const t = await setup();
+      t.antworten.m2 = 'teilnahme'; // one member present: one vote each
+      const id = (await (await t.anlegen('admin-token', { eventId: 's1' })).json()).id as string;
+      const beschluss = bausteinErzeugen('bausteinBeschluss', {
+        ...bausteinLeer('bausteinBeschluss'),
+        antrag: 'Bier',
+        ja: 1,
+        ergebnis: 'angenommen',
+      });
+      const thema = bausteinErzeugen('bausteinThema', { titel: 'Getränke' }, [
+        { type: 'paragraph' },
+        beschluss,
+        { type: 'paragraph' },
+      ]);
+      const wahl = bausteinErzeugen('bausteinWahl', {
+        ...bausteinLeer('bausteinWahl'),
+        posten: 'Kasse',
+        anzahl: 1,
+        kandidaten: [{ id: 'k1', sub: 'm2', name: '', stimmen: 1 }],
+      });
+      const dto = await t.holen(id);
+      const inhalt = protokollLeer();
+      inhalt.content[1]!.content = [thema, wahl, { type: 'paragraph' }];
+      expect(
+        (
+          await t.app.request(
+            `/api/protokolle/${id}`,
+            json('admin-token', 'PUT', { inhalt, kopf: dto.kopf, version: dto.version }),
+          )
+        ).status,
+      ).toBe(200);
+
+      // A draft is not listed.
+      expect((await (await lesen(t, 'beschluesse')).json()).beschluesse).toEqual([]);
+      expect((await (await lesen(t, 'wahlen')).json()).wahlen).toEqual([]);
+
+      const status = await t.app.request(
+        `/api/protokolle/${id}/status`,
+        json('admin-token', 'PUT', { status: 'abgeschlossen' }),
+      );
+      expect(status.status).toBe(200);
+      // The official copy does not duplicate the entries.
+      expect(
+        (await t.app.request(`/api/protokolle/${id}/offiziell`, json('admin-token', 'POST')))
+          .status,
+      ).toBe(201);
+
+      const { beschluesse } = await (await lesen(t, 'beschluesse')).json();
+      expect(beschluesse).toHaveLength(1);
+      expect(beschluesse[0]).toMatchObject({
+        protokollId: id,
+        sitzungDatum: '2026-10-06',
+        sitzungTitel: 'Sitzung',
+        art: 'abstimmung',
+        titel: 'Bier',
+        entscheidung: 'angenommen',
+        person: null,
+        personName: null,
+      });
+      const { wahlen } = await (await lesen(t, 'wahlen')).json();
+      expect(wahlen).toHaveLength(1);
+      expect(wahlen[0]).toMatchObject({
+        protokollId: id,
+        sitzungDatum: '2026-10-06',
+        posten: 'Kasse',
+        gewaehlt: [{ person: { sub: 'm2', username: 'user-m2', status: 'mitglied' } }],
+      });
+    });
+
+    it('needs the right to read protocols', async () => {
+      const t = await setup();
+      expect((await lesen(t, 'beschluesse', 'kein-token')).status).toBe(401);
+    });
+  });
 });
