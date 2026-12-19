@@ -755,7 +755,7 @@ Vorbedingung: Testuser2 angemeldet; externer Empfänger „E2E Empfänger A1“ 
    Erwartet:
 
 - Dialog nach 7: Summe 66,50 €.
-- Nach 7: Detailseite „Rechnung <nummer>“, Status „gestellt“, Abschnitt „PDF“ mit Kennzeichen „E-Rechnung (ZUGFeRD)“, Links „PDF herunterladen“ und „XML herunterladen“; das PDF enthält den Anhang `factur-x.xml`; die XML-Antwort hat `Content-Disposition` mit `Rechnung-<nummer>.xml` und `<ram:TypeCode>380</ram:TypeCode>`.
+- Nach 7: Detailseite „Rechnung <nummer>“, Status „gestellt“, Abschnitt „PDF“ mit Kennzeichen „E-Rechnung (ZUGFeRD)“, Buttons „PDF herunterladen“ und „XML herunterladen“; Download als `Rechnung-<nummer>.pdf` (enthält den Anhang `factur-x.xml`) bzw. `Rechnung-<nummer>.xml` (am Handy über den Teilen-Dialog) und `<ram:TypeCode>380</ram:TypeCode>`.
 - Nach 8: Detailseite „Stornorechnung <nummer+1>“, Text „Stornorechnung zu Rechnung <nummer> vom <Datum>. Grund: E2E Test Storno“, wieder Kennzeichen und beide Links; XML-Antwort `Stornorechnung-<nummer+1>.xml` mit `<ram:TypeCode>381</ram:TypeCode>` und `InvoiceReferencedDocument`/`IssuerAssignedID` = Originalnummer.
 - Telefon 375×812: kein horizontales Scrollen, Buttons im Abschnitt „PDF“ umbrechen.
 - Außerhalb von Playwright (geprüft 12/2026): beide PDFs mit Mustang PDF/A-3b konform und XML valide.

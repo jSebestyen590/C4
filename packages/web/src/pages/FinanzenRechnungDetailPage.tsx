@@ -30,6 +30,7 @@ import { useAuth } from '../auth';
 import { anzahlText, satzText } from '../belegFormular';
 import { BelegVorschau } from '../BelegDatei';
 import { BelegSummen } from '../BelegSummen';
+import { DateiSichernKnopf } from '../DateiSichernKnopf';
 import { formatDatumZeit } from '../datum';
 import {
   BETRAG_STIL,
@@ -339,26 +340,32 @@ export function FinanzenRechnungDetailPage() {
               </Badge>
             )}
             <Group wrap="wrap" gap="xs">
-              <Button
-                component="a"
-                href={r.datei.xml ? r.datei.downloadUrl : r.datei.url}
-                target="_blank"
-                rel="noreferrer"
-                download={rechnungDateiname(r)}
-                variant="default"
-              >
-                {r.datei.xml ? 'PDF herunterladen' : `${rechnungDateiname(r)} öffnen`}
-              </Button>
-              {r.datei.xml && (
+              {r.datei.xml ? (
+                <>
+                  <DateiSichernKnopf
+                    url={r.datei.downloadUrl}
+                    name={rechnungDateiname(r)}
+                    schluessel={r.datei.sha256}
+                  >
+                    PDF herunterladen
+                  </DateiSichernKnopf>
+                  <DateiSichernKnopf
+                    url={r.datei.xml.url}
+                    name={`${rechnungTitel(r)}-${r.nummer}.xml`}
+                    schluessel={r.datei.xml.sha256}
+                  >
+                    XML herunterladen
+                  </DateiSichernKnopf>
+                </>
+              ) : (
                 <Button
                   component="a"
-                  href={r.datei.xml.url}
+                  href={r.datei.url}
                   target="_blank"
                   rel="noreferrer"
-                  download={`${rechnungTitel(r)}-${r.nummer}.xml`}
                   variant="default"
                 >
-                  XML herunterladen
+                  {`${rechnungDateiname(r)} öffnen`}
                 </Button>
               )}
             </Group>

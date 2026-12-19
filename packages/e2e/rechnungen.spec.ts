@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { api, datumDe, datumIso, suffix } from './helfer/api';
 import { dialog, waehle } from './helfer/bedienung';
@@ -297,11 +298,15 @@ test('Rechnung mit Freitext-Einheit und Käuferreferenz stellen', async ({ page,
   ).toBeVisible();
   await expect(page.getByText('60,13 €').filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByText('E-Rechnung (ZUGFeRD)')).toBeVisible();
-  const pdfLink = page.getByRole('link', { name: 'PDF herunterladen' });
-  await expect(pdfLink).toBeVisible();
-  await expect(page.getByRole('link', { name: 'XML herunterladen' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'PDF erzeugen' })).toHaveCount(0);
-  // The archived PDF carries the e-invoice XML as attachment.
-  const pdf = await page.request.get((await pdfLink.getAttribute('href'))!);
-  expect((await pdf.body()).includes('factur-x.xml')).toBe(true);
+  // Saved under a readable name, and the PDF carries the e-invoice XML as attachment.
+  const pdfKnopf = page.getByRole('button', { name: 'PDF herunterladen' });
+  await expect(pdfKnopf).toBeEnabled();
+  const [pdf] = await Promise.all([page.waitForEvent('download'), pdfKnopf.click()]);
+  expect(pdf.suggestedFilename()).toMatch(/^Rechnung-.+\.pdf$/);
+  expect(readFileSync(await pdf.path()).includes('factur-x.xml')).toBe(true);
+  const xmlKnopf = page.getByRole('button', { name: 'XML herunterladen' });
+  await expect(xmlKnopf).toBeEnabled();
+  const [xml] = await Promise.all([page.waitForEvent('download'), xmlKnopf.click()]);
+  expect(xml.suggestedFilename()).toMatch(/^Rechnung-.+\.xml$/);
 });
