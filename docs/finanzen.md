@@ -972,6 +972,13 @@ Gliederung nach GoBD; die Abschnitte dieser Seite sind die Verfahrensdokumentati
   Eintrag in einen Beleg-Entwurf oder **verwirft** ihn mit Grund (z. B. Privateinkauf, doppelt, keine Rechnung); ein Verworfener lässt sich nur mit
   Begründung **wieder öffnen**. Jede Entscheidung ist ein unveränderlicher Eintrag (Person, Zeit, Grund) und steht im Datenexport
   (`beleg_eingang.csv`). Mail-Eingänge werden nie gelöscht, auch verworfene nicht (Aufbewahrung nach § 147 AO); Verwerfen löscht nichts. Korrespondenz ohne Belegfunktion (Mahnung, Angebot, Auftragsbestätigung) wird mit dem Grund „Geschäftsbrief (kein Beleg)“ verworfen und bleibt archiviert. Der Absender wird nicht geprüft.
+- **E-Rechnung: jährliche Pflege (Januar, Buchhaltung mit Admin):** ZUGFeRD/Factur-X erscheint etwa halbjährlich neu
+  (rückwärtskompatibel, meist Codelisten und Prüfregeln), die EN-16931-Prüfregeln der EU ebenso. Einmal im Jahr: neuestes Release
+  `validation-x.y.z` von `ConnectingEurope/eInvoicing-EN16931` in `RELEASE` von `packages/api/scripts/schematron.mjs` eintragen,
+  `node packages/api/scripts/schematron.mjs` ausführen, Version in `packages/api/src/eRechnung/schematron/NOTICE.md` nachtragen,
+  Tests laufen lassen und per Pull Request übernehmen. Danach eine neu gestellte Rechnung (ZUGFeRD-PDF) mit Mustang prüfen
+  (PDF/A-3b und EN 16931) und nachsehen, ob die überarbeitete Norm EN 16931-1:2026 bzw. eine neue ZUGFeRD-Hauptversion Pflicht
+  wird (dann eigene Phase im Plan [plans/e-rechnung.md](./plans/e-rechnung.md)).
 - **Prüfung durch das Finanzamt:** Datenexport (GDPdU-Index) für Z3; „Kette prüfen“ weist nach, dass Datenbank und
   Archiv übereinstimmen.
 
