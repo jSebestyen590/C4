@@ -353,7 +353,7 @@ Offen:
 - Absenderpostfach = `rechnungsmail` (E2), SMTP via `nodemailer`, nach dem Senden per IMAP APPEND in „Gesendet“.
 - **Dialog „Rechnung senden“** auf der Rechnungsseite (Recht wie Stellen): An (vorbelegt mit der E-Mail des
   Empfängers bzw. Mitglieds, änderbar, mehrere erlaubt), CC (optional), Betreff und Nachricht aus der Vorlage mit
-  Platzhaltern (`{nummer}`, `{betrag}`, `{faellig}`, `{name}`), frei änderbar, Anhang (fester ZUGFeRD-PDF, Name
+  Platzhaltern (`{nummer}`, `{betrag}`, `{faellig}`, `{empfaenger}`), frei änderbar, Anhang (fester ZUGFeRD-PDF, Name
   `Rechnung-<nummer>.pdf`), Vorschau, dann „Senden“. Nichts geht ohne diesen Dialog raus, kein automatischer Versand.
 - **Protokoll** `fin_rechnung_versand` (nur INSERT): Rechnung, an, cc, betreff, text, gesendet_von, gesendet_am,
   Message-ID, Fehler. Detailseite zeigt den Verlauf; erneutes Senden erlaubt (neuer Eintrag).
@@ -392,6 +392,31 @@ Offen:
 - **Datenexport:** `rechnung_versand.csv` (Einträge mit `gesendet_am` im Zeitraum).
 - **E2E:** Specs senden nur auf dev (Umleitung greift dort ohnehin) und suchen die Mail per IMAP über den Betreff im Ordner
   `Sent` des dev-Postfachs und in `INBOX`/`Verarbeitet` (Helfer `packages/e2e/helfer/rechnungsmail.ts`).
+
+## Stand der Umsetzung (A3, 12/2026)
+
+Branch `e-rechnung-versand`, PR #?. Migrationen 0406 (`fin_rechnung_versand`) und 0407 (Index auf `rechnung_id`), je mit `down/`.
+Am 19.12.2026 auf dev deployt (Migrationen 0406/0407).
+
+| Bereich | Dateien                                                                                                                                                                                                                                                                                                                                                            |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Shared  | `rechnungen.ts` (Versand-DTOs und Eingabe-Schemas), `finanzenDatenexport.ts` (`rechnung_versand.csv`)                                                                                                                                                                                                                                                              |
+| API     | `routes/finanzenRechnungen.ts` (Versand-Routen), `finanzenRechnungen.ts` (+ `.fake.ts`, Protokoll), `rechnungsmail.ts` (+ `.fake.ts`, `rechnungsmailTypen.ts`: SMTP, APPEND), `rechnungsmailJob.ts`, `rechnungsmailParsen.ts` (eigene Mails überspringen), `rechnungsversandZiel.ts` (Umleitung), `config.ts` (`umgebung`), `db/schema.ts`, `finanzarchivBytes.ts` |
+| Web     | `RechnungVersandDialog.tsx`, `RechnungVersandManuellDialog.tsx`, `RechnungVersandListe.tsx`, `rechnungVersandLogik.ts`, `finanzenDaten.ts`, `pages/FinanzenRechnungDetailPage.tsx`                                                                                                                                                                                 |
+| Infra   | `infra/modules/app/main.tf` (`C4_ENV` für die Lambda)                                                                                                                                                                                                                                                                                                              |
+
+Abweichungen vom Plan:
+
+- Platzhalter der Vorlage ist `{empfaenger}` (nicht `{name}`).
+- Die Versand-Liste ist in allen Breiten eine Kartenliste (keine Tabelle).
+- `Reply-To` kommt aus den aktuellen Einstellungen (`rechnungEmail`), sonst aus dem Snapshot der Rechnung.
+- „Vorschau“ ist erst aktiv, wenn auch eine Nachricht eingetragen ist (nicht nur Adresse und Betreff).
+- SMTP und IMAP-APPEND sind bisher nur gegen die Fakes getestet, echter Versand folgt beim dev-Test.
+
+Offen:
+
+- Das Prod-Secret `rechnungsmail` braucht ggf. die SMTP-Felder (die Standards reichen bei netcup).
+- Flow-Spec (`Spec: ja`) erst in der letzten Feedback-Runde.
 
 ## Spikes (vor bzw. am Anfang der jeweiligen Phase)
 
@@ -805,3 +830,34 @@ Vorbedingung: Testuser2 angemeldet; externer Empfänger „E2E Empfänger A1“ 
 - Nach 8: Detailseite „Stornorechnung <nummer+1>“, Text „Stornorechnung zu Rechnung <nummer> vom <Datum>. Grund: E2E Test Storno“, wieder Kennzeichen und beide Links; XML-Antwort `Stornorechnung-<nummer+1>.xml` mit `<ram:TypeCode>381</ram:TypeCode>` und `InvoiceReferencedDocument`/`IssuerAssignedID` = Originalnummer.
 - Telefon 375×812: kein horizontales Scrollen, Buttons im Abschnitt „PDF“ umbrechen.
 - Außerhalb von Playwright (geprüft 12/2026): beide PDFs mit Mustang PDF/A-3b konform und XML valide.
+
+### Rechnung per Mail senden (Umleitung dev)
+
+Route: /finanzen/rechnungen/<id> · Breite: Desktop (Telefon nur Layout) · Spec: ja
+Vorbedingung: Testuser2 angemeldet; gestellte Rechnung mit PDF an einen externen Empfänger mit E-Mail-Adresse (z. B. frisch gestellt an „E2E Empfänger A1“, Betreff „E2E Versand <Suffix>“, ein Freitext-Posten 50,00 € brutto, 19 %, Erlös-Kategorie „Erlöse Test“); Nicht-prod-Umgebung (dev oder lokal gegen dev). Die Spec sendet nur dort und sucht die Mail per IMAP im dev-Postfach (`Sent` und `INBOX`/`Verarbeitet`, Helfer `helfer/rechnungsmail.ts`) über den Header `X-C4-Rechnungsversand` = Rechnungs-Id.
+
+1. Seite zeigt Abschnitt „Versand“ mit Text „Noch nicht versendet.“ und Buttons „Per Mail senden“ und „Als versendet markieren“
+2. Klick Button „Per Mail senden“
+3. Dialog „Rechnung <Nr> per Mail senden“ zeigt den Hinweis „Testumgebung: Die Mail geht nicht an die Empfänger:innen, sondern an rechnungen-dev@c4-leipzig.de.“, „Von: Verein „C4“ e.V. <rechnungen-dev@c4-leipzig.de>“, An mit der E-Mail des Empfängers (Chip), Betreff „Rechnung <Nr>“, Nachricht mit Nummer, Datum und Betrag, „Anhang: Rechnung-<Nr>.pdf“
+4. Feld „An“ = „xyz“, Fokus weg (Tab) → Text „Keine gültige E-Mail-Adresse: xyz“; Chip „xyz“ entfernen
+5. Feld „An“ = „test@example.com“, Feld „CC (optional)“ = „cc@example.com“, jeweils Fokus weg; Feld „Nachricht“ um „E2E Versandtest“ ergänzen
+6. Klick Button „Vorschau“ → An „<Empfänger>, test@example.com“, CC „cc@example.com“, Betreff, Nachricht mit „E2E Versandtest“, Anhang
+7. Klick Button „Zurück“, dann „Vorschau“ (Eingaben bleiben), Klick Button „Senden“
+   Erwartet:
+
+- Meldung „Rechnung gesendet“, Dialog geschlossen, Badge „versendet“ im Kopf.
+- Abschnitt „Versand“: Eintrag mit Badge „Mail“, „umgeleitet (Test)“ (Tooltip mit den eingegebenen Adressen), „Von: Testuser2“, An/CC, „Betreff: Rechnung <Nr>“, „Nachricht anzeigen“; kein Badge „Fehler“.
+- Im dev-Postfach: Mail an `rechnungen-dev@…` mit Header `X-C4-Umgeleitet-An: <Empfänger>, test@example.com, cc@example.com` in `Sent`; der Abruf-Job legt dafür keinen Posteingang-Eintrag an und verschiebt sie nach `Verarbeitet` (geprüft 19.12.2026, Rechnung 045-2026).
+- Telefon 375×812: Dialog fullscreen, kein horizontales Scrollen, Inputs 16 px.
+
+### Rechnung als versendet markieren
+
+Route: /finanzen/rechnungen/<id> · Breite: Desktop · Spec: ja
+Vorbedingung: Testuser2 angemeldet; gestellte Rechnung mit PDF (gern direkt nach „Rechnung per Mail senden“).
+
+1. Klick Button „Als versendet markieren“
+2. Dialog „Rechnung <Nr> als versendet markieren“: Feld „Notiz (optional)“ = „E2E selbst verschickt“
+3. Klick Button „Als versendet markieren“ im Dialog
+   Erwartet:
+
+- Dialog geschlossen; Badge „versendet“ im Kopf; im Abschnitt „Versand“ oben ein neuer Eintrag mit Badge „Selbst versendet“, „Von: Testuser2“ und „Notiz: E2E selbst verschickt“; ein vorhandener „Mail“-Eintrag steht darunter.

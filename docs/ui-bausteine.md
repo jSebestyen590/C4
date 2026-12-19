@@ -199,6 +199,9 @@ Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und 
 - Kopfleiste rechts (`AppLayout.tsx`): Feedback-Icon (Link auf `/feedback/neu`, siehe [feedback.md](./feedback.md)), Teilen, Profilbild; alle als `ActionIcon size={42} radius="xl"`.
 - Teilen: `TeilenKnopf` (`AppLayout.tsx`) in der Kopfleiste neben dem Profilbild teilt die aktuelle Seite über den Teilen-Dialog des Systems (`navigator.share`, wichtig in der Homescreen-App ohne Browserleiste); ohne Web Share API wird der Link in die Zwischenablage kopiert. Das Icon oben im iOS-Teilen-Dialog ist nicht steuerbar (Kompass); die Link-Vorschau beim Empfänger kommt aus den `og:`-Tags in `index.html` (Logo `icon-512.png`; der Deploy macht den Bildpfad absolut, sonst zeigt Telegram kein Bild).
 
+- `RechnungVersandDialog` (`RechnungVersandDialog.tsx`): Dialog „Rechnung senden“ in zwei Schritten (Bearbeiten, dann Vorschau, dann „Senden“). Adressen (An, CC) als `TagsInput`, geprüft mit `rechnungVersandLogik.ts` (gültige E-Mail, Anzahl); „Vorschau“ ist erst mit Adresse, Betreff und Nachricht aktiv. Gelber Hinweis bei Umleitung außerhalb von prod (`umleitungAn`); beim Senden sind Eingaben und Knöpfe gesperrt. Dazu `RechnungVersandManuellDialog` („Als versendet markieren“ mit optionaler Notiz). Genutzt auf `FinanzenRechnungDetailPage`.
+- `RechnungVersandListe` (`RechnungVersandListe.tsx`): Verlauf der Versände einer Rechnung als Karten (in allen Breiten): Art, Zeit, `StatusName` der sendenden Person, An/CC, Betreff, Fehler als Badge, Text im `Spoiler`.
+
 ## Rich-Text und Vollbild-Overlays
 
 - `RichTextEditor` / `RichTextAnzeige` (`RichTextEditor.tsx`): schlanker TipTap-Editor (StarterKit + Link; Toolbar Fett, Kursiv, Listen, Link, Knöpfe 42px) und schreibgeschützte Anzeige desselben JSON. Unabhängig vom Protokoll-Editor; genutzt für Anleitungen ([anleitungen.md](./anleitungen.md)).
