@@ -5,3 +5,5 @@ export * from './eRechnungPrivat';
 export * from './eRechnungVorbelegung';
 export * from './eRechnungUst';
 export * from './eRechnungPositionPreis';
+export * from './zugferdPdf';
+export * from './eRechnungSchreiben';

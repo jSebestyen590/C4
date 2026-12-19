@@ -30,6 +30,7 @@ import { useAuth } from '../auth';
 import { anzahlText, satzText } from '../belegFormular';
 import { BelegVorschau } from '../BelegDatei';
 import { BelegSummen } from '../BelegSummen';
+import { DateiSichernKnopf } from '../DateiSichernKnopf';
 import { formatDatumZeit } from '../datum';
 import {
   BETRAG_STIL,
@@ -333,16 +334,41 @@ export function FinanzenRechnungDetailPage() {
         <Title order={4}>PDF</Title>
         {r.datei ? (
           <>
-            <Button
-              component="a"
-              href={r.datei.url}
-              target="_blank"
-              rel="noreferrer"
-              variant="default"
-              w="fit-content"
-            >
-              {rechnungDateiname(r)} öffnen
-            </Button>
+            {r.datei.xml && (
+              <Badge color="teal" variant="light" size="lg" w="fit-content">
+                E-Rechnung (ZUGFeRD)
+              </Badge>
+            )}
+            <Group wrap="wrap" gap="xs">
+              {r.datei.xml ? (
+                <>
+                  <DateiSichernKnopf
+                    url={r.datei.downloadUrl}
+                    name={rechnungDateiname(r)}
+                    schluessel={r.datei.sha256}
+                  >
+                    PDF herunterladen
+                  </DateiSichernKnopf>
+                  <DateiSichernKnopf
+                    url={r.datei.xml.url}
+                    name={`${rechnungTitel(r)}-${r.nummer}.xml`}
+                    schluessel={r.datei.xml.sha256}
+                  >
+                    XML herunterladen
+                  </DateiSichernKnopf>
+                </>
+              ) : (
+                <Button
+                  component="a"
+                  href={r.datei.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  variant="default"
+                >
+                  {`${rechnungDateiname(r)} öffnen`}
+                </Button>
+              )}
+            </Group>
             <BelegVorschau url={r.datei.url} typ="application/pdf" name={rechnungDateiname(r)} />
           </>
         ) : (

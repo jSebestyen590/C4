@@ -142,6 +142,10 @@ Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und 
   `replace`; Filterleisten `ZeitraumLeiste`, `JahrLeiste`, `JahreLeiste` (je mit `extra` für weitere Felder) mit `CsvKnopf` (Prop `label` für weitere Exporte, an `ZeitraumLeiste` als `csvLabel`); `BetragSchalter` + `useBetragParam` (Brutto/Netto, Query `betrag`, Standard Brutto; Einkauf und G+V); `Betrag`; `AuswertungTabelle`
   (scrollende Tabelle mit `container-type: inline-size`, sodass aufgeklappte Detailzeilen mit `position: sticky` und
   `100cqw` auf die sichtbare Breite passen, Vorbild `EinkaufTab.tsx`). CSV-Download über `csvHerunterladen.ts`.
+- Dateien unter lesbarem Namen speichern: `DateiSichernKnopf` (`DateiSichernKnopf.tsx`, Props `url`, `name`, `schluessel`) lädt eine
+  Archivdatei (Presigned-URL) vorab und speichert sie per Klick über `dateiSichern` (`dateiHerunterladen.ts`): am Handy über den
+  Teilen-Dialog („In Dateien sichern“), sonst als Download. Nötig, weil iOS ein PDF in der Vorschau öffnet und es nach der URL (Hash)
+  benennt. Nutzung: Rechnungs-PDF und -XML auf der Rechnungsdetailseite. `dateiHerunterladen(blob, name)` für erzeugte Dateien (CSV).
 - `ZurueckLink` (`ZurueckLink.tsx`): Zurück-Link am Seitenanfang; Rücksprung-Ziele über `ruecksprung.ts`.
 - `AktionsMenue` (`AktionsMenue.tsx`): „…“-Menü; Einträge vom Typ `Aktion` (`text`, `icon`, `onClick`, `color`,
   `disabled`, `sichtbar`, `primaer`, `trenner`), rendert nichts ohne Einträge.

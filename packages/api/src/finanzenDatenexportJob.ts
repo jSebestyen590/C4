@@ -93,7 +93,11 @@ async function zipSchreiben(
   const daten = {
     ...rohdaten,
     belege: rohdaten.belege.map((b) => ({ ...b, dateiPfad: b.dateiSchluessel })),
-    rechnungen: rohdaten.rechnungen.map((r) => ({ ...r, dateiPfad: r.dateiSchluessel })),
+    rechnungen: rohdaten.rechnungen.map((r) => ({
+      ...r,
+      dateiPfad: r.dateiSchluessel,
+      xmlPfad: r.xmlSchluessel,
+    })),
     belegEingaenge: rohdaten.belegEingaenge.map((e) => ({
       ...e,
       dateiPfad: e.dateiSchluessel,
@@ -110,6 +114,12 @@ async function zipSchreiben(
       dateien.set(r.dateiSchluessel, {
         sha256: r.dateiSha256,
         bezeichnung: `Rechnung ${r.nummer}`,
+      });
+  for (const r of daten.rechnungen)
+    if (r.xmlSchluessel && r.xmlSha256 && !dateien.has(r.xmlSchluessel))
+      dateien.set(r.xmlSchluessel, {
+        sha256: r.xmlSha256,
+        bezeichnung: `Rechnung ${r.nummer} (E-Rechnung XML)`,
       });
   // Files of the Rechnungs-Mail inbox (also discarded ones, they are received business letters).
   for (const e of daten.belegEingaenge)

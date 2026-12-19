@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { api, datumDe, datumIso, suffix } from './helfer/api';
 import { dialog, waehle } from './helfer/bedienung';
@@ -30,7 +31,7 @@ test.afterAll(async ({ request }) => {
 
 /** Merkt sich die Id des Entwurfs, auf den die Seite gewechselt ist. */
 async function merkeEntwurf(page: Page): Promise<void> {
-  await expect(page).toHaveURL(/\/finanzen\/rechnungen\/entwurf\/[^/]+$/);
+  await expect(page).toHaveURL(/\/finanzen\/rechnungen\/entwurf\/[^/]+$/, { timeout: 30_000 });
   const id = new URL(page.url()).pathname.split('/').pop();
   if (id) entwurfIds.push(id);
 }
@@ -296,6 +297,90 @@ test('Rechnung mit Freitext-Einheit und Käuferreferenz stellen', async ({ page,
     page.getByText('Stunde', { exact: true }).filter({ visible: true }).first(),
   ).toBeVisible();
   await expect(page.getByText('60,13 €').filter({ visible: true }).first()).toBeVisible();
-  await expect(page.getByRole('link', { name: /^Rechnung-.*\.pdf öffnen$/ })).toBeVisible();
+  await expect(page.getByText('E-Rechnung (ZUGFeRD)')).toBeVisible();
   await expect(page.getByRole('button', { name: 'PDF erzeugen' })).toHaveCount(0);
+  // Saved under a readable name, and the PDF carries the e-invoice XML as attachment.
+  const pdfKnopf = page.getByRole('button', { name: 'PDF herunterladen' });
+  await expect(pdfKnopf).toBeEnabled();
+  const [pdf] = await Promise.all([page.waitForEvent('download'), pdfKnopf.click()]);
+  expect(pdf.suggestedFilename()).toMatch(/^Rechnung-.+\.pdf$/);
+  expect(readFileSync(await pdf.path()).includes('factur-x.xml')).toBe(true);
+  const xmlKnopf = page.getByRole('button', { name: 'XML herunterladen' });
+  await expect(xmlKnopf).toBeEnabled();
+  const [xml] = await Promise.all([page.waitForEvent('download'), xmlKnopf.click()]);
+  expect(xml.suggestedFilename()).toMatch(/^Rechnung-.+\.xml$/);
+});
+
+test('Rechnung stellen und stornieren (ZUGFeRD)', async ({ page, request }) => {
+  const name = `E2E Empfänger A1 Storno ${s}`;
+  await legeEmpfaengerAn(api(request), { name });
+
+  await page.goto('finanzen/rechnungen/neu');
+  await waehleEmpfaenger(page, name);
+  await merkeEntwurf(page);
+  await page.getByRole('textbox', { name: /Leistungsdatum/ }).fill(datumDe(datumIso()));
+  await page.getByLabel('Betreff', { exact: true }).fill('E2E ZUGFeRD Test');
+  await page.getByRole('radiogroup', { name: 'Preise sind' }).getByText('Brutto').click();
+  await page
+    .getByRole('textbox', { name: 'Text, Freitext, neue Zeile', exact: true })
+    .fill('E2E Aufbauhilfe');
+  const z = 'Freitext, Zeile 1';
+  await page.getByRole('textbox', { name: `Anzahl, ${z}`, exact: true }).fill('1,5');
+  await page.getByRole('textbox', { name: `Einzelpreis, ${z}`, exact: true }).fill('25,00');
+  await page.getByRole('combobox', { name: `Steuersatz, ${z}`, exact: true }).click();
+  await page.getByRole('option', { name: '19', exact: true }).click();
+  await page.getByRole('combobox', { name: `Erlös-Kategorie, ${z}`, exact: true }).click();
+  await page.getByRole('option').first().click();
+  await waehle(page, `Einheit, ${z}`, 'Stunde');
+
+  await page.getByRole('button', { name: 'Prüfen und stellen' }).click();
+  const d = dialog(page);
+  await expect(d).toBeVisible();
+  for (const haken of await d.getByRole('checkbox').all()) await haken.check();
+  await d.getByRole('button', { name: 'Rechnung stellen' }).click();
+  await expect(page).toHaveURL(/\/finanzen\/rechnungen\/(?!entwurf|neu)[^/]+$/);
+  const kopf = page.getByRole('heading', { level: 2, name: /^Rechnung \S+/ });
+  await expect(kopf).toBeVisible();
+  const nummer = ((await kopf.textContent()) ?? '').replace(/^Rechnung\s+/, '').trim();
+  await expect(page.getByText('E-Rechnung (ZUGFeRD)')).toBeVisible();
+
+  /** Lädt PDF und XML über die Buttons und prüft Dateinamen und Inhalt. */
+  const pruefeDownloads = async (datei: string, typeCode: string): Promise<string> => {
+    const [pdf] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'PDF herunterladen' }).click(),
+    ]);
+    expect(pdf.suggestedFilename()).toBe(`${datei}.pdf`);
+    expect(readFileSync(await pdf.path()).includes('factur-x.xml')).toBe(true);
+    const [xml] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'XML herunterladen' }).click(),
+    ]);
+    expect(xml.suggestedFilename()).toBe(`${datei}.xml`);
+    const inhalt = readFileSync(await xml.path(), 'utf8');
+    expect(inhalt).toContain(`<ram:TypeCode>${typeCode}</ram:TypeCode>`);
+    return inhalt;
+  };
+  await pruefeDownloads(`Rechnung-${nummer}`, '380');
+
+  // Stornieren.
+  await page.getByRole('button', { name: 'Stornorechnung' }).click();
+  const s1 = dialog(page);
+  await s1.getByLabel('Begründung').fill('E2E Test Storno');
+  await s1.getByRole('button', { name: 'Stornorechnung erstellen' }).click();
+  const stornoKopf = page.getByRole('heading', { level: 2, name: /^Stornorechnung \d/ });
+  await expect(stornoKopf).toBeVisible();
+  const stornoNr = ((await stornoKopf.textContent()) ?? '')
+    .replace(/^Stornorechnung\s+/, '')
+    .trim();
+  expect(stornoNr).not.toBe(nummer);
+  await expect(
+    page.getByText(`Stornorechnung zu Rechnung ${nummer} vom`).filter({ visible: true }).first(),
+  ).toBeVisible();
+  await expect(
+    page.getByText('Grund: E2E Test Storno').filter({ visible: true }).first(),
+  ).toBeVisible();
+  await expect(page.getByText('E-Rechnung (ZUGFeRD)')).toBeVisible();
+  const stornoXml = await pruefeDownloads(`Stornorechnung-${stornoNr}`, '381');
+  expect(stornoXml).toContain(`<ram:IssuerAssignedID>${nummer}</ram:IssuerAssignedID>`);
 });

@@ -185,6 +185,11 @@ export interface ExportRechnung {
   dateiSchluessel: string | null;
   /** Path of the PDF in the ZIP; set by the export job when the files are included. */
   dateiPfad?: string | null;
+  /** SHA-256 / archive key of the e-invoice XML embedded in the PDF; null = none. */
+  xmlSha256: string | null;
+  xmlSchluessel: string | null;
+  /** Path of the XML in the ZIP; set by the export job when the files are included. */
+  xmlPfad?: string | null;
   erstelltVon: string;
   erstelltAm: string;
 }
@@ -669,6 +674,24 @@ export const DATENEXPORT_TABELLEN: readonly ExportTabelle[] = [
         'text',
         'Pfad des Rechnungs-PDFs im ZIP (leer, wenn der Export ohne Belegdateien erstellt wurde)',
         (r) => r.dateiPfad ?? null,
+      ),
+      sp<ExportRechnung>(
+        'xml_sha256',
+        'text',
+        'SHA-256 der im PDF eingebetteten E-Rechnung (XML)',
+        (r) => r.xmlSha256,
+      ),
+      sp<ExportRechnung>(
+        'xml_schluessel',
+        'text',
+        'Schlüssel der E-Rechnung (XML) im Finanzarchiv',
+        (r) => r.xmlSchluessel,
+      ),
+      sp<ExportRechnung>(
+        'xml_pfad',
+        'text',
+        'Pfad der E-Rechnung (XML) im ZIP (leer, wenn der Export ohne Belegdateien erstellt wurde)',
+        (r) => r.xmlPfad ?? null,
       ),
       sp<ExportRechnung>('erstellt_von', 'text', 'Kennung des Erstellers', (r) => r.erstelltVon),
       sp<ExportRechnung>(
