@@ -333,16 +333,35 @@ export function FinanzenRechnungDetailPage() {
         <Title order={4}>PDF</Title>
         {r.datei ? (
           <>
-            <Button
-              component="a"
-              href={r.datei.url}
-              target="_blank"
-              rel="noreferrer"
-              variant="default"
-              w="fit-content"
-            >
-              {rechnungDateiname(r)} öffnen
-            </Button>
+            {r.datei.xml && (
+              <Badge color="teal" variant="light" size="lg" w="fit-content">
+                E-Rechnung (ZUGFeRD)
+              </Badge>
+            )}
+            <Group wrap="wrap" gap="xs">
+              <Button
+                component="a"
+                href={r.datei.url}
+                target="_blank"
+                rel="noreferrer"
+                download={rechnungDateiname(r)}
+                variant="default"
+              >
+                {r.datei.xml ? 'PDF herunterladen' : `${rechnungDateiname(r)} öffnen`}
+              </Button>
+              {r.datei.xml && (
+                <Button
+                  component="a"
+                  href={r.datei.xml.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  download={`${rechnungTitel(r)}-${r.nummer}.xml`}
+                  variant="default"
+                >
+                  XML herunterladen
+                </Button>
+              )}
+            </Group>
             <BelegVorschau url={r.datei.url} typ="application/pdf" name={rechnungDateiname(r)} />
           </>
         ) : (

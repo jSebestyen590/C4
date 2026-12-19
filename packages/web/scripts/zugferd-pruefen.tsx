@@ -1,8 +1,9 @@
 /**
- * Spike Z (not production code): renders the real RechnungPdf in Node, embeds the fixture XML as
- * ZUGFeRD and writes the PDF. Validate with Mustang:
- *   pnpm --filter @c4/web exec tsx scripts/zugferd-spike.tsx <out.pdf>
- *   java -jar Mustang-CLI.jar --action validate --source <out.pdf> --no-notices
+ * Checks the ZUGFeRD path of the app (not production code): renders the real RechnungPdf in Node,
+ * embeds eRechnungSchreiben(test invoice) via zugferdEinbetten (as the web app does) and writes the PDF.
+ *   cd packages/web && tsx scripts/zugferd-pruefen.tsx <out.pdf>
+ *   java -jar Mustang-CLI-<version>.jar --action validate --source <out.pdf> --no-notices
+ * Mustang: https://github.com/ZUGFeRD/mustangproject (Releases, Mustang-CLI-*.jar).
  */
 import React from 'react';
 import { createRequire } from 'node:module';
@@ -10,8 +11,7 @@ import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { pdf } from '@react-pdf/renderer';
 import type { RechnungDetailDto } from '@c4/shared';
-import { zugferdEinbetten } from '../../shared/src/eRechnung/zugferdPdf';
-import xml from '../../shared/src/eRechnung/fixtures/cii-en16931-grosshandel';
+import { eRechnungSchreiben, zugferdEinbetten } from '../../shared/src/eRechnung';
 import { schriftenRegistrieren } from '../src/protokoll/pdf/schriften';
 import { RechnungPdf } from '../src/rechnung/pdf/RechnungPdf';
 
@@ -129,7 +129,9 @@ const strom = await pdf(<RechnungPdf rechnung={rechnung} logo={logo} />).toBuffe
 const teile: Uint8Array[] = [];
 for await (const t of strom) teile.push(t as Uint8Array);
 const roh = new Uint8Array(Buffer.concat(teile));
-const aus = await zugferdEinbetten(roh, xml, { titel: 'Rechnung 001-2027' });
-const ziel = process.argv[2] ?? 'zugferd-spike.pdf';
+const aus = await zugferdEinbetten(roh, eRechnungSchreiben(rechnung), {
+  titel: 'Rechnung 001-2027',
+});
+const ziel = process.argv[2] ?? 'zugferd-pruefen.pdf';
 writeFileSync(ziel, aus);
 console.log(`geschrieben: ${ziel} (${aus.length} Bytes)`);

@@ -316,6 +316,38 @@ Anschrift (ohne Käuferreferenz). Auto-fix am PR nicht aktiviert (Freigabe nöti
   Datei. Kein Nachrüsten alter Rechnungen.
 - Detailseite: Kennzeichen „E-Rechnung (ZUGFeRD)“, Download PDF, Download XML.
 
+## Stand der Umsetzung (A2, 12/2026)
+
+Branch `e-rechnung-zugferd`. Migration 0405 (`fin_rechnung_dateien.xml_sha256`, nullable; down `SELECT 1`).
+
+| Bereich | Dateien                                                                                                                                                                                                                                                                                                                           |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Shared  | `eRechnung/eRechnungSchreiben.ts` (`eRechnungSchreiben`, `ERechnungQuelle`), `eRechnung/zugferdPdf.ts` (`zugferdEinbetten`, `zugferdAnhangLesen`, `zugferdXmlAuslesen`), `eRechnung/srgbIcc.ts`, `eRechnung/fixtures/rechnungQuellen.ts`, `rechnungen.ts` (`rechnungXmlSchluessel`, `datei.xml` im DTO), `finanzenDatenexport.ts` |
+| API     | `eRechnung/rechnungZugferd.ts` (Abgleich), `eRechnung/schreiben.test.ts` (Schematron), `routes/finanzenRechnungen.ts`, `finanzenRechnungen.ts` (+ `.fake.ts`, Stellen-Prüfung BR-CO-26), `finanzarchiv.ts` (`anzeigeUrl` mit Dateiname), `finanzenDatenexportJob.ts`                                                              |
+| Web     | `rechnung/pdf/rechnungPdfErzeugen.tsx` (einbetten), `pages/FinanzenRechnungDetailPage.tsx` (Kennzeichen, Downloads), `scripts/zugferd-pruefen.tsx`                                                                                                                                                                                |
+
+Entscheidungen:
+
+- **Storno:** Typ **381** (Gutschrift) mit **positiven** Mengen und Beträgen (= Original), BG-3 mit BT-25/26 auf das
+  Original, BT-22 „Storno zu Rechnung …: <Begründung>“, keine `PaymentMeans`, BT-20 „Gutschrift, es ist keine Zahlung
+  fällig.“ 384 wird nicht genutzt.
+- **Einheiten:** Ware-Posten immer `C62` (Menge = Anzahl Gebinde), die Gebinde-Bezeichnung steht in BT-154. `XCS` bräuchte
+  eine Zuordnung der freien Gebinde-Texte. Freie Posten nutzen ihren `einheitCode`, Pfandzeilen `C62`.
+- **Preis:** BT-146 = Netto/Menge, wenn mit ≤ 4 Nachkommastellen exakt; sonst BT-149 Basismenge = Menge und BT-146 =
+  Zeilennetto. So gilt Menge × Preis = Zeilennetto exakt (Mustang-Rechenprüfung).
+- **Pfand** als eigene Zeile „Pfand <Text>“ direkt nach dem Posten. `einleitung` und `hinweis` → BT-22.
+- **Verkäufer:** BT-30 = `verein.register`; Stellen verlangt USt-IdNr. oder Register (sonst BR-CO-26). Käufer-E-Mail
+  (BT-49) gibt es im Snapshot nicht.
+- **XML ins Archiv schreibt die API** beim Registrieren (geprüfte Bytes, `rechnungen/<sha256 des XML>.xml`), kein zweiter
+  Upload aus dem Browser. Abweichung oder fehlender Anhang → 422, nichts registriert.
+- Schematron-Unit-Tests: 9 Fälle ohne jeden Fund (BR-CO-10/15/17, BR-S-08, BR-24..26, BR-CO-04 ausdrücklich), Negativtest
+  BR-CO-15.
+
+Offen:
+
+- Leistungszeitraum: `ApplicableHeaderTradeDelivery` bleibt leer (Mustang-Warnung PEPPOL-EN16931-R008, kein Fehler).
+- Alte Rechnungen mit registriertem PDF bleiben ohne E-Rechnung (409 beim erneuten Registrieren, kein Nachrüsten).
+
 ## A3: Versand per Mail
 
 - Absenderpostfach = `rechnungsmail` (E2), SMTP via `nodemailer`, nach dem Senden per IMAP APPEND in „Gesendet“.
@@ -349,6 +381,21 @@ Anschrift (ohne Käuferreferenz). Auto-fix am PR nicht aktiviert (Freigabe nöti
 - **Spike Z (PDF/A-3, Anfang A2):** react-pdf-Ausgabe + `pdf-lib`-Nachbearbeitung gegen veraPDF und einen
   ZUGFeRD-Validator (z. B. Mustang-CLI lokal). Scheitert PDF/A-3: PDF serverseitig mit react-pdf in Node erzeugen und
   dort nachbearbeiten (Komponente dann nach `shared`). Ein Fallback auf reines XML ist laut Entscheidung nicht gewollt.
+
+  ### Ergebnis Spike Z (12/2026)
+
+  **Erfolg, der geplante Weg hält** (react-pdf im Browser + `pdf-lib`, kein serverseitiges Rendern). Geprüft mit
+  Mustang-CLI 2.27.0 (`--action validate`, enthält veraPDF): PDF/A-3b `isCompliant=true` (146 Regeln, 0 Fehler),
+  XML `valid` (EN16931-Schematron, 0 Fehler), auch mit dem echten XML aus `eRechnungSchreiben`.
+  - react-pdf-Ausgabe brauchte keine Reparatur: Schriften (Noto Sans, eingebettet), Logo-PNG mit Alpha, Farbräume
+    waren schon konform, sobald der OutputIntent da ist.
+  - Nachbearbeitung (`zugferdPdf.ts`): XMP (unkomprimiert, `pdfaid` 3/B, Dublin Core, Factur-X-Extension-Schema mit
+    `fx:DocumentType/DocumentFileName/Version/ConformanceLevel`), Info-Dictionary passend zum XMP (Creator, Author,
+    Subject, Keywords entfernt), Anhang `factur-x.xml` (`text/xml`, `/AFRelationship /Alternative`, `/AF` im Katalog
+    nach `flush()`), OutputIntent `GTS_PDFA1` mit sRGB-ICC (`srgbIcc.ts`, CC0, saucecontrol/Compact-ICC-Profiles),
+    Trailer-`/ID`, Speichern ohne Objekt-Streams.
+  - Erneut prüfen: `cd packages/web && ../api/node_modules/.bin/tsx scripts/zugferd-pruefen.tsx <out.pdf>`, dann
+    `java -jar Mustang-CLI-*.jar --action validate --source <out.pdf> --no-notices`. Validatoren laufen nur lokal.
 
 ## Reihenfolge und Sessions
 

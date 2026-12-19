@@ -49,6 +49,8 @@ export const RECHNUNG_ZAHLUNGSZIEL_MAX = 365;
 export const RECHNUNG_DATEI_MAX_BYTES = 20 * 1024 * 1024;
 /** Key of the PDF of a Rechnung in the archive bucket. */
 export const rechnungDateiSchluessel = (sha256: string) => `rechnungen/${sha256}.pdf`;
+/** Key of the e-invoice XML (embedded in the PDF) of a Rechnung in the archive bucket. */
+export const rechnungXmlSchluessel = (sha256: string) => `rechnungen/${sha256}.xml`;
 
 export const RECHNUNG_ZAHLWEGE = ['bank', 'bar', 'sumup'] as const;
 export type RechnungZahlweg = (typeof RECHNUNG_ZAHLWEGE)[number];
@@ -985,7 +987,13 @@ export interface RechnungDetailDto {
   buchungId: string;
   buchungSeq: number;
   zahlung: RechnungZahlungDto | null;
-  datei: { sha256: string; groesse: number; url: string } | null;
+  datei: {
+    sha256: string;
+    groesse: number;
+    url: string;
+    /** The e-invoice XML embedded in the PDF; null for a PDF from before the e-invoice. */
+    xml: { sha256: string; url: string } | null;
+  } | null;
   erstelltVon: FinanzMitgliedDto | null;
   erstelltAm: string;
 }

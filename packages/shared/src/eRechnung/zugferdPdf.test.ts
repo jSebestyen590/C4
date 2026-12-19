@@ -1,6 +1,6 @@
 import { PDFArray, PDFDict, PDFDocument, PDFName } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
-import { zugferdEinbetten, zugferdXmlAuslesen } from './zugferdPdf';
+import { zugferdAnhangLesen, zugferdEinbetten, zugferdXmlAuslesen } from './zugferdPdf';
 
 const XML =
   '<?xml version="1.0" encoding="UTF-8"?>\n<rsm:CrossIndustryInvoice>Käse & Größe €</rsm:CrossIndustryInvoice>';
@@ -15,6 +15,7 @@ describe('zugferdPdf', () => {
   it('embeds the XML and reads it back byte-exact', async () => {
     const aus = await zugferdEinbetten(await basisPdf(), XML, { titel: 'Rechnung 1' });
     expect(await zugferdXmlAuslesen(aus)).toBe(XML);
+    expect(await zugferdAnhangLesen(aus)).toEqual(new TextEncoder().encode(XML));
   });
 
   it('writes AF, Metadata, OutputIntents and the trailer ID', async () => {
@@ -31,5 +32,6 @@ describe('zugferdPdf', () => {
 
   it('returns null without an invoice attachment', async () => {
     expect(await zugferdXmlAuslesen(await basisPdf())).toBeNull();
+    expect(await zugferdAnhangLesen(await basisPdf())).toBeNull();
   });
 });

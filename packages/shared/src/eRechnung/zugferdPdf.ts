@@ -169,6 +169,12 @@ async function idErzeugen(pdf: Uint8Array, xml: string, d: Date): Promise<string
  * as UTF-8 string, or null when there is none.
  */
 export async function zugferdXmlAuslesen(pdf: Uint8Array): Promise<string | null> {
+  const bytes = await zugferdAnhangLesen(pdf);
+  return bytes && new TextDecoder('utf-8').decode(bytes);
+}
+
+/** Raw bytes of the embedded invoice XML of a PDF (see `zugferdXmlAuslesen`), or null when there is none. */
+export async function zugferdAnhangLesen(pdf: Uint8Array): Promise<Uint8Array | null> {
   const doc = await PDFDocument.load(pdf, { updateMetadata: false });
   const ctx = doc.context;
   const namen = doc.catalog.lookupMaybe(PDFName.of('Names'), PDFDict);
@@ -196,7 +202,7 @@ export async function zugferdXmlAuslesen(pdf: Uint8Array): Promise<string | null
     const ef = spec.lookupMaybe(PDFName.of('EF'), PDFDict);
     const strom = ef ? ctx.lookup(ef.get(PDFName.of('UF')) ?? ef.get(PDFName.of('F'))) : undefined;
     if (strom instanceof PDFRawStream) {
-      return new TextDecoder('utf-8').decode(decodePDFRawStream(strom).decode());
+      return decodePDFRawStream(strom).decode();
     }
   }
   return null;

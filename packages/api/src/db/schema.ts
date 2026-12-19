@@ -2175,6 +2175,8 @@ export const finRechnungDateien = pgTable('fin_rechnung_dateien', {
     .references(() => finRechnungen.id),
   sha256: text('sha256').notNull(),
   groesse: bigint('groesse', { mode: 'number' }).notNull(),
+  /** SHA-256 of the e-invoice XML embedded in the PDF (archive `rechnungen/<sha256>.xml`); null = PDF without e-invoice. */
+  xmlSha256: text('xml_sha256'),
   erstelltAm: timestamp('erstellt_am', { withTimezone: true }).notNull(),
 });
 
