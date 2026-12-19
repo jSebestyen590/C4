@@ -391,6 +391,19 @@ Docs je Phase: `docs/finanzen.md` (Belege, Rechnungen, Verfahrensdokumentation),
     Mitglieder“ (neutral, ohne USt) gebucht, damit die Summe dem Zahlbetrag entspricht. Ausgleich bucht die
     Finanzer:in vorerst frei; eine Forderungsverwaltung kommt später.
 
+## Pflege (jährlich, ab Januar 2027)
+
+ZUGFeRD/Factur-X erscheint etwa halbjährlich (2.4 12/2025, 2.5 06/2026, laut FNFE 2.6 12/2026), jeweils
+rückwärtskompatibel; geändert werden meist Codelisten, Prüfregeln und optionale Felder. Unser Ausgang nutzt nur einen kleinen
+Teil (Typ 380/381, Kategorie `S`, wenige Einheiten), das bleibt gültig. Einmal im Jahr (Januar):
+
+1. Prüfregeln aktualisieren: neues Release in `RELEASE` von `packages/api/scripts/schematron.mjs`, Skript ausführen,
+   `NOTICE.md` nachtragen, Tests, PR.
+2. Eine neu gestellte Rechnung mit Mustang prüfen (PDF/A-3b, EN 16931).
+3. Prüfen, ob EN 16931-1:2026 (ViDA) bzw. eine neue ZUGFeRD-Hauptversion verbindlich wird; dann eigene Phase planen.
+
+Der Ablauf steht auch in `docs/finanzen.md` („Verfahrensdokumentation“).
+
 ## Später
 
 - Forderungen an Mitglieder verwalten (Privatanteile, Ausgleich, Mahnung).
