@@ -486,7 +486,7 @@ export interface BelegBerechnung {
 }
 
 /** Rounds half away from zero, so a Gutschrift mirrors the same positive amount. */
-const runde = (x: number): number => (x < 0 ? -Math.round(-x) : Math.round(x));
+export const runde = (x: number): number => (x < 0 ? -Math.round(-x) : Math.round(x));
 
 /**
  * Amount of an item: quantity (thousandths) times unit price, or exactly the Gesamtpreis when set

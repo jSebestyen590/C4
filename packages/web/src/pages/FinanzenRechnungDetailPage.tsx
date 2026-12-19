@@ -47,6 +47,7 @@ import { KartenOderTabelle } from '../KartenOderTabelle';
 import { mitgliedLink, mitgliedName } from '../mitglied';
 import { rechnungDateiname, rechnungTitel } from '../rechnung/rechnungDatei';
 import { useRechnungPdfErzeugen } from '../rechnung/useRechnungPdf';
+import { RECHNUNG_EINHEIT_LABELS } from '../i18n';
 import { RechnungStornoDialog } from '../RechnungStornoDialog';
 import { RechnungZahlungDialog } from '../RechnungZahlungDialog';
 import { StatusName } from '../StatusAnzeige';
@@ -77,18 +78,22 @@ function PostenBetrag({ p }: Readonly<{ p: RechnungPostenDto }>) {
   );
 }
 
-const bezeichnung = (p: RechnungPostenDto) => (
-  <>
-    <Text span style={{ overflowWrap: 'anywhere' }}>
-      {p.text}
-    </Text>
-    {p.einheit && (
-      <Text size="sm" c="dimmed">
-        {p.einheit}
+const bezeichnung = (p: RechnungPostenDto) => {
+  const einheit =
+    p.einheit ?? (p.einheitCode === 'C62' ? null : RECHNUNG_EINHEIT_LABELS[p.einheitCode]);
+  return (
+    <>
+      <Text span style={{ overflowWrap: 'anywhere' }}>
+        {p.text}
       </Text>
-    )}
-  </>
-);
+      {einheit && (
+        <Text size="sm" c="dimmed">
+          {einheit}
+        </Text>
+      )}
+    </>
+  );
+};
 
 /** A Rechnung as stored: header, items, totals, bookings, the PDF and the actions. */
 export function FinanzenRechnungDetailPage() {
@@ -191,6 +196,7 @@ export function FinanzenRechnungDetailPage() {
           <Text size="sm" c="dimmed" style={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>
             {r.empfaengerAnschrift}
             {r.empfaengerUstId ? `\nUSt-IdNr.: ${r.empfaengerUstId}` : ''}
+            {r.empfaengerKaeuferreferenz ? `\nIhre Referenz: ${r.empfaengerKaeuferreferenz}` : ''}
           </Text>
           <Text style={{ overflowWrap: 'anywhere' }}>
             <Text span fw={600}>

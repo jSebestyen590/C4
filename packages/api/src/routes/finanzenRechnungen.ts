@@ -3,6 +3,7 @@ import { HTTPException } from 'hono/http-exception';
 import { zValidator } from '@hono/zod-validator';
 import {
   RECHNUNGEN_MAX,
+  adresseZerlegen,
   rechnungDateiSchema,
   rechnungDateiSchluessel,
   rechnungDateiUploadSchema,
@@ -63,7 +64,19 @@ export const finanzenRechnungenRoutes = (ctx: RoutenKontext) => {
       return {
         fehler: `Für ${mitglied(sub)?.username ?? name} ist im Profil keine Adresse hinterlegt.`,
       };
-    return { mitgliedSub: sub, empfaengerId: null, name, anschrift: adresse, ustId: null };
+    const teile = adresseZerlegen(adresse);
+    return {
+      mitgliedSub: sub,
+      empfaengerId: null,
+      name,
+      anschrift: adresse,
+      strasse: teile.strasse,
+      plz: teile.plz,
+      ort: teile.ort,
+      land: teile.land,
+      ustId: null,
+      kaeuferreferenz: null,
+    };
   };
 
   const empfaengerAnzeige = async (
@@ -99,10 +112,12 @@ export const finanzenRechnungenRoutes = (ctx: RoutenKontext) => {
     new Hono<AuthEnv>()
       // ----- Einstellungen (club data on the invoices)
       .get('/finanzen/rechnung-einstellungen', auth, finanzenLesen, async (c) => {
-        const [e, mitglied, vorstand] = await Promise.all([
+        const [e, mitglied, vorstand, zeilen, konten] = await Promise.all([
           deps.finanzen.rechnungEinstellungen(),
           finanzenMitgliederLaden(deps),
           deps.posten.vorstandAm(),
+          deps.mitglieder.alle(),
+          deps.userAdmin.konten(),
         ]);
         const dto: RechnungEinstellungenDto | null = e
           ? {
@@ -111,6 +126,20 @@ export const finanzenRechnungenRoutes = (ctx: RoutenKontext) => {
               vorstand: vorstand.flatMap((v) => {
                 const m = mitglied(v.sub);
                 return m ? [{ postenId: v.postenId, postenName: v.postenName, mitglied: m }] : [];
+              }),
+              buchhaltung: vorstand.flatMap((v) => {
+                const m = v.postenId === 'buchhaltung' ? mitglied(v.sub) : null;
+                if (!m) return [];
+                const telefon = zeilen.find((z) => z.sub === v.sub)?.telefon?.trim() || null;
+                return [
+                  {
+                    postenName: v.postenName,
+                    mitglied: m,
+                    name: `${m.vorname} ${m.nachname}`.trim() || (m.username ?? ''),
+                    telefon,
+                    email: konten.get(v.sub)?.email ?? null,
+                  },
+                ];
               }),
             }
           : null;

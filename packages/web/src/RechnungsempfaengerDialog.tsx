@@ -1,7 +1,8 @@
-import { Alert, Button, Group, Modal, Stack, TextInput, Textarea } from '@mantine/core';
+import { Alert, Button, Group, Modal, Stack, TextInput } from '@mantine/core';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import type { RechnungsempfaengerDto } from '@c4/shared';
+import { rechnungsempfaengerEingabeSchema, type RechnungsempfaengerDto } from '@c4/shared';
+import { AdressFelder } from './AdressFelder';
 import { useApi } from './api';
 import { jsonOderFehler } from './finanzenDaten';
 import { HILFE } from './finanzenHilfe';
@@ -9,7 +10,7 @@ import { FeldLabel } from './InfoHinweis';
 import { fehlerText } from './warenApi';
 
 /**
- * Creates an external Rechnungsempfänger (name, multi line address, optional email and USt-IdNr.) or,
+ * Creates an external Rechnungsempfänger (name, address fields, optional Käuferreferenz, email and USt-IdNr.) or,
  * with `empfaenger`, edits one. `onGespeichert` gets the id (the Rechnung form selects it).
  */
 export function RechnungsempfaengerDialog({
@@ -28,7 +29,11 @@ export function RechnungsempfaengerDialog({
   const qc = useQueryClient();
   const [werte, setWerte] = useState({
     name: empfaenger?.name ?? name,
-    anschrift: empfaenger?.anschrift ?? '',
+    strasse: empfaenger?.strasse ?? '',
+    plz: empfaenger?.plz ?? '',
+    ort: empfaenger?.ort ?? '',
+    land: empfaenger?.land ?? 'DE',
+    kaeuferreferenz: empfaenger?.kaeuferreferenz ?? '',
     email: empfaenger?.email ?? '',
     ustId: empfaenger?.ustId ?? '',
   });
@@ -39,12 +44,8 @@ export function RechnungsempfaengerDialog({
   const speichern = useMutation({
     meta: { eigeneFehlermeldung: true },
     mutationFn: async () => {
-      const json = {
-        name: werte.name.trim(),
-        anschrift: werte.anschrift.trim(),
-        email: werte.email.trim() || null,
-        ustId: werte.ustId.trim() || null,
-      };
+      if (!eingabe.success) throw new Error('Bitte fülle die Pflichtfelder aus.');
+      const json = eingabe.data;
       if (empfaenger) {
         await jsonOderFehler(
           await api.finanzen.rechnungsempfaenger[':id'].$put({
@@ -64,12 +65,15 @@ export function RechnungsempfaengerDialog({
       onClose();
     },
   });
-  const fehlt =
-    werte.name.trim() === ''
-      ? 'Bitte gib einen Namen ein.'
-      : werte.anschrift.trim() === ''
-        ? 'Bitte gib die Anschrift an.'
-        : null;
+  const eingabe = rechnungsempfaengerEingabeSchema.safeParse({
+    ...werte,
+    name: werte.name.trim(),
+    land: werte.land.trim() || 'DE',
+  });
+  const fehler = (feld: string): string | undefined =>
+    versucht && !eingabe.success
+      ? eingabe.error.issues.find((i) => i.path[0] === feld)?.message
+      : undefined;
 
   return (
     <Modal
@@ -82,7 +86,7 @@ export function RechnungsempfaengerDialog({
         onSubmit={(e) => {
           e.preventDefault();
           setVersucht(true);
-          if (!fehlt) speichern.mutate();
+          if (eingabe.success) speichern.mutate();
         }}
       >
         <Stack>
@@ -91,20 +95,31 @@ export function RechnungsempfaengerDialog({
             maxLength={120}
             value={werte.name}
             onChange={(e) => setze('name', e.currentTarget.value)}
-            error={versucht && werte.name.trim() === '' ? 'Bitte gib einen Namen ein.' : undefined}
+            error={fehler('name')}
             data-autofocus
           />
-          <Textarea
-            label={<FeldLabel text="Anschrift" hilfe={HILFE.rechnungen.anschrift} />}
-            description="Mehrzeilig, so wie sie auf der Rechnung stehen soll."
-            autosize
-            minRows={3}
-            maxLength={300}
-            value={werte.anschrift}
-            onChange={(e) => setze('anschrift', e.currentTarget.value)}
-            error={
-              versucht && werte.anschrift.trim() === '' ? 'Bitte gib die Anschrift an.' : undefined
+          <AdressFelder
+            werte={werte}
+            onAendern={(patch) => setWerte((w) => ({ ...w, ...patch }))}
+            fehler={{
+              strasse: fehler('strasse'),
+              plz: fehler('plz'),
+              ort: fehler('ort'),
+              land: fehler('land'),
+            }}
+          />
+          <TextInput
+            label={
+              <FeldLabel
+                text="Käuferreferenz (optional)"
+                hilfe={HILFE.rechnungen.kaeuferreferenz}
+              />
             }
+            description="Leitweg-ID oder Bestellzeichen, falls der Empfänger eine verlangt."
+            maxLength={100}
+            value={werte.kaeuferreferenz}
+            onChange={(e) => setze('kaeuferreferenz', e.currentTarget.value)}
+            error={fehler('kaeuferreferenz')}
           />
           <TextInput
             label="E-Mail (optional)"
@@ -112,6 +127,7 @@ export function RechnungsempfaengerDialog({
             maxLength={200}
             value={werte.email}
             onChange={(e) => setze('email', e.currentTarget.value)}
+            error={fehler('email')}
           />
           <TextInput
             label="USt-IdNr. (optional)"

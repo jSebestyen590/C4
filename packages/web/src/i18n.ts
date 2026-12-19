@@ -11,6 +11,7 @@ import type {
   ProtokollStatus,
   ProtokollTeilnahmeWert,
   Quelle,
+  RechnungEinheitCode,
   Role,
   FaelligkeitZustand,
   SchulungEintragTyp,
@@ -434,4 +435,15 @@ export const SCHULUNG_EINTRAG_TYP_LABELS: Record<SchulungEintragTyp, string> = {
   nachtrag: 'Nachtrag',
   bestaetigung: 'Bestätigung',
   ablehnung: 'Ablehnung',
+};
+
+/** Unit choices of a free text item on a Rechnung (UN/ECE codes, see `RECHNUNG_EINHEIT_CODES`). */
+export const RECHNUNG_EINHEIT_LABELS: Record<RechnungEinheitCode, string> = {
+  C62: 'Stück',
+  LTR: 'Liter',
+  KGM: 'Kilogramm',
+  HUR: 'Stunde',
+  DAY: 'Tag',
+  LS: 'Pauschale',
+  XCS: 'Kasten',
 };
