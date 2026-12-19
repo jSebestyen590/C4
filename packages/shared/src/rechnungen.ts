@@ -990,7 +990,10 @@ export interface RechnungDetailDto {
   datei: {
     sha256: string;
     groesse: number;
+    /** Shown in the browser (preview, new tab), saved as `Rechnung-<nummer>.pdf`. */
     url: string;
+    /** Downloads the PDF as `Rechnung-<nummer>.pdf`. */
+    downloadUrl: string;
     /** The e-invoice XML embedded in the PDF; null for a PDF from before the e-invoice. */
     xml: { sha256: string; url: string } | null;
   } | null;

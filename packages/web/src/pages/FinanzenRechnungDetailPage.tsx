@@ -341,7 +341,7 @@ export function FinanzenRechnungDetailPage() {
             <Group wrap="wrap" gap="xs">
               <Button
                 component="a"
-                href={r.datei.url}
+                href={r.datei.xml ? r.datei.downloadUrl : r.datei.url}
                 target="_blank"
                 rel="noreferrer"
                 download={rechnungDateiname(r)}

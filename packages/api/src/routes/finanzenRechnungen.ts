@@ -318,6 +318,8 @@ export const finanzenRechnungenRoutes = (ctx: RoutenKontext) => {
           r,
           'Rechnung nicht gefunden',
         );
+        // `Rechnung-001-2027` / `Stornorechnung-001-2027`, as in the web (`rechnungDateiname`).
+        const dateiname = `${rechnung.istStorno ? 'Stornorechnung' : 'Rechnung'}-${rechnung.nummer}`;
         const dto: RechnungDetailDto = {
           ...rechnung,
           mitglied: mitgliedSub ? mitglied(mitgliedSub) : null,
@@ -325,13 +327,21 @@ export const finanzenRechnungenRoutes = (ctx: RoutenKontext) => {
           datei: datei && {
             sha256: datei.sha256,
             groesse: datei.groesse,
-            url: await deps.finanzarchiv.anzeigeUrl(rechnungDateiSchluessel(datei.sha256)),
+            url: await deps.finanzarchiv.anzeigeUrl(
+              rechnungDateiSchluessel(datei.sha256),
+              `${dateiname}.pdf`,
+              'inline',
+            ),
+            downloadUrl: await deps.finanzarchiv.anzeigeUrl(
+              rechnungDateiSchluessel(datei.sha256),
+              `${dateiname}.pdf`,
+            ),
             xml: datei.xmlSha256
               ? {
                   sha256: datei.xmlSha256,
                   url: await deps.finanzarchiv.anzeigeUrl(
                     rechnungXmlSchluessel(datei.xmlSha256),
-                    `${rechnung.istStorno ? 'Stornorechnung' : 'Rechnung'}-${rechnung.nummer}.xml`,
+                    `${dateiname}.xml`,
                   ),
                 }
               : null,
