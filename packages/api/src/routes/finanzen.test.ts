@@ -4,7 +4,13 @@ import { PDFDocument } from 'pdf-lib';
 import ciiGrosshandel from '../../../shared/src/eRechnung/fixtures/cii-en16931-grosshandel';
 import ciiFalscheSumme from '../../../shared/src/eRechnung/fixtures/cii-falsche-summe';
 import { strFromU8, unzipSync } from 'fflate';
-import { kanonisch, kanonischJson } from '@c4/shared';
+import {
+  eRechnungSchreiben,
+  kanonisch,
+  kanonischJson,
+  zugferdEinbetten,
+  type RechnungDetailDto,
+} from '@c4/shared';
 import { makeApp, bearer } from '../test/appTestHelfer';
 import { rechnungsmailParsen } from '../rechnungsmailParsen';
 import { rohMail } from '../test/rechnungsmailHelfer';
@@ -4683,6 +4689,7 @@ describe('finanzen', () => {
       plz: '04109',
       ort: 'Leipzig',
       steuernummer: '232/123/45678',
+      ustId: 'DE123456789',
       bankName: 'Fyrst',
       iban: 'DE02120300000000202051',
       bic: 'BYLADEM1001',
@@ -5411,46 +5418,112 @@ describe('finanzen', () => {
       expect((await t.roh('admin-token', 'POST', '/rechnungen/nope/kopieren')).status).toBe(404);
     });
 
-    it('registers one PDF per Rechnung in the archive', async () => {
+    /** A PDF of the Rechnung with the embedded e-invoice, put into the fake archive; returns the upload data. */
+    async function zugferdPdf(
+      t: Awaited<ReturnType<typeof rechnungSetup>>,
+      id: string,
+      aendern: (xml: string) => string = (x) => x,
+      mitXml = true,
+    ) {
+      const detail = await t.lesen<RechnungDetailDto>('admin-token', `/rechnungen/${id}`);
+      const doc = await PDFDocument.create();
+      doc.addPage();
+      const basis = new Uint8Array(await doc.save());
+      const pdf = mitXml
+        ? await zugferdEinbetten(basis, aendern(eRechnungSchreiben(detail)), {
+            titel: `Rechnung ${detail.nummer}`,
+          })
+        : basis;
+      const sha256 = createHash('sha256').update(pdf).digest('hex');
+      t.archivBytes.set(`rechnungen/${sha256}.pdf`, pdf);
+      return { sha256, groesse: pdf.length };
+    }
+
+    it('registers one ZUGFeRD PDF per Rechnung and archives its XML', async () => {
       const t = await rechnungSetup();
       const r = await t.gestellt();
-      const sha = 'b'.repeat(64);
+      const datei = await zugferdPdf(t, r.id);
       const upload = await t.roh('admin-token', 'POST', '/rechnung-dateien/upload', {
         rechnungId: r.id,
-        sha256: sha,
-        groesse: 1234,
+        ...datei,
       });
       expect(upload.status).toBe(200);
-      expect(((await upload.json()) as Dto).schluessel).toBe(`rechnungen/${sha}.pdf`);
+      expect(((await upload.json()) as Dto).schluessel).toBe(`rechnungen/${datei.sha256}.pdf`);
       expect(
         (
           await t.roh('admin-token', 'POST', '/rechnung-dateien/upload', {
             rechnungId: 'nope',
-            sha256: sha,
-            groesse: 1,
+            ...datei,
           })
         ).status,
       ).toBe(404);
-      const reg = await t.roh('admin-token', 'POST', `/rechnungen/${r.id}/datei`, {
-        sha256: sha,
-        groesse: 1234,
-      });
+      const reg = await t.roh('admin-token', 'POST', `/rechnungen/${r.id}/datei`, datei);
       expect(reg.status).toBe(201);
       const nochmal = await t.roh('admin-token', 'POST', `/rechnungen/${r.id}/datei`, {
         sha256: 'c'.repeat(64),
         groesse: 5,
       });
       expect(nochmal.status).toBe(409);
-      const detail = await t.lesen<Dto>('admin-token', `/rechnungen/${r.id}`);
+      const detail = await t.lesen<RechnungDetailDto>('admin-token', `/rechnungen/${r.id}`);
+      const xmlSha = createHash('sha256').update(eRechnungSchreiben(detail)).digest('hex');
       expect(detail.datei).toMatchObject({
-        sha256: sha,
-        groesse: 1234,
-        url: `https://s3.example/finanzarchiv/rechnungen/${sha}.pdf`,
+        sha256: datei.sha256,
+        groesse: datei.groesse,
+        url: `https://s3.example/finanzarchiv/rechnungen/${datei.sha256}.pdf`,
+        xml: { sha256: xmlSha, url: `https://s3.example/finanzarchiv/rechnungen/${xmlSha}.xml` },
       });
-      expect(
-        (await t.roh('admin-token', 'POST', '/rechnungen/nope/datei', { sha256: sha, groesse: 1 }))
-          .status,
-      ).toBe(404);
+      expect(t.finanzarchiv.anzeigeUrl).toHaveBeenCalledWith(
+        `rechnungen/${xmlSha}.xml`,
+        `Rechnung-${detail.nummer}.xml`,
+      );
+      expect(t.finanzarchiv.dateiSchreiben).toHaveBeenCalledWith(
+        `rechnungen/${xmlSha}.xml`,
+        expect.any(Uint8Array),
+        'text/xml; charset=utf-8',
+      );
+      expect(new TextDecoder().decode(t.archivBytes.get(`rechnungen/${xmlSha}.xml`))).toBe(
+        eRechnungSchreiben(detail),
+      );
+      expect((await t.roh('admin-token', 'POST', '/rechnungen/nope/datei', datei)).status).toBe(
+        404,
+      );
+    });
+
+    it('rejects a PDF without e-invoice, with another XML or not uploaded', async () => {
+      const t = await rechnungSetup();
+      const r = await t.gestellt();
+      const registrieren = (d: { sha256: string; groesse: number }) =>
+        t.roh('admin-token', 'POST', `/rechnungen/${r.id}/datei`, d);
+      const ohne = await registrieren(await zugferdPdf(t, r.id, (x) => x, false));
+      expect(ohne.status).toBe(422);
+      expect(await ohne.text()).toContain('keine E-Rechnung');
+      const anders = await registrieren(
+        await zugferdPdf(t, r.id, (x) => x.replace(r.nummer, 'R-9999-0001')),
+      );
+      expect(anders.status).toBe(422);
+      expect(await anders.text()).toContain('passt nicht zur gespeicherten Rechnung');
+      const fehlt = await registrieren({ sha256: 'd'.repeat(64), groesse: 10 });
+      expect(fehlt.status).toBe(422);
+      expect(await fehlt.text()).toContain('nicht hochgeladen');
+      const detail = await t.lesen<Dto>('admin-token', `/rechnungen/${r.id}`);
+      expect(detail.datei).toBeNull();
+      expect((await registrieren(await zugferdPdf(t, r.id))).status).toBe(201);
+    });
+
+    it('does not issue a Rechnung without USt-IdNr. and register entry', async () => {
+      const t = await rechnungSetup(false);
+      const einst = { ...einstellungen, ustId: '', register: '' };
+      expect((await t.roh('admin-token', 'POST', '/rechnung-einstellungen', einst)).status).toBe(
+        201,
+      );
+      const res = await t.stellenE(await t.entwurf());
+      expect(res.status).toBe(400);
+      expect(((await res.json()) as Dto).error).toContain('USt-IdNr. oder einen Registereintrag');
+      await t.roh('admin-token', 'POST', '/rechnung-einstellungen', {
+        ...einst,
+        register: 'VR 1234, Amtsgericht Leipzig',
+      });
+      expect((await t.stellenE(await t.entwurf())).status).toBe(201);
     });
 
     it('answers 503 for the PDF without a Finanzarchiv', async () => {

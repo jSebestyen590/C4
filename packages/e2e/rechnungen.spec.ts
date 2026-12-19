@@ -296,6 +296,12 @@ test('Rechnung mit Freitext-Einheit und Käuferreferenz stellen', async ({ page,
     page.getByText('Stunde', { exact: true }).filter({ visible: true }).first(),
   ).toBeVisible();
   await expect(page.getByText('60,13 €').filter({ visible: true }).first()).toBeVisible();
-  await expect(page.getByRole('link', { name: /^Rechnung-.*\.pdf öffnen$/ })).toBeVisible();
+  await expect(page.getByText('E-Rechnung (ZUGFeRD)')).toBeVisible();
+  const pdfLink = page.getByRole('link', { name: 'PDF herunterladen' });
+  await expect(pdfLink).toBeVisible();
+  await expect(page.getByRole('link', { name: 'XML herunterladen' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'PDF erzeugen' })).toHaveCount(0);
+  // The archived PDF carries the e-invoice XML as attachment.
+  const pdf = await page.request.get((await pdfLink.getAttribute('href'))!);
+  expect((await pdf.body()).includes('factur-x.xml')).toBe(true);
 });

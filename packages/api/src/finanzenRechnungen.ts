@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { and, asc, desc, eq, gte, inArray, isNotNull, lte, sql } from 'drizzle-orm';
 import {
+  rechnungDateiSchluessel,
+  rechnungXmlSchluessel,
   type BelegWarnungDto,
   type BelegZeile,
   type DatenexportDaten,
@@ -247,6 +249,10 @@ export function planeRechnung(daten: RechnungEntwurfDaten, k: RechnungPlanKontex
     fehler.push(
       'Bitte erst Straße, PLZ und Ort in den Rechnungs-Einstellungen angeben (für die E-Rechnung).',
     );
+  if (k.einstellungen && !k.einstellungen.ustId?.trim() && !k.einstellungen.register?.trim())
+    fehler.push(
+      'Für die E-Rechnung braucht der Verein eine USt-IdNr. oder einen Registereintrag (Rechnungs-Einstellungen).',
+    );
   if (k.vorstand.length === 0) fehler.push(VORSTAND_FEHLT);
   if (k.empfaenger && 'fehler' in k.empfaenger) fehler.push(k.empfaenger.fehler);
   const konten = new Map(k.konten.map((x) => [x.id, x]));
@@ -389,7 +395,7 @@ export interface RechnungDetailEintrag extends Omit<
   mitgliedSub: string | null;
   /** Cognito sub. */
   erstelltVon: string;
-  datei: { sha256: string; groesse: number } | null;
+  datei: { sha256: string; groesse: number; xmlSha256: string | null } | null;
 }
 
 /** Rechnungen part of `FinanzenStore`. Subs are Cognito subs; the routes turn them into member DTOs. */
@@ -456,7 +462,7 @@ export interface RechnungenStore {
   /** Registers the PDF; 'fehlt' when the Rechnung does not exist, 'vorhanden' when it has one. */
   rechnungDateiRegistrieren(
     id: string,
-    datei: RechnungDateiEingabe,
+    datei: RechnungDateiEingabe & { xmlSha256: string | null },
   ): Promise<'ok' | 'fehlt' | 'vorhanden'>;
 }
 
@@ -1048,6 +1054,7 @@ export function createRechnungenStore(db: Db, kern: RechnungenKern): RechnungenS
           : [],
       ]);
       const datei = new Map(dateien.map((d) => [d.rechnungId, d.sha256]));
+      const xml = new Map(dateien.map((d) => [d.rechnungId, d.xmlSha256]));
       return {
         rechnungen: rechnungen.map((r) => ({
           id: r.id,
@@ -1068,7 +1075,9 @@ export function createRechnungenStore(db: Db, kern: RechnungenKern): RechnungenS
           stornoBegruendung: r.stornoBegruendung,
           buchungId: r.buchungId,
           dateiSha256: datei.get(r.id) ?? null,
-          dateiSchluessel: datei.has(r.id) ? `rechnungen/${datei.get(r.id)}.pdf` : null,
+          dateiSchluessel: datei.has(r.id) ? rechnungDateiSchluessel(datei.get(r.id)!) : null,
+          xmlSha256: xml.get(r.id) ?? null,
+          xmlSchluessel: xml.get(r.id) ? rechnungXmlSchluessel(xml.get(r.id)!) : null,
           erstelltVon: r.erstelltVon,
           erstelltAm: r.erstelltAm.toISOString(),
         })),
@@ -1410,7 +1419,9 @@ export function createRechnungenStore(db: Db, kern: RechnungenKern): RechnungenS
               buchungSeq: zahlungBuchungSeq,
             }
           : null,
-        datei: datei ? { sha256: datei.sha256, groesse: datei.groesse } : null,
+        datei: datei
+          ? { sha256: datei.sha256, groesse: datei.groesse, xmlSha256: datei.xmlSha256 }
+          : null,
         erstelltVon: row.erstelltVon,
         erstelltAm: row.erstelltAm.toISOString(),
       };
@@ -1491,6 +1502,7 @@ export function createRechnungenStore(db: Db, kern: RechnungenKern): RechnungenS
             rechnungId: id,
             sha256: datei.sha256,
             groesse: datei.groesse,
+            xmlSha256: datei.xmlSha256,
             erstelltAm: new Date(),
           });
           return 'ok' as const;

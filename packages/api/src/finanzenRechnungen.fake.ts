@@ -3,7 +3,9 @@ import {
   gebindeBezeichnung,
   rechnungBerechnen,
   rechnungBuchungstext,
+  rechnungDateiSchluessel,
   rechnungEntwurfDatenSchema,
+  rechnungXmlSchluessel,
   rechnungNummer,
   rechnungStornoText,
   rechnungWarnungen,
@@ -113,7 +115,7 @@ export function createFakeRechnungenStore(k: RechnungenFakeKern): RechnungenStor
   const entwuerfe = new Map<string, RechnungEntwurfEintrag>();
   const rechnungen: FakeRechnung[] = [];
   const zahlungen: FakeZahlung[] = [];
-  const dateien = new Map<string, { sha256: string; groesse: number }>();
+  const dateien = new Map<string, { sha256: string; groesse: number; xmlSha256: string | null }>();
   const zaehler = new Map<number, number>();
 
   const storniert = () => new Set(k.buchungen.flatMap((b) => (b.stornoVon ? [b.stornoVon] : [])));
@@ -242,7 +244,13 @@ export function createFakeRechnungenStore(k: RechnungenFakeKern): RechnungenStor
           stornoBegruendung: r.stornoBegruendung,
           buchungId: r.buchungId,
           dateiSha256: dateien.get(r.id)?.sha256 ?? null,
-          dateiSchluessel: dateien.has(r.id) ? `rechnungen/${dateien.get(r.id)!.sha256}.pdf` : null,
+          dateiSchluessel: dateien.has(r.id)
+            ? rechnungDateiSchluessel(dateien.get(r.id)!.sha256)
+            : null,
+          xmlSha256: dateien.get(r.id)?.xmlSha256 ?? null,
+          xmlSchluessel: dateien.get(r.id)?.xmlSha256
+            ? rechnungXmlSchluessel(dateien.get(r.id)!.xmlSha256!)
+            : null,
           erstelltVon: r.erstelltVon,
           erstelltAm: r.erstelltAm,
         })),
@@ -680,7 +688,11 @@ export function createFakeRechnungenStore(k: RechnungenFakeKern): RechnungenStor
     async rechnungDateiRegistrieren(id, datei) {
       if (!rechnungen.some((r) => r.id === id)) return 'fehlt';
       if (dateien.has(id)) return 'vorhanden';
-      dateien.set(id, { sha256: datei.sha256, groesse: datei.groesse });
+      dateien.set(id, {
+        sha256: datei.sha256,
+        groesse: datei.groesse,
+        xmlSha256: datei.xmlSha256,
+      });
       return 'ok';
     },
   };

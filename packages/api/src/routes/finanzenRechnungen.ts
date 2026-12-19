@@ -7,6 +7,7 @@ import {
   rechnungDateiSchema,
   rechnungDateiSchluessel,
   rechnungDateiUploadSchema,
+  rechnungXmlSchluessel,
   rechnungEinstellungenEingabeSchema,
   rechnungEntwurfSchema,
   rechnungStellenSchema,
@@ -24,6 +25,7 @@ import {
   type RechnungenSeiteDto,
   type RechnungsempfaengerDto,
 } from '@c4/shared';
+import { rechnungZugferdPruefen } from '../eRechnung/rechnungZugferd';
 import { BuchungUngueltig, FestschreibungKonflikt, StornoKonflikt } from '../finanzen';
 import {
   BelegWarnungenOffen,
@@ -321,8 +323,18 @@ export const finanzenRechnungenRoutes = (ctx: RoutenKontext) => {
           mitglied: mitgliedSub ? mitglied(mitgliedSub) : null,
           erstelltVon: mitglied(erstelltVon),
           datei: datei && {
-            ...datei,
+            sha256: datei.sha256,
+            groesse: datei.groesse,
             url: await deps.finanzarchiv.anzeigeUrl(rechnungDateiSchluessel(datei.sha256)),
+            xml: datei.xmlSha256
+              ? {
+                  sha256: datei.xmlSha256,
+                  url: await deps.finanzarchiv.anzeigeUrl(
+                    rechnungXmlSchluessel(datei.xmlSha256),
+                    `${rechnung.istStorno ? 'Stornorechnung' : 'Rechnung'}-${rechnung.nummer}.xml`,
+                  ),
+                }
+              : null,
           },
         };
         return c.json(dto);
@@ -401,10 +413,23 @@ export const finanzenRechnungenRoutes = (ctx: RoutenKontext) => {
         zValidator('json', rechnungDateiSchema),
         async (c) => {
           archivPruefen();
-          const ergebnis = await deps.finanzen.rechnungDateiRegistrieren(
-            c.req.param('id'),
-            c.req.valid('json'),
+          const id = c.req.param('id');
+          const { sha256, groesse } = c.req.valid('json');
+          const rechnung = gefunden(await deps.finanzen.rechnung(id), 'Rechnung nicht gefunden');
+          if (rechnung.datei)
+            throw new HTTPException(409, { message: 'Die Rechnung hat schon ein PDF.' });
+          const pruefung = await rechnungZugferdPruefen(deps.finanzarchiv, sha256, rechnung);
+          if (!pruefung.ok) throw new HTTPException(pruefung.status, { message: pruefung.meldung });
+          await deps.finanzarchiv.dateiSchreiben(
+            rechnungXmlSchluessel(pruefung.xmlSha256),
+            pruefung.xml,
+            'text/xml; charset=utf-8',
           );
+          const ergebnis = await deps.finanzen.rechnungDateiRegistrieren(id, {
+            sha256,
+            groesse,
+            xmlSha256: pruefung.xmlSha256,
+          });
           if (ergebnis === 'fehlt')
             throw new HTTPException(404, { message: 'Rechnung nicht gefunden' });
           if (ergebnis === 'vorhanden')
