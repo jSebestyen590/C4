@@ -1,11 +1,20 @@
 // @vitest-environment jsdom
 import { MantineProvider } from '@mantine/core';
 import { act, useState } from 'react';
-import { createRoot } from 'react-dom/client';
-import { describe, expect, it, vi } from 'vitest';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AdressenFeld } from './AdressenFeld';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+let root: Root | undefined;
+
+// Without the unmount, the dropdown transition keeps rendering after jsdom is torn down ("window is not defined").
+afterEach(async () => {
+  await act(async () => root?.unmount());
+  root = undefined;
+  document.body.replaceChildren();
+});
 
 function Huelle() {
   const [werte, setWerte] = useState<string[]>(['alt@example.org']);
@@ -36,8 +45,9 @@ function rendern() {
   );
   const container = document.createElement('div');
   document.body.append(container);
-  const root = createRoot(container);
-  act(() => root.render(<Huelle />));
+  const neu = createRoot(container);
+  root = neu;
+  act(() => neu.render(<Huelle />));
   const input = () => container.querySelector<HTMLInputElement>('input:not([type="hidden"])')!;
   const werte = () =>
     JSON.parse(container.querySelector('[data-testid="werte"]')!.textContent!) as string[];
