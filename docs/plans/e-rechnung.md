@@ -419,7 +419,7 @@ Abweichungen vom Plan:
 - Die Versand-Liste ist in allen Breiten eine Kartenliste (keine Tabelle).
 - `Reply-To` kommt aus den aktuellen Einstellungen (`rechnungEmail`), sonst aus dem Snapshot der Rechnung.
 - „Vorschau“ ist erst aktiv, wenn auch eine Nachricht eingetragen ist (nicht nur Adresse und Betreff).
-- SMTP und IMAP-APPEND sind bisher nur gegen die Fakes getestet, echter Versand folgt beim dev-Test.
+- SMTP und IMAP-APPEND sind auf dev mit echtem Versand ohne Umleitung geprüft (21.12.2026, Rechnung 052-2026: Kopie in `Sent`, vom Abruf nach `Verarbeitet` verschoben).
 
 Offen:
 
