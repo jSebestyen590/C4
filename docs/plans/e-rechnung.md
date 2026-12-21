@@ -402,7 +402,7 @@ die dev-Einträge des Protokolls gehen dabei verloren).
 | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Shared  | `rechnungen.ts` (Versand-DTOs und Eingabe-Schemas), `finanzenDatenexport.ts` (`rechnung_versand.csv`)                                                                                                                                                                                             |
 | API     | `routes/finanzenRechnungen.ts` (Versand-Routen), `finanzenRechnungen.ts` (+ `.fake.ts`, Protokoll), `rechnungsmail.ts` (+ `.fake.ts`, `rechnungsmailTypen.ts`: SMTP, APPEND), `rechnungsmailJob.ts`, `rechnungsmailParsen.ts` (eigene Mails überspringen), `db/schema.ts`, `finanzarchivBytes.ts` |
-| Web     | `RechnungVersandDialog.tsx`, `RechnungVersandManuellDialog.tsx`, `RechnungVersandListe.tsx`, `rechnungVersandLogik.ts`, `ModalFussleiste.tsx`, `finanzenDaten.ts`, `pages/FinanzenRechnungDetailPage.tsx`                                                                                         |
+| Web     | `RechnungVersandDialog.tsx`, `RechnungVersandManuellDialog.tsx`, `RechnungVersandListe.tsx`, `rechnungVersandLogik.ts`, `AdressenFeld.tsx`, `ModalFussleiste.tsx`, `finanzenDaten.ts`, `pages/FinanzenRechnungDetailPage.tsx`                                                                     |
 | Infra   | `infra/modules/app/main.tf` (kein `C4_ENV` mehr für die Lambda; entfällt seit Feedback-Runde 1)                                                                                                                                                                                                   |
 
 Feedback-Runde 1 (21.12.2026):
@@ -410,6 +410,7 @@ Feedback-Runde 1 (21.12.2026):
 - Umleitung außerhalb von prod komplett entfernt (siehe „A3: Umsetzungsentscheidungen“): kein gelber Hinweis, kein Badge „umgeleitet (Test)“, `umgebung`/`C4_ENV` weg.
 - Dialog: Button-Leiste fest unten (`ModalFussleiste`, sticky, Safe-Area, Buttons Größe `md`, Sendefehler in der Leiste); nur der Inhalt scrollt, in beiden Schritten.
 - An/CC: Ursache der verzögerten Einträge: Mantine wertet `splitChars` nur im `keydown` (`event.key`) und beim Einfügen aus; Handytastaturen melden dort `Unidentified`/229, die Eingabe kommt nur als `input`-Event. Jetzt zerlegt `adressenUebernehmen` (`rechnungVersandLogik.ts`) den Text in `onSearchChange` (Trenner Komma, Semikolon, Leerzeichen, Zeilenumbruch; Rest bleibt im Feld), Enter ohne `key` über `onKeyDown` (`keyCode` 13); Duplikate fallen weg.
+  Fix nach dem Browser-Check: Mantine ruft nach dem Hinzufügen eines Eintrags `onSearchChange('')`; der Handler setzte dabei die veraltete Liste zurück (Einfügen und echte Trenner-Tasten ergaben keine Chips). Die Liste wird jetzt nur gesetzt, wenn der Text einen Trenner enthielt. Die Logik steckt in der neuen Komponente `AdressenFeld.tsx` (An und CC gemeinsam, Test `AdressenFeld.test.tsx`).
 - E2E: Rechnungsempfänger der Specs haben das dev-Postfach als E-Mail (`E2E_MAILADRESSE`), Regel in `docs/e2e.md`.
 
 Abweichungen vom Plan:
@@ -862,6 +863,7 @@ Vorbedingung: Testuser2 angemeldet; gestellte Rechnung mit PDF an einen externen
 5. Vorbelegten Empfänger aus „An“ entfernen (Chip), Feld „An“ = „rechnungen-dev@c4-leipzig.de,“ (mit Komma am Ende, ohne den Fokus zu verlassen): sofort Chip „rechnungen-dev@c4-leipzig.de“, Feld leer; Feld „CC (optional)“ bleibt leer; Feld „Nachricht“ um „E2E Versandtest“ ergänzen
    5a. Feld „CC (optional)“ = „a@example.org; B@example.org a@EXAMPLE.org“ eingeben: Chips „a@example.org“ und „B@example.org“ (ohne Duplikat), danach beide Chips entfernen
    5b. Feld „An“ = „x@example.org“ (ohne Trenner): noch kein Chip, Text bleibt im Feld; Fokus weg → Chip; Chip wieder entfernen
+   5c. In „CC (optional)“ eine Liste mit Zeilenumbrüchen einfügen („c@example.org“, Zeilenumbruch, „d@example.org“, Zeilenumbruch, „C@example.org“): Chips „c@example.org“ und „d@example.org“, Feld leer, bereits vorhandene Chips bleiben; danach alle CC-Chips entfernen
 6. Klick Button „Vorschau“ → An nur „rechnungen-dev@c4-leipzig.de“ (vor dem Senden prüfen, dass keine andere Adresse drinsteht), kein CC, Betreff, Nachricht mit „E2E Versandtest“, Anhang
 7. Klick Button „Zurück“, dann „Vorschau“ (Eingaben bleiben), Klick Button „Senden“
    Erwartet:

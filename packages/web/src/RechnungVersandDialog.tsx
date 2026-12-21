@@ -5,7 +5,6 @@ import {
   Loader,
   Modal,
   Stack,
-  TagsInput,
   Text,
   Textarea,
   TextInput,
@@ -15,42 +14,12 @@ import { notifications } from '@mantine/notifications';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import type { RechnungDetailDto, RechnungVersandVorbelegungDto } from '@c4/shared';
+import { AdressenFeld } from './AdressenFeld';
 import { useApi } from './api';
 import { finanzenKeys, jsonOderFehler, useRechnungVersandVorbelegung } from './finanzenDaten';
 import { ModalFussleiste } from './ModalFussleiste';
-import { adressenFehler, adressenNormalisieren, adressenUebernehmen } from './rechnungVersandLogik';
+import { adressenFehler } from './rechnungVersandLogik';
 import { fehlerText } from './warenApi';
-
-const TRENNER = [',', ';', ' '];
-
-/**
- * Text typed or pasted into an address field: separators turn the text before them into entries at once. Mantine
- * checks `splitChars` only on keydown and paste, which phone keyboards often don't report (key "Unidentified").
- */
-function eingabe(
-  text: string,
-  vorhanden: string[],
-  setAdressen: (a: string[]) => void,
-  setSuche: (s: string) => void,
-) {
-  const { adressen, rest } = adressenUebernehmen(vorhanden, text);
-  setAdressen(adressen);
-  setSuche(rest);
-}
-
-/** Enter from a keyboard that reports no usable `key` (Mantine only knows `key === 'Enter'`). */
-function enterOhneTaste(
-  e: React.KeyboardEvent<HTMLInputElement>,
-  vorhanden: string[],
-  setAdressen: (a: string[]) => void,
-  setSuche: (s: string) => void,
-) {
-  if (e.key === 'Enter' || e.nativeEvent.keyCode !== 13) return;
-  e.preventDefault();
-  const { adressen } = adressenUebernehmen(vorhanden, `${e.currentTarget.value} `);
-  setAdressen(adressen);
-  setSuche('');
-}
 
 function ZeileWert({ label, children }: Readonly<{ label: string; children: React.ReactNode }>) {
   return (
@@ -86,8 +55,6 @@ function Formular({
   const [cc, setCc] = useState<string[]>([]);
   const [betreff, setBetreff] = useState(vorbelegung.betreff);
   const [text, setText] = useState(vorbelegung.text);
-  const [anSuche, setAnSuche] = useState('');
-  const [ccSuche, setCcSuche] = useState('');
 
   const anFehler = adressenFehler(an, true);
   const ccFehler = adressenFehler(cc, false);
@@ -180,32 +147,15 @@ function Formular({
       <Text size="sm" c="dimmed">
         Von: {von}
       </Text>
-      <TagsInput
+      <AdressenFeld
         label="An"
         description="Mehrere Adressen mit Komma, Semikolon oder Leerzeichen trennen."
         value={an}
-        onChange={(w) => setAn(adressenNormalisieren(w))}
-        searchValue={anSuche}
-        onSearchChange={(w) => eingabe(w, an, setAn, setAnSuche)}
-        onKeyDown={(e) => enterOhneTaste(e, an, setAn, setAnSuche)}
-        splitChars={TRENNER}
-        acceptValueOnBlur
-        inputMode="email"
-        error={an.length > 0 || anSuche === '' ? adressenFehler(an, true) : undefined}
+        onChange={setAn}
+        fehler={(suche) => (an.length > 0 || suche === '' ? adressenFehler(an, true) : undefined)}
         data-autofocus
       />
-      <TagsInput
-        label="CC (optional)"
-        value={cc}
-        onChange={(w) => setCc(adressenNormalisieren(w))}
-        searchValue={ccSuche}
-        onSearchChange={(w) => eingabe(w, cc, setCc, setCcSuche)}
-        onKeyDown={(e) => enterOhneTaste(e, cc, setCc, setCcSuche)}
-        splitChars={TRENNER}
-        acceptValueOnBlur
-        inputMode="email"
-        error={ccFehler ?? undefined}
-      />
+      <AdressenFeld label="CC (optional)" value={cc} onChange={setCc} fehler={() => ccFehler} />
       <TextInput
         label="Betreff"
         value={betreff}
