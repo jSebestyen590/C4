@@ -132,7 +132,6 @@ export interface AppDeps {
   /** Public origin of the web app (`https://c4.example`) for links in the calendar feed; none = no links. */
   appUrl?: string;
   /** Deployment environment (`dev` | `prod`); unset = local. Only `prod` sends Rechnungs-Mails to real addresses. */
-  umgebung?: string;
   profilbilder: Profilbilder;
   protokollbilder: Protokollbilder;
   protokollArchiv: ProtokollArchivStore;

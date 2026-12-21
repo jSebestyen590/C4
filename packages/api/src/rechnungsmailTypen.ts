@@ -33,7 +33,7 @@ export interface RechnungsMailAbruf {
   uebersprungen: number;
 }
 
-/** One outgoing invoice mail (recipients are final: the redirect outside prod is already applied). */
+/** One outgoing invoice mail. */
 export interface RechnungsMailVersand {
   rechnungId: string;
   an: string[];
@@ -44,8 +44,6 @@ export interface RechnungsMailVersand {
   /** Name in `From` when the secret has no `absenderName`. */
   absenderNameStandard: string;
   replyTo?: string;
-  /** Original recipients when the mail was redirected (header `X-C4-Umgeleitet-An`). */
-  umgeleitetAn?: string[];
 }
 
 export interface RechnungsMail {

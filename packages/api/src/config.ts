@@ -10,8 +10,6 @@ export interface Config {
   appUrl?: string;
   /** Secrets Manager secret `c4-<env>-secrets` (sections `partymail`, `sumup`); unset = both off. */
   secretsArn?: string;
-  /** Deployment environment (`C4_ENV`: dev | prod); unset = local. Only `prod` sends Rechnungs-Mails to real addresses. */
-  umgebung?: string;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -27,7 +25,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     dsqlEndpoint: need('DSQL_ENDPOINT'),
     profilbildBucket: need('PROFILBILD_BUCKET'),
     ...(env.FINANZARCHIV_BUCKET && { finanzarchivBucket: env.FINANZARCHIV_BUCKET }),
-    ...(env.C4_ENV && { umgebung: env.C4_ENV }),
     ...(env.SECRETS_ARN && { secretsArn: env.SECRETS_ARN }),
     ...(env.PUBLIC_URL && { appUrl: env.PUBLIC_URL.replace(/\/+$/, '') }),
   };

@@ -229,7 +229,6 @@ export interface ExportRechnungVersand {
   cc: string;
   betreff: string;
   text: string;
-  umgeleitetAn: string | null;
   anhangName: string | null;
   anhangSha256: string | null;
   messageId: string | null;
@@ -829,12 +828,6 @@ export const DATENEXPORT_TABELLEN: readonly ExportTabelle[] = [
       sp<ExportRechnungVersand>('cc', 'text', 'Kopie (CC), kommagetrennt', (r) => r.cc),
       sp<ExportRechnungVersand>('betreff', 'text', 'Betreff der Mail', (r) => r.betreff),
       sp<ExportRechnungVersand>('text', 'text', 'Nachricht der Mail bzw. Notiz', (r) => r.text),
-      sp<ExportRechnungVersand>(
-        'umgeleitet_an',
-        'text',
-        'Ursprünglich eingegebene Adressen, wenn die Mail umgeleitet wurde (nicht in prod)',
-        (r) => r.umgeleitetAn,
-      ),
       sp<ExportRechnungVersand>(
         'anhang_name',
         'text',

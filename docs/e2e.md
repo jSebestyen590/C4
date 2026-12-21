@@ -126,6 +126,14 @@ Prod-Release darf der dev-Bestand gelöscht werden.
 
 `angebote.spec.ts`: Waren im Angebotsvergleich. Jeder Test legt per API eine Ware `E2E Cola <suffix>` (bzw. `E2E Saft`) mit Suchbegriff „Coca Cola“ an (`helfer/angebote.ts`; Warengruppe `… Gruppe` und das vorhandene 1-l-Flaschen-Gebinde, das stehen bleibt) und löscht sie in `finally` samt Warengruppe. Die echten Waren („Coca Cola“, „Apfelsaft“) werden nie verändert. Treffer hängen am täglichen Abruf: Titel und Preise werden nie fest erwartet, die Treffer-Titel kommen aus `GET /api/angebote/merkliste/:wareId/treffer`; „Kuratieren“ und „Fest zuordnen“ werden übersprungen, wenn zu wenige Märkte bzw. Treffer im Angebot sind. Mantine-Switches und Segmented-Controls: Switch mit `setChecked(..., { force: true })` bzw. `click({ force: true })`, Segmented-Controls über den Labeltext (`getByText(..., { exact: true })`, das Radio liegt außerhalb des Viewports).
 
+## Testmails
+
+E2E-Specs und `browser-check`-Agents senden Rechnungs-Mails nie an vorbelegte Adressen: dev sendet wie prod an die
+eingegebenen Adressen (keine Umleitung). Vor dem Senden werden „An“ und „CC“ geleert und nur das dev-Postfach
+`rechnungen-dev@c4-leipzig.de` eingetragen; Specs prüfen vor dem Klick auf „Senden“ in der Vorschau, dass keine andere
+Adresse drinsteht. Testempfänger (Rechnungsempfänger) bekommen als E-Mail dieses Postfach (Konstante `E2E_MAILADRESSE` in
+`helfer/rechnungen.ts`).
+
 ## Grenzen
 
 Nur dev, nur Chromium (kein WebKit/iOS-Safari), nicht in CI. Visuelle Urteile (Überlappung, Farben) und neue, noch nicht

@@ -17,19 +17,39 @@ import { useEffect, useState } from 'react';
 import type { RechnungDetailDto, RechnungVersandVorbelegungDto } from '@c4/shared';
 import { useApi } from './api';
 import { finanzenKeys, jsonOderFehler, useRechnungVersandVorbelegung } from './finanzenDaten';
-import { adressenFehler, adressenTrennen } from './rechnungVersandLogik';
+import { ModalFussleiste } from './ModalFussleiste';
+import { adressenFehler, adressenNormalisieren, adressenUebernehmen } from './rechnungVersandLogik';
 import { fehlerText } from './warenApi';
 
 const TRENNER = [',', ';', ' '];
 
-/** Test environment notice: the mail goes to a fixed address instead of the recipients. */
-function UmleitungHinweis({ umleitungAn }: Readonly<{ umleitungAn: string | null }>) {
-  if (!umleitungAn) return null;
-  return (
-    <Alert color="yellow">
-      Testumgebung: Die Mail geht nicht an die Empfänger:innen, sondern an {umleitungAn}.
-    </Alert>
-  );
+/**
+ * Text typed or pasted into an address field: separators turn the text before them into entries at once. Mantine
+ * checks `splitChars` only on keydown and paste, which phone keyboards often don't report (key "Unidentified").
+ */
+function eingabe(
+  text: string,
+  vorhanden: string[],
+  setAdressen: (a: string[]) => void,
+  setSuche: (s: string) => void,
+) {
+  const { adressen, rest } = adressenUebernehmen(vorhanden, text);
+  setAdressen(adressen);
+  setSuche(rest);
+}
+
+/** Enter from a keyboard that reports no usable `key` (Mantine only knows `key === 'Enter'`). */
+function enterOhneTaste(
+  e: React.KeyboardEvent<HTMLInputElement>,
+  vorhanden: string[],
+  setAdressen: (a: string[]) => void,
+  setSuche: (s: string) => void,
+) {
+  if (e.key === 'Enter' || e.nativeEvent.keyCode !== 13) return;
+  e.preventDefault();
+  const { adressen } = adressenUebernehmen(vorhanden, `${e.currentTarget.value} `);
+  setAdressen(adressen);
+  setSuche('');
 }
 
 function ZeileWert({ label, children }: Readonly<{ label: string; children: React.ReactNode }>) {
@@ -114,7 +134,6 @@ function Formular({
   if (schritt === 'vorschau') {
     return (
       <Stack>
-        <UmleitungHinweis umleitungAn={vorbelegung.umleitungAn} />
         <ZeileWert label="Von">{von}</ZeileWert>
         <ZeileWert label="An">{an.join(', ')}</ZeileWert>
         {cc.length > 0 && <ZeileWert label="CC">{cc.join(', ')}</ZeileWert>}
@@ -126,31 +145,33 @@ function Formular({
           <Text style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{text.trim()}</Text>
         </div>
         <ZeileWert label="Anhang">{vorbelegung.anhangName}</ZeileWert>
-        {senden.isError && (
-          <Alert color="red">{fehlerText(senden.error, 'Das Senden ist fehlgeschlagen.')}</Alert>
-        )}
-        <Group justify="flex-end">
-          <Button
-            variant="default"
-            disabled={senden.isPending}
-            onClick={() => {
-              senden.reset();
-              setSchritt('bearbeiten');
-            }}
-          >
-            Zurück
-          </Button>
-          <Button loading={senden.isPending} onClick={() => senden.mutate()}>
-            Senden
-          </Button>
-        </Group>
+        <ModalFussleiste>
+          {senden.isError && (
+            <Alert color="red">{fehlerText(senden.error, 'Das Senden ist fehlgeschlagen.')}</Alert>
+          )}
+          <Group grow wrap="nowrap">
+            <Button
+              size="md"
+              variant="default"
+              disabled={senden.isPending}
+              onClick={() => {
+                senden.reset();
+                setSchritt('bearbeiten');
+              }}
+            >
+              Zurück
+            </Button>
+            <Button size="md" loading={senden.isPending} onClick={() => senden.mutate()}>
+              Senden
+            </Button>
+          </Group>
+        </ModalFussleiste>
       </Stack>
     );
   }
 
   return (
     <Stack>
-      <UmleitungHinweis umleitungAn={vorbelegung.umleitungAn} />
       {vorbelegung.emailFehlt && (
         <Alert color="yellow" title="E-Mail-Adresse fehlt">
           Trage die Adresse beim Empfänger nach oder gib sie hier ein.
@@ -163,9 +184,10 @@ function Formular({
         label="An"
         description="Mehrere Adressen mit Komma, Semikolon oder Leerzeichen trennen."
         value={an}
-        onChange={(w) => setAn(w.flatMap((e) => adressenTrennen(e)))}
+        onChange={(w) => setAn(adressenNormalisieren(w))}
         searchValue={anSuche}
-        onSearchChange={setAnSuche}
+        onSearchChange={(w) => eingabe(w, an, setAn, setAnSuche)}
+        onKeyDown={(e) => enterOhneTaste(e, an, setAn, setAnSuche)}
         splitChars={TRENNER}
         acceptValueOnBlur
         inputMode="email"
@@ -175,9 +197,10 @@ function Formular({
       <TagsInput
         label="CC (optional)"
         value={cc}
-        onChange={(w) => setCc(w.flatMap((e) => adressenTrennen(e)))}
+        onChange={(w) => setCc(adressenNormalisieren(w))}
         searchValue={ccSuche}
-        onSearchChange={setCcSuche}
+        onSearchChange={(w) => eingabe(w, cc, setCc, setCcSuche)}
+        onKeyDown={(e) => enterOhneTaste(e, cc, setCc, setCcSuche)}
         splitChars={TRENNER}
         acceptValueOnBlur
         inputMode="email"
@@ -205,14 +228,16 @@ function Formular({
         </Text>
         {vorbelegung.anhangName}
       </Text>
-      <Group justify="flex-end">
-        <Button variant="default" onClick={onClose}>
-          Abbrechen
-        </Button>
-        <Button disabled={!bereit} onClick={() => setSchritt('vorschau')}>
-          Vorschau
-        </Button>
-      </Group>
+      <ModalFussleiste>
+        <Group grow wrap="nowrap">
+          <Button size="md" variant="default" onClick={onClose}>
+            Abbrechen
+          </Button>
+          <Button size="md" disabled={!bereit} onClick={() => setSchritt('vorschau')}>
+            Vorschau
+          </Button>
+        </Group>
+      </ModalFussleiste>
     </Stack>
   );
 }

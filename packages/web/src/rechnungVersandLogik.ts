@@ -29,3 +29,23 @@ export function adressenFehler(adressen: string[], pflicht: boolean, max = 10): 
   if (falsch.length > 0) return `Keine gültige E-Mail-Adresse: ${falsch.join(', ')}`;
   return null;
 }
+
+/** Merges entries (each may hold several addresses) into one list without duplicates (case-insensitive). */
+export function adressenNormalisieren(eintraege: string[]): string[] {
+  return adressenTrennen(eintraege.join(' '));
+}
+
+/**
+ * New state of an address field after the typed or pasted text changed: everything before the last separator
+ * (comma, semicolon, whitespace, line break) becomes entries; the rest stays in the field. Text that ends with a
+ * separator is taken completely. Duplicates (also of existing entries, case-insensitive) are dropped.
+ */
+export function adressenUebernehmen(
+  vorhanden: string[],
+  text: string,
+): { adressen: string[]; rest: string } {
+  if (!/[\s,;]/.test(text)) return { adressen: vorhanden, rest: text };
+  const teile = text.split(/[\s,;]+/);
+  const rest = teile.pop() ?? '';
+  return { adressen: adressenNormalisieren([...vorhanden, ...teile]), rest };
+}

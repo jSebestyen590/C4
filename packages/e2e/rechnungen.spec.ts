@@ -4,6 +4,7 @@ import { api, datumDe, datumIso, suffix } from './helfer/api';
 import { dialog, waehle } from './helfer/bedienung';
 import {
   archiviereEmpfaenger,
+  E2E_MAILADRESSE,
   erwarteEntwurfGespeichert,
   legeEmpfaengerAn,
   waehleEmpfaenger,
@@ -151,7 +152,7 @@ test('Rechnungsempfänger mit Anschriftsfeldern und Käuferreferenz anlegen und 
   await d.getByLabel('Ort', { exact: true }).fill('Berlin');
   await expect(d.getByLabel('Land', { exact: true })).toHaveValue('DE');
   await d.getByRole('textbox', { name: /Käuferreferenz/ }).fill(referenz);
-  await d.getByLabel('E-Mail (optional)', { exact: true }).fill('einkauf@example.org');
+  await d.getByLabel('E-Mail (optional)', { exact: true }).fill(E2E_MAILADRESSE);
   await d.getByRole('button', { name: 'Anlegen' }).click();
   await expect(d).toBeHidden();
 
@@ -160,7 +161,7 @@ test('Rechnungsempfänger mit Anschriftsfeldern und Käuferreferenz anlegen und 
   await expect(karte).toContainText(empfaengerName);
   await expect(karte).toContainText('Hauptstraße 5');
   await expect(karte).toContainText('10115 Berlin');
-  await expect(karte).toContainText('einkauf@example.org');
+  await expect(karte).toContainText(E2E_MAILADRESSE);
   await expect(karte).toContainText(`Käuferreferenz: ${referenz}`);
   await expect(karte).not.toContainText('DE');
 
@@ -173,9 +174,7 @@ test('Rechnungsempfänger mit Anschriftsfeldern und Käuferreferenz anlegen und 
   await expect(e.getByLabel('Ort', { exact: true })).toHaveValue('Berlin');
   await expect(e.getByLabel('Land', { exact: true })).toHaveValue('DE');
   await expect(e.getByRole('textbox', { name: /Käuferreferenz/ })).toHaveValue(referenz);
-  await expect(e.getByLabel('E-Mail (optional)', { exact: true })).toHaveValue(
-    'einkauf@example.org',
-  );
+  await expect(e.getByLabel('E-Mail (optional)', { exact: true })).toHaveValue(E2E_MAILADRESSE);
   await e.getByLabel('Land', { exact: true }).fill('AT');
   await e.getByLabel('PLZ', { exact: true }).fill('1010');
   await e.getByLabel('Ort', { exact: true }).fill('Wien');

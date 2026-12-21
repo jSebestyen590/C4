@@ -39,7 +39,6 @@ import {
   type RechnungEmpfaengerErgebnis,
 } from '../finanzenRechnungen';
 import { archivBytesLesen } from '../finanzarchivBytes';
-import { versandZiel } from '../rechnungsversandZiel';
 import { type AuthEnv } from '../auth';
 import type { RoutenKontext } from './kontext';
 import { finanzenMitgliederLaden } from './finanzenMitglieder';
@@ -509,8 +508,6 @@ export const finanzenRechnungenRoutes = (ctx: RoutenKontext) => {
           betreff,
           text,
           anhangName: `${rechnungDateiname(r)}.pdf`,
-          umleitungAn:
-            adresse && versandZiel(deps.umgebung, adresse, [], []).umgeleitetAn ? adresse : null,
         };
         return c.json(dto);
       })
@@ -529,7 +526,6 @@ export const finanzenRechnungenRoutes = (ctx: RoutenKontext) => {
           const einstellungen = await deps.finanzen.rechnungEinstellungen();
           const vereinsname = einstellungen?.vereinsname ?? r.verein.vereinsname;
           const antwort = einstellungen?.rechnungEmail ?? r.verein.rechnungEmail;
-          const ziel = versandZiel(deps.umgebung, adresse, eingabe.an, eingabe.cc);
           const anhangName = `${rechnungDateiname(r)}.pdf`;
           let pdf: Buffer;
           try {
@@ -550,7 +546,6 @@ export const finanzenRechnungenRoutes = (ctx: RoutenKontext) => {
             cc: eingabe.cc,
             betreff: eingabe.betreff,
             text: eingabe.text,
-            umgeleitetAn: ziel.umgeleitetAn,
             anhangName,
             anhangSha256: r.datei.sha256,
             gesendetVon: c.get('user').sub,
@@ -558,22 +553,21 @@ export const finanzenRechnungenRoutes = (ctx: RoutenKontext) => {
           try {
             const { messageId } = await deps.rechnungsmail.senden({
               rechnungId: r.id,
-              an: ziel.an,
-              cc: ziel.cc,
+              an: eingabe.an,
+              cc: eingabe.cc,
               betreff: eingabe.betreff,
               text: eingabe.text,
               anhang: { name: anhangName, inhalt: pdf },
               absenderNameStandard: vereinsname,
               ...(antwort &&
                 antwort.toLowerCase() !== adresse.toLowerCase() && { replyTo: antwort }),
-              ...(ziel.umgeleitetAn && { umgeleitetAn: ziel.umgeleitetAn }),
             });
             const id = await deps.finanzen.versandProtokollieren({
               ...protokoll,
               messageId,
               fehler: null,
             });
-            return c.json({ id, messageId, umgeleitet: ziel.umgeleitetAn !== null }, 201);
+            return c.json({ id, messageId }, 201);
           } catch (err) {
             const meldung =
               err instanceof Error ? err.message : 'Die Mail konnte nicht gesendet werden.';
@@ -605,7 +599,6 @@ export const finanzenRechnungenRoutes = (ctx: RoutenKontext) => {
             cc: [],
             betreff: '',
             text: c.req.valid('json').notiz ?? '',
-            umgeleitetAn: null,
             anhangName: null,
             anhangSha256: null,
             messageId: null,

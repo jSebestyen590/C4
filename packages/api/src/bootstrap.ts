@@ -341,7 +341,6 @@ export function createProduction(optionen: { verifyToken?: TokenVerifier } = {})
     freigaben,
     ordnerCache,
     ...(config.appUrl && { appUrl: config.appUrl }),
-    ...(config.umgebung && { umgebung: config.umgebung }),
     profilbilder: createProfilbilder(config.profilbildBucket, config.region),
     protokollbilder: createProtokollbilder(config.profilbildBucket, config.region),
     protokollArchiv,

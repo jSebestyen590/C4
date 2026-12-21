@@ -328,9 +328,6 @@ resource "aws_lambda_function" "api" {
 
       SECRETS_ARN = aws_secretsmanager_secret.secrets.arn
 
-      # Only "prod" sends invoice mails to real addresses; everywhere else they are redirected to the mailbox itself.
-      C4_ENV = var.env
-
       # Origin for links in the calendar feed. Without a custom domain it is unknown here (the
       # CloudFront domain would make a dependency cycle), so the feed then carries no links.
       PUBLIC_URL = local.custom ? "https://${var.domain_name}" : ""

@@ -403,7 +403,6 @@ export interface RechnungVersandNeu {
   cc: string[];
   betreff: string;
   text: string;
-  umgeleitetAn: string[] | null;
   anhangName: string | null;
   anhangSha256: string | null;
   messageId: string | null;
@@ -1164,7 +1163,6 @@ export function createRechnungenStore(db: Db, kern: RechnungenKern): RechnungenS
             cc: v.cc,
             betreff: v.betreff,
             text: v.text,
-            umgeleitetAn: v.umgeleitetAn,
             anhangName: v.anhangName,
             anhangSha256: v.anhangSha256,
             messageId: v.messageId,
@@ -1498,7 +1496,6 @@ export function createRechnungenStore(db: Db, kern: RechnungenKern): RechnungenS
           cc: adressenLesen(v.cc),
           betreff: v.betreff,
           text: v.text,
-          umgeleitetAn: v.umgeleitetAn === null ? null : adressenLesen(v.umgeleitetAn),
           anhangName: v.anhangName,
           messageId: v.messageId,
           fehler: v.fehler,
@@ -1577,7 +1574,6 @@ export function createRechnungenStore(db: Db, kern: RechnungenKern): RechnungenS
         cc: adressenSpeichern(e.cc),
         betreff: e.betreff,
         text: e.text,
-        umgeleitetAn: e.umgeleitetAn === null ? null : adressenSpeichern(e.umgeleitetAn),
         anhangName: e.anhangName,
         anhangSha256: e.anhangSha256,
         messageId: e.messageId,

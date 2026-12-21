@@ -182,7 +182,6 @@ export function createRechnungsMail(opts: { secretArn?: string; region: string }
         messageId,
         headers: {
           'X-C4-Rechnungsversand': mail.rechnungId,
-          ...(mail.umgeleitetAn && { 'X-C4-Umgeleitet-An': mail.umgeleitetAn.join(', ') }),
         },
         attachments: [
           {

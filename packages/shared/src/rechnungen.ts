@@ -959,8 +959,6 @@ export interface RechnungVersandDto {
   betreff: string;
   /** Mail text; the note on `art` `manuell`. */
   text: string;
-  /** The originally entered To and CC addresses when the mail was redirected (not prod). */
-  umgeleitetAn: string[] | null;
   anhangName: string | null;
   messageId: string | null;
   /** German error text when SMTP failed (the mail was not sent). */
@@ -981,8 +979,6 @@ export interface RechnungVersandVorbelegungDto {
   betreff: string;
   text: string;
   anhangName: string;
-  /** Set outside prod: the mail goes to this address instead of the entered ones. */
-  umleitungAn: string | null;
 }
 
 const versandAdressen = (max: number, min: number) =>

@@ -2181,8 +2181,6 @@ export const finRechnungVersand = pgTable('fin_rechnung_versand', {
   betreff: text('betreff').notNull(),
   /** Mail text; the note on `manuell`. */
   text: text('text').notNull(),
-  /** Entered To and CC (comma-separated) when the mail was redirected outside prod. */
-  umgeleitetAn: text('umgeleitet_an'),
   anhangName: text('anhang_name'),
   anhangSha256: text('anhang_sha256'),
   messageId: text('message_id'),

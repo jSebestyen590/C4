@@ -4140,7 +4140,7 @@ describe('finanzen', () => {
       await t.eingang({
         betreff: 'Rechnung 2027-0001',
         anhaenge: [{ filename: 'Rechnung.pdf', content: PDF, contentType: 'application/pdf' }],
-        headers: { 'X-C4-Rechnungsversand': 'r-1', 'X-C4-Umgeleitet-An': 'kunde@example.org' },
+        headers: { 'X-C4-Rechnungsversand': 'r-1' },
       });
       expect((await t.abrufen()).status).toBe(200);
       expect((await t.lesen<Dto>('admin-token', '/posteingang?ansicht=offen')).eintraege).toEqual(
@@ -5566,19 +5566,9 @@ describe('finanzen', () => {
           an: ['kunde@example.org'],
           emailFehlt: false,
           anhangName: `Rechnung-${t.r.nummer}.pdf`,
-          umleitungAn: 'rechnungen@example.org',
         });
         expect(v.betreff).toBe(`Rechnung ${t.r.nummer}`);
         expect(v.text).toContain('119,00 €');
-        t.betrieb.umgebung = 'prod';
-        expect(
-          (
-            await t.lesen<RechnungVersandVorbelegungDto>(
-              'admin-token',
-              `/rechnungen/${t.r.id}/versand`,
-            )
-          ).umleitungAn,
-        ).toBeNull();
       });
 
       it('has no address for an external recipient without e-mail, takes the one of a member', async () => {
@@ -5640,7 +5630,7 @@ describe('finanzen', () => {
         ).toMatchObject({ an: ['m2@example.org'], emailFehlt: false });
       });
 
-      it('redirects the mail to the mailbox outside prod and logs the entered addresses', async () => {
+      it('sends the mail to the entered To and CC addresses and logs them', async () => {
         const t = await versandSetup();
         const res = await t.senden();
         expect(res.status).toBe(201);
@@ -5648,9 +5638,8 @@ describe('finanzen', () => {
         const mail = t.rechnungsmail.gesendet[0]!;
         expect(mail).toMatchObject({
           rechnungId: t.r.id,
-          an: ['rechnungen@example.org'],
-          cc: [],
-          umgeleitetAn: ['kunde@example.org', 'cc@example.org'],
+          an: ['kunde@example.org'],
+          cc: ['cc@example.org'],
           betreff: 'Rechnung',
           anhang: { name: `Rechnung-${t.r.nummer}.pdf` },
         });
@@ -5662,7 +5651,6 @@ describe('finanzen', () => {
             art: 'mail',
             an: ['kunde@example.org'],
             cc: ['cc@example.org'],
-            umgeleitetAn: ['kunde@example.org', 'cc@example.org'],
             fehler: null,
             messageId: mail.messageId,
             gesendetVon: { sub: 'a' },
@@ -5670,19 +5658,16 @@ describe('finanzen', () => {
         ]);
       });
 
-      it('sends to the entered addresses in prod and sends again as a new entry', async () => {
+      it('sends again as a new entry', async () => {
         const t = await versandSetup();
-        t.betrieb.umgebung = 'prod';
         expect((await t.senden()).status).toBe(201);
         expect((await t.senden({ betreff: 'Nochmal' })).status).toBe(201);
         expect(t.rechnungsmail.gesendet[0]).toMatchObject({
           an: ['kunde@example.org'],
           cc: ['cc@example.org'],
         });
-        expect(t.rechnungsmail.gesendet[0]!.umgeleitetAn).toBeUndefined();
         const detail = await t.lesen<RechnungDetailDto>('admin-token', `/rechnungen/${t.r.id}`);
         expect(detail.versand.map((v) => v.betreff)).toEqual(['Nochmal', 'Rechnung']);
-        expect(detail.versand[0]!.umgeleitetAn).toBeNull();
       });
 
       it('logs an SMTP failure and answers 502', async () => {

@@ -1,4 +1,4 @@
-import { Badge, Group, Paper, Spoiler, Stack, Text, Tooltip } from '@mantine/core';
+import { Badge, Group, Paper, Spoiler, Stack, Text } from '@mantine/core';
 import type { RechnungVersandDto } from '@c4/shared';
 import { BereichLink } from './BereichLink';
 import { formatDatumZeit } from './datum';
@@ -24,18 +24,6 @@ function Eintrag({ v }: Readonly<{ v: RechnungVersandDto }>) {
             <Badge variant="light" color="red">
               Fehler
             </Badge>
-          )}
-          {v.umgeleitetAn && (
-            <Tooltip
-              multiline
-              w={280}
-              events={{ hover: true, focus: true, touch: true }}
-              label={`Ursprüngliche Adressen: ${v.umgeleitetAn.join(', ')}`}
-            >
-              <Badge variant="light" color="yellow" tabIndex={0}>
-                umgeleitet (Test)
-              </Badge>
-            </Tooltip>
           )}
         </Group>
         {v.gesendetVon && (

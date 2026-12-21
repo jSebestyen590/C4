@@ -1,6 +1,9 @@
 import { expect, type Page } from '@playwright/test';
 import type { Api } from './api';
 
+/** Dev-Postfach: einzige Adresse, an die Specs Rechnungs-Mails senden (siehe docs/e2e.md). */
+export const E2E_MAILADRESSE = 'rechnungen-dev@c4-leipzig.de';
+
 /** Externer Rechnungsempfänger der Liste `GET /finanzen/rechnungsempfaenger` (nur die Felder, die die Specs brauchen). */
 interface EmpfaengerZeile {
   id: string;
@@ -17,6 +20,7 @@ export async function legeEmpfaengerAn(
     plz: '10115',
     ort: 'Berlin',
     land: 'DE',
+    email: E2E_MAILADRESSE,
     ...daten,
   });
   return antwort.id;
