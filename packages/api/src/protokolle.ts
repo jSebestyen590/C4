@@ -68,6 +68,8 @@ export interface ProtokollStore {
   /** All protocols without their text. */
   alle(): Promise<ProtokollKurz[]>;
   holen(id: string): Promise<ProtokollDaten | undefined>;
+  /** Closed normal protocols (with text) whose stored text contains at least one of the `marker` substrings. */
+  abgeschlosseneMitMarker(marker: readonly string[]): Promise<ProtokollDaten[]>;
   /** The NORMAL protocol of the event (never an official copy). */
   nachEvent(eventId: string): Promise<ProtokollDaten | undefined>;
   /**
@@ -222,6 +224,20 @@ export function createProtokolleStore(db: Db): ProtokollStore {
     async holen(id) {
       const [row] = await db.select().from(protokolle).where(eq(protokolle.id, id));
       return row;
+    },
+
+    async abgeschlosseneMitMarker(marker) {
+      if (marker.length === 0) return [];
+      return db
+        .select()
+        .from(protokolle)
+        .where(
+          and(
+            eq(protokolle.status, 'abgeschlossen'),
+            eq(protokolle.fassung, 'normal'),
+            or(...marker.map((m) => sql`position(${m} in ${protokolle.inhalt}) > 0`)),
+          ),
+        );
     },
 
     async nachEvent(eventId) {

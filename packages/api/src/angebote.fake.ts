@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { MAERKTE, type Inhalt, type StandardGebinde } from '@c4/shared';
+import { angebotAbgelaufen, MAERKTE, type Inhalt, type StandardGebinde } from '@c4/shared';
 import type { AngebotAbrufRow, AngebotRow, AngebotZuordnungRow } from './db/schema';
 import {
   angebotDto,
@@ -91,12 +91,17 @@ export function createFakeAngebotStore(jetzt: () => Date = () => new Date()) {
       const ids = aktuelleIds(MAERKTE.filter((m) => m.aktiv).map((m) => m.id));
       return zeilen.filter((z) => ids.has(z.abrufId)).map(angebotDto);
     },
-    async suche(q, maerkte) {
+    async suche(q, maerkte, heute) {
       const woerter = suchWoerter(q);
       if (woerter.length === 0) return [];
       const ids = aktuelleIds(maerkte);
       return zeilen
-        .filter((z) => ids.has(z.abrufId) && woerter.every((w) => z.titelNorm.includes(w)))
+        .filter(
+          (z) =>
+            ids.has(z.abrufId) &&
+            !angebotAbgelaufen(z, heute) &&
+            woerter.every((w) => z.titelNorm.includes(w)),
+        )
         .sort((a, b) => (a.appPreisCent ?? a.preisCent) - (b.appPreisCent ?? b.preisCent))
         .slice(0, SUCHE_MAX)
         .map(angebotDto);

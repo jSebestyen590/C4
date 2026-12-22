@@ -349,6 +349,23 @@ describe('privatpartys', () => {
     expect(await t.holen(id)).toMatchObject({ status: 'offen', terminId: null });
   });
 
+  it('creates only one running poll when two requests arrive at once', async () => {
+    const t = await setup();
+    const { id } = await t.anlegen();
+    const umfrage = () =>
+      t.app.request(
+        `/api/privatpartys/${id}/umfrage`,
+        json('admin-token', 'POST', { vorlageId: 'privat', endetAm: '2099-03-01', pflicht: false }),
+      );
+    const [a, b] = await Promise.all([umfrage(), umfrage()]);
+    expect([a.status, b.status].sort()).toEqual([201, 409]);
+    const verloren = a.status === 409 ? a : b;
+    expect(await verloren.json()).toMatchObject({
+      error: 'Die Anfrage wurde gerade geändert. Bitte lade sie neu.',
+    });
+    expect(t.umfragenListe.size).toBe(1);
+  });
+
   it('builds a poll over the wish dates and turns the chosen one into the event', async () => {
     const t = await setup();
     const { id } = await t.anlegen();

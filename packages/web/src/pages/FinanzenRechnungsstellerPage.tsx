@@ -164,6 +164,7 @@ export function FinanzenRechnungsstellerPage() {
             </ActionIcon>
             <Button
               variant="default"
+              loading={speichern.isPending && speichern.variables?.id === r.id}
               onClick={() => speichern.mutate({ id: r.id, archiviert: !r.archiviert })}
             >
               {r.archiviert ? 'Wiederherstellen' : 'Archivieren'}

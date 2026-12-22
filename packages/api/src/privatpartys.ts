@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { asc, desc, eq, inArray, isNotNull, isNull, lt, or } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, or } from 'drizzle-orm';
 import { istKonflikt } from './db/wiederholung';
 import type {
   PrivatpartyEingabeDaten,
@@ -110,8 +110,8 @@ export interface PrivatpartysStore {
    * throws TerminInBenutzung when the accepted date would disappear.
    */
   aktualisieren(id: string, daten: PrivatpartyEingabeDaten): Promise<boolean>;
-  /** False when missing. */
-  umfrageSetzen(id: string, umfrageId: string | null): Promise<boolean>;
+  /** Sets the poll only while it is still `bisher` (null-safe); false when missing or changed meanwhile. */
+  umfrageSetzen(id: string, umfrageId: string | null, bisher: string | null): Promise<boolean>;
   /** Marks the request accepted for a date with its event. False when missing. */
   zusagen(id: string, terminId: string | null, eventId: string): Promise<boolean>;
   /** `offen` or `abgesagt`; clears the accepted date and the event. False when missing. */
@@ -384,7 +384,22 @@ export function createPrivatpartysStore(db: Db): PrivatpartysStore {
         return true;
       });
     },
-    umfrageSetzen: (id, umfrageId) => aendern(id, { umfrageId }),
+    async umfrageSetzen(id, umfrageId, bisher) {
+      // Conditional UPDATE in a transaction (40001 retry): of two parallel requests only one wins.
+      return db.transaction(async (tx: Tx) => {
+        const rows = await tx
+          .update(privatpartys)
+          .set({ umfrageId, aktualisiertAm: new Date() })
+          .where(
+            and(
+              eq(privatpartys.id, id),
+              bisher === null ? isNull(privatpartys.umfrageId) : eq(privatpartys.umfrageId, bisher),
+            ),
+          )
+          .returning({ id: privatpartys.id });
+        return rows.length > 0;
+      });
+    },
     zusagen: (id, terminId, eventId) => aendern(id, { status: 'zugesagt', terminId, eventId }),
     statusSetzen: (id, status) => aendern(id, { status, terminId: null, eventId: null }),
     async loeschen(id) {

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { GegenstandRow } from './db/schema';
 import {
   beendetPruefen,
+  beginnVorRueckgabePruefen,
   gegenstandDetails,
   ifcoAusleihen,
   organisatorVon,
@@ -171,5 +172,24 @@ describe('beendetPruefen', () => {
   it('allows open Ausleihen, partly returned ones and ones without positions', () => {
     expect(() => beendetPruefen([{ zurueckAm: vorher }, { zurueckAm: null }])).not.toThrow();
     expect(() => beendetPruefen([])).not.toThrow();
+  });
+});
+
+describe('beginnVorRueckgabePruefen', () => {
+  it('rejects a start after the earliest recorded return', () => {
+    expect(() =>
+      beginnVorRueckgabePruefen(new Date('2026-05-10T10:00:00Z'), [
+        { zurueckAm: null },
+        { zurueckAm: new Date('2026-05-09T10:00:00Z') },
+      ]),
+    ).toThrow('Der Beginn kann nicht nach einer erfassten Rückgabe liegen.');
+  });
+  it('allows an equal start, an earlier start and open positions only', () => {
+    const rueck = new Date('2026-05-09T10:00:00Z');
+    expect(() => beginnVorRueckgabePruefen(rueck, [{ zurueckAm: rueck }])).not.toThrow();
+    expect(() =>
+      beginnVorRueckgabePruefen(new Date('2026-05-01T00:00:00Z'), [{ zurueckAm: rueck }]),
+    ).not.toThrow();
+    expect(() => beginnVorRueckgabePruefen(new Date(), [{ zurueckAm: null }])).not.toThrow();
   });
 });

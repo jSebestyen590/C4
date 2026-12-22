@@ -668,6 +668,17 @@ export function beendetPruefen(positionen: { zurueckAm: Date | null }[]): void {
   }
 }
 
+/** A new start cannot lie after the earliest recorded return (counterpart of `ausleiheRueckgabe`). */
+export function beginnVorRueckgabePruefen(
+  beginn: Date,
+  positionen: { zurueckAm: Date | null }[],
+): void {
+  const rueckgaben = positionen.flatMap((p) => (p.zurueckAm ? [p.zurueckAm.getTime()] : []));
+  if (rueckgaben.length > 0 && beginn.getTime() > Math.min(...rueckgaben)) {
+    throw new WarenUngueltig('Der Beginn kann nicht nach einer erfassten Rückgabe liegen.');
+  }
+}
+
 export function organisatorVon(
   a: Pick<AusleiheRow, 'organisiertVon' | 'erstelltVon'>,
   mitgliederListe: {
@@ -1547,6 +1558,7 @@ export function createInventarStore(db: Db): InventarStore {
           .select()
           .from(ausleihePositionen)
           .where(eq(ausleihePositionen.ausleiheId, id));
+        beginnVorRueckgabePruefen(new Date(daten.ausgeliehenAm), alle);
         const eigene = alle.filter((p) => p.zurueckAm === null);
         if (positionen) {
           beendetPruefen(alle);
