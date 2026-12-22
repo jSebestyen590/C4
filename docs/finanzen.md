@@ -566,6 +566,10 @@ Entwürfe, Buchen, Erstattung und Rechnungssteller `finanzen:buchen`, Einreichen
   **Entwürfe ändern:** Speichern (`PUT`) geht nur bei Status `entwurf` und `eingereicht`, Löschen (`DELETE`) nur bei `entwurf` (die
   Bedingung steht im WHERE; sonst 409, fehlender Entwurf 404). Eine Einreichung löscht man nicht, man verwirft sie mit Grund; ein
   Posteingang-Eintrag wird zuerst übernommen.
+- **Datei vor dem Buchen prüfen:** `POST /api/finanzen/beleg-entwuerfe/:id/buchen` fragt vor der Transaktion das Archiv
+  (`dateiPruefsumme`), ob die Datei des Entwurfs mit passender SHA-256-Prüfsumme liegt (nur bei eingerichtetem Archiv und mit
+  Datei; ein Eigenbeleg ohne Datei fragt nicht). Fehlt sie oder stimmt die Prüfsumme nicht: 409 „Die Datei ist nicht
+  hochgeladen. …“; Archiv nicht erreichbar: 503. Eine Wiederholung nach erfolgreichem Buchen (Entwurf weg) antwortet weiter 200.
 - **Storno eines erstatteten Auslage-Belegs:** Solange eine nicht stornierte Erstattung den Beleg abdeckt, lehnt das Storno des Belegs ab
   (409 „Storniere zuerst die Erstattung Nr. …“); die Prüfung läuft unter derselben Sperre wie die Erstattung (`erstattung:<mitglied>`).
 - **Reload-sicher:** Die Eingaben der Formulare überstehen ein Neuladen (`packages/web/src/entwurfSpeicher.ts`, `localStorage`): das

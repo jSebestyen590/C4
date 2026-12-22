@@ -641,7 +641,7 @@ export interface ArchivErgebnis {
   nichtExportiert: number;
 }
 
-const hexZuBase64 = (hex: string): string => {
+export const hexZuBase64 = (hex: string): string => {
   const bytes = hex.match(/../g) ?? [];
   return btoa(String.fromCharCode(...bytes.map((b) => parseInt(b, 16))));
 };

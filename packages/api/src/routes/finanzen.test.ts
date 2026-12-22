@@ -3999,6 +3999,49 @@ describe('finanzen', () => {
         expect((await t.buchenE(id)).status).toBe(400);
       });
 
+      it('books a Beleg only when its file is in the archive', async () => {
+        const t = await belegSetup();
+        const hash = 'b'.repeat(64);
+        const schluessel = `belege/${hash}.pdf`;
+        const id = await t.entwurf({ datei: datei(hash) });
+        const w = (await t.lesen<Dto>('admin-token', `/beleg-entwuerfe/${id}`)).warnungen as Dto[];
+        const bestaetigt = w.map((x) => x.code);
+        // Not uploaded.
+        t.archivPruefsummen.set(schluessel, null);
+        const fehlt = await t.buchenE(id, { bestaetigt });
+        expect(fehlt.status).toBe(409);
+        expect(((await fehlt.json()) as Dto).error).toContain('Die Datei ist nicht hochgeladen.');
+        // Wrong checksum.
+        t.archivPruefsummen.set(schluessel, 'AAAA');
+        expect((await t.buchenE(id, { bestaetigt })).status).toBe(409);
+        // Archive unreachable.
+        t.finanzarchiv.dateiPruefsumme.mockRejectedValueOnce(new Error('boom'));
+        const nichtErreichbar = await t.buchenE(id, { bestaetigt });
+        expect(nichtErreichbar.status).toBe(503);
+        expect(((await nichtErreichbar.json()) as Dto).error).toContain('nicht erreichbar');
+        expect((await t.roh('admin-token', 'GET', `/beleg-entwuerfe/${id}`)).status).toBe(200);
+        // Right checksum: booked; the retry (draft gone) answers 200 without asking the archive.
+        t.archivPruefsummen.delete(schluessel);
+        const schluesselBuchen = crypto.randomUUID();
+        const ok = await t.buchenE(id, { bestaetigt, idempotenzSchluessel: schluesselBuchen });
+        expect(ok.status, await ok.clone().text()).toBe(201);
+        t.finanzarchiv.dateiPruefsumme.mockClear();
+        t.archivPruefsummen.set(schluessel, null);
+        const nochmal = await t.buchenE(id, { bestaetigt, idempotenzSchluessel: schluesselBuchen });
+        expect(nochmal.status).toBe(200);
+        expect(t.finanzarchiv.dateiPruefsumme).not.toHaveBeenCalled();
+      });
+
+      it('does not ask the archive for an Eigenbeleg without a file', async () => {
+        const t = await belegSetup();
+        const id = await t.entwurf({ datei: null, eigenbelegBegruendung: 'Beleg verloren' });
+        const w = (await t.lesen<Dto>('admin-token', `/beleg-entwuerfe/${id}`)).warnungen as Dto[];
+        t.finanzarchiv.dateiPruefsumme.mockClear();
+        const res = await t.buchenE(id, { bestaetigt: w.map((x) => x.code) });
+        expect(res.status, await res.clone().text()).toBe(201);
+        expect(t.finanzarchiv.dateiPruefsumme).not.toHaveBeenCalled();
+      });
+
       it('edits and deletes drafts only in the matching status', async () => {
         const t = await belegSetup();
         const speichern = (id: string) =>

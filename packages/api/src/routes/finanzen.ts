@@ -21,6 +21,7 @@ import {
   type PosteingangEintragDto,
   type PosteingangStatusDto,
   formatEuro,
+  hexZuBase64,
   type EinreichungDetailDto,
   type EinreichungAuswahlDto,
   type EinreichungDto,
@@ -842,6 +843,25 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
           const zahler = entwurf?.daten.zahlweg === 'auslage' ? entwurf.daten.mitgliedId : null;
           if (zahler && !mitglied(zahler))
             throw new HTTPException(400, { message: 'Das Mitglied der Auslage gibt es nicht.' });
+          // The file must be in the archive before booking (no S3 call inside the transaction). An
+          // already booked draft is gone: the retry skips this and gets its idempotent answer.
+          const datei = entwurf?.daten.datei;
+          if (deps.finanzarchiv.eingerichtet && datei) {
+            let pruefsumme: string | null;
+            try {
+              pruefsumme = await deps.finanzarchiv.dateiPruefsumme(datei.schluessel);
+            } catch {
+              throw new HTTPException(503, {
+                message:
+                  'Das Finanzarchiv ist nicht erreichbar. Bitte versuche es später noch einmal.',
+              });
+            }
+            if (pruefsumme !== hexZuBase64(datei.sha256))
+              throw new HTTPException(409, {
+                message:
+                  'Die Datei ist nicht hochgeladen. Lade sie im Beleg noch einmal hoch und buche dann erneut.',
+              });
+          }
           try {
             const ergebnis = gefunden(
               await deps.finanzen.entwurfBuchen(id, c.req.valid('json'), c.get('user').sub),
