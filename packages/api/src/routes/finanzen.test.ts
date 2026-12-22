@@ -756,8 +756,8 @@ describe('finanzen', () => {
       await t.umbuchung(500);
       await t.umbuchung(300);
       const b1 = t.finanzenFake.buchungen[0]!;
-      t.archivObjekte.set('export/2027-01-07.jsonl', [exportZeilen(t, 1)]);
-      t.archivObjekte.set('anker/2027-01-07.json', [
+      t.archivObjekte.set('export/2027-01-07-0-1.jsonl', [exportZeilen(t, 1)]);
+      t.archivObjekte.set('anker/2027-01-07-1.json', [
         JSON.stringify({ bis_seq: 1, kopf_hash: b1.hash, erstellt_am: 'x' }),
       ]);
       const kette = await t.lesen<Kette>('reader-token', '/kette');
@@ -791,6 +791,22 @@ describe('finanzen', () => {
         art: 'archiv_ueberschrieben',
         schluessel: 'anker/a.json',
       });
+    });
+
+    it('accepts anchor versions that differ only in erstellt_am and flags a changed one', async () => {
+      const t = await setup();
+      await t.umbuchung(500);
+      const b1 = t.finanzenFake.buchungen[0]!;
+      const anker = (kopf: string, am: string) =>
+        JSON.stringify({ bis_seq: 1, kopf_hash: kopf, erstellt_am: am });
+      t.archivObjekte.set('anker/2027-01-07-1.json', [anker(b1.hash, 'a'), anker(b1.hash, 'b')]);
+      expect((await t.lesen<Kette>('reader-token', '/kette')).fehler).toEqual([]);
+      t.archivObjekte.set('anker/2027-01-07-1.json', [
+        anker(b1.hash, 'a'),
+        anker('f'.repeat(64), 'b'),
+      ]);
+      const kette = await t.lesen<Kette>('reader-token', '/kette');
+      expect(kette.fehler.map((f) => f.art)).toContain('archiv_ueberschrieben');
     });
 
     it('finds an archive entry that is missing in the database', async () => {
@@ -3962,8 +3978,8 @@ describe('finanzen', () => {
       expect(erste.status, await erste.clone().text()).toBe(201);
       expect(await erste.json()).toMatchObject({ monat: '2027-01-01', bisSeq: 1, anzahl: 1 });
       expect(t.finanzarchiv.exportSchreiben.mock.calls.map((c) => c[0])).toEqual([
-        'festschreibung/2027-01.jsonl',
-        'festschreibung/2027-01.json',
+        'festschreibung/2027-01-1.jsonl',
+        'festschreibung/2027-01-1.json',
       ]);
       expect(
         String(t.finanzarchiv.exportSchreiben.mock.calls[0]![1]).trim().split('\n'),
@@ -3986,6 +4002,31 @@ describe('finanzen', () => {
       const aktuell = await festschreiben(t, '2027-03-01');
       expect(aktuell.status).toBe(409);
       expect(await aktuell.text()).toContain('Es kann kein Monat festgeschrieben werden.');
+    });
+
+    it('keeps the chain check clean after a failed first attempt and a retry', async () => {
+      jetzt('2027-03-01T10:00:00Z');
+      const t = await setup();
+      await t.umbuchung();
+      // A booking arrives after the archive is written, before the counter is checked.
+      t.finanzarchiv.exportSchreiben.mockImplementation(async (k, inhalt) => {
+        t.archivObjekte.set(k, [...(t.archivObjekte.get(k) ?? []), String(inhalt)]);
+        if (k.endsWith('.json') && t.finanzenFake.zaehler.wert === 1) await t.umbuchung(100);
+      });
+      expect((await festschreiben(t, '2027-01-01')).status).toBe(409);
+      expect([...t.archivObjekte.keys()].sort()).toEqual([
+        'festschreibung/2027-01-1.json',
+        'festschreibung/2027-01-1.jsonl',
+      ]);
+      const zweite = await festschreiben(t, '2027-01-01');
+      expect(zweite.status, await zweite.clone().text()).toBe(201);
+      expect(await zweite.json()).toMatchObject({ bisSeq: 2, anzahl: 2 });
+      const kette = await t.lesen<{
+        fehler: { art: string }[];
+        archiv: { festschreibungen: number };
+      }>('reader-token', '/kette');
+      expect(kette.fehler.filter((f) => f.art.startsWith('archiv'))).toEqual([]);
+      expect(kette.archiv.festschreibungen).toBe(1);
     });
 
     it('refuses to close when the chain has errors or the archive is not reachable', async () => {

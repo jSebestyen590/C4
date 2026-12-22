@@ -571,7 +571,8 @@ export const KETTEN_FEHLER_LABELS: Record<KettenFehlerArt, string> = {
   archiv_abweichung: 'Die Buchung im Archiv weicht von der Datenbank ab',
   archiv_fehlt_in_db: 'Die Buchung steht im Archiv, aber nicht in der Datenbank',
   anker: 'Der Anker im Archiv passt nicht zur Kette in der Datenbank',
-  archiv_ueberschrieben: 'Die Datei im Archiv wurde überschrieben (mehrere Versionen)',
+  archiv_ueberschrieben:
+    'Die Datei im Archiv wurde überschrieben (Versionen mit unterschiedlichem Inhalt)',
   beleg_datei: 'Die Beleg-Datei fehlt im Archiv oder hat eine andere Prüfsumme',
 };
 
@@ -608,13 +609,35 @@ function istObjekt(w: unknown): w is Record<string, unknown> {
 }
 
 /**
+ * True when the versions of an archive object differ in content: JSONL objects literally, JSON
+ * objects ignoring `erstellt_am`. Identical rewrites (retry of a failed run) are no manipulation.
+ */
+export function archivVersionenVerschieden(
+  schluessel: string,
+  versionen: readonly string[],
+): boolean {
+  const jsonl = schluessel.endsWith('.jsonl');
+  const vergleich = (v: string) => {
+    if (jsonl) return v;
+    try {
+      const obj = JSON.parse(v) as Record<string, unknown>;
+      delete obj.erstellt_am;
+      return kanonischJson(obj);
+    } catch {
+      return v;
+    }
+  };
+  return new Set(versionen.map(vergleich)).size > 1;
+}
+
+/**
  * Compares the archive with the database (pure): every line of `export/*.jsonl` and
  * `festschreibung/*.jsonl` must equal the stored entry (`archiv_abweichung`, `archiv_fehlt_in_db`),
  * every anchor (`anker/*.json`, `festschreibung/*.json`) must match the chain hash at `bis_seq`
- * (`anker`), and every Beleg file needs its checksum in the archive (`beleg_datei`). More than one
- * version of an `export/` or `anker/` object is `archiv_ueberschrieben`; `festschreibung/` objects
- * may be written again after a failed attempt, so only versions with different content (ignoring
- * `erstellt_am`) count. All versions are checked.
+ * (`anker`), and every Beleg file needs its checksum in the archive (`beleg_datei`). Objects may be
+ * written again after a failed attempt, so several versions are fine as long as the content is the
+ * same (ignoring `erstellt_am`); different content is `archiv_ueberschrieben`. All versions are
+ * checked. `festschreibungen` counts distinct months.
  */
 export async function pruefeArchiv(
   db: readonly KettenBuchung[],
@@ -626,28 +649,17 @@ export async function pruefeArchiv(
     fehler.push({ seq, art, schluessel });
   let exporte = 0;
   let anker = 0;
-  let festschreibungen = 0;
+  const festMonate = new Set<string>();
   let hoechsteExportSeq = 0;
 
   for (const o of archiv.objekte) {
     const jsonl = o.schluessel.endsWith('.jsonl');
     const festschreibung = o.schluessel.startsWith('festschreibung/');
     if (jsonl && !festschreibung) exporte++;
-    else if (!jsonl && festschreibung) festschreibungen++;
+    else if (!jsonl && festschreibung) festMonate.add(o.schluessel.slice(15, 22));
     else if (!jsonl) anker++;
 
-    const vergleich = (v: string) => {
-      if (jsonl) return v;
-      try {
-        const obj = JSON.parse(v) as Record<string, unknown>;
-        delete obj.erstellt_am;
-        return kanonischJson(obj);
-      } catch {
-        return v;
-      }
-    };
-    const verschieden = new Set(o.versionen.map(vergleich)).size > 1;
-    if (festschreibung ? verschieden : o.versionen.length > 1)
+    if (archivVersionenVerschieden(o.schluessel, o.versionen))
       fehlerObjekt(o.schluessel, 'archiv_ueberschrieben');
 
     for (const text of o.versionen) {
@@ -713,7 +725,7 @@ export async function pruefeArchiv(
     fehler,
     exporte,
     anker,
-    festschreibungen,
+    festschreibungen: festMonate.size,
     belegdateien: archiv.belegDateien.length,
     nichtExportiert: db.filter((b) => b.seq > hoechsteExportSeq).length,
   };

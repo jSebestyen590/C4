@@ -218,8 +218,9 @@ schreiben; das Archiv kann er nicht ändern. Deshalb prüft `pruefeArchiv` zusä
   Buchungen nach dem letzten Export sind kein Fehler, das Ergebnis zählt sie als `nichtExportiert`.
 - `anker/*.json` und `festschreibung/*.json`: der Datenbank-Hash bei `bis_seq` muss dem `kopf_hash` entsprechen.
 - Alle Versionen der Objekte unter `export/`, `anker/` und `festschreibung/` werden gelesen. Mehrere Versionen
-  eines Exports oder Ankers sind ein Fehler („Archiv überschrieben“). Festschreibungs-Objekte dürfen identisch
-  neu geschrieben worden sein (ohne `erstellt_am`), etwa nach einem abgebrochenen Lauf.
+  eines Objekts sind in Ordnung, wenn der Inhalt gleich ist (JSON ohne `erstellt_am`, Export-Zeilen wörtlich), etwa
+  nach einem abgebrochenen Lauf am selben Tag. Unterschiedlicher Inhalt ist ein Fehler („Archiv überschrieben“,
+  `archivVersionenVerschieden` in `packages/shared/src/finanzen.ts`). Der Zähler der Festschreibungen zählt Monate.
 - Jede Beleg-Datei der Kette: die SHA-256-Prüfsumme in S3 (`HeadObject`) muss dem Hash in der Buchung entsprechen
   (auch fehlende Dateien sind ein Fehler).
 
@@ -263,8 +264,9 @@ Je Monat schließt `finanzen:verwalten` das Journal ab (Seite `/finanzen/festsch
   Ein Storno einer Buchung aus einem festgeschriebenen Monat bucht in einem offenen Monat; die alte Buchung bleibt unverändert.
 - **Ablauf:** `POST /api/finanzen/festschreibungen` (`{ monat, idempotenzSchluessel }`) schreibt in einer Transaktion
   (mit Zählerzeile, damit parallele Buchungen kollidieren und wiederholt werden) die Zeile und legt im Archiv
-  `festschreibung/<JJJJ-MM>.jsonl` (alle Buchungen bis `bis_seq`) und `festschreibung/<JJJJ-MM>.json` (Monat,
-  `bis_seq`, `kopf_hash`) ab. Wiederholung für denselben Monat: 200 mit `wiederholt`. „Kette prüfen“ gleicht diese Objekte ab.
+  `festschreibung/<JJJJ-MM>-<bis_seq>.jsonl` (alle Buchungen bis `bis_seq`) und `festschreibung/<JJJJ-MM>-<bis_seq>.json`
+  (Monat, `bis_seq`, `kopf_hash`) ab. Scheitert der Versuch am Zähler (Buchung dazwischen), bleibt der alte Stand unter
+  seinem eigenen Schlüssel liegen; der zweite Versuch schreibt mit höherem `bis_seq` neue Objekte. Wiederholung für denselben Monat: 200 mit `wiederholt`. „Kette prüfen“ gleicht diese Objekte ab.
 - **Hinweise** vor dem Festschreiben (blockieren nicht, Bestätigung nötig): Beleg-Entwürfe und Einreichungen mit
   Belegdatum im Monat, Events im Monat mit Kassenzählung ohne Abrechnung, offene Eingänge im Posteingang (`posteingang_offen`,
   Mail-Eingang bis Monatsende, noch nicht übernommen oder verworfen).
@@ -660,9 +662,9 @@ Entwürfe, Buchen, Erstattung und Rechnungssteller `finanzen:buchen`, Einreichen
   Der **Datei-Hash geht in den Buchungs-Hash** (`belege` in der kanonischen Form; Buchungen ohne Beleg behalten ihren alten Hash),
   „Kette prüfen“ lädt ihn mit. `FINANZARCHIV_BUCKET` ist optional: ohne Bucket lehnen Upload und Export ab.
 - **Täglicher Export/Anker:** Jeden Tag um 03:00 (Europe/Berlin, Schedule `finanz_export`, Zweig `finanz-export` in `lambda.ts`)
-  schreibt der Job `export/<JJJJ-MM-TT>.jsonl` (alle neuen Buchungen seit dem letzten Export, je Zeile das kanonische JSON
-  `{ hash, prev_hash, buchung }` mit Zeilen, Stückelung und Beleg-Hashes) und `anker/<JJJJ-MM-TT>.json`
-  (`{ bis_seq, kopf_hash, erstellt_am }`), danach eine Zeile in `fin_exporte`. Ohne neue Buchungen gibt es nur den Anker.
+  schreibt der Job `export/<JJJJ-MM-TT>-<von>-<bis>.jsonl` (alle neuen Buchungen seit dem letzten Export, je Zeile das kanonische JSON
+  `{ hash, prev_hash, buchung }` mit Zeilen, Stückelung und Beleg-Hashes) und `anker/<JJJJ-MM-TT>-<bis>.json`
+  (`{ bis_seq, kopf_hash, erstellt_am }`), danach eine Zeile in `fin_exporte`. Ohne neue Buchungen gibt es nur den Anker. `von` ist der letzte exportierte `seq`, `bis` der Kopf der Kette: Ein zweiter Lauf am selben Tag (etwa nach einem Fehler vor `fin_exporte`) schreibt dieselben Schlüssel mit gleichem Inhalt, eine neue Buchung dazwischen ergibt neue Schlüssel.
   Im selben Lauf läuft als zweiter, unabhängiger Schritt der Export der Schulungen-Kette (`schulungen/export/…`, `schulungen/anker/…`,
   ohne Startstichtag, siehe [schulungen.md](./schulungen.md#archiv)); scheitert einer der Schritte, läuft der andere trotzdem und der
   Lauf wirft danach (`exporteAusfuehren` in `schulungExport.ts`). Das Archiv hat damit die Präfixe `export/`, `anker/`, `festschreibung/`

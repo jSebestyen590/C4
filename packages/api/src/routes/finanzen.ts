@@ -1361,7 +1361,7 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
             throw konflikt('Die Kette hat Fehler, Festschreibung nicht möglich.');
           const imMonat = daten.buchungen.filter((b) => b.datum.slice(0, 7) === monat.slice(0, 7));
           const jetzt = new Date();
-          const schluessel = `festschreibung/${monat.slice(0, 7)}`;
+          const schluessel = `festschreibung/${monat.slice(0, 7)}-${kette.letzteSeq}`;
           try {
             await deps.finanzarchiv.exportSchreiben(
               `${schluessel}.jsonl`,

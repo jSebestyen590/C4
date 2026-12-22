@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { GENESIS_HASH, pruefeSchulungsKette } from '@c4/shared';
 import { exporteAusfuehren, schulungExport } from './schulungExport';
 import { createFakeSchulungenStore } from './schulungen.fake';
@@ -33,8 +33,8 @@ describe('schulungExport', () => {
     const { store, exporte } = await aufbau();
     const { archiv, dateien } = archivFake();
     await schulungExport({ store, archiv }, new Date('2027-01-05T02:00:00Z'));
-    expect([...dateien.keys()]).toEqual(['schulungen/anker/2027-01-05.json']);
-    expect(JSON.parse(dateien.get('schulungen/anker/2027-01-05.json')!)).toMatchObject({
+    expect([...dateien.keys()]).toEqual(['schulungen/anker/2027-01-05-0.json']);
+    expect(JSON.parse(dateien.get('schulungen/anker/2027-01-05-0.json')!)).toMatchObject({
       bis_seq: 0,
       kopf_hash: GENESIS_HASH,
     });
@@ -48,14 +48,18 @@ describe('schulungExport', () => {
     await f.store.antworten(f.terminId, 'a', true);
     const r1 = await schulungExport({ store: f.store, archiv }, new Date('2027-01-05T02:00:00Z'));
     expect(r1).toEqual({ neu: 2, bisSeq: 2 });
-    expect(dateien.get('schulungen/export/2027-01-05.jsonl')!.trim().split('\n')).toHaveLength(2);
+    expect(dateien.get('schulungen/export/2027-01-05-0-2.jsonl')!.trim().split('\n')).toHaveLength(
+      2,
+    );
     await f.store.antworten(f.terminId, 'b', false);
     const r2 = await schulungExport({ store: f.store, archiv }, new Date('2027-01-06T02:00:00Z'));
     expect(r2).toEqual({ neu: 1, bisSeq: 3 });
-    expect(dateien.get('schulungen/export/2027-01-06.jsonl')!.trim().split('\n')).toHaveLength(1);
+    expect(dateien.get('schulungen/export/2027-01-06-2-3.jsonl')!.trim().split('\n')).toHaveLength(
+      1,
+    );
     // nothing new: only the anchor
     await schulungExport({ store: f.store, archiv }, new Date('2027-01-07T02:00:00Z'));
-    expect(dateien.has('schulungen/export/2027-01-07.jsonl')).toBe(false);
+    expect(dateien.has('schulungen/export/2027-01-07-3-3.jsonl')).toBe(false);
     expect(f.exporte.map((e) => e.bisSeq)).toEqual([2, 3, 3]);
     // the written objects pass the chain check
     const objekte = [...dateien].map(([schluessel, text]) => ({ schluessel, versionen: [text] }));
@@ -65,6 +69,22 @@ describe('schulungExport', () => {
       { objekte },
     );
     expect(ergebnis).toMatchObject({ fehler: [], exporte: 2, anker: 3, nichtExportiert: 0 });
+  });
+  it('retries on the same day with the same keys and passes the chain check', async () => {
+    const f = await aufbau();
+    const { archiv, dateien } = archivFake();
+    await f.store.abschliessen(f.terminId, { teilnehmende: ['a', 'b'] }, 'a', new Date());
+    vi.spyOn(f.store, 'exportEintragen').mockRejectedValueOnce(new Error('DB weg'));
+    await expect(
+      schulungExport({ store: f.store, archiv }, new Date('2027-01-05T02:00:00Z')),
+    ).rejects.toThrow();
+    const exportAlt = dateien.get('schulungen/export/2027-01-05-0-1.jsonl');
+    await schulungExport({ store: f.store, archiv }, new Date('2027-01-05T02:05:00Z'));
+    expect([...dateien.keys()].sort()).toEqual([
+      'schulungen/anker/2027-01-05-1.json',
+      'schulungen/export/2027-01-05-0-1.jsonl',
+    ]);
+    expect(dateien.get('schulungen/export/2027-01-05-0-1.jsonl')).toBe(exportAlt);
   });
 });
 

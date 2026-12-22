@@ -627,8 +627,10 @@ describe('schulungen: Kette prüfen', () => {
   it('accepts a matching archive and counts what is not exported yet', async () => {
     const t = await mitEintraegen();
     const e1 = t.schulungenFake.eintraege[0]!;
-    t.archivObjekte.set('schulungen/export/2027-01-07.jsonl', [schulungsExportZeile(e1) + '\n']);
-    t.archivObjekte.set('schulungen/anker/2027-01-07.json', [
+    t.archivObjekte.set('schulungen/export/2027-01-07-0-1.jsonl', [
+      schulungsExportZeile(e1) + '\n',
+    ]);
+    t.archivObjekte.set('schulungen/anker/2027-01-07-1.json', [
       JSON.stringify({ bis_seq: 1, kopf_hash: e1.hash, erstellt_am: 'x' }),
     ]);
     // Finanzen objects are not mixed up with the Schulungen ones
@@ -654,14 +656,26 @@ describe('schulungen: Kette prüfen', () => {
     ]);
     t.archivObjekte.set('schulungen/anker/a.json', [
       JSON.stringify({ bis_seq: 1, kopf_hash: e1.hash, erstellt_am: 'x' }),
-      JSON.stringify({ bis_seq: 1, kopf_hash: e1.hash, erstellt_am: 'y' }),
+      JSON.stringify({ bis_seq: 1, kopf_hash: 'f'.repeat(64), erstellt_am: 'y' }),
     ]);
     const dto = (await (await kette(t)).json()) as Kette;
     expect(dto.ok).toBe(false);
     expect(dto.fehler.map((f) => f.art).sort()).toEqual([
+      'anker',
       'archiv_abweichung',
       'archiv_ueberschrieben',
     ]);
+  });
+
+  it('accepts a second anchor version that differs only in erstellt_am', async () => {
+    const t = await mitEintraegen();
+    const e1 = t.schulungenFake.eintraege[0]!;
+    t.archivObjekte.set('schulungen/anker/a-1.json', [
+      JSON.stringify({ bis_seq: 1, kopf_hash: e1.hash, erstellt_am: 'x' }),
+      JSON.stringify({ bis_seq: 1, kopf_hash: e1.hash, erstellt_am: 'y' }),
+    ]);
+    const dto = (await (await kette(t)).json()) as Kette;
+    expect(dto.fehler).toEqual([]);
   });
 
   it('finds a tampered entry in the database', async () => {

@@ -28,7 +28,10 @@ export function isoWoche(datum: string): string {
 
 /**
  * Daily export (docs/finanzen.md): all entries since the last export as canonical JSON lines to
- * `export/<date>.jsonl` (skipped without new entries) and the chain head to `anker/<date>.json`.
+ * `export/<date>-<von>-<bis>.jsonl` (skipped without new entries) and the chain head to
+ * `anker/<date>-<bis>.json`. The sequence range is part of the key: a retry on the same day after a
+ * failure writes the same keys with the same content, a changed chain gets new keys, so no object
+ * ever holds two different versions.
  */
 export async function finanzExport(
   deps: {
@@ -58,7 +61,7 @@ export async function finanzExport(
   const kopfHash = letzte?.hash ?? GENESIS_HASH;
   if (neue.length > 0)
     await deps.archiv.exportSchreiben(
-      `export/${datum}.jsonl`,
+      `export/${datum}-${vonSeq}-${bisSeq}.jsonl`,
       neue
         .map(
           (b) =>
@@ -71,7 +74,7 @@ export async function finanzExport(
         .join(''),
     );
   const erstelltAm = jetzt.toISOString();
-  const schluessel = `anker/${datum}.json`;
+  const schluessel = `anker/${datum}-${bisSeq}.json`;
   await deps.archiv.exportSchreiben(
     schluessel,
     JSON.stringify({ bis_seq: bisSeq, kopf_hash: kopfHash, erstellt_am: erstelltAm }),
