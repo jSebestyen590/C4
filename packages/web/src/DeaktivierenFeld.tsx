@@ -14,6 +14,7 @@ import { mitgliederKeys } from './queryKeys';
 function OffenesAbschnitt({ sub }: Readonly<{ sub: string }>) {
   const api = useApi();
   const vorschau = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: mitgliederKeys.deaktivierenVorschau(sub),
     queryFn: async () =>
       unwrap(await api.admin.mitglieder[':sub']['deaktivieren-vorschau'].$get({ param: { sub } })),

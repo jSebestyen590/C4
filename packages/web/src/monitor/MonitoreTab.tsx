@@ -58,7 +58,7 @@ const verhaeltnisVon = (m: MonitorDto) =>
 
 /** Monitors: list with a copy button for the link, create/edit in a modal (which shows the link). */
 export function MonitoreTab() {
-  const { data: monitore = [], isLoading, error } = useMonitore();
+  const { data: monitore = [], isLoading, error } = useMonitore({ eigeneFehlermeldung: true });
   const [params, setParams] = useSearchParams();
   const [neu, setNeu] = useState(false);
   // Editing is addressed by `?monitor=<id>`, so cards are plain links and the dialog survives a reload.

@@ -43,6 +43,7 @@ export function AngebotMerklistePage() {
   const warnung = useVerwerfenWarnung(anzahlAenderungen > 0);
 
   const merkliste = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: angeboteKeys.merkliste,
     queryFn: async () => unwrap(await api.angebote.merkliste.$get()),
   });

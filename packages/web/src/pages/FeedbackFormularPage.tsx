@@ -12,6 +12,7 @@ import {
   TextInput,
   Title,
 } from '@mantine/core';
+import { notifications } from '@mantine/notifications';
 import { IconPhoto, IconTrash } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
@@ -33,6 +34,8 @@ import {
   useFeedback,
 } from '../feedbackDaten';
 import { BILD_FEHLER, istBilddatei } from '../bildLogik';
+import { useGeaendert } from '../startwerte';
+import { useVerwerfenWarnung } from '../useVerwerfenWarnung';
 import { fehlerText, pruefen } from '../warenApi';
 import { ZurueckLink } from '../ZurueckLink';
 
@@ -77,6 +80,9 @@ function FeedbackFormular({ bearbeiten }: Readonly<{ bearbeiten?: FeedbackDto }>
   const [bildEntfernt, setBildEntfernt] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
   const [laeuft, setLaeuft] = useState(false);
+  // A chosen or removed picture counts as input too (a File is not comparable as JSON).
+  const textGeaendert = useGeaendert({ art, titel, text });
+  const warnung = useVerwerfenWarnung(textGeaendert || datei !== null || bildEntfernt);
 
   const vorschau = useMemo(() => (datei ? URL.createObjectURL(datei) : null), [datei]);
   useEffect(() => () => (vorschau ? URL.revokeObjectURL(vorschau) : undefined), [vorschau]);
@@ -129,6 +135,11 @@ function FeedbackFormular({ bearbeiten }: Readonly<{ bearbeiten?: FeedbackDto }>
         id = ((await res.json()) as { id: string }).id;
       }
       await feedbackInvalidieren(qc);
+      warnung.abgeschlossen();
+      notifications.show({
+        color: 'green',
+        message: bearbeiten ? 'Das Feedback wurde gespeichert.' : 'Das Feedback wurde gesendet.',
+      });
       void navigate(feedbackLink(id), { replace: true });
     } catch (err) {
       setFehler(fehlerText(err));
@@ -140,6 +151,7 @@ function FeedbackFormular({ bearbeiten }: Readonly<{ bearbeiten?: FeedbackDto }>
   return (
     <form onSubmit={(e) => void onSubmit(e)}>
       <Stack maw="40rem">
+        {warnung.dialog}
         <Anchor component={Link} to="/feedback" size="sm" display="block" py={{ base: 11, md: 0 }}>
           Alle Feedbacks
         </Anchor>

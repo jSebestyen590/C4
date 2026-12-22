@@ -133,6 +133,7 @@ export function FinanzenRechnungPage() {
   // Set once the draft is issued or deleted, so the removed query is not fetched again (404).
   const [erledigt, setErledigt] = useState(false);
   const entwurf = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: finanzenKeys.rechnungEntwurf(id),
     enabled: !!id && !erledigt,
     // Always load fresh when the page opens; changes made on this page are written into the cache.

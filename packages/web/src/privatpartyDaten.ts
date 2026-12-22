@@ -12,6 +12,7 @@ import { datumAnzeigen, privatpartyZeitText } from '@c4/shared';
 import { unwrap, useApi } from './api';
 import { kalenderKeys } from './kalenderDaten';
 import { umfrageKeys } from './umfrageDaten';
+import { abfrageMeta, type AbfrageOptionen } from './queryClient';
 
 /** Every Privatparty query lives under this key, so one invalidation refreshes the whole area. */
 export const privatpartyKeys = {
@@ -38,9 +39,10 @@ export const privatpartyPersonLink = (id: string) =>
 /** The list filter; "alle" shows every status. */
 export type PrivatpartyFilter = PrivatpartyStatus | 'alle';
 
-export function usePrivatpartys(status: PrivatpartyFilter) {
+export function usePrivatpartys(status: PrivatpartyFilter, opts?: AbfrageOptionen) {
   const api = useApi();
   return useQuery({
+    meta: abfrageMeta(opts),
     queryKey: privatpartyKeys.liste(status),
     queryFn: async () =>
       (await unwrap(await api.privatpartys.$get({ query: { status } }))) as PrivatpartyListeDto[],
@@ -50,6 +52,7 @@ export function usePrivatpartys(status: PrivatpartyFilter) {
 export function usePrivatparty(id: string | undefined) {
   const api = useApi();
   return useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: privatpartyKeys.detail(id),
     enabled: !!id,
     queryFn: async () =>
@@ -59,18 +62,20 @@ export function usePrivatparty(id: string | undefined) {
   });
 }
 
-export function usePrivatpartyPersonen() {
+export function usePrivatpartyPersonen(opts?: AbfrageOptionen) {
   const api = useApi();
   return useQuery({
+    meta: abfrageMeta(opts),
     queryKey: privatpartyKeys.personen,
     queryFn: async () =>
       (await unwrap(await api.privatpartys.personen.$get())) as PrivatpartyPersonDto[],
   });
 }
 
-export function usePrivatpartyPerson(id: string | undefined) {
+export function usePrivatpartyPerson(id: string | undefined, opts?: AbfrageOptionen) {
   const api = useApi();
   return useQuery({
+    meta: abfrageMeta(opts),
     queryKey: privatpartyKeys.person(id),
     enabled: !!id,
     queryFn: async () =>

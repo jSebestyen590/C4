@@ -33,7 +33,7 @@ export function KasseFormular({
   const [erloes, setErloes] = useState<string | null>(kasse?.standardErloesKonto.id ?? null);
   const [ziel, setZiel] = useState<string | null>(kasse?.standardZielFach.id ?? null);
   const [kategorien, setKategorien] = useState<string[]>(kasse?.standardKategorieIds ?? []);
-  const kategorieListe = useEventKategorien();
+  const kategorieListe = useEventKategorien({ eigeneFehlermeldung: false });
   const [versucht, setVersucht] = useState(false);
 
   const alle = konten.data ?? [];

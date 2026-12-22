@@ -141,7 +141,7 @@ function ZeitraumFormular({ onFertig }: Readonly<{ onFertig: () => void }>) {
 export function FinanzenSteuersaetzePage() {
   const { can } = useAuth();
   const darfVerwalten = can('finanzen:verwalten');
-  const zeitraeume = useSteuersatzZeitraeume();
+  const zeitraeume = useSteuersatzZeitraeume(true, { eigeneFehlermeldung: true });
   const loeschen = useSteuersatzZeitraumLoeschen();
   const [neu, setNeu] = useState(false);
   const [zuLoeschen, setZuLoeschen] = useState<SteuersatzZeitraumDto | null>(null);

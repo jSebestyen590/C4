@@ -32,7 +32,7 @@ export function FinanzenRechnungsstellerPage() {
   const { can } = useAuth();
   const darf = can('finanzen:buchen');
   const [archiviert, setArchiviert] = useState(false);
-  const liste = useRechnungssteller(archiviert);
+  const liste = useRechnungssteller(archiviert, { eigeneFehlermeldung: true });
   const [neu, setNeu] = useState('');
   const [bearbeiten, setBearbeiten] = useState<{
     id: string;

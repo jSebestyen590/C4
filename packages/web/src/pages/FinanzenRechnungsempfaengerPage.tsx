@@ -30,7 +30,7 @@ export function FinanzenRechnungsempfaengerPage() {
   const { can } = useAuth();
   const darf = can('finanzen:buchen');
   const [archiviert, setArchiviert] = useState(false);
-  const liste = useRechnungsempfaenger(archiviert);
+  const liste = useRechnungsempfaenger(archiviert, { eigeneFehlermeldung: true });
   const [dialog, setDialog] = useState<{ empfaenger?: RechnungsempfaengerDto } | null>(null);
 
   const archivieren = useMutation({

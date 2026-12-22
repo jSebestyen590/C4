@@ -10,6 +10,7 @@ import {
 } from '@c4/shared';
 import { unwrap, useApi } from './api';
 import { pruefen } from './warenApi';
+import { abfrageMeta, type AbfrageOptionen } from './queryClient';
 
 /** Prefix of all Finanzen queries; invalidate it after any change. */
 export const finanzenKeys = {
@@ -61,9 +62,10 @@ export const kassenzaehlungenKey = (eventId: string | undefined) =>
 export const kassenKurzKey = ['kassen', 'kurz'] as const;
 
 /** Chart of accounts; with `archiviert` also the archived accounts. */
-export function useKonten(archiviert: boolean) {
+export function useKonten(archiviert: boolean, opts?: AbfrageOptionen) {
   const api = useApi();
   return useQuery({
+    meta: abfrageMeta(opts),
     queryKey: finanzenKeys.konten({ archiviert }),
     queryFn: async () =>
       unwrap(await api.finanzen.konten.$get({ query: archiviert ? { archiviert: '1' } : {} })),
@@ -74,15 +76,17 @@ export function useKonten(archiviert: boolean) {
 export function useSumup() {
   const api = useApi();
   return useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: finanzenKeys.sumup,
     queryFn: async () => unwrap(await api.finanzen.sumup.$get()),
   });
 }
 
 /** Festschreibungen (closed months) with the next month to close; shared by all pages with booking dates. */
-export function useFestschreibungen(enabled = true) {
+export function useFestschreibungen(enabled = true, opts?: AbfrageOptionen) {
   const api = useApi();
   return useQuery({
+    meta: abfrageMeta(opts),
     queryKey: finanzenKeys.festschreibungen,
     enabled,
     queryFn: async () => unwrap(await api.finanzen.festschreibungen.$get()),
@@ -90,9 +94,10 @@ export function useFestschreibungen(enabled = true) {
 }
 
 /** Rechnungssteller; with `archiviert` also the archived ones. */
-export function useRechnungssteller(archiviert: boolean) {
+export function useRechnungssteller(archiviert: boolean, opts?: AbfrageOptionen) {
   const api = useApi();
   return useQuery({
+    meta: abfrageMeta(opts),
     queryKey: finanzenKeys.rechnungssteller({ archiviert }),
     queryFn: async () =>
       unwrap(
@@ -125,19 +130,21 @@ export function useArtikelVorschlaege(enabled = true) {
 export function useWarengruppenKategorien() {
   const api = useApi();
   return useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: finanzenKeys.warengruppenKategorien,
     queryFn: async () => unwrap(await api.finanzen['warengruppen-kategorien'].$get()),
   });
 }
 
 /** Belege (drafts first) matching the filter; empty values are left out of the query. */
-export function useBelege(filter: Record<string, string | null>) {
+export function useBelege(filter: Record<string, string | null>, opts?: AbfrageOptionen) {
   const api = useApi();
   const query = Object.fromEntries(Object.entries(filter).filter(([, v]) => v)) as Record<
     string,
     string
   >;
   return useQuery({
+    meta: abfrageMeta(opts),
     queryKey: finanzenKeys.belege(query),
     queryFn: async () => unwrap(await api.finanzen.belege.$get({ query })),
   });
@@ -146,6 +153,7 @@ export function useBelege(filter: Record<string, string | null>) {
 export function useBeleg(id: string | undefined) {
   const api = useApi();
   return useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: finanzenKeys.beleg(id),
     enabled: !!id,
     queryFn: async () => unwrap(await api.finanzen.belege[':id'].$get({ param: { id: id! } })),
@@ -156,15 +164,17 @@ export function useBeleg(id: string | undefined) {
 export function useAuslagen() {
   const api = useApi();
   return useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: finanzenKeys.auslagen,
     queryFn: async () => unwrap(await api.finanzen.auslagen.$get()),
   });
 }
 
 /** The Fächer of the Safe with their stock. */
-export function useBargeld() {
+export function useBargeld(opts?: AbfrageOptionen) {
   const api = useApi();
   return useQuery({
+    meta: abfrageMeta(opts),
     queryKey: finanzenKeys.bargeld,
     queryFn: async () => unwrap(await api.finanzen.bargeld.$get()),
   });
@@ -174,6 +184,7 @@ export function useBargeld() {
 export function useZaehlungen(kontoId: string | null) {
   const api = useApi();
   return useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: finanzenKeys.zaehlungen({ kontoId }),
     queryFn: async () =>
       unwrap(await api.finanzen.zaehlungen.$get({ query: kontoId ? { kontoId } : {} })),
@@ -181,9 +192,10 @@ export function useZaehlungen(kontoId: string | null) {
 }
 
 /** The Kassen with stock; with `archiviert` also the archived ones. */
-export function useKassen(archiviert: boolean) {
+export function useKassen(archiviert: boolean, opts?: AbfrageOptionen) {
   const api = useApi();
   return useQuery({
+    meta: abfrageMeta(opts),
     queryKey: finanzenKeys.kassen({ archiviert }),
     queryFn: async () =>
       unwrap(await api.finanzen.kassen.$get({ query: archiviert ? { archiviert: '1' } : {} })),
@@ -194,6 +206,7 @@ export function useKassen(archiviert: boolean) {
 export function useKassenabrechnungen(kontoId: string | null) {
   const api = useApi();
   return useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: finanzenKeys.kassenabrechnungen({ kontoId }),
     queryFn: async () =>
       unwrap(await api.finanzen.kassenabrechnungen.$get({ query: kontoId ? { kontoId } : {} })),
@@ -203,6 +216,7 @@ export function useKassenabrechnungen(kontoId: string | null) {
 export function useKassenabrechnung(id: string | undefined) {
   const api = useApi();
   return useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: finanzenKeys.kassenabrechnung(id),
     enabled: !!id,
     queryFn: async () =>
@@ -214,6 +228,7 @@ export function useKassenabrechnung(id: string | undefined) {
 export function useKassenAbrechnungVorschau(kontoId: string | undefined) {
   const api = useApi();
   return useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: finanzenKeys.kassenAbrechnungVorschau(kontoId),
     enabled: !!kontoId,
     queryFn: async () =>
@@ -266,18 +281,20 @@ export const rechnungEntwurfPfad = (id: string) =>
   `/finanzen/rechnungen/entwurf/${encodeURIComponent(id)}`;
 
 /** The newest club data of the invoices (null while none were entered). */
-export function useRechnungEinstellungen() {
+export function useRechnungEinstellungen(opts?: AbfrageOptionen) {
   const api = useApi();
   return useQuery({
+    meta: abfrageMeta(opts),
     queryKey: finanzenKeys.rechnungEinstellungen,
     queryFn: async () => unwrap(await api.finanzen['rechnung-einstellungen'].$get()),
   });
 }
 
 /** External Rechnungsempfänger; with `archiviert` also the archived ones. */
-export function useRechnungsempfaenger(archiviert: boolean) {
+export function useRechnungsempfaenger(archiviert: boolean, opts?: AbfrageOptionen) {
   const api = useApi();
   return useQuery({
+    meta: abfrageMeta(opts),
     queryKey: finanzenKeys.rechnungsempfaenger({ archiviert }),
     queryFn: async () =>
       unwrap(
@@ -289,13 +306,14 @@ export function useRechnungsempfaenger(archiviert: boolean) {
 }
 
 /** Rechnungen (drafts first) matching the filter; empty values are left out of the query. */
-export function useRechnungen(filter: Record<string, string | null>) {
+export function useRechnungen(filter: Record<string, string | null>, opts?: AbfrageOptionen) {
   const api = useApi();
   const query = Object.fromEntries(Object.entries(filter).filter(([, v]) => v)) as Record<
     string,
     string
   >;
   return useQuery({
+    meta: abfrageMeta(opts),
     queryKey: finanzenKeys.rechnungen(query),
     queryFn: async () => unwrap(await api.finanzen.rechnungen.$get({ query })),
   });
@@ -304,6 +322,7 @@ export function useRechnungen(filter: Record<string, string | null>) {
 export function useRechnung(id: string | undefined) {
   const api = useApi();
   return useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: finanzenKeys.rechnung(id),
     enabled: !!id,
     queryFn: async () => unwrap(await api.finanzen.rechnungen[':id'].$get({ param: { id: id! } })),
@@ -314,6 +333,7 @@ export function useRechnung(id: string | undefined) {
 export function useEinreichungen() {
   const api = useApi();
   return useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: finanzenKeys.einreichungen,
     queryFn: async () => unwrap(await api.finanzen.einreichungen.$get()),
   });
@@ -323,6 +343,7 @@ export function useEinreichungen() {
 export function useEinreichung(id: string | undefined) {
   const api = useApi();
   return useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: finanzenKeys.einreichung(id),
     enabled: !!id,
     queryFn: async () =>
@@ -346,9 +367,10 @@ export function useEinreichungAuswahl() {
 }
 
 /** Tax rate periods (oldest first, with whether each may be deleted); needs the right to read Finanzen. */
-export function useSteuersatzZeitraeume(enabled = true) {
+export function useSteuersatzZeitraeume(enabled = true, opts?: AbfrageOptionen) {
   const api = useApi();
   return useQuery({
+    meta: abfrageMeta(opts),
     queryKey: finanzenKeys.steuersatzZeitraeume,
     enabled,
     queryFn: async () => unwrap(await api.finanzen['steuersatz-zeitraeume'].$get()),
@@ -389,6 +411,7 @@ export function useSteuersatzZeitraumLoeschen() {
 export function useArtikel() {
   const api = useApi();
   return useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: finanzenKeys.artikel,
     queryFn: async () => unwrap(await api.finanzen.artikel.$get()),
   });
@@ -424,6 +447,7 @@ export interface AuswertungZeitraumFilter {
 export function useAuswertungEvents(filter: AuswertungZeitraumFilter | null) {
   const api = useApi();
   return useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: ['finanzen', 'auswertung', 'events', filter] as const,
     enabled: filter !== null,
     queryFn: async () => unwrap(await api.finanzen.auswertungen.events.$get({ query: filter! })),
@@ -433,6 +457,7 @@ export function useAuswertungEvents(filter: AuswertungZeitraumFilter | null) {
 export function useAuswertungAuslagen(filter: AuswertungZeitraumFilter | null) {
   const api = useApi();
   return useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: ['finanzen', 'auswertung', 'auslagen', filter] as const,
     enabled: filter !== null,
     queryFn: async () => unwrap(await api.finanzen.auswertungen.auslagen.$get({ query: filter! })),
@@ -451,6 +476,7 @@ export function useMeineAuslagen() {
 export function useAuswertungUst(filter: AuswertungZeitraumFilter | null) {
   const api = useApi();
   return useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: ['finanzen', 'auswertung', 'ust', filter] as const,
     enabled: filter !== null,
     queryFn: async () => unwrap(await api.finanzen.auswertungen.ust.$get({ query: filter! })),
@@ -461,6 +487,7 @@ export function useAuswertungGuv(filter: AuswertungZeitraumFilter | null, brutto
   const api = useApi();
   const betrag = brutto ? 'brutto' : 'netto';
   return useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: ['finanzen', 'auswertung', 'guv', filter, betrag] as const,
     enabled: filter !== null,
     queryFn: async () =>
@@ -471,6 +498,7 @@ export function useAuswertungGuv(filter: AuswertungZeitraumFilter | null, brutto
 export function useAuswertungEuer(jahr: number | null) {
   const api = useApi();
   return useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: ['finanzen', 'auswertung', 'euer', jahr] as const,
     enabled: jahr !== null,
     queryFn: async () =>
@@ -481,6 +509,7 @@ export function useAuswertungEuer(jahr: number | null) {
 export function useAuswertungEinkauf(vonJahr: number | null, bisJahr: number | null) {
   const api = useApi();
   return useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: ['finanzen', 'auswertung', 'einkauf', vonJahr, bisJahr] as const,
     enabled: vonJahr !== null && bisJahr !== null,
     queryFn: async () =>
@@ -496,24 +525,27 @@ export function useAuswertungEinkauf(vonJahr: number | null, bisJahr: number | n
 export function usePosteingang(ansicht: PosteingangAnsicht) {
   const api = useApi();
   return useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: finanzenKeys.posteingang(ansicht),
     queryFn: async () => unwrap(await api.finanzen.posteingang.$get({ query: { ansicht } })),
   });
 }
 
 /** State of the Rechnungs-Postfach (set up, last fetch, error, open count). */
-export function usePosteingangStatus() {
+export function usePosteingangStatus(opts?: AbfrageOptionen) {
   const api = useApi();
   return useQuery({
+    meta: abfrageMeta(opts),
     queryKey: finanzenKeys.posteingangStatus,
     queryFn: async () => unwrap(await api.finanzen['posteingang-status'].$get()),
   });
 }
 
 /** One Posteingang entry with mail, file, e-invoice and decisions. */
-export function usePosteingangEintrag(id: string | undefined) {
+export function usePosteingangEintrag(id: string | undefined, opts?: AbfrageOptionen) {
   const api = useApi();
   return useQuery({
+    meta: abfrageMeta(opts),
     queryKey: finanzenKeys.posteingangEintrag(id),
     enabled: !!id,
     queryFn: async () =>

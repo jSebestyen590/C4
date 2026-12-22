@@ -140,6 +140,7 @@ export function MitgliederPage() {
   const zeigeDeaktivierte = istAdmin && mitDeaktivierten;
   // Own cache entry: the default `['mitglieder']` list feeds the pickers and must never contain deactivated members.
   const mitglieder = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: mitgliederKeys.liste(zeigeDeaktivierte),
     queryFn: async () =>
       unwrap(

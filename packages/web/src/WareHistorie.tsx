@@ -46,6 +46,7 @@ export function WareHistorie({
   const [loeschId, setLoeschId] = useState<string | null>(null);
 
   const daten = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: warenKeys.vorgaenge(ware.id),
     queryFn: async () => unwrap(await api.waren[':id'].vorgaenge.$get({ param: { id: ware.id } })),
   });

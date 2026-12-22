@@ -227,6 +227,7 @@ export function FinanzenJournalPage() {
   ]);
 
   const seiten = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: finanzenKeys.buchungen({ kontoId, von, bis, nurStorno }),
     queryFn: async () =>
       unwrap(

@@ -16,6 +16,7 @@ export const todosInvalidieren = (qc: QueryClient) =>
 export function useMeineTodos() {
   const api = useApi();
   return useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: todoKeys.meine,
     queryFn: async () => (await unwrap(await api.me.todos.$get())) as Todo[],
   });

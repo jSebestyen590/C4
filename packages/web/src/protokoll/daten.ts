@@ -23,7 +23,7 @@ export function useProtokollEvents(beginn?: string) {
   const kontext = useProtokollKontext();
   const sitzungBeginn = beginn ?? kontext.sitzungBeginn;
   const { von, bis } = ereignisFenster(datumBerlin(sitzungBeginn));
-  const q = useKalenderEvents(von, bis);
+  const q = useKalenderEvents(von, bis, { eigeneFehlermeldung: false });
   const events = q.data;
   return useMemo(
     () => ({
@@ -47,8 +47,8 @@ export function useSlashDaten(
   gaeste: readonly string[] = [],
 ): SlashDaten {
   const vorlagen = useVorlagen();
-  const dienstformen = useDienstformen();
-  const kategorien = useEventKategorien();
+  const dienstformen = useDienstformen({ eigeneFehlermeldung: false });
+  const kategorien = useEventKategorien({ eigeneFehlermeldung: false });
   const events = useProtokollEvents(sitzungBeginn);
   const basis = useMemo(
     () => ({

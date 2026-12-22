@@ -1057,8 +1057,8 @@ function AbrechnenFormular({
 export function FinanzenKasseAbrechnenPage() {
   const { kontoId } = useParams();
   const vorschau = useKassenAbrechnungVorschau(kontoId);
-  const bargeld = useBargeld();
-  const konten = useKonten(true);
+  const bargeld = useBargeld({ eigeneFehlermeldung: true });
+  const konten = useKonten(true, { eigeneFehlermeldung: true });
   const zeitraeume = useSteuersatzZeitraeume();
   if (vorschau.isError || bargeld.isError || konten.isError) {
     return (

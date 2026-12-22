@@ -28,7 +28,7 @@ export function AusleiheKopfFelder({
   /** Validation message under the return date. */
   rueckgabeFehler?: string | null;
 }>) {
-  const mitglieder = useMitgliederListe();
+  const mitglieder = useMitgliederListe({ eigeneFehlermeldung: true });
   return (
     <Stack gap="sm">
       <TextInput

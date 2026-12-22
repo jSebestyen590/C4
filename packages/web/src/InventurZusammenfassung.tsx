@@ -45,6 +45,7 @@ export function InventurZusammenfassung({
   const iso = zeitFehler ? null : new Date(zeitpunkt).toISOString();
 
   const daten = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: inventurKeys.zusammenfassung(inventurId, iso),
     enabled: iso !== null,
     placeholderData: keepPreviousData,

@@ -48,7 +48,7 @@ export function IfcoDetailPage() {
   const { can } = useAuth();
   const darfVerwalten = can('inventar:verwalten');
   const darfUmraeumen = can('inventar:umraeumen');
-  const inv = useInventar();
+  const inv = useInventar({ eigeneFehlermeldung: true });
   const ausleihenDaten = useAusleihen(true);
   const aufraeumen = useAufraeumen();
   const [bearbeiten, setBearbeiten] = useState(false);

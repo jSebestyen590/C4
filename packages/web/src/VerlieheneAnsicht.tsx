@@ -12,7 +12,7 @@ export function VerlieheneAnsicht({ inv }: Readonly<{ inv: ReturnType<typeof use
   const darfUmraeumen = useAuth().can('inventar:umraeumen');
   const [auchErledigte, setAuchErledigte] = useState(false);
   const [suche, setSuche] = useState('');
-  const { ausleihen, laedt, fehler } = useAusleihen(!auchErledigte);
+  const { ausleihen, laedt, fehler } = useAusleihen(!auchErledigte, { eigeneFehlermeldung: true });
 
   const gefiltert = useMemo(() => {
     const q = suche.trim().toLowerCase();

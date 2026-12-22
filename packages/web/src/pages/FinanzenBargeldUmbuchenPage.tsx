@@ -51,8 +51,8 @@ export function FinanzenBargeldUmbuchenPage() {
   const api = useApi();
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const konten = useKonten(false);
-  const bargeld = useBargeld();
+  const konten = useKonten(false, { eigeneFehlermeldung: true });
+  const bargeld = useBargeld({ eigeneFehlermeldung: true });
   const [datum, setDatum] = useState(heuteBerlin());
   const [text, setText] = useState('');
   const [von, setVon] = useState<string | null>(null);

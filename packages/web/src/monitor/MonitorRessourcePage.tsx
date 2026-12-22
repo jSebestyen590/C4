@@ -54,7 +54,7 @@ const LISTE = '/monitor';
 /** Create or edit a resource (image or QR code); the kind of an existing resource is fixed. */
 export function MonitorRessourcePage() {
   const { id } = useParams<{ id: string }>();
-  const { data: liste, isLoading, error } = useMonitorRessourcen();
+  const { data: liste, isLoading, error } = useMonitorRessourcen({ eigeneFehlermeldung: true });
   if (id && isLoading) return <Loader />;
   const ressource = id ? liste?.find((r) => r.id === id) : undefined;
   if (id && (error || !ressource)) {

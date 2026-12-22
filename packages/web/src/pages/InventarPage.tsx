@@ -551,7 +551,7 @@ function IfcoTabelle({
 
 /** Where is what? Gegenstände and IFCOs with their places, search, Kategorie filter and archive switch. */
 export function InventarPage() {
-  const inv = useInventar();
+  const inv = useInventar({ eigeneFehlermeldung: true });
   const darfVerwalten = useAuth().can('inventar:verwalten');
   const [params, setParams] = useSearchParams();
   const ansichtParam = params.get('ansicht');

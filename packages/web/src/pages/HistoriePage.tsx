@@ -349,6 +349,7 @@ export function HistoriePage() {
       ),
   });
   const posten = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: postenKeys.liste(mitArchiv),
     queryFn: async () => unwrap(await api.posten.$get({ query: mitArchiv ? { archiv: '1' } : {} })),
   });

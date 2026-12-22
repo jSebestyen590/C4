@@ -5,7 +5,7 @@ import { kategorieNamenBauen, type KategorieNamen } from './kategorieNamen';
 
 /** Lookup for the live views: queries are shared with the forms (Kategorien, Vorlagen, events around the Sitzung). */
 export function useKategorieNamen(sitzungBeginn: string): KategorieNamen {
-  const kategorien = useEventKategorien();
+  const kategorien = useEventKategorien({ eigeneFehlermeldung: false });
   const vorlagen = useVorlagen(true);
   const events = useProtokollEvents(sitzungBeginn);
   return useMemo(

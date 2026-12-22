@@ -27,13 +27,14 @@ import { warenKeys } from '../warenDaten';
 export function WarenPage() {
   const api = useApi();
   const darfVerwalten = useAuth().can('waren:verwalten');
-  const stamm = useWarenStammdaten();
+  const stamm = useWarenStammdaten({ eigeneFehlermeldung: true });
   const [suche, setSuche] = useState('');
   const [gruppe, setGruppe] = useState<string | null>(null);
   const [archiv, setArchiv] = useState(false);
   const [anlegen, setAnlegen] = useState(false);
 
   const daten = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: warenKeys.liste(true),
     queryFn: async () => unwrap(await api.waren.$get({ query: { archiv: '1' } })),
   });

@@ -58,7 +58,7 @@ export function FinanzenBuchenPage() {
   const api = useApi();
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const konten = useKonten(false);
+  const konten = useKonten(false, { eigeneFehlermeldung: true });
   const grenze = useDatumsgrenze();
   const [datum, setDatum] = useState(heuteBerlin());
   const [text, setText] = useState('');

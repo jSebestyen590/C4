@@ -1,4 +1,5 @@
 import { Alert, Anchor, Button, Group, Loader, Stack, Text, Title } from '@mantine/core';
+import { notifications } from '@mantine/notifications';
 import { IconPencil, IconPlus, IconTrash } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -18,7 +19,7 @@ export function PrivatpartyPersonPage() {
   const api = useApi();
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const person = usePrivatpartyPerson(id);
+  const person = usePrivatpartyPerson(id, { eigeneFehlermeldung: true });
   const [dialog, setDialog] = useState<'bearbeiten' | 'loeschen' | null>(null);
 
   if (person.isPending) return <Loader m="md" aria-label="Person wird geladen" />;
@@ -98,6 +99,7 @@ export function PrivatpartyPersonPage() {
           onBestaetigt={async () => {
             await pruefen(await api.privatpartys.personen[':id'].$delete({ param: { id: p.id } }));
             await privatpartysInvalidieren(qc);
+            notifications.show({ color: 'green', message: 'Die Person wurde gelöscht.' });
             void navigate('/privatpartys/personen', { replace: true });
           }}
         >

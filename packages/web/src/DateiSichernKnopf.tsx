@@ -21,6 +21,7 @@ export function DateiSichernKnopf({
   children: ReactNode;
 }) {
   const datei = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: ['datei', schluessel],
     queryFn: async () => {
       const antwort = await fetch(url);

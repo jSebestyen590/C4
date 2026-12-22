@@ -39,6 +39,7 @@ export function GebindeTab() {
   const [loeschZiel, setLoeschZiel] = useState<GebindeEintrag | null>(null);
 
   const daten = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: gebindeKeys.liste,
     queryFn: async () => unwrap(await api.gebinde.$get({ query: { archiv: '1' } })),
   });

@@ -58,7 +58,7 @@ export function GegenstandDetailPage() {
   const { can } = useAuth();
   const darfVerwalten = can('inventar:verwalten');
   const darfUmraeumen = can('inventar:umraeumen');
-  const inv = useInventar();
+  const inv = useInventar({ eigeneFehlermeldung: true });
   const ausleihenDaten = useAusleihen(false);
   const [bearbeiten, setBearbeiten] = useState(false);
   const [plaetze, setPlaetze] = useState(false);

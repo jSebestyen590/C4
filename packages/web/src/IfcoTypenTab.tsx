@@ -16,7 +16,7 @@ export function IfcoTypenTab() {
   const api = useApi();
   const qc = useQueryClient();
   const darfVerwalten = useAuth().can('inventar:verwalten');
-  const { typen, laedt, fehler } = useIfcoTypen();
+  const { typen, laedt, fehler } = useIfcoTypen(true, { eigeneFehlermeldung: true });
   const [archiv, setArchiv] = useState(false);
   const [formular, setFormular] = useState<{ typ?: IfcoTypEintrag } | null>(null);
   const [loeschZiel, setLoeschZiel] = useState<IfcoTypEintrag | null>(null);

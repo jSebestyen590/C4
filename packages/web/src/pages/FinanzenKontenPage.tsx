@@ -69,7 +69,7 @@ export function FinanzenKontenPage() {
   const [archiv, setArchiv] = useState(false);
   const [formular, setFormular] = useState<{ konto?: KontoDto } | null>(null);
   // Always load the archived accounts too (parent options, names); the switch only filters.
-  const konten = useKonten(true);
+  const konten = useKonten(true, { eigeneFehlermeldung: true });
   const heute = useHeutigeSaetze();
   const namen = useMemo(
     () => new Map((konten.data ?? []).map((k) => [k.id, k.name])),

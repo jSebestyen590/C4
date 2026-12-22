@@ -189,6 +189,7 @@ export function FinanzenBuchungPage() {
   const darfBuchen = useAuth().can('finanzen:buchen');
   const [storno, setStorno] = useState(false);
   const buchung = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: finanzenKeys.buchung(id),
     queryFn: async () => unwrap(await api.finanzen.buchungen[':id'].$get({ param: { id } })),
   });

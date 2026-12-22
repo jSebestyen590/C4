@@ -32,7 +32,7 @@ export function EntnahmePage() {
   const { id = '' } = useParams();
   const api = useApi();
   const abschluss = useBuchungAbschluss();
-  const daten = useLagerBestand();
+  const daten = useLagerBestand({ eigeneFehlermeldung: true });
   const enterWeiter = useEnterWeiter('buchen-weiter');
   const [eingaben, setEingaben] = useState<Eingaben>({});
   const [nachfuellen, setNachfuellen] = useState<Record<string, Nachfuellen>>({});

@@ -122,6 +122,7 @@ function Einstellungen() {
   const api = useApi();
   const qc = useQueryClient();
   const liste = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: benachrichtigungKeys.einstellungen,
     queryFn: async () => (await unwrap(await api.me.benachrichtigungen.$get())) as EinstellungDto[],
   });

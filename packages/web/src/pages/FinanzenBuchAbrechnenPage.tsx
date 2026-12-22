@@ -174,7 +174,7 @@ function EintragenHinweis({ a, max }: Readonly<{ a: Abgeschlossen; max: number |
 export function FinanzenBuchAbrechnenPage() {
   const api = useApi();
   const qc = useQueryClient();
-  const seiten = useBuchSeiten(false);
+  const seiten = useBuchSeiten(false, { eigeneFehlermeldung: true });
   const breit = useMediaQuery('(min-width: 48em)', undefined, { getInitialValueInEffect: false });
   const [eingaben, setEingaben] = useState<Eingaben>({});
   const [abgeschlossen, setAbgeschlossen] = useState<Record<string, Abgeschlossen>>({});

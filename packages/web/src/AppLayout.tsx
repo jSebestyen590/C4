@@ -113,10 +113,12 @@ function ProfilMenue() {
   const darfProfil = can('profil:bearbeiten');
   const { colorScheme, setColorScheme } = useMantineColorScheme();
   const me = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: mitgliederKeys.me,
     queryFn: async () => unwrap(await api.me.$get()),
   });
   const mitglied = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: mitgliederKeys.mitglied,
     enabled: darfProfil,
     queryFn: async () => {
