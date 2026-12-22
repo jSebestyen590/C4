@@ -37,7 +37,7 @@ const neueZeile = (bezeichnung = '', betragCent: number | null = null): Zeile =>
 
 /** The preset amounts of the Kontingent buttons (Bezeichnung, amount, order); Speichern replaces the list. */
 export function FinanzenKontingentBetraegePage() {
-  const daten = useKontingentBetraege();
+  const daten = useKontingentBetraege({ eigeneFehlermeldung: true });
   return (
     <Stack>
       <ZurueckLink to="/finanzen/kontingente">Kontingente</ZurueckLink>

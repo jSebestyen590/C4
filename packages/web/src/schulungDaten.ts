@@ -19,6 +19,7 @@ export const schulungenInvalidieren = (qc: QueryClient) =>
 export function useSchulungen(archiv: boolean) {
   const api = useApi();
   return useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: schulungKeys.liste(archiv),
     queryFn: async () =>
       (await unwrap(
@@ -31,6 +32,7 @@ export function useSchulungen(archiv: boolean) {
 export function useMeineSchulungen() {
   const api = useApi();
   return useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: schulungKeys.meine,
     queryFn: async () => (await unwrap(await api.schulungen.meine.$get())) as MeineSchulungenDto,
   });
@@ -39,6 +41,7 @@ export function useMeineSchulungen() {
 export function useSchulung(id: string | undefined) {
   const api = useApi();
   return useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: schulungKeys.eine(id),
     enabled: !!id,
     queryFn: async () =>

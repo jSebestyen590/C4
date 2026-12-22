@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ANLEITUNG_BESCHREIBUNG_MAX, ANLEITUNG_TITEL_MAX, anleitungNeuSchema } from '@c4/shared';
 import { anleitungLink, useAnleitungAnlegen } from '../anleitungDaten';
+import { useGeaendert } from '../startwerte';
+import { useVerwerfenWarnung } from '../useVerwerfenWarnung';
 import { fehlerText } from '../warenApi';
 import { ZurueckLink } from '../ZurueckLink';
 import { zodFeldFehler } from '../zodFehler';
@@ -15,6 +17,7 @@ export function AnleitungNeuPage() {
   const [beschreibung, setBeschreibung] = useState('');
   const [fehler, setFehler] = useState<Record<string, string>>({});
   const [meldung, setMeldung] = useState<string | null>(null);
+  const warnung = useVerwerfenWarnung(useGeaendert({ titel, beschreibung }));
 
   const absenden = async () => {
     const ergebnis = anleitungNeuSchema.safeParse({ titel, beschreibung });
@@ -23,6 +26,7 @@ export function AnleitungNeuPage() {
     setMeldung(null);
     try {
       const id = await anlegen.mutateAsync(ergebnis.data);
+      warnung.abgeschlossen();
       void navigate(`${anleitungLink(id)}/bearbeiten`, { replace: true });
     } catch (e) {
       setMeldung(fehlerText(e));
@@ -31,6 +35,7 @@ export function AnleitungNeuPage() {
 
   return (
     <Stack maw="40rem">
+      {warnung.dialog}
       <ZurueckLink to="/anleitungen">Anleitungen</ZurueckLink>
       <Title order={2}>Neue Anleitung</Title>
       <TextInput

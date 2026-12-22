@@ -39,7 +39,7 @@ export function WareDetailPage() {
   const darfVerwalten = can('waren:verwalten');
   const darfBuchen = can('bestand:buchen');
   const darfAngebote = can('angebote:verwalten');
-  const stamm = useWarenStammdaten();
+  const stamm = useWarenStammdaten({ eigeneFehlermeldung: true });
   const abgleichRechte = useAbgleichRechte();
   const abgleich = useLagerAbgleich(abgleichRechte.lesen);
   const diskrepanz = abgleich.data?.waren.find((w) => w.wareId === id);
@@ -48,6 +48,7 @@ export function WareDetailPage() {
   const [buchung, setBuchung] = useState<BuchungsModus | null>(null);
 
   const daten = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: warenKeys.detail(id),
     queryFn: async () => unwrap(await api.waren[':id'].$get({ param: { id } })),
   });

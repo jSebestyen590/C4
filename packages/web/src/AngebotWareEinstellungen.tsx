@@ -133,6 +133,7 @@ export function AngebotWareEinstellungen({ eintrag }: Readonly<{ eintrag: Merkli
 export function useAngebotEintrag(wareId: string | undefined) {
   const api = useApi();
   const merkliste = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: angeboteKeys.merkliste,
     queryFn: async () => unwrap(await api.angebote.merkliste.$get()),
   });
@@ -163,6 +164,7 @@ function AngebotTrefferKompakt({ eintrag }: Readonly<{ eintrag: MerklisteEintrag
   const api = useApi();
   const wareId = eintrag.ware.id;
   const treffer = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: angeboteKeys.treffer(wareId),
     queryFn: async () =>
       unwrap(await api.angebote.merkliste[':wareId'].treffer.$get({ param: { wareId } })),

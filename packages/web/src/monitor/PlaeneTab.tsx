@@ -10,7 +10,7 @@ const planLink = (id: string) => `/monitor/plaene/${encodeURIComponent(id)}`;
 /** Plans: list with name, mode and number of entries; opens the plan page. */
 export function PlaeneTab() {
   const navigate = useNavigate();
-  const { data: plaene = [], isLoading, error } = useMonitorPlaene();
+  const { data: plaene = [], isLoading, error } = useMonitorPlaene({ eigeneFehlermeldung: true });
   return (
     <Stack>
       <Group justify="flex-end">

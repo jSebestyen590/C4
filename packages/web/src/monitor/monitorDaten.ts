@@ -8,6 +8,7 @@ import type {
   MonitorTypDto,
 } from '@c4/shared';
 import { unwrap, useApi } from '../api';
+import { abfrageMeta, type AbfrageOptionen } from '../queryClient';
 
 /** Every Monitor query lives under this key, so one invalidation refreshes the whole area. */
 export const monitorKeys = {
@@ -23,26 +24,29 @@ export const monitorKeys = {
 export const monitorInvalidieren = (qc: QueryClient) =>
   qc.invalidateQueries({ queryKey: monitorKeys.alle });
 
-export function useMonitorTypen() {
+export function useMonitorTypen(opts?: AbfrageOptionen) {
   const api = useApi();
   return useQuery({
+    meta: abfrageMeta(opts),
     queryKey: monitorKeys.typen,
     queryFn: async () => (await unwrap(await api.monitor.typen.$get())) as MonitorTypDto[],
   });
 }
 
-export function useMonitorRessourcen() {
+export function useMonitorRessourcen(opts?: AbfrageOptionen) {
   const api = useApi();
   return useQuery({
+    meta: abfrageMeta(opts),
     queryKey: monitorKeys.ressourcen,
     queryFn: async () =>
       (await unwrap(await api.monitor.ressourcen.$get())) as MonitorRessourceDto[],
   });
 }
 
-export function useMonitorPlaene() {
+export function useMonitorPlaene(opts?: AbfrageOptionen) {
   const api = useApi();
   return useQuery({
+    meta: abfrageMeta(opts),
     queryKey: monitorKeys.plaene,
     queryFn: async () => (await unwrap(await api.monitor.plaene.$get())) as MonitorPlanListenDto[],
   });
@@ -51,6 +55,7 @@ export function useMonitorPlaene() {
 export function useMonitorPlan(id: string | undefined) {
   const api = useApi();
   return useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: monitorKeys.plan(id),
     enabled: !!id,
     queryFn: async () =>
@@ -64,6 +69,7 @@ export function useMonitorPlan(id: string | undefined) {
 export function useMonitorPlanVorschau(id: string | undefined, enabled: boolean) {
   const api = useApi();
   return useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: monitorKeys.vorschau(id),
     enabled: enabled && !!id,
     gcTime: 0,
@@ -74,9 +80,10 @@ export function useMonitorPlanVorschau(id: string | undefined, enabled: boolean)
   });
 }
 
-export function useMonitore() {
+export function useMonitore(opts?: AbfrageOptionen) {
   const api = useApi();
   return useQuery({
+    meta: abfrageMeta(opts),
     queryKey: monitorKeys.monitore,
     queryFn: async () => (await unwrap(await api.monitor.monitore.$get())) as MonitorDto[],
   });

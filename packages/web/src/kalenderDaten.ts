@@ -13,6 +13,7 @@ import {
   type VorlageDto,
 } from '@c4/shared';
 import { unwrap, useApi } from './api';
+import { abfrageMeta, type AbfrageOptionen } from './queryClient';
 
 /** Every Kalender query lives under this key, so one invalidation refreshes the whole area. */
 export const kalenderKeys = {
@@ -34,9 +35,10 @@ export const kalenderInvalidieren = (qc: QueryClient) =>
   qc.invalidateQueries({ queryKey: kalenderKeys.alle });
 
 /** Events overlapping the date range `von`..`bis` (`YYYY-MM-DD`, inclusive). */
-export function useKalenderEvents(von: string, bis: string) {
+export function useKalenderEvents(von: string, bis: string, opts?: AbfrageOptionen) {
   const api = useApi();
   return useQuery({
+    meta: abfrageMeta(opts, true),
     queryKey: kalenderKeys.events(von, bis),
     queryFn: async () =>
       (await unwrap(await api.kalender.events.$get({ query: { von, bis } }))) as EventDto[],
@@ -55,9 +57,10 @@ export function useGeburtstage(von: string, bis: string) {
   });
 }
 
-export function useKalenderEvent(id: string | undefined) {
+export function useKalenderEvent(id: string | undefined, opts?: AbfrageOptionen) {
   const api = useApi();
   return useQuery({
+    meta: abfrageMeta(opts, true),
     queryKey: kalenderKeys.event(id),
     enabled: id !== undefined,
     queryFn: async () =>
@@ -66,9 +69,10 @@ export function useKalenderEvent(id: string | undefined) {
 }
 
 /** Dienstformen including archived ones (old events still show them); active ones via `aktive`. */
-export function useDienstformen() {
+export function useDienstformen(opts?: AbfrageOptionen) {
   const api = useApi();
   const q = useQuery({
+    meta: abfrageMeta(opts, true),
     queryKey: kalenderKeys.dienstformen,
     queryFn: async () =>
       (await unwrap(
@@ -88,9 +92,10 @@ export const vorlageTitel = (v: VorlageDto, kategorien: readonly EventKategorieD
     kategorien.find((k) => k.id === v.kategorieId),
   );
 
-export function useEventKategorien() {
+export function useEventKategorien(opts?: AbfrageOptionen) {
   const api = useApi();
   const q = useQuery({
+    meta: abfrageMeta(opts, true),
     queryKey: kalenderKeys.kategorien,
     queryFn: async () =>
       (await unwrap(
@@ -102,9 +107,10 @@ export function useEventKategorien() {
   return { ...q, liste, aktive };
 }
 
-export function useExterne(mitArchiv = false) {
+export function useExterne(mitArchiv = false, opts?: AbfrageOptionen) {
   const api = useApi();
   return useQuery({
+    meta: abfrageMeta(opts),
     queryKey: kalenderKeys.externe(mitArchiv),
     queryFn: async () =>
       (await unwrap(
@@ -113,9 +119,10 @@ export function useExterne(mitArchiv = false) {
   });
 }
 
-export function useVorlagen(mitArchiv = false) {
+export function useVorlagen(mitArchiv = false, opts?: AbfrageOptionen) {
   const api = useApi();
   return useQuery({
+    meta: abfrageMeta(opts),
     queryKey: kalenderKeys.vorlagen(mitArchiv),
     queryFn: async () =>
       (await unwrap(
@@ -127,6 +134,7 @@ export function useVorlagen(mitArchiv = false) {
 export function useKalenderStatistik(jahr: number) {
   const api = useApi();
   return useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: kalenderKeys.statistik(jahr),
     queryFn: async () =>
       (await unwrap(
@@ -136,9 +144,10 @@ export function useKalenderStatistik(jahr: number) {
 }
 
 /** Whether the caller already has a calendar feed token (the token itself is only shown once). */
-export function useKalenderToken() {
+export function useKalenderToken(opts?: AbfrageOptionen) {
   const api = useApi();
   return useQuery({
+    meta: abfrageMeta(opts),
     queryKey: kalenderKeys.token,
     queryFn: async () => (await unwrap(await api.me['kalender-token'].$get())).vorhanden,
   });
@@ -148,15 +157,17 @@ export function useKalenderToken() {
 export function useErinnerungen() {
   const api = useApi();
   return useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: kalenderKeys.erinnerungen,
     queryFn: async () => (await unwrap(await api.kalender.erinnerungen.$get())) as ErinnerungenDto,
   });
 }
 
 /** All event series with the number of their future events. */
-export function useSerien() {
+export function useSerien(opts?: AbfrageOptionen) {
   const api = useApi();
   return useQuery({
+    meta: abfrageMeta(opts),
     queryKey: kalenderKeys.serien,
     queryFn: async () => (await unwrap(await api.kalender.serien.$get())) as SerieListeDto[],
   });

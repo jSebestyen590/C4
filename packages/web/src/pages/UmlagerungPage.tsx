@@ -28,7 +28,7 @@ export function UmlagerungPage() {
   const { id = '' } = useParams();
   const api = useApi();
   const abschluss = useBuchungAbschluss();
-  const daten = useLagerBestand();
+  const daten = useLagerBestand({ eigeneFehlermeldung: true });
   const mitIfcos = useOrteMitIfcos().orte;
   const enterWeiter = useEnterWeiter('buchen-weiter');
   const [eingaben, setEingaben] = useState<Eingaben>({});

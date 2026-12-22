@@ -205,6 +205,7 @@ export function WarenlisteModal({
   const api = useApi();
   const klein = useMediaQuery('(max-width: 36em)');
   const liste = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: lagerortWarenKeys.eins(lagerort.id),
     queryFn: async () =>
       unwrap(await api.lagerorte[':id'].waren.$get({ param: { id: lagerort.id } })),
@@ -212,6 +213,7 @@ export function WarenlisteModal({
     gcTime: 0,
   });
   const waren = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: warenKeys.liste(true),
     queryFn: async () => unwrap(await api.waren.$get({ query: { archiv: '1' } })),
   });

@@ -14,6 +14,7 @@ import {
   TextInput,
   Title,
 } from '@mantine/core';
+import { notifications } from '@mantine/notifications';
 import { IconPlus, IconTrash } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
@@ -35,6 +36,8 @@ import {
   usePrivatparty,
   usePrivatpartyPersonen,
 } from '../privatpartyDaten';
+import { useGeaendert } from '../startwerte';
+import { useVerwerfenWarnung } from '../useVerwerfenWarnung';
 import { fehlerText, pruefen } from '../warenApi';
 import { ZurueckLink } from '../ZurueckLink';
 
@@ -79,6 +82,20 @@ function Formular({
   const [neuePerson, setNeuePerson] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
   const [laeuft, setLaeuft] = useState(false);
+  const warnung = useVerwerfenWarnung(
+    useGeaendert({
+      personId: personId ?? '',
+      anlass,
+      notizen,
+      termine: termine.map(({ id, datum, beginn, ende, stufe }) => ({
+        id,
+        datum,
+        beginn,
+        ende,
+        stufe,
+      })),
+    }),
+  );
 
   const aendern = (key: number, werte: Partial<TerminFeld>) =>
     setTermine((liste) => liste.map((t) => (t.key === key ? { ...t, ...werte } : t)));
@@ -113,6 +130,13 @@ function Formular({
         id = ((await res.json()) as { id: string }).id;
       }
       await privatpartysInvalidieren(qc);
+      warnung.abgeschlossen();
+      notifications.show({
+        color: 'green',
+        message: bearbeiten
+          ? 'Die Privatparty wurde gespeichert.'
+          : 'Die Privatparty wurde angelegt.',
+      });
       void navigate(privatpartyLink(id), { replace: true });
     } catch (err) {
       setFehler(fehlerText(err));
@@ -123,6 +147,7 @@ function Formular({
 
   return (
     <form onSubmit={(e) => void onSubmit(e)}>
+      {warnung.dialog}
       <Stack maw="40rem">
         <Group align="flex-end" wrap="nowrap" gap="xs">
           <Select

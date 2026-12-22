@@ -89,7 +89,10 @@ export function FinanzenRechnungenPage() {
   const [status, setStatus] = useState<string | null>(null);
   const [jahr, setJahr] = useState<string | null>(null);
   const [suche, setSuche] = useState('');
-  const rechnungen = useRechnungen({ status, jahr, q: suche.trim() });
+  const rechnungen = useRechnungen(
+    { status, jahr, q: suche.trim() },
+    { eigeneFehlermeldung: true },
+  );
   const liste = rechnungen.data?.rechnungen ?? [];
   const aktuellesJahr = Number(heuteBerlin().slice(0, 4));
   const jahre = Array.from({ length: 6 }, (_, i) => String(aktuellesJahr + 1 - i));

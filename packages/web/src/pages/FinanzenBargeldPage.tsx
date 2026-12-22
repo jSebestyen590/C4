@@ -67,7 +67,7 @@ function FachKarte({ fach, abrechnen }: Readonly<{ fach: BargeldFachDto; abrechn
 /** Bargeld overview: the Fächer of the Safe with their stock per coin and note, and the way to the actions. */
 export function FinanzenBargeldPage() {
   const { can } = useAuth();
-  const bargeld = useBargeld();
+  const bargeld = useBargeld({ eigeneFehlermeldung: true });
   const b = bargeld.data;
   // Fächer that are a Kasse get a link to their Abrechnung.
   const kassen = useKassen(false);

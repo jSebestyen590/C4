@@ -4,6 +4,7 @@ import type { Anrede, IfcoGrundflaeche, MitgliedStatus } from '@c4/shared';
 import { unwrap, useApi } from './api';
 import type { LagerKnoten } from './LagerBaum';
 import { lagerortKeys } from './warenDaten';
+import { abfrageMeta, type AbfrageOptionen } from './queryClient';
 
 export interface KategorieEintrag {
   id: string;
@@ -159,9 +160,10 @@ export const inventarKeys = {
 };
 
 /** IFCO types including archived ones; only fetched when `enabled`. */
-export function useIfcoTypen(enabled = true) {
+export function useIfcoTypen(enabled = true, opts?: AbfrageOptionen) {
   const api = useApi();
   const q = useQuery({
+    meta: abfrageMeta(opts),
     queryKey: inventarKeys.ifcoTypen,
     queryFn: async () => unwrap(await api.inventar['ifco-typen'].$get({ query: { archiv: '1' } })),
     enabled,
@@ -203,6 +205,7 @@ export function useGegenstaendeUndIfcos(enabled = true) {
 export function useOrteMitIfcos() {
   const api = useApi();
   const q = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: inventarKeys.ifcosAktiv,
     queryFn: async () => unwrap(await api.inventar.ifcos.$get({ query: {} })),
     retry: false,
@@ -217,9 +220,10 @@ export function useOrteMitIfcos() {
 }
 
 /** All Ausleihen (newest first), or only the open ones. */
-export function useAusleihen(nurOffen: boolean) {
+export function useAusleihen(nurOffen: boolean, opts?: AbfrageOptionen) {
   const api = useApi();
   const q = useQuery({
+    meta: abfrageMeta(opts),
     queryKey: inventarKeys.ausleihen(nurOffen),
     queryFn: async () =>
       unwrap(await api.inventar.ausleihen.$get({ query: nurOffen ? { status: 'offen' } : {} })),
@@ -235,6 +239,7 @@ export function useAusleihen(nurOffen: boolean) {
 export function useAusleihe(id: string, aktiv = true) {
   const api = useApi();
   const q = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: inventarKeys.ausleihe(id),
     enabled: aktiv,
     queryFn: async () => {
@@ -251,25 +256,29 @@ export function useAusleihe(id: string, aktiv = true) {
 }
 
 /** Lagerorte, Kategorien, Gegenstände and IFCOs including archived ones (filter client side). */
-export function useInventar() {
+export function useInventar(opts?: AbfrageOptionen) {
   const api = useApi();
   const lagerorte = useQuery({
+    meta: abfrageMeta(opts),
     queryKey: lagerortKeys.liste,
     queryFn: async () => unwrap(await api.lagerorte.$get({ query: { archiv: '1' } })),
   });
   const kategorien = useQuery({
+    meta: abfrageMeta(opts),
     queryKey: inventarKeys.kategorien,
     queryFn: async () => unwrap(await api.inventar.kategorien.$get({ query: { archiv: '1' } })),
   });
   const gegenstaende = useQuery({
+    meta: abfrageMeta(opts),
     queryKey: inventarKeys.gegenstaende,
     queryFn: async () => unwrap(await api.inventar.gegenstaende.$get({ query: { archiv: '1' } })),
   });
   const ifcos = useQuery({
+    meta: abfrageMeta(opts),
     queryKey: inventarKeys.ifcos,
     queryFn: async () => unwrap(await api.inventar.ifcos.$get({ query: { archiv: '1' } })),
   });
-  const typen = useIfcoTypen();
+  const typen = useIfcoTypen(true, opts);
   return {
     lagerorte: useMemo<LagerKnoten[]>(() => lagerorte.data ?? [], [lagerorte.data]),
     ifcoTypen: typen.typen,
@@ -298,6 +307,7 @@ export function useInventar() {
 export function useAufraeumen() {
   const api = useApi();
   const q = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: inventarKeys.aufraeumen,
     queryFn: async (): Promise<AufraeumEintrag | null> =>
       (await unwrap(await api.inventar.aufraeumen.$get())).aktion,
@@ -329,6 +339,7 @@ export interface BewegungEintrag {
 export function useBewegungen(gegenstandId: string) {
   const api = useApi();
   const q = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: inventarKeys.bewegungen(gegenstandId),
     queryFn: async (): Promise<BewegungEintrag[]> =>
       unwrap(

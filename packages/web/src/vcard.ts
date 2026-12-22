@@ -14,6 +14,7 @@ const VORLAUF_MS = 10 * 60 * 1000;
 export function useVcardToken() {
   const api = useApi();
   const token = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: mitgliederKeys.vcardToken,
     queryFn: async () => unwrap(await api.me['vcard-token'].$post()),
     staleTime: Infinity,
@@ -25,6 +26,7 @@ export function useVcardToken() {
     },
   });
   const me = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: mitgliederKeys.me,
     queryFn: async () => unwrap(await api.me.$get()),
   });

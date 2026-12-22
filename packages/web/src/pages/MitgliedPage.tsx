@@ -29,6 +29,7 @@ function UeberlassungAbschnitt({
   const { can } = useAuth();
   const [offen, { open, close }] = useDisclosure(false);
   const liste = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: ueberlassungKeys.mitglied(mitglied.sub),
     queryFn: async () =>
       unwrap(await api['rechte-ueberlassungen'].$get({ query: { mitglied: mitglied.sub } })),
@@ -75,10 +76,12 @@ export function MitgliedPage() {
   const qc = useQueryClient();
   const { can } = useAuth();
   const me = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: mitgliederKeys.me,
     queryFn: async () => unwrap(await api.me.$get()),
   });
   const mitglied = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: mitgliederKeys.eins(kennung),
     queryFn: async () => {
       const res = await api.mitglieder[':kennung'].$get({ param: { kennung } });

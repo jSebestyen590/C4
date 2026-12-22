@@ -23,7 +23,7 @@ import { MonitorTypFormular } from './MonitorTypFormular';
 export function TypenTab() {
   const api = useApi();
   const qc = useQueryClient();
-  const { data: typen = [], isLoading, error } = useMonitorTypen();
+  const { data: typen = [], isLoading, error } = useMonitorTypen({ eigeneFehlermeldung: true });
   const [archiv, setArchiv] = useState(false);
   const [formular, setFormular] = useState<{ typ?: MonitorTypDto } | null>(null);
 

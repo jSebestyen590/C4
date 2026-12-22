@@ -23,6 +23,7 @@ export const umfrageLink = (id: string) => `/umfragen/${encodeURIComponent(id)}`
 export function useUmfragen() {
   const api = useApi();
   return useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: umfrageKeys.liste,
     queryFn: async () => (await unwrap(await api.umfragen.$get())) as UmfrageListeDto[],
   });
@@ -33,6 +34,7 @@ export function useBeendeteUmfragen() {
   const api = useApi();
   return useInfiniteQuery({
     queryKey: umfrageKeys.beendet,
+    meta: { eigeneFehlermeldung: true },
     initialPageParam: null as string | null,
     queryFn: async ({ pageParam }) =>
       (await unwrap(
@@ -45,6 +47,7 @@ export function useBeendeteUmfragen() {
 export function useUmfrage(id: string | undefined) {
   const api = useApi();
   return useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: umfrageKeys.detail(id),
     enabled: !!id,
     queryFn: async () =>

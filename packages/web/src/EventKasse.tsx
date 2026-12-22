@@ -301,6 +301,7 @@ export function EventKasse({ event }: Readonly<{ event: EventDto }>) {
     queryFn: async () => unwrap(await api.kassen.$get()),
   });
   const daten = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: kassenzaehlungenKey(event.id),
     queryFn: async () => unwrap(await api.kassen.zaehlungen.$get({ query: { eventId: event.id } })),
   });

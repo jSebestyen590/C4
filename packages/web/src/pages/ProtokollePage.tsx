@@ -145,7 +145,7 @@ function ProtokollListe({ liste }: Readonly<{ liste: ProtokollZeile[] }>) {
 /** The minutes of all Sitzungen, newest first, grouped by year. */
 export function ProtokollePage() {
   const { can } = useAuth();
-  const liste = useProtokolle();
+  const liste = useProtokolle({ eigeneFehlermeldung: true });
   const gruppen = useMemo(
     () => protokollJahre(liste.data?.protokolle ?? [], liste.data?.archiv ?? []),
     [liste.data],

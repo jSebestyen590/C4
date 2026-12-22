@@ -3,11 +3,13 @@ import type { Mitglied } from '@c4/shared';
 import { unwrap, useApi } from './api';
 import { anzeigename, nebenname } from './mitglied';
 import { mitgliederKeys } from './queryKeys';
+import { abfrageMeta, type AbfrageOptionen } from './queryClient';
 
 /** All Mitglieder (shares the `['mitglieder']` cache with the Mitglieder page). */
-export function useMitgliederListe() {
+export function useMitgliederListe(opts?: AbfrageOptionen) {
   const api = useApi();
   return useQuery({
+    meta: abfrageMeta(opts),
     queryKey: mitgliederKeys.alle,
     queryFn: async () => unwrap(await api.mitglieder.$get()),
   });

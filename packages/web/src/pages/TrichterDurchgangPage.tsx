@@ -26,7 +26,7 @@ export function TrichterDurchgangPage() {
   const telefon = useMediaQuery('(max-width: 48em)');
   const eigeneSub = useEigeneSub();
   const trichterListe = useTrichterListe();
-  const mitglieder = useMitgliederListe();
+  const mitglieder = useMitgliederListe({ eigeneFehlermeldung: true });
 
   const [gewaehlt, setGewaehlt] = useState<string | null>(null);
   const [teilnehmende, setTeilnehmende] = useState<string[]>([]);

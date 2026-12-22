@@ -89,7 +89,7 @@ const werteVon = (e: RechnungEinstellungenDto | null | undefined): Werte => ({
 
 /** The club data printed on the invoices (the newest version counts); saving adds a new version. */
 export function FinanzenRechnungEinstellungenPage() {
-  const einstellungen = useRechnungEinstellungen();
+  const einstellungen = useRechnungEinstellungen({ eigeneFehlermeldung: true });
   return (
     <Stack maw={800}>
       <ZurueckLink to="/finanzen/rechnungen">Rechnungen</ZurueckLink>

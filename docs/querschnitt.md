@@ -6,7 +6,7 @@ Was für alle Features gilt: Anmeldung, Rechteberechnung, Fehlerantworten und de
 
 Was für alle Features gilt: Anmeldung über die Cognito Managed Login (Code-Flow, `packages/web/src/auth.tsx`), Prüfung des Access-Tokens im API-Gateway-Authorizer und in `packages/api/src/auth.ts`, die Berechnung der Rechte, die Fehlerantworten und der Umgang mit DSQL-Konflikten. Dazu kommen PWA-Icons und der Offline-Hinweis. Öffentlich ohne Authorizer sind nur wenige Routen wie `GET /api/health`.
 
-Abschnitte: Auth-Modell, Rechteberechnung, Routen und Routentests, Fehler-Mapping, DSQL-Wiederholung, Routen im Web, Fehler im Web (Mutationen), Query-Keys (Web), Wiederkehrende Helfer im Web, PWA: Icons und Offline-Hinweis
+Abschnitte: Auth-Modell, Rechteberechnung, Routen und Routentests, Fehler-Mapping, DSQL-Wiederholung, Routen im Web, Fehler im Web (Mutationen und Abfragen), Query-Keys (Web), Wiederkehrende Helfer im Web, PWA: Icons und Offline-Hinweis
 
 ## Auth-Modell
 
@@ -101,13 +101,17 @@ Seite kommt in das Modul ihres Features (neues Feature: neues Modul und Aufruf i
 (Anmeldung, optional Recht) und meist `RequireUsername` (Profil vollständig) gewickelt, beide in `routes/Geschuetzt.tsx`. Das
 Menü steht weiterhin in `AppLayout`.
 
-## Fehler im Web (Mutationen)
+## Fehler im Web (Mutationen und Abfragen)
 
 `createQueryClient` (`packages/web/src/queryClient.ts`) hängt ein globales `MutationCache.onError` an: Jede fehlgeschlagene Mutation
 zeigt eine rote Notification mit der Meldung des `ApiFehler`, sonst „Das hat nicht geklappt. Bitte versuch es noch einmal.“.
 Mutationen, die ihren Fehler selbst anzeigen (eigene Notification, `setFehler`, Inline-`Alert`, `try/catch` um `mutateAsync`),
 setzen `meta: { eigeneFehlermeldung: true }`, damit nichts doppelt erscheint. Neue Mutationen ohne eigene Anzeige tun nichts und
-bekommen die globale Meldung. GET-Anfragen (`fetchMitWiederholung`, `fetchWiederholen.ts`) werden bei Netzfehler oder 429/502/503/504 bis zu zweimal wiederholt (Lambda-Drosselung beim Zurückkehren in die App). `RequireUsername` zeigt „Verbindung fehlgeschlagen“ nur, wenn keine Daten geladen sind. Queries haben standardmäßig `staleTime: 30_000` (einzelne Werte bleiben) und laden beim Zurückkehren in die App nicht neu (`refetchOnWindowFocus: false`, sonst feuern alle aktiven Queries gleichzeitig und überschreiten das Lambda-Limit, #90); Ausnahme: Benachrichtigungen.
+bekommen die globale Meldung.
+
+Ebenso hängt ein `QueryCache.onError` (`ladefehlerBehandeln`) an: Scheitert eine Abfrage, die kein Verbraucher selbst anzeigt (z. B. Mitglieder-, Konten- oder Vorlagenauswahl, sonst still leer), erscheint eine rote Notification mit fester ID `ladefehler` („Nicht alles konnte geladen werden. Bitte lade die Seite neu.“; mehrere Fehler zeigen nur eine). Nicht gemeldet wird, wenn (a) die Abfrage schon Daten hat (Hintergrund-Refetch), (b) der Fehler ein `ApiFehler` 401/403/404 ist, (c) kein Observer da ist (Seite verlassen, `fetchQuery`/Prefetch: der Aufrufer behandelt es) oder (d) irgendein Observer `meta: { eigeneFehlermeldung: true }` gesetzt hat (geprüft über `query.observers`, nicht `query.meta`). `meta` setzen, wo die Seite oder Komponente den Ladefehler selbst zeigt (`isError`-Alert) oder ein Scheitern erwartet ist: Polling (`refetchInterval`), Hintergrundabfragen beim App-Start (`me`/`mitglied` in Geschuetzt/AppLayout/PushAbfrage/PasskeyAbfrage, Push-/Passkey-Status), externe Dienste (OneDrive, E-Rechnung lesen, `DateiSichernKnopf`), `useOrteMitIfcos`. Hooks mit nur anzeigenden Verbrauchern setzen `meta` selbst; bei gemischten Verbrauchern nimmt der Hook als letzten Parameter `AbfrageOptionen` (`{ eigeneFehlermeldung }`, `abfrageMeta` in `queryClient.ts`), den die anzeigenden Verbraucher setzen (bei `useKalenderEvent`, `useKalenderEvents`, `useDienstformen` und `useEventKategorien` umgekehrt: Standard `true`, weil die Kalender-Seiten selbst anzeigen; Verbraucher ohne Anzeige übergeben ausdrücklich `false`). Ein Hook mit festem `meta` darf keinen Verbraucher ohne sichtbaren Fehlertext haben (z. B. `useInventar` hat deshalb den Parameter). Eine Abfrage mit leerer Auswahl oder Liste ohne Fehlertext bekommt bewusst kein `meta`.
+
+GET-Anfragen (`fetchMitWiederholung`, `fetchWiederholen.ts`) werden bei Netzfehler oder 429/502/503/504 bis zu zweimal wiederholt (Lambda-Drosselung beim Zurückkehren in die App). `RequireUsername` zeigt „Verbindung fehlgeschlagen“ nur, wenn keine Daten geladen sind. Queries haben standardmäßig `staleTime: 30_000` (einzelne Werte bleiben) und laden beim Zurückkehren in die App nicht neu (`refetchOnWindowFocus: false`, sonst feuern alle aktiven Queries gleichzeitig und überschreiten das Lambda-Limit, #90); Ausnahme: Benachrichtigungen.
 
 ## Query-Keys (Web)
 

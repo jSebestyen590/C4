@@ -43,6 +43,7 @@ function lokalSpeichern(liste: BilderListeDto) {
 export function useBilderOrdner() {
   const api = useApi();
   const cache = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: bilderKeys.ordnerCache,
     staleTime: 60_000,
     initialData: lokaleListe,
@@ -53,6 +54,7 @@ export function useBilderOrdner() {
       )) as BilderListeDto,
   });
   const live = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: bilderKeys.ordnerLive,
     staleTime: 30_000,
     queryFn: async () =>
@@ -80,6 +82,7 @@ export function useBilderOrdner() {
 export function useOneDriveStatus(enabled = true) {
   const api = useApi();
   return useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: bilderKeys.verbindung,
     enabled,
     queryFn: async () => (await unwrap(await api.bilder.verbindung.$get())) as OneDriveStatusDto,

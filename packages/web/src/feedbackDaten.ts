@@ -19,6 +19,7 @@ export const feedbackLink = (id: string) => `/feedback/${encodeURIComponent(id)}
 export function useFeedbackListe(status: FeedbackStatus) {
   const api = useApi();
   return useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: feedbackKeys.liste(status),
     queryFn: async () =>
       (await unwrap(await api.feedback.$get({ query: { status } }))) as FeedbackListenEintragDto[],
@@ -28,6 +29,7 @@ export function useFeedbackListe(status: FeedbackStatus) {
 export function useFeedback(id: string | undefined) {
   const api = useApi();
   return useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: feedbackKeys.detail(id),
     enabled: !!id,
     queryFn: async () =>
