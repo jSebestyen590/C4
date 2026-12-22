@@ -212,7 +212,7 @@ export function DiensteKurz({
     offen.length > 0
       ? besetzungsText(
           offen.map((s) => schichtDetails(s)),
-          (id) => dienstformen.get(id)?.name ?? 'Dienst',
+          undefined, // names only fit a single Schicht (Aufbau/Putzen have none)
           begleitungText(offen.find((s) => schichtDetails(s).begleitungFehlt) ?? offen[0]!),
         )
       : null;

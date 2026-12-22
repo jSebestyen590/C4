@@ -145,7 +145,7 @@ export function EventDetailPage() {
           <Title
             order={2}
             td={e.abgesagt ? 'line-through' : undefined}
-            style={{ overflowWrap: 'break-word', minWidth: 0 }}
+            style={{ overflowWrap: 'break-word', hyphens: 'auto', minWidth: 0 }}
           >
             {e.anzeigeTitel}
           </Title>
@@ -286,7 +286,11 @@ export function EventDetailPage() {
         return (
           <Paper key={s.id} withBorder p="sm" radius="md">
             <Stack gap="sm">
-              <Text fw={700} size="lg" style={{ overflowWrap: 'break-word', minWidth: 0 }}>
+              <Text
+                fw={700}
+                size="lg"
+                style={{ overflowWrap: 'break-word', hyphens: 'auto', minWidth: 0 }}
+              >
                 {schichtBezeichnung(s, e.beginn)}
               </Text>
               {!e.abgesagt && <FehltInfo schicht={s} dienstformen={dienstformen.nachId} />}

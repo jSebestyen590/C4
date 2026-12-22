@@ -912,7 +912,8 @@ const BEGLEITUNG_STANDARD = 'Anwärter:in braucht Begleitung (Mitglied oder EM)'
 
 /**
  * One sentence on how well staffed Schichten are, with the Ampel it belongs to. With
- * `dienstformName` the missing Dienstformen are listed in brackets, e.g. "(2× Bar, 1× Einlass)".
+ * `dienstformName` the missing Dienstformen are listed in brackets, e.g. "(2× Bar, 1× Einlass)". Meant for a single
+ * Schicht only: over several Schichten (Aufbau/Putzen have no Dienstform) leave it out.
  */
 export function besetzungsText(
   details: readonly SchichtDetails[],

@@ -301,7 +301,7 @@ function TagesUebersicht({
               <Text
                 fw={700}
                 td={e.abgesagt ? 'line-through' : undefined}
-                style={{ overflowWrap: 'break-word', minWidth: 0 }}
+                style={{ overflowWrap: 'break-word', hyphens: 'auto', minWidth: 0 }}
               >
                 {e.anzeigeTitel}
               </Text>
@@ -548,7 +548,7 @@ function EventKarte({
               size="lg"
               py={{ base: 7, md: 0 }}
               td={event.abgesagt ? 'line-through' : undefined}
-              style={{ overflowWrap: 'break-word', minWidth: 0 }}
+              style={{ overflowWrap: 'break-word', hyphens: 'auto', minWidth: 0 }}
             >
               {event.anzeigeTitel}
             </Anchor>
@@ -677,6 +677,7 @@ function MonatsRaster({
                         color: `var(--mantine-color-${farbe}-light-color)`,
                         borderLeft: `4px solid ${balkenFarbe(e)}`,
                         overflowWrap: 'break-word',
+                        hyphens: 'auto',
                       }}
                     >
                       {zeitBerlin(e.beginn)} {e.anzeigeTitel}
