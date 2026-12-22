@@ -61,7 +61,7 @@ export async function finanzExport(
   const kopfHash = letzte?.hash ?? GENESIS_HASH;
   if (neue.length > 0)
     await deps.archiv.exportSchreiben(
-      `export/${datum}-${vonSeq}-${bisSeq}.jsonl`,
+      `export/${datum}-${vonSeq + 1}-${bisSeq}.jsonl`,
       neue
         .map(
           (b) =>

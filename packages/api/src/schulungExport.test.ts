@@ -48,18 +48,18 @@ describe('schulungExport', () => {
     await f.store.antworten(f.terminId, 'a', true);
     const r1 = await schulungExport({ store: f.store, archiv }, new Date('2027-01-05T02:00:00Z'));
     expect(r1).toEqual({ neu: 2, bisSeq: 2 });
-    expect(dateien.get('schulungen/export/2027-01-05-0-2.jsonl')!.trim().split('\n')).toHaveLength(
+    expect(dateien.get('schulungen/export/2027-01-05-1-2.jsonl')!.trim().split('\n')).toHaveLength(
       2,
     );
     await f.store.antworten(f.terminId, 'b', false);
     const r2 = await schulungExport({ store: f.store, archiv }, new Date('2027-01-06T02:00:00Z'));
     expect(r2).toEqual({ neu: 1, bisSeq: 3 });
-    expect(dateien.get('schulungen/export/2027-01-06-2-3.jsonl')!.trim().split('\n')).toHaveLength(
+    expect(dateien.get('schulungen/export/2027-01-06-3-3.jsonl')!.trim().split('\n')).toHaveLength(
       1,
     );
     // nothing new: only the anchor
     await schulungExport({ store: f.store, archiv }, new Date('2027-01-07T02:00:00Z'));
-    expect(dateien.has('schulungen/export/2027-01-07-3-3.jsonl')).toBe(false);
+    expect(dateien.has('schulungen/export/2027-01-07-4-3.jsonl')).toBe(false);
     expect(f.exporte.map((e) => e.bisSeq)).toEqual([2, 3, 3]);
     // the written objects pass the chain check
     const objekte = [...dateien].map(([schluessel, text]) => ({ schluessel, versionen: [text] }));
@@ -78,13 +78,13 @@ describe('schulungExport', () => {
     await expect(
       schulungExport({ store: f.store, archiv }, new Date('2027-01-05T02:00:00Z')),
     ).rejects.toThrow();
-    const exportAlt = dateien.get('schulungen/export/2027-01-05-0-1.jsonl');
+    const exportAlt = dateien.get('schulungen/export/2027-01-05-1-1.jsonl');
     await schulungExport({ store: f.store, archiv }, new Date('2027-01-05T02:05:00Z'));
     expect([...dateien.keys()].sort()).toEqual([
       'schulungen/anker/2027-01-05-1.json',
-      'schulungen/export/2027-01-05-0-1.jsonl',
+      'schulungen/export/2027-01-05-1-1.jsonl',
     ]);
-    expect(dateien.get('schulungen/export/2027-01-05-0-1.jsonl')).toBe(exportAlt);
+    expect(dateien.get('schulungen/export/2027-01-05-1-1.jsonl')).toBe(exportAlt);
   });
 });
 

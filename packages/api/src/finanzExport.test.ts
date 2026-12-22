@@ -58,17 +58,17 @@ describe('finanzExport', () => {
     const { archiv, dateien } = archivFake();
     buchungen.push(buchung(1), buchung(2));
     await finanzExport({ store, archiv }, new Date('2026-11-18T02:00:00Z'));
-    expect(dateien.get('export/2026-11-18-0-2.jsonl')!.trim().split('\n')).toHaveLength(2);
+    expect(dateien.get('export/2026-11-18-1-2.jsonl')!.trim().split('\n')).toHaveLength(2);
     buchungen.push(buchung(3));
     const r = await finanzExport({ store, archiv }, new Date('2026-11-19T02:00:00Z'));
     expect(r).toEqual({ neu: 1, bisSeq: 3 });
-    expect(dateien.get('export/2026-11-19-2-3.jsonl')!.trim().split('\n')).toHaveLength(1);
+    expect(dateien.get('export/2026-11-19-3-3.jsonl')!.trim().split('\n')).toHaveLength(1);
     expect(exporte.map((e) => [e.vonSeq, e.bisSeq])).toEqual([
       [0, 2],
       [2, 3],
     ]);
     await finanzExport({ store, archiv }, new Date('2026-11-20T02:00:00Z'));
-    expect(dateien.has('export/2026-11-20-3-3.jsonl')).toBe(false);
+    expect(dateien.has('export/2026-11-20-4-3.jsonl')).toBe(false);
     expect(dateien.has('anker/2026-11-20-3.json')).toBe(true);
   });
 
@@ -85,10 +85,10 @@ describe('finanzExport', () => {
     expect(eintragen).toHaveBeenCalledTimes(2);
     expect([...dateien.keys()].sort()).toEqual([
       'anker/2026-11-18-2.json',
-      'export/2026-11-18-0-2.jsonl',
+      'export/2026-11-18-1-2.jsonl',
     ]);
-    expect(dateien.get('export/2026-11-18-0-2.jsonl')).toBe(
-      erster.get('export/2026-11-18-0-2.jsonl'),
+    expect(dateien.get('export/2026-11-18-1-2.jsonl')).toBe(
+      erster.get('export/2026-11-18-1-2.jsonl'),
     );
     expect(JSON.parse(dateien.get('anker/2026-11-18-2.json')!)).toMatchObject({
       bis_seq: 2,
@@ -109,8 +109,8 @@ describe('finanzExport', () => {
     expect([...dateien.keys()].sort()).toEqual([
       'anker/2026-11-18-1.json',
       'anker/2026-11-18-2.json',
-      'export/2026-11-18-0-1.jsonl',
-      'export/2026-11-18-0-2.jsonl',
+      'export/2026-11-18-1-1.jsonl',
+      'export/2026-11-18-1-2.jsonl',
     ]);
   });
 

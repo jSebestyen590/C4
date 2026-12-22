@@ -136,7 +136,8 @@ import type { RoutenKontext } from './kontext';
 import { finanzenMitgliederLaden } from './finanzenMitglieder';
 
 const ENTWURF_SPEICHERN_FEHLER: Record<Exclude<EntwurfAenderung, 'ok' | 'fehlt'>, string> = {
-  eingegangen: 'Ein Eingang aus dem Posteingang übernimmst du zuerst, danach kannst du ihn ändern.',
+  eingegangen:
+    'Einen Eingang aus dem Posteingang übernimmst du zuerst, danach kannst du ihn ändern.',
   verworfen: 'Ein verworfener Beleg kann nicht mehr geändert werden.',
   eingereicht: '',
 };

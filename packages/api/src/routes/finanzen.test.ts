@@ -860,7 +860,7 @@ describe('finanzen', () => {
       await t.umbuchung(500);
       await t.umbuchung(300);
       const b1 = t.finanzenFake.buchungen[0]!;
-      t.archivObjekte.set('export/2027-01-07-0-1.jsonl', [exportZeilen(t, 1)]);
+      t.archivObjekte.set('export/2027-01-07-1-1.jsonl', [exportZeilen(t, 1)]);
       t.archivObjekte.set('anker/2027-01-07-1.json', [
         JSON.stringify({ bis_seq: 1, kopf_hash: b1.hash, erstellt_am: 'x' }),
       ]);

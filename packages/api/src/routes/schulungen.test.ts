@@ -627,7 +627,7 @@ describe('schulungen: Kette prüfen', () => {
   it('accepts a matching archive and counts what is not exported yet', async () => {
     const t = await mitEintraegen();
     const e1 = t.schulungenFake.eintraege[0]!;
-    t.archivObjekte.set('schulungen/export/2027-01-07-0-1.jsonl', [
+    t.archivObjekte.set('schulungen/export/2027-01-07-1-1.jsonl', [
       schulungsExportZeile(e1) + '\n',
     ]);
     t.archivObjekte.set('schulungen/anker/2027-01-07-1.json', [

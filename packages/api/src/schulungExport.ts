@@ -24,7 +24,7 @@ export async function schulungExport(
   const kopfHash = letzte?.hash ?? zaehler.letzterHash;
   if (eintraege.length > 0)
     await deps.archiv.exportSchreiben(
-      `schulungen/export/${datum}-${vonSeq}-${bisSeq}.jsonl`,
+      `schulungen/export/${datum}-${vonSeq + 1}-${bisSeq}.jsonl`,
       eintraege.map((e) => schulungsExportZeile(e) + '\n').join(''),
     );
   const erstelltAm = jetzt.toISOString();
