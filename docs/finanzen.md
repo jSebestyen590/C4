@@ -558,6 +558,11 @@ Entwürfe, Buchen, Erstattung und Rechnungssteller `finanzen:buchen`, Einreichen
   „Erstattet“ aus der Erstattung. **Zurückziehen** (löschen) geht nur, solange der Beleg noch eingereicht und nicht in Bearbeitung ist
   (409 sonst); dann reicht man neu ein. Nach dem Einreichen kein Bearbeiten durch das Mitglied. **Verwerfen** durch die Finanzer:in:
   `POST /api/finanzen/beleg-entwuerfe/:id/verwerfen` mit Begründung (Pflicht; `verworfen_grund`, `_von`, `_am`), nur für eingereichte.
+  **Entwürfe ändern:** Speichern (`PUT`) geht nur bei Status `entwurf` und `eingereicht`, Löschen (`DELETE`) nur bei `entwurf` (die
+  Bedingung steht im WHERE; sonst 409, fehlender Entwurf 404). Eine Einreichung löscht man nicht, man verwirft sie mit Grund; ein
+  Posteingang-Eintrag wird zuerst übernommen.
+- **Storno eines erstatteten Auslage-Belegs:** Solange eine nicht stornierte Erstattung den Beleg abdeckt, lehnt das Storno des Belegs ab
+  (409 „Storniere zuerst die Erstattung Nr. …“); die Prüfung läuft unter derselben Sperre wie die Erstattung (`erstattung:<mitglied>`).
 - **Reload-sicher:** Die Eingaben der Formulare überstehen ein Neuladen (`packages/web/src/entwurfSpeicher.ts`, `localStorage`): das
   Belegformular der Finanzer:in je Beleg (`beleg-neu`, `beleg-<id>`) und das Einreichen der Mitglieder (`beleg-einreichen`). Nach
   Speichern, Buchen oder Einreichen werden sie gelöscht. Die Dateivorschau beim Mitglieder-Einreichen wird nach einem Neuladen nicht

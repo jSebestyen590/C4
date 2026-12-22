@@ -51,6 +51,9 @@ import {
 } from '@c4/shared';
 import {
   BelegWarnungenOffen,
+  ENTWURF_LOESCHBAR,
+  ENTWURF_SPEICHERBAR,
+  entwurfAenderung,
   belegTeilung,
   belegWarnungenBilden,
   datumBerlin,
@@ -151,9 +154,7 @@ interface FakeErstattung {
 }
 
 /** Map-backed Belege store for tests; mirrors `createBelegeStore`. */
-export function createFakeBelegeStore(
-  k: BelegeFakeKern,
-): BelegeStore &
+export function createFakeBelegeStore(k: BelegeFakeKern): BelegeStore &
   Pick<AuswertungenStore, 'auswertungAuslagen'> & {
     /** Seq of the active Erstattung covering the Auslage Beleg booked as `buchungId`, if any. */
     aktiveErstattungSeq(buchungId: string): number | null;
@@ -744,19 +745,24 @@ export function createFakeBelegeStore(
     },
     async entwurfSpeichern(id, daten, eRechnung) {
       const e = entwuerfe.get(id);
-      if (!e) return false;
+      if (!e) return 'fehlt';
+      const art = entwurfAenderung(e.status, ENTWURF_SPEICHERBAR);
+      if (art !== 'ok') return art;
       entwuerfe.set(id, {
         ...e,
         daten,
         ...(eRechnung && { eRechnung: eRechnung.modell, eRechnungPruefung: eRechnung.pruefung }),
         geaendertAm: new Date().toISOString(),
       });
-      return true;
+      return 'ok';
     },
     async entwurfLoeschen(id) {
       const e = entwuerfe.get(id);
-      if (e && mailInfo.has(id)) return false;
-      return entwuerfe.delete(id);
+      if (!e || mailInfo.has(id)) return 'fehlt';
+      const art = entwurfAenderung(e.status, ENTWURF_LOESCHBAR);
+      if (art !== 'ok') return art;
+      entwuerfe.delete(id);
+      return 'ok';
     },
     async eingangAnlegen(eingabe) {
       const id = randomUUID();

@@ -119,6 +119,7 @@ import {
 import {
   BelegWarnungenOffen,
   type EinreichungEintrag,
+  type EntwurfAenderung,
   type ERechnungAnhang,
   type PosteingangAktion,
   type PosteingangEintrag,
@@ -132,6 +133,17 @@ import { type AuthEnv } from '../auth';
 import { archivLaden } from '../finanzarchiv';
 import type { RoutenKontext } from './kontext';
 import { finanzenMitgliederLaden } from './finanzenMitglieder';
+
+const ENTWURF_SPEICHERN_FEHLER: Record<Exclude<EntwurfAenderung, 'ok' | 'fehlt'>, string> = {
+  eingegangen: 'Ein Eingang aus dem Posteingang übernimmst du zuerst, danach kannst du ihn ändern.',
+  verworfen: 'Ein verworfener Beleg kann nicht mehr geändert werden.',
+  eingereicht: '',
+};
+const ENTWURF_LOESCHEN_FEHLER: Record<Exclude<EntwurfAenderung, 'ok' | 'fehlt'>, string> = {
+  eingereicht: 'Einen eingereichten Beleg kannst du nicht löschen, verwirf ihn mit Grund.',
+  eingegangen: 'Ein Eingang aus dem Posteingang kann nicht gelöscht werden, verwirf ihn mit Grund.',
+  verworfen: 'Ein verworfener Beleg kann nicht gelöscht werden.',
+};
 
 export const finanzenRoutes = (ctx: RoutenKontext) => {
   const {
@@ -791,14 +803,15 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
             throw new HTTPException(409, {
               message: 'Die Datei eines Posteingang-Eintrags kann nicht geändert werden.',
             });
-          gefunden(
-            await deps.finanzen.entwurfSpeichern(
-              id,
-              daten,
-              await eRechnungFuerEntwurf(daten, vorher),
-            ),
-            'Entwurf nicht gefunden',
+          const ergebnis = await deps.finanzen.entwurfSpeichern(
+            id,
+            daten,
+            await eRechnungFuerEntwurf(daten, vorher),
           );
+          if (ergebnis === 'fehlt')
+            throw new HTTPException(404, { message: 'Entwurf nicht gefunden' });
+          if (ergebnis !== 'ok')
+            throw new HTTPException(409, { message: ENTWURF_SPEICHERN_FEHLER[ergebnis] });
           return c.json({ ok: true });
         },
       )
@@ -808,7 +821,11 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
             message:
               'Ein Eingang aus dem Posteingang kann nicht gelöscht werden, verwirf ihn mit Grund.',
           });
-        gefunden(await deps.finanzen.entwurfLoeschen(c.req.param('id')), 'Entwurf nicht gefunden');
+        const ergebnis = await deps.finanzen.entwurfLoeschen(c.req.param('id'));
+        if (ergebnis === 'fehlt')
+          throw new HTTPException(404, { message: 'Entwurf nicht gefunden' });
+        if (ergebnis !== 'ok')
+          throw new HTTPException(409, { message: ENTWURF_LOESCHEN_FEHLER[ergebnis] });
         return c.json({ ok: true });
       })
       .post(

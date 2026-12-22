@@ -2905,7 +2905,10 @@ describe('finanzen', () => {
       ).json()) as Dto;
       const eb = await t.lesen<Dto>('admin-token', `/buchungen/${erstattung.buchungId}`);
       const storno = (buchungId: string, datum: string) =>
-        t.anfrage('admin-token', 'POST', `/buchungen/${buchungId}/storno`, { datum, text: 'Falsch' });
+        t.anfrage('admin-token', 'POST', `/buchungen/${buchungId}/storno`, {
+          datum,
+          text: 'Falsch',
+        });
       const abgelehnt = await storno(b1.buchungId, '2027-02-02');
       expect(abgelehnt.status).toBe(409);
       expect(((await abgelehnt.json()) as Dto).error).toContain(`Nr. ${eb.seq}`);
@@ -3871,6 +3874,39 @@ describe('finanzen', () => {
         expect((await t.buchenE(id)).status).toBe(400);
       });
 
+      it('edits and deletes drafts only in the matching status', async () => {
+        const t = await belegSetup();
+        const speichern = (id: string) =>
+          t.roh('admin-token', 'PUT', `/beleg-entwuerfe/${id}`, { daten: t.daten({}) });
+        const loeschen = (id: string) => t.roh('admin-token', 'DELETE', `/beleg-entwuerfe/${id}`);
+        // Submitted: editable, but not deletable (it is discarded with a reason).
+        const eingereicht = await einreichung(t);
+        expect((await speichern(eingereicht)).status).toBe(200);
+        const nichtLoeschbar = await loeschen(eingereicht);
+        expect(nichtLoeschbar.status).toBe(409);
+        expect(((await nichtLoeschbar.json()) as Dto).error).toBe(
+          'Einen eingereichten Beleg kannst du nicht löschen, verwirf ihn mit Grund.',
+        );
+        expect((await t.roh('admin-token', 'GET', `/beleg-entwuerfe/${eingereicht}`)).status).toBe(
+          200,
+        );
+        // Rejected: neither editable nor deletable.
+        await t.roh('admin-token', 'POST', `/beleg-entwuerfe/${eingereicht}/verwerfen`, {
+          grund: 'Doppelt',
+        });
+        expect((await speichern(eingereicht)).status).toBe(409);
+        expect((await loeschen(eingereicht)).status).toBe(409);
+        expect((await t.lesen<Dto>('admin-token', `/beleg-entwuerfe/${eingereicht}`)).status).toBe(
+          'verworfen',
+        );
+        // A normal draft is both editable and deletable; a missing one is 404.
+        const normal = await t.entwurf();
+        expect((await speichern(normal)).status).toBe(200);
+        expect((await loeschen(normal)).status).toBe(200);
+        expect((await speichern(normal)).status).toBe(404);
+        expect((await loeschen(normal)).status).toBe(404);
+      });
+
       it('pushes: submitted goes to the finance holders except the submitter', async () => {
         const t = await belegSetup();
         await mitPush(t);
@@ -4300,6 +4336,18 @@ describe('finanzen', () => {
       expect((await t.roh('admin-token', 'POST', '/posteingang/nope/uebernehmen')).status).toBe(
         404,
       );
+    });
+
+    it('does not edit a not yet taken-over mail entry or a rejected one via the draft route', async () => {
+      const t = await posteingangSetup();
+      const id = await t.mitPdf();
+      const speichern = async () => {
+        const vorher = await t.lesen<Dto>('admin-token', `/beleg-entwuerfe/${id}`);
+        return t.roh('admin-token', 'PUT', `/beleg-entwuerfe/${id}`, { daten: vorher.daten });
+      };
+      expect((await speichern()).status).toBe(409);
+      await t.roh('admin-token', 'POST', `/posteingang/${id}/verwerfen`, { grund: 'Privat' });
+      expect((await speichern()).status).toBe(409);
     });
 
     it('never deletes a mail entry, but discards a taken-over one with a reason', async () => {

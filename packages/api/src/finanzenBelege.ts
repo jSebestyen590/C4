@@ -9,6 +9,7 @@ import {
   isNotNull,
   lt,
   lte,
+  or,
   sql,
   isNull,
   type SQL,
@@ -139,6 +140,23 @@ import type { Tx } from './waren';
 // Auslagen. The planning (validation, journal lines, warnings) is pure and shared with the fake.
 
 /** Booking was refused because warnings have not been confirmed; `warnungen` are the open ones. */
+/** Outcome of saving or deleting a draft: its status decides whether that is allowed. */
+export type EntwurfAenderung = 'ok' | 'fehlt' | 'eingereicht' | 'eingegangen' | 'verworfen';
+
+/** Stati in which a draft may be saved (legacy rows without a status count as `entwurf`). */
+export const ENTWURF_SPEICHERBAR: readonly EntwurfStatus[] = ['entwurf', 'eingereicht'];
+/** Stati in which a draft may be deleted: a submission is discarded with a reason instead. */
+export const ENTWURF_LOESCHBAR: readonly EntwurfStatus[] = ['entwurf'];
+
+/** The refusal for a draft whose status does not allow the change; `ok` when it is allowed. */
+export function entwurfAenderung(
+  status: EntwurfStatus | null,
+  erlaubt: readonly EntwurfStatus[],
+): EntwurfAenderung {
+  const s = status ?? 'entwurf';
+  return erlaubt.includes(s) ? 'ok' : (s as Exclude<EntwurfStatus, 'entwurf'>);
+}
+
 /** Refusal text when an Auslage Beleg is reversed while an active Erstattung still covers it. */
 export const erstattungStornoMeldung = (seq: number): string =>
   `Der Beleg ist schon erstattet. Storniere zuerst die Erstattung Nr. ${seq}, dann den Beleg.`;
@@ -655,13 +673,17 @@ export interface BelegeStore {
     eRechnung?: ERechnungAnhang,
   ): Promise<string>;
   entwurf(id: string): Promise<BelegEntwurfEintrag | undefined>;
-  /** False when the draft does not exist (e.g. already booked). `eRechnung` undefined: keep the stored one. */
+  /**
+   * `fehlt` when the draft does not exist (e.g. already booked), otherwise a status refusal
+   * (only `entwurf` and `eingereicht` can be saved). `eRechnung` undefined: keep the stored one.
+   */
   entwurfSpeichern(
     id: string,
     daten: BelegEntwurfDaten,
     eRechnung?: ERechnungAnhang,
-  ): Promise<boolean>;
-  entwurfLoeschen(id: string): Promise<boolean>;
+  ): Promise<EntwurfAenderung>;
+  /** Only an `entwurf` is deleted; a mail entry never (`fehlt`). */
+  entwurfLoeschen(id: string): Promise<EntwurfAenderung>;
   /** New draft submitted by a member (status `eingereicht`). */
   einreichungAnlegen(
     daten: BelegEntwurfDaten,
@@ -801,6 +823,26 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
   const istDoppelt = (err: unknown): boolean => {
     const e = err as { code?: unknown; cause?: unknown } | null;
     return e?.code === '23505' || (e?.cause as { code?: unknown } | null)?.code === '23505';
+  };
+
+  /** WHERE part: the draft has one of the stati (rows without a status count as `entwurf`). */
+  const statusIn = (erlaubt: readonly EntwurfStatus[]) =>
+    erlaubt.includes('entwurf')
+      ? or(isNull(finBelegEntwuerfe.status), inArray(finBelegEntwuerfe.status, [...erlaubt]))
+      : inArray(finBelegEntwuerfe.status, [...erlaubt]);
+
+  /** Why a conditional update of a draft changed nothing: it is gone, or its status forbids it. */
+  const statusRefusal = async (
+    id: string,
+    erlaubt: readonly EntwurfStatus[],
+  ): Promise<EntwurfAenderung> => {
+    const [row] = await db
+      .select({ status: finBelegEntwuerfe.status })
+      .from(finBelegEntwuerfe)
+      .where(eq(finBelegEntwuerfe.id, id));
+    if (!row) return 'fehlt';
+    const r = entwurfAenderung(row.status, erlaubt);
+    return r === 'ok' ? 'fehlt' : r;
   };
 
   const stornierte = async (q: Q, buchungIds: string[]): Promise<Set<string>> => {
@@ -2237,6 +2279,8 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
     },
 
     async entwurfSpeichern(id, daten, eRechnung) {
+      const [row] = await db.select().from(finBelegEntwuerfe).where(eq(finBelegEntwuerfe.id, id));
+      if (!row) return 'fehlt';
       const rows = await db
         .update(finBelegEntwuerfe)
         .set({
@@ -2245,18 +2289,28 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
           ...(eRechnung && anhangSpalten(eRechnung)),
           geaendertAm: new Date(),
         })
-        .where(eq(finBelegEntwuerfe.id, id))
+        .where(and(eq(finBelegEntwuerfe.id, id), statusIn(ENTWURF_SPEICHERBAR)))
         .returning({ id: finBelegEntwuerfe.id });
-      return rows.length > 0;
+      if (rows.length > 0) return 'ok';
+      return statusRefusal(id, ENTWURF_SPEICHERBAR);
     },
 
     async entwurfLoeschen(id) {
+      const [row] = await db.select().from(finBelegEntwuerfe).where(eq(finBelegEntwuerfe.id, id));
+      if (!row) return 'fehlt';
       // An entry that came from a mail is never deleted (a received business letter): it is discarded with a reason.
       const rows = await db
         .delete(finBelegEntwuerfe)
-        .where(and(eq(finBelegEntwuerfe.id, id), isNull(finBelegEntwuerfe.mailSchluessel)))
+        .where(
+          and(
+            eq(finBelegEntwuerfe.id, id),
+            isNull(finBelegEntwuerfe.mailSchluessel),
+            statusIn(ENTWURF_LOESCHBAR),
+          ),
+        )
         .returning({ id: finBelegEntwuerfe.id });
-      return rows.length > 0;
+      if (rows.length > 0) return 'ok';
+      return row.mailSchluessel ? 'fehlt' : statusRefusal(id, ENTWURF_LOESCHBAR);
     },
 
     async einreichungAnlegen(eingabe, sub, eRechnung) {
