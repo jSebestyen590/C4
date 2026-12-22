@@ -2,8 +2,11 @@ import { Anchor, Badge, Stack, Text } from '@mantine/core';
 import { Fragment } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  besetzungsText,
+  offeneBewertung,
   schichtBezeichnung,
   schichtDetails,
+  type SchichtBewertung,
   type DienstformDto,
   type DienstPerson,
   type EventBewertung,
@@ -23,12 +26,22 @@ export const AMPEL_FARBE: Record<EventBewertung, string> = {
   abgesagt: 'gray',
 };
 
+/** Badge style whose label may wrap instead of being cut off. */
+const BADGE_UMBRUCH = { height: 'auto', minHeight: 20, maxWidth: '100%' } as const;
+const BADGE_LABEL = { label: { whiteSpace: 'normal' } } as const;
+
 export function AmpelBadge({
   bewertung,
   size,
 }: Readonly<{ bewertung: EventBewertung; size?: 'sm' | 'md' }>) {
   return (
-    <Badge color={AMPEL_FARBE[bewertung]} variant="light" size={size} style={{ flexShrink: 0 }}>
+    <Badge
+      color={AMPEL_FARBE[bewertung]}
+      variant="light"
+      size={size}
+      style={BADGE_UMBRUCH}
+      styles={BADGE_LABEL}
+    >
       {AMPEL_LABELS[bewertung]}
     </Badge>
   );
@@ -40,7 +53,14 @@ export function TeilnahmeBadge({
 }: Readonly<{ event: Pick<EventDto, 'art' | 'ichNehmeTeil'> }>) {
   if (event.art !== 'teilnahme' || !event.ichNehmeTeil) return null;
   return (
-    <Badge color="green" variant="light" size="sm" tt="none">
+    <Badge
+      color="green"
+      variant="light"
+      size="sm"
+      tt="none"
+      style={BADGE_UMBRUCH}
+      styles={BADGE_LABEL}
+    >
       Du nimmst teil
     </Badge>
   );
@@ -51,35 +71,45 @@ export const teilnehmerAnzahl = (e: Pick<EventDto, 'teilnahmen'>): number =>
   e.teilnahmen.filter((t) => t.zustand === 'teilnahme').length;
 
 /**
- * Status badge of an event: the Ampel for events with Dienste, "x nehmen teil" for events with
- * participation (they have no Ampel); cancelled events are gray in both cases.
+ * Status badge of an event: the Ampel of its open Schichten for events with Dienste (none once it is
+ * over), "x nehmen teil" for events with participation (they have no Ampel); cancelled events are gray.
  */
 export function EventStatusBadge({
   event,
   size,
 }: Readonly<{
-  event: Pick<EventDto, 'art' | 'bewertung' | 'abgesagt' | 'teilnahmen'>;
+  event: Pick<EventDto, 'art' | 'abgesagt' | 'teilnahmen' | 'ende' | 'schichten'>;
   size?: 'sm' | 'md';
 }>) {
-  if (event.art !== 'teilnahme' || event.abgesagt) {
-    return <AmpelBadge bewertung={event.bewertung} size={size} />;
+  if (event.art === 'teilnahme' && !event.abgesagt) {
+    const n = teilnehmerAnzahl(event);
+    return (
+      <Badge
+        color="gray"
+        variant="light"
+        size={size}
+        tt="none"
+        style={BADGE_UMBRUCH}
+        styles={BADGE_LABEL}
+      >
+        {n === 1 ? '1 nimmt teil' : `${n} nehmen teil`}
+      </Badge>
+    );
   }
-  const n = teilnehmerAnzahl(event);
-  return (
-    <Badge color="gray" variant="light" size={size} tt="none" style={{ flexShrink: 0 }}>
-      {n === 1 ? '1 nimmt teil' : `${n} nehmen teil`}
-    </Badge>
-  );
+  const bewertung = offeneBewertung(event);
+  return bewertung ? <AmpelBadge bewertung={bewertung} size={size} /> : null;
 }
 
-/** Neutral bar color of participation events in the month grid (they have no Ampel). */
+/** Neutral bar color of events without an Ampel (participation or over) in the month grid. */
 export const TEILNAHME_BALKEN = 'var(--mantine-color-gray-4)';
 
-/** Mantine CSS color of the Ampel bar of one event: the Ampel, or neutral for participation. */
-export const balkenFarbe = (e: Pick<EventDto, 'art' | 'bewertung' | 'abgesagt'>): string =>
-  e.art === 'teilnahme' && !e.abgesagt
-    ? TEILNAHME_BALKEN
-    : `var(--mantine-color-${AMPEL_FARBE[e.bewertung]}-filled)`;
+/** Mantine CSS color of the Ampel bar of one event: the Ampel of its open part, or neutral. */
+export const balkenFarbe = (
+  e: Pick<EventDto, 'art' | 'abgesagt' | 'ende' | 'schichten'>,
+): string => {
+  const bewertung = offeneBewertung(e);
+  return bewertung ? `var(--mantine-color-${AMPEL_FARBE[bewertung]}-filled)` : TEILNAHME_BALKEN;
+};
 
 /** Mantine color name of a Kategorie; events without one are gray. */
 export const kategorieFarbe = (k: Pick<EventKategorieDto, 'farbe'> | null): string =>
@@ -140,76 +170,52 @@ function begleitungText(schicht: SchichtDto): string {
   return `${labelFuer(MITGLIED_STATUS_LABELS, 'anwaerter', anrede)} braucht Begleitung (Mitglied oder EM)`;
 }
 
-/** What is still missing in a Schicht, e.g. "1× Bar fehlt (Wunsch 2)"; nothing when complete. */
+const FARBE_BESETZUNG: Record<SchichtBewertung, string> = {
+  rot: 'red',
+  gelb: 'var(--mantine-color-yellow-light-color)',
+  gruen: 'green',
+};
+
+const schichtVorbei = (s: Pick<SchichtDto, 'ende'>): boolean =>
+  new Date(s.ende).getTime() <= Date.now();
+
+/** One sentence on the staffing of a Schicht, e.g. "Es fehlen noch 2 Personen (Bar)"; nothing once it is over. */
 export function FehltInfo({
   schicht,
   dienstformen,
 }: Readonly<{ schicht: SchichtDto; dienstformen: Map<string, DienstformDto> }>) {
-  const details = schichtDetails(schicht);
-  const zeilen: { text: string; farbe: string }[] = [];
-  for (const d of details.dienstformen) {
-    const name = dienstformen.get(d.dienstformId)?.name ?? 'Dienst';
-    if (d.bisMinimum > 0) {
-      zeilen.push({ text: `${d.bisMinimum}× ${name} fehlt (Wunsch ${d.wunsch})`, farbe: 'red' });
-    } else if (d.bisWunsch > 0) {
-      zeilen.push({
-        text: `${d.bisWunsch}× ${name} noch gewünscht`,
-        farbe: 'var(--mantine-color-yellow-light-color)',
-      });
-    }
-  }
-  if (details.anzahl) {
-    const a = details.anzahl;
-    const personen = (n: number) => (n === 1 ? 'Person' : 'Personen');
-    if (a.bisMinimum > 0) {
-      zeilen.push({
-        text: `${a.bisMinimum} ${personen(a.bisMinimum)} ${a.bisMinimum === 1 ? 'fehlt' : 'fehlen'} (Wunsch ${a.wunsch})`,
-        farbe: 'red',
-      });
-    } else if (a.bisWunsch > 0) {
-      zeilen.push({
-        text: `${a.bisWunsch} ${personen(a.bisWunsch)} noch gewünscht`,
-        farbe: 'var(--mantine-color-yellow-light-color)',
-      });
-    }
-  }
-  if (details.begleitungFehlt) zeilen.push({ text: begleitungText(schicht), farbe: 'red' });
-  if (zeilen.length === 0) return null;
+  if (schichtVorbei(schicht)) return null;
+  const { bewertung, text } = besetzungsText(
+    [schichtDetails(schicht)],
+    (id) => dienstformen.get(id)?.name ?? 'Dienst',
+    begleitungText(schicht),
+  );
   return (
-    <Stack gap={2}>
-      {zeilen.map((z) => (
-        <Text key={z.text} size="sm" c={z.farbe}>
-          {z.text}
-        </Text>
-      ))}
-    </Stack>
+    <Text size="sm" c={FARBE_BESETZUNG[bewertung]}>
+      {text}
+    </Text>
   );
 }
 
 /**
  * Compact Dienste overview of an event for the day overview: one line per Schicht with the entered
- * people (not linked, the card itself is the tap target) and a summary of what is still missing.
+ * people (not linked, the card itself is the tap target) and a summary of what is still missing in the
+ * open Schichten (none once everything is over).
  */
 export function DiensteKurz({
   event,
   dienstformen,
 }: Readonly<{ event: EventDto; dienstformen: Map<string, DienstformDto> }>) {
   if (event.abgesagt || event.art === 'teilnahme' || event.schichten.length === 0) return null;
-  const details = event.schichten.map((s) => schichtDetails(s));
-  const fehlt = details.flatMap((d) => [...d.dienstformen, ...(d.anzahl ? [d.anzahl] : [])]);
-  const bisMinimum = fehlt.reduce((n, d) => n + d.bisMinimum, 0);
-  const bisWunsch = fehlt.reduce((n, d) => n + d.bisWunsch, 0);
-  const begleitungIdx = details.findIndex((d) => d.begleitungFehlt);
-  const farbe =
-    bisMinimum > 0 || begleitungIdx >= 0
-      ? 'red'
-      : bisWunsch > 0
-        ? 'var(--mantine-color-yellow-light-color)'
-        : 'green';
+  const offen = event.schichten.filter((s) => !schichtVorbei(s));
   const zusammenfassung =
-    bisMinimum === 0 && bisWunsch === 0
-      ? 'Voll besetzt'
-      : `Fehlen noch: ${bisMinimum} bis Minimum, ${bisWunsch} bis Wunsch`;
+    offen.length > 0
+      ? besetzungsText(
+          offen.map((s) => schichtDetails(s)),
+          (id) => dienstformen.get(id)?.name ?? 'Dienst',
+          begleitungText(offen.find((s) => schichtDetails(s).begleitungFehlt) ?? offen[0]!),
+        )
+      : null;
   return (
     <Stack gap={2} w="100%">
       {event.schichten.map((s) => (
@@ -236,11 +242,11 @@ export function DiensteKurz({
           ))}
         </Text>
       ))}
-      <Text size="sm" fw={600} c={farbe}>
-        {zusammenfassung}
-        {begleitungIdx >= 0 &&
-          ` · ${begleitungText(event.schichten[begleitungIdx]!).split(' (')[0]}`}
-      </Text>
+      {zusammenfassung && (
+        <Text size="sm" fw={600} c={FARBE_BESETZUNG[zusammenfassung.bewertung]}>
+          {zusammenfassung.text}
+        </Text>
+      )}
     </Stack>
   );
 }

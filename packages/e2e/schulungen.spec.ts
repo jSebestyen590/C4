@@ -165,7 +165,7 @@ test('Schulungstermin anlegen und Schulung abschließen', async ({ page, request
     await leereMehrfachauswahl(einladen, 'Personen wählen');
     await waehleMitglied(page, einladen, /^Testuser2/, 'Testuser2');
 
-    await page.getByRole('button', { name: 'Speichern' }).click();
+    await page.getByRole('button', { name: 'Event anlegen' }).click();
     await expect(page.getByRole('heading', { name: 'E2E Hygieneschulung' })).toBeVisible();
     await expect(page.getByRole('heading', { name: `Schulung: ${name}` })).toBeVisible();
     await expect(page.getByText('Noch nicht abgeschlossen.')).toBeVisible();
@@ -345,6 +345,7 @@ test('Einladungsvorschlag mit EMs', async ({ page, request }) => {
       await expect(pille(page, new RegExp(`^${username} `))).toHaveCount(0);
     }
     await knopf(page, 'Abbrechen').click(); // nicht speichern
+    await knopf(page, 'Verwerfen').click(); // geänderte Eingaben: „Eingabe verwerfen?“
     await expect(page).toHaveURL(/\/kalender/); // Abbrechen führt in den Kalender, es wurde nichts angelegt
   } finally {
     await beantworteOffene(a);

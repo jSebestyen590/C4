@@ -22,16 +22,19 @@ import {
   IconChevronLeft,
   IconChevronRight,
   IconCalendarDown,
+  IconChevronDown,
+  IconChevronUp,
   IconChartBar,
   IconPlus,
   IconSettings,
 } from '@tabler/icons-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   datumAnzeigen,
   datumBerlin,
   heuteBerlin,
+  offeneBewertung,
   schichtBezeichnung,
   zeitBerlin,
   type EventBewertung,
@@ -52,6 +55,7 @@ import {
   TEILNAHME_BALKEN,
   TeilnahmeBadge,
 } from '../KalenderAnzeige';
+import { AktionsMenue } from '../AktionsMenue';
 import { AMPEL_LABELS } from '../i18n';
 import { useDienstformen, useGeburtstage, useKalenderEvents } from '../kalenderDaten';
 import { mitgliedLink, mitgliedName } from '../mitglied';
@@ -63,9 +67,13 @@ import {
   monatsRaster,
   monatSuche,
   eventTage,
+  listenEintraege as listenEintraegeBerechnen,
   zeitraumKurz,
 } from '../kalenderZeit';
 import { useEigeneSub } from '../organisator';
+
+/** Space above a scroll target for the fixed header bar. */
+const SCROLL_ABSTAND = 'calc(var(--app-shell-header-height, 60px) + 12px)';
 
 const WOCHENTAGE = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 
@@ -93,20 +101,20 @@ function ansichtSpeichern(a: Ansicht) {
 const AMPEL_RANG: Record<EventBewertung, number> = { rot: 3, gelb: 2, gruen: 1, abgesagt: 0 };
 
 /** The worst Bewertung of several events; cancelled only if all are cancelled. */
-const schlechtesteBewertung = (events: EventDto[]): EventBewertung =>
-  events.reduce<EventBewertung>(
-    (w, e) => (AMPEL_RANG[e.bewertung] > AMPEL_RANG[w] ? e.bewertung : w),
-    'abgesagt',
-  );
+const schlechtesteBewertung = (bewertungen: EventBewertung[]): EventBewertung =>
+  bewertungen.reduce<EventBewertung>((w, b) => (AMPEL_RANG[b] > AMPEL_RANG[w] ? b : w), 'abgesagt');
 
 /**
- * Bar color of a day: the worst Ampel of its events with Dienste; neutral if it only has (uncancelled)
- * participation events, gray if everything is cancelled.
+ * Bar color of a day: the worst Ampel of the open part of its events; neutral if it only has events
+ * without an Ampel (participation or over), gray if everything is cancelled.
  */
 function tagBalkenFarbe(events: EventDto[]): string {
-  const mitAmpel = events.filter((e) => e.art === 'dienste');
-  if (mitAmpel.length > 0) {
-    return `var(--mantine-color-${AMPEL_FARBE[schlechtesteBewertung(mitAmpel)]}-filled)`;
+  const bewertungen = events.flatMap((e) => {
+    const b = e.abgesagt ? null : offeneBewertung(e);
+    return b ? [b] : [];
+  });
+  if (bewertungen.length > 0) {
+    return `var(--mantine-color-${AMPEL_FARBE[schlechtesteBewertung(bewertungen)]}-filled)`;
   }
   return events.some((e) => !e.abgesagt)
     ? TEILNAHME_BALKEN
@@ -222,7 +230,7 @@ function Legende({ kategorien }: Readonly<{ kategorien: EventDto['kategorie'][] 
         ))}
         <Group gap={6} wrap="nowrap">
           {punkt('transparent', TEILNAHME_BALKEN)}
-          <Text size="xs">Teilnahme</Text>
+          <Text size="xs">Teilnahme oder beendet</Text>
         </Group>
         <Group gap={6} wrap="nowrap">
           <GeburtstagPunkt />
@@ -241,7 +249,7 @@ function Legende({ kategorien }: Readonly<{ kategorien: EventDto['kategorie'][] 
       )}
       <Text size="xs" c="dimmed">
         Die Hintergrundfarbe zeigt die Kategorie, der Streifen die Besetzung. Events mit Teilnahme
-        haben keine Ampel und einen grauen Streifen.
+        haben keine Ampel und einen grauen Streifen, ebenso beendete Events.
       </Text>
     </Stack>
   );
@@ -286,23 +294,21 @@ function TagesUebersicht({
           }}
         >
           <Stack gap={6} align="stretch">
-            <Group justify="space-between" align="center" wrap="nowrap" gap="xs">
-              <Stack gap={0} style={{ minWidth: 0 }}>
-                <Text size="sm" c="dimmed">
-                  {zeitBerlin(e.beginn)}
-                </Text>
-                <Text
-                  fw={700}
-                  td={e.abgesagt ? 'line-through' : undefined}
-                  style={{ overflowWrap: 'anywhere' }}
-                >
-                  {e.anzeigeTitel}
-                </Text>
-              </Stack>
-              <Stack gap={4} align="flex-end">
-                <EventStatusBadge event={e} />
-                <TeilnahmeBadge event={e} />
-              </Stack>
+            <Stack gap={0} w="100%" style={{ minWidth: 0 }}>
+              <Text size="sm" c="dimmed">
+                {zeitBerlin(e.beginn)}
+              </Text>
+              <Text
+                fw={700}
+                td={e.abgesagt ? 'line-through' : undefined}
+                style={{ overflowWrap: 'break-word', minWidth: 0 }}
+              >
+                {e.anzeigeTitel}
+              </Text>
+            </Stack>
+            <Group gap={4}>
+              <EventStatusBadge event={e} />
+              <TeilnahmeBadge event={e} />
             </Group>
             {e.verantwortlich && (
               <Text size="sm" c="dimmed">
@@ -438,6 +444,7 @@ function MonatsRasterKompakt({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
+            scrollMarginTop: SCROLL_ABSTAND,
             opacity: imMonat(t) ? 1 : 0.4,
             outline: istHeute ? '2px solid var(--mantine-primary-color-filled)' : undefined,
             outlineOffset: istHeute ? -2 : undefined,
@@ -445,9 +452,10 @@ function MonatsRasterKompakt({
             border: '1px solid var(--mantine-color-default-border)',
             borderBottom: hat ? `5px solid ${tagBalkenFarbe(liste)}` : undefined,
           } as const;
+          const heuteMarke = istHeute ? { 'data-scroll-heute': '' } : {};
           if (!klickbar(t)) {
             return (
-              <Box key={t} style={stil}>
+              <Box key={t} style={stil} {...heuteMarke}>
                 {zahl}
               </Box>
             );
@@ -456,6 +464,7 @@ function MonatsRasterKompakt({
             <UnstyledButton
               key={t}
               onClick={() => antippen(t)}
+              {...heuteMarke}
               aria-label={`${Number(t.slice(8))}. ${monatAnzeigen(jahr, Number(t.slice(5, 7)) - 1).split(' ')[0]}: ${hat || feiert ? [...liste.map((e) => e.anzeigeTitel), ...(feiert ? ['Geburtstag'] : [])].join(', ') : 'Event anlegen'}`}
               style={stil}
             >
@@ -527,8 +536,8 @@ function EventKarte({
       }}
     >
       <Stack gap="xs">
-        <Group justify="space-between" align="flex-start" wrap="nowrap" gap="xs">
-          <Stack gap={0} style={{ minWidth: 0 }}>
+        <Stack gap={4}>
+          <Stack gap={0} w="100%" style={{ minWidth: 0 }}>
             <Text size="sm" c="dimmed">
               {zeitraumKurz(event.beginn, event.ende, event.dauer)}
             </Text>
@@ -539,7 +548,7 @@ function EventKarte({
               size="lg"
               py={{ base: 7, md: 0 }}
               td={event.abgesagt ? 'line-through' : undefined}
-              style={{ overflowWrap: 'anywhere' }}
+              style={{ overflowWrap: 'break-word', minWidth: 0 }}
             >
               {event.anzeigeTitel}
             </Anchor>
@@ -554,11 +563,11 @@ function EventKarte({
               </Text>
             )}
           </Stack>
-          <Stack gap={4} align="flex-end">
+          <Group gap={4}>
             <EventStatusBadge event={event} />
             <TeilnahmeBadge event={event} />
-          </Stack>
-        </Group>
+          </Group>
+        </Stack>
         {(event.art === 'dienste' ? event.schichten : []).map((s) => (
           <Box
             key={s.id}
@@ -631,9 +640,11 @@ function MonatsRaster({
               p={4}
               mih={104}
               onClick={klickbar(t) ? () => antippen(t) : undefined}
+              {...(t === heute ? { 'data-scroll-heute': '' } : {})}
               style={{
                 opacity: imMonat ? 1 : 0.5,
                 minWidth: 0,
+                scrollMarginTop: SCROLL_ABSTAND,
                 cursor: klickbar(t) ? 'pointer' : undefined,
                 outline: t === heute ? '2px solid var(--mantine-primary-color-filled)' : undefined,
               }}
@@ -665,7 +676,7 @@ function MonatsRaster({
                         background: `var(--mantine-color-${farbe}-light)`,
                         color: `var(--mantine-color-${farbe}-light-color)`,
                         borderLeft: `4px solid ${balkenFarbe(e)}`,
-                        overflowWrap: 'anywhere',
+                        overflowWrap: 'break-word',
                       }}
                     >
                       {zeitBerlin(e.beginn)} {e.anzeigeTitel}
@@ -686,9 +697,11 @@ function MonatsRaster({
 /** Calendar: events of a month as card list or month grid (compact on phones, chips from `sm`). */
 export function KalenderPage() {
   const { can } = useAuth();
+  const navigate = useNavigate();
   const eigeneSub = useEigeneSub();
   const heute = heuteBerlin();
-  // The month lives in the URL (`?monat=YYYY-MM`, absent = current month), so Back from an event returns to it.
+  // Month and list state live in the URL (`monat=YYYY-MM`, absent = current month; `frueher`, `fehlend`,
+  // `meine` = 1), so Back from an event returns to the same view.
   const [suche, setSuche] = useSearchParams();
   const aktuell = { jahr: Number(heute.slice(0, 4)), monat: Number(heute.slice(5, 7)) - 1 };
   const monatState = monatAusSuche(suche.get('monat')) ?? aktuell;
@@ -696,11 +709,19 @@ export function KalenderPage() {
     const next = new URLSearchParams(suche);
     if (ziel.jahr === aktuell.jahr && ziel.monat === aktuell.monat) next.delete('monat');
     else next.set('monat', monatSuche(ziel.jahr, ziel.monat));
+    next.delete('frueher');
     setSuche(next, { replace: true });
   };
+  const setFlag = (name: 'frueher' | 'fehlend' | 'meine', an: boolean) => {
+    const next = new URLSearchParams(suche);
+    if (an) next.set(name, '1');
+    else next.delete(name);
+    setSuche(next, { replace: true });
+  };
+  const frueher = suche.get('frueher') === '1';
+  const nurFehlend = suche.get('fehlend') === '1';
+  const nurMeine = suche.get('meine') === '1';
   const [ansicht, setAnsicht] = useState<Ansicht>(ansichtLesen);
-  const [nurFehlend, setNurFehlend] = useState(false);
-  const [nurMeine, setNurMeine] = useState(false);
   const breit = useMediaQuery('(min-width: 48em)') ?? false;
   const { jahr, monat } = monatState;
   const raster = ansicht === 'monat';
@@ -712,11 +733,17 @@ export function KalenderPage() {
   const events = useKalenderEvents(von, bis);
   const geburtstage = useGeburtstage(von, bis);
   const dienstformen = useDienstformen();
+  // "Now" for the Ampel of the open part of events; refreshed with every load.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const jetzt = useMemo(() => new Date(), [events.dataUpdatedAt, heute]);
 
   const sichtbar = useMemo(
     () =>
       (events.data ?? []).filter((e) => {
-        if (nurFehlend && (e.bewertung === 'gruen' || e.bewertung === 'abgesagt')) return false;
+        if (nurFehlend) {
+          const b = offeneBewertung(e, jetzt);
+          if (b !== 'rot' && b !== 'gelb') return false;
+        }
         if (
           nurMeine &&
           !e.ichNehmeTeil &&
@@ -728,74 +755,75 @@ export function KalenderPage() {
           return false;
         return true;
       }),
-    [events.data, nurFehlend, nurMeine, eigeneSub],
+    [events.data, nurFehlend, nurMeine, eigeneSub, jetzt],
   );
-  // The list shows the selected month only; the grid also shows the neighbouring days.
-  // Multi-day events that started in the previous month are listed at the start of this one.
-  const listeEvents = sichtbar.filter((e) => {
-    const tage = eventTage(e);
-    return tage[0]! <= grenzen.letzter && tage.at(-1)! >= grenzen.erster;
-  });
 
   // Birthdays are no events: "missing Dienste" hides them, "Nur meine" keeps them.
   const geburtstageSichtbar = useMemo(
     () => (nurFehlend ? [] : (geburtstage.data ?? [])),
     [geburtstage.data, nurFehlend],
   );
-  const geburtstageListe = geburtstageSichtbar.filter(
-    (g) => g.datum >= grenzen.erster && g.datum <= grenzen.letzter,
+  // The list shows the selected month only, starting at today in the current month; the grid also
+  // shows the neighbouring days.
+  const { eintraege: listenEintraege, hatFrueheres } = listenEintraegeBerechnen(
+    sichtbar,
+    geburtstageSichtbar,
+    { erster: grenzen.erster, letzter: grenzen.letzter, heute, jetzt, frueher },
   );
-  // Events and birthdays in date order; a birthday comes before the events of its day.
-  const listenEintraege = [
-    ...listeEvents.map((e) => ({
-      datum: datumBerlin(e.beginn) < grenzen.erster ? grenzen.erster : datumBerlin(e.beginn),
-      rang: 1,
-      event: e,
-    })),
-    ...geburtstageListe.map((g) => ({ datum: g.datum, rang: 0, geburtstag: g })),
-  ].sort((a, b) => a.datum.localeCompare(b.datum) || a.rang - b.rang);
 
   const verschieben = (delta: number) => {
     const d = new Date(Date.UTC(jahr, monat + delta, 1));
     setMonat({ jahr: d.getUTCFullYear(), monat: d.getUTCMonth() });
   };
 
+  // "Heute" jumps to the current month and scrolls to today once the data is there (also after a
+  // month change and when the current month is already shown).
+  const [heuteAnfrage, setHeuteAnfrage] = useState(0);
+  const heuteOffen = useRef(false);
+  const springeZuHeute = () => {
+    setMonat(aktuell);
+    heuteOffen.current = true;
+    setHeuteAnfrage((n) => n + 1);
+  };
+  const imAktuellenMonat = jahr === aktuell.jahr && monat === aktuell.monat;
+  useEffect(() => {
+    if (!heuteOffen.current || !imAktuellenMonat || events.isPending || frueher) return;
+    heuteOffen.current = false;
+    document.querySelector('[data-scroll-heute]')?.scrollIntoView({ behavior: 'smooth' });
+  }, [heuteAnfrage, imAktuellenMonat, events.isPending, frueher, ansicht, breit]);
+
   return (
     <Stack maw={raster && breit ? undefined : 900} gap="md">
-      <Group justify="space-between" align="center">
+      <Group justify="space-between" align="center" wrap="nowrap">
         <Title order={2}>Kalender</Title>
-        <Group gap="xs">
+        <Group gap="xs" wrap="nowrap">
           {can('events:verwalten') && (
             <Button component={Link} to="/kalender/events/neu" leftSection={<IconPlus size={18} />}>
               Event anlegen
             </Button>
           )}
-          <Button
-            component={Link}
-            to="/kalender/statistik"
-            variant="default"
-            leftSection={<IconChartBar size={18} />}
-          >
-            Dienstschwein
-          </Button>
-          <Button
-            component={Link}
-            to="/kalender/mein-kalender"
-            variant="default"
-            leftSection={<IconCalendarDown size={18} />}
-          >
-            Mein Kalender
-          </Button>
-          {can('kalender:einrichten') && (
-            <Button
-              component={Link}
-              to="/kalender/einrichtung"
-              variant="default"
-              leftSection={<IconSettings size={18} />}
-            >
-              Einrichtung
-            </Button>
-          )}
+          <AktionsMenue
+            label="Weitere Kalender-Seiten"
+            aktionen={[
+              {
+                text: 'Dienstschwein',
+                beschreibung: 'Wer hat wie viele Dienste gemacht?',
+                icon: <IconChartBar size={18} />,
+                onClick: () => void navigate('/kalender/statistik'),
+              },
+              {
+                text: 'Kalender abonnieren',
+                icon: <IconCalendarDown size={18} />,
+                onClick: () => void navigate('/kalender/mein-kalender'),
+              },
+              {
+                text: 'Einrichtung',
+                icon: <IconSettings size={18} />,
+                onClick: () => void navigate('/kalender/einrichtung'),
+                sichtbar: can('kalender:einrichten'),
+              },
+            ]}
+          />
         </Group>
       </Group>
 
@@ -818,7 +846,7 @@ export function KalenderPage() {
             size="sm"
             mih={42}
             px="xs"
-            onClick={() => setMonat(aktuell)}
+            onClick={springeZuHeute}
           >
             Heute
           </Anchor>
@@ -839,13 +867,13 @@ export function KalenderPage() {
             size="md"
             label="Nur mit fehlenden Diensten"
             checked={nurFehlend}
-            onChange={(e) => setNurFehlend(e.currentTarget.checked)}
+            onChange={(e) => setFlag('fehlend', e.currentTarget.checked)}
           />
           <Switch
             size="md"
             label="Nur meine"
             checked={nurMeine}
-            onChange={(e) => setNurMeine(e.currentTarget.checked)}
+            onChange={(e) => setFlag('meine', e.currentTarget.checked)}
           />
         </Group>
         <SegmentedControl
@@ -883,14 +911,27 @@ export function KalenderPage() {
           geburtstage={geburtstageSichtbar}
           darfAnlegen={can('events:verwalten')}
         />
-      ) : listenEintraege.length === 0 ? (
-        <Text c="dimmed">
-          {nurFehlend || nurMeine
-            ? 'Keine passenden Events in diesem Monat.'
-            : 'Keine Events in diesem Monat.'}
-        </Text>
       ) : (
-        <Stack gap="sm">
+        <Stack gap="sm" data-scroll-heute style={{ scrollMarginTop: SCROLL_ABSTAND }}>
+          {hatFrueheres && (
+            <Button
+              variant="default"
+              mih={42}
+              onClick={() => setFlag('frueher', !frueher)}
+              leftSection={frueher ? <IconChevronUp size={18} /> : <IconChevronDown size={18} />}
+            >
+              {frueher ? 'Frühere Events ausblenden' : 'Frühere Events anzeigen'}
+            </Button>
+          )}
+          {listenEintraege.length === 0 && (
+            <Text c="dimmed">
+              {hatFrueheres && !frueher
+                ? 'Keine weiteren Events in diesem Monat.'
+                : nurFehlend || nurMeine
+                  ? 'Keine passenden Events in diesem Monat.'
+                  : 'Keine Events in diesem Monat.'}
+            </Text>
+          )}
           {listenEintraege.map((eintrag) =>
             'event' in eintrag ? (
               <EventKarte

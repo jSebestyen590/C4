@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { eventTage, zeitraumAnzeigen, erinnerungText, zeitraumKurz } from './kalenderZeit';
+import {
+  eventTage,
+  listenEintraege,
+  zeitraumAnzeigen,
+  erinnerungText,
+  zeitraumKurz,
+} from './kalenderZeit';
 
 describe('erinnerungText', () => {
   it('uses the largest unit that divides evenly, singular and plural', () => {
@@ -60,5 +66,60 @@ describe('mehrtägige Events', () => {
         dauer: 'eintaegig',
       }),
     ).toEqual(['2026-07-10']);
+  });
+});
+
+describe('listenEintraege', () => {
+  const ev = (
+    id: string,
+    beginn: string,
+    ende: string,
+    dauer: 'eintaegig' | 'mehrtaegig' = 'eintaegig',
+  ) => ({
+    id,
+    beginn,
+    ende,
+    dauer,
+    schichten: [{ ende }],
+  });
+  const opts = {
+    erster: '2026-12-01',
+    letzter: '2026-12-31',
+    heute: '2026-12-15',
+    jetzt: new Date('2026-12-15T12:00:00Z'),
+    frueher: false,
+  };
+  const alt = ev('alt', '2026-12-03T19:00:00Z', '2026-12-03T22:00:00Z');
+  const vorbeiHeute = ev('vorbei', '2026-12-15T08:00:00Z', '2026-12-15T10:00:00Z');
+  const laufend = ev('laufend', '2026-12-13T19:00:00Z', '2026-12-17T10:00:00Z', 'mehrtaegig');
+  const spaeter = ev('spaeter', '2026-12-20T19:00:00Z', '2026-12-20T22:00:00Z');
+  const ids = (r: ReturnType<typeof listenEintraege<typeof alt, { datum: string }>>) =>
+    r.eintraege.map((x) => ('event' in x ? x.event.id : 'g' + x.geburtstag.datum));
+
+  it('starts at today in the current month and offers the earlier ones', () => {
+    const r = listenEintraege(
+      [alt, vorbeiHeute, laufend, spaeter],
+      [{ datum: '2026-12-05' }],
+      opts,
+    );
+    expect(ids(r)).toEqual(['laufend', 'vorbei', 'spaeter']);
+    expect(r.hatFrueheres).toBe(true);
+    expect(r.eintraege.find((x) => 'event' in x && x.event.id === 'laufend')?.datum).toBe(
+      '2026-12-15',
+    );
+  });
+  it('shows earlier events and birthdays in date order', () => {
+    const r = listenEintraege([alt, laufend, spaeter], [{ datum: '2026-12-03' }], {
+      ...opts,
+      frueher: true,
+    });
+    expect(ids(r)).toEqual(['g2026-12-03', 'alt', 'laufend', 'spaeter']);
+  });
+  it('keeps other months complete and clamps events from the previous month', () => {
+    const vorMonat = ev('vor', '2026-11-30T19:00:00Z', '2026-12-02T10:00:00Z', 'mehrtaegig');
+    const r = listenEintraege([vorMonat, alt], [], { ...opts, heute: '2026-11-10' });
+    expect(ids(r)).toEqual(['vor', 'alt']);
+    expect(r.hatFrueheres).toBe(false);
+    expect(r.eintraege[0]!.datum).toBe('2026-12-01');
   });
 });

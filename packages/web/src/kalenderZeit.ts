@@ -1,4 +1,4 @@
-import { datumAnzeigen, datumBerlin, zeitBerlin, type EventDauer } from '@c4/shared';
+import { datumAnzeigen, datumBerlin, eventBeendet, zeitBerlin, type EventDauer } from '@c4/shared';
 
 const wochentagFormat = new Intl.DateTimeFormat('de-DE', {
   timeZone: 'Europe/Berlin',
@@ -30,6 +30,69 @@ export function eventTage(e: { beginn: string; ende: string; dauer: EventDauer }
     tage.push(t);
   }
   return tage;
+}
+
+/** An entry of the calendar list: an event or a birthday on a (clamped) list day. */
+export type ListenEintrag<E, G> =
+  { datum: string; rang: number; event: E } | { datum: string; rang: number; geburtstag: G };
+
+/**
+ * Entries of the calendar list of one month in order. In the current month the list starts at today:
+ * events that are over and ended before today and birthdays before today count as "earlier" (shown only
+ * with `frueher`), running events that began before today are listed under today. Other months are
+ * complete; events that began earlier are listed at the start of the month.
+ */
+export function listenEintraege<
+  E extends {
+    beginn: string;
+    ende: string;
+    dauer: EventDauer;
+    schichten: readonly { ende: string }[];
+  },
+  G extends { datum: string },
+>(
+  events: readonly E[],
+  geburtstage: readonly G[],
+  opts: { erster: string; letzter: string; heute: string; jetzt: Date; frueher: boolean },
+): { eintraege: ListenEintrag<E, G>[]; hatFrueheres: boolean } {
+  const { erster, letzter, heute, jetzt, frueher } = opts;
+  const aktuell = heute >= erster && heute <= letzter;
+  const start = aktuell ? heute : erster;
+  let hatFrueheres = false;
+  const eintraege: ListenEintrag<E, G>[] = [];
+  for (const e of events) {
+    const tage = eventTage(e);
+    if (tage[0]! > letzter || tage.at(-1)! < erster) continue;
+    const frueherEvent = aktuell && eventBeendet(e, jetzt) && tage.at(-1)! < heute;
+    if (frueherEvent) {
+      hatFrueheres = true;
+      if (!frueher) continue;
+    }
+    const beginnTag = datumBerlin(e.beginn);
+    const datum = frueherEvent
+      ? beginnTag < erster
+        ? erster
+        : beginnTag
+      : beginnTag < start
+        ? start
+        : beginnTag;
+    eintraege.push({ datum, rang: 1, event: e });
+  }
+  for (const g of geburtstage) {
+    if (g.datum < erster || g.datum > letzter) continue;
+    if (aktuell && g.datum < heute) {
+      hatFrueheres = true;
+      if (!frueher) continue;
+    }
+    eintraege.push({ datum: g.datum, rang: 0, geburtstag: g });
+  }
+  eintraege.sort(
+    (a, b) =>
+      a.datum.localeCompare(b.datum) ||
+      a.rang - b.rang ||
+      ('event' in a && 'event' in b ? a.event.beginn.localeCompare(b.event.beginn) : 0),
+  );
+  return { eintraege, hatFrueheres };
 }
 
 /**

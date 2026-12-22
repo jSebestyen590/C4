@@ -296,7 +296,7 @@ export function minutenVorherLabel(minuten: number): string {
 /** Traffic light of a Schicht or event (a cancelled event is gray). */
 export const AMPEL_LABELS: Record<EventBewertung, string> = {
   rot: 'Dienste fehlen',
-  gelb: 'Wunsch nicht erreicht',
+  gelb: 'Weitere wären gut',
   gruen: 'Voll besetzt',
   abgesagt: 'Abgesagt',
 };
