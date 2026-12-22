@@ -153,7 +153,11 @@ interface FakeErstattung {
 /** Map-backed Belege store for tests; mirrors `createBelegeStore`. */
 export function createFakeBelegeStore(
   k: BelegeFakeKern,
-): BelegeStore & Pick<AuswertungenStore, 'auswertungAuslagen'> {
+): BelegeStore &
+  Pick<AuswertungenStore, 'auswertungAuslagen'> & {
+    /** Seq of the active Erstattung covering the Auslage Beleg booked as `buchungId`, if any. */
+    aktiveErstattungSeq(buchungId: string): number | null;
+  } {
   const steller = new Map<
     string,
     {
@@ -444,7 +448,17 @@ export function createFakeBelegeStore(
     return 'ok';
   };
 
-  const store: BelegeStore & Pick<AuswertungenStore, 'auswertungAuslagen'> = {
+  const store: BelegeStore &
+    Pick<AuswertungenStore, 'auswertungAuslagen'> & {
+      aktiveErstattungSeq(buchungId: string): number | null;
+    } = {
+    aktiveErstattungSeq(buchungId) {
+      const b = belege.find((x) => x.buchungId === buchungId);
+      if (b?.zahlweg !== 'auslage' || !b.mitgliedId) return null;
+      const storno = storniert();
+      const e = erstattungen.find((x) => x.belegIds.includes(b.id) && !storno.has(x.buchungId));
+      return e ? e.buchungSeq : null;
+    },
     async auswertungAuslagen({ von, bis, mitgliedId }) {
       const storno = storniert();
       return belege

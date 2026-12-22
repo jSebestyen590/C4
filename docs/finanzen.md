@@ -397,7 +397,8 @@ erscheint wie jedes Fach unter „Bargeld“ und wird mit Umbuchen gefüllt. Rei
   nicht und werden mit ihm gelöscht.
 - **Einnahmen am Event** (für alle mit `kasse:zaehlen`, vom Server berechnet): je gezählter oder zugewiesener Kasse vor der Abrechnung der
   Vorschlag der Abrechnung (`eventKassenEinnahme`, „vorläufig“: neueste Zählung des Events minus die des vorigen Events seit der letzten nicht
-  stornierten Abrechnung, bzw. minus den Bestand), danach der gebuchte Betrag aus `fin_kassenabrechnung_events` („abgerechnet“; nach Storno
+  stornierten Abrechnung, bzw. minus den Bestand), danach der gebuchte Betrag aus `fin_kassenabrechnung_events` („abgerechnet“; haben mehrere nicht stornierte
+  Abrechnungen derselben Kasse das Event gebucht, zählt die **Summe** ihrer Beträge; nach Storno
   wieder der Vorschlag). Die Summe zählt alle Kassen des Events; eine zugewiesene, noch nicht gezählte Kasse macht sie „unvollständig“.
 - **Abrechnung** (`finanzen:buchen`): Die Finanzer:in zählt die Kasse (Ist). `Soll` ist der Bestand laut Buchhaltung,
   **Einnahme = Ist − Soll** (darf negativ sein). Die **gesamte** Einnahme geht auf **ein** Erlöskonto (Standard der Kasse,

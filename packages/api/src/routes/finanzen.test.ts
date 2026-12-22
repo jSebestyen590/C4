@@ -2879,6 +2879,43 @@ describe('finanzen', () => {
       expect(liste.find((b) => b.id === b2.id)?.status).toBe('storniert');
     });
 
+    it('refuses to reverse an Auslage Beleg that is reimbursed, until the Erstattung is reversed', async () => {
+      const t = await belegSetup();
+      const b1 = await t.gebucht({
+        zahlweg: 'auslage',
+        mitgliedId: 'm2',
+        bezahldatum: null,
+        datei: datei('1'.repeat(64)),
+      });
+      const b2 = await t.gebucht({
+        zahlweg: 'auslage',
+        mitgliedId: 'm2',
+        bezahldatum: null,
+        datei: datei('2'.repeat(64)),
+        belegdatum: '2027-01-07',
+      });
+      const erstattung = (await (
+        await t.roh('admin-token', 'POST', '/erstattungen', {
+          idempotenzSchluessel: crypto.randomUUID(),
+          mitgliedId: 'm2',
+          belegIds: [b1.id],
+          datum: '2027-02-01',
+          zahlweg: 'bank',
+        })
+      ).json()) as Dto;
+      const eb = await t.lesen<Dto>('admin-token', `/buchungen/${erstattung.buchungId}`);
+      const storno = (buchungId: string, datum: string) =>
+        t.anfrage('admin-token', 'POST', `/buchungen/${buchungId}/storno`, { datum, text: 'Falsch' });
+      const abgelehnt = await storno(b1.buchungId, '2027-02-02');
+      expect(abgelehnt.status).toBe(409);
+      expect(((await abgelehnt.json()) as Dto).error).toContain(`Nr. ${eb.seq}`);
+      // An Auslage without Erstattung can be reversed as before.
+      expect((await storno(b2.buchungId, '2027-02-02')).status).toBe(201);
+      // After the Erstattung is reversed, the Beleg can be reversed.
+      expect((await storno(erstattung.buchungId, '2027-02-03')).status).toBe(201);
+      expect((await storno(b1.buchungId, '2027-02-04')).status).toBe(201);
+    });
+
     it('evaluates Auslagen: rights, reversed Erstattung, own overview only', async () => {
       const t = await belegSetup();
       const auslage = (n: string, extra: Dto = {}) =>

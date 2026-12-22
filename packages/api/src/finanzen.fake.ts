@@ -38,6 +38,7 @@ import {
   STEUERSATZ_ZEITRAEUME_SEED,
 } from '@c4/shared';
 import {
+  abgerechneteBetraege,
   baueEventKassen,
   baueKasseDto,
   eventTitelAnzeige,
@@ -67,6 +68,7 @@ import {
 } from './finanzen';
 import { datumBerlin } from './finanzenBelege';
 import { createFakeBelegeStore, createFakeLager } from './finanzenBelege.fake';
+import { erstattungStornoMeldung } from './finanzenBelege';
 import { createFakeRechnungenStore } from './finanzenRechnungen.fake';
 import { createFakeAuswertungenStore } from './finanzenAuswertungen.fake';
 import { createFakeSumupStore } from './finanzenSumup.fake';
@@ -289,6 +291,10 @@ export function createFakeFinanzenStore() {
       );
     if (original.stornoVon !== null)
       throw new StornoKonflikt('Ein Storno kann nicht storniert werden.');
+    if (original.quelleTyp === 'beleg') {
+      const seq = belege.aktiveErstattungSeq(original.id);
+      if (seq !== null) throw new StornoKonflikt(erstattungStornoMeldung(seq));
+    }
     if (buchungen.some((b) => b.stornoVon === id))
       throw new StornoKonflikt('Die Buchung ist bereits storniert.');
     const zeilen = stornoZeilen(structuredClone(original.zeilen));
@@ -864,12 +870,18 @@ export function createFakeFinanzenStore() {
               .map(([id]) => id),
       );
       const storniert = storniertIds();
-      const abgerechnet = new Map<string, number>();
-      for (const a of abrechnungenListe) {
-        const z = a.events.find((x) => x.eventId === eventId);
-        if (!z || (a.buchung && storniert.has(a.buchung.id))) continue;
-        abgerechnet.set(a.kontoId, z.betragCent);
-      }
+      const abgerechnet = abgerechneteBetraege(
+        abrechnungenListe.flatMap((a) =>
+          a.events
+            .filter((x) => x.eventId === eventId)
+            .map((x) => ({
+              kontoId: a.kontoId,
+              buchungId: a.buchung?.id ?? null,
+              betragCent: x.betragCent,
+            })),
+        ),
+        storniert,
+      );
       const dto = baueEventKassen({
         eventId,
         kassen: aktive.map((k) => ({

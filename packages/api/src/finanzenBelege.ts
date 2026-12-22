@@ -139,6 +139,10 @@ import type { Tx } from './waren';
 // Auslagen. The planning (validation, journal lines, warnings) is pure and shared with the fake.
 
 /** Booking was refused because warnings have not been confirmed; `warnungen` are the open ones. */
+/** Refusal text when an Auslage Beleg is reversed while an active Erstattung still covers it. */
+export const erstattungStornoMeldung = (seq: number): string =>
+  `Der Beleg ist schon erstattet. Storniere zuerst die Erstattung Nr. ${seq}, dann den Beleg.`;
+
 export class BelegWarnungenOffen extends Error {
   constructor(readonly warnungen: BelegWarnungDto[]) {
     super('Bitte bestätige die Warnungen.');

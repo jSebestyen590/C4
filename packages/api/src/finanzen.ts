@@ -85,6 +85,8 @@ import {
   finBelege,
   finBelegEntwuerfe,
   finDatenexporte,
+  finErstattungBelege,
+  finErstattungen,
   finExporte,
   finFestschreibungen,
   finBuchungen,
@@ -111,6 +113,7 @@ import {
 } from './db/schema';
 import { mitWiederholung } from './db/wiederholung';
 import {
+  abgerechneteBetraege,
   baueEventKassen,
   baueKasseDto,
   eventTitelAnzeige,
@@ -120,7 +123,13 @@ import {
   planeKassenabrechnung,
   type AbrechnungKurz,
 } from './finanzenKassen';
-import { createBelegeStore, datumBerlin, type BelegeStore } from './finanzenBelege';
+import {
+  createBelegeStore,
+  datumBerlin,
+  erstattungStornoMeldung,
+  type BelegeStore,
+} from './finanzenBelege';
+import { sperreBeruehren } from './db/sperren';
 import { createRechnungenStore, type RechnungenStore } from './finanzenRechnungen';
 import { createAuswertungenStore, type AuswertungenStore } from './finanzenAuswertungen';
 import { createSumupStore, type SumupStore } from './finanzenSumup';
@@ -467,25 +476,6 @@ const zaehlungEintrag = (
   differenzCent: z.differenzCent,
   buchung: z.buchungId && seq !== null ? { id: z.buchungId, seq } : null,
 });
-
-/** Per Kasse the amount of the newest Abrechnung (not reversed) that booked the event. */
-function abgerechneteBetraege(
-  zeilen: readonly {
-    kontoId: string;
-    buchungId: string | null;
-    erstelltAm: Date;
-    betragCent: number;
-  }[],
-  storniert: ReadonlySet<string | null>,
-): Map<string, number> {
-  const neueste = new Map<string, { erstelltAm: Date; betragCent: number }>();
-  for (const z of zeilen) {
-    if (z.buchungId !== null && storniert.has(z.buchungId)) continue;
-    const alt = neueste.get(z.kontoId);
-    if (!alt || z.erstelltAm > alt.erstelltAm) neueste.set(z.kontoId, z);
-  }
-  return new Map([...neueste].map(([k, v]) => [k, v.betragCent]));
-}
 
 const abrechnungEintrag = (
   a: {
@@ -876,6 +866,39 @@ export function createFinanzenStore(db: Db): FinanzenStore {
       );
     if (original.stornoVon !== null)
       throw new StornoKonflikt('Ein Storno kann nicht storniert werden.');
+    if (original.quelleTyp === 'beleg' && original.quelleId) {
+      const [beleg] = await tx
+        .select({ zahlweg: finBelege.zahlweg, mitgliedId: finBelege.mitgliedId })
+        .from(finBelege)
+        .where(eq(finBelege.id, original.quelleId));
+      if (beleg?.zahlweg === 'auslage' && beleg.mitgliedId) {
+        // Same lock as the Erstattung, so a concurrent Erstattung cannot slip in.
+        await sperreBeruehren(tx, `erstattung:${beleg.mitgliedId}`);
+        const erstattet = await tx
+          .select({ buchungId: finErstattungen.buchungId, seq: finBuchungen.seq })
+          .from(finErstattungBelege)
+          .innerJoin(finErstattungen, eq(finErstattungen.id, finErstattungBelege.erstattungId))
+          .innerJoin(finBuchungen, eq(finBuchungen.id, finErstattungen.buchungId))
+          .where(eq(finErstattungBelege.belegId, original.quelleId));
+        const gestrichen = new Set(
+          erstattet.length === 0
+            ? []
+            : (
+                await tx
+                  .select({ stornoVon: finBuchungen.stornoVon })
+                  .from(finBuchungen)
+                  .where(
+                    inArray(
+                      finBuchungen.stornoVon,
+                      erstattet.map((x) => x.buchungId),
+                    ),
+                  )
+              ).map((x) => x.stornoVon),
+        );
+        const aktiv = erstattet.find((x) => !gestrichen.has(x.buchungId));
+        if (aktiv) throw new StornoKonflikt(erstattungStornoMeldung(aktiv.seq));
+      }
+    }
     const [doppelt] = await tx
       .select({ id: finBuchungen.id })
       .from(finBuchungen)
@@ -2040,7 +2063,6 @@ export function createFinanzenStore(db: Db): FinanzenStore {
           .select({
             kontoId: finKassenabrechnungen.kontoId,
             buchungId: finKassenabrechnungen.buchungId,
-            erstelltAm: finKassenabrechnungen.erstelltAm,
             betragCent: finKassenabrechnungEvents.betragCent,
           })
           .from(finKassenabrechnungEvents)
