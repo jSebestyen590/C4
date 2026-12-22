@@ -8,6 +8,8 @@ const dir = path.join(import.meta.dirname, 'migrations');
  * merged before the first release; 0010 and higher all satisfy the checks, so they are guarded here.
  */
 const ERSTE_GEPRUEFTE = 10;
+/** Taken by PR 172 (Rechnung per Mail senden), which may be merged later; remove once it is on main. */
+const RESERVIERT = [406, 407, 408, 409, 410];
 const ups = readdirSync(dir)
   .filter((f) => f.endsWith('.sql') && Number(f.slice(0, 4)) >= ERSTE_GEPRUEFTE)
   .sort();
@@ -39,6 +41,10 @@ describe('migration files', () => {
 
   it('are numbered without gaps or duplicates', () => {
     const nummern = ups.map((f) => Number(f.slice(0, 4)));
-    expect(nummern).toEqual(nummern.map((_, i) => ERSTE_GEPRUEFTE + i));
+    const alle = Array.from(
+      { length: nummern.at(-1)! - ERSTE_GEPRUEFTE + 1 },
+      (_, i) => ERSTE_GEPRUEFTE + i,
+    );
+    expect(nummern).toEqual(alle.filter((n) => nummern.includes(n) || !RESERVIERT.includes(n)));
   });
 });
