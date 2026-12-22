@@ -236,7 +236,7 @@ export function FinanzenSumupPage() {
         </Button>
         {gesperrt && (
           <Text id={hinweisId} size="sm" c="dimmed" maw={volleBreite ? undefined : 200}>
-            {a.anzahl === 0 ? 'Wähle mindestens eine Zahlung aus.' : 'Die Summe ist 0 €.'}
+            {a.anzahl === 0 ? 'Zahlung auswählen.' : 'Die Summe ist 0 €.'}
           </Text>
         )}
       </Stack>
