@@ -75,7 +75,12 @@ Tabelle `fin_konten`: `id`, `name`, `art`, `parent_id`, `stueckelung`, `steuersa
   Einnahmenüberschussrechnung zu, gepflegt im Kontenformular. Die Liste steht in
   `packages/shared/src/finanzenEuer.ts`. Siehe „Auswertungen“.
 - **Archivieren statt löschen:** Archivierte Konten erscheinen nicht mehr in der Liste (Schalter
-  „Archivierte anzeigen“) und nehmen keine neuen Buchungen an; ihre Zeilen bleiben.
+  „Archivierte anzeigen“) und nehmen keine neuen Buchungen an; ihre Zeilen bleiben. **Archivieren** (nicht das
+  Wiederherstellen) geht nur bei **Saldo 0 und leerer Stückelung** des Kontos selbst (bei Unterkonten zählt nur
+  der eigene Saldo) und **nie bei Systemkonten** (`SYSTEM_KONTO_IDS` in `packages/shared/src/finanzen.ts`: alle per
+  Migration angelegten Konten wie `safe`, `bank`, `auslagen`, `sumup`); sonst 409 mit Meldung (Regel
+  `archivierenFehler`). Die Prüfung läuft in einer Transaktion, die den Journal-Zähler berührt, damit eine
+  gleichzeitige Buchung kollidiert (DSQL: sonst Write Skew). Der Kontenplan blendet „Archivieren“ bei Systemkonten aus.
 - **Art, Stückelung und Übergeordnet** lassen sich nur ändern, solange keine Buchungszeile auf dem
   Konto liegt (sonst 409). Name, Steuersatz und Archivierung gehen immer.
 - Der Saldo je Konto (`saldoCent`) ist die Summe seiner Zeilen, `saldoGesamtCent` zusätzlich die seiner

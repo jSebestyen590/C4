@@ -17,6 +17,7 @@ import {
 } from 'drizzle-orm';
 import {
   anzahlenAus,
+  archivierenFehler,
   berechneZaehlung,
   buchungsBetragCent,
   buchungsdatumFuer,
@@ -253,7 +254,10 @@ export interface FinanzenStore extends BelegeStore, RechnungenStore, SumupStore,
    * unknown parent, itself as parent or a cycle.
    */
   kontoAendern(id: string, daten: Partial<KontoNeu>): Promise<boolean>;
-  /** Accounts are archived, never deleted; false when it does not exist. */
+  /**
+   * Accounts are archived, never deleted; false when it does not exist. Archiving (not restoring)
+   * throws KontoKonflikt for a system account or one with a balance or Stückelung (`archivierenFehler`).
+   */
   kontoArchivieren(id: string, archiviert: boolean): Promise<boolean>;
   /** Throws BuchungUngueltig. */
   buchen(eingabe: BuchungEingabe, sub: string): Promise<GebuchtErgebnis>;
@@ -1643,12 +1647,30 @@ export function createFinanzenStore(db: Db): FinanzenStore {
     },
 
     async kontoArchivieren(id, archiviert) {
-      const rows = await db
-        .update(finKonten)
-        .set({ archiviert })
-        .where(eq(finKonten.id, id))
-        .returning({ id: finKonten.id });
-      return rows.length > 0;
+      return mitWiederholung(
+        () =>
+          db.transaction(async (tx) => {
+            const [konto] = await tx.select().from(finKonten).where(eq(finKonten.id, id));
+            if (!konto) return false;
+            if (archiviert && !konto.archiviert) {
+              // Every booking changes this row, so a booking running at the same time conflicts with
+              // this transaction (DSQL: Repeatable Read; without it a booking could slip in after
+              // the balance check, write skew).
+              await tx
+                .update(finZaehler)
+                .set({ wert: sql`${finZaehler.wert}` })
+                .where(eq(finZaehler.name, 'journal'));
+              const [bestand] = await bestandLaden(tx, [konto]);
+              const fehler = archivierenFehler(bestand!);
+              if (fehler) throw new KontoKonflikt(fehler);
+            }
+            await tx.update(finKonten).set({ archiviert }).where(eq(finKonten.id, id));
+            return true;
+          }),
+        BUCHEN_VERSUCHE,
+        undefined,
+        BUCHEN_WARTEN_MS,
+      );
     },
 
     async buchen(eingabe, sub) {

@@ -302,7 +302,9 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
         zValidator('json', kontoArchivSchema),
         async (c) => {
           gefunden(
-            await deps.finanzen.kontoArchivieren(c.req.param('id'), c.req.valid('json').archiviert),
+            await deps.finanzen
+              .kontoArchivieren(c.req.param('id'), c.req.valid('json').archiviert)
+              .catch(finanzenFehler),
             'Konto nicht gefunden',
           );
           return c.json({ ok: true });

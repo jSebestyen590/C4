@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  archivierenFehler,
   buchungsBetragCent,
   anzahlenAus,
   berechneZaehlung,
@@ -456,6 +457,13 @@ export function createFakeFinanzenStore() {
     async kontoArchivieren(id, archiviert) {
       const k = konten.get(id);
       if (!k) return false;
+      if (archiviert && !k.archiviert) {
+        const bestand = alleBestand().find((b) => b.id === id);
+        const fehler = archivierenFehler(
+          bestand ?? { id, name: k.name, saldoCent: 0, anzahl: new Map() },
+        );
+        if (fehler) throw new KontoKonflikt(fehler);
+      }
       k.archiviert = archiviert;
       return true;
     },

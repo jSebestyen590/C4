@@ -248,6 +248,48 @@ export const formatEuro = (c: number) =>
 const eur = formatEuro;
 
 /**
+ * Accounts created by migrations. They are wired into the booking rules (Safe, Bank, Auslagen,
+ * Forderungen, SumUp, ...) and are never archived. Literals on purpose: no import cycle with the
+ * files that define the single constants (`SAFE_KONTO_ID`, `AUSLAGEN_KONTO_ID`, ...); a test keeps both in line.
+ */
+export const SYSTEM_KONTO_IDS: readonly string[] = [
+  'safe',
+  'bank',
+  'geldtransit',
+  'eroeffnung',
+  'kassendifferenz',
+  'auslagen',
+  'pfand',
+  'forderungen',
+  'erloese_offen',
+  'sumup',
+  'kartenerloese',
+  'sumup-gebuehren',
+  'ust-finanzamt',
+  'forderungen_mitglieder',
+];
+
+export const istSystemKonto = (id: string): boolean => SYSTEM_KONTO_IDS.includes(id);
+
+/**
+ * Archiving rule: never a system account, and only with balance 0 and an empty Stückelung (the
+ * account's own balance counts, not its sub accounts'). German refusal message, or null when allowed.
+ */
+export function archivierenFehler(konto: {
+  id: string;
+  name: string;
+  saldoCent: number;
+  anzahl: ReadonlyMap<number, number>;
+}): string | null {
+  if (istSystemKonto(konto.id)) return 'Systemkonten kannst du nicht archivieren.';
+  if (konto.saldoCent !== 0)
+    return `Das Konto „${konto.name}“ hat noch einen Saldo von ${formatEuro(konto.saldoCent)}. Buche ihn zuerst um.`;
+  if ([...konto.anzahl.values()].some((n) => n !== 0))
+    return `Das Konto „${konto.name}“ hat noch eine Stückelung. Buche sie zuerst um.`;
+  return null;
+}
+
+/**
  * Group rule: an account with sub accounts takes no lines (also not in a reversal). Returns one
  * German message per such account.
  */

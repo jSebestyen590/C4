@@ -236,6 +236,76 @@ describe('finanzen', () => {
     expect(alle.find((k) => k.id === unterId)?.archiviert).toBe(true);
   });
 
+  it('archives only accounts with balance 0 and empty Stückelung, never system accounts', async () => {
+    const t = await setup();
+    const archiv = (id: string, archiviert = true) =>
+      t.anfrage('admin-token', 'PUT', `/konten/${id}/archiv`, { archiviert });
+    // System accounts never, even without a balance.
+    const system = await archiv('geldtransit');
+    expect(system.status).toBe(409);
+    expect(((await system.json()) as { error: string }).error).toBe(
+      'Systemkonten kannst du nicht archivieren.',
+    );
+    expect((await archiv('safe')).status).toBe(409);
+    // A Fach with a Stückelung.
+    const f = await t.fach('Barkasse');
+    await t.befuellen(f, [[200, 3]]);
+    const mitBestand = await archiv(f);
+    expect(mitBestand.status).toBe(409);
+    expect(((await mitBestand.json()) as { error: string }).error).toBe(
+      'Das Konto „Barkasse“ hat noch einen Saldo von 6,00 €. Buche ihn zuerst um.',
+    );
+    // Emptied: the Fach can be archived, and restored at any time.
+    await t.buchen({
+      datum: '2027-01-03',
+      text: 'Leeren',
+      quelleTyp: 'umbuchung',
+      zeilen: [
+        {
+          kontoId: f,
+          betragCent: -600,
+          stueckelung: [{ nennwertCent: 200, anzahl: -3 }],
+        },
+        { kontoId: 'eroeffnung', betragCent: 600 },
+      ],
+    });
+    expect((await archiv(f)).status).toBe(200);
+    expect((await archiv(f, false)).status).toBe(200);
+    // Own balance counts, not the sub accounts': a group with a balance of its own is refused.
+    const gruppe = (
+      (await (
+        await t.anfrage('admin-token', 'POST', '/konten', { name: 'Gruppe', art: 'durchlauf' })
+      ).json()) as { id: string }
+    ).id;
+    await t.anfrage('admin-token', 'POST', '/konten', {
+      name: 'Unter',
+      art: 'durchlauf',
+      parentId: gruppe,
+    });
+    expect((await archiv(gruppe)).status).toBe(200);
+    // A balance on a non system account.
+    const hat = (
+      (await (
+        await t.anfrage('admin-token', 'POST', '/konten', { name: 'Hat Saldo', art: 'durchlauf' })
+      ).json()) as { id: string }
+    ).id;
+    await t.buchen({
+      datum: '2027-01-05',
+      text: 'Umbuchung',
+      quelleTyp: 'umbuchung',
+      zeilen: [
+        { kontoId: hat, betragCent: 1250 },
+        { kontoId: 'bank', betragCent: -1250 },
+      ],
+    });
+    const abgelehnt = await archiv(hat);
+    expect(abgelehnt.status).toBe(409);
+    expect(((await abgelehnt.json()) as { error: string }).error).toBe(
+      'Das Konto „Hat Saldo“ hat noch einen Saldo von 12,50 €. Buche ihn zuerst um.',
+    );
+    expect((await archiv('nix')).status).toBe(404);
+  });
+
   it('refuses to change art, Stückelung and parent once an account has lines', async () => {
     const t = await setup();
     expect((await t.umbuchung()).status).toBe(201);
@@ -486,8 +556,23 @@ describe('finanzen', () => {
     ).toContain('ganze Cent');
     expect(await fehler({ ...basis, quelleTyp: 'storno', zeilen: [] })).toBeTruthy();
 
-    await t.anfrage('admin-token', 'PUT', '/konten/geldtransit/archiv', { archiviert: true });
-    expect((await t.umbuchung()).status).toBe(400);
+    const alt = (
+      (await (
+        await t.anfrage('admin-token', 'POST', '/konten', { name: 'Altkonto', art: 'durchlauf' })
+      ).json()) as { id: string }
+    ).id;
+    await t.anfrage('admin-token', 'PUT', `/konten/${alt}/archiv`, { archiviert: true });
+    expect(
+      (
+        await t.buchen({
+          ...basis,
+          zeilen: [
+            { kontoId: alt, betragCent: 500 },
+            { kontoId: 'bank', betragCent: -500 },
+          ],
+        })
+      ).status,
+    ).toBe(400);
     // nothing was booked
     expect(
       (await t.lesen<{ buchungen: unknown[] }>('vorstand-token', '/buchungen')).buchungen,
@@ -666,8 +751,27 @@ describe('finanzen', () => {
 
   it('uses the reason as Storno text and may reverse into archived accounts', async () => {
     const t = await setup();
-    const { id } = (await (await t.umbuchung(500)).json()) as { id: string };
-    await t.anfrage('admin-token', 'PUT', '/konten/geldtransit/archiv', { archiviert: true });
+    const alt = (
+      (await (
+        await t.anfrage('admin-token', 'POST', '/konten', { name: 'Altkonto', art: 'durchlauf' })
+      ).json()) as { id: string }
+    ).id;
+    const zwischen = (betragCent: number) =>
+      t.buchen({
+        datum: '2027-01-05',
+        text: 'Umbuchung',
+        quelleTyp: 'umbuchung',
+        zeilen: [
+          { kontoId: alt, betragCent },
+          { kontoId: 'bank', betragCent: -betragCent },
+        ],
+      });
+    const { id } = (await (await zwischen(500)).json()) as { id: string };
+    await zwischen(-500);
+    // The balance is 0 now, so the account may be archived; the Storno still books into it.
+    expect(
+      (await t.anfrage('admin-token', 'PUT', `/konten/${alt}/archiv`, { archiviert: true })).status,
+    ).toBe(200);
     const res = await t.anfrage('admin-token', 'POST', `/buchungen/${id}/storno`, {
       datum: '2027-01-06',
       text: 'Falscher Betrag',
@@ -1918,6 +2022,27 @@ describe('finanzen', () => {
         },
       ]);
       expect(e).toMatchObject({ summeCent: 5000, unvollstaendig: false });
+      // A Kasse is archived only when empty: book the Grundbestand out first.
+      expect(
+        (await t.anfrage('admin-token', 'PUT', `/konten/${k.kasse}/archiv`, { archiviert: true }))
+          .status,
+      ).toBe(409);
+      await t.buchen({
+        datum: '2027-01-09',
+        text: 'Kasse leeren',
+        quelleTyp: 'umbuchung',
+        zeilen: [
+          {
+            kontoId: k.kasse,
+            betragCent: -4000,
+            stueckelung: [
+              { nennwertCent: 100, anzahl: -30 },
+              { nennwertCent: 500, anzahl: -2 },
+            ],
+          },
+          { kontoId: 'eroeffnung', betragCent: 4000 },
+        ],
+      });
       await t.anfrage('admin-token', 'PUT', `/konten/${k.kasse}/archiv`, { archiviert: true });
       e = await eventKassen(t);
       expect(e.kassen).toEqual([]);
