@@ -688,8 +688,11 @@ export interface BelegeStore {
   einreichungAnlegen(
     daten: BelegEntwurfDaten,
     sub: string,
+    idempotenzSchluessel: string,
     eRechnung?: ERechnungAnhang,
-  ): Promise<string>;
+  ): Promise<{ id: string; wiederholt?: true }>;
+  /** Id of the own submission already made with this key (retry); undefined when there is none. */
+  einreichungZuSchluessel(sub: string, idempotenzSchluessel: string): Promise<string | undefined>;
   /** Rejects a submitted draft with a reason; 'nicht_eingereicht' when it is in another state. */
   entwurfVerwerfen(id: string, grund: string, sub: string): Promise<EinreichungAktion>;
   /** Withdraws an own submission while it is `eingereicht`; 'fehlt' for foreign or missing ones. */
@@ -2313,7 +2316,22 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
       return row.mailSchluessel ? 'fehlt' : statusRefusal(id, ENTWURF_LOESCHBAR);
     },
 
-    async einreichungAnlegen(eingabe, sub, eRechnung) {
+    async einreichungZuSchluessel(sub, schluessel) {
+      const [row] = await db
+        .select({ id: finBelegEntwuerfe.id })
+        .from(finBelegEntwuerfe)
+        .where(
+          and(
+            eq(finBelegEntwuerfe.idempotenzSchluessel, schluessel),
+            eq(finBelegEntwuerfe.eingereichtVon, sub),
+          ),
+        );
+      return row?.id;
+    },
+
+    async einreichungAnlegen(eingabe, sub, schluessel, eRechnung) {
+      const schon = await this.einreichungZuSchluessel(sub, schluessel);
+      if (schon) return { id: schon, wiederholt: true };
       const [gruppen, wareRows, verknuepft, alleGebinde] = await Promise.all([
         db.select().from(warengruppen),
         db.select().from(waren),
@@ -2336,19 +2354,29 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
       if (fehler.length > 0) throw new BuchungUngueltig(fehler);
       const id = randomUUID();
       const jetzt = new Date();
-      await db.insert(finBelegEntwuerfe).values({
-        id,
-        daten: JSON.stringify(daten),
-        ...dateiSpalten(daten),
-        ...(eRechnung && anhangSpalten(eRechnung)),
-        status: 'eingereicht',
-        eingereichtVon: sub,
-        eingereichtAm: jetzt,
-        erstelltVon: sub,
-        erstelltAm: jetzt,
-        geaendertAm: jetzt,
-      });
-      return id;
+      try {
+        await db.insert(finBelegEntwuerfe).values({
+          id,
+          daten: JSON.stringify(daten),
+          ...dateiSpalten(daten),
+          ...(eRechnung && anhangSpalten(eRechnung)),
+          status: 'eingereicht',
+          eingereichtVon: sub,
+          eingereichtAm: jetzt,
+          erstelltVon: sub,
+          erstelltAm: jetzt,
+          geaendertAm: jetzt,
+          idempotenzSchluessel: schluessel,
+        });
+      } catch (err) {
+        // The unique index on idempotenz_schluessel catches two parallel requests with one key.
+        if (istDoppelt(err)) {
+          const vorhanden = await this.einreichungZuSchluessel(sub, schluessel);
+          if (vorhanden) return { id: vorhanden, wiederholt: true };
+        }
+        throw err;
+      }
+      return { id };
     },
 
     async entwurfVerwerfen(id, grund, sub) {

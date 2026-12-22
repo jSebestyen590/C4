@@ -1050,6 +1050,12 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
         async (c) => {
           const sub = c.get('user').sub;
           const eingabe = c.req.valid('json');
+          // A retry (bad connection) with the same key answers with the first submission, no second push.
+          const schon = await deps.finanzen.einreichungZuSchluessel(
+            sub,
+            eingabe.idempotenzSchluessel,
+          );
+          if (schon) return c.json({ id: schon }, 200);
           if (eingabe.rechnungsstellerId) {
             const steller = await deps.finanzen.rechnungssteller(false);
             if (!steller.some((r) => r.id === eingabe.rechnungsstellerId))
@@ -1078,16 +1084,19 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
             eingereichtBetragCent: eingabe.betragCent,
             notiz: eingabe.notiz,
           });
-          let id: string;
+          let angelegt: { id: string; wiederholt?: true };
           try {
-            id = await deps.finanzen.einreichungAnlegen(
+            angelegt = await deps.finanzen.einreichungAnlegen(
               daten,
               sub,
+              eingabe.idempotenzSchluessel,
               await eRechnungFuerEntwurf(daten),
             );
           } catch (err) {
             return finanzenFehler(err);
           }
+          const id = angelegt.id;
+          if (angelegt.wiederholt) return c.json({ id }, 200);
           await pushSenden(async () => {
             const absender = anzeigeName((await finanzenMitglieder())(sub));
             return {

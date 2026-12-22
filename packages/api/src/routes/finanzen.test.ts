@@ -2853,6 +2853,7 @@ describe('finanzen', () => {
       // A rate of the new period is not valid before it starts.
       const zu = await t.roh('member-token', 'POST', '/einreichungen', {
         datei: datei('9'.repeat(64)),
+        idempotenzSchluessel: crypto.randomUUID(),
         belegdatum: '2027-01-05',
         betragCent: 100,
         posten: [
@@ -3508,6 +3509,7 @@ describe('finanzen', () => {
         const senden = (posten: Dto[]) =>
           t.roh('member-token', 'POST', '/einreichungen', {
             datei: datei('4'.repeat(64)),
+            idempotenzSchluessel: crypto.randomUUID(),
             belegdatum: '2027-01-05',
             betragCent: 2380,
             posten,
@@ -3618,6 +3620,7 @@ describe('finanzen', () => {
         const senden = (posten: Dto[]) =>
           t.roh('member-token', 'POST', '/einreichungen', {
             datei: datei('5'.repeat(64)),
+            idempotenzSchluessel: crypto.randomUUID(),
             belegdatum: '2027-01-05',
             betragCent: 100,
             posten,
@@ -3766,6 +3769,7 @@ describe('finanzen', () => {
       const einreichen = (extra: Dto = {}, token = 'member-token') => ({
         token,
         body: {
+          idempotenzSchluessel: crypto.randomUUID(),
           datei: datei('3'.repeat(64)),
           belegdatum: '2027-01-05',
           betragCent: 2340,
@@ -3812,12 +3816,36 @@ describe('finanzen', () => {
         expect((await senden([{ ...leergut, einzelpreisCent: -10 }])).status).toBe(400);
       });
 
+      it('answers a retry with the same key with 200, the same id and no second push', async () => {
+        const t = await belegSetup();
+        await mitPush(t);
+        const e = einreichen();
+        const erste = await t.roh(e.token, 'POST', '/einreichungen', e.body);
+        expect(erste.status).toBe(201);
+        const id = ((await erste.json()) as Dto).id;
+        const gesendet = t.gesendet.length;
+        expect(gesendet).toBeGreaterThan(0);
+        const zweite = await t.roh(e.token, 'POST', '/einreichungen', e.body);
+        expect(zweite.status).toBe(200);
+        expect(((await zweite.json()) as Dto).id).toBe(id);
+        expect(await t.lesen<Dto[]>('member-token', '/einreichungen')).toHaveLength(1);
+        expect(t.gesendet).toHaveLength(gesendet);
+      });
+
+      it('makes a second submission with another key', async () => {
+        const t = await belegSetup();
+        const a = await einreichung(t);
+        const b = await einreichung(t);
+        expect(a).not.toBe(b);
+        expect(await t.lesen<Dto[]>('member-token', '/einreichungen')).toHaveLength(2);
+      });
+
       it('requires belege:einreichen and validates the required fields', async () => {
         const t = await belegSetup();
         const e = einreichen();
         const ohne = await t.app.request('/api/finanzen/einreichungen', { method: 'POST' });
         expect(ohne.status).toBe(401);
-        for (const feld of ['datei', 'belegdatum', 'betragCent']) {
+        for (const feld of ['datei', 'belegdatum', 'betragCent', 'idempotenzSchluessel']) {
           const rest = Object.fromEntries(Object.entries(e.body).filter(([k]) => k !== feld));
           expect((await t.roh(e.token, 'POST', '/einreichungen', rest)).status, feld).toBe(400);
         }

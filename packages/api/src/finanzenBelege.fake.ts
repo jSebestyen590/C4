@@ -170,6 +170,8 @@ export function createFakeBelegeStore(k: BelegeFakeKern): BelegeStore &
     }
   >();
   const entwuerfe = new Map<string, BelegEntwurfEintrag>();
+  /** Idempotency keys of member submissions (draft id -> key). */
+  const einreichungsSchluessel = new Map<string, string>();
   /** Mail head and archive key of the drafts that came from a mail. */
   const mailInfo = new Map<
     string,
@@ -865,7 +867,14 @@ export function createFakeBelegeStore(k: BelegeFakeKern): BelegeStore &
         entscheidungen.some((x) => x.mailSchluessel === mailSchluessel)
       );
     },
-    async einreichungAnlegen(eingabe, sub, eRechnung) {
+    async einreichungZuSchluessel(sub, schluessel) {
+      return [...einreichungsSchluessel].find(
+        ([id, s]) => s === schluessel && entwuerfe.get(id)?.eingereichtVon === sub,
+      )?.[0];
+    },
+    async einreichungAnlegen(eingabe, sub, schluessel, eRechnung) {
+      const schon = await store.einreichungZuSchluessel(sub, schluessel);
+      if (schon) return { id: schon, wiederholt: true };
       const l = k.lager;
       const { daten, fehler } = einreichungWarePosten(eingabe, (wid) => {
         const w = l.waren.get(wid);
@@ -886,7 +895,8 @@ export function createFakeBelegeStore(k: BelegeFakeKern): BelegeStore &
         eingereichtVon: sub,
         eingereichtAm: e.erstelltAm,
       });
-      return id;
+      einreichungsSchluessel.set(id, schluessel);
+      return { id };
     },
     async entwurfVerwerfen(id, grund) {
       const e = entwuerfe.get(id);

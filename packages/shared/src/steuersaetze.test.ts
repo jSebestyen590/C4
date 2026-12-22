@@ -158,7 +158,12 @@ describe('belegPruefen: Belegdatum und Steuersatz', () => {
   });
 
   it('member submissions must not be dated in the future', () => {
-    const basis = { datei, betragCent: 100, belegdatum: '2026-01-01' };
+    const basis = {
+      idempotenzSchluessel: '11111111-1111-4111-8111-111111111111',
+      datei,
+      betragCent: 100,
+      belegdatum: '2026-01-01',
+    };
     expect(belegEinreichenSchema.safeParse(basis).success).toBe(true);
     expect(belegEinreichenSchema.safeParse({ ...basis, belegdatum: '2999-01-01' }).success).toBe(
       false,
