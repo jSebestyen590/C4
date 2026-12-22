@@ -11,10 +11,11 @@ const loesen = vi.fn();
 vi.mock('./protokollDaten', () => ({ useProtokollSperreApi: () => ({ nehmen, loesen }) }));
 
 const beiFrei = vi.fn();
+const vorLoesenRef = { current: null };
 type Api = ReturnType<typeof useProtokollSperre>;
 const aktuell: { api: Api | null } = { api: null };
 function Harness({ aktiv }: Readonly<{ aktiv: boolean }>) {
-  const h = useProtokollSperre({ id: 'p1', aktiv, beiFrei });
+  const h = useProtokollSperre({ id: 'p1', aktiv, beiFrei, vorLoesenRef });
   useEffect(() => {
     aktuell.api = h;
   });

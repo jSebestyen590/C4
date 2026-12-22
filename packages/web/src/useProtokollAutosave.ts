@@ -143,6 +143,28 @@ export function useProtokollAutosave({
     return !stand.current.schmutzig && !stand.current.konflikt;
   }, [einreihen, wiederholungAbbrechen]);
 
+  /**
+   * Leaving the page: saves everything now, retrying after a failure on the same schedule as the automatic
+   * retries (then gives up). Stops at once on a conflict or a lost lock. Never throws; the edit lock is
+   * released only after this resolves.
+   */
+  const verlassen = useCallback(async (): Promise<void> => {
+    try {
+      let fertig = await jetzt();
+      for (const ms of AUTOSAVE_WIEDERHOLUNG_MS) {
+        if (fertig || stand.current.konflikt) break;
+        // `einmal` scheduled its own retry; this loop replaces it, so nothing is sent twice.
+        wiederholungAbbrechen();
+        await new Promise((r) => setTimeout(r, ms));
+        fertig = await jetzt();
+      }
+    } catch {
+      // Giving up is fine: the lock is released anyway.
+    } finally {
+      wiederholungAbbrechen();
+    }
+  }, [jetzt, wiederholungAbbrechen]);
+
   /** The server version after something other than the autosave changed it (status change). */
   const versionSetzen = useCallback((v: number) => {
     stand.current.version = v;
@@ -175,5 +197,5 @@ export function useProtokollAutosave({
     [einreihen],
   );
 
-  return { zustand, aendern, jetzt, versionSetzen, ungespeichert };
+  return { zustand, aendern, jetzt, verlassen, versionSetzen, ungespeichert };
 }

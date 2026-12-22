@@ -23,7 +23,7 @@ import {
   IconPrinter,
   IconTrash,
 } from '@tabler/icons-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   anwesenheitsZeiten,
@@ -185,6 +185,7 @@ function ProtokollAnsicht({
   sperre,
   sperreVerloren,
   freiHinweisSchliessen,
+  vorLoesenRef,
 }: Readonly<{
   dto: ProtokollDto;
   neuLaden: () => Promise<unknown>;
@@ -192,6 +193,8 @@ function ProtokollAnsicht({
   sperre: SperreZustand;
   sperreVerloren: ReturnType<typeof useProtokollSperre>['verloren'];
   freiHinweisSchliessen: () => void;
+  /** Filled with the final save, so the page can wait for it before releasing the lock. */
+  vorLoesenRef: RefObject<(() => Promise<void>) | null>;
 }>) {
   const { can } = useAuth();
   const mitgliederListe = useMitgliederListe().data;
@@ -299,13 +302,17 @@ function ProtokollAnsicht({
   const kartenAktionen = useProtokollAktionen(dto.id, darfSchreiben && !entwurf && !offiziell);
   const offiziellAnlegen = useOffiziellesProtokollAnlegen();
 
-  const { zustand, aendern, jetzt } = useProtokollAutosave({
+  const { zustand, aendern, jetzt, verlassen } = useProtokollAutosave({
     id: dto.id,
     version: dto.version,
     inhalt: dto.inhalt,
     kopf: dto.kopf,
     aktiv: editierbar,
   });
+  // Not reset on unmount: the parent's cleanup runs first and still needs it (see useProtokollSperre).
+  useEffect(() => {
+    vorLoesenRef.current = verlassen;
+  }, [vorLoesenRef, verlassen]);
 
   // The latest Kopf, also between renders (several changes in one tick must not overwrite each other).
   const kopfRef = useRef(kopf);
@@ -557,9 +564,11 @@ function ProtokollAnsicht({
           </Text>
         </Stack>
       )}
-      {darfSchreiben && entwurf && nochNichtBegonnen && (
+      {darfSchreiben && entwurf && (nochNichtBegonnen || sperre.art === 'gesperrt') && (
         <Text size="sm" c="dimmed" data-druck="aus">
-          Abschließen geht ab Beginn der Sitzung.
+          {nochNichtBegonnen
+            ? 'Abschließen geht ab Beginn der Sitzung.'
+            : 'Abschließen geht erst, wenn das Protokoll wieder frei ist.'}
         </Text>
       )}
       {!darfSchreiben && (
@@ -806,11 +815,13 @@ export function ProtokollPage() {
   const q = useProtokoll(id);
   const { can } = useAuth();
   const refetch = q.refetch;
+  const vorLoesenRef = useRef<(() => Promise<void>) | null>(null);
   // The edit lock lives here (not in the remounted view): it survives reloading the latest version.
   const sperre = useProtokollSperre({
     id: id ?? '',
     aktiv: !!id && can('protokolle:schreiben') && q.data?.status === 'entwurf',
     beiFrei: refetch,
+    vorLoesenRef,
   });
   return (
     <>
@@ -829,6 +840,7 @@ export function ProtokollPage() {
           sperre={sperre.zustand}
           sperreVerloren={sperre.verloren}
           freiHinweisSchliessen={sperre.hinweisSchliessen}
+          vorLoesenRef={vorLoesenRef}
         />
       )}
     </>
