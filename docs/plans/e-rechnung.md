@@ -346,7 +346,7 @@ Branch `e-rechnung-zuordnung`, PR #182 (offen, `main` mit #181 eingemergt), auf 
   Waren-Schemas (`belegPostenWareSchema` trägt `eRechnungPosition` direkt); „Ware zuordnen“ nur, wenn das Modell lesbar ist; die Ergebniszeile
   im Dialog rechnet mit dem Netto-Positionsbetrag.
 - **Offen:** Dokument-Nachlässe (BG-20) bleiben eigene Kategorie-Posten, ob sie je Zuordnung etwas brauchen, wird mit einer echten Metro-Rechnung
-  entschieden (siehe [Nachtest](#nachtest-mit-echter-metro-e-rechnung)); Flow-Specs für die zwei `Spec: ja`-Abläufe (letzte Feedback-Runde); bei 1024 px mit Seitenleiste scrollt die Waren-Tabelle
+  entschieden (siehe [Nachtest](#nachtest-mit-echter-metro-e-rechnung)); bei 1024 px mit Seitenleiste scrollt die Waren-Tabelle
   in ihrem Container (schon vor E3, `minWidth` 920), Betrag und Aktionen liegen dann rechts außerhalb; die Kategorie-Vorgabe für Posten ohne
   Zuordnung kommt weiter aus dem ersten Kategorie-Posten des letzten Belegs (E1) und kann damit die Kategorie einer Zuordnung sein.
 - **Faktor entfernt, Ware bearbeiten (12/2026):** Der Faktor (Gebinde je Rechnungseinheit) ist samt Spalte `faktor_milli` (Migration `0411`
@@ -632,7 +632,7 @@ Abweichungen gehen als Fix in den Code und hier in den Plan.
    ab 01.01.2028 Pflicht wird.
 
 Je Session: Phasen-`implementer`, danach `tester` (`pnpm e2e`), `browser-check` für neue Flows mit `Prüfablauf`
-(Upload E-Rechnung, Posteingang verwerfen/übernehmen, Rechnung senden: alle `Spec: ja`). Migrationen ab der dann
+(Upload E-Rechnung, Posteingang verwerfen/übernehmen, Rechnung senden: alle mit Spec). Migrationen ab der dann
 nächsten freien Nummer (heute 0356), je Statement eine Datei plus `down/`.
 
 Docs je Phase: `docs/finanzen.md` (Belege, Rechnungen, Verfahrensdokumentation), `docs/ui-bausteine.md`
@@ -1061,7 +1061,7 @@ Vorbedingung: Angemeldet als Testuser3 (Mitglied). Gültige CII-XML-Datei mit Re
 
 ### E-Rechnung: Ware zuordnen, Zuordnung merken, Vorbelegung, private Position
 
-Route: /finanzen/belege/neu · Breite: Desktop (≥ 1280 px) · Spec: ja
+Route: /finanzen/belege/neu · Breite: Desktop (≥ 1280 px) · Spec: e-rechnung-zuordnung.spec.ts
 Vorbedingung: Rechnungssteller „Großhandel Muster GmbH“ ohne gemerkte Zuordnungen; eine Ware mit Präfix `E2E` und genau einem Gebinde (z. B. „E2E Saft …“, „1l Flasche“); Kategorie „Getränke“; Zahlweg „Bank“. Zwei XML-Dateien aus der Fixture `cii-en16931-grosshandel` mit den Rechnungsnummern `E2E-E3-001` und `E2E-E3-002` (Spec legt sie per `setInputFiles` als Puffer an).
 
 1. Seite /finanzen/belege/neu öffnen, Datei E2E-E3-001 im Bereich „Beleg-Datei“ hochladen
@@ -1090,7 +1090,7 @@ Vorbedingung: Rechnungssteller „Großhandel Muster GmbH“ ohne gemerkte Zuord
 
 ### Zuordnungen eines Rechnungsstellers ansehen und löschen
 
-Route: /finanzen/rechnungssteller · Breite: Desktop (Karten zusätzlich Telefon) · Spec: ja
+Route: /finanzen/rechnungssteller · Breite: Desktop (Karten zusätzlich Telefon) · Spec: e-rechnung-zuordnung.spec.ts
 Vorbedingung: nach dem Ablauf oben: „Großhandel Muster GmbH“ hat die Zuordnungen „Salatgurken“ (Art.-Nr. 1001) und „Mineralwasser 1,5 l“ (Art.-Nr. 2002)
 
 1. Seite /finanzen/rechnungssteller öffnen, Klick Button „Zuordnungen (2)“ in der Zeile „Großhandel Muster GmbH“
@@ -1118,7 +1118,7 @@ Vorbedingung: XML aus der Fixture `cii-en16931-grosshandel` mit Verkäufer „E2
 
 ### Ware von der Belegseite bearbeiten, neues Gebinde anlegen
 
-Route: /finanzen/belege/neu (führt zu /finanzen/belege/entwurf/<id>) · Breite: Desktop · Spec: ja (ändert Daten: legt ein Gebinde an und ändert eine Ware; der Upload geht über das Datei-Eingabefeld, in Playwright mit setInputFiles)
+Route: /finanzen/belege/neu (führt zu /finanzen/belege/entwurf/<id>) · Breite: Desktop · Spec: e-rechnung-zuordnung.spec.ts (ändert Daten: legt ein Gebinde an und ändert eine Ware; der Upload geht über das Datei-Eingabefeld, in Playwright mit setInputFiles)
 Vorbedingung: Eine Ware mit mindestens einem Gebinde, z. B. eine E2E-Ware (Testdaten-Prefix E2E, Gebinde "1l Flasche" ist auch ein vorhandenes). Der Rechnungssteller "Großhandel Muster GmbH" existiert. Datei e2e-e3-10.xml (Rechnung E2E-E3-010, Position 2 "Mineralwasser 1,5 l", 24 Stück, 10,00 € netto) liegt bereit. Die Spec sollte ein eindeutiges Gebinde anlegen (z. B. Zufallsanzahl, Prefix E2E), damit sich Läufe nicht überschneiden.
 
 1. Route /finanzen/belege/neu öffnen
@@ -1155,7 +1155,7 @@ Vorbedingung: Entwurf mit einem Ware-Posten (siehe oben)
 
 ### Kategorie der Warengruppe im Ware-Formular ändern
 
-Route: /finanzen/belege/neu (danach /finanzen/belege/entwurf/<id>) · Breite: Desktop (1440) · Spec: ja (ändert Daten der Warengruppe)
+Route: /finanzen/belege/neu (danach /finanzen/belege/entwurf/<id>) · Breite: Desktop (1440) · Spec: warengruppen-kategorie.spec.ts (ändert Daten der Warengruppe)
 Vorbedingung: eine E2E-Ware mit E2E-Warengruppe ohne Kategorie (z. B. "E2E Cola …" mit "E2E Cola … Gruppe"). Kategorien "Einkauf" und "Getränke" existieren.
 
 1. Schalter "Eigenbeleg (ohne Datei)" einschalten
@@ -1173,7 +1173,7 @@ Vorbedingung: eine E2E-Ware mit E2E-Warengruppe ohne Kategorie (z. B. "E2E Cola 
 
 ### Standardkategorie der Warengruppe aus dem Beleg speichern
 
-Route: /finanzen/belege/neu (danach /finanzen/belege/entwurf/<id>) · Breite: Telefon (375x812); gleiches Verhalten auf Desktop · Spec: ja (ändert Daten der Warengruppe)
+Route: /finanzen/belege/neu (danach /finanzen/belege/entwurf/<id>) · Breite: Telefon (375x812); gleiches Verhalten auf Desktop · Spec: warengruppen-kategorie.spec.ts (ändert Daten der Warengruppe)
 Vorbedingung: E2E-Ware mit E2E-Warengruppe ohne Kategorie; Kategorie "Getränke" existiert.
 
 1. Schalter "Eigenbeleg (ohne Datei)" einschalten
@@ -1207,7 +1207,7 @@ Vorbedingung: Testuser2 (Admin) angemeldet.
 
 ### Kategorie im Warengruppen-Formular setzen (anlegen und bearbeiten)
 
-Route: /waren?tab=warengruppen · Breite: Telefon (375x812); gleiches Verhalten auf Desktop · Spec: ja (ändert Daten)
+Route: /waren?tab=warengruppen · Breite: Telefon (375x812); gleiches Verhalten auf Desktop · Spec: warengruppen-kategorie.spec.ts (ändert Daten)
 Vorbedingung: Testuser2 (Admin); Kategorie "Getränke" existiert (Aufwandskonto).
 
 1. Button "Warengruppe anlegen", Name "E2E Gruppe Kat", Feld "Kategorie" = "Getränke", Button "Anlegen"
