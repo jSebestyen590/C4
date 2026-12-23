@@ -343,7 +343,7 @@ Branch `e-rechnung-zuordnung`, PR #182 (offen, `main` mit #181 eingemergt), auf 
   Waren-Schemas (`belegPostenWareSchema` trägt `eRechnungPosition` direkt); „Ware zuordnen“ nur, wenn das Modell lesbar ist; die Ergebniszeile
   im Dialog rechnet mit dem Netto-Positionsbetrag.
 - **Offen:** Dokument-Nachlässe (BG-20) bleiben eigene Kategorie-Posten, ob sie je Zuordnung etwas brauchen, wird mit einer echten Metro-Rechnung
-  entschieden; Flow-Specs für die zwei `Spec: ja`-Abläufe (letzte Feedback-Runde); bei 1024 px mit Seitenleiste scrollt die Waren-Tabelle
+  entschieden (siehe [Nachtest](#nachtest-mit-echter-metro-e-rechnung)); Flow-Specs für die zwei `Spec: ja`-Abläufe (letzte Feedback-Runde); bei 1024 px mit Seitenleiste scrollt die Waren-Tabelle
   in ihrem Container (schon vor E3, `minWidth` 920), Betrag und Aktionen liegen dann rechts außerhalb; die Kategorie-Vorgabe für Posten ohne
   Zuordnung kommt weiter aus dem ersten Kategorie-Posten des letzten Belegs (E1) und kann damit die Kategorie einer Zuordnung sein.
 - **Nebenbei:** `BelegERechnung`: Text und Button „Rechnungssteller … anlegen“ brechen am Telefon um (vorher rechts abgeschnitten, gemeldet
@@ -557,6 +557,22 @@ Sache des Vorstands, nicht einer Umsetzungs-Session:
 - [ ] Rechnungs-Einstellungen auf prod pflegen: Anschrift, Ansprechpartner:in, USt-IdNr. oder Registereintrag.
 - [ ] Lieferanten informieren: E-Rechnungen an `rechnung@c4-leipzig.de`.
 - [ ] Prod-Release (Tag `v*`, Freigabe im Environment `prod`).
+
+## Nachtest mit echter Metro-E-Rechnung
+
+E3 ist bisher nur mit selbst gebauten XML-Dateien getestet, darunter eine aus der Metro-Papierrechnung vom 16.12.2026 nachgebaute
+(Kartons als `XCT`, Mengenrabatt als Positionsnachlass, Zahlung per girocard als Vorauszahlung, kein Pfand). Wie Metro die E-Rechnung
+wirklich aufbaut, wissen wir erst mit der ersten echten (Pflicht ab 01.01.2027). Mit ihr prüfen:
+
+- [ ] Datei kommt an (Upload und Postfach), Format, Profil und Prüfergebnis.
+- [ ] Rechnungssteller wird erkannt (USt-IdNr.), Zahlbetrag bei Kartenzahlung (Vorauszahlung, 0,00 € offen).
+- [ ] Schlüssel der Positionen: Artikelnummer (BT-155) und GTIN (BT-157) vorhanden und je Kauf stabil, sonst greift nur der Text.
+- [ ] Mengeneinheit (Karton, Flasche, kg) und damit der Faktor „Gebinde je Rechnungseinheit“.
+- [ ] Rabatte: als Positionsnachlass (BG-27), im Preis (BT-147) oder als Dokument-Nachlass (BG-20); ob BG-20 je Zuordnung etwas braucht.
+- [ ] Pfand: als eigene Position (dann Leergut-Posten) oder gar nicht; darf nicht doppelt zählen.
+- [ ] Zuordnung merken, zweite Rechnung vorbelegt, Buchung stimmt mit dem Rechnungsbetrag überein.
+
+Abweichungen gehen als Fix in den Code und hier in den Plan.
 
 ## Spikes (vor bzw. am Anfang der jeweiligen Phase)
 
