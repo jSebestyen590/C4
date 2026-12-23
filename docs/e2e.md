@@ -91,7 +91,9 @@ Fachliche Abläufe werden erst zur Spec, wenn das Feature stabil ist (letzte Fee
   Mantine-Selects, `waehleMitglied`/`leereMehrfachauswahl` für Mitglieder-Mehrfachauswahlen, `dialog`, `berlinZeit`, `mitgliedWaehlen` für `MitgliedSelect`, `bestaetigen`, `meldungenSchliessen`, `keinHorizontalScroll`, `alsDesktop` für einen 1440x900-Kontext als Testuser2, `schreibeNotiz` für die Notizen eines Protokoll-Bausteins) und
   `api.ts` (`api(request, zustandsDatei?)` mit dem Login-Token aus `.auth/state.json` bzw. dem eines weiteren Testusers, Schulungs-Fabriken, Themen-Fabriken `legeThemaAn`/`raeumeThemenAuf`, `legeSitzungAn`/`raeumeSitzungAuf` (Sitzung samt Protokoll), `suffix()`, `datumIso()`) und
   `kontingente.ts` (Kontingente: `holeBetraege`/`setzeBetraege`, `legeEventAn`, `legeKontingentAn`, `raeumeEventAuf`, `standFeld`, `taste`, `storniereNeuestenEintrag`) und
-  `angebote.ts` (`legeWareAn`/`raeumeWareAuf`: E2E-Ware mit Warengruppe und 1-l-Flaschen-Gebinde, `erwarteGespeichert`).
+  `angebote.ts` (`legeWareAn`/`raeumeWareAuf`: E2E-Ware mit Warengruppe und 1-l-Flaschen-Gebinde, `erwarteGespeichert`) und
+  `rechnungen.ts` (`legeEmpfaengerAn`, `archiviereEmpfaenger`, `waehleEmpfaenger`, `stelleRechnung`: Rechnung per API stellen; das PDF entsteht erst im Browser über „PDF erzeugen“) und
+  `rechnungsmail.ts` (`rechnungsmailFinden`: sucht die versendete Mail per IMAP über den Header `X-C4-Rechnungsversand` in `Sent`, `INBOX` und `Verarbeitet`).
   Optionen und Pillen einer Mehrfachauswahl unterscheidet nur die Sichtbarkeit (`getByText(...).filter({ visible: true })`).
 - Vorbedingungen möglichst per API anlegen statt über die Oberfläche (schneller, weniger anfällig).
 - Fehler aus der Playwright-Ausgabe und `test-results/**/error-context.md` (Seitenbaum zum Fehlerzeitpunkt) beheben,

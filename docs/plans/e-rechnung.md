@@ -853,7 +853,7 @@ Vorbedingung: Testuser2 angemeldet; externer Empfänger „E2E Empfänger A1“ 
 
 ### Rechnung per Mail senden
 
-Route: /finanzen/rechnungen/<id> · Breite: Desktop (Telefon nur Layout) · Spec: ja
+Route: /finanzen/rechnungen/<id> · Breite: Desktop (Telefon nur Layout) · Spec: rechnungen.spec.ts
 Vorbedingung: Testuser2 angemeldet; gestellte Rechnung mit PDF an einen externen Empfänger mit E-Mail-Adresse (z. B. frisch gestellt an „E2E Empfänger A1“, Betreff „E2E Versand <Suffix>“, ein Freitext-Posten 50,00 € brutto, 19 %, Erlös-Kategorie „Erlöse Test“); Die Mail geht wie in prod an die eingegebenen Adressen, deshalb nur an `rechnungen-dev@c4-leipzig.de` senden (siehe `docs/e2e.md`, „Testmails“). Die Spec sucht die Mail per IMAP im dev-Postfach (`Sent` und `INBOX`/`Verarbeitet`, Helfer `helfer/rechnungsmail.ts`) über den Header `X-C4-Rechnungsversand` = Rechnungs-Id.
 
 1. Seite zeigt Abschnitt „Versand“ mit Text „Noch nicht versendet.“ und Buttons „Per Mail senden“ und „Als versendet markieren“
@@ -861,7 +861,7 @@ Vorbedingung: Testuser2 angemeldet; gestellte Rechnung mit PDF an einen externen
 3. Dialog „Rechnung <Nr> per Mail senden“ zeigt „Von: Verein „C4“ e.V. <rechnungen-dev@c4-leipzig.de>“, An mit der E-Mail des Empfängers (Chip), Betreff „Rechnung <Nr>“, Nachricht mit Nummer, Datum und Betrag, „Anhang: Rechnung-<Nr>.pdf“
 4. Feld „An“ = „xyz“, Fokus weg (Tab) → Text „Keine gültige E-Mail-Adresse: xyz“; Chip „xyz“ entfernen
 5. Vorbelegten Empfänger aus „An“ entfernen (Chip), Feld „An“ = „rechnungen-dev@c4-leipzig.de,“ (mit Komma am Ende, ohne den Fokus zu verlassen): sofort Chip „rechnungen-dev@c4-leipzig.de“, Feld leer; Feld „CC (optional)“ bleibt leer; Feld „Nachricht“ um „E2E Versandtest“ ergänzen
-   5a. Feld „CC (optional)“ = „a@example.org; B@example.org a@EXAMPLE.org“ eingeben: Chips „a@example.org“ und „B@example.org“ (ohne Duplikat), danach beide Chips entfernen
+   5a. Feld „CC (optional)“ = „a@example.org; B@example.org a@EXAMPLE.org“ eingeben: Chips „a@example.org“ und „B@example.org“ (ohne Duplikat; das letzte Stück „a@EXAMPLE.org“ bleibt bis zum Fokusverlust im Feld und wird dann als Duplikat verworfen), danach beide Chips entfernen
    5b. Feld „An“ = „x@example.org“ (ohne Trenner): noch kein Chip, Text bleibt im Feld; Fokus weg → Chip; Chip wieder entfernen
    5c. In „CC (optional)“ eine Liste mit Zeilenumbrüchen einfügen („c@example.org“, Zeilenumbruch, „d@example.org“, Zeilenumbruch, „C@example.org“): Chips „c@example.org“ und „d@example.org“, Feld leer, bereits vorhandene Chips bleiben; danach alle CC-Chips entfernen
 6. Klick Button „Vorschau“ → An nur „rechnungen-dev@c4-leipzig.de“ (vor dem Senden prüfen, dass keine andere Adresse drinsteht), kein CC, Betreff, Nachricht mit „E2E Versandtest“, Anhang
@@ -875,7 +875,7 @@ Vorbedingung: Testuser2 angemeldet; gestellte Rechnung mit PDF an einen externen
 
 ### Rechnung als versendet markieren
 
-Route: /finanzen/rechnungen/<id> · Breite: Desktop · Spec: ja
+Route: /finanzen/rechnungen/<id> · Breite: Desktop · Spec: rechnungen.spec.ts
 Vorbedingung: Testuser2 angemeldet; gestellte Rechnung mit PDF (gern direkt nach „Rechnung per Mail senden“).
 
 1. Klick Button „Als versendet markieren“
