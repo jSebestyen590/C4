@@ -24,6 +24,7 @@ import {
   einzelpreisHinweis,
   POSTEN_REIHENFOLGE,
   preisPatch,
+  pfandFuerGebinde,
   tabellenZeilen,
   type PostenZeile,
   type TabellenZeile,
@@ -512,7 +513,7 @@ function PostenTabellenZeile({
                 onChange={(v) =>
                   onAendern({
                     gebindeId: v,
-                    pfandCent: ware?.gebinde.find((g) => g.id === v)?.pfandGesamtCent ?? null,
+                    pfandCent: pfandFuerGebinde(p, ware, v),
                   })
                 }
                 comboboxProps={{ width: 200 }}

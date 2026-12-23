@@ -20,7 +20,12 @@ import {
   type BelegWareDto,
   type KontoDto,
 } from '@c4/shared';
-import { einzelpreisHinweis, preisPatch, type PostenZeile } from './belegFormular';
+import {
+  einzelpreisHinweis,
+  pfandFuerGebinde,
+  preisPatch,
+  type PostenZeile,
+} from './belegFormular';
 import {
   artikelNamen,
   artikelPatch,
@@ -195,7 +200,7 @@ export function BelegPostenZeile({
                 onChange={(v) =>
                   onAendern({
                     gebindeId: v,
-                    pfandCent: ware?.gebinde.find((g) => g.id === v)?.pfandGesamtCent ?? null,
+                    pfandCent: pfandFuerGebinde(p, ware, v),
                   })
                 }
                 error={fehler.gebinde}

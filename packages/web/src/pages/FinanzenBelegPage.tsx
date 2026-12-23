@@ -670,12 +670,7 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
     );
     const p = form.posten.find((x) => x.key === key);
     if (!p) return;
-    const patch = gebindeNachWareBearbeitung(
-      vorher,
-      nachher,
-      p.gebindeId,
-      p.eRechnungPosition === null,
-    );
+    const patch = gebindeNachWareBearbeitung(vorher, nachher, p.gebindeId, p);
     if (patch) postenAendern(key, patch);
   };
   const wareBearbeitenFn = can('waren:verwalten')

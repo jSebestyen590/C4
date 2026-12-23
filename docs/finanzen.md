@@ -482,7 +482,7 @@ Entwürfe, Buchen, Erstattung und Rechnungssteller `finanzen:buchen`, Einreichen
   - **Ware bearbeiten aus dem Beleg:** Mit `waren:verwalten` steht neben der Gebinde-Auswahl eines Ware-Postens (Tabelle, Karte und
     Dialog „Ware zuordnen“) der Stift „Ware bearbeiten (Gebinde)“. Er öffnet das `WareFormular` der gewählten Ware (`BelegWareBearbeiten`),
     dort legt „Neues Gebinde“ ein Gebinde an und wählt es für die Ware aus (z. B. wenn die Rechnung in Kartons zählt). Danach lädt
-    `beleg-waren` neu; ein neu hinzugefügtes Gebinde wird im Posten gewählt (Pfand daraus, bei Posten aus einer E-Rechnung nie), sonst bleibt
+    `beleg-waren` neu; ein neu hinzugefügtes Gebinde wird im Posten gewählt (Pfand daraus, bei Posten aus einer E-Rechnung nie; das gilt auch für den normalen Gebindewechsel, `pfandFuerGebinde`), sonst bleibt
     die Auswahl, solange sie an der Ware hängt, sonst gilt das Standard-Gebinde (`gebindeNachWareBearbeitung`).
   - **Neuer Rechnungssteller aus dem Beleg:** Im Rechnungssteller-Feld steht mit Suchtext unten „„X“ als neuen Rechnungssteller
     anlegen“ (nicht bei vorhandenem Namen); Wählen legt ihn sofort an (nur Name), wählt ihn aus und springt zum Belegdatum. Nie per

@@ -815,9 +815,19 @@ export function wareZuordnen(
 /**
  * Gebinde (and deposit) of a Ware item after its Ware was edited: a Gebinde newly added to the Ware (not in `vorher`)
  * is chosen, else the current one stays while the Ware still has it, else the Ware's standard Gebinde. The deposit
- * follows only a changed Gebinde and only with `mitPfand` (items of an e-invoice never get one, the invoice rules).
+ * follows only a changed Gebinde and per `pfandFuerGebinde` (items of an e-invoice never get one).
  * Null: the Ware is gone, nothing changes.
  */
+/** Deposit per Gebinde for an item: from the Gebinde, but never for items of an e-invoice (the invoice rules, no double count). */
+export function pfandFuerGebinde(
+  p: { eRechnungPosition: number | null },
+  ware: { gebinde: readonly { id: string; pfandGesamtCent: number | null }[] } | undefined,
+  gebindeId: string | null,
+): number | null {
+  if (p.eRechnungPosition !== null) return null;
+  return ware?.gebinde.find((g) => g.id === gebindeId)?.pfandGesamtCent ?? null;
+}
+
 export function gebindeNachWareBearbeitung(
   vorher: { gebinde: readonly { id: string }[] } | undefined,
   nachher:
@@ -827,7 +837,7 @@ export function gebindeNachWareBearbeitung(
       }
     | undefined,
   aktuellGebindeId: string | null,
-  mitPfand: boolean,
+  p: { eRechnungPosition: number | null },
 ): { gebindeId: string | null; pfandCent?: number | null } | null {
   if (!nachher) return null;
   const alt = new Set(vorher?.gebinde.map((g) => g.id));
@@ -838,7 +848,7 @@ export function gebindeNachWareBearbeitung(
   const gewaehlt = g ?? (nachher.gebinde.length === 1 ? nachher.gebinde[0] : undefined);
   return {
     gebindeId: gewaehlt?.id ?? null,
-    pfandCent: mitPfand ? (gewaehlt?.pfandGesamtCent ?? null) : null,
+    pfandCent: pfandFuerGebinde(p, nachher, gewaehlt?.id ?? null),
   };
 }
 

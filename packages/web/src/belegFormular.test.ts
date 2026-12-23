@@ -31,6 +31,7 @@ import {
   wareZuordnen,
   gemerkteZuordnungen,
   gebindeNachWareBearbeitung,
+  pfandFuerGebinde,
   zuordnungMerkenUmschalten,
   privatUmschalten,
   vorschlagUebernehmen,
@@ -889,10 +890,12 @@ describe('E-Rechnung im Formular', () => {
 describe('gebindeNachWareBearbeitung', () => {
   const g = (id: string, pfandGesamtCent: number | null = null) => ({ id, pfandGesamtCent });
   const vorher = { gebinde: [g('a', 8), g('b', 15)] };
+  const frei = { eRechnungPosition: null };
+  const ausRechnung = { eRechnungPosition: 0 };
 
   it('wählt ein neu hinzugefügtes Gebinde und setzt dessen Pfand', () => {
     const nachher = { gebinde: [g('a', 8), g('b', 15), g('c', 90)], standardGebindeId: 'a' };
-    expect(gebindeNachWareBearbeitung(vorher, nachher, 'a', true)).toEqual({
+    expect(gebindeNachWareBearbeitung(vorher, nachher, 'a', frei)).toEqual({
       gebindeId: 'c',
       pfandCent: 90,
     });
@@ -900,26 +903,35 @@ describe('gebindeNachWareBearbeitung', () => {
 
   it('gibt Posten aus einer E-Rechnung nie Pfand', () => {
     const nachher = { gebinde: [g('a', 8), g('c', 90)], standardGebindeId: 'a' };
-    expect(gebindeNachWareBearbeitung({ gebinde: [g('a', 8)] }, nachher, 'a', false)).toEqual({
-      gebindeId: 'c',
-      pfandCent: null,
-    });
+    expect(gebindeNachWareBearbeitung({ gebinde: [g('a', 8)] }, nachher, 'a', ausRechnung)).toEqual(
+      {
+        gebindeId: 'c',
+        pfandCent: null,
+      },
+    );
   });
 
   it('behält das gewählte Gebinde samt Pfand, solange es an der Ware hängt', () => {
     const nachher = { gebinde: [g('a', 8), g('b', 15)], standardGebindeId: 'a' };
-    expect(gebindeNachWareBearbeitung(vorher, nachher, 'b', true)).toEqual({ gebindeId: 'b' });
+    expect(gebindeNachWareBearbeitung(vorher, nachher, 'b', frei)).toEqual({ gebindeId: 'b' });
   });
 
   it('fällt aufs Standard-Gebinde zurück, wenn das gewählte entfernt wurde', () => {
     const nachher = { gebinde: [g('a', 8)], standardGebindeId: 'a' };
-    expect(gebindeNachWareBearbeitung(vorher, nachher, 'b', true)).toEqual({
+    expect(gebindeNachWareBearbeitung(vorher, nachher, 'b', frei)).toEqual({
       gebindeId: 'a',
       pfandCent: 8,
     });
   });
 
   it('ändert nichts, wenn die Ware fehlt', () => {
-    expect(gebindeNachWareBearbeitung(vorher, undefined, 'a', true)).toBeNull();
+    expect(gebindeNachWareBearbeitung(vorher, undefined, 'a', frei)).toBeNull();
+  });
+
+  it('pfandFuerGebinde: Pfand des Gebindes, bei Posten aus einer E-Rechnung nie', () => {
+    expect(pfandFuerGebinde(frei, vorher, 'b')).toBe(15);
+    expect(pfandFuerGebinde(frei, vorher, 'x')).toBeNull();
+    expect(pfandFuerGebinde(ausRechnung, vorher, 'b')).toBeNull();
+    expect(pfandFuerGebinde(frei, undefined, 'b')).toBeNull();
   });
 });

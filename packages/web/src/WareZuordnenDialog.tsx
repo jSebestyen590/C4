@@ -143,7 +143,9 @@ export function WareZuordnenDialog({
             const nachher = qc
               .getQueryData<BelegWareDto[]>(finanzenKeys.belegWaren)
               ?.find((w) => w.id === bearbeiten.id);
-            const patch = gebindeNachWareBearbeitung(bearbeiten, nachher, gebindeId, false);
+            const patch = gebindeNachWareBearbeitung(bearbeiten, nachher, gebindeId, {
+              eRechnungPosition: 0,
+            });
             if (patch) setGebindeId(patch.gebindeId);
           }}
           onClose={() => setBearbeiten(null)}
