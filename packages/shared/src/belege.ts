@@ -947,6 +947,9 @@ export interface EinreichungDetailDto extends EinreichungDto {
   dateiUrl: string | null;
   dateiName: string | null;
   dateiTyp: string | null;
+  /** What the API read from an XML / ZUGFeRD file (read-only view for the member); null for other files. */
+  eRechnung: ERechnung | null;
+  eRechnungPruefung: ERechnungPruefung | null;
   /** True while the member can still withdraw it (`DELETE`). */
   zurueckziehbar: boolean;
   /** The Posten the member entered (or of the booked Beleg). */

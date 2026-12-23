@@ -8,3 +8,4 @@ export * from './eRechnungUst';
 export * from './eRechnungPositionPreis';
 export * from './zugferdPdf';
 export * from './eRechnungSchreiben';
+export * from './eRechnungRegeln';
