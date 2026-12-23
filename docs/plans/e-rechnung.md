@@ -357,6 +357,7 @@ Branch `e-rechnung-zuordnung`, PR #182 (offen, `main` mit #181 eingemergt), auf 
 - **Nebenbei:** `BelegERechnung`: Text und Button „Rechnungssteller … anlegen“ brechen am Telefon um (vorher rechts abgeschnitten, gemeldet
   von der Lücken-Session).
 - **Feedback (12/2026):** iPhone-Scroll im Ware-Overlay: Modals nicht mehr verschachtelt, sondern als Geschwister (`WareFormular`, `WareZuordnenDialog`). Das Warengruppen-Feld im Ware-Formular zeigt die Kategorie in Klammern und hat ein Bearbeiten-Icon (`WarengruppeKategorieDialog.tsx`); im Belegformular speichert `StandardKategorieSpeichern.tsx` eine abweichende Kategorie als Standard der Warengruppe (`standardKategorieAnbieten` in `belegFormular.ts`). Retest: Ware-Overlay am iPhone scrollen, Kategorie ändern, Icon im Beleg.
+- **Feedback (12/2026, 2):** `/waren` hat jetzt die Tabs Waren, Warengruppen und Gebinde (`?tab=`); `/lager/stammdaten` und der Button auf der Lagerseite entfallen (`StammdatenPage` gelöscht). Das Warengruppen-Formular hat das Feld „Kategorie“ (`useZusatz` in `BaumKnotenFormular`, `WarengruppeKategorieFeld.tsx`). `routen.ts` kennt Query-Varianten (`/waren?tab=…`).
 
 ## A1: Stammdaten für den Ausgang
 
@@ -1187,3 +1188,34 @@ Vorbedingung: E2E-Ware mit E2E-Warengruppe ohne Kategorie; Kategorie "Getränke"
 6. Zurücksetzen: Button "Kategorie der Warengruppe bearbeiten", im Feld "Kategorie" das Löschen-Kreuz, Button "Speichern"
    Erwartet: Feld "Warengruppe" zeigt "E2E Cola … Gruppe" ohne Klammer.
    Aufräumen: Ware-Dialog schließen, Button "Entwurf verwerfen", Button "Verwerfen"
+
+### Warengruppen und Gebinde als Tabs der Waren-Seite
+
+Route: /waren, /waren?tab=warengruppen, /waren?tab=gebinde · Breite: Telefon (375x812); gleiches Verhalten auf Desktop · Spec: nein (reine Navigation, abgedeckt durch Layout-Smoke)
+Vorbedingung: Testuser2 (Admin) angemeldet.
+
+1. /waren öffnen
+   Erwartet: Tabs "Waren", "Warengruppen", "Gebinde" nebeneinander, "Waren" aktiv, Button "Ware anlegen" sichtbar, kein horizontales Scrollen.
+2. Tab "Warengruppen" wählen
+   Erwartet: URL enthält `?tab=warengruppen`, Warengruppen-Baum sichtbar, kein Button "Ware anlegen".
+3. Tab "Gebinde" wählen, Seite neu laden
+   Erwartet: URL `?tab=gebinde`, nach dem Neuladen ist "Gebinde" aktiv.
+4. Browser-Zurück
+   Erwartet: verlässt /waren (Tabwechsel erzeugt keinen History-Eintrag).
+5. /lager öffnen
+   Erwartet: kein Button "Warengruppen & Gebinde".
+
+### Kategorie im Warengruppen-Formular setzen (anlegen und bearbeiten)
+
+Route: /waren?tab=warengruppen · Breite: Telefon (375x812); gleiches Verhalten auf Desktop · Spec: ja (ändert Daten)
+Vorbedingung: Testuser2 (Admin); Kategorie "Getränke" existiert (Aufwandskonto).
+
+1. Button "Warengruppe anlegen", Name "E2E Gruppe Kat", Feld "Kategorie" = "Getränke", Button "Anlegen"
+   Erwartet: Dialog schließt, Gruppe erscheint im Baum.
+2. Gruppe "E2E Gruppe Kat" bearbeiten (Stift)
+   Erwartet: Feld "Kategorie" zeigt "Getränke".
+3. Untergruppe "E2E Untergruppe Kat" anlegen (unter "E2E Gruppe Kat"), Kategorie leer lassen
+   Erwartet: Beim Öffnen steht unter "Kategorie" "Geerbt von E2E Gruppe Kat".
+4. Gruppe "E2E Gruppe Kat" bearbeiten, Kategorie mit dem Löschen-Kreuz leeren, "Speichern"
+   Erwartet: Dialog schließt; unter /finanzen/warengruppen-kategorien hat die Gruppe keine Kategorie.
+   Aufräumen: beide E2E-Gruppen löschen.

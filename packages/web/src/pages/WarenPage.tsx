@@ -8,6 +8,7 @@ import {
   SimpleGrid,
   Stack,
   Switch,
+  Tabs,
   Text,
   TextInput,
   Title,
@@ -15,16 +16,57 @@ import {
 import { IconPlus, IconSearch } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { bestandAnzeigen, mhdAnzeigen, pfad, teilbaumIds } from '@c4/shared';
 import { unwrap, useApi } from '../api';
 import { useAuth } from '../auth';
+import { GebindeTab } from '../GebindeTab';
+import { WarengruppenTab } from '../WarengruppenTab';
 import { WareFormular } from '../WareFormular';
 import { useWarenStammdaten, type WareEintrag } from '../warenDaten';
 import { warenKeys } from '../warenDaten';
 
-/** Overview of all Waren with search, Warengruppe filter and the current stock. */
+const TABS = ['waren', 'warengruppen', 'gebinde'] as const;
+type TabName = (typeof TABS)[number];
+
+/** Waren page with the tabs Waren, Warengruppen and Gebinde; the active tab lives in `?tab=`. */
 export function WarenPage() {
+  const [params, setParams] = useSearchParams();
+  const param = params.get('tab');
+  const tab: TabName = TABS.find((t) => t === param) ?? 'waren';
+  const wechseln = (neu: string | null) =>
+    setParams(neu && neu !== 'waren' ? { tab: neu } : {}, { replace: true });
+  return (
+    <Stack>
+      <Title order={2}>Waren</Title>
+      <Tabs value={tab} onChange={wechseln} keepMounted={false}>
+        <Tabs.List grow>
+          <Tabs.Tab value="waren" py="sm">
+            Waren
+          </Tabs.Tab>
+          <Tabs.Tab value="warengruppen" py="sm">
+            Warengruppen
+          </Tabs.Tab>
+          <Tabs.Tab value="gebinde" py="sm">
+            Gebinde
+          </Tabs.Tab>
+        </Tabs.List>
+        <Tabs.Panel value="waren" pt="md">
+          <WarenTab />
+        </Tabs.Panel>
+        <Tabs.Panel value="warengruppen" pt="md">
+          <WarengruppenTab />
+        </Tabs.Panel>
+        <Tabs.Panel value="gebinde" pt="md">
+          <GebindeTab />
+        </Tabs.Panel>
+      </Tabs>
+    </Stack>
+  );
+}
+
+/** Overview of all Waren with search, Warengruppe filter and the current stock. */
+function WarenTab() {
   const api = useApi();
   const darfVerwalten = useAuth().can('waren:verwalten');
   const stamm = useWarenStammdaten();
@@ -65,14 +107,13 @@ export function WarenPage() {
 
   return (
     <Stack>
-      <Group justify="space-between" wrap="nowrap" align="flex-start">
-        <Title order={2}>Waren</Title>
-        {darfVerwalten && (
+      {darfVerwalten && (
+        <Group justify="flex-end">
           <Button leftSection={<IconPlus size={18} />} onClick={() => setAnlegen(true)}>
             Ware anlegen
           </Button>
-        )}
-      </Group>
+        </Group>
+      )}
       <SimpleGrid style={{ alignItems: 'end' }} cols={{ base: 1, sm: 2 }}>
         <TextInput
           placeholder="Name oder Alias suchen"

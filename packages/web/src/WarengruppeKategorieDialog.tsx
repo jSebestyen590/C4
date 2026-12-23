@@ -36,7 +36,10 @@ export function useWarengruppeKategorieSpeichern() {
 }
 
 /** Name of the nearest group above `g` that has its own Kategorie (the one `g` inherits from). */
-function erbtVon(g: WarengruppeKategorieDto, alle: readonly WarengruppeKategorieDto[]) {
+export function erbtVon(
+  g: { parentId: string | null },
+  alle: readonly WarengruppeKategorieDto[],
+): string | null {
   let aktuell = alle.find((x) => x.id === g.parentId);
   while (aktuell && aktuell.kategorieId === null)
     aktuell = alle.find((x) => x.id === aktuell?.parentId);
