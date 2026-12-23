@@ -1127,6 +1127,8 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
           dateiUrl: e.datei ? await deps.finanzarchiv.anzeigeUrl(e.datei.schluessel) : null,
           dateiName: e.datei?.name ?? null,
           dateiTyp: e.datei?.typ ?? null,
+          eRechnung: e.eRechnung,
+          eRechnungPruefung: e.eRechnungPruefung,
           zurueckziehbar: e.status === 'eingereicht',
         };
         return c.json(dto);

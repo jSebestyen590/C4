@@ -125,9 +125,8 @@ bis auf einen fremden Themen-Spec.
 - **Flow-Specs (12/2026):** `packages/e2e/e-rechnung.spec.ts` (7 Prüfabläufe, Helfer `helfer/eRechnung.ts`, ZUGFeRD-PDF per
   `pdf-lib`), zweimal grün gegen einen lokalen Worktree-Stack; volle Suite gegen dev: 314 grün, 1 fremder Fehler (`themen.spec.ts`,
   Branch einen Commit hinter `main`). Feedback-Runden abgeschlossen, PR mergebereit nach OK.
-- **Offen:** Schematron-Meldungen sind englisch; Mitglieder-Seiten zeigen bei XML nur Hinweis
-  und Download; `entwurfKopieren` übernimmt keine E-Rechnung-Daten; Testdaten auf dev (B-2026-0026, „Großhandel Muster GmbH“) ohne
-  E2E-Präfix.
+- **Offen:** Testdaten auf dev (B-2026-0026, „Großhandel Muster GmbH“) ohne E2E-Präfix. (Schematron-Texte, Mitglieder-Ansicht
+  und Kopieren: siehe „Stand der Umsetzung (Lücken)“.)
 
 ## E2: Postfach-Abruf und Prüfliste
 
@@ -298,8 +297,7 @@ Abweichungen und Entscheidungen:
 
 Feedback 1: Im Block „Ansprechpartner:in“ übernimmt der Button „Von <Postenname> übernehmen“ (bei mehreren Besetzungen „Von <Username> übernehmen“) Name, Telefon und E-Mail der Inhaber:in des Postens `buchhaltung` in die Formularfelder (erst Speichern wirkt). Daten kommen als `buchhaltung` im DTO von `GET /api/finanzen/rechnung-einstellungen`.
 
-Offen: Datenexport enthält `einheitCode` und die neuen Empfängerfelder nicht. `RechnungEmpfaengerFeld` zeigt nur die
-Anschrift (ohne Käuferreferenz). Auto-fix am PR nicht aktiviert (Freigabe nötig).
+Offen: nichts (Datenexport und Käuferreferenz in der Empfänger-Auswahl: siehe „Stand der Umsetzung (Lücken)“).
 
 ## A2: ZUGFeRD erzeugen
 
@@ -345,7 +343,6 @@ Entscheidungen:
 
 Offen:
 
-- Leistungszeitraum: `ApplicableHeaderTradeDelivery` bleibt leer (Mustang-Warnung PEPPOL-EN16931-R008, kein Fehler).
 - Alte Rechnungen mit registriertem PDF bleiben ohne E-Rechnung (409 beim erneuten Registrieren, kein Nachrüsten).
 
 ## A3: Versand per Mail
@@ -423,8 +420,44 @@ Abweichungen vom Plan:
 
 Offen:
 
-- Das Prod-Secret `rechnungsmail` braucht ggf. die SMTP-Felder (die Standards reichen bei netcup).
-- Flow-Spec (`Spec: ja`) erst in der letzten Feedback-Runde.
+- Das Prod-Secret `rechnungsmail` braucht ggf. die SMTP-Felder (die Standards reichen bei netcup), siehe „Vor dem Start auf prod“.
+
+## Stand der Umsetzung (Lücken, 12/2026)
+
+Branch `e-rechnung-luecken`, PR #181, am 23.12.2026 auf dev deployt. Keine Migrationen. `pnpm e2e` gegen dev grün (350, 1 fremder
+Flaky in `protokoll-suche.spec.ts`, Wiederholung grün); Mustang-CLI 2.27.0: Test-PDFs mit Einzeldatum und mit Zeitraum PDF/A-3b konform,
+XML valid, ohne Warnung; Browser-Check auf dev (Mitglieder-Ansicht am Telefon, Käuferreferenz, Regeltexte) ohne Befund.
+
+- **Datenexport:** `rechnungen.csv` hat zusätzlich `empfaenger_strasse`, `empfaenger_plz`, `empfaenger_ort`, `empfaenger_land`
+  und `empfaenger_kaeuferreferenz` (Snapshot aus `fin_rechnungen`), `rechnungsposten.csv` `einheit_code`. `index.xml` und
+  `beschreibung.txt` entstehen aus `DATENEXPORT_TABELLEN` und enthalten die Spalten damit automatisch.
+- **Empfänger-Auswahl:** `RechnungEmpfaengerFeld` zeigt unter der Anschrift die Käuferreferenz.
+- **Schematron-Meldungen:** deutscher Kurztext je Regel-ID (`packages/shared/src/eRechnung/eRechnungRegeln.ts`, `regelText`),
+  darunter klein die Originalmeldung mit Regel-ID, nicht mehr eingeklappt; unbekannte Regeln zeigen nur die Originalmeldung.
+  Gespeichert wird weiter der Originaltext, alte Prüfergebnisse bekommen die Texte damit auch. BR-DE-Regeln (XRechnung) stehen
+  nicht drin: unser Regelwerk ist das CEN-EN16931-Schematron, es meldet sie nie.
+- **Mitglieder:** `MeinBelegPage` zeigt bei einer eingereichten E-Rechnung die `ERechnungAnsicht` (nur lesend);
+  `EinreichungDetailDto` trägt `eRechnung` und `eRechnungPruefung`.
+- **Kopieren eines Entwurfs:** übernimmt bewusst keine E-Rechnung-Daten (`fremdNummer`, `eRechnungPosition`, `privat`). Eine Kopie
+  ist die Vorlage für einen neuen Einkauf mit neuer Rechnung; Rechnungsnummer und Positionsbezüge der alten Rechnung würden sofort
+  eine Dublette (`nummer_doppelt`) derselben Rechnung erzeugen.
+- **Leistungsdatum im XML:** `ApplicableHeaderTradeDelivery` ist nie mehr leer: ohne Zeitraum BT-72 = Leistungsdatum, mit
+  Zeitraum BT-72 = Ende des Zeitraums (Leistungszeitpunkt = Vollendung) plus BG-14 `BillingSpecifiedPeriod`. Damit entfällt die
+  Mustang-Warnung PEPPOL-EN16931-R008. Registrierte Rechnungen bleiben unverändert (fester Snapshot, kein erneuter Abgleich).
+- **Offen:** Am Telefon ist im
+  Alert „Rechnungssteller nicht gefunden“ (`BelegERechnung`) der Button „Rechnungssteller … anlegen“ abgeschnitten (bestand schon
+  vorher; nicht hier behoben, weil E3 dieselbe Komponente ändert).
+
+## Vor dem Start auf prod
+
+Sache des Vorstands, nicht einer Umsetzungs-Session:
+
+- [ ] Postfach `rechnung@c4-leipzig.de` und Secret-Abschnitt `rechnungsmail` in `c4-prod-secrets` (`adresse`, `benutzer`,
+      `passwort`, `imapHost`; optional `imapPort`, `imapTls`, `ordnerEingang`, `ordnerVerarbeitet`, SMTP-Felder; die Standards
+      reichen bei netcup).
+- [ ] Rechnungs-Einstellungen auf prod pflegen: Anschrift, Ansprechpartner:in, USt-IdNr. oder Registereintrag.
+- [ ] Lieferanten informieren: E-Rechnungen an `rechnung@c4-leipzig.de`.
+- [ ] Prod-Release (Tag `v*`, Freigabe im Environment `prod`).
 
 ## Spikes (vor bzw. am Anfang der jeweiligen Phase)
 
@@ -884,3 +917,19 @@ Vorbedingung: Testuser2 angemeldet; gestellte Rechnung mit PDF (gern direkt nach
    Erwartet:
 
 - Dialog geschlossen; Badge „versendet“ im Kopf; im Abschnitt „Versand“ oben ein neuer Eintrag mit Badge „Selbst versendet“, „Von: Testuser2“ und „Notiz: E2E selbst verschickt“; ein vorhandener „Mail“-Eintrag steht darunter.
+
+### Mitglied reicht E-Rechnung (XML) ein und sieht lesbare Ansicht
+
+Route: /belege/einreichen, danach /belege/<id> · Breite: Telefon · Spec: e-rechnung.spec.ts
+Vorbedingung: Angemeldet als Testuser3 (Mitglied). Gültige CII-XML-Datei mit Rechnungsnummer `E2E-2026-04711` (Fixture `cii-en16931-grosshandel`), Gesamtbetrag 199,46 €.
+
+1. Öffne Link "Meine Belege", dann Link "Beleg einreichen"
+2. Datei `e2e-mitglied.xml` in "Beleg-Datei" wählen (Button "Datei wählen", Dateiauswahl)
+3. Warten bis der Text "Datei wird geprüft …" verschwindet; Hinweis "E-Rechnung (XML): Für diese Datei gibt es keine Bildvorschau" und Link "Original herunterladen" sind sichtbar
+4. Feld "Betrag" = "199,46"
+5. Feld "Rechnungssteller" = "E2E Großhandel"
+6. Klick Button "Einreichen"
+7. In der Liste "Meine Belege" Klick auf den Eintrag "E2E Großhandel" (Status "Eingereicht")
+   Erwartet: Detailseite zeigt "E-Rechnung geprüft: keine Auffälligkeiten", Überschrift "E-Rechnung" mit Badges "Rechnung" und "EN16931", Button/Link "Original herunterladen", Rechnungsnummer "E2E-2026-04711", Rechnungsdatum "03.12.2026", Leistungsdatum "02.12.2026", Verkäufer "Großhandel Muster GmbH", Käufer "Beispiel-Verein e. V.", Position "1. Salatgurken", Position "4. Einwegbecher 0,3 l (Karton à 1000 Stück)", Brutto "199,46 €", Zahlbetrag "199,46 €", Zahlung "IBAN: DE02120300000000202051". Der Text "keine Bildvorschau" erscheint nicht auf der Detailseite. Es gibt keine Privat-Schalter. Keine horizontale Scrollleiste (scrollWidth gleich innerWidth).
+8. Klick Button "Zurückziehen", im Dialog Klick Button "Zurückziehen"
+   Erwartet: Weiterleitung auf /belege; Liste enthält "E2E Großhandel" nicht mehr.

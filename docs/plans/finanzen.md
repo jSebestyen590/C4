@@ -124,7 +124,8 @@ Keine Fehler:
 
 Abhängigkeiten: 0 → (1, 2, 4 parallel) → 3 (braucht 1) → 5 → 6 → 7; 8 braucht 4; 9 braucht 4 und
 wächst mit; Ü läuft vor dem Stichtag; 10 kommt zuletzt; 11 ist unabhängig und lohnt sich, sobald
-mehrere Unterseiten stehen; 12 braucht 4a (und 9 für den gemeinsamen CSV-Export).
+mehrere Unterseiten stehen; 12 braucht 4a (und 9 für den gemeinsamen CSV-Export); 13 kommt als eine der
+letzten, wenn alle Tabellen stehen (nach 6, 10, Ü und E3).
 
 ### Scheibe 0: Fundament
 
@@ -330,6 +331,28 @@ Zahlweg) und Stornos aus `fin_buchungen.storno_von`; ab 4b zusätzlich das Einre
 - CSV-Export wie die übrigen Auswertungen (Scheibe 9). Rechte `finanzen:lesen`; Mitglieder sehen
   ihre eigenen Auslagen als Karte „Meine Auslagen“ auf „Meine Belege“ (mobile first, umgesetzt).
 
+### Scheibe 13: Abnahme Datenexport
+
+Der Datenexport (`docs/finanzen.md`, „Datenexport“) wächst mit jeder Scheibe; neue Felder wurden schon einmal vergessen
+(`einheitCode`, Empfänger-Anschrift der Rechnungen, nachgeholt in der E-Rechnung-Lücken-Runde). Bevor wir uns bei einer
+Betriebsprüfung darauf verlassen, testen wir ihn als eine der letzten Scheiben einmal vollständig, mit echten Daten nach der
+Übernahme (Ü):
+
+- **Vollständigkeit:** Jede Finanzen-Tabelle in `packages/api/src/db/schema.ts` (`fin_*`) gegen `DATENEXPORT_TABELLEN`
+  abgleichen: Jede steuerlich relevante Spalte steht im Export oder ist begründet weggelassen (Liste in der Scheibe). Dazu ein
+  Unit-Test, der neue `fin_*`-Spalten ohne Eintrag im Export oder in der Ausnahmeliste rot macht, damit es nicht wieder passiert.
+- **Inhalt:** Summen aus den CSVs gegen die App (Saldenliste, Auswertungen, Kassen-, Bank- und Buchsalden) für ein ganzes Jahr
+  und für einen Monat; Zeitraumgrenzen (Buchung am 31.12./01.01., Storno im Folgemonat, festgeschriebene Monate); Hash-Kette aus
+  `buchungen.csv` unabhängig nachrechnen.
+- **Format:** UTF-8 mit Umlauten, Trenner, CRLF, Beträge und Datum wie im Index beschrieben, leere Werte, Texte mit `;`,
+  Anführungszeichen und Zeilenumbrüchen; `index.xml` gegen die GDPdU-DTD; Import in ein Prüfprogramm, das das Finanzamt nutzt
+  (z. B. IDEA oder einen GDPdU-Viewer), falls verfügbar, sonst mit der Steuerberatung abstimmen.
+- **Mit Belegdateien:** Export eines vollen Jahres im Hintergrund (Dauer, Lambda-Timeout, ZIP-Größe), SHA-256 jeder Datei, alle
+  Pfade in `belege.csv`, `beleg_eingang.csv` und `rechnungen.csv` zeigen auf vorhandene Dateien (Belege, Mails, Rechnungs-PDFs
+  und -XML).
+- **Ergebnis:** Lücken beheben, Verfahrensdokumentation und `beschreibung.txt` nachziehen, Prüfprotokoll in der Plan-Datei der
+  Scheibe festhalten.
+
 ### Später
 
 Verweis
@@ -360,23 +383,24 @@ FinTS-Überweisungen, E-Rechnung.
 
 ## Stand
 
-| Scheibe                   | Stand                                                                                                                                                                                                                                                                                                                                             |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0 Fundament               | umgesetzt (PR #31); Arbeitsseiten desktop first nachgezogen, Idempotenz-Schlüssel; keine eigene DB-Rolle ([Spike](./finanzen-spike-dsql-rolle.md))                                                                                                                                                                                                |
-| 1 Bargeld                 | umgesetzt (PR #55)                                                                                                                                                                                                                                                                                                                                |
-| 2 Buch                    | umgesetzt (siehe [buch.md](../buch.md)); Push bei Überzug nach jeder Abrechnung                                                                                                                                                                                                                                                                   |
-| 3 Barkassen               | umgesetzt (PR #87, siehe [finanzen.md](../finanzen.md), „Barkassen“)                                                                                                                                                                                                                                                                              |
-| 4 Belege                  | 4a, 4b und 4c umgesetzt ([finanzen-belege-4c.md](./finanzen-belege-4c.md), [finanzen-belege.md](./finanzen-belege.md), [finanzen-belege-4b.md](./finanzen-belege-4b.md), „Belege“ in [finanzen.md](../finanzen.md))                                                                                                                               |
-| 5 GoBD-Abschluss          | umgesetzt (PR #97), Plan [finanzen-gobd.md](./finanzen-gobd.md)                                                                                                                                                                                                                                                                                   |
-| 6 Konto                   | offen (FinTS-Produktregistrierung beantragen)                                                                                                                                                                                                                                                                                                     |
-| 7 SumUp                   | umgesetzt, Plan [finanzen-sumup.md](./finanzen-sumup.md); Auszahlungs-Abgleich folgt mit Scheibe 6                                                                                                                                                                                                                                                |
-| 8 Rechnungen              | umgesetzt, Plan [finanzen-rechnungen.md](./finanzen-rechnungen.md); Aufschlag gestrichen                                                                                                                                                                                                                                                          |
-| 9 Auswertungen            | umgesetzt (PR #117), Plan [finanzen-auswertungen.md](./finanzen-auswertungen.md)                                                                                                                                                                                                                                                                  |
-| Ü Übernahme               | umgesetzt (PR #121), Plan [finanzen-uebernahme.md](./finanzen-uebernahme.md)                                                                                                                                                                                                                                                                      |
-| 10 Unentgeltliche Abgaben | offen                                                                                                                                                                                                                                                                                                                                             |
-| 11 Navigation             | offen (Untermenü; Idee „zwei Seiten nebeneinander" noch zu durchdenken)                                                                                                                                                                                                                                                                           |
-| 12 Auslagen-Auswertung    | umgesetzt, Plan [finanzen-auslagen.md](./finanzen-auslagen.md)                                                                                                                                                                                                                                                                                    |
-| E-Rechnung                | E1 (Eingang per Upload) umgesetzt, Branch `e-rechnung-eingang`; E2 (Postfach-Abruf, Posteingang) umgesetzt, Branch `e-rechnung-postfach`, noch nicht auf dev; Ausgang: A1 und A2 umgesetzt, A3 (Versand per Mail) umgesetzt, Branch `e-rechnung-versand`, auf dev; Plan [e-rechnung.md](./e-rechnung.md) (Eingang 2027, Ausgang ZUGFeRD bis 2028) |
+| Scheibe                   | Stand                                                                                                                                                                                                                                                                                                                                       |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0 Fundament               | umgesetzt (PR #31); Arbeitsseiten desktop first nachgezogen, Idempotenz-Schlüssel; keine eigene DB-Rolle ([Spike](./finanzen-spike-dsql-rolle.md))                                                                                                                                                                                          |
+| 1 Bargeld                 | umgesetzt (PR #55)                                                                                                                                                                                                                                                                                                                          |
+| 2 Buch                    | umgesetzt (siehe [buch.md](../buch.md)); Push bei Überzug nach jeder Abrechnung                                                                                                                                                                                                                                                             |
+| 3 Barkassen               | umgesetzt (PR #87, siehe [finanzen.md](../finanzen.md), „Barkassen“)                                                                                                                                                                                                                                                                        |
+| 4 Belege                  | 4a, 4b und 4c umgesetzt ([finanzen-belege-4c.md](./finanzen-belege-4c.md), [finanzen-belege.md](./finanzen-belege.md), [finanzen-belege-4b.md](./finanzen-belege-4b.md), „Belege“ in [finanzen.md](../finanzen.md))                                                                                                                         |
+| 5 GoBD-Abschluss          | umgesetzt (PR #97), Plan [finanzen-gobd.md](./finanzen-gobd.md)                                                                                                                                                                                                                                                                             |
+| 6 Konto                   | offen (FinTS-Produktregistrierung beantragen)                                                                                                                                                                                                                                                                                               |
+| 7 SumUp                   | umgesetzt, Plan [finanzen-sumup.md](./finanzen-sumup.md); Auszahlungs-Abgleich folgt mit Scheibe 6                                                                                                                                                                                                                                          |
+| 8 Rechnungen              | umgesetzt, Plan [finanzen-rechnungen.md](./finanzen-rechnungen.md); Aufschlag gestrichen                                                                                                                                                                                                                                                    |
+| 9 Auswertungen            | umgesetzt (PR #117), Plan [finanzen-auswertungen.md](./finanzen-auswertungen.md)                                                                                                                                                                                                                                                            |
+| Ü Übernahme               | umgesetzt (PR #121), Plan [finanzen-uebernahme.md](./finanzen-uebernahme.md)                                                                                                                                                                                                                                                                |
+| 10 Unentgeltliche Abgaben | offen                                                                                                                                                                                                                                                                                                                                       |
+| 11 Navigation             | offen (Untermenü; Idee „zwei Seiten nebeneinander" noch zu durchdenken)                                                                                                                                                                                                                                                                     |
+| 12 Auslagen-Auswertung    | umgesetzt, Plan [finanzen-auslagen.md](./finanzen-auslagen.md)                                                                                                                                                                                                                                                                              |
+| 13 Abnahme Datenexport    | offen (als eine der letzten Scheiben, nach Ü)                                                                                                                                                                                                                                                                                               |
+| E-Rechnung                | E1, E2, A1, A2, A3 umgesetzt und in `main` (Eingang per Upload und Postfach, Ausgang ZUGFeRD mit Versand per Mail); Lücken-Runde Branch `e-rechnung-luecken`; E3 (Positions-Zuordnung) in Arbeit; offen: Voraussetzungen für prod (Postfach, Secret, Einstellungen, Release), siehe [e-rechnung.md](./e-rechnung.md#vor-dem-start-auf-prod) |
 
 ## Verifikation (je Scheibe)
 
