@@ -30,6 +30,8 @@ export const finanzenKeys = {
     ['finanzen', 'kassenAbrechnungVorschau', kontoId] as const,
   rechnungssteller: (filter: { archiviert: boolean }) =>
     ['finanzen', 'rechnungssteller', filter] as const,
+  zuordnungen: (rechnungsstellerId: string | undefined) =>
+    ['finanzen', 'rechnungssteller', 'zuordnungen', rechnungsstellerId] as const,
   belege: (filter: Record<string, unknown>) => ['finanzen', 'belege', filter] as const,
   beleg: (id: string | undefined) => ['finanzen', 'beleg', id] as const,
   belegEntwurf: (id: string | undefined) => ['finanzen', 'belegEntwurf', id] as const,
@@ -98,6 +100,20 @@ export function useRechnungssteller(archiviert: boolean) {
     queryFn: async () =>
       unwrap(
         await api.finanzen.rechnungssteller.$get({ query: archiviert ? { archiviert: '1' } : {} }),
+      ),
+  });
+}
+
+/** Stored position mappings of a Rechnungssteller (E-Rechnung). */
+export function useZuordnungen(rechnungsstellerId: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: finanzenKeys.zuordnungen(rechnungsstellerId),
+    queryFn: async () =>
+      unwrap(
+        await api.finanzen.rechnungssteller[':id'].zuordnungen.$get({
+          param: { id: rechnungsstellerId },
+        }),
       ),
   });
 }

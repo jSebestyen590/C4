@@ -64,6 +64,7 @@ import {
 import { useAuth } from '../auth';
 import { BelegPostenZeile } from '../BelegPostenZeile';
 import { BelegBuchenDialog } from '../BelegBuchenDialog';
+import { WareZuordnenDialog } from '../WareZuordnenDialog';
 import { BelegDateiFeld } from '../BelegDatei';
 import { BelegERechnung } from '../BelegERechnung';
 import {
@@ -84,7 +85,10 @@ import {
   privatCentVon,
   privatAlleZuruecknehmen,
   privatUmschalten,
+  gemerkteZuordnungen,
   vorschlagUebernehmen,
+  wareZuordnen,
+  zuordnungMerkenUmschalten,
   neuerPosten,
   POSTEN_REIHENFOLGE,
   postenHinzufuegen,
@@ -226,6 +230,7 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
   const [dialog, setDialog] = useState(false);
   const [warnungen, setWarnungen] = useState<BelegWarnungDto[]>([]);
   const [verwerfen, setVerwerfen] = useState(false);
+  const [wareZuordnenKey, setWareZuordnenKey] = useState<string | null>(null);
   const [einreichungVerwerfen, setEinreichungVerwerfen] = useState(false);
   // Search text of the Rechnungssteller select (controlled, like the Ware search).
   const [rsSuche, setRsSuche] = useState('');
@@ -617,6 +622,30 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
       return { ...f, posten: 'art' in patch ? postenSortieren(posten) : posten };
     });
   };
+  const wareZuordnenPosition = (() => {
+    const index = form.posten.find((p) => p.key === wareZuordnenKey)?.eRechnungPosition;
+    return index == null ? undefined : eRechnung?.modell?.positionen[index];
+  })();
+  const wareZuordnenAnwenden = (
+    key: string,
+    position: NonNullable<typeof wareZuordnenPosition>,
+    wareId: string,
+    gebindeId: string,
+    faktorMilli: number,
+  ) => {
+    const ware = (belegWaren.data ?? []).find((w) => w.id === wareId);
+    if (!ware) return;
+    aendern((f) => ({
+      ...f,
+      posten: postenSortieren(
+        f.posten.map((p) =>
+          p.key === key ? wareZuordnen(p, position, ware, gebindeId, faktorMilli) : p,
+        ),
+      ),
+    }));
+    setWareZuordnenKey(null);
+  };
+  const zuordnungMerken = (key: string) => aendern((f) => zuordnungMerkenUmschalten(f, key));
   const postenEntfernen = (key: string) =>
     aendern((f) => {
       const rest = f.posten.filter((x) => x.key !== key);
@@ -937,6 +966,7 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
                       eRechnung.modell!,
                       i,
                       eRechnungKategorieId(f, eRechnung.kategorieId),
+                      eRechnung.zuordnungen,
                     ),
                   )
                 }
@@ -947,6 +977,7 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
                       f,
                       eRechnung.modell!,
                       eRechnungKategorieId(f, eRechnung.kategorieId),
+                      eRechnung.zuordnungen,
                     ),
                   )
                 }
@@ -995,6 +1026,8 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
                   versucht={versucht}
                   eigenbeleg={eigenbeleg}
                   onNeueWare={neueWareFn}
+                  onZuordnungMerken={zuordnungMerken}
+                  onWareZuordnen={eRechnung?.modell ? setWareZuordnenKey : undefined}
                   onAendern={postenAendern}
                   onEntfernen={postenEntfernen}
                 />
@@ -1016,6 +1049,10 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
                       versucht={versucht}
                       kannEntfernen={form.posten.length > 1}
                       onNeueWare={neueWareFn}
+                      onZuordnungMerken={() => zuordnungMerken(p.key)}
+                      onWareZuordnen={
+                        eRechnung?.modell ? () => setWareZuordnenKey(p.key) : undefined
+                      }
                       onAendern={(patch) => postenAendern(p.key, patch)}
                       onEntfernen={() => postenEntfernen(p.key)}
                     />
@@ -1317,6 +1354,12 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
             privatMitglied={
               (mitglieder.data ?? []).find((m) => m.sub === form.privatMitgliedId) ?? null
             }
+            zuordnungen={gemerkteZuordnungen(
+              gefuellt,
+              eRechnung?.modell ?? null,
+              belegWaren.data ?? [],
+              nameVon,
+            )}
             warnungen={warnungen}
             laeuft={buchen.isPending}
             fehler={
@@ -1328,6 +1371,22 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
             }
             onBuchen={(bestaetigt) => buchen.mutate(bestaetigt)}
             onClose={() => setDialog(false)}
+          />
+        )}
+        {wareZuordnenKey && wareZuordnenPosition && (
+          <WareZuordnenDialog
+            position={wareZuordnenPosition}
+            waren={belegWaren.data ?? []}
+            onZuordnen={(wareId, gebindeId, faktorMilli) =>
+              wareZuordnenAnwenden(
+                wareZuordnenKey,
+                wareZuordnenPosition,
+                wareId,
+                gebindeId,
+                faktorMilli,
+              )
+            }
+            onClose={() => setWareZuordnenKey(null)}
           />
         )}
         {neueWare && (

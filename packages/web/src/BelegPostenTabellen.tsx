@@ -47,6 +47,7 @@ import { NUR_RAND_KLASSE } from './FeldZeile';
 import { satzOptionen, useSteuersaetze } from './steuersaetze';
 import { HILFE } from './finanzenHilfe';
 import { InfoHinweis } from './InfoHinweis';
+import { hatZuordnung, ZuordnungsAktionen } from './ZuordnungsAktionen';
 
 const TITEL: Record<BelegPostenArt, string> = {
   ware: 'Waren',
@@ -121,6 +122,10 @@ interface Gemeinsam {
   eigenbeleg?: boolean;
   /** Opens "Neue Ware anlegen" for the row with the item key and the typed search text; unset = not allowed. */
   onNeueWare?: (key: string, suche: string) => void;
+  /** Switches "Zuordnung merken" of an e-invoice item; unset = no switch. */
+  onZuordnungMerken?: (key: string) => void;
+  /** Opens "Ware zuordnen" for a Kategorie item of an e-invoice; unset = no action. */
+  onWareZuordnen?: (key: string) => void;
 }
 
 /** Amount (incl. deposit) and deposit part of a filled item, by item key. */
@@ -189,6 +194,8 @@ export function BelegPostenTabelle({
   versucht,
   eigenbeleg = false,
   onNeueWare,
+  onZuordnungMerken,
+  onWareZuordnen,
   onAendern,
   onEntfernen,
 }: Readonly<
@@ -202,6 +209,12 @@ export function BelegPostenTabelle({
 >) {
   const spalten = SPALTEN[art].filter((s) => !(eigenbeleg && s.name === 'Steuer %'));
   const preisLabel = modus === 'netto' ? 'netto' : 'brutto';
+  // Room for the mapping icons next to the delete icon (Kategorie: Ware zuordnen, Merken, Entfernen).
+  const aktionenBreite = zeilen.some((z) => !z.leer && hatZuordnung(z.p))
+    ? art === 'kategorie' && onWareZuordnen
+      ? 120
+      : 80
+    : 44;
   const letzterGefuellt = zeilen.filter((z) => !z.leer).at(-1)?.p.key;
   const meldungen = versucht
     ? zeilen.flatMap(({ p, nr }) =>
@@ -241,7 +254,7 @@ export function BelegPostenTabelle({
                   {s.preis && ` (${preisLabel})`}
                 </Table.Th>
               ))}
-              <Table.Th w={44} aria-label="Entfernen" />
+              <Table.Th w={aktionenBreite} aria-label="Aktionen" />
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
@@ -258,6 +271,8 @@ export function BelegPostenTabelle({
                 versucht={versucht}
                 eigenbeleg={eigenbeleg}
                 onNeueWare={onNeueWare}
+                onZuordnungMerken={onZuordnungMerken && (() => onZuordnungMerken(z.p.key))}
+                onWareZuordnen={onWareZuordnen && (() => onWareZuordnen(z.p.key))}
                 onAendern={(patch) => onAendern(z.p.key, patch)}
                 onEntfernen={() => onEntfernen(z.p.key)}
               />
@@ -289,6 +304,8 @@ function PostenTabellenZeile({
   versucht,
   eigenbeleg,
   onNeueWare,
+  onZuordnungMerken,
+  onWareZuordnen,
   onAendern,
   onEntfernen,
 }: Readonly<{
@@ -303,6 +320,8 @@ function PostenTabellenZeile({
   versucht: boolean;
   eigenbeleg: boolean;
   onNeueWare?: (key: string, suche: string) => void;
+  onZuordnungMerken?: () => void;
+  onWareZuordnen?: () => void;
   onAendern: (patch: Partial<PostenZeile>) => void;
   onEntfernen: () => void;
 }>) {
@@ -554,15 +573,22 @@ function PostenTabellenZeile({
       )}
       <Table.Td>
         {!leer && (
-          <ActionIcon
-            variant="subtle"
-            color="red"
-            size={36}
-            aria-label={`${zeile} entfernen`}
-            onClick={onEntfernen}
-          >
-            <IconTrash size={18} />
-          </ActionIcon>
+          <Group gap={0} wrap="nowrap" justify="flex-end">
+            <ZuordnungsAktionen
+              p={p}
+              onMerken={onZuordnungMerken}
+              onWareZuordnen={onWareZuordnen}
+            />
+            <ActionIcon
+              variant="subtle"
+              color="red"
+              size={36}
+              aria-label={`${zeile} entfernen`}
+              onClick={onEntfernen}
+            >
+              <IconTrash size={18} />
+            </ActionIcon>
+          </Group>
         )}
       </Table.Td>
     </Table.Tr>

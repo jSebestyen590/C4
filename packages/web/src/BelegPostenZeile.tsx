@@ -41,6 +41,7 @@ import { BETRAG_STIL } from './finanzenDaten';
 import { HILFE } from './finanzenHilfe';
 import { FeldLabel } from './InfoHinweis';
 import { FeldZeile } from './FeldZeile';
+import { ZuordnungsAktionen } from './ZuordnungsAktionen';
 import { satzOptionen, useSteuersaetze } from './steuersaetze';
 
 /**
@@ -61,6 +62,8 @@ export function BelegPostenZeile({
   versucht,
   kannEntfernen,
   onNeueWare,
+  onZuordnungMerken,
+  onWareZuordnen,
   onAendern,
   onEntfernen,
 }: Readonly<{
@@ -80,6 +83,10 @@ export function BelegPostenZeile({
   kannEntfernen: boolean;
   /** Opens "Neue Ware anlegen" with the typed search text; unset = not allowed. */
   onNeueWare?: (key: string, suche: string) => void;
+  /** Switches "Zuordnung merken" of an e-invoice item; unset = no switch. */
+  onZuordnungMerken?: () => void;
+  /** Opens "Ware zuordnen" for a Kategorie item of an e-invoice; unset = no action. */
+  onWareZuordnen?: () => void;
   onAendern: (patch: Partial<PostenZeile>) => void;
   onEntfernen: () => void;
 }>) {
@@ -110,16 +117,24 @@ export function BelegPostenZeile({
             onChange={(v) => onAendern(artWechselPatch(v as BelegPostenArt))}
             data={BELEG_POSTEN_ARTEN.map((a) => ({ value: a, label: BELEG_POSTEN_ART_LABELS[a] }))}
           />
-          <ActionIcon
-            variant="subtle"
-            color="red"
-            size={42}
-            aria-label={`Posten ${index + 1} entfernen`}
-            disabled={!kannEntfernen}
-            onClick={onEntfernen}
-          >
-            <IconTrash size={20} />
-          </ActionIcon>
+          <Group gap={0} wrap="nowrap">
+            <ZuordnungsAktionen
+              p={p}
+              groesse={42}
+              onMerken={onZuordnungMerken}
+              onWareZuordnen={onWareZuordnen}
+            />
+            <ActionIcon
+              variant="subtle"
+              color="red"
+              size={42}
+              aria-label={`Posten ${index + 1} entfernen`}
+              disabled={!kannEntfernen}
+              onClick={onEntfernen}
+            >
+              <IconTrash size={20} />
+            </ActionIcon>
+          </Group>
         </Group>
 
         {p.art === 'ware' && (

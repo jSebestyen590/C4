@@ -28,6 +28,9 @@ import {
   privatCentVon,
   privatHinweis,
   privatAlleZuruecknehmen,
+  wareZuordnen,
+  gemerkteZuordnungen,
+  zuordnungMerkenUmschalten,
   privatUmschalten,
   vorschlagUebernehmen,
   ohneERechnung,
@@ -723,6 +726,117 @@ describe('E-Rechnung im Formular', () => {
     expect(f.privatPositionen).toEqual([]);
     expect(f.privatMitgliedId).toBeNull();
     expect(f.posten.map((p) => p.text)).toEqual(['Cola', 'Pfand Kasten']);
+  });
+
+  it('wandelt einen Kategorie-Posten per Ware zuordnen um und merkt die Zuordnung', () => {
+    const start = vorschlagUebernehmen(leeresFormular(), vorschlag, 'k1', null);
+    const cola = start.posten[0]!;
+    expect(cola.zuordnungMerken).toBe(false);
+    const ware = wareZuordnen(
+      cola,
+      { mengeMilli: 2000 },
+      { id: 'w1', kategorieId: 'k9' },
+      'g1',
+      20000,
+    );
+    expect(ware).toMatchObject({
+      art: 'ware',
+      wareId: 'w1',
+      gebindeId: 'g1',
+      pfandCent: null,
+      kategorieId: 'k9',
+      anzahl: '40',
+      einzelpreisCent: 25,
+      steuersatz: 1900,
+      eRechnungPosition: 0,
+      zuordnungMerken: true,
+    });
+    expect(ware.preisExaktCent).toBeNull();
+    const daten = formularZuDaten({ ...start, posten: [ware] }).posten[0]!;
+    expect(daten).toMatchObject({
+      art: 'ware',
+      anzahlMilli: 40000,
+      gesamtCent: null,
+      eRechnungPosition: 0,
+      zuordnungMerken: true,
+    });
+  });
+
+  it('behält den Betrag beim Zuordnen und schaltet das Merken um', () => {
+    const start = vorschlagUebernehmen(leeresFormular(), vorschlag, 'k1', null);
+    const brot = start.posten[1]!;
+    const ware = wareZuordnen(
+      brot,
+      { mengeMilli: 1000 },
+      { id: 'w2', kategorieId: null },
+      'g2',
+      1000,
+    );
+    expect(ware).toMatchObject({ anzahl: '1', einzelpreisCent: 500, kategorieId: 'k1' });
+    const f = { ...start, posten: [start.posten[0]!, ware] };
+    const aus = zuordnungMerkenUmschalten(f, ware.key);
+    expect(aus.posten[1]!.zuordnungMerken).toBe(false);
+    expect(zuordnungMerkenUmschalten(aus, start.posten[0]!.key).posten[0]!.zuordnungMerken).toBe(
+      true,
+    );
+    expect(formularZuDaten(f).posten.find((x) => x.art === 'kategorie')).not.toHaveProperty(
+      'zuordnungMerken',
+    );
+  });
+
+  it('übernimmt Waren-Posten aus einer Zuordnung und nimmt sie nach privat zurück', () => {
+    const zuordnungen = [
+      {
+        schluesselArt: 'text' as const,
+        schluessel: 'cola',
+        ziel: 'ware' as const,
+        wareId: 'w1',
+        gebindeId: 'g1',
+        faktorMilli: 1000,
+        kategorieId: 'k9',
+      },
+    ];
+    const v = eRechnungVorbelegung(modell, 'k1', zuordnungen);
+    const start = vorschlagUebernehmen(leeresFormular(), v, 'k1', null);
+    expect(
+      start.posten.map((p) => [p.art, p.wareId, p.kategorieId, p.pfandCent, p.zuordnungMerken]),
+    ).toEqual([
+      ['ware', 'w1', 'k9', null, true],
+      ['kategorie', null, 'k1', null, false],
+    ]);
+    const privat = privatUmschalten(start, modell, 0, 'k1', zuordnungen);
+    expect(privat.posten.map((p) => p.art)).toEqual(['kategorie']);
+    const zurueck = privatUmschalten(privat, modell, 0, 'k1', zuordnungen);
+    expect(zurueck.posten.map((p) => [p.art, p.wareId, p.zuordnungMerken])).toEqual([
+      ['ware', 'w1', true],
+      ['kategorie', null, false],
+    ]);
+  });
+
+  it('listet die gemerkten Zuordnungen für die Buchungsübersicht', () => {
+    const start = vorschlagUebernehmen(leeresFormular(), vorschlag, 'k1', null);
+    const ware = wareZuordnen(
+      start.posten[0]!,
+      { mengeMilli: 1000 },
+      { id: 'w1', kategorieId: null },
+      'g1',
+      24000,
+    );
+    const waren = [
+      {
+        id: 'w1',
+        name: 'Club Mate',
+        gebinde: [{ id: 'g1', bezeichnung: 'Flasche' }],
+      },
+    ] as unknown as Parameters<typeof gemerkteZuordnungen>[2];
+    const liste = gemerkteZuordnungen([ware, start.posten[1]!], modell, waren, () => 'Büro');
+    expect(liste).toEqual([
+      { key: ware.key, rechnungstext: 'Cola', ziel: 'Club Mate · Flasche · Faktor 24' },
+    ]);
+    const kat = { ...start.posten[1]!, zuordnungMerken: true, text: 'Brot' };
+    expect(gemerkteZuordnungen([kat], modell, waren, () => 'Büro')[0]!.ziel).toBe(
+      'Artikel Brot → Büro',
+    );
   });
 
   it('ersetzt vorhandene Posten und behält den Rechnungssteller ohne Treffer', () => {

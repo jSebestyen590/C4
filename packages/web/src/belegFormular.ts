@@ -3,8 +3,10 @@ import {
   belegBerechnen,
   belegDateiTypNormalisieren,
   eRechnungVorbelegung,
+  faktorMilliAus,
   privatanteilBerechnen,
   belegPruefen,
+  postenBetrag,
   einzelpreisAusGesamt,
   postenZeilenLabel,
   STEUERSATZ_NOTFALL,
@@ -20,6 +22,8 @@ import {
   type BelegPostenArt,
   type BelegModus,
   type ERechnung,
+  type BelegWareDto,
+  type PositionsZuordnung,
   type ERechnungVorschlag,
   type ERechnungVorschlagPosten,
   type KontoDto,
@@ -54,8 +58,10 @@ export interface PostenZeile {
   wareId: string | null;
   gebindeId: string | null;
   pfandCent: number | null;
-  /** Kategorie items from an e-invoice: index of the position in `ERechnung.positionen`; else null. */
+  /** Items from an e-invoice (Kategorie, Ware): index of the position in `ERechnung.positionen`; else null. */
   eRechnungPosition: number | null;
+  /** E-invoice items: remember the mapping for the Rechnungssteller when booking. */
+  zuordnungMerken: boolean;
 }
 
 /** Typed correction of one tax rate (cent, both may be empty = 0). */
@@ -115,6 +121,7 @@ export const neuerPosten = (
   gebindeId: null,
   pfandCent: null,
   eRechnungPosition: null,
+  zuordnungMerken: false,
 });
 
 /** Order of the item kinds in a Beleg (and the three tables of the Finanzer:in form). */
@@ -360,13 +367,20 @@ function postenZuDaten(p: PostenZeile): BelegPosten {
       gebindeId: p.gebindeId,
       kategorieId: p.kategorieId,
       pfandCent: p.pfandCent,
+      ...(p.eRechnungPosition !== null && {
+        eRechnungPosition: p.eRechnungPosition,
+        ...(p.zuordnungMerken && { zuordnungMerken: true }),
+      }),
     };
   }
   return {
     art: 'kategorie',
     kategorieId: p.kategorieId,
     ...basis,
-    ...(p.eRechnungPosition !== null && { eRechnungPosition: p.eRechnungPosition }),
+    ...(p.eRechnungPosition !== null && {
+      eRechnungPosition: p.eRechnungPosition,
+      ...(p.zuordnungMerken && { zuordnungMerken: true }),
+    }),
   };
 }
 
@@ -461,7 +475,8 @@ function postenZuZeile(p: BelegPosten): PostenZeile {
     wareId: ware?.wareId ?? null,
     gebindeId: ware?.gebindeId ?? null,
     pfandCent: ware?.pfandCent ?? null,
-    eRechnungPosition: p.art === 'ware' ? null : (p.eRechnungPosition ?? null),
+    eRechnungPosition: p.eRechnungPosition ?? null,
+    zuordnungMerken: p.art !== 'leergut' && (p.zuordnungMerken ?? false),
   };
 }
 
@@ -610,27 +625,43 @@ export const vorschlagPostenZuZeile = (
   kategorieId: string | null,
 ): PostenZeile =>
   postenZuZeile(
-    p.art === 'leergut'
+    p.art === 'ware'
       ? {
-          art: 'leergut',
-          text: p.text,
+          art: 'ware',
+          wareId: p.wareId,
+          gebindeId: p.gebindeId,
+          kategorieId: p.kategorieId ?? kategorieId,
           eRechnungPosition: p.eRechnungPosition,
-          anzahlMilli: p.anzahlMilli,
-          einzelpreisCent: p.einzelpreisCent,
-          preisFormel: null,
-          steuersatz: p.steuersatz,
-        }
-      : {
-          art: 'kategorie',
-          kategorieId,
-          text: p.text,
-          eRechnungPosition: p.eRechnungPosition,
+          zuordnungMerken: p.zuordnungMerken,
           anzahlMilli: p.anzahlMilli,
           einzelpreisCent: p.einzelpreisCent,
           gesamtCent: p.gesamtCent,
           preisFormel: null,
           steuersatz: p.steuersatz,
-        },
+          pfandCent: null,
+        }
+      : p.art === 'leergut'
+        ? {
+            art: 'leergut',
+            text: p.text,
+            eRechnungPosition: p.eRechnungPosition,
+            anzahlMilli: p.anzahlMilli,
+            einzelpreisCent: p.einzelpreisCent,
+            preisFormel: null,
+            steuersatz: p.steuersatz,
+          }
+        : {
+            art: 'kategorie',
+            kategorieId,
+            text: p.text,
+            eRechnungPosition: p.eRechnungPosition,
+            ...(p.zuordnungMerken && { zuordnungMerken: true }),
+            anzahlMilli: p.anzahlMilli,
+            einzelpreisCent: p.einzelpreisCent,
+            gesamtCent: p.gesamtCent,
+            preisFormel: null,
+            steuersatz: p.steuersatz,
+          },
   );
 
 /** Kategorie of the items that come from the e-invoice (the first one that has one), else `vorgabe`. */
@@ -681,9 +712,10 @@ export function privatAlleZuruecknehmen(
   f: BelegFormular,
   modell: ERechnung,
   kategorieId: string | null,
+  zuordnungen: readonly PositionsZuordnung[] = [],
 ): BelegFormular {
   const zurueck = [...f.privatPositionen].reduce(
-    (acc, i) => privatUmschalten(acc, modell, i, kategorieId),
+    (acc, i) => privatUmschalten(acc, modell, i, kategorieId, zuordnungen),
     f,
   );
   return { ...zurueck, privatPositionen: [], privatMitgliedId: null };
@@ -698,10 +730,11 @@ export function privatUmschalten(
   modell: ERechnung,
   index: number,
   kategorieId: string | null,
+  zuordnungen: readonly PositionsZuordnung[] = [],
 ): BelegFormular {
   if (f.privatPositionen.includes(index)) {
     const privatPositionen = f.privatPositionen.filter((i) => i !== index);
-    const vorschlag = eRechnungVorbelegung(modell, kategorieId).posten.find(
+    const vorschlag = eRechnungVorbelegung(modell, kategorieId, zuordnungen).posten.find(
       (p) => p.eRechnungPosition === index,
     );
     const posten = f.posten.filter((p) => !postenLeer(p));
@@ -735,6 +768,98 @@ export const ohneERechnung = (f: BelegFormular): BelegFormular => ({
   privatPositionen: [],
   privatMitgliedId: null,
   posten: f.posten.map((p) =>
-    p.eRechnungPosition === null ? p : { ...p, eRechnungPosition: null },
+    p.eRechnungPosition === null ? p : { ...p, eRechnungPosition: null, zuordnungMerken: false },
   ),
 });
+
+/** Switches "Zuordnung merken" of the item with this key (only items of an e-invoice have it). */
+export const zuordnungMerkenUmschalten = (f: BelegFormular, key: string): BelegFormular => ({
+  ...f,
+  posten: f.posten.map((p) =>
+    p.key === key && p.eRechnungPosition !== null && p.art !== 'leergut'
+      ? { ...p, zuordnungMerken: !p.zuordnungMerken }
+      : p,
+  ),
+});
+
+/** Whole Gebinde count (thousandths) of an invoice quantity: `mengeMilli × faktorMilli / 1000`, rounded. */
+export const anzahlMitFaktor = (mengeMilli: number, faktorMilli: number): number => {
+  const x = (mengeMilli * faktorMilli) / 1000;
+  return x < 0 ? -Math.round(-x) : Math.round(x);
+};
+
+/**
+ * Turns a Kategorie item of an e-invoice into a Ware item of the given Ware: Anzahl = invoice quantity ×
+ * `faktorMilli` (Gebinde per invoice unit), the exact line amount and the Steuersatz stay, no deposit (the
+ * invoice is authoritative), Kategorie from the Ware (else the item's), "Zuordnung merken" on.
+ */
+export function wareZuordnen(
+  p: PostenZeile,
+  position: { mengeMilli: number },
+  ware: Pick<BelegWareDto, 'id' | 'kategorieId'>,
+  gebindeId: string,
+  faktorMilli: number,
+): PostenZeile {
+  const alt = postenZuDaten(p);
+  const gesamtCent = alt.art === 'leergut' ? 0 : postenBetrag(alt);
+  const anzahlMilli = anzahlMitFaktor(position.mengeMilli, faktorMilli);
+  const exakt = anzahlMilli === 0 ? null : Number(((gesamtCent * 1000) / anzahlMilli).toFixed(6));
+  return {
+    ...p,
+    art: 'ware',
+    wareId: ware.id,
+    gebindeId,
+    pfandCent: null,
+    kategorieId: ware.kategorieId ?? p.kategorieId,
+    text: '',
+    anzahl: anzahlText(anzahlMilli),
+    einzelpreisCent: einzelpreisAusGesamt(gesamtCent, anzahlMilli),
+    preisExaktCent: exakt !== null && !Number.isInteger(exakt) ? exakt : null,
+    preisFormel: null,
+    zuordnungMerken: true,
+  };
+}
+
+/** One mapping that booking will remember: the invoice text and where it points to. */
+export interface GemerkteZuordnung {
+  key: string;
+  rechnungstext: string;
+  ziel: string;
+}
+
+/**
+ * The mappings booking remembers (items of the e-invoice with "Zuordnung merken"), for the summary before booking:
+ * Ware items show Ware, Gebinde and Faktor (Gebinde per invoice unit), Kategorie items Artikel and Kategorie.
+ */
+export function gemerkteZuordnungen(
+  posten: readonly PostenZeile[],
+  eRechnung: Pick<ERechnung, 'positionen'> | null,
+  waren: readonly BelegWareDto[],
+  kategorieName: (id: string | null) => string,
+): GemerkteZuordnung[] {
+  return posten.flatMap((p) => {
+    if (!eRechnung || p.eRechnungPosition === null || p.art === 'leergut' || !p.zuordnungMerken)
+      return [];
+    const position = eRechnung.positionen[p.eRechnungPosition];
+    if (!position) return [];
+    const rechnungstext = position.text.trim() || `Position ${p.eRechnungPosition + 1}`;
+    if (p.art === 'kategorie')
+      return [
+        {
+          key: p.key,
+          rechnungstext,
+          ziel: `Artikel ${p.text.trim() || '–'} → ${kategorieName(p.kategorieId) || 'ohne Kategorie'}`,
+        },
+      ];
+    const ware = waren.find((w) => w.id === p.wareId);
+    const gebinde = ware?.gebinde.find((g) => g.id === p.gebindeId);
+    const faktor = faktorMilliAus(anzahlLesen(p.anzahl) ?? 0, position.mengeMilli);
+    return [
+      {
+        key: p.key,
+        rechnungstext,
+        ziel: `${ware?.name ?? 'Ware'}${gebinde ? ` · ${gebinde.bezeichnung}` : ''}${faktor !== null ? ` · Faktor ${anzahlText(faktor)}` : ''}`,
+      },
+    ];
+  });
+}
