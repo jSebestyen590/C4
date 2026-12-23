@@ -1112,3 +1112,40 @@ Vorbedingung: XML aus der Fixture `cii-en16931-grosshandel` mit Verkäufer „E2
    Erwartet: Buttons „Ware zuordnen“, „Zuordnung merken“, „Posten N entfernen“ nebeneinander, je ≥ 42 × 42 px; kein horizontales Scrollen
 3. Klick Button „Entwurf verwerfen“, Klick „Verwerfen“
    Erwartet: Weiterleitung auf /finanzen/belege
+
+### Ware von der Belegseite bearbeiten, neues Gebinde anlegen
+
+Route: /finanzen/belege/neu (führt zu /finanzen/belege/entwurf/<id>) · Breite: Desktop · Spec: ja (ändert Daten: legt ein Gebinde an und ändert eine Ware; der Upload geht über das Datei-Eingabefeld, in Playwright mit setInputFiles)
+Vorbedingung: Eine Ware mit mindestens einem Gebinde, z. B. eine E2E-Ware (Testdaten-Prefix E2E, Gebinde "1l Flasche" ist auch ein vorhandenes). Der Rechnungssteller "Großhandel Muster GmbH" existiert. Datei e2e-e3-10.xml (Rechnung E2E-E3-010, Position 2 "Mineralwasser 1,5 l", 24 Stück, 10,00 € netto) liegt bereit. Die Spec sollte ein eindeutiges Gebinde anlegen (z. B. Zufallsanzahl, Prefix E2E), damit sich Läufe nicht überschneiden.
+
+1. Route /finanzen/belege/neu öffnen
+2. Datei e2e-e3-10.xml in das Upload-Feld "Beleg-Datei" hochladen (Button "Datei wählen")
+3. Erwartet: Feld "Rechnungssteller" = "Großhandel Muster GmbH", Feld "Rechnungsnummer" = "E2E-E3-010"
+4. Bei Position "Mineralwasser 1,5 l" Klick Button "Ware zuordnen"
+5. Dialog "Ware zuordnen": kein Feld "Gebinde je Rechnungseinheit" sichtbar; Feld "Ware" = "<E2E-Ware>" wählen
+6. Erwartet: Feld "Gebinde" vorbelegt (z. B. "1l Flasche"); Text "= 24 × 1l Flasche à 0,42 € (netto)"
+7. Klick Button "Ware bearbeiten (Gebinde)" neben "Gebinde"
+8. Erwartet: Dialog "Ware bearbeiten" mit Feld "Gebinde"
+9. Klick Button "Neues Gebinde"
+10. Dialog "Gebinde anlegen": Klick Tab "Mit Untergebinde"
+11. Feld "Untergebinde" = "1l Flasche"; Feld "Anzahl Untergebinde" = 8; Feld "Verpackungseinheit" = "Kasten"
+12. Erwartet: Text "Bezeichnung: 8 x 1l Flasche"
+13. Klick Button "Anlegen"
+14. Erwartet: Dialog "Gebinde anlegen" geschlossen; im Dialog "Ware bearbeiten" ist "8 x 1l Flasche" unter "Gebinde" ausgewählt
+15. Klick Button "Speichern" im Dialog "Ware bearbeiten"
+16. Erwartet: Dialog "Ware zuordnen" zeigt Gebinde "8 x 1l Flasche" und den Text "= 24 × 8 x 1l Flasche à 0,42 € (netto)"
+17. Klick Button "Zuordnen"
+18. Erwartet im Ware-Posten: Gebinde "8 x 1l Flasche", Anzahl = 24, Preis je Gebinde (netto) = 0,42, Pfand je Gebinde leer (Platzhalter "kein Pfand"), Text "Differenz: 0,00 €"
+19. Gebinde-Select im Posten auf "1l Flasche" wechseln, danach wieder auf "8 x 1l Flasche"
+20. Erwartet: Pfand je Gebinde bleibt leer, Anzahl 24, Differenz 0,00 €
+21. Klick Button "Entwurf verwerfen", dann Button "Verwerfen" im Bestätigungsdialog
+    Erwartet: Rückkehr auf /finanzen/belege; Beleg nicht gebucht
+    Hinweis für Pfand: Wechsel von einem Gebinde mit Pfand auf eins ohne ist hier nicht abgedeckt, dafür eine Ware mit einem Pfand-Gebinde als Vorbedingung nehmen und prüfen, dass das Pfand-Feld leer bleibt.
+
+### Stift im Ware-Posten bei Telefonbreite
+
+Route: /finanzen/belege/entwurf/<id> · Breite: Telefon (375x812) · Spec: nein (reine Anzeige; Größe und Überlauf deckt der Layout-Smoke-Test ab)
+Vorbedingung: Entwurf mit einem Ware-Posten (siehe oben)
+
+1. Im Ware-Posten (Tab "Ware (Lager)") Button "Ware bearbeiten (Gebinde)" neben dem Gebinde-Select suchen
+   Erwartet: Button 42x42 px rechts neben dem Gebinde-Select, nichts abgeschnitten, scrollWidth gleich innerWidth (375)
