@@ -37,6 +37,7 @@ import {
   zustandBilden,
   type RechnungDetailEintrag,
   type RechnungEinstellungenEintrag,
+  type RechnungVersandEintrag,
   type RechnungEmpfaengerErgebnis,
   type RechnungEntwurfEintrag,
   type RechnungListeEintrag,
@@ -117,6 +118,7 @@ export function createFakeRechnungenStore(k: RechnungenFakeKern): RechnungenStor
   const zahlungen: FakeZahlung[] = [];
   const dateien = new Map<string, { sha256: string; groesse: number; xmlSha256: string | null }>();
   const zaehler = new Map<number, number>();
+  const versandProtokoll: (RechnungVersandEintrag & { rechnungId: string })[] = [];
 
   const storniert = () => new Set(k.buchungen.flatMap((b) => (b.stornoVon ? [b.stornoVon] : [])));
   const aktiveZahlung = (id: string) => {
@@ -270,6 +272,26 @@ export function createFakeRechnungenStore(k: RechnungenFakeKern): RechnungenStor
             gesamtCent: p.gesamtCent,
           })),
         ),
+        rechnungVersand: versandProtokoll
+          .filter((v) => {
+            const tag = datumBerlin(new Date(v.gesendetAm));
+            return tag >= von && tag <= bis;
+          })
+          .map((v) => ({
+            id: v.id,
+            rechnungId: v.rechnungId,
+            art: v.art,
+            an: v.an.join(', '),
+            cc: v.cc.join(', '),
+            betreff: v.betreff,
+            text: v.text,
+            anhangName: v.anhangName,
+            anhangSha256: null,
+            messageId: v.messageId,
+            fehler: v.fehler,
+            gesendetVon: v.gesendetVon,
+            gesendetAm: v.gesendetAm,
+          })),
         rechnungszahlungen: zahlungenImZeitraum.map((z) => ({
           id: z.id,
           rechnungId: z.rechnungId,
@@ -280,7 +302,10 @@ export function createFakeRechnungenStore(k: RechnungenFakeKern): RechnungenStor
           erstelltVon: z.erstelltVon,
           erstelltAm: z.erstelltAm,
         })),
-      } satisfies Pick<DatenexportDaten, 'rechnungen' | 'rechnungsposten' | 'rechnungszahlungen'>;
+      } satisfies Pick<
+        DatenexportDaten,
+        'rechnungen' | 'rechnungsposten' | 'rechnungszahlungen' | 'rechnungVersand'
+      >;
     },
 
     async rechnungEinstellungen() {
@@ -563,6 +588,22 @@ export function createFakeRechnungenStore(k: RechnungenFakeKern): RechnungenStor
             }
           : null,
         datei: dateien.get(id) ?? null,
+        versand: versandProtokoll
+          .filter((v) => v.rechnungId === id)
+          .map((v) => ({
+            id: v.id,
+            art: v.art,
+            an: v.an,
+            cc: v.cc,
+            betreff: v.betreff,
+            text: v.text,
+            anhangName: v.anhangName,
+            messageId: v.messageId,
+            fehler: v.fehler,
+            gesendetVon: v.gesendetVon,
+            gesendetAm: v.gesendetAm,
+          }))
+          .reverse(),
         erstelltVon: r.erstelltVon,
         erstelltAm: r.erstelltAm,
       };
@@ -683,6 +724,25 @@ export function createFakeRechnungenStore(k: RechnungenFakeKern): RechnungenStor
       if (!r) return undefined;
       if (r.stornoVon) throw new RechnungKonflikt('Eine Stornorechnung lässt sich nicht kopieren.');
       return store.rechnungEntwurfAnlegen(entwurfAusRechnung(r), sub);
+    },
+
+    async versandProtokollieren(e) {
+      const id = randomUUID();
+      versandProtokoll.push({
+        id,
+        rechnungId: e.rechnungId,
+        art: e.art,
+        an: e.an,
+        cc: e.cc,
+        betreff: e.betreff,
+        text: e.text,
+        anhangName: e.anhangName,
+        messageId: e.messageId,
+        fehler: e.fehler,
+        gesendetVon: e.gesendetVon,
+        gesendetAm: new Date().toISOString(),
+      });
+      return id;
     },
 
     async rechnungDateiRegistrieren(id, datei) {

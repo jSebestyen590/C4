@@ -1,0 +1,1 @@
+CREATE INDEX ASYNC IF NOT EXISTS fin_rechnung_versand_rechnung_idx ON fin_rechnung_versand (rechnung_id)

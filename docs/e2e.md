@@ -91,7 +91,9 @@ Fachliche Abläufe werden erst zur Spec, wenn das Feature stabil ist (letzte Fee
   Mantine-Selects, `waehleMitglied`/`leereMehrfachauswahl` für Mitglieder-Mehrfachauswahlen, `dialog`, `berlinZeit`, `mitgliedWaehlen` für `MitgliedSelect`, `bestaetigen`, `meldungenSchliessen`, `keinHorizontalScroll`, `alsDesktop` für einen 1440x900-Kontext als Testuser2, `schreibeNotiz` für die Notizen eines Protokoll-Bausteins) und
   `api.ts` (`api(request, zustandsDatei?)` mit dem Login-Token aus `.auth/state.json` bzw. dem eines weiteren Testusers, Schulungs-Fabriken, Themen-Fabriken `legeThemaAn`/`raeumeThemenAuf`, `legeSitzungAn`/`raeumeSitzungAuf` (Sitzung samt Protokoll), `suffix()`, `datumIso()`) und
   `kontingente.ts` (Kontingente: `holeBetraege`/`setzeBetraege`, `legeEventAn`, `legeKontingentAn`, `raeumeEventAuf`, `standFeld`, `taste`, `storniereNeuestenEintrag`) und
-  `angebote.ts` (`legeWareAn`/`raeumeWareAuf`: E2E-Ware mit Warengruppe und 1-l-Flaschen-Gebinde, `erwarteGespeichert`).
+  `angebote.ts` (`legeWareAn`/`raeumeWareAuf`: E2E-Ware mit Warengruppe und 1-l-Flaschen-Gebinde, `erwarteGespeichert`) und
+  `rechnungen.ts` (`legeEmpfaengerAn`, `archiviereEmpfaenger`, `waehleEmpfaenger`, `stelleRechnung`: Rechnung per API stellen; das PDF entsteht erst im Browser über „PDF erzeugen“) und
+  `rechnungsmail.ts` (`rechnungsmailFinden`: sucht die versendete Mail per IMAP über den Header `X-C4-Rechnungsversand` in `Sent`, `INBOX` und `Verarbeitet`).
   Optionen und Pillen einer Mehrfachauswahl unterscheidet nur die Sichtbarkeit (`getByText(...).filter({ visible: true })`).
 - Vorbedingungen möglichst per API anlegen statt über die Oberfläche (schneller, weniger anfällig).
 - Fehler aus der Playwright-Ausgabe und `test-results/**/error-context.md` (Seitenbaum zum Fehlerzeitpunkt) beheben,
@@ -125,6 +127,14 @@ Prod-Release darf der dev-Bestand gelöscht werden.
 `posteingang.spec.ts`: Posteingang der E-Rechnung (Mail-Eingang, übernehmen, buchen, verwerfen, Ansichten, Geschwister-Einträge, Mail ohne Anhang, doppelte Rechnungsnummer). Die Testmails legt `helfer/rechnungsmail.ts` per IMAP APPEND direkt in die INBOX des dev-Rechnungspostfachs (kein SMTP, `imapflow` und `nodemailer` als devDependencies). Die Zugangsdaten liest der Helfer zur Laufzeit mit der AWS-CLI aus dem Secret `c4-dev-secrets`, Abschnitt `rechnungsmail` (`AWS_PROFILE=C4`, also nur dev und nur mit AWS-Zugang auf dem Rechner; sie werden nie geloggt oder gespeichert). Der Abruf überspringt Dateien, deren SHA-256 schon als Entwurf oder Beleg existiert: Jede PDF und jedes XML trägt deshalb die Lauf-Kennung (PDF-Text, Rechnungssteller und Rechnungsnummer im XML), Betreff und Dateinamen tragen Präfix `E2E`. Danach löst `posteingangAbrufen` den Abruf aus (`POST /api/finanzen/posteingang/abrufen`; 409 „läuft gerade schon“, z. B. vom 5-Minuten-Job, wird wiederholt), und `eingangFinden` wartet per API auf die Einträge zum Betreff. Die Tests laufen seriell und bauen aufeinander auf (Mail A wird gebucht, die Mail mit gleicher Rechnungsnummer erkennt sie als Dublette). Gebuchte Belege bleiben (GoBD); in `afterAll` werden die übrigen Einträge des Laufs verworfen und der Rechnungssteller archiviert, mit `E2E_POSTEINGANG_BEHALTEN=1` bleiben sie für einen Sichtcheck offen. Die Liste zeigt den Betreff nicht, Zeilen werden über den Dateinamen gefunden; „Zum Beleg-Entwurf“, „Zum Posteingang-Eintrag“ und „Im Posteingang verwerfen“ sind Links, keine Buttons.
 
 `angebote.spec.ts`: Waren im Angebotsvergleich. Jeder Test legt per API eine Ware `E2E Cola <suffix>` (bzw. `E2E Saft`) mit Suchbegriff „Coca Cola“ an (`helfer/angebote.ts`; Warengruppe `… Gruppe` und das vorhandene 1-l-Flaschen-Gebinde, das stehen bleibt) und löscht sie in `finally` samt Warengruppe. Die echten Waren („Coca Cola“, „Apfelsaft“) werden nie verändert. Treffer hängen am täglichen Abruf: Titel und Preise werden nie fest erwartet, die Treffer-Titel kommen aus `GET /api/angebote/merkliste/:wareId/treffer`; „Kuratieren“ und „Fest zuordnen“ werden übersprungen, wenn zu wenige Märkte bzw. Treffer im Angebot sind. Mantine-Switches und Segmented-Controls: Switch mit `setChecked(..., { force: true })` bzw. `click({ force: true })`, Segmented-Controls über den Labeltext (`getByText(..., { exact: true })`, das Radio liegt außerhalb des Viewports).
+
+## Testmails
+
+E2E-Specs und `browser-check`-Agents senden Rechnungs-Mails nie an vorbelegte Adressen: dev sendet wie prod an die
+eingegebenen Adressen (keine Umleitung). Vor dem Senden werden „An“ und „CC“ geleert und nur das dev-Postfach
+`rechnungen-dev@c4-leipzig.de` eingetragen; Specs prüfen vor dem Klick auf „Senden“ in der Vorschau, dass keine andere
+Adresse drinsteht. Testempfänger (Rechnungsempfänger) bekommen als E-Mail dieses Postfach (Konstante `E2E_MAILADRESSE` in
+`helfer/rechnungen.ts`).
 
 ## Grenzen
 

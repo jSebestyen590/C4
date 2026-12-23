@@ -353,12 +353,78 @@ Offen:
 - Absenderpostfach = `rechnungsmail` (E2), SMTP via `nodemailer`, nach dem Senden per IMAP APPEND in „Gesendet“.
 - **Dialog „Rechnung senden“** auf der Rechnungsseite (Recht wie Stellen): An (vorbelegt mit der E-Mail des
   Empfängers bzw. Mitglieds, änderbar, mehrere erlaubt), CC (optional), Betreff und Nachricht aus der Vorlage mit
-  Platzhaltern (`{nummer}`, `{betrag}`, `{faellig}`, `{name}`), frei änderbar, Anhang (fester ZUGFeRD-PDF, Name
+  Platzhaltern (`{nummer}`, `{betrag}`, `{faellig}`, `{empfaenger}`), frei änderbar, Anhang (fester ZUGFeRD-PDF, Name
   `Rechnung-<nummer>.pdf`), Vorschau, dann „Senden“. Nichts geht ohne diesen Dialog raus, kein automatischer Versand.
 - **Protokoll** `fin_rechnung_versand` (nur INSERT): Rechnung, an, cc, betreff, text, gesendet_von, gesendet_am,
   Message-ID, Fehler. Detailseite zeigt den Verlauf; erneutes Senden erlaubt (neuer Eintrag).
 - Download bleibt wie heute; „Als versendet markieren“ für den Fall, dass die Finanzer:in selbst verschickt.
 - Hinweis im Dialog bei B2B-Empfänger ab 2028 ohne E-Mail: „E-Mail-Adresse fehlt“.
+
+### A3: Umsetzungsentscheidungen (12/2026)
+
+- **Branch** `e-rechnung-versand`, Migrationen **0406** (Tabelle `fin_rechnung_versand`) und **0407** (Index auf `rechnung_id`), je mit `down/`.
+- **Secret `rechnungsmail`** bekommt optionale Felder mit Default, damit das bestehende dev-Secret gültig bleibt:
+  `absenderName` (leer = Vereinsname aus den Einstellungen), `smtpHost` (Standard = `imapHost`), `smtpPort` (465),
+  `smtpSecure` (true), `ordnerGesendet` (`Sent`; wird wie `Verarbeitet` gesucht bzw. angelegt).
+- **Absender:** `From` ist immer die Postfach-Adresse (SMTP-Anmeldung, sonst lehnt netcup ab), Name = `absenderName` bzw.
+  Vereinsname. Ist `rechnungEmail` gesetzt und anders, wird sie `Reply-To`.
+- **Keine Umleitung (Entscheidung 21.12.2026):** Die Mail geht in jeder Umgebung (auch dev und lokal) an die eingegebenen
+  An- und CC-Adressen. Eine zuvor gebaute Sperre außerhalb von prod (Umleitung auf das Postfach, `C4_ENV`, `umgebung`,
+  `rechnungsversandZiel.ts`, `umgeleitet_an`, `umleitungAn`) ist auf Wunsch entfernt, um den Weg nach prod realistisch zu
+  testen. Getestet wird nur mit eigenen Adressen (E2E und `browser-check`: nur `rechnungen-dev@c4-leipzig.de`, siehe `docs/e2e.md`).
+- **Eigene Mails im Posteingang:** Jede Versand-Mail trägt `X-C4-Rechnungsversand: <Rechnungs-Id>`. Der Abruf-Job legt für
+  solche Mails keinen Eintrag an und verschiebt sie nur nach `Verarbeitet` (gilt auch in prod, z. B. wenn das Postfach in CC
+  steht oder die Mail an das eigene Postfach geht; sonst landet sie als Eingangsrechnung im Posteingang).
+- **Protokoll `fin_rechnung_versand`** (nur INSERT): `id`, `rechnung_id`, `art` (`mail` | `manuell`), `an`, `cc` (kommagetrennt),
+  `betreff`, `text`, `anhang_name`, `anhang_sha256`, `message_id`, `fehler`, `gesendet_von`, `gesendet_am`.
+  Ein fehlgeschlagener SMTP-Versand wird mit `fehler` protokolliert. „Als versendet markieren“ = `art manuell` mit optionaler
+  Notiz in `text`.
+- **API** (`finanzen:buchen`, nur gestellte Rechnungen mit registriertem PDF, auch Stornorechnungen):
+  `GET /finanzen/rechnungen/:id/versand` (Vorbelegung: `eingerichtet`, `absender`, `an` (E-Mail des externen Empfängers
+  bzw. Cognito-E-Mail des Mitglieds, sonst leer + `emailFehlt`), `betreff`/`text` aus `rechnungVersandFuellen`, `anhangName`),
+  `POST /finanzen/rechnungen/:id/versand` `{ an: string[] (1–10), cc: string[] (0–10), betreff, text }`
+  (PDF aus dem Archiv, SMTP, danach IMAP APPEND in `ordnerGesendet` best effort; SMTP-Fehler → Protokoll mit `fehler`, 502),
+  `POST /finanzen/rechnungen/:id/versand/manuell` `{ notiz? }`. Das Detail-DTO trägt `versand[]` (neueste zuerst).
+- **Web:** `RechnungVersandDialog.tsx` (zwei Schritte: Bearbeiten → Vorschau → „Senden“), Adressen als `TagsInput`; Button
+  „Per Mail senden“ und „Als versendet markieren“ auf der Detailseite; Abschnitt „Versand“ mit dem Verlauf. Desktop first.
+- **Datenexport:** `rechnung_versand.csv` (Einträge mit `gesendet_am` im Zeitraum).
+- **E2E:** Specs senden ausschließlich an die Postfach-Adresse `rechnungen-dev@c4-leipzig.de` (An und CC vorher leeren, in der Vorschau prüfen) und suchen die Mail per IMAP über den Betreff im Ordner
+  `Sent` des dev-Postfachs und in `INBOX`/`Verarbeitet` (Helfer `packages/e2e/helfer/rechnungsmail.ts`).
+
+## Stand der Umsetzung (A3, 12/2026)
+
+Branch `e-rechnung-versand`, PR #172. Migrationen 0406 (`fin_rechnung_versand`) und 0407 (Index auf `rechnung_id`), je mit `down/`.
+Am 19.12.2026 auf dev deployt (Migrationen 0406/0407). Seit der Feedback-Runde 1 Migrationen 0408–0410: das Versand-Protokoll wird
+ohne die Spalte `umgeleitet_an` neu angelegt (DSQL kennt kein `DROP COLUMN`; `0408` löscht die Tabelle, `0409` legt sie neu an, `0410` den Index;
+die dev-Einträge des Protokolls gehen dabei verloren).
+
+| Bereich | Dateien                                                                                                                                                                                                                                                                                           |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Shared  | `rechnungen.ts` (Versand-DTOs und Eingabe-Schemas), `finanzenDatenexport.ts` (`rechnung_versand.csv`)                                                                                                                                                                                             |
+| API     | `routes/finanzenRechnungen.ts` (Versand-Routen), `finanzenRechnungen.ts` (+ `.fake.ts`, Protokoll), `rechnungsmail.ts` (+ `.fake.ts`, `rechnungsmailTypen.ts`: SMTP, APPEND), `rechnungsmailJob.ts`, `rechnungsmailParsen.ts` (eigene Mails überspringen), `db/schema.ts`, `finanzarchivBytes.ts` |
+| Web     | `RechnungVersandDialog.tsx`, `RechnungVersandManuellDialog.tsx`, `RechnungVersandListe.tsx`, `rechnungVersandLogik.ts`, `AdressenFeld.tsx`, `ModalFussleiste.tsx`, `finanzenDaten.ts`, `pages/FinanzenRechnungDetailPage.tsx`                                                                     |
+| Infra   | `infra/modules/app/main.tf` (kein `C4_ENV` mehr für die Lambda; entfällt seit Feedback-Runde 1)                                                                                                                                                                                                   |
+
+Feedback-Runde 1 (21.12.2026):
+
+- Umleitung außerhalb von prod komplett entfernt (siehe „A3: Umsetzungsentscheidungen“): kein gelber Hinweis, kein Badge „umgeleitet (Test)“, `umgebung`/`C4_ENV` weg.
+- Dialog: Button-Leiste fest unten (`ModalFussleiste`, sticky, Safe-Area, Buttons Größe `md`, Sendefehler in der Leiste); nur der Inhalt scrollt, in beiden Schritten.
+- An/CC: Ursache der verzögerten Einträge: Mantine wertet `splitChars` nur im `keydown` (`event.key`) und beim Einfügen aus; Handytastaturen melden dort `Unidentified`/229, die Eingabe kommt nur als `input`-Event. Jetzt zerlegt `adressenUebernehmen` (`rechnungVersandLogik.ts`) den Text in `onSearchChange` (Trenner Komma, Semikolon, Leerzeichen, Zeilenumbruch; Rest bleibt im Feld), Enter ohne `key` über `onKeyDown` (`keyCode` 13); Duplikate fallen weg.
+  Fix nach dem Browser-Check: Mantine ruft nach dem Hinzufügen eines Eintrags `onSearchChange('')`; der Handler setzte dabei die veraltete Liste zurück (Einfügen und echte Trenner-Tasten ergaben keine Chips). Die Liste wird jetzt nur gesetzt, wenn der Text einen Trenner enthielt. Die Logik steckt in der neuen Komponente `AdressenFeld.tsx` (An und CC gemeinsam, Test `AdressenFeld.test.tsx`).
+- E2E: Rechnungsempfänger der Specs haben das dev-Postfach als E-Mail (`E2E_MAILADRESSE`), Regel in `docs/e2e.md`.
+
+Abweichungen vom Plan:
+
+- Platzhalter der Vorlage ist `{empfaenger}` (nicht `{name}`).
+- Die Versand-Liste ist in allen Breiten eine Kartenliste (keine Tabelle).
+- `Reply-To` kommt aus den aktuellen Einstellungen (`rechnungEmail`), sonst aus dem Snapshot der Rechnung.
+- „Vorschau“ ist erst aktiv, wenn auch eine Nachricht eingetragen ist (nicht nur Adresse und Betreff).
+- SMTP und IMAP-APPEND sind auf dev mit echtem Versand ohne Umleitung geprüft (21.12.2026, Rechnung 052-2026: Kopie in `Sent`, vom Abruf nach `Verarbeitet` verschoben).
+
+Offen:
+
+- Das Prod-Secret `rechnungsmail` braucht ggf. die SMTP-Felder (die Standards reichen bei netcup).
+- Flow-Spec (`Spec: ja`) erst in der letzten Feedback-Runde.
 
 ## Spikes (vor bzw. am Anfang der jeweiligen Phase)
 
@@ -457,6 +523,18 @@ Der Ablauf steht auch in `docs/finanzen.md` („Verfahrensdokumentation“).
 - IBAN/Fälligkeit aus Eingangsrechnungen für Überweisungen (mit Scheibe 6, Konto).
 - XRechnung-CIUS und Portal-Versand an Behörden, falls das häufiger wird.
 - Umstellung auf XRechnung 4.0 / EN 16931-1:2026, sobald final.
+- **Getrenntes Postfach für den Rechnungsausgang** (besprochen 12/2026, bewusst zurückgestellt: bei wenigen Ausgangsrechnungen im
+  Jahr akzeptabel). Heute senden wir aus dem Eingangs-Postfach `rechnungsmail`. Antworten auf eine Rechnung landen dort, sofern
+  `rechnungEmail` nicht als Reply-To woanders hinzeigt. Der Abruf-Job macht daraus normale Posteingang-Einträge: ohne Anhang
+  einen Eintrag ohne Datei, der verworfen wird („Geschäftsbrief (kein Beleg)“). Schickt jemand unser PDF zurück, entsteht ein
+  Eintrag mit unserer eigenen Rechnung, den die Dublettenprüfung nicht erkennt. Verbesserung:
+  - Eigener Secret-Abschnitt `rechnungsausgang` mit eigenem Postfach (z. B. `rechnungsversand@c4-leipzig.de`, dev
+    `rechnungsversand-dev@…`) mit SMTP- und IMAP-Zugang. `rechnungsmail` bleibt reiner Eingang, die SMTP-Felder dort entfallen.
+  - Antworten wie bei der Party-Mail abrufen und der Rechnung zuordnen: zuerst über `In-Reply-To`/`References` gegen
+    `fin_rechnung_versand.message_id`, sonst über eine bekannte Rechnungsnummer im Betreff. Die Antworten erscheinen im Verlauf
+    auf der Rechnungsseite, die Roh-Mail liegt im Archiv, und es gibt einen Push an `finanzen:buchen`.
+  - Offen: Umgang mit nicht zuordenbaren Mails (Liste mit Zuordnen oder im Postfach lassen) und ob man aus der App
+    zurückschreiben kann.
 
 ## Quellen
 
@@ -772,3 +850,37 @@ Vorbedingung: Testuser2 angemeldet; externer Empfänger „E2E Empfänger A1“ 
 - Nach 8: Detailseite „Stornorechnung <nummer+1>“, Text „Stornorechnung zu Rechnung <nummer> vom <Datum>. Grund: E2E Test Storno“, wieder Kennzeichen und beide Links; XML-Antwort `Stornorechnung-<nummer+1>.xml` mit `<ram:TypeCode>381</ram:TypeCode>` und `InvoiceReferencedDocument`/`IssuerAssignedID` = Originalnummer.
 - Telefon 375×812: kein horizontales Scrollen, Buttons im Abschnitt „PDF“ umbrechen.
 - Außerhalb von Playwright (geprüft 12/2026): beide PDFs mit Mustang PDF/A-3b konform und XML valide.
+
+### Rechnung per Mail senden
+
+Route: /finanzen/rechnungen/<id> · Breite: Desktop (Telefon nur Layout) · Spec: rechnungen.spec.ts
+Vorbedingung: Testuser2 angemeldet; gestellte Rechnung mit PDF an einen externen Empfänger mit E-Mail-Adresse (z. B. frisch gestellt an „E2E Empfänger A1“, Betreff „E2E Versand <Suffix>“, ein Freitext-Posten 50,00 € brutto, 19 %, Erlös-Kategorie „Erlöse Test“); Die Mail geht wie in prod an die eingegebenen Adressen, deshalb nur an `rechnungen-dev@c4-leipzig.de` senden (siehe `docs/e2e.md`, „Testmails“). Die Spec sucht die Mail per IMAP im dev-Postfach (`Sent` und `INBOX`/`Verarbeitet`, Helfer `helfer/rechnungsmail.ts`) über den Header `X-C4-Rechnungsversand` = Rechnungs-Id.
+
+1. Seite zeigt Abschnitt „Versand“ mit Text „Noch nicht versendet.“ und Buttons „Per Mail senden“ und „Als versendet markieren“
+2. Klick Button „Per Mail senden“
+3. Dialog „Rechnung <Nr> per Mail senden“ zeigt „Von: Verein „C4“ e.V. <rechnungen-dev@c4-leipzig.de>“, An mit der E-Mail des Empfängers (Chip), Betreff „Rechnung <Nr>“, Nachricht mit Nummer, Datum und Betrag, „Anhang: Rechnung-<Nr>.pdf“
+4. Feld „An“ = „xyz“, Fokus weg (Tab) → Text „Keine gültige E-Mail-Adresse: xyz“; Chip „xyz“ entfernen
+5. Vorbelegten Empfänger aus „An“ entfernen (Chip), Feld „An“ = „rechnungen-dev@c4-leipzig.de,“ (mit Komma am Ende, ohne den Fokus zu verlassen): sofort Chip „rechnungen-dev@c4-leipzig.de“, Feld leer; Feld „CC (optional)“ bleibt leer; Feld „Nachricht“ um „E2E Versandtest“ ergänzen
+   5a. Feld „CC (optional)“ = „a@example.org; B@example.org a@EXAMPLE.org“ eingeben: Chips „a@example.org“ und „B@example.org“ (ohne Duplikat; das letzte Stück „a@EXAMPLE.org“ bleibt bis zum Fokusverlust im Feld und wird dann als Duplikat verworfen), danach beide Chips entfernen
+   5b. Feld „An“ = „x@example.org“ (ohne Trenner): noch kein Chip, Text bleibt im Feld; Fokus weg → Chip; Chip wieder entfernen
+   5c. In „CC (optional)“ eine Liste mit Zeilenumbrüchen einfügen („c@example.org“, Zeilenumbruch, „d@example.org“, Zeilenumbruch, „C@example.org“): Chips „c@example.org“ und „d@example.org“, Feld leer, bereits vorhandene Chips bleiben; danach alle CC-Chips entfernen
+6. Klick Button „Vorschau“ → An nur „rechnungen-dev@c4-leipzig.de“ (vor dem Senden prüfen, dass keine andere Adresse drinsteht), kein CC, Betreff, Nachricht mit „E2E Versandtest“, Anhang
+7. Klick Button „Zurück“, dann „Vorschau“ (Eingaben bleiben), Klick Button „Senden“
+   Erwartet:
+
+- Meldung „Rechnung gesendet“, Dialog geschlossen, Badge „versendet“ im Kopf.
+- Abschnitt „Versand“: Eintrag mit Badge „Mail“, „Von: Testuser2“, An/CC, „Betreff: Rechnung <Nr>“, „Nachricht anzeigen“; kein Badge „Fehler“.
+- Im dev-Postfach: Mail an `rechnungen-dev@…` mit Header `X-C4-Rechnungsversand` in `Sent`; der Abruf-Job legt dafür keinen Posteingang-Eintrag an und verschiebt sie nach `Verarbeitet` (geprüft 19.12.2026, Rechnung 045-2026).
+- Telefon 375×812: Dialog fullscreen, kein horizontales Scrollen, Inputs 16 px; die Button-Leiste („Abbrechen“/„Vorschau“, in der Vorschau „Zurück“/„Senden“) bleibt unten fest stehen, auch wenn der Inhalt scrollt (Tastatur offen bzw. Nachricht lang), Buttons ≥ 42 px hoch; ein Sendefehler steht in der Leiste.
+
+### Rechnung als versendet markieren
+
+Route: /finanzen/rechnungen/<id> · Breite: Desktop · Spec: rechnungen.spec.ts
+Vorbedingung: Testuser2 angemeldet; gestellte Rechnung mit PDF (gern direkt nach „Rechnung per Mail senden“).
+
+1. Klick Button „Als versendet markieren“
+2. Dialog „Rechnung <Nr> als versendet markieren“: Feld „Notiz (optional)“ = „E2E selbst verschickt“
+3. Klick Button „Als versendet markieren“ im Dialog
+   Erwartet:
+
+- Dialog geschlossen; Badge „versendet“ im Kopf; im Abschnitt „Versand“ oben ein neuer Eintrag mit Badge „Selbst versendet“, „Von: Testuser2“ und „Notiz: E2E selbst verschickt“; ein vorhandener „Mail“-Eintrag steht darunter.
