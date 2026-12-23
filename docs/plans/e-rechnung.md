@@ -251,6 +251,81 @@ Rechnungstext und Kategorie aus dem letzten Beleg. Gelernte Zuordnung, keine KI 
   echten Metro-Rechnung entscheiden, ob sie einer Position zugerechnet werden).
 - Docs: `docs/finanzen.md` (Belege, Rechnungssteller), `docs/waren.md` (Zugang über Beleg).
 
+### E3: Entscheidungen (12/2026)
+
+- **Pfand:** Die Rechnung ist maßgeblich. Waren-Posten aus einer E-Rechnung haben nie Pfand (`pfandCent` leer); Pfand zählt nur, wenn
+  die Rechnung es als Position ausweist (Leergut-Posten wie in E1). So kann nichts doppelt zählen.
+- **Faktor:** Feld „Gebinde je Rechnungseinheit“ im Dialog „Ware zuordnen“ (Standard 1). Anzahl = Menge × Faktor. Beim Buchen wird
+  der Faktor aus |Anzahl| / |Rechnungsmenge| gemerkt (Milli, gerundet); eine korrigierte Anzahl korrigiert also den Faktor.
+- **Merken:** Jeder Posten aus der E-Rechnung (`eRechnungPosition`) hat den Schalter „Zuordnung merken“ (`zuordnungMerken`). An nach
+  „Ware zuordnen“ und bei Posten, die aus einer Zuordnung vorbelegt wurden; aus bei Posten ohne Zuordnung. Beim Buchen wird jede
+  Zuordnung mit an Schalter mit den aktuellen Werten des Postens gespeichert (Upsert); für einmalige Abweichungen abschalten.
+- **Rabatte:** Positionsrabatte (BG-27, BT-147) stecken im Positionsbetrag: Preis je Gebinde = rabattierter Netto-Positionsbetrag /
+  Anzahl (`gesamtCent` = Positionsbetrag, damit der Betrag exakt stimmt). Dokument-Nachlässe (BG-20) bleiben eigene Kategorie-Posten.
+- **Vorrang:** Eine Zuordnung schlägt die Pfand/Leergut-Erkennung über den Text (sie ist eine bewusste Entscheidung).
+- Liste der Zuordnungen als Dialog auf der Seite „Rechnungssteller“ (keine eigene Route). Zuordnungen sind Einstellungen, kein
+  Buchungsstoff: echtes Löschen, nicht im Datenexport.
+
+### E3: Umsetzungsplan
+
+**Phase 1: shared, DB, API**
+
+- Migrationen (nächste freie Nummer, ein Statement je Datei, `down/`):
+  - `fin_positions_zuordnungen`: `id text PK`, `rechnungssteller_id → fin_rechnungssteller`, `schluessel_art`
+    (`artikelnummer|gtin|text`), `schluessel text`, `text text` (letzter Rechnungstext, nur Anzeige), `ziel` (`ware|kategorie`),
+    `ware_id → waren`, `gebinde_id → gebinde`, `faktor_milli integer`, `artikel_id → fin_artikel`, `kategorie_id → fin_konten`,
+    `beleg_id → fin_belege` (zuletzt gelernt aus), `gemerkt_von → users`, `gemerkt_am timestamptz`; CHECK: Ware-Ziel mit Ware, Gebinde,
+    Faktor > 0 und ohne Artikel, Kategorie-Ziel mit Artikel und Kategorie und ohne Ware.
+  - Unique-Index `(rechnungssteller_id, schluessel_art, schluessel)`.
+  - Drizzle-Tabelle in `db/schema.ts`.
+- shared `eRechnung/eRechnungZuordnung.ts`: `positionsSchluessel(p)` (erster vorhandener: Artikelnummer getrimmt, GTIN getrimmt,
+  Text klein, Leerzeichen zusammengefasst; Text leer → null), `positionsSchluesselKandidaten(p)` (alle in Reihenfolge),
+  `zuordnungFinden(zuordnungen, p)` (erster Kandidat mit Treffer). Typ `PositionsZuordnung` (Zod) für die Vorbelegung:
+  `{ schluesselArt, schluessel, ziel: 'ware', wareId, gebindeId, faktorMilli, kategorieId }` (Kategorie = Vorschlags-Kategorie der
+  Ware) oder `{ …, ziel: 'kategorie', artikel (Name), kategorieId }`.
+- `belege.ts`: `belegPostenWareSchema` (+ Entwurfsvariante) bekommt `eRechnungPosition?`; Kategorie-, Waren- und Leergut-Posten
+  bekommen `zuordnungMerken?: boolean`. `belegVereinsPosten` filtert auch Waren-Posten (Teilübernahme). `ERechnungLesenDto` +
+  `zuordnungen: PositionsZuordnung[]`.
+- `eRechnungVorbelegung(modell, kategorieId, zuordnungen = [])`: neuer Vorschlags-Typ Waren-Posten (`wareId`, `gebindeId`,
+  `kategorieId`, `anzahlMilli` = round(Menge × Faktor / 1000) mit Vorzeichen der Rechnung, `gesamtCent` = Positionsnetto,
+  `einzelpreisCent` daraus, `steuersatz`, `pfandCent: null`, `eRechnungPosition`, `zuordnungMerken: true`); Kategorie-Zuordnung →
+  Kategorie-Posten mit Artikel und Kategorie der Zuordnung, Menge/Preis/Satz aus der Rechnung, `zuordnungMerken: true`. Zuordnung vor
+  Pfand-Erkennung. Gutschrift (381): Vorzeichen wie bisher.
+- API `e-rechnung-lesen`: Zuordnungen des Rechnungsstellers laden (nur Ware/Gebinde nicht archiviert, Gebinde gehört zur Ware;
+  Kategorie-Konto aktiv), in die Vorbelegung geben und im DTO liefern.
+- Buchen (`finanzenBelege.ts`, gleiche Transaktion nach den Artikeln): für jeden Vereinsposten mit `eRechnungPosition` und
+  `zuordnungMerken` und Rechnungssteller und gespeichertem Modell: Schlüssel aus der **gespeicherten** Position (nie vom Client),
+  Ware-Ziel mit Faktor aus Anzahl/Menge (Menge 0 → überspringen), Kategorie-Ziel mit `artikel_id` über `name_norm`. Upsert auf den
+  Unique-Index (neue ersetzt alte). Leergut-Posten werden nicht gemerkt.
+- Routen: `GET /finanzen/rechnungssteller/:id/zuordnungen` (`finanzen:lesen`: Schlüssel, Text, Ziel mit Ware-Name, Gebinde-Bezeichnung,
+  Faktor bzw. Artikel, Kategorie-Name, gemerkt am/von mit `username`/`status`, Beleg-Nummer/Id), `DELETE
+  /finanzen/rechnungssteller/:id/zuordnungen/:zid` (`finanzen:buchen`); Rechnungssteller-Liste + `zuordnungAnzahl`. Store-Interface und
+  Fake ergänzen.
+- Tests: shared (Schlüssel, Finden, Vorbelegung Ware/Kategorie/Faktor/Rabatt/Gutschrift/Vorrang vor Pfand, `belegVereinsPosten` mit Ware),
+  Routen über den Fake (Lesen liefert Zuordnungen, Buchen merkt/ersetzt, Liste, Löschen, Rechte).
+
+**Phase 2: Web**
+
+- `belegFormular.ts`: `PostenZeile.zuordnungMerken`; `vorschlagPostenZuZeile` mit Waren-Zweig; `formularZuDaten`/`datenZuFormular` tragen
+  `eRechnungPosition` (auch Ware) und `zuordnungMerken`; `privatUmschalten`/`privatAlleZuruecknehmen` bekommen die Zuordnungen aus `lesen`;
+  `wareZuordnen(zeile, position, ware, gebindeId, faktorMilli)` wandelt einen Kategorie-Posten in einen Waren-Posten (Betrag, Satz bleiben,
+  Pfand leer, Kategorie aus der Ware, Merken an).
+- Posten-Tabellen (`BelegPostenTabellen.tsx`, mobil `BelegPostenZeile.tsx`): an Posten mit `eRechnungPosition` neben dem Löschen-Icon
+  ein Umschalter „Zuordnung merken“ (`IconBookmark`, gefüllt = an, Tooltip/aria-label) und an Kategorie-Posten „Ware zuordnen“
+  (`IconPackage`). Leergut-Posten ohne beides.
+- `WareZuordnenDialog.tsx`: zeigt die Rechnungsposition (Text, Artikelnr./GTIN, Menge mit Einheit, Betrag), Ware-Auswahl (vorhandene
+  Ware-Suche mit Aliasen wiederverwenden), Gebinde (Standard vorbelegt), `ZahlFeld` „Gebinde je Rechnungseinheit“ (Standard 1),
+  Ergebniszeile „= 40 Flaschen à 0,45 €“, „Zuordnen“.
+- `BelegBuchenDialog`: Hinweis „n Zuordnungen werden gemerkt“ mit kurzer Liste (Rechnungstext → Ziel).
+- `FinanzenRechnungsstellerPage`: je Zeile „Zuordnungen (n)“ → Dialog `RechnungsstellerZuordnungen.tsx` (Tabelle, auf dem Handy Karten:
+  Rechnungstext, Schlüssel, Ziel, gemerkt am/von als `StatusName`, Beleg-Link; Löschen mit Bestätigung).
+
+**Phase 3: Doku und Prüfabläufe**
+
+- `docs/finanzen.md` (Belege: Posten-Arten, E-Rechnung im Beleg, Rechnungssteller; API-Tabelle), `docs/waren.md` (Zugang über Beleg),
+  `docs/ui-bausteine.md` (`WareZuordnenDialog`, `RechnungsstellerZuordnungen`), `## Stand der Umsetzung (E3)`, Prüfabläufe (Ware zuordnen
+  und buchen, Vorbelegung beim zweiten Beleg, Zuordnung merken für Kategorie, Teilübernahme mit Waren-Posten, Zuordnung löschen).
+
 ## A1: Stammdaten für den Ausgang
 
 - **Verein** (`fin_rechnung_einstellungen`, neue Spalten, Einstellungsseite): `strasse`, `plz`, `ort`, `land`
