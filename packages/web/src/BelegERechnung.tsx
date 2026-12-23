@@ -78,13 +78,21 @@ export function BelegERechnung({
         )}
         {neu && !form.rechnungsstellerId && (
           <Alert color="blue" title="Rechnungssteller nicht gefunden" role="status">
-            <Stack gap="xs" align="flex-start">
-              <Text size="sm">
+            <Stack gap="xs" align="flex-start" miw={0}>
+              <Text size="sm" style={{ overflowWrap: 'anywhere' }}>
                 „{neu.name}“ gibt es noch nicht
                 {neu.ustId ? ` (USt-IdNr. ${neu.ustId})` : ''}
                 {!neu.ustId && neu.steuernummer ? ` (Steuernummer ${neu.steuernummer})` : ''}.
               </Text>
-              <Button onClick={onRechnungsstellerAnlegen} loading={anlegenLaeuft}>
+              <Button
+                onClick={onRechnungsstellerAnlegen}
+                loading={anlegenLaeuft}
+                h="auto"
+                mih={42}
+                py={6}
+                maw="100%"
+                styles={{ label: { whiteSpace: 'normal', overflowWrap: 'anywhere' } }}
+              >
                 Rechnungssteller „{neu.name}“ anlegen
               </Button>
               {anlegenFehler && (

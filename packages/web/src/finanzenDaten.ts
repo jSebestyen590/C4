@@ -30,6 +30,8 @@ export const finanzenKeys = {
     ['finanzen', 'kassenAbrechnungVorschau', kontoId] as const,
   rechnungssteller: (filter: { archiviert: boolean }) =>
     ['finanzen', 'rechnungssteller', filter] as const,
+  zuordnungen: (rechnungsstellerId: string | undefined) =>
+    ['finanzen', 'rechnungssteller', 'zuordnungen', rechnungsstellerId] as const,
   belege: (filter: Record<string, unknown>) => ['finanzen', 'belege', filter] as const,
   beleg: (id: string | undefined) => ['finanzen', 'beleg', id] as const,
   belegEntwurf: (id: string | undefined) => ['finanzen', 'belegEntwurf', id] as const,
@@ -62,10 +64,11 @@ export const kassenzaehlungenKey = (eventId: string | undefined) =>
 export const kassenKurzKey = ['kassen', 'kurz'] as const;
 
 /** Chart of accounts; with `archiviert` also the archived accounts. */
-export function useKonten(archiviert: boolean) {
+export function useKonten(archiviert: boolean, enabled = true) {
   const api = useApi();
   return useQuery({
     queryKey: finanzenKeys.konten({ archiviert }),
+    enabled,
     queryFn: async () =>
       unwrap(await api.finanzen.konten.$get({ query: archiviert ? { archiviert: '1' } : {} })),
   });
@@ -102,6 +105,20 @@ export function useRechnungssteller(archiviert: boolean) {
   });
 }
 
+/** Stored position mappings of a Rechnungssteller (E-Rechnung). */
+export function useZuordnungen(rechnungsstellerId: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: finanzenKeys.zuordnungen(rechnungsstellerId),
+    queryFn: async () =>
+      unwrap(
+        await api.finanzen.rechnungssteller[':id'].zuordnungen.$get({
+          param: { id: rechnungsstellerId },
+        }),
+      ),
+  });
+}
+
 /** Waren a Ware item can pick (with Gebinde, Pfand and the suggested Kategorie). */
 export function useBelegWaren(enabled = true) {
   const api = useApi();
@@ -123,10 +140,11 @@ export function useArtikelVorschlaege(enabled = true) {
 }
 
 /** Warengruppen with their own and their effective Kategorie. */
-export function useWarengruppenKategorien() {
+export function useWarengruppenKategorien(enabled = true) {
   const api = useApi();
   return useQuery({
     queryKey: finanzenKeys.warengruppenKategorien,
+    enabled,
     queryFn: async () => unwrap(await api.finanzen['warengruppen-kategorien'].$get()),
   });
 }

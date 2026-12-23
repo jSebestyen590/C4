@@ -8,8 +8,9 @@ import {
   Text,
   TextInput,
   Title,
+  Tooltip,
 } from '@mantine/core';
-import { IconTrash } from '@tabler/icons-react';
+import { IconPencil, IconTrash } from '@tabler/icons-react';
 import { useRef, useState } from 'react';
 import {
   centAnzeigen,
@@ -23,6 +24,7 @@ import {
   einzelpreisHinweis,
   POSTEN_REIHENFOLGE,
   preisPatch,
+  pfandFuerGebinde,
   tabellenZeilen,
   type PostenZeile,
   type TabellenZeile,
@@ -43,10 +45,12 @@ import {
 } from './belegAuswahl';
 import { BetragFeld } from './BetragFeld';
 import { BETRAG_STIL } from './finanzenDaten';
+import { StandardKategorieSpeichern } from './StandardKategorieSpeichern';
 import { NUR_RAND_KLASSE } from './FeldZeile';
 import { satzOptionen, useSteuersaetze } from './steuersaetze';
 import { HILFE } from './finanzenHilfe';
 import { InfoHinweis } from './InfoHinweis';
+import { hatZuordnung, ZuordnungsAktionen } from './ZuordnungsAktionen';
 
 const TITEL: Record<BelegPostenArt, string> = {
   ware: 'Waren',
@@ -67,8 +71,8 @@ interface Spalte {
 /** Column header text and width (percent of the table) per kind. */
 const SPALTEN: Record<BelegPostenArt, readonly Spalte[]> = {
   ware: [
-    { name: 'Ware', breite: '17%' },
-    { name: 'Gebinde', breite: '11%' },
+    { name: 'Ware', breite: '16%' },
+    { name: 'Gebinde', breite: '14%' },
     { name: 'Anzahl', breite: '7%', rechts: true },
     {
       name: 'Preis je Gebinde',
@@ -79,7 +83,7 @@ const SPALTEN: Record<BelegPostenArt, readonly Spalte[]> = {
     },
     { name: 'Pfand je Gebinde', breite: '10%', rechts: true },
     { name: 'Steuer %', breite: '7%' },
-    { name: 'Kategorie', breite: '16%', hilfe: HILFE.belege.kategorie },
+    { name: 'Kategorie', breite: '17%', hilfe: HILFE.belege.kategorie },
     { name: 'Betrag', breite: '14%', rechts: true },
   ],
   kategorie: [
@@ -121,6 +125,12 @@ interface Gemeinsam {
   eigenbeleg?: boolean;
   /** Opens "Neue Ware anlegen" for the row with the item key and the typed search text; unset = not allowed. */
   onNeueWare?: (key: string, suche: string) => void;
+  /** Switches "Zuordnung merken" of an e-invoice item; unset = no switch. */
+  onZuordnungMerken?: (key: string) => void;
+  /** Opens "Ware zuordnen" for a Kategorie item of an e-invoice; unset = no action. */
+  onWareZuordnen?: (key: string) => void;
+  /** Opens "Ware bearbeiten" (Gebinde) for the row's Ware; unset = not allowed. */
+  onWareBearbeiten?: (key: string) => void;
 }
 
 /** Amount (incl. deposit) and deposit part of a filled item, by item key. */
@@ -189,6 +199,9 @@ export function BelegPostenTabelle({
   versucht,
   eigenbeleg = false,
   onNeueWare,
+  onZuordnungMerken,
+  onWareZuordnen,
+  onWareBearbeiten,
   onAendern,
   onEntfernen,
 }: Readonly<
@@ -202,6 +215,12 @@ export function BelegPostenTabelle({
 >) {
   const spalten = SPALTEN[art].filter((s) => !(eigenbeleg && s.name === 'Steuer %'));
   const preisLabel = modus === 'netto' ? 'netto' : 'brutto';
+  // Room for the mapping icons next to the delete icon (Kategorie: Ware zuordnen, Merken, Entfernen).
+  const aktionenBreite = zeilen.some((z) => !z.leer && hatZuordnung(z.p))
+    ? art === 'kategorie' && onWareZuordnen
+      ? 120
+      : 80
+    : 44;
   const letzterGefuellt = zeilen.filter((z) => !z.leer).at(-1)?.p.key;
   const meldungen = versucht
     ? zeilen.flatMap(({ p, nr }) =>
@@ -241,7 +260,7 @@ export function BelegPostenTabelle({
                   {s.preis && ` (${preisLabel})`}
                 </Table.Th>
               ))}
-              <Table.Th w={44} aria-label="Entfernen" />
+              <Table.Th w={aktionenBreite} aria-label="Aktionen" />
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
@@ -258,6 +277,9 @@ export function BelegPostenTabelle({
                 versucht={versucht}
                 eigenbeleg={eigenbeleg}
                 onNeueWare={onNeueWare}
+                onZuordnungMerken={onZuordnungMerken && (() => onZuordnungMerken(z.p.key))}
+                onWareZuordnen={onWareZuordnen && (() => onWareZuordnen(z.p.key))}
+                onWareBearbeiten={onWareBearbeiten && (() => onWareBearbeiten(z.p.key))}
                 onAendern={(patch) => onAendern(z.p.key, patch)}
                 onEntfernen={() => onEntfernen(z.p.key)}
               />
@@ -289,6 +311,9 @@ function PostenTabellenZeile({
   versucht,
   eigenbeleg,
   onNeueWare,
+  onZuordnungMerken,
+  onWareZuordnen,
+  onWareBearbeiten,
   onAendern,
   onEntfernen,
 }: Readonly<{
@@ -303,6 +328,9 @@ function PostenTabellenZeile({
   versucht: boolean;
   eigenbeleg: boolean;
   onNeueWare?: (key: string, suche: string) => void;
+  onZuordnungMerken?: () => void;
+  onWareZuordnen?: () => void;
+  onWareBearbeiten?: () => void;
   onAendern: (patch: Partial<PostenZeile>) => void;
   onEntfernen: () => void;
 }>) {
@@ -398,29 +426,33 @@ function PostenTabellenZeile({
   );
   const kategorieZelle = (artikel: boolean) => (
     <Table.Td>
-      <Select
-        size="sm"
-        aria-label={`Kategorie, ${zeile}`}
-        onKeyDownCapture={enterWaehltErsteOption}
-        placeholder="Kategorie suchen"
-        searchable
-        onBlurCapture={blurWaehltMarkierte}
-        onFocus={(e) => e.currentTarget.select()}
-        selectFirstOptionOnChange
-        allowDeselect={false}
-        data={
-          artikel
-            ? kategorieOptionenMitVorschlaegen(aufwand, artikelVorschlaege, p.text)
-            : aufwand.map((k) => ({ value: k.id, label: k.name }))
-        }
-        value={p.kategorieId}
-        onChange={(v) => onAendern(kategoriePatch(aufwand, v, saetze))}
-        nothingFoundMessage="Keine Kategorie gefunden"
-        comboboxProps={dropdown}
-        error={rot(fehler.kategorie)}
-        data-nav=""
-        {...ende(!artikel)}
-      />
+      <Group gap={4} wrap="nowrap">
+        <Select
+          size="sm"
+          aria-label={`Kategorie, ${zeile}`}
+          onKeyDownCapture={enterWaehltErsteOption}
+          placeholder="Kategorie suchen"
+          searchable
+          onBlurCapture={blurWaehltMarkierte}
+          onFocus={(e) => e.currentTarget.select()}
+          selectFirstOptionOnChange
+          allowDeselect={false}
+          data={
+            artikel
+              ? kategorieOptionenMitVorschlaegen(aufwand, artikelVorschlaege, p.text)
+              : aufwand.map((k) => ({ value: k.id, label: k.name }))
+          }
+          value={p.kategorieId}
+          onChange={(v) => onAendern(kategoriePatch(aufwand, v, saetze))}
+          nothingFoundMessage="Keine Kategorie gefunden"
+          comboboxProps={dropdown}
+          error={rot(fehler.kategorie)}
+          data-nav=""
+          {...ende(!artikel)}
+          style={{ flex: 1, minWidth: 0 }}
+        />
+        <StandardKategorieSpeichern p={p} ware={ware} aufwand={aufwand} groesse={30} />
+      </Group>
     </Table.Td>
   );
 
@@ -474,24 +506,39 @@ function PostenTabellenZeile({
             />
           </Table.Td>
           <Table.Td>
-            <Select
-              size="sm"
-              aria-label={`Gebinde, ${zeile}`}
-              placeholder={ware ? 'Gebinde' : 'Erst Ware'}
-              disabled={!ware}
-              allowDeselect={false}
-              data={(ware?.gebinde ?? []).map((g) => ({ value: g.id, label: g.bezeichnung }))}
-              value={p.gebindeId}
-              onChange={(v) =>
-                onAendern({
-                  gebindeId: v,
-                  pfandCent: ware?.gebinde.find((g) => g.id === v)?.pfandGesamtCent ?? null,
-                })
-              }
-              comboboxProps={{ width: 200 }}
-              error={rot(fehler.gebinde)}
-              data-nav=""
-            />
+            <Group gap={4} wrap="nowrap">
+              <Select
+                size="sm"
+                aria-label={`Gebinde, ${zeile}`}
+                placeholder={ware ? 'Gebinde' : 'Erst Ware'}
+                disabled={!ware}
+                allowDeselect={false}
+                data={(ware?.gebinde ?? []).map((g) => ({ value: g.id, label: g.bezeichnung }))}
+                value={p.gebindeId}
+                onChange={(v) =>
+                  onAendern({
+                    gebindeId: v,
+                    pfandCent: pfandFuerGebinde(p, ware, v),
+                  })
+                }
+                comboboxProps={{ width: 200 }}
+                style={{ flex: 1, minWidth: 0 }}
+                error={rot(fehler.gebinde)}
+                data-nav=""
+              />
+              {ware && onWareBearbeiten && (
+                <Tooltip label="Ware bearbeiten (Gebinde)">
+                  <ActionIcon
+                    variant="subtle"
+                    size={30}
+                    aria-label={`Ware bearbeiten (Gebinde), ${zeile}`}
+                    onClick={onWareBearbeiten}
+                  >
+                    <IconPencil size={16} />
+                  </ActionIcon>
+                </Tooltip>
+              )}
+            </Group>
           </Table.Td>
           {anzahl}
           {preis}
@@ -554,15 +601,22 @@ function PostenTabellenZeile({
       )}
       <Table.Td>
         {!leer && (
-          <ActionIcon
-            variant="subtle"
-            color="red"
-            size={36}
-            aria-label={`${zeile} entfernen`}
-            onClick={onEntfernen}
-          >
-            <IconTrash size={18} />
-          </ActionIcon>
+          <Group gap={0} wrap="nowrap" justify="flex-end">
+            <ZuordnungsAktionen
+              p={p}
+              onMerken={onZuordnungMerken}
+              onWareZuordnen={onWareZuordnen}
+            />
+            <ActionIcon
+              variant="subtle"
+              color="red"
+              size={36}
+              aria-label={`${zeile} entfernen`}
+              onClick={onEntfernen}
+            >
+              <IconTrash size={18} />
+            </ActionIcon>
+          </Group>
         )}
       </Table.Td>
     </Table.Tr>

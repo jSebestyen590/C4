@@ -2269,6 +2269,119 @@ describe('finanzen', () => {
         });
       });
 
+      describe('Positions-Zuordnung', () => {
+        /** eSetup plus a Ware with a Gebinde in the fake lager. */
+        async function zSetup() {
+          const t = await eSetup();
+          const l = t.finanzenFake.lager;
+          l.warengruppen.set('wg', {
+            id: 'wg',
+            name: 'Getränke',
+            parentId: null,
+            archiviert: false,
+            kategorieId: t.kat,
+          });
+          l.gebinde.set('g1', {
+            id: 'g1',
+            menge: 20,
+            einheit: 'stk',
+            verpackungseinheit: 'kasten',
+            pfandCent: null,
+            unterGebindeId: null,
+            unterAnzahl: null,
+            archiviert: false,
+          });
+          l.waren.set('w1', {
+            id: 'w1',
+            name: 'Gurken',
+            warengruppeId: 'wg',
+            archiviert: false,
+            gebindeIds: ['g1'],
+          });
+          const liste = async () =>
+            t.lesen<Dto[]>('admin-token', `/rechnungssteller/${t.steller.id}/zuordnungen`);
+          /** Position 0 as Ware item (twice the invoice quantity), position 1 as Kategorie item, both remembered. */
+          const zuordnen = async (anzahlMilli: number, merken = true) => {
+            const l0 = await t.eLesen();
+            const posten = l0.vorschlag.posten.map((p: Dto) => ({ ...p, kategorieId: t.kat }));
+            posten[0] = {
+              art: 'ware',
+              wareId: 'w1',
+              gebindeId: 'g1',
+              kategorieId: t.kat,
+              anzahlMilli,
+              einzelpreisCent: 0,
+              gesamtCent: posten[0].gesamtCent,
+              pfandCent: null,
+              steuersatz: posten[0].steuersatz,
+              eRechnungPosition: 0,
+              zuordnungMerken: merken,
+            };
+            posten[1] = { ...posten[1], text: 'Mineralwasser', zuordnungMerken: merken };
+            return t.eBuchen({ posten });
+          };
+          return { ...t, liste, zuordnen };
+        }
+
+        it('remembers Ware and Kategorie mappings when booking, keyed by the stored invoice', async () => {
+          const t = await zSetup();
+          await t.zuordnen(5000);
+          const z = await t.liste();
+          expect(z).toHaveLength(2);
+          expect(z.find((x) => x.schluessel === '1001')).toMatchObject({
+            schluesselArt: 'artikelnummer',
+            text: 'Salatgurken',
+            ziel: { art: 'ware', wareId: 'w1', gebindeId: 'g1' },
+            gemerktVon: { username: expect.anything() },
+            belegNummer: expect.stringMatching(/^B-2027-/),
+          });
+          expect(z.find((x) => x.schluessel === '2002')).toMatchObject({
+            ziel: { art: 'kategorie', artikel: 'Mineralwasser', kategorieId: t.kat },
+          });
+          const steller = (await t.lesen<Dto[]>('admin-token', '/rechnungssteller')).find(
+            (r) => r.id === t.steller.id,
+          );
+          expect(steller?.zuordnungAnzahl).toBe(2);
+        });
+
+        it('prefills the next invoice from the mappings and replaces a mapping with the new values', async () => {
+          const t = await zSetup();
+          await t.zuordnen(5000);
+          const l = await t.eLesen();
+          expect(l.zuordnungen).toHaveLength(2);
+          expect(l.vorschlag.posten[0]).toMatchObject({
+            art: 'ware',
+            wareId: 'w1',
+            gebindeId: 'g1',
+            kategorieId: t.kat,
+            anzahlMilli: 2500,
+            gesamtCent: 812,
+            pfandCent: null,
+            zuordnungMerken: true,
+          });
+          expect(l.vorschlag.posten[1]).toMatchObject({ art: 'kategorie', text: 'Mineralwasser' });
+          // Booking again replaces the mapping of the key, it is not duplicated.
+          await t.zuordnen(7500);
+          const z = await t.liste();
+          expect(z).toHaveLength(2);
+        });
+
+        it('does not remember items with the switch off, and deleting needs the right to book', async () => {
+          const t = await zSetup();
+          await t.zuordnen(5000, false);
+          expect(await t.liste()).toEqual([]);
+          await t.zuordnen(5000);
+          const erste = (await t.liste())[0]!;
+          const pfad = `/rechnungssteller/${t.steller.id}/zuordnungen`;
+          expect((await t.roh('vorstand-token', 'GET', pfad)).status).toBe(200);
+          expect((await t.roh('vorstand-token', 'DELETE', `${pfad}/${erste.id}`)).status).toBe(403);
+          expect((await t.roh('admin-token', 'DELETE', `${pfad}/${erste.id}`)).status).toBe(200);
+          expect((await t.roh('admin-token', 'DELETE', `${pfad}/${erste.id}`)).status).toBe(404);
+          expect(await t.liste()).toHaveLength(1);
+          expect((await t.roh('member-token', 'GET', pfad)).status).toBe(403);
+        });
+      });
+
       it('Teilübernahme with Zahlweg bank books the private part on Forderungen an Mitglieder', async () => {
         const t = await eSetup();
         const res = await t.eBuchen({ privat: { positionen: [0], mitgliedId: 'm2' } });

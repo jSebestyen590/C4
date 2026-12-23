@@ -45,7 +45,8 @@ export async function warteBisGeladen(page: Page): Promise<string | null> {
 export async function rendert(page: Page, pfad: string, basis: string): Promise<string[]> {
   const zeilen: string[] = [];
   const erwartet = (new URL(basis).pathname.replace(/\/$/, '') + pfad).replace(/\/$/, '') || '/';
-  const ist = new URL(page.url()).pathname.replace(/\/$/, '') || '/';
+  const url = new URL(page.url());
+  const ist = (url.pathname.replace(/\/$/, '') || '/') + url.search;
   if (ist !== erwartet) zeilen.push(`Weiterleitung auf ${ist} (erwartet ${erwartet})`);
   for (const text of ['Kein Zugriff', 'Verbindung fehlgeschlagen']) {
     if (await page.getByText(text).first().isVisible()) zeilen.push(`Meldung "${text}" sichtbar`);
