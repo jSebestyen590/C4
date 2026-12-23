@@ -34,7 +34,15 @@ export interface Finanzarchiv {
     /** Explicit archive key (Rechnung PDFs); default: `belege/<sha256>.<ext>`. */
     schluessel?: string;
   }): Promise<{ uploadUrl: string; schluessel: string; checksumSha256: string }>;
-  anzeigeUrl(schluessel: string): Promise<string>;
+  /**
+   * Presigned GET. With `dateiname` the object gets that name: downloaded (`attachment`, default) or
+   * shown in the browser and saved under that name (`inline`).
+   */
+  anzeigeUrl(
+    schluessel: string,
+    dateiname?: string,
+    art?: 'attachment' | 'inline',
+  ): Promise<string>;
   /** Writes an export or anchor file. */
   exportSchreiben(schluessel: string, inhalt: string | Uint8Array): Promise<void>;
   /** All stored versions below a prefix, grouped by key (version ids oldest first). */
@@ -80,10 +88,18 @@ export function createFinanzarchiv(bucket: string, region: string): Finanzarchiv
       );
       return { uploadUrl, schluessel, checksumSha256 };
     },
-    anzeigeUrl: (schluessel) =>
-      getSignedUrl(s3, new GetObjectCommand({ Bucket: bucket, Key: schluessel }), {
-        expiresIn: ANZEIGE_GUELTIG_S,
-      }),
+    anzeigeUrl: (schluessel, dateiname, art = 'attachment') =>
+      getSignedUrl(
+        s3,
+        new GetObjectCommand({
+          Bucket: bucket,
+          Key: schluessel,
+          ...(dateiname && {
+            ResponseContentDisposition: `${art}; filename*=UTF-8''${encodeURIComponent(dateiname)}`,
+          }),
+        }),
+        { expiresIn: ANZEIGE_GUELTIG_S },
+      ),
     async exportSchreiben(schluessel, inhalt) {
       await s3.send(
         new PutObjectCommand({

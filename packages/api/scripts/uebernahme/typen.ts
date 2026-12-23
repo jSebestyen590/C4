@@ -16,7 +16,18 @@ const GEMEINSAM = ['nutzung_anzahl', 'letzte_verwendung', 'entscheidung', 'hinwe
 /** Columns of each CSV, in order. */
 export const SPALTEN: Record<Bereich, readonly string[]> = {
   rechnungssteller: ['access_id', 'name', ...GEMEINSAM],
-  rechnungsempfaenger: ['access_id', 'name', 'anschrift', 'email', 'ust_id', ...GEMEINSAM],
+  rechnungsempfaenger: [
+    'access_id',
+    'name',
+    'strasse',
+    'plz',
+    'ort',
+    'land',
+    'email',
+    'ust_id',
+    'kaeuferreferenz',
+    ...GEMEINSAM,
+  ],
   warengruppen: ['access_id', 'name', 'kategorie', ...GEMEINSAM],
   gebinde: [
     'access_id',

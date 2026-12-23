@@ -12,7 +12,11 @@ import {
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 import type {
+  AbrufStatus,
   AbgleichGrund,
+  GrundpreisEinheit,
+  MarktId,
+  ZuordnungArt,
   Anrede,
   BelegPostenArt,
   EntwurfStatus,
@@ -2023,7 +2027,13 @@ export const finErstattungBelege = pgTable(
 export const finRechnungEinstellungen = pgTable('fin_rechnung_einstellungen', {
   id: text('id').primaryKey(),
   vereinsname: text('vereinsname').notNull(),
+  /** Derived from `strasse`, `plz`, `ort`, `land` when saved. */
   anschrift: text('anschrift').notNull(),
+  // The address parts are nullable in the database (columns added later); the API always writes them.
+  strasse: text('strasse'),
+  plz: text('plz'),
+  ort: text('ort'),
+  land: text('land'),
   steuernummer: text('steuernummer').notNull(),
   ustId: text('ust_id'),
   bankName: text('bank_name').notNull(),
@@ -2031,7 +2041,14 @@ export const finRechnungEinstellungen = pgTable('fin_rechnung_einstellungen', {
   bic: text('bic').notNull(),
   vorstand: text('vorstand').notNull(),
   register: text('register'),
+  /** Derived from the contact parts when saved. */
   kontakt: text('kontakt'),
+  kontaktName: text('kontakt_name'),
+  kontaktTelefon: text('kontakt_telefon'),
+  kontaktEmail: text('kontakt_email'),
+  rechnungEmail: text('rechnung_email'),
+  versandBetreff: text('versand_betreff'),
+  versandText: text('versand_text'),
   zahlungszielTage: integer('zahlungsziel_tage').notNull(),
   fusstext: text('fusstext'),
   erloesKontoWaren: text('erloes_konto_waren'),
@@ -2043,9 +2060,16 @@ export const finRechnungEinstellungen = pgTable('fin_rechnung_einstellungen', {
 export const finRechnungsempfaenger = pgTable('fin_rechnungsempfaenger', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
+  /** Derived from `strasse`, `plz`, `ort`, `land` when saved. */
   anschrift: text('anschrift').notNull(),
+  strasse: text('strasse'),
+  plz: text('plz'),
+  ort: text('ort'),
+  land: text('land'),
   email: text('email'),
   ustId: text('ust_id'),
+  /** Leitweg-ID or order reference of the buyer (BT-10). */
+  kaeuferreferenz: text('kaeuferreferenz'),
   archiviert: boolean('archiviert').notNull().default(false),
 });
 
@@ -2072,7 +2096,12 @@ export const finRechnungen = pgTable('fin_rechnungen', {
   empfaengerId: text('empfaenger_id').references(() => finRechnungsempfaenger.id),
   empfaengerName: text('empfaenger_name').notNull(),
   empfaengerAnschrift: text('empfaenger_anschrift').notNull(),
+  empfaengerStrasse: text('empfaenger_strasse'),
+  empfaengerPlz: text('empfaenger_plz'),
+  empfaengerOrt: text('empfaenger_ort'),
+  empfaengerLand: text('empfaenger_land'),
   empfaengerUstId: text('empfaenger_ust_id'),
+  empfaengerKaeuferreferenz: text('empfaenger_kaeuferreferenz'),
   /** JSON snapshot of the club data (`RechnungVerein`). */
   verein: text('verein').notNull(),
   modus: text('modus').$type<'brutto' | 'netto'>().notNull(),
@@ -2105,6 +2134,8 @@ export const finRechnungsposten = pgTable(
     gebindeId: text('gebinde_id'),
     /** Gebinde designation at the time of Stellen. */
     einheit: text('einheit'),
+    /** UN/ECE unit code of the item (e-invoice). */
+    einheitCode: text('einheit_code'),
     text: text('text').notNull(),
     anzahlMilli: integer('anzahl_milli').notNull(),
     einzelpreisCent: bigint('einzelpreis_cent', { mode: 'number' }).notNull(),
@@ -2139,6 +2170,27 @@ export const finRechnungZahlungen = pgTable('fin_rechnung_zahlungen', {
   erstelltAm: timestamp('erstellt_am', { withTimezone: true }).notNull(),
 });
 
+/** Dispatch log of a Rechnung (insert-only): mails sent from the app (also failed ones) and manual marks. */
+export const finRechnungVersand = pgTable('fin_rechnung_versand', {
+  id: text('id').primaryKey(),
+  rechnungId: text('rechnung_id')
+    .notNull()
+    .references(() => finRechnungen.id),
+  art: text('art').$type<'mail' | 'manuell'>().notNull(),
+  /** Comma-separated addresses as entered. */
+  an: text('an').notNull(),
+  cc: text('cc').notNull(),
+  betreff: text('betreff').notNull(),
+  /** Mail text; the note on `manuell`. */
+  text: text('text').notNull(),
+  anhangName: text('anhang_name'),
+  anhangSha256: text('anhang_sha256'),
+  messageId: text('message_id'),
+  fehler: text('fehler'),
+  gesendetVon: text('gesendet_von').notNull(),
+  gesendetAm: timestamp('gesendet_am', { withTimezone: true }).notNull(),
+});
+
 /** The PDF of a Rechnung in the archive bucket (insert-only, one file per Rechnung). */
 export const finRechnungDateien = pgTable('fin_rechnung_dateien', {
   rechnungId: text('rechnung_id')
@@ -2146,6 +2198,8 @@ export const finRechnungDateien = pgTable('fin_rechnung_dateien', {
     .references(() => finRechnungen.id),
   sha256: text('sha256').notNull(),
   groesse: bigint('groesse', { mode: 'number' }).notNull(),
+  /** SHA-256 of the e-invoice XML embedded in the PDF (archive `rechnungen/<sha256>.xml`); null = PDF without e-invoice. */
+  xmlSha256: text('xml_sha256'),
   erstelltAm: timestamp('erstellt_am', { withTimezone: true }).notNull(),
 });
 
@@ -2434,3 +2488,76 @@ export const monitore = pgTable('monitore', {
   erstelltAm: timestamp('erstellt_am', { withTimezone: true }).notNull().defaultNow(),
 });
 export type MonitorRow = typeof monitore.$inferSelect;
+
+// ----- Angebote (docs/plans/angebote.md)
+
+/** One fetch of the offers of one market; the newest `ok` fetch per market is the data shown. */
+export const angebotAbrufe = pgTable('angebot_abrufe', {
+  id: text('id').primaryKey(),
+  markt: text('markt').$type<MarktId>().notNull(),
+  gestartetAm: timestamp('gestartet_am', { withTimezone: true }).notNull(),
+  beendetAm: timestamp('beendet_am', { withTimezone: true }),
+  status: text('status').$type<AbrufStatus>().notNull(),
+  anzahl: integer('anzahl'),
+  fehler: text('fehler'),
+});
+export type AngebotAbrufRow = typeof angebotAbrufe.$inferSelect;
+
+/** One offer of one fetch. Prices gross in cents; `gebindePreise` is a JSON list (`text`, not `jsonb`: DSQL). */
+export const angebote = pgTable('angebote', {
+  id: text('id').primaryKey(),
+  abrufId: text('abruf_id')
+    .notNull()
+    .references(() => angebotAbrufe.id),
+  markt: text('markt').$type<MarktId>().notNull(),
+  marktArtikelId: text('markt_artikel_id').notNull(),
+  titel: text('titel').notNull(),
+  titelNorm: text('titel_norm').notNull(),
+  marke: text('marke'),
+  mengeText: text('menge_text'),
+  preisCent: bigint('preis_cent', { mode: 'number' }).notNull(),
+  stattPreisCent: bigint('statt_preis_cent', { mode: 'number' }),
+  grundpreisCent: bigint('grundpreis_cent', { mode: 'number' }),
+  grundpreisEinheit: text('grundpreis_einheit').$type<GrundpreisEinheit>(),
+  /** Price "with app" (cents) and its Grundpreis; null when the market has none. */
+  appPreisCent: integer('app_preis_cent'),
+  appGrundpreisCent: integer('app_grundpreis_cent'),
+  gebindePreise: text('gebinde_preise').notNull().default('[]'),
+  gueltigVon: date('gueltig_von'),
+  gueltigBis: date('gueltig_bis'),
+  /** @deprecated Images are no longer stored; the column stays (no DROP COLUMN in DSQL) and is emptied by migration 0380. */
+  bildUrl: text('bild_url'),
+  ean: text('ean'),
+});
+export type AngebotRow = typeof angebote.$inferSelect;
+
+/**
+ * Override of a Ware for the Angebote comparison. Every active Ware is compared by default; a row only exists
+ * once search terms were set or the Ware was opted out. `suchbegriffe` is a JSON list (`text`); empty = name and
+ * aliases of the Ware. `vergleichen` null or true = compared, false = opted out.
+ */
+export const angebotMerkliste = pgTable('angebot_merkliste', {
+  wareId: text('ware_id')
+    .primaryKey()
+    .references(() => waren.id),
+  suchbegriffe: text('suchbegriffe').notNull().default('[]'),
+  vergleichen: boolean('vergleichen'),
+  angelegtAm: timestamp('angelegt_am', { withTimezone: true }).notNull(),
+  angelegtVon: text('angelegt_von').notNull(),
+});
+export type AngebotMerklisteRow = typeof angebotMerkliste.$inferSelect;
+
+/** A fixed or excluded market article for a Ware of the Merkliste. */
+export const angebotZuordnungen = pgTable('angebot_zuordnungen', {
+  id: text('id').primaryKey(),
+  wareId: text('ware_id')
+    .notNull()
+    .references(() => waren.id),
+  markt: text('markt').$type<MarktId>().notNull(),
+  marktArtikelId: text('markt_artikel_id').notNull(),
+  art: text('art').$type<ZuordnungArt>().notNull(),
+  titel: text('titel').notNull(),
+  angelegtAm: timestamp('angelegt_am', { withTimezone: true }).notNull(),
+  angelegtVon: text('angelegt_von').notNull(),
+});
+export type AngebotZuordnungRow = typeof angebotZuordnungen.$inferSelect;

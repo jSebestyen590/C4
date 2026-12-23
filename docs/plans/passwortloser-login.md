@@ -165,7 +165,7 @@ Vorbedingung: Admin angemeldet, Adresse eines echten Postfachs.
 
 ### Passwort festlegen oder ändern
 
-Route: `/profil`, Abschnitt „Anmeldung“ · Breite: Telefon · Spec: `packages/e2e/passwort.spec.ts` (ohne „Konto ohne Passwort“, braucht ein neues Konto mit echtem Postfach; ohne „falsches aktuelles Passwort“, jeder Fehlversuch erhöht Cognitos Sperrzähler und drosselt den Testuser bei regelmäßigen Läufen)
+Route: `/profil`, Abschnitt „Anmeldung“ · Breite: Telefon · Spec: nein (ändert echte Cognito-Zugangsdaten von Testuser4: blieb das Zurücksetzen aus, war das Konto gesperrt und jedes E2E-Setup scheiterte; jeder Fehlversuch zählt zur Drosselung. Die frühere `passwort.spec.ts` ist entfernt, manuell per `browser-check` mit Testuser4)
 Vorbedingung: angemeldet.
 
 1. „Aktuelles Passwort“ leer (Konto ohne Passwort) bzw. ausgefüllt, „Neues Passwort“ und „Neues Passwort wiederholen“ gleich

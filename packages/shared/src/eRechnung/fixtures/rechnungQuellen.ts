@@ -1,0 +1,177 @@
+import type { ERechnungQuelle } from '../eRechnungSchreiben';
+
+const verein: ERechnungQuelle['verein'] = {
+  vereinsname: 'Beispiel & Söhne e. V.',
+  anschrift: 'Vereinsweg 1, 04109 Leipzig',
+  strasse: 'Vereinsweg 1',
+  plz: '04109',
+  ort: 'Leipzig',
+  land: 'DE',
+  steuernummer: '232/123/45678',
+  ustId: null,
+  bankName: 'Musterbank',
+  iban: 'DE02 1203 0000 0000 2020 51',
+  bic: 'BYLADEM1001',
+  vorstand: 'Erika Muster',
+  register: 'VR 1234, Amtsgericht Leipzig',
+  kontakt: null,
+  kontaktName: 'Erika Muster',
+  kontaktTelefon: '0341 123456',
+  kontaktEmail: 'kasse@beispiel.example',
+  rechnungEmail: 'rechnung@beispiel.example',
+  fusstext: null,
+};
+
+const posten = (
+  p: Partial<ERechnungQuelle['posten'][number]> & { text: string },
+  pos = 1,
+): ERechnungQuelle['posten'][number] => ({
+  pos,
+  art: 'frei',
+  wareId: null,
+  gebindeId: null,
+  einheit: null,
+  einheitCode: 'C62',
+  anzahlMilli: 1000,
+  einzelpreisCent: 100,
+  pfandCent: null,
+  pfandBetragCent: null,
+  steuersatz: 1900,
+  erloesKontoId: 'k1',
+  erloesKontoName: 'Erlöse',
+  betragCent: 0,
+  ...p,
+});
+
+const basis: ERechnungQuelle = {
+  nummer: 'RE-2026-0001',
+  istStorno: false,
+  rechnungsdatum: '2026-12-03',
+  leistungVon: '2026-12-02',
+  leistungBis: null,
+  faelligAm: '2026-12-17',
+  empfaengerName: 'Max Mustermann',
+  empfaengerStrasse: 'Musterstraße 5',
+  empfaengerPlz: '04107',
+  empfaengerOrt: 'Leipzig',
+  empfaengerLand: 'DE',
+  empfaengerUstId: null,
+  empfaengerKaeuferreferenz: null,
+  verein,
+  modus: 'brutto',
+  betreff: 'Rechnung',
+  einleitung: null,
+  hinweis: null,
+  posten: [],
+  stornoVon: null,
+  stornoBegruendung: null,
+};
+
+/** Test Rechnungen shared by the shared and the API tests (fictional data). */
+export const rechnungQuellen: Record<string, ERechnungQuelle> = {
+  bruttoKrumm: {
+    ...basis,
+    modus: 'brutto',
+    posten: [
+      posten({ text: 'Gurken', anzahlMilli: 3000, einzelpreisCent: 199, steuersatz: 1900 }),
+      posten({ text: 'Wasser', anzahlMilli: 7000, einzelpreisCent: 33, steuersatz: 700 }, 2),
+      posten({ text: 'Kekse', anzahlMilli: 13000, einzelpreisCent: 77, steuersatz: 700 }, 3),
+    ],
+  },
+  netto: {
+    ...basis,
+    modus: 'netto',
+    posten: [
+      posten({ text: 'Beratung', anzahlMilli: 3000, einzelpreisCent: 3333, steuersatz: 1900 }),
+      posten({ text: 'Buch', anzahlMilli: 2000, einzelpreisCent: 1250, steuersatz: 700 }, 2),
+    ],
+  },
+  pfand: {
+    ...basis,
+    modus: 'brutto',
+    posten: [
+      posten({
+        text: 'Mineralwasser',
+        art: 'ware',
+        einheit: 'Kasten 12 x 0,7 l',
+        anzahlMilli: 4000,
+        einzelpreisCent: 1190,
+        pfandCent: 310,
+        steuersatz: 1900,
+      }),
+      posten(
+        {
+          text: 'Vollmilch',
+          art: 'ware',
+          einheit: 'Karton 10 x 1 l',
+          anzahlMilli: 2000,
+          einzelpreisCent: 1190,
+          pfandCent: 150,
+          steuersatz: 700,
+        },
+        2,
+      ),
+    ],
+  },
+  zweiSaetze: {
+    ...basis,
+    modus: 'brutto',
+    empfaengerUstId: 'DE 123456789',
+    empfaengerKaeuferreferenz: '04011000-12345-34',
+    posten: [
+      posten({ text: 'Torte', anzahlMilli: 2000, einzelpreisCent: 2490, steuersatz: 700 }),
+      posten({ text: 'Raummiete', anzahlMilli: 1000, einzelpreisCent: 12000, steuersatz: 1900 }, 2),
+    ],
+  },
+  nachkommaMenge: {
+    ...basis,
+    modus: 'netto',
+    posten: [
+      posten({ text: 'Arbeitszeit', einheitCode: 'HUR', anzahlMilli: 1500, einzelpreisCent: 4500 }),
+    ],
+  },
+  zeitraum: {
+    ...basis,
+    leistungVon: '2026-11-01',
+    leistungBis: '2026-11-30',
+    modus: 'netto',
+    posten: [posten({ text: 'Monatsbeitrag', einzelpreisCent: 2500, steuersatz: 0 })],
+  },
+  ohnePlz: {
+    ...basis,
+    empfaengerPlz: null,
+    empfaengerStrasse: 'Musterstraße 5\nHinterhaus',
+    empfaengerOrt: 'Leipzig',
+    posten: [posten({ text: 'Spende Material', einzelpreisCent: 1000 })],
+  },
+  sonderzeichen: {
+    ...basis,
+    empfaengerName: 'Müller & "Töchter" <GbR>',
+    betreff: 'Rechnung für Äpfel & Birnen',
+    einleitung: 'Zeile 1\nZeile 2 mit <b>Tag</b> und \u0001Steuerzeichen',
+    modus: 'netto',
+    posten: [posten({ text: 'Äpfel "Elstar" <10 kg> & Co.', einzelpreisCent: 250 })],
+  },
+  storno: {
+    ...basis,
+    nummer: 'RE-2026-0002',
+    istStorno: true,
+    rechnungsdatum: '2026-12-10',
+    faelligAm: '2026-12-10',
+    stornoVon: { nummer: 'RE-2026-0001', rechnungsdatum: '2026-12-03' },
+    stornoBegruendung: 'Falscher Empfänger & Betrag',
+    modus: 'brutto',
+    posten: [
+      posten({
+        text: 'Mineralwasser',
+        art: 'ware',
+        einheit: 'Kasten 12 x 0,7 l',
+        anzahlMilli: -4000,
+        einzelpreisCent: 1190,
+        pfandCent: 310,
+        steuersatz: 1900,
+      }),
+      posten({ text: 'Gurken', anzahlMilli: -3000, einzelpreisCent: 199, steuersatz: 700 }, 2),
+    ],
+  },
+};

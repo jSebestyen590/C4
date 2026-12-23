@@ -24,7 +24,7 @@ import {
   IconTrash,
 } from '@tabler/icons-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   anwesenheitsZeiten,
   stimmenPruefen,
@@ -36,6 +36,7 @@ import {
 import { AktionsMenue } from '../AktionsMenue';
 import { useAuth } from '../auth';
 import { BestaetigenDialog } from '../BestaetigenDialog';
+import { useTabDrawerPfad } from '../TabDrawer';
 import { protokollLink, useOffiziellesProtokollAnlegen } from '../protokollDaten';
 import { PROTOKOLL_STATUS_LABELS } from '../i18n';
 import { tagAnzeigen } from '../kalenderZeit';
@@ -235,7 +236,14 @@ function ProtokollAnsicht({
   // Themen: the editor refreshes the snapshots of its blocks from all Themen.
   const themenAlle = useThemenAlle();
   const merker = useMemo(() => merkerListe(inhalt), [inhalt]);
-  const [ansicht, setAnsicht] = useState<Ansicht>('bearbeiten');
+  // `?stelle=<bausteinId>` (also inside the TabDrawer, where the path is not the window's URL): document view, scrolled once.
+  const drawerPfad = useTabDrawerPfad();
+  const [fensterParams] = useSearchParams();
+  const stelle =
+    (drawerPfad === null
+      ? fensterParams.get('stelle')
+      : new URLSearchParams(drawerPfad.split('?')[1] ?? '').get('stelle')) || null;
+  const [ansicht, setAnsicht] = useState<Ansicht>(stelle ? 'dokument' : 'bearbeiten');
   // The preview jumps once to the place of the cursor (no coupled scrolling).
   const aktiveStelleRef = useRef<(() => string | null) | null>(null);
   const springeZu = useRef<string | null>(null);
@@ -252,6 +260,18 @@ function ProtokollAnsicht({
     const t = setTimeout(() => dokumentStelleScrollen(id), 350);
     return () => clearTimeout(t);
   }, [vorschauOffen]);
+  const stelleErledigt = useRef(false);
+  const stelleBereit = !!stelle && (!editierbar || ansicht === 'dokument') && !sperrePrueft;
+  useEffect(() => {
+    if (!stelle || !stelleBereit || stelleErledigt.current) return;
+    stelleErledigt.current = true;
+    // After the TabDrawer's opening transition.
+    const t = setTimeout(() => dokumentStelleScrollen(stelle), 350);
+    return () => {
+      clearTimeout(t);
+      stelleErledigt.current = false;
+    };
+  }, [stelle, stelleBereit]);
   const [druckAuftrag, setDruckAuftrag] = useState(0);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [ladeNeu, setLadeNeu] = useState(false);

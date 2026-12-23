@@ -12,6 +12,7 @@ import {
 import { IconTrash } from '@tabler/icons-react';
 import { useRef, useState, type ReactNode } from 'react';
 import {
+  RECHNUNG_EINHEIT_CODES,
   RECHNUNG_POSTEN_ARTEN,
   RECHNUNG_POSTEN_TABELLEN_LABELS,
   centAnzeigen,
@@ -19,6 +20,7 @@ import {
   type BelegModus,
   type BelegWareDto,
   type KontoDto,
+  type RechnungEinheitCode,
   type RechnungPostenArt,
 } from '@c4/shared';
 import {
@@ -32,6 +34,7 @@ import {
 import { BetragFeld } from './BetragFeld';
 import { BETRAG_STIL } from './finanzenDaten';
 import { HILFE } from './finanzenHilfe';
+import { RECHNUNG_EINHEIT_LABELS } from './i18n';
 import { FeldLabel, InfoHinweis } from './InfoHinweis';
 import { FeldZeile, NUR_RAND_KLASSE } from './FeldZeile';
 import {
@@ -81,12 +84,13 @@ const SPALTEN: Record<RechnungPostenArt, readonly Spalte[]> = {
     { name: 'Betrag', breite: '14%', rechts: true },
   ],
   frei: [
-    { name: 'Text', breite: '27%' },
-    { name: 'Anzahl', breite: '9%', rechts: true },
-    { name: 'Einzelpreis', breite: '14%', rechts: true, preis: true },
+    { name: 'Text', breite: '23%' },
+    { name: 'Anzahl', breite: '8%', rechts: true },
+    { name: 'Einheit', breite: '10%', hilfe: HILFE.rechnungen.einheit },
+    { name: 'Einzelpreis', breite: '13%', rechts: true, preis: true },
     { name: 'Steuer %', breite: '8%' },
-    { name: 'Erlös-Kategorie', breite: '22%', hilfe: HILFE.rechnungen.erloesKategorie },
-    { name: 'Betrag', breite: '20%', rechts: true },
+    { name: 'Erlös-Kategorie', breite: '20%', hilfe: HILFE.rechnungen.erloesKategorie },
+    { name: 'Betrag', breite: '18%', rechts: true },
   ],
 };
 
@@ -297,6 +301,17 @@ function RechnungsZeileAnsicht({
       data-anzahl=""
     />,
   );
+  const einheit = zelle(
+    <Select
+      {...feld('Einheit', breit ? undefined : HILFE.rechnungen.einheit)}
+      allowDeselect={false}
+      data={RECHNUNG_EINHEIT_CODES.map((c) => ({ value: c, label: RECHNUNG_EINHEIT_LABELS[c] }))}
+      value={p.einheitCode}
+      onChange={(v) => v && onAendern({ einheitCode: v as RechnungEinheitCode })}
+      comboboxProps={breit ? { width: 140 } : undefined}
+      data-nav=""
+    />,
+  );
   const preis = zelle(
     <BetragFeld
       {...feld(
@@ -316,7 +331,10 @@ function RechnungsZeileAnsicht({
     <Select
       {...feld('Steuersatz', breit ? undefined : HILFE.belege.steuersatz)}
       allowDeselect={false}
-      data={satzOptionen(saetze.saetze, breit)}
+      data={satzOptionen(
+        saetze.saetze.filter((s) => s > 0),
+        breit,
+      )}
       value={String(p.steuersatz)}
       onChange={(v) => v && onAendern({ steuersatz: Number(v) })}
       comboboxProps={breit ? { width: 100 } : undefined}
@@ -459,6 +477,7 @@ function RechnungsZeileAnsicht({
         true,
       )}
       {anzahl}
+      {einheit}
       {preis}
       {steuersatz}
       {kategorie}

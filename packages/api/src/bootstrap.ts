@@ -74,6 +74,12 @@ import { createFinanzarchiv, finanzarchivNichtEingerichtet } from './finanzarchi
 import { createProtokollbilder } from './protokollbilder';
 import { createProtokollArchivStore, createProtokollArchivDateien } from './protokollArchiv';
 import { createProtokollSuche, createSuchindexDatei } from './protokollSuche';
+import { createAngebotStore } from './angebote';
+import { angeboteAbrufen } from './angeboteJob';
+import { createGlobus } from './angebote/globus';
+import { createHit } from './angebote/hit';
+import { createKaufland } from './angebote/kaufland';
+import { createSelgros } from './angebote/selgros';
 
 /**
  * Wires the real AWS-backed dependencies. Shared by the Lambda and the local server; `verifyToken`
@@ -267,6 +273,33 @@ export function createProduction(optionen: { verifyToken?: TokenVerifier } = {})
       },
     }),
   });
+  const angebote = createAngebotStore(db);
+  const angeboteJob = angeboteAbrufen({
+    clients: {
+      selgros: createSelgros(),
+      globus: createGlobus(),
+      kaufland: createKaufland(),
+      hit: createHit(),
+    },
+    store: angebote,
+  });
+  /**
+   * Starts the offer fetch asynchronously (`{ c4: 'angebote-job' }`, see `lambda.ts`); locally the job runs
+   * in the background of this process.
+   */
+  const angeboteAbrufStarten = async () => {
+    if (!lambdaClient) {
+      void angeboteJob();
+      return;
+    }
+    await lambdaClient.send(
+      new InvokeCommand({
+        FunctionName: lambdaName,
+        InvocationType: 'Event',
+        Payload: Buffer.from(JSON.stringify({ c4: 'angebote-job' })),
+      }),
+    );
+  };
   const app = createApp({
     verifyToken: optionen.verifyToken ?? createCognitoVerifier(config),
     userAdmin,
@@ -316,6 +349,8 @@ export function createProduction(optionen: { verifyToken?: TokenVerifier } = {})
     finanzarchiv,
     datenexportStarten,
     sumupAbrufen: sumupJob,
+    angebote,
+    angeboteAbrufStarten,
     pingDb,
   });
   return {
@@ -346,6 +381,7 @@ export function createProduction(optionen: { verifyToken?: TokenVerifier } = {})
     }),
     protokollSuche,
     sumupJob,
+    angeboteJob,
     pushJob: (jetzt: Date, nachAufgabe?: (name: string) => void) =>
       benachrichtigungen.pushJob(jetzt, nachAufgabe),
     rechnungsmailJob: rechnungsmailAbrufen,

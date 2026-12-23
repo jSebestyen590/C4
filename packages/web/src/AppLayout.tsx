@@ -32,6 +32,7 @@ import {
   IconConfetti,
   IconCalendar,
   IconNotes,
+  IconUserCheck,
   IconPhoto,
   IconCheck,
   IconCoin,
@@ -42,6 +43,7 @@ import {
   IconListCheck,
   IconArrowsExchange,
   IconBox,
+  IconDiscount,
   IconDeviceTv,
   IconPackage,
   IconLogout,
@@ -358,6 +360,18 @@ export function AppLayout({ children }: Readonly<{ children: ReactNode }>) {
           show: can('protokolle:lesen'),
         },
         {
+          to: '/beschluesse',
+          label: 'Beschlüsse',
+          icon: <IconGavel size={18} />,
+          show: can('protokolle:lesen'),
+        },
+        {
+          to: '/wahlen',
+          label: 'Wahlen',
+          icon: <IconUserCheck size={18} />,
+          show: can('protokolle:lesen'),
+        },
+        {
           to: '/themen',
           label: 'Themen',
           icon: <IconMessages size={18} />,
@@ -397,6 +411,12 @@ export function AppLayout({ children }: Readonly<{ children: ReactNode }>) {
           show: can('inventar:lesen'),
         },
         { to: '/waren', label: 'Waren', icon: <IconPackage size={18} />, show: can('waren:lesen') },
+        {
+          to: '/angebote',
+          label: 'Angebote',
+          icon: <IconDiscount size={18} />,
+          show: can('angebote:lesen'),
+        },
       ],
     },
     {

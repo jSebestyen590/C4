@@ -30,6 +30,7 @@ import { useAuth } from '../auth';
 import { anzahlText, satzText } from '../belegFormular';
 import { BelegVorschau } from '../BelegDatei';
 import { BelegSummen } from '../BelegSummen';
+import { DateiSichernKnopf } from '../DateiSichernKnopf';
 import { formatDatumZeit } from '../datum';
 import {
   BETRAG_STIL,
@@ -47,7 +48,11 @@ import { KartenOderTabelle } from '../KartenOderTabelle';
 import { mitgliedLink, mitgliedName } from '../mitglied';
 import { rechnungDateiname, rechnungTitel } from '../rechnung/rechnungDatei';
 import { useRechnungPdfErzeugen } from '../rechnung/useRechnungPdf';
+import { RECHNUNG_EINHEIT_LABELS } from '../i18n';
 import { RechnungStornoDialog } from '../RechnungStornoDialog';
+import { RechnungVersandDialog } from '../RechnungVersandDialog';
+import { RechnungVersandListe, istVersendet } from '../RechnungVersandListe';
+import { RechnungVersandManuellDialog } from '../RechnungVersandManuellDialog';
 import { RechnungZahlungDialog } from '../RechnungZahlungDialog';
 import { StatusName } from '../StatusAnzeige';
 import { fehlerText } from '../warenApi';
@@ -77,18 +82,22 @@ function PostenBetrag({ p }: Readonly<{ p: RechnungPostenDto }>) {
   );
 }
 
-const bezeichnung = (p: RechnungPostenDto) => (
-  <>
-    <Text span style={{ overflowWrap: 'anywhere' }}>
-      {p.text}
-    </Text>
-    {p.einheit && (
-      <Text size="sm" c="dimmed">
-        {p.einheit}
+const bezeichnung = (p: RechnungPostenDto) => {
+  const einheit =
+    p.einheit ?? (p.einheitCode === 'C62' ? null : RECHNUNG_EINHEIT_LABELS[p.einheitCode]);
+  return (
+    <>
+      <Text span style={{ overflowWrap: 'anywhere' }}>
+        {p.text}
       </Text>
-    )}
-  </>
-);
+      {einheit && (
+        <Text size="sm" c="dimmed">
+          {einheit}
+        </Text>
+      )}
+    </>
+  );
+};
 
 /** A Rechnung as stored: header, items, totals, bookings, the PDF and the actions. */
 export function FinanzenRechnungDetailPage() {
@@ -101,6 +110,7 @@ export function FinanzenRechnungDetailPage() {
   const pdfErzeugen = useRechnungPdfErzeugen();
   const [zahlung, setZahlung] = useState(false);
   const [storno, setStorno] = useState(false);
+  const [versandOffen, setVersandOffen] = useState<'mail' | 'manuell' | null>(null);
 
   const pdf = useMutation({
     meta: { eigeneFehlermeldung: true },
@@ -140,6 +150,11 @@ export function FinanzenRechnungDetailPage() {
               ? 'Storno'
               : RECHNUNG_STATUS_LABELS[r.status]}
         </Badge>
+        {istVersendet(r.versand) && (
+          <Badge color="teal" variant="light" size="lg">
+            versendet
+          </Badge>
+        )}
       </Group>
 
       {r.stornoVon && (
@@ -191,6 +206,7 @@ export function FinanzenRechnungDetailPage() {
           <Text size="sm" c="dimmed" style={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>
             {r.empfaengerAnschrift}
             {r.empfaengerUstId ? `\nUSt-IdNr.: ${r.empfaengerUstId}` : ''}
+            {r.empfaengerKaeuferreferenz ? `\nIhre Referenz: ${r.empfaengerKaeuferreferenz}` : ''}
           </Text>
           <Text style={{ overflowWrap: 'anywhere' }}>
             <Text span fw={600}>
@@ -327,16 +343,41 @@ export function FinanzenRechnungDetailPage() {
         <Title order={4}>PDF</Title>
         {r.datei ? (
           <>
-            <Button
-              component="a"
-              href={r.datei.url}
-              target="_blank"
-              rel="noreferrer"
-              variant="default"
-              w="fit-content"
-            >
-              {rechnungDateiname(r)} öffnen
-            </Button>
+            {r.datei.xml && (
+              <Badge color="teal" variant="light" size="lg" w="fit-content">
+                E-Rechnung (ZUGFeRD)
+              </Badge>
+            )}
+            <Group wrap="wrap" gap="xs">
+              {r.datei.xml ? (
+                <>
+                  <DateiSichernKnopf
+                    url={r.datei.downloadUrl}
+                    name={rechnungDateiname(r)}
+                    schluessel={r.datei.sha256}
+                  >
+                    PDF herunterladen
+                  </DateiSichernKnopf>
+                  <DateiSichernKnopf
+                    url={r.datei.xml.url}
+                    name={`${rechnungTitel(r)}-${r.nummer}.xml`}
+                    schluessel={r.datei.xml.sha256}
+                  >
+                    XML herunterladen
+                  </DateiSichernKnopf>
+                </>
+              ) : (
+                <Button
+                  component="a"
+                  href={r.datei.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  variant="default"
+                >
+                  {`${rechnungDateiname(r)} öffnen`}
+                </Button>
+              )}
+            </Group>
             <BelegVorschau url={r.datei.url} typ="application/pdf" name={rechnungDateiname(r)} />
           </>
         ) : (
@@ -358,6 +399,11 @@ export function FinanzenRechnungDetailPage() {
         )}
       </Stack>
 
+      <Stack gap="xs">
+        <Title order={4}>Versand</Title>
+        <RechnungVersandListe versand={r.versand} />
+      </Stack>
+
       {kopieren.isError && (
         <Alert color="red">{fehlerText(kopieren.error, 'Das Kopieren ist fehlgeschlagen.')}</Alert>
       )}
@@ -371,6 +417,16 @@ export function FinanzenRechnungDetailPage() {
               Stornorechnung
             </Button>
           )}
+          {r.datei && r.status !== 'entwurf' && (
+            <>
+              <Button variant="light" onClick={() => setVersandOffen('mail')}>
+                Per Mail senden
+              </Button>
+              <Button variant="light" onClick={() => setVersandOffen('manuell')}>
+                Als versendet markieren
+              </Button>
+            </>
+          )}
           {!r.istStorno && (
             <Button
               variant="default"
@@ -383,6 +439,12 @@ export function FinanzenRechnungDetailPage() {
         </Group>
       )}
 
+      {versandOffen === 'mail' && (
+        <RechnungVersandDialog rechnung={r} onClose={() => setVersandOffen(null)} />
+      )}
+      {versandOffen === 'manuell' && (
+        <RechnungVersandManuellDialog rechnung={r} onClose={() => setVersandOffen(null)} />
+      )}
       {zahlung && <RechnungZahlungDialog rechnung={r} onClose={() => setZahlung(false)} />}
       {storno && (
         <RechnungStornoDialog

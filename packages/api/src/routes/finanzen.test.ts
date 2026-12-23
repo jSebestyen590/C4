@@ -4,7 +4,14 @@ import { PDFDocument } from 'pdf-lib';
 import ciiGrosshandel from '../../../shared/src/eRechnung/fixtures/cii-en16931-grosshandel';
 import ciiFalscheSumme from '../../../shared/src/eRechnung/fixtures/cii-falsche-summe';
 import { strFromU8, unzipSync } from 'fflate';
-import { kanonisch, kanonischJson } from '@c4/shared';
+import {
+  eRechnungSchreiben,
+  kanonisch,
+  kanonischJson,
+  zugferdEinbetten,
+  type RechnungDetailDto,
+  type RechnungVersandVorbelegungDto,
+} from '@c4/shared';
 import { makeApp, bearer } from '../test/appTestHelfer';
 import { rechnungsmailParsen } from '../rechnungsmailParsen';
 import { rohMail } from '../test/rechnungsmailHelfer';
@@ -4128,6 +4135,21 @@ describe('finanzen', () => {
       });
     });
 
+    it('files no entry for the mails the app sent itself, but moves them away', async () => {
+      const t = await posteingangSetup();
+      await t.eingang({
+        betreff: 'Rechnung 2027-0001',
+        anhaenge: [{ filename: 'Rechnung.pdf', content: PDF, contentType: 'application/pdf' }],
+        headers: { 'X-C4-Rechnungsversand': 'r-1' },
+      });
+      expect((await t.abrufen()).status).toBe(200);
+      expect((await t.lesen<Dto>('admin-token', '/posteingang?ansicht=offen')).eintraege).toEqual(
+        [],
+      );
+      expect(t.rechnungsmail.verschoben).toEqual([1]);
+      expect(t.rechnungsmail.eingang).toEqual([]);
+    });
+
     it('fetches manually, answers 409 while a run holds the lease and 502 on a mailbox error', async () => {
       const t = await posteingangSetup();
       await t.eingang({
@@ -4609,6 +4631,7 @@ describe('finanzen', () => {
           'rechnungsposten.csv',
           'rechnungssteller.csv',
           'rechnungszahlungen.csv',
+          'rechnung_versand.csv',
           'stueckelung.csv',
         ].sort(),
       );
@@ -4679,8 +4702,11 @@ describe('finanzen', () => {
     };
     const einstellungen = {
       vereinsname: 'C4 e. V.',
-      anschrift: 'Musterweg 1\n04109 Leipzig',
+      strasse: 'Musterweg 1',
+      plz: '04109',
+      ort: 'Leipzig',
       steuernummer: '232/123/45678',
+      ustId: 'DE123456789',
       bankName: 'Fyrst',
       iban: 'DE02120300000000202051',
       bic: 'BYLADEM1001',
@@ -4702,7 +4728,10 @@ describe('finanzen', () => {
       const extern = (
         await post('/rechnungsempfaenger', {
           name: 'Muster GmbH',
-          anschrift: 'Hauptstr. 5\n10115 Berlin',
+          strasse: 'Hauptstr. 5',
+          plz: '10115',
+          ort: 'Berlin',
+          kaeuferreferenz: '04011000-12345-34',
         })
       ).id as string;
       const fach = await t.fach();
@@ -4864,17 +4893,45 @@ describe('finanzen', () => {
       ]);
     });
 
+    it('lists the holders of the Posten buchhaltung with contact data', async () => {
+      const t = await rechnungSetup();
+      expect((await t.lesen<Dto>('admin-token', '/rechnung-einstellungen')).buchhaltung).toEqual(
+        [],
+      );
+      t.postenStore.vorstandAm.mockResolvedValue([
+        {
+          postenId: 'vorstandsvorsitz',
+          postenName: 'Vorsitz',
+          sub: 'a',
+          vorname: 'A',
+          nachname: 'B',
+        },
+        {
+          postenId: 'buchhaltung',
+          postenName: 'Finanzer:in',
+          sub: 'a',
+          vorname: 'A',
+          nachname: 'B',
+        },
+      ]);
+      const e = await t.lesen<Dto>('admin-token', '/rechnung-einstellungen');
+      expect(e.buchhaltung).toHaveLength(1);
+      expect(e.buchhaltung[0]).toMatchObject({ postenName: 'Finanzer:in' });
+    });
+
     it('manages external recipients without duplicate names', async () => {
       const t = await rechnungSetup();
       const dup = await t.roh('admin-token', 'POST', '/rechnungsempfaenger', {
         name: ' muster gmbh ',
-        anschrift: 'x',
+        strasse: 'x',
+        plz: '1',
+        ort: 'y',
       });
       expect(dup.status).toBe(400);
       expect(
         (
           await t.roh('admin-token', 'PUT', `/rechnungsempfaenger/${t.extern}`, {
-            anschrift: 'Neue Str. 1',
+            strasse: 'Neue Str. 1',
             archiviert: true,
           })
         ).status,
@@ -4882,11 +4939,91 @@ describe('finanzen', () => {
       expect(await t.lesen<Dto[]>('admin-token', '/rechnungsempfaenger')).toEqual([]);
       const alle = await t.lesen<Dto[]>('admin-token', '/rechnungsempfaenger?archiviert=1');
       expect(alle).toMatchObject([
-        { name: 'Muster GmbH', anschrift: 'Neue Str. 1', archiviert: true },
+        {
+          name: 'Muster GmbH',
+          anschrift: 'Neue Str. 1\n10115 Berlin',
+          strasse: 'Neue Str. 1',
+          plz: '10115',
+          ort: 'Berlin',
+          land: 'DE',
+          kaeuferreferenz: '04011000-12345-34',
+          archiviert: true,
+        },
       ]);
       expect(
         (await t.roh('admin-token', 'PUT', '/rechnungsempfaenger/nope', { name: 'X' })).status,
       ).toBe(404);
+    });
+
+    it('derives the Anschrift of the Einstellungen and snapshots the parts with the Rechnung', async () => {
+      const t = await rechnungSetup(false);
+      const bad = await t.roh('admin-token', 'POST', '/rechnung-einstellungen', {
+        ...einstellungen,
+        rechnungEmail: 'kein-mail',
+      });
+      expect(bad.status).toBe(400);
+      const res = await t.roh('admin-token', 'POST', '/rechnung-einstellungen', {
+        ...einstellungen,
+        land: 'AT',
+        kontaktName: 'Anna',
+        kontaktTelefon: '0341 1',
+        rechnungEmail: 'rechnung@c4.de',
+        versandBetreff: 'Re {nummer}',
+      });
+      expect(res.status).toBe(201);
+      const e = await t.lesen<Dto>('admin-token', '/rechnung-einstellungen');
+      expect(e).toMatchObject({
+        anschrift: 'Musterweg 1\n04109 Leipzig\nAT',
+        kontakt: 'Anna\nTel. 0341 1',
+        strasse: 'Musterweg 1',
+        land: 'AT',
+        rechnungEmail: 'rechnung@c4.de',
+        versandBetreff: 'Re {nummer}',
+        versandText: null,
+      });
+      const r = await t.gestellt();
+      const detail = await t.lesen<Dto>('admin-token', `/rechnungen/${r.id}`);
+      expect(detail.verein).toMatchObject({
+        anschrift: 'Musterweg 1\n04109 Leipzig\nAT',
+        strasse: 'Musterweg 1',
+        plz: '04109',
+        ort: 'Leipzig',
+        land: 'AT',
+        kontaktName: 'Anna',
+        kontaktEmail: null,
+        rechnungEmail: 'rechnung@c4.de',
+      });
+      expect(detail.verein).not.toHaveProperty('versandBetreff');
+      expect(detail).toMatchObject({
+        empfaengerStrasse: 'Hauptstr. 5',
+        empfaengerPlz: '10115',
+        empfaengerOrt: 'Berlin',
+        empfaengerLand: 'DE',
+        empfaengerKaeuferreferenz: '04011000-12345-34',
+      });
+      expect(detail.posten[0]).toMatchObject({ einheitCode: 'C62' });
+    });
+
+    it('stores the unit code of an item and copies the address parts into the Storno', async () => {
+      const t = await rechnungSetup();
+      const r = await t.gestellt({ posten: [{ ...t.posten(), einheitCode: 'HUR' }] });
+      const storno = await t.storno(r.id);
+      expect(storno.status).toBe(201);
+      const detail = await t.lesen<Dto>(
+        'admin-token',
+        `/rechnungen/${((await storno.json()) as Dto).id}`,
+      );
+      expect(detail.posten[0]).toMatchObject({ einheitCode: 'HUR' });
+      expect(detail).toMatchObject({
+        empfaengerPlz: '10115',
+        empfaengerKaeuferreferenz: '04011000-12345-34',
+      });
+    });
+
+    it('rejects a 0 % item when issuing', async () => {
+      const t = await rechnungSetup();
+      const id = await t.entwurf({ posten: [t.posten({ steuersatz: 0 })] });
+      expect((await t.stellenE(id)).status).toBe(400);
     });
 
     it('issues a Rechnung: number, claim against open revenue, no revenue and no VAT yet', async () => {
@@ -5085,6 +5222,11 @@ describe('finanzen', () => {
       expect(detail).toMatchObject({
         empfaengerName: 'Erika Muster',
         empfaengerAnschrift: 'Weg 3\n04109 Leipzig',
+        empfaengerStrasse: 'Weg 3',
+        empfaengerPlz: '04109',
+        empfaengerOrt: 'Leipzig',
+        empfaengerLand: 'DE',
+        empfaengerKaeuferreferenz: null,
         mitglied: { sub: 'm2', username: 'user-m2' },
       });
     });
@@ -5293,46 +5435,321 @@ describe('finanzen', () => {
       expect((await t.roh('admin-token', 'POST', '/rechnungen/nope/kopieren')).status).toBe(404);
     });
 
-    it('registers one PDF per Rechnung in the archive', async () => {
+    /** A PDF of the Rechnung with the embedded e-invoice, put into the fake archive; returns the upload data. */
+    async function zugferdPdf(
+      t: Awaited<ReturnType<typeof rechnungSetup>>,
+      id: string,
+      aendern: (xml: string) => string = (x) => x,
+      mitXml = true,
+    ) {
+      const detail = await t.lesen<RechnungDetailDto>('admin-token', `/rechnungen/${id}`);
+      const doc = await PDFDocument.create();
+      doc.addPage();
+      const basis = new Uint8Array(await doc.save());
+      const pdf = mitXml
+        ? await zugferdEinbetten(basis, aendern(eRechnungSchreiben(detail)), {
+            titel: `Rechnung ${detail.nummer}`,
+          })
+        : basis;
+      const sha256 = createHash('sha256').update(pdf).digest('hex');
+      t.archivBytes.set(`rechnungen/${sha256}.pdf`, pdf);
+      return { sha256, groesse: pdf.length };
+    }
+
+    it('registers one ZUGFeRD PDF per Rechnung and archives its XML', async () => {
       const t = await rechnungSetup();
       const r = await t.gestellt();
-      const sha = 'b'.repeat(64);
+      const datei = await zugferdPdf(t, r.id);
       const upload = await t.roh('admin-token', 'POST', '/rechnung-dateien/upload', {
         rechnungId: r.id,
-        sha256: sha,
-        groesse: 1234,
+        ...datei,
       });
       expect(upload.status).toBe(200);
-      expect(((await upload.json()) as Dto).schluessel).toBe(`rechnungen/${sha}.pdf`);
+      expect(((await upload.json()) as Dto).schluessel).toBe(`rechnungen/${datei.sha256}.pdf`);
       expect(
         (
           await t.roh('admin-token', 'POST', '/rechnung-dateien/upload', {
             rechnungId: 'nope',
-            sha256: sha,
-            groesse: 1,
+            ...datei,
           })
         ).status,
       ).toBe(404);
-      const reg = await t.roh('admin-token', 'POST', `/rechnungen/${r.id}/datei`, {
-        sha256: sha,
-        groesse: 1234,
-      });
+      const reg = await t.roh('admin-token', 'POST', `/rechnungen/${r.id}/datei`, datei);
       expect(reg.status).toBe(201);
       const nochmal = await t.roh('admin-token', 'POST', `/rechnungen/${r.id}/datei`, {
         sha256: 'c'.repeat(64),
         groesse: 5,
       });
       expect(nochmal.status).toBe(409);
-      const detail = await t.lesen<Dto>('admin-token', `/rechnungen/${r.id}`);
+      const detail = await t.lesen<RechnungDetailDto>('admin-token', `/rechnungen/${r.id}`);
+      const xmlSha = createHash('sha256').update(eRechnungSchreiben(detail)).digest('hex');
       expect(detail.datei).toMatchObject({
-        sha256: sha,
-        groesse: 1234,
-        url: `https://s3.example/finanzarchiv/rechnungen/${sha}.pdf`,
+        sha256: datei.sha256,
+        groesse: datei.groesse,
+        url: `https://s3.example/finanzarchiv/rechnungen/${datei.sha256}.pdf`,
+        xml: { sha256: xmlSha, url: `https://s3.example/finanzarchiv/rechnungen/${xmlSha}.xml` },
       });
-      expect(
-        (await t.roh('admin-token', 'POST', '/rechnungen/nope/datei', { sha256: sha, groesse: 1 }))
-          .status,
-      ).toBe(404);
+      expect(t.finanzarchiv.anzeigeUrl).toHaveBeenCalledWith(
+        `rechnungen/${xmlSha}.xml`,
+        `Rechnung-${detail.nummer}.xml`,
+      );
+      expect(t.finanzarchiv.dateiSchreiben).toHaveBeenCalledWith(
+        `rechnungen/${xmlSha}.xml`,
+        expect.any(Uint8Array),
+        'text/xml; charset=utf-8',
+      );
+      expect(new TextDecoder().decode(t.archivBytes.get(`rechnungen/${xmlSha}.xml`))).toBe(
+        eRechnungSchreiben(detail),
+      );
+      expect((await t.roh('admin-token', 'POST', '/rechnungen/nope/datei', datei)).status).toBe(
+        404,
+      );
+    });
+
+    it('rejects a PDF without e-invoice, with another XML or not uploaded', async () => {
+      const t = await rechnungSetup();
+      const r = await t.gestellt();
+      const registrieren = (d: { sha256: string; groesse: number }) =>
+        t.roh('admin-token', 'POST', `/rechnungen/${r.id}/datei`, d);
+      const ohne = await registrieren(await zugferdPdf(t, r.id, (x) => x, false));
+      expect(ohne.status).toBe(422);
+      expect(await ohne.text()).toContain('keine E-Rechnung');
+      const anders = await registrieren(
+        await zugferdPdf(t, r.id, (x) => x.replace(r.nummer, 'R-9999-0001')),
+      );
+      expect(anders.status).toBe(422);
+      expect(await anders.text()).toContain('passt nicht zur gespeicherten Rechnung');
+      const fehlt = await registrieren({ sha256: 'd'.repeat(64), groesse: 10 });
+      expect(fehlt.status).toBe(422);
+      expect(await fehlt.text()).toContain('nicht hochgeladen');
+      const detail = await t.lesen<Dto>('admin-token', `/rechnungen/${r.id}`);
+      expect(detail.datei).toBeNull();
+      expect((await registrieren(await zugferdPdf(t, r.id))).status).toBe(201);
+    });
+
+    describe('Rechnungsversand', () => {
+      /** An issued Rechnung with a registered PDF; the external recipient gets an e-mail address. */
+      async function versandSetup(extra: Record<string, unknown> = {}) {
+        const t = await rechnungSetup();
+        await t.roh('admin-token', 'POST', '/rechnung-einstellungen', {
+          ...einstellungen,
+          rechnungEmail: 'rechnung@c4.de',
+        });
+        await t.roh('admin-token', 'PUT', `/rechnungsempfaenger/${t.extern}`, {
+          email: 'kunde@example.org',
+        });
+        const r = await t.gestellt(extra);
+        const datei = await zugferdPdf(t, r.id as string);
+        expect(
+          (await t.roh('admin-token', 'POST', `/rechnungen/${r.id}/datei`, datei)).status,
+        ).toBe(201);
+        const senden = (body: Record<string, unknown> = {}, token = 'admin-token') =>
+          t.roh(token, 'POST', `/rechnungen/${r.id}/versand`, {
+            an: ['kunde@example.org'],
+            cc: ['cc@example.org'],
+            betreff: 'Rechnung',
+            text: 'Hallo',
+            ...body,
+          });
+        return { ...t, r, datei, senden };
+      }
+
+      it('pre-fills the dialog from the recipient and the template', async () => {
+        const t = await versandSetup();
+        const v = await t.lesen<RechnungVersandVorbelegungDto>(
+          'admin-token',
+          `/rechnungen/${t.r.id}/versand`,
+        );
+        expect(v).toMatchObject({
+          eingerichtet: true,
+          absender: { adresse: 'rechnungen@example.org' },
+          an: ['kunde@example.org'],
+          emailFehlt: false,
+          anhangName: `Rechnung-${t.r.nummer}.pdf`,
+        });
+        expect(v.betreff).toBe(`Rechnung ${t.r.nummer}`);
+        expect(v.text).toContain('119,00 €');
+      });
+
+      it('has no address for an external recipient without e-mail, takes the one of a member', async () => {
+        const t = await rechnungSetup();
+        const r = await t.gestellt();
+        await t.roh(
+          'admin-token',
+          'POST',
+          `/rechnungen/${r.id}/datei`,
+          await zugferdPdf(t, r.id as string),
+        );
+        const ohne = await t.lesen<RechnungVersandVorbelegungDto>(
+          'admin-token',
+          `/rechnungen/${r.id}/versand`,
+        );
+        expect(ohne).toMatchObject({ an: [], emailFehlt: true });
+
+        t.userAdmin.konten.mockResolvedValue(
+          new Map([
+            [
+              'm2',
+              {
+                sub: 'm2',
+                kontoName: 'm2',
+                username: 'user-m2',
+                email: 'm2@example.org',
+                aktiviert: true,
+                enabled: true,
+              },
+            ],
+          ]),
+        );
+        await t.mitglieder.speichern('m2', {
+          vorname: 'Erika',
+          nachname: 'Muster',
+          anrede: 'neutral',
+          kontaktkanaele: null,
+          discordName: null,
+          adresse: 'Weg 3\n04109 Leipzig',
+          telefon: null,
+          ueberMich: null,
+          profilbildKey: null,
+          geburtsdatum: null,
+          geburtstagImKalender: null,
+          wohnheim: null,
+        });
+        const m = await t.gestellt({ empfaenger: { typ: 'mitglied', sub: 'm2' } });
+        await t.roh(
+          'admin-token',
+          'POST',
+          `/rechnungen/${m.id}/datei`,
+          await zugferdPdf(t, m.id as string),
+        );
+        expect(
+          await t.lesen<RechnungVersandVorbelegungDto>(
+            'admin-token',
+            `/rechnungen/${m.id}/versand`,
+          ),
+        ).toMatchObject({ an: ['m2@example.org'], emailFehlt: false });
+      });
+
+      it('sends the mail to the entered To and CC addresses and logs them', async () => {
+        const t = await versandSetup();
+        const res = await t.senden();
+        expect(res.status).toBe(201);
+        expect(t.rechnungsmail.gesendet).toHaveLength(1);
+        const mail = t.rechnungsmail.gesendet[0]!;
+        expect(mail).toMatchObject({
+          rechnungId: t.r.id,
+          an: ['kunde@example.org'],
+          cc: ['cc@example.org'],
+          betreff: 'Rechnung',
+          anhang: { name: `Rechnung-${t.r.nummer}.pdf` },
+        });
+        expect(mail.anhang.inhalt.length).toBe(t.datei.groesse);
+        expect(mail.replyTo).toBe('rechnung@c4.de');
+        const detail = await t.lesen<RechnungDetailDto>('admin-token', `/rechnungen/${t.r.id}`);
+        expect(detail.versand).toMatchObject([
+          {
+            art: 'mail',
+            an: ['kunde@example.org'],
+            cc: ['cc@example.org'],
+            fehler: null,
+            messageId: mail.messageId,
+            gesendetVon: { sub: 'a' },
+          },
+        ]);
+      });
+
+      it('sends again as a new entry', async () => {
+        const t = await versandSetup();
+        expect((await t.senden()).status).toBe(201);
+        expect((await t.senden({ betreff: 'Nochmal' })).status).toBe(201);
+        expect(t.rechnungsmail.gesendet[0]).toMatchObject({
+          an: ['kunde@example.org'],
+          cc: ['cc@example.org'],
+        });
+        const detail = await t.lesen<RechnungDetailDto>('admin-token', `/rechnungen/${t.r.id}`);
+        expect(detail.versand.map((v) => v.betreff)).toEqual(['Nochmal', 'Rechnung']);
+      });
+
+      it('logs an SMTP failure and answers 502', async () => {
+        const t = await versandSetup();
+        t.rechnungsmail.sendenFehler = 'Der Mailserver (SMTP) ist nicht erreichbar.';
+        const res = await t.senden();
+        expect(res.status).toBe(502);
+        expect(await res.text()).toContain('nicht erreichbar');
+        const detail = await t.lesen<RechnungDetailDto>('admin-token', `/rechnungen/${t.r.id}`);
+        expect(detail.versand).toMatchObject([
+          { art: 'mail', fehler: 'Der Mailserver (SMTP) ist nicht erreichbar.', messageId: null },
+        ]);
+      });
+
+      it('marks a Rechnung as sent manually', async () => {
+        const t = await versandSetup();
+        const res = await t.roh('admin-token', 'POST', `/rechnungen/${t.r.id}/versand/manuell`, {
+          notiz: 'Per Post',
+        });
+        expect(res.status).toBe(201);
+        expect(t.rechnungsmail.gesendet).toHaveLength(0);
+        const detail = await t.lesen<RechnungDetailDto>('admin-token', `/rechnungen/${t.r.id}`);
+        expect(detail.versand).toMatchObject([{ art: 'manuell', text: 'Per Post', an: [] }]);
+      });
+
+      it('validates the addresses and needs a PDF, a set up mailbox and the right', async () => {
+        const t = await versandSetup();
+        expect((await t.senden({ an: [] })).status).toBe(400);
+        expect((await t.senden({ an: ['kein-mail'] })).status).toBe(400);
+        expect((await t.senden({ cc: Array(11).fill('a@example.org') })).status).toBe(400);
+        expect((await t.senden({ betreff: ' ' })).status).toBe(400);
+        expect((await t.senden({}, 'vorstand-token')).status).toBe(403);
+        expect((await t.roh('vorstand-token', 'GET', `/rechnungen/${t.r.id}/versand`)).status).toBe(
+          403,
+        );
+        expect(
+          (await t.roh('vorstand-token', 'POST', `/rechnungen/${t.r.id}/versand/manuell`, {}))
+            .status,
+        ).toBe(403);
+        expect((await t.roh('admin-token', 'GET', '/rechnungen/nope/versand')).status).toBe(404);
+        expect(
+          (await t.roh('admin-token', 'POST', '/rechnungen/nope/versand/manuell', {})).status,
+        ).toBe(404);
+
+        t.rechnungsmail.eingerichtet = false;
+        const nicht = await t.senden();
+        expect(nicht.status).toBe(409);
+        expect(await nicht.text()).toContain('nicht eingerichtet');
+        expect(
+          (
+            await t.lesen<RechnungVersandVorbelegungDto>(
+              'admin-token',
+              `/rechnungen/${t.r.id}/versand`,
+            )
+          ).eingerichtet,
+        ).toBe(false);
+
+        const ohnePdf = await t.gestellt();
+        expect(
+          (await t.roh('admin-token', 'GET', `/rechnungen/${ohnePdf.id}/versand`)).status,
+        ).toBe(409);
+        expect(
+          (await t.roh('admin-token', 'POST', `/rechnungen/${ohnePdf.id}/versand/manuell`, {}))
+            .status,
+        ).toBe(409);
+      });
+    });
+
+    it('does not issue a Rechnung without USt-IdNr. and register entry', async () => {
+      const t = await rechnungSetup(false);
+      const einst = { ...einstellungen, ustId: '', register: '' };
+      expect((await t.roh('admin-token', 'POST', '/rechnung-einstellungen', einst)).status).toBe(
+        201,
+      );
+      const res = await t.stellenE(await t.entwurf());
+      expect(res.status).toBe(400);
+      expect(((await res.json()) as Dto).error).toContain('USt-IdNr. oder einen Registereintrag');
+      await t.roh('admin-token', 'POST', '/rechnung-einstellungen', {
+        ...einst,
+        register: 'VR 1234, Amtsgericht Leipzig',
+      });
+      expect((await t.stellenE(await t.entwurf())).status).toBe(201);
     });
 
     it('answers 503 for the PDF without a Finanzarchiv', async () => {

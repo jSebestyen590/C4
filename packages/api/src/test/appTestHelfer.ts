@@ -91,6 +91,7 @@ import { createFakeSumup } from '../sumup.fake';
 import type { SumupSecret } from '../sumup';
 import { createFakeBuchStore } from '../buch.fake';
 import { createFakeKontingentStore } from '../kontingente.fake';
+import { createFakeAngebotStore } from '../angebote.fake';
 import { createFakeUmfragenStore } from '../umfragen.fake';
 
 /** Map-backed fake of the key store with the same conflict and history rules as the real one. */
@@ -1094,6 +1095,8 @@ export function makeApp(pingDb = async () => {}, appUrl?: string, authCacheTtlMs
     api: () => sumupApi,
     store: finanzen,
   });
+  const angebote = createFakeAngebotStore();
+  const angeboteAbrufStarten = vi.fn<() => Promise<void>>(async () => {});
   const datenexportStarten = vi.fn<(auftrag: DatenexportAuftrag) => Promise<void>>(async () => {});
   const pushMitglieder: { sub: string; status: MitgliedStatus }[] = ['a', 'r', 'v', 'm2'].map(
     (sub) => ({ sub, status: 'mitglied' }),
@@ -1186,6 +1189,8 @@ export function makeApp(pingDb = async () => {}, appUrl?: string, authCacheTtlMs
     finanzarchiv,
     datenexportStarten,
     sumupAbrufen: sumupAbruf,
+    angebote,
+    angeboteAbrufStarten,
     pingDb,
   });
   return {
@@ -1248,6 +1253,8 @@ export function makeApp(pingDb = async () => {}, appUrl?: string, authCacheTtlMs
     finanzenFake,
     buchFake,
     kontingenteFake,
+    angebote,
+    angeboteAbrufStarten,
     protokolle,
     protokollListe,
     privatpartys,

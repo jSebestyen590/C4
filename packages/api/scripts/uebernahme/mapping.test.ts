@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-  anschrift,
+  anschriftFelder,
   centAus,
   emailAusHyperlink,
   empfaengerName,
+  empfaengerNameMitZusatz,
   gebindeVorschlag,
   saldoBerechnen,
   steuersatzArtAus,
@@ -97,14 +98,24 @@ describe('Empfänger', () => {
     PLZ: '04109',
     Ort: 'Leipzig',
   };
-  it('baut Namen und mehrzeilige Anschrift', () => {
+  it('baut Namen mit Abteilung/c/o und strukturierte Anschrift', () => {
     expect(empfaengerName(e)).toBe('Erika Muster');
-    expect(anschrift(e)).toBe('Einkauf\nc/o Firma X\nTeststr. 5a\n04109 Leipzig');
+    expect(empfaengerNameMitZusatz(e)).toEqual({
+      name: 'Erika Muster, Einkauf, c/o Firma X',
+      zuLang: false,
+    });
+    expect(empfaengerNameMitZusatz({ ...e, c_o: 'x'.repeat(120) }).zuLang).toBe(true);
+    expect(anschriftFelder(e)).toEqual({
+      strasse: 'Teststr. 5a',
+      plz: '04109',
+      ort: 'Leipzig',
+      land: 'DE',
+    });
   });
   it('lässt leere Teile weg und nutzt die Abteilung als Namen', () => {
     const nur = { Abteilung: 'Verein', Strasse: 'Weg', Hausnummer: '', PLZ: '', Ort: 'Leipzig' };
     expect(empfaengerName(nur)).toBe('Verein');
-    expect(anschrift(nur)).toBe('Weg\nLeipzig');
+    expect(anschriftFelder(nur)).toEqual({ strasse: 'Weg', plz: '', ort: 'Leipzig', land: 'DE' });
   });
 });
 

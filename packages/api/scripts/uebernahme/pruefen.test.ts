@@ -107,8 +107,8 @@ describe('pruefen', () => {
   });
 
   it('meldet Empfänger ohne Anschrift und zu lange Namen', () => {
-    expect(fehlerNach((c) => (c.rechnungsempfaenger[0]!.anschrift = ''))[0]).toContain(
-      'anschrift fehlt',
+    expect(fehlerNach((c) => (c.rechnungsempfaenger[0]!.strasse = ''))[0]).toContain(
+      'Bitte gib die Straße an',
     );
     expect(fehlerNach((c) => (c.rechnungssteller[0]!.name = 'x'.repeat(121)))[0]).toContain(
       'länger als 120',

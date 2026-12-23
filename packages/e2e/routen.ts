@@ -23,6 +23,7 @@ const pfade: string[] = [
   '/belege',
   '/belege/:id',
   '/belege/einreichen',
+  '/beschluesse',
   '/benachrichtigungen',
   '/benachrichtigungen/verlauf',
   '/bilder',
@@ -145,8 +146,12 @@ const pfade: string[] = [
   '/umfragen/:id',
   '/umfragen/:id/bearbeiten',
   '/umfragen/neu',
+  '/wahlen',
   '/waren',
   '/waren/:id',
+  '/angebote',
+  '/angebote/merkliste',
+  '/angebote/merkliste/:wareId',
 ];
 
 // Geprüft: Weder die `…/neu`- noch die `…/entwurf/…`-Seiten legen beim Öffnen Daten an. Die Beleg- und

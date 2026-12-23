@@ -1,10 +1,11 @@
 import { gebindeDoppelt, type Gebinde } from '@c4/shared';
 import type { Datensatz } from './csv';
 import {
-  anschrift,
+  anschriftFelder,
   datumAus,
   emailAusHyperlink,
   empfaengerName,
+  empfaengerNameMitZusatz,
   gebindeVorschlag,
   norm,
   saldoBerechnen,
@@ -160,17 +161,23 @@ export function vorschlagBauen(access: AccessDaten, app: AppDaten): CsvDaten {
 
   const empfaenger = access.empfaenger.map((r) => {
     const n = empfaengerNutzung.get(r.RE_Empfaenger_ID!) ?? keine;
-    const name = empfaengerName(r);
+    const { name, zuLang } = empfaengerNameMitZusatz(r);
+    const adresse = anschriftFelder(r);
     const e = entscheiden(nachNamen(app.empfaenger).get(norm(name)), n, 'gleicher Name in der App');
     return {
       access_id: r.RE_Empfaenger_ID!,
       name,
-      anschrift: anschrift(r),
+      ...adresse,
       email: '',
       ust_id: '',
+      kaeuferreferenz: '',
       ...nutzungSpalten(n),
       entscheidung: e.entscheidung,
-      hinweis: verbinden(e.hinweis, anschrift(r) ? '' : 'Anschrift fehlt: ergänzen oder nicht'),
+      hinweis: verbinden(
+        e.hinweis,
+        adresse.strasse && adresse.plz && adresse.ort ? '' : 'Anschrift fehlt: ergänzen oder nicht',
+        zuLang ? 'Abteilung/c/o passt nicht in den Namen (über 120 Zeichen): ergänzen' : '',
+      ),
     };
   });
 

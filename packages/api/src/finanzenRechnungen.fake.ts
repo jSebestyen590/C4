@@ -3,7 +3,9 @@ import {
   gebindeBezeichnung,
   rechnungBerechnen,
   rechnungBuchungstext,
+  rechnungDateiSchluessel,
   rechnungEntwurfDatenSchema,
+  rechnungXmlSchluessel,
   rechnungNummer,
   rechnungStornoText,
   rechnungWarnungen,
@@ -17,6 +19,8 @@ import {
   type RechnungPostenDto,
   type RechnungVerein,
   type RechnungsempfaengerDto,
+  anschriftBilden,
+  einstellungenAbgeleitet,
 } from '@c4/shared';
 import { BuchungUngueltig, type GebuchtErgebnis } from './finanzen';
 import { datumBerlin, BelegWarnungenOffen, type BelegKonto } from './finanzenBelege';
@@ -33,6 +37,7 @@ import {
   zustandBilden,
   type RechnungDetailEintrag,
   type RechnungEinstellungenEintrag,
+  type RechnungVersandEintrag,
   type RechnungEmpfaengerErgebnis,
   type RechnungEntwurfEintrag,
   type RechnungListeEintrag,
@@ -69,7 +74,12 @@ interface FakeRechnung {
   empfaengerId: string | null;
   empfaengerName: string;
   empfaengerAnschrift: string;
+  empfaengerStrasse: string | null;
+  empfaengerPlz: string | null;
+  empfaengerOrt: string | null;
+  empfaengerLand: string;
   empfaengerUstId: string | null;
+  empfaengerKaeuferreferenz: string | null;
   verein: RechnungVerein;
   modus: BelegModus;
   betreff: string;
@@ -106,8 +116,9 @@ export function createFakeRechnungenStore(k: RechnungenFakeKern): RechnungenStor
   const entwuerfe = new Map<string, RechnungEntwurfEintrag>();
   const rechnungen: FakeRechnung[] = [];
   const zahlungen: FakeZahlung[] = [];
-  const dateien = new Map<string, { sha256: string; groesse: number }>();
+  const dateien = new Map<string, { sha256: string; groesse: number; xmlSha256: string | null }>();
   const zaehler = new Map<number, number>();
+  const versandProtokoll: (RechnungVersandEintrag & { rechnungId: string })[] = [];
 
   const storniert = () => new Set(k.buchungen.flatMap((b) => (b.stornoVon ? [b.stornoVon] : [])));
   const aktiveZahlung = (id: string) => {
@@ -168,7 +179,12 @@ export function createFakeRechnungenStore(k: RechnungenFakeKern): RechnungenStor
               empfaengerId: e.id,
               name: e.name,
               anschrift: e.anschrift,
+              strasse: e.strasse,
+              plz: e.plz,
+              ort: e.ort,
+              land: e.land,
               ustId: e.ustId,
+              kaeuferreferenz: e.kaeuferreferenz,
             };
     }
     return {
@@ -230,7 +246,13 @@ export function createFakeRechnungenStore(k: RechnungenFakeKern): RechnungenStor
           stornoBegruendung: r.stornoBegruendung,
           buchungId: r.buchungId,
           dateiSha256: dateien.get(r.id)?.sha256 ?? null,
-          dateiSchluessel: dateien.has(r.id) ? `rechnungen/${dateien.get(r.id)!.sha256}.pdf` : null,
+          dateiSchluessel: dateien.has(r.id)
+            ? rechnungDateiSchluessel(dateien.get(r.id)!.sha256)
+            : null,
+          xmlSha256: dateien.get(r.id)?.xmlSha256 ?? null,
+          xmlSchluessel: dateien.get(r.id)?.xmlSha256
+            ? rechnungXmlSchluessel(dateien.get(r.id)!.xmlSha256!)
+            : null,
           erstelltVon: r.erstelltVon,
           erstelltAm: r.erstelltAm,
         })),
@@ -250,6 +272,26 @@ export function createFakeRechnungenStore(k: RechnungenFakeKern): RechnungenStor
             gesamtCent: p.gesamtCent,
           })),
         ),
+        rechnungVersand: versandProtokoll
+          .filter((v) => {
+            const tag = datumBerlin(new Date(v.gesendetAm));
+            return tag >= von && tag <= bis;
+          })
+          .map((v) => ({
+            id: v.id,
+            rechnungId: v.rechnungId,
+            art: v.art,
+            an: v.an.join(', '),
+            cc: v.cc.join(', '),
+            betreff: v.betreff,
+            text: v.text,
+            anhangName: v.anhangName,
+            anhangSha256: null,
+            messageId: v.messageId,
+            fehler: v.fehler,
+            gesendetVon: v.gesendetVon,
+            gesendetAm: v.gesendetAm,
+          })),
         rechnungszahlungen: zahlungenImZeitraum.map((z) => ({
           id: z.id,
           rechnungId: z.rechnungId,
@@ -260,7 +302,10 @@ export function createFakeRechnungenStore(k: RechnungenFakeKern): RechnungenStor
           erstelltVon: z.erstelltVon,
           erstelltAm: z.erstelltAm,
         })),
-      } satisfies Pick<DatenexportDaten, 'rechnungen' | 'rechnungsposten' | 'rechnungszahlungen'>;
+      } satisfies Pick<
+        DatenexportDaten,
+        'rechnungen' | 'rechnungsposten' | 'rechnungszahlungen' | 'rechnungVersand'
+      >;
     },
 
     async rechnungEinstellungen() {
@@ -270,6 +315,7 @@ export function createFakeRechnungenStore(k: RechnungenFakeKern): RechnungenStor
       const id = randomUUID();
       einstellungen.push({
         ...eingabe,
+        ...einstellungenAbgeleitet(eingabe),
         id,
         erstelltVon: sub,
         erstelltAm: new Date().toISOString(),
@@ -293,9 +339,14 @@ export function createFakeRechnungenStore(k: RechnungenFakeKern): RechnungenStor
         empfaengerDto({
           id,
           name: eingabe.name.trim(),
-          anschrift: eingabe.anschrift,
+          anschrift: anschriftBilden(eingabe),
+          strasse: eingabe.strasse,
+          plz: eingabe.plz,
+          ort: eingabe.ort,
+          land: eingabe.land,
           email: eingabe.email,
           ustId: eingabe.ustId,
+          kaeuferreferenz: eingabe.kaeuferreferenz,
           archiviert: false,
         }),
       );
@@ -311,12 +362,20 @@ export function createFakeRechnungenStore(k: RechnungenFakeKern): RechnungenStor
         )
       )
         throw new BuchungUngueltig(['Diesen Empfänger gibt es schon.']);
+      const teile = {
+        strasse: daten.strasse ?? e.strasse,
+        plz: daten.plz ?? e.plz,
+        ort: daten.ort ?? e.ort,
+        land: daten.land ?? e.land,
+      };
       empfaenger.set(id, {
         ...e,
+        ...teile,
+        anschrift: anschriftBilden(teile),
         ...(daten.name !== undefined && { name: daten.name.trim() }),
-        ...(daten.anschrift !== undefined && { anschrift: daten.anschrift }),
         ...(daten.email !== undefined && { email: daten.email }),
         ...(daten.ustId !== undefined && { ustId: daten.ustId }),
+        ...(daten.kaeuferreferenz !== undefined && { kaeuferreferenz: daten.kaeuferreferenz }),
         ...(daten.archiviert !== undefined && { archiviert: daten.archiviert }),
       });
       return true;
@@ -396,7 +455,12 @@ export function createFakeRechnungenStore(k: RechnungenFakeKern): RechnungenStor
         empfaengerId: b.empfaenger.empfaengerId,
         empfaengerName: b.empfaenger.name,
         empfaengerAnschrift: b.empfaenger.anschrift,
+        empfaengerStrasse: b.empfaenger.strasse,
+        empfaengerPlz: b.empfaenger.plz,
+        empfaengerOrt: b.empfaenger.ort,
+        empfaengerLand: b.empfaenger.land,
         empfaengerUstId: b.empfaenger.ustId,
+        empfaengerKaeuferreferenz: b.empfaenger.kaeuferreferenz,
         verein: b.verein,
         modus: daten.modus,
         betreff: daten.betreff.trim(),
@@ -495,7 +559,12 @@ export function createFakeRechnungenStore(k: RechnungenFakeKern): RechnungenStor
         empfaengerId: r.empfaengerId,
         empfaengerName: r.empfaengerName,
         empfaengerAnschrift: r.empfaengerAnschrift,
+        empfaengerStrasse: r.empfaengerStrasse,
+        empfaengerPlz: r.empfaengerPlz,
+        empfaengerOrt: r.empfaengerOrt,
+        empfaengerLand: r.empfaengerLand,
         empfaengerUstId: r.empfaengerUstId,
+        empfaengerKaeuferreferenz: r.empfaengerKaeuferreferenz,
         verein: r.verein,
         modus: r.modus,
         betreff: r.betreff,
@@ -519,6 +588,22 @@ export function createFakeRechnungenStore(k: RechnungenFakeKern): RechnungenStor
             }
           : null,
         datei: dateien.get(id) ?? null,
+        versand: versandProtokoll
+          .filter((v) => v.rechnungId === id)
+          .map((v) => ({
+            id: v.id,
+            art: v.art,
+            an: v.an,
+            cc: v.cc,
+            betreff: v.betreff,
+            text: v.text,
+            anhangName: v.anhangName,
+            messageId: v.messageId,
+            fehler: v.fehler,
+            gesendetVon: v.gesendetVon,
+            gesendetAm: v.gesendetAm,
+          }))
+          .reverse(),
         erstelltVon: r.erstelltVon,
         erstelltAm: r.erstelltAm,
       };
@@ -641,10 +726,33 @@ export function createFakeRechnungenStore(k: RechnungenFakeKern): RechnungenStor
       return store.rechnungEntwurfAnlegen(entwurfAusRechnung(r), sub);
     },
 
+    async versandProtokollieren(e) {
+      const id = randomUUID();
+      versandProtokoll.push({
+        id,
+        rechnungId: e.rechnungId,
+        art: e.art,
+        an: e.an,
+        cc: e.cc,
+        betreff: e.betreff,
+        text: e.text,
+        anhangName: e.anhangName,
+        messageId: e.messageId,
+        fehler: e.fehler,
+        gesendetVon: e.gesendetVon,
+        gesendetAm: new Date().toISOString(),
+      });
+      return id;
+    },
+
     async rechnungDateiRegistrieren(id, datei) {
       if (!rechnungen.some((r) => r.id === id)) return 'fehlt';
       if (dateien.has(id)) return 'vorhanden';
-      dateien.set(id, { sha256: datei.sha256, groesse: datei.groesse });
+      dateien.set(id, {
+        sha256: datei.sha256,
+        groesse: datei.groesse,
+        xmlSha256: datei.xmlSha256,
+      });
       return 'ok';
     },
   };

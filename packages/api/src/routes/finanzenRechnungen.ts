@@ -3,13 +3,20 @@ import { HTTPException } from 'hono/http-exception';
 import { zValidator } from '@hono/zod-validator';
 import {
   RECHNUNGEN_MAX,
+  adresseZerlegen,
   rechnungDateiSchema,
   rechnungDateiSchluessel,
   rechnungDateiUploadSchema,
+  rechnungXmlSchluessel,
   rechnungEinstellungenEingabeSchema,
   rechnungEntwurfSchema,
   rechnungStellenSchema,
   rechnungStornoSchema,
+  rechnungVersandFuellen,
+  rechnungVersandManuellSchema,
+  rechnungVersandSchema,
+  formatEuro,
+  datumAnzeigen,
   rechnungZahlungSchema,
   rechnungenAbfrageSchema,
   rechnungsempfaengerAendernSchema,
@@ -20,15 +27,18 @@ import {
   type RechnungEntwurfDaten,
   type RechnungEntwurfDto,
   type RechnungUploadDto,
+  type RechnungVersandVorbelegungDto,
   type RechnungenSeiteDto,
   type RechnungsempfaengerDto,
 } from '@c4/shared';
+import { rechnungZugferdPruefen } from '../eRechnung/rechnungZugferd';
 import { BuchungUngueltig, FestschreibungKonflikt, StornoKonflikt } from '../finanzen';
 import {
   BelegWarnungenOffen,
   RechnungKonflikt,
   type RechnungEmpfaengerErgebnis,
 } from '../finanzenRechnungen';
+import { archivBytesLesen } from '../finanzarchivBytes';
 import { type AuthEnv } from '../auth';
 import type { RoutenKontext } from './kontext';
 import { finanzenMitgliederLaden } from './finanzenMitglieder';
@@ -63,7 +73,46 @@ export const finanzenRechnungenRoutes = (ctx: RoutenKontext) => {
       return {
         fehler: `Für ${mitglied(sub)?.username ?? name} ist im Profil keine Adresse hinterlegt.`,
       };
-    return { mitgliedSub: sub, empfaengerId: null, name, anschrift: adresse, ustId: null };
+    const teile = adresseZerlegen(adresse);
+    return {
+      mitgliedSub: sub,
+      empfaengerId: null,
+      name,
+      anschrift: adresse,
+      strasse: teile.strasse,
+      plz: teile.plz,
+      ort: teile.ort,
+      land: teile.land,
+      ustId: null,
+      kaeuferreferenz: null,
+    };
+  };
+
+  /** `Rechnung-001-2027` / `Stornorechnung-001-2027`, as in the web (`rechnungDateiname`). */
+  const rechnungDateiname = (r: { istStorno: boolean; nummer: string }) =>
+    `${r.istStorno ? 'Stornorechnung' : 'Rechnung'}-${r.nummer}`;
+
+  /** The e-mail of the recipient of an issued Rechnung (external recipient or member), if known. */
+  const empfaengerEmail = async (r: {
+    empfaengerId: string | null;
+    mitgliedSub: string | null;
+  }): Promise<string | null> => {
+    if (r.mitgliedSub)
+      return (await deps.userAdmin.konten()).get(r.mitgliedSub)?.email?.trim() || null;
+    if (r.empfaengerId) {
+      const extern = (await deps.finanzen.rechnungsempfaenger(true)).find(
+        (x) => x.id === r.empfaengerId,
+      );
+      return extern?.email?.trim() || null;
+    }
+    return null;
+  };
+
+  /** An issued Rechnung with a registered PDF, ready to be sent; 404/409 otherwise. */
+  const versandRechnung = async (id: string) => {
+    const r = gefunden(await deps.finanzen.rechnung(id), 'Rechnung nicht gefunden');
+    if (!r.datei) throw new HTTPException(409, { message: 'Die Rechnung hat noch kein PDF.' });
+    return { ...r, datei: r.datei };
   };
 
   const empfaengerAnzeige = async (
@@ -99,10 +148,12 @@ export const finanzenRechnungenRoutes = (ctx: RoutenKontext) => {
     new Hono<AuthEnv>()
       // ----- Einstellungen (club data on the invoices)
       .get('/finanzen/rechnung-einstellungen', auth, finanzenLesen, async (c) => {
-        const [e, mitglied, vorstand] = await Promise.all([
+        const [e, mitglied, vorstand, zeilen, konten] = await Promise.all([
           deps.finanzen.rechnungEinstellungen(),
           finanzenMitgliederLaden(deps),
           deps.posten.vorstandAm(),
+          deps.mitglieder.alle(),
+          deps.userAdmin.konten(),
         ]);
         const dto: RechnungEinstellungenDto | null = e
           ? {
@@ -111,6 +162,20 @@ export const finanzenRechnungenRoutes = (ctx: RoutenKontext) => {
               vorstand: vorstand.flatMap((v) => {
                 const m = mitglied(v.sub);
                 return m ? [{ postenId: v.postenId, postenName: v.postenName, mitglied: m }] : [];
+              }),
+              buchhaltung: vorstand.flatMap((v) => {
+                const m = v.postenId === 'buchhaltung' ? mitglied(v.sub) : null;
+                if (!m) return [];
+                const telefon = zeilen.find((z) => z.sub === v.sub)?.telefon?.trim() || null;
+                return [
+                  {
+                    postenName: v.postenName,
+                    mitglied: m,
+                    name: `${m.vorname} ${m.nachname}`.trim() || (m.username ?? ''),
+                    telefon,
+                    email: konten.get(v.sub)?.email ?? null,
+                  },
+                ];
               }),
             }
           : null;
@@ -283,17 +348,38 @@ export const finanzenRechnungenRoutes = (ctx: RoutenKontext) => {
           deps.finanzen.rechnung(c.req.param('id')),
           finanzenMitgliederLaden(deps),
         ]);
-        const { mitgliedSub, erstelltVon, datei, ...rechnung } = gefunden(
+        const { mitgliedSub, erstelltVon, datei, versand, ...rechnung } = gefunden(
           r,
           'Rechnung nicht gefunden',
         );
+        // `Rechnung-001-2027` / `Stornorechnung-001-2027`, as in the web (`rechnungDateiname`).
+        const dateiname = rechnungDateiname(rechnung);
         const dto: RechnungDetailDto = {
           ...rechnung,
+          versand: versand.map((v) => ({ ...v, gesendetVon: mitglied(v.gesendetVon) })),
           mitglied: mitgliedSub ? mitglied(mitgliedSub) : null,
           erstelltVon: mitglied(erstelltVon),
           datei: datei && {
-            ...datei,
-            url: await deps.finanzarchiv.anzeigeUrl(rechnungDateiSchluessel(datei.sha256)),
+            sha256: datei.sha256,
+            groesse: datei.groesse,
+            url: await deps.finanzarchiv.anzeigeUrl(
+              rechnungDateiSchluessel(datei.sha256),
+              `${dateiname}.pdf`,
+              'inline',
+            ),
+            downloadUrl: await deps.finanzarchiv.anzeigeUrl(
+              rechnungDateiSchluessel(datei.sha256),
+              `${dateiname}.pdf`,
+            ),
+            xml: datei.xmlSha256
+              ? {
+                  sha256: datei.xmlSha256,
+                  url: await deps.finanzarchiv.anzeigeUrl(
+                    rechnungXmlSchluessel(datei.xmlSha256),
+                    `${dateiname}.xml`,
+                  ),
+                }
+              : null,
           },
         };
         return c.json(dto);
@@ -372,15 +458,154 @@ export const finanzenRechnungenRoutes = (ctx: RoutenKontext) => {
         zValidator('json', rechnungDateiSchema),
         async (c) => {
           archivPruefen();
-          const ergebnis = await deps.finanzen.rechnungDateiRegistrieren(
-            c.req.param('id'),
-            c.req.valid('json'),
+          const id = c.req.param('id');
+          const { sha256, groesse } = c.req.valid('json');
+          const rechnung = gefunden(await deps.finanzen.rechnung(id), 'Rechnung nicht gefunden');
+          if (rechnung.datei)
+            throw new HTTPException(409, { message: 'Die Rechnung hat schon ein PDF.' });
+          const pruefung = await rechnungZugferdPruefen(deps.finanzarchiv, sha256, rechnung);
+          if (!pruefung.ok) throw new HTTPException(pruefung.status, { message: pruefung.meldung });
+          await deps.finanzarchiv.dateiSchreiben(
+            rechnungXmlSchluessel(pruefung.xmlSha256),
+            pruefung.xml,
+            'text/xml; charset=utf-8',
           );
+          const ergebnis = await deps.finanzen.rechnungDateiRegistrieren(id, {
+            sha256,
+            groesse,
+            xmlSha256: pruefung.xmlSha256,
+          });
           if (ergebnis === 'fehlt')
             throw new HTTPException(404, { message: 'Rechnung nicht gefunden' });
           if (ergebnis === 'vorhanden')
             throw new HTTPException(409, { message: 'Die Rechnung hat schon ein PDF.' });
           return c.json({ ok: true }, 201);
+        },
+      )
+      // ----- Versand (mail dispatch log, see docs/finanzen.md)
+      .get('/finanzen/rechnungen/:id/versand', auth, finanzenBuchen, async (c) => {
+        const r = await versandRechnung(c.req.param('id'));
+        const [adresse, einstellungen, email] = await Promise.all([
+          deps.rechnungsmail.absenderAdresse(),
+          deps.finanzen.rechnungEinstellungen(),
+          empfaengerEmail(r),
+        ]);
+        const { betreff, text } = rechnungVersandFuellen(einstellungen ?? {}, {
+          nummer: r.nummer,
+          datum: datumAnzeigen(r.rechnungsdatum),
+          faellig: datumAnzeigen(r.faelligAm),
+          betrag: formatEuro(r.bruttoCent),
+          empfaenger: r.empfaengerName,
+          verein: r.verein.vereinsname,
+        });
+        const dto: RechnungVersandVorbelegungDto = {
+          eingerichtet: adresse !== null,
+          absender: adresse
+            ? { adresse, name: einstellungen?.vereinsname ?? r.verein.vereinsname }
+            : null,
+          an: email ? [email] : [],
+          emailFehlt: email === null,
+          betreff,
+          text,
+          anhangName: `${rechnungDateiname(r)}.pdf`,
+        };
+        return c.json(dto);
+      })
+      .post(
+        '/finanzen/rechnungen/:id/versand',
+        auth,
+        finanzenBuchen,
+        zValidator('json', rechnungVersandSchema),
+        async (c) => {
+          archivPruefen();
+          const eingabe = c.req.valid('json');
+          const r = await versandRechnung(c.req.param('id'));
+          const adresse = await deps.rechnungsmail.absenderAdresse();
+          if (!adresse)
+            throw new HTTPException(409, { message: 'Die Rechnungs-Mail ist nicht eingerichtet.' });
+          const einstellungen = await deps.finanzen.rechnungEinstellungen();
+          const vereinsname = einstellungen?.vereinsname ?? r.verein.vereinsname;
+          const antwort = einstellungen?.rechnungEmail ?? r.verein.rechnungEmail;
+          const anhangName = `${rechnungDateiname(r)}.pdf`;
+          let pdf: Buffer;
+          try {
+            pdf = await archivBytesLesen(
+              deps.finanzarchiv,
+              rechnungDateiSchluessel(r.datei.sha256),
+            );
+          } catch (err) {
+            console.error('Rechnungsversand: PDF konnte nicht gelesen werden', err);
+            throw new HTTPException(502, {
+              message: 'Das PDF der Rechnung konnte nicht gelesen werden.',
+            });
+          }
+          const protokoll = {
+            rechnungId: r.id,
+            art: 'mail' as const,
+            an: eingabe.an,
+            cc: eingabe.cc,
+            betreff: eingabe.betreff,
+            text: eingabe.text,
+            anhangName,
+            anhangSha256: r.datei.sha256,
+            gesendetVon: c.get('user').sub,
+          };
+          try {
+            const { messageId } = await deps.rechnungsmail.senden({
+              rechnungId: r.id,
+              an: eingabe.an,
+              cc: eingabe.cc,
+              betreff: eingabe.betreff,
+              text: eingabe.text,
+              anhang: { name: anhangName, inhalt: pdf },
+              absenderNameStandard: vereinsname,
+              ...(antwort &&
+                antwort.toLowerCase() !== adresse.toLowerCase() && { replyTo: antwort }),
+            });
+            const id = await deps.finanzen.versandProtokollieren({
+              ...protokoll,
+              messageId,
+              fehler: null,
+            });
+            return c.json({ id, messageId }, 201);
+          } catch (err) {
+            const meldung =
+              err instanceof Error ? err.message : 'Die Mail konnte nicht gesendet werden.';
+            console.error('Rechnungsversand fehlgeschlagen', err);
+            await deps.finanzen
+              .versandProtokollieren({
+                ...protokoll,
+                messageId: null,
+                fehler: meldung.slice(0, 500),
+              })
+              .catch((e: unknown) =>
+                console.error('Rechnungsversand: Protokoll fehlgeschlagen', e),
+              );
+            throw new HTTPException(502, { message: meldung });
+          }
+        },
+      )
+      .post(
+        '/finanzen/rechnungen/:id/versand/manuell',
+        auth,
+        finanzenBuchen,
+        zValidator('json', rechnungVersandManuellSchema),
+        async (c) => {
+          const r = await versandRechnung(c.req.param('id'));
+          const id = await deps.finanzen.versandProtokollieren({
+            rechnungId: r.id,
+            art: 'manuell',
+            an: [],
+            cc: [],
+            betreff: '',
+            text: c.req.valid('json').notiz ?? '',
+            anhangName: null,
+            anhangSha256: null,
+            messageId: null,
+            fehler: null,
+            gesendetVon: c.get('user').sub,
+          });
+          return c.json({ id }, 201);
         },
       )
   );

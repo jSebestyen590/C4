@@ -269,6 +269,38 @@ Rechnungstext und Kategorie aus dem letzten Beleg. Gelernte Zuordnung, keine KI 
   der Positionen werden per Restverteilung so gerundet, dass ihre Summe dem Satz-Netto entspricht. Durch Schematron
   (BR-CO-10, BR-CO-17, BR-S-08) absichern; Testfälle mit krummen Brutto-Preisen.
 
+## Stand der Umsetzung (A1, 12/2026)
+
+Branch `e-rechnung-ausgang-stammdaten`, PR #166, auf dev deployt. Migrationen 0384–0404 (alle Spalten `text`,
+nullable, ohne DB-Default; `land` schreibt die API immer, Standard `DE`; down bei Insert-only-Tabellen `SELECT 1`).
+
+| Bereich | Dateien                                                                                                                                                                                                                                                                                                                 |
+| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Shared  | `packages/shared/src/rechnungen.ts`: `anschriftBilden`, `kontaktBilden`, `adresseZerlegen`, `landFeld`, `RECHNUNG_VERSAND_*`, `rechnungVersandFuellen`, `RECHNUNG_EINHEIT_CODES`, `RECHNUNG_STEUERKATEGORIE`, `rechnungBerechnen` (Typ `RechnungBerechnung` mit `nettoCent`, `pfandNettoCent`, intern `nettoVerteilen`) |
+| API     | `packages/api/src/finanzenRechnungen.ts` (+ `.fake.ts`), `routes/finanzenRechnungen.ts` (`mitgliedEmpfaenger` mit `adresseZerlegen`), `db/schema.ts`                                                                                                                                                                    |
+| Web     | `AdressFelder.tsx` (neu), `pages/FinanzenRechnungEinstellungenPage.tsx`, `RechnungsempfaengerDialog.tsx`, `RechnungPosten.tsx`, `rechnungFormular.ts`, `rechnung/pdf/RechnungPdf.tsx`, `pages/FinanzenRechnungDetailPage.tsx`, `i18n.ts` (`RECHNUNG_EINHEIT_LABELS`)                                                    |
+
+Abweichungen und Entscheidungen:
+
+- `anschrift` **und** `kontakt` des Vereins werden aus den Feldern gebildet (kein Freitext „Kontakt“ mehr), das PDF liest
+  sie unverändert. Der Snapshot `verein` trägt zusätzlich `strasse`, `plz`, `ort`, `land`, `kontaktName`,
+  `kontaktTelefon`, `kontaktEmail`, `rechnungEmail` (nicht die Versand-Vorlage).
+- Stellen wird abgelehnt, solange Straße, PLZ oder Ort des Vereins fehlen.
+- Einheit-Auswahl nur bei Freitext-Posten; Ware-Posten behalten `C62` (Menge = Anzahl Gebinde, Gebinde-Bezeichnung
+  bleibt in `einheit`). Für A2 prüfen, ob `XCS` für Kästen passender ist.
+- 0 % lehnt `rechnungPruefen` ab (nur Sätze > 0), die Zod-Schemas erlauben weiter 0..10000.
+- `adresseZerlegen`: letzte Zeile `PLZ Ort` (5 Ziffern), davor Straßenzeilen (A2: Zeile 1 → BT-50, 2 → BT-51,
+  3 → BT-163); „Deutschland“/„DE“ am Ende wird verworfen; eine Zeile „Weg 1, 04109 Leipzig“ wird am Komma getrennt;
+  ohne PLZ ist `plz` null.
+- Schematron: BR-CO-10, BR-S-08 und BR-CO-17 sind per Unit-Test gegen `rechnungBerechnen` abgesichert (BR-CO-17 mit
+  ≤ 1 ct; die CII-Schematron erlaubt ±1,00). Für A2 offen: dieselben Regeln am erzeugten XML per Schematron
+  (`packages/api/src/eRechnung/schematron.ts`), dazu BR-CO-15 und die Positions-Regeln (Preis × Menge).
+
+Feedback 1: Im Block „Ansprechpartner:in“ übernimmt der Button „Von <Postenname> übernehmen“ (bei mehreren Besetzungen „Von <Username> übernehmen“) Name, Telefon und E-Mail der Inhaber:in des Postens `buchhaltung` in die Formularfelder (erst Speichern wirkt). Daten kommen als `buchhaltung` im DTO von `GET /api/finanzen/rechnung-einstellungen`.
+
+Offen: Datenexport enthält `einheitCode` und die neuen Empfängerfelder nicht. `RechnungEmpfaengerFeld` zeigt nur die
+Anschrift (ohne Käuferreferenz). Auto-fix am PR nicht aktiviert (Freigabe nötig).
+
 ## A2: ZUGFeRD erzeugen
 
 - Beim Stellen (und für Stornorechnungen, Typ 381 bzw. 384 mit Bezug BT-25 auf das Original) erzeugt der Browser wie
@@ -284,17 +316,115 @@ Rechnungstext und Kategorie aus dem letzten Beleg. Gelernte Zuordnung, keine KI 
   Datei. Kein Nachrüsten alter Rechnungen.
 - Detailseite: Kennzeichen „E-Rechnung (ZUGFeRD)“, Download PDF, Download XML.
 
+## Stand der Umsetzung (A2, 12/2026)
+
+Branch `e-rechnung-zugferd`. Migration 0405 (`fin_rechnung_dateien.xml_sha256`, nullable; down `SELECT 1`).
+
+| Bereich | Dateien                                                                                                                                                                                                                                                                                                                           |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Shared  | `eRechnung/eRechnungSchreiben.ts` (`eRechnungSchreiben`, `ERechnungQuelle`), `eRechnung/zugferdPdf.ts` (`zugferdEinbetten`, `zugferdAnhangLesen`, `zugferdXmlAuslesen`), `eRechnung/srgbIcc.ts`, `eRechnung/fixtures/rechnungQuellen.ts`, `rechnungen.ts` (`rechnungXmlSchluessel`, `datei.xml` im DTO), `finanzenDatenexport.ts` |
+| API     | `eRechnung/rechnungZugferd.ts` (Abgleich), `eRechnung/schreiben.test.ts` (Schematron), `routes/finanzenRechnungen.ts`, `finanzenRechnungen.ts` (+ `.fake.ts`, Stellen-Prüfung BR-CO-26), `finanzarchiv.ts` (`anzeigeUrl` mit Dateiname), `finanzenDatenexportJob.ts`                                                              |
+| Web     | `rechnung/pdf/rechnungPdfErzeugen.tsx` (einbetten), `pages/FinanzenRechnungDetailPage.tsx` (Kennzeichen, Downloads), `scripts/zugferd-pruefen.tsx`                                                                                                                                                                                |
+
+Entscheidungen:
+
+- **Storno:** Typ **381** (Gutschrift) mit **positiven** Mengen und Beträgen (= Original), BG-3 mit BT-25/26 auf das
+  Original, BT-22 „Storno zu Rechnung …: <Begründung>“, keine `PaymentMeans`, BT-20 „Gutschrift, es ist keine Zahlung
+  fällig.“ 384 wird nicht genutzt.
+- **Einheiten:** Ware-Posten immer `C62` (Menge = Anzahl Gebinde), die Gebinde-Bezeichnung steht in BT-154. `XCS` bräuchte
+  eine Zuordnung der freien Gebinde-Texte. Freie Posten nutzen ihren `einheitCode`, Pfandzeilen `C62`.
+- **Preis:** BT-146 = Netto/Menge, wenn mit ≤ 4 Nachkommastellen exakt; sonst BT-149 Basismenge = Menge und BT-146 =
+  Zeilennetto. So gilt Menge × Preis = Zeilennetto exakt (Mustang-Rechenprüfung).
+- **Pfand** als eigene Zeile „Pfand <Text>“ direkt nach dem Posten. `einleitung` und `hinweis` → BT-22.
+- **Verkäufer:** BT-30 = `verein.register`; Stellen verlangt USt-IdNr. oder Register (sonst BR-CO-26). Käufer-E-Mail
+  (BT-49) gibt es im Snapshot nicht.
+- **XML ins Archiv schreibt die API** beim Registrieren (geprüfte Bytes, `rechnungen/<sha256 des XML>.xml`), kein zweiter
+  Upload aus dem Browser. Abweichung oder fehlender Anhang → 422, nichts registriert.
+- Schematron-Unit-Tests: 9 Fälle ohne jeden Fund (BR-CO-10/15/17, BR-S-08, BR-24..26, BR-CO-04 ausdrücklich), Negativtest
+  BR-CO-15.
+
+Offen:
+
+- Leistungszeitraum: `ApplicableHeaderTradeDelivery` bleibt leer (Mustang-Warnung PEPPOL-EN16931-R008, kein Fehler).
+- Alte Rechnungen mit registriertem PDF bleiben ohne E-Rechnung (409 beim erneuten Registrieren, kein Nachrüsten).
+
 ## A3: Versand per Mail
 
 - Absenderpostfach = `rechnungsmail` (E2), SMTP via `nodemailer`, nach dem Senden per IMAP APPEND in „Gesendet“.
 - **Dialog „Rechnung senden“** auf der Rechnungsseite (Recht wie Stellen): An (vorbelegt mit der E-Mail des
   Empfängers bzw. Mitglieds, änderbar, mehrere erlaubt), CC (optional), Betreff und Nachricht aus der Vorlage mit
-  Platzhaltern (`{nummer}`, `{betrag}`, `{faellig}`, `{name}`), frei änderbar, Anhang (fester ZUGFeRD-PDF, Name
+  Platzhaltern (`{nummer}`, `{betrag}`, `{faellig}`, `{empfaenger}`), frei änderbar, Anhang (fester ZUGFeRD-PDF, Name
   `Rechnung-<nummer>.pdf`), Vorschau, dann „Senden“. Nichts geht ohne diesen Dialog raus, kein automatischer Versand.
 - **Protokoll** `fin_rechnung_versand` (nur INSERT): Rechnung, an, cc, betreff, text, gesendet_von, gesendet_am,
   Message-ID, Fehler. Detailseite zeigt den Verlauf; erneutes Senden erlaubt (neuer Eintrag).
 - Download bleibt wie heute; „Als versendet markieren“ für den Fall, dass die Finanzer:in selbst verschickt.
 - Hinweis im Dialog bei B2B-Empfänger ab 2028 ohne E-Mail: „E-Mail-Adresse fehlt“.
+
+### A3: Umsetzungsentscheidungen (12/2026)
+
+- **Branch** `e-rechnung-versand`, Migrationen **0406** (Tabelle `fin_rechnung_versand`) und **0407** (Index auf `rechnung_id`), je mit `down/`.
+- **Secret `rechnungsmail`** bekommt optionale Felder mit Default, damit das bestehende dev-Secret gültig bleibt:
+  `absenderName` (leer = Vereinsname aus den Einstellungen), `smtpHost` (Standard = `imapHost`), `smtpPort` (465),
+  `smtpSecure` (true), `ordnerGesendet` (`Sent`; wird wie `Verarbeitet` gesucht bzw. angelegt).
+- **Absender:** `From` ist immer die Postfach-Adresse (SMTP-Anmeldung, sonst lehnt netcup ab), Name = `absenderName` bzw.
+  Vereinsname. Ist `rechnungEmail` gesetzt und anders, wird sie `Reply-To`.
+- **Keine Umleitung (Entscheidung 21.12.2026):** Die Mail geht in jeder Umgebung (auch dev und lokal) an die eingegebenen
+  An- und CC-Adressen. Eine zuvor gebaute Sperre außerhalb von prod (Umleitung auf das Postfach, `C4_ENV`, `umgebung`,
+  `rechnungsversandZiel.ts`, `umgeleitet_an`, `umleitungAn`) ist auf Wunsch entfernt, um den Weg nach prod realistisch zu
+  testen. Getestet wird nur mit eigenen Adressen (E2E und `browser-check`: nur `rechnungen-dev@c4-leipzig.de`, siehe `docs/e2e.md`).
+- **Eigene Mails im Posteingang:** Jede Versand-Mail trägt `X-C4-Rechnungsversand: <Rechnungs-Id>`. Der Abruf-Job legt für
+  solche Mails keinen Eintrag an und verschiebt sie nur nach `Verarbeitet` (gilt auch in prod, z. B. wenn das Postfach in CC
+  steht oder die Mail an das eigene Postfach geht; sonst landet sie als Eingangsrechnung im Posteingang).
+- **Protokoll `fin_rechnung_versand`** (nur INSERT): `id`, `rechnung_id`, `art` (`mail` | `manuell`), `an`, `cc` (kommagetrennt),
+  `betreff`, `text`, `anhang_name`, `anhang_sha256`, `message_id`, `fehler`, `gesendet_von`, `gesendet_am`.
+  Ein fehlgeschlagener SMTP-Versand wird mit `fehler` protokolliert. „Als versendet markieren“ = `art manuell` mit optionaler
+  Notiz in `text`.
+- **API** (`finanzen:buchen`, nur gestellte Rechnungen mit registriertem PDF, auch Stornorechnungen):
+  `GET /finanzen/rechnungen/:id/versand` (Vorbelegung: `eingerichtet`, `absender`, `an` (E-Mail des externen Empfängers
+  bzw. Cognito-E-Mail des Mitglieds, sonst leer + `emailFehlt`), `betreff`/`text` aus `rechnungVersandFuellen`, `anhangName`),
+  `POST /finanzen/rechnungen/:id/versand` `{ an: string[] (1–10), cc: string[] (0–10), betreff, text }`
+  (PDF aus dem Archiv, SMTP, danach IMAP APPEND in `ordnerGesendet` best effort; SMTP-Fehler → Protokoll mit `fehler`, 502),
+  `POST /finanzen/rechnungen/:id/versand/manuell` `{ notiz? }`. Das Detail-DTO trägt `versand[]` (neueste zuerst).
+- **Web:** `RechnungVersandDialog.tsx` (zwei Schritte: Bearbeiten → Vorschau → „Senden“), Adressen als `TagsInput`; Button
+  „Per Mail senden“ und „Als versendet markieren“ auf der Detailseite; Abschnitt „Versand“ mit dem Verlauf. Desktop first.
+- **Datenexport:** `rechnung_versand.csv` (Einträge mit `gesendet_am` im Zeitraum).
+- **E2E:** Specs senden ausschließlich an die Postfach-Adresse `rechnungen-dev@c4-leipzig.de` (An und CC vorher leeren, in der Vorschau prüfen) und suchen die Mail per IMAP über den Betreff im Ordner
+  `Sent` des dev-Postfachs und in `INBOX`/`Verarbeitet` (Helfer `packages/e2e/helfer/rechnungsmail.ts`).
+
+## Stand der Umsetzung (A3, 12/2026)
+
+Branch `e-rechnung-versand`, PR #172. Migrationen 0406 (`fin_rechnung_versand`) und 0407 (Index auf `rechnung_id`), je mit `down/`.
+Am 19.12.2026 auf dev deployt (Migrationen 0406/0407). Seit der Feedback-Runde 1 Migrationen 0408–0410: das Versand-Protokoll wird
+ohne die Spalte `umgeleitet_an` neu angelegt (DSQL kennt kein `DROP COLUMN`; `0408` löscht die Tabelle, `0409` legt sie neu an, `0410` den Index;
+die dev-Einträge des Protokolls gehen dabei verloren).
+
+| Bereich | Dateien                                                                                                                                                                                                                                                                                           |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Shared  | `rechnungen.ts` (Versand-DTOs und Eingabe-Schemas), `finanzenDatenexport.ts` (`rechnung_versand.csv`)                                                                                                                                                                                             |
+| API     | `routes/finanzenRechnungen.ts` (Versand-Routen), `finanzenRechnungen.ts` (+ `.fake.ts`, Protokoll), `rechnungsmail.ts` (+ `.fake.ts`, `rechnungsmailTypen.ts`: SMTP, APPEND), `rechnungsmailJob.ts`, `rechnungsmailParsen.ts` (eigene Mails überspringen), `db/schema.ts`, `finanzarchivBytes.ts` |
+| Web     | `RechnungVersandDialog.tsx`, `RechnungVersandManuellDialog.tsx`, `RechnungVersandListe.tsx`, `rechnungVersandLogik.ts`, `AdressenFeld.tsx`, `ModalFussleiste.tsx`, `finanzenDaten.ts`, `pages/FinanzenRechnungDetailPage.tsx`                                                                     |
+| Infra   | `infra/modules/app/main.tf` (kein `C4_ENV` mehr für die Lambda; entfällt seit Feedback-Runde 1)                                                                                                                                                                                                   |
+
+Feedback-Runde 1 (21.12.2026):
+
+- Umleitung außerhalb von prod komplett entfernt (siehe „A3: Umsetzungsentscheidungen“): kein gelber Hinweis, kein Badge „umgeleitet (Test)“, `umgebung`/`C4_ENV` weg.
+- Dialog: Button-Leiste fest unten (`ModalFussleiste`, sticky, Safe-Area, Buttons Größe `md`, Sendefehler in der Leiste); nur der Inhalt scrollt, in beiden Schritten.
+- An/CC: Ursache der verzögerten Einträge: Mantine wertet `splitChars` nur im `keydown` (`event.key`) und beim Einfügen aus; Handytastaturen melden dort `Unidentified`/229, die Eingabe kommt nur als `input`-Event. Jetzt zerlegt `adressenUebernehmen` (`rechnungVersandLogik.ts`) den Text in `onSearchChange` (Trenner Komma, Semikolon, Leerzeichen, Zeilenumbruch; Rest bleibt im Feld), Enter ohne `key` über `onKeyDown` (`keyCode` 13); Duplikate fallen weg.
+  Fix nach dem Browser-Check: Mantine ruft nach dem Hinzufügen eines Eintrags `onSearchChange('')`; der Handler setzte dabei die veraltete Liste zurück (Einfügen und echte Trenner-Tasten ergaben keine Chips). Die Liste wird jetzt nur gesetzt, wenn der Text einen Trenner enthielt. Die Logik steckt in der neuen Komponente `AdressenFeld.tsx` (An und CC gemeinsam, Test `AdressenFeld.test.tsx`).
+- E2E: Rechnungsempfänger der Specs haben das dev-Postfach als E-Mail (`E2E_MAILADRESSE`), Regel in `docs/e2e.md`.
+
+Abweichungen vom Plan:
+
+- Platzhalter der Vorlage ist `{empfaenger}` (nicht `{name}`).
+- Die Versand-Liste ist in allen Breiten eine Kartenliste (keine Tabelle).
+- `Reply-To` kommt aus den aktuellen Einstellungen (`rechnungEmail`), sonst aus dem Snapshot der Rechnung.
+- „Vorschau“ ist erst aktiv, wenn auch eine Nachricht eingetragen ist (nicht nur Adresse und Betreff).
+- SMTP und IMAP-APPEND sind auf dev mit echtem Versand ohne Umleitung geprüft (21.12.2026, Rechnung 052-2026: Kopie in `Sent`, vom Abruf nach `Verarbeitet` verschoben).
+
+Offen:
+
+- Das Prod-Secret `rechnungsmail` braucht ggf. die SMTP-Felder (die Standards reichen bei netcup).
+- Flow-Spec (`Spec: ja`) erst in der letzten Feedback-Runde.
 
 ## Spikes (vor bzw. am Anfang der jeweiligen Phase)
 
@@ -317,6 +447,21 @@ Rechnungstext und Kategorie aus dem letzten Beleg. Gelernte Zuordnung, keine KI 
 - **Spike Z (PDF/A-3, Anfang A2):** react-pdf-Ausgabe + `pdf-lib`-Nachbearbeitung gegen veraPDF und einen
   ZUGFeRD-Validator (z. B. Mustang-CLI lokal). Scheitert PDF/A-3: PDF serverseitig mit react-pdf in Node erzeugen und
   dort nachbearbeiten (Komponente dann nach `shared`). Ein Fallback auf reines XML ist laut Entscheidung nicht gewollt.
+
+  ### Ergebnis Spike Z (12/2026)
+
+  **Erfolg, der geplante Weg hält** (react-pdf im Browser + `pdf-lib`, kein serverseitiges Rendern). Geprüft mit
+  Mustang-CLI 2.27.0 (`--action validate`, enthält veraPDF): PDF/A-3b `isCompliant=true` (146 Regeln, 0 Fehler),
+  XML `valid` (EN16931-Schematron, 0 Fehler), auch mit dem echten XML aus `eRechnungSchreiben`.
+  - react-pdf-Ausgabe brauchte keine Reparatur: Schriften (Noto Sans, eingebettet), Logo-PNG mit Alpha, Farbräume
+    waren schon konform, sobald der OutputIntent da ist.
+  - Nachbearbeitung (`zugferdPdf.ts`): XMP (unkomprimiert, `pdfaid` 3/B, Dublin Core, Factur-X-Extension-Schema mit
+    `fx:DocumentType/DocumentFileName/Version/ConformanceLevel`), Info-Dictionary passend zum XMP (Creator, Author,
+    Subject, Keywords entfernt), Anhang `factur-x.xml` (`text/xml`, `/AFRelationship /Alternative`, `/AF` im Katalog
+    nach `flush()`), OutputIntent `GTS_PDFA1` mit sRGB-ICC (`srgbIcc.ts`, CC0, saucecontrol/Compact-ICC-Profiles),
+    Trailer-`/ID`, Speichern ohne Objekt-Streams.
+  - Erneut prüfen: `cd packages/web && ../api/node_modules/.bin/tsx scripts/zugferd-pruefen.tsx <out.pdf>`, dann
+    `java -jar Mustang-CLI-*.jar --action validate --source <out.pdf> --no-notices`. Validatoren laufen nur lokal.
 
 ## Reihenfolge und Sessions
 
@@ -359,12 +504,37 @@ Docs je Phase: `docs/finanzen.md` (Belege, Rechnungen, Verfahrensdokumentation),
     Mitglieder“ (neutral, ohne USt) gebucht, damit die Summe dem Zahlbetrag entspricht. Ausgleich bucht die
     Finanzer:in vorerst frei; eine Forderungsverwaltung kommt später.
 
+## Pflege (jährlich, ab Januar 2027)
+
+ZUGFeRD/Factur-X erscheint etwa halbjährlich (2.4 12/2025, 2.5 06/2026, laut FNFE 2.6 12/2026), jeweils
+rückwärtskompatibel; geändert werden meist Codelisten, Prüfregeln und optionale Felder. Unser Ausgang nutzt nur einen kleinen
+Teil (Typ 380/381, Kategorie `S`, wenige Einheiten), das bleibt gültig. Einmal im Jahr (Januar):
+
+1. Prüfregeln aktualisieren: neues Release in `RELEASE` von `packages/api/scripts/schematron.mjs`, Skript ausführen,
+   `NOTICE.md` nachtragen, Tests, PR.
+2. Eine neu gestellte Rechnung mit Mustang prüfen (PDF/A-3b, EN 16931).
+3. Prüfen, ob EN 16931-1:2026 (ViDA) bzw. eine neue ZUGFeRD-Hauptversion verbindlich wird; dann eigene Phase planen.
+
+Der Ablauf steht auch in `docs/finanzen.md` („Verfahrensdokumentation“).
+
 ## Später
 
 - Forderungen an Mitglieder verwalten (Privatanteile, Ausgleich, Mahnung).
 - IBAN/Fälligkeit aus Eingangsrechnungen für Überweisungen (mit Scheibe 6, Konto).
 - XRechnung-CIUS und Portal-Versand an Behörden, falls das häufiger wird.
 - Umstellung auf XRechnung 4.0 / EN 16931-1:2026, sobald final.
+- **Getrenntes Postfach für den Rechnungsausgang** (besprochen 12/2026, bewusst zurückgestellt: bei wenigen Ausgangsrechnungen im
+  Jahr akzeptabel). Heute senden wir aus dem Eingangs-Postfach `rechnungsmail`. Antworten auf eine Rechnung landen dort, sofern
+  `rechnungEmail` nicht als Reply-To woanders hinzeigt. Der Abruf-Job macht daraus normale Posteingang-Einträge: ohne Anhang
+  einen Eintrag ohne Datei, der verworfen wird („Geschäftsbrief (kein Beleg)“). Schickt jemand unser PDF zurück, entsteht ein
+  Eintrag mit unserer eigenen Rechnung, den die Dublettenprüfung nicht erkennt. Verbesserung:
+  - Eigener Secret-Abschnitt `rechnungsausgang` mit eigenem Postfach (z. B. `rechnungsversand@c4-leipzig.de`, dev
+    `rechnungsversand-dev@…`) mit SMTP- und IMAP-Zugang. `rechnungsmail` bleibt reiner Eingang, die SMTP-Felder dort entfallen.
+  - Antworten wie bei der Party-Mail abrufen und der Rechnung zuordnen: zuerst über `In-Reply-To`/`References` gegen
+    `fin_rechnung_versand.message_id`, sonst über eine bekannte Rechnungsnummer im Betreff. Die Antworten erscheinen im Verlauf
+    auf der Rechnungsseite, die Roh-Mail liegt im Archiv, und es gibt einen Push an `finanzen:buchen`.
+  - Offen: Umgang mit nicht zuordenbaren Mails (Liste mit Zuordnen oder im Postfach lassen) und ob man aus der App
+    zurückschreiben kann.
 
 ## Quellen
 
@@ -594,3 +764,123 @@ Route: /finanzen/belege?reiter=posteingang und /finanzen/posteingang/<id> · Bre
 
 1. Reiter „Posteingang“ öffnen, dann einen Eintrag öffnen
    Erwartet: Liste als Karten (ganze Karte klickbar), kein horizontales Scrollen (scrollWidth 375), Buttons und Reiter ≥42 px hoch; das Info-Symbol neben der Ansicht-Auswahl öffnet per Tippen die Erklärung der vier Ansichten; auf der Detailseite stehen Aktionen und Dateivorschau untereinander.
+
+### Rechnungs-Einstellungen mit Anschriftsfeldern speichern
+
+Route: /finanzen/rechnungen/einstellungen · Breite: Desktop (Telefon nur Layoutprüfung, deckt der Smoke-Test ab) · Spec: rechnungen.spec.ts
+Vorbedingung: Angemeldet als Admin (Testuser2). Die übrigen Pflichtfelder (Vereinsname, Steuernummer, Bank, IBAN, BIC) sind gefüllt. Straße, PLZ und Ort sind zuvor leer, oder es läuft der Fehlerfall zuerst.
+
+1. Feld "Straße und Hausnummer" leeren, Feld "PLZ" leeren, Feld "Ort" leeren
+2. Klick Button "Speichern"
+   Erwartet: Fehler "Bitte gib die Straße an.", "Bitte gib die PLZ an.", "Bitte gib den Ort an." und "Bitte prüfe die markierten Felder."; nichts gespeichert
+3. Feld "Land" = "d"
+   Erwartet: Feld zeigt "D"
+4. Feld "Straße und Hausnummer" = "Musterstraße 1", Feld "PLZ" = "04109", Feld "Ort" = "Leipzig"
+5. Klick Button "Speichern"
+   Erwartet: Fehler "Bitte gib den Ländercode mit zwei Großbuchstaben an (z. B. DE)."
+6. Feld "Land" = "DE"
+   6a. Klick Button "Von Buchhaltung übernehmen" (Postenname) (unter "Ansprechpartner:in (optional)", nur wenn der Posten besetzt ist; sonst steht dort "Der Posten Buchhaltung ist derzeit nicht besetzt.")
+   Erwartet: Felder "Name", "Telefon", "E-Mail" enthalten die Daten der Buchhalter:in (fehlende Werte leer); noch nichts gespeichert
+7. Feld "Name (optional)" (unter "Ansprechpartner:in (optional)") = "E2E Kontakt"
+8. Feld "Telefon (optional)" = "0341 123456"
+9. Feld "E-Mail (optional)" = "kontakt@example.org"
+10. Feld "E-Mail-Absender für Rechnungen (optional)" = "rechnung@example.org"
+11. Klick Button "Speichern"
+12. Seite neu laden
+    Erwartet: Keine Fehlermeldung. Nach dem Neuladen enthalten die Felder die eingegebenen Werte (Straße "Musterstraße 1", PLZ "04109", Ort "Leipzig", Land "DE", Name "E2E Kontakt", Telefon, E-Mail, Absender). "Betreff (optional)" enthält "Rechnung {nummer}" und "Text (optional)" beginnt mit "Guten Tag,". Der Stand zeigt das aktuelle Datum und "zuletzt geändert von Testuser2". Hinweis: Die Erfolgs-Meldung nach dem Speichern wurde nicht beobachtet, vor dem Spec prüfen, ob sie existiert und wie sie lautet.
+
+### Rechnungsempfänger mit Anschriftsfeldern und Käuferreferenz anlegen und bearbeiten
+
+Route: /finanzen/rechnungsempfaenger · Breite: Desktop (Telefon nur Layout) · Spec: rechnungen.spec.ts
+Vorbedingung: Testuser2 (Admin) angemeldet; kein Empfänger "E2E Empfänger A1" vorhanden, sonst Namen mit Suffix verwenden oder den vorhandenen archivieren.
+
+1. Klick Button "Neuer Empfänger"
+2. Klick Button "Anlegen" bei leeren Feldern
+   Erwartet: Fehlermeldungen "Bitte gib einen Namen ein.", "Bitte gib die Straße an.", "Bitte gib die PLZ an.", "Bitte gib den Ort an."; Dialog bleibt offen
+3. Feld "Name" = "E2E Empfänger A1"; Feld "Straße und Hausnummer" = "Hauptstraße 5"; Feld "PLZ" = "10115"; Feld "Ort" = "Berlin"; Feld "Land" bleibt "DE"
+4. Feld "Käuferreferenz (optional)" = "E2E-REF-1"; Feld "E-Mail (optional)" = "einkauf@example.org"
+5. Klick Button "Anlegen"
+   Erwartet: Dialog schließt; Liste enthält "E2E Empfänger A1" mit "Hauptstraße 5", "10115 Berlin", "einkauf@example.org" und "Käuferreferenz: E2E-REF-1"; "DE" wird nicht angezeigt.
+6. Klick Button "Bearbeiten" in der Karte "E2E Empfänger A1"
+   Erwartet: Felder vorbelegt mit "E2E Empfänger A1", "Hauptstraße 5", "10115", "Berlin", "DE", "E2E-REF-1", "einkauf@example.org"
+7. Feld "Land" = "AT"; Feld "PLZ" = "1010"; Feld "Ort" = "Wien"; Feld "Käuferreferenz (optional)" leeren; Klick Button "Speichern"
+   Erwartet: Karte zeigt "Hauptstraße 5", "1010 Wien", "AT"; kein "Käuferreferenz:" mehr
+8. Klick Button "Bearbeiten"; Land = "DE", PLZ = "10115", Ort = "Berlin", Käuferreferenz = "E2E-REF-1"; Klick Button "Speichern"
+   Erwartet: Karte zeigt "10115 Berlin" und "Käuferreferenz: E2E-REF-1", ohne "AT"-Zeile
+9. Route /finanzen/rechnungen/neu: Feld "Mitglied oder externen Empfänger suchen" anklicken, "E2E Empf" tippen
+   Erwartet: Option „E2E Empf“ als neuen Empfänger anlegen und Option "E2E Empfänger A1" erscheinen
+10. Klick Option „E2E Empf“ als neuen Empfänger anlegen
+    Erwartet: Dialog "Neuer Empfänger" mit Name "E2E Empf" vorbelegt und denselben Feldern
+11. Klick Button "Abbrechen"; im Empfänger-Feld "E2E Empfänger A1" wählen
+    Erwartet: Empfängerblock zeigt "E2E Empfänger A1", "Hauptstraße 5", "10115 Berlin"; URL wechselt auf /finanzen/rechnungen/entwurf/<id>
+
+### Rechnung mit Freitext-Einheit und Käuferreferenz stellen
+
+Route: /finanzen/rechnungen/neu (oder Entwurf) · Breite: Desktop (Telefon nur Layout) · Spec: rechnungen.spec.ts
+Vorbedingung: Externer Empfänger "E2E Empfänger A1" mit Käuferreferenz "E2E-REF-1", Adresse Hauptstraße 5, 10115 Berlin; Einstellungen mit Absender-Straße/PLZ/Ort und Ansprechpartner "E2E Kontakt"; Erlös-Kategorie "Erlöse Test"
+
+1. Combobox "Mitglied oder externen Empfänger suchen" = "E2E Empfänger A1" wählen
+2. Feld "Leistungsdatum" = heutiges Datum (TT.MM.JJJJ)
+3. Feld "Betreff" = "E2E Rechnung Einheit"
+4. Umschalter "Preise sind" auf "Brutto"
+5. Freitext Zeile 1: Textfeld "Text" = "E2E Aufbauhilfe", "Anzahl" = 3, Combobox "Einheit" = "Stunde", "Einzelpreis (brutto)" = "19,99", "Steuersatz" = 19, "Erlös-Kategorie" = "Erlöse Test"
+6. Freitext Zeile 2: "Text" = "E2E Pauschale", "Anzahl" = 1, "Einheit" bleibt "Stück", "Einzelpreis" = "0,16", "Steuersatz" = 7, "Erlös-Kategorie" = "Erlöse Test"
+7. Prüfen: Steuersatz-Auswahl bietet nur "19" und "7" (kein 0); Einheit-Auswahl enthält Stück, Liter, Kilogramm, Stunde, Tag, Pauschale, Kasten; Ware-Zeile hat keine Einheit; Summe "60,13 €"
+8. Seite neu laden (Autosave): Zeile 1 zeigt Einheit "Stunde"
+9. Klick Button "Prüfen und stellen", im Dialog Klick Button "Rechnung stellen"
+   Erwartet: Weiterleitung auf /finanzen/rechnungen/<id>; Überschrift "Rechnung NNN-2026" mit "GESTELLT"; Empfänger mit "Hauptstraße 5", "10115 Berlin", "Ihre Referenz: E2E-REF-1"; Posten 1 enthält "E2E Aufbauhilfe" und darunter "Stunde", Posten 2 ohne Einheitenzeile; Summe "60,13 €" (Netto 19 % 50,39 €, USt 9,58 €; 7 % 0,15 € und 0,01 €); Abschnitt PDF mit Button "Rechnung-NNN-2026.pdf öffnen" (kein Hinweis "PDF erzeugen"); PDF zeigt Absenderzeile mit "Musterstraße 1, 04109 Leipzig", "Ihre Referenz E2E-REF-1", "Stunde" unter Posten 1 und Fußzeile "E2E Kontakt" (PDF-Text nur visuell geprüft)
+
+### Rechnung stellen und stornieren (ZUGFeRD)
+
+Route: /finanzen/rechnungen/neu · Breite: Desktop (Layout zusätzlich Telefon) · Spec: rechnungen.spec.ts
+Vorbedingung: Testuser2 angemeldet; externer Empfänger „E2E Empfänger A1“ mit Anschrift (Hauptstraße 5, 10115 Berlin); Ware mit Gebinde und Pfand (z. B. „Altenburger Premium“, Gebinde „20 x 0,5l Flasche“, Pfand 4,50 €, 19 %, Preis 0, daher Preis in der Zeile); Erlös-Kategorie „Erlöse Test“; Verein mit USt-IdNr. oder Register.
+
+1. Seite /finanzen/rechnungen öffnen, Klick Link „Neue Rechnung“
+2. Combobox „Mitglied oder externen Empfänger suchen“: „E2E“ eintippen, Option „E2E Empfänger A1“ wählen
+3. Feld „Leistungsdatum“ (erstes der beiden) = heutiges Datum (TT.MM.JJJJ)
+4. Feld „Betreff“ = „E2E ZUGFeRD Test“
+5. Tabelle „Waren“, neue Zeile: Combobox „Ware, Waren, neue Zeile“ = „Altenburger Premium“; Feld „Anzahl Gebinde, Waren, neue Zeile“ = „2“; Feld „Preis je Gebinde, Waren, neue Zeile“ = „10,00“ (Pfand 4,50 und Erlös-Kategorie vorbelegt)
+6. Abschnitt „Freitext“: Text = „E2E Aufbauhilfe“, Anzahl = „1,5“, Einheit = „Stunde“, Einzelpreis (brutto) = „25,00“, Steuer % = 19, Erlös-Kategorie = „Erlöse Test“
+7. Klick Button „Prüfen und stellen“; im Dialog „Rechnung prüfen und stellen“ Klick Button „Rechnung stellen“
+8. Klick Button „Stornorechnung“; im Dialog Feld „Begründung“ = „E2E Test Storno“, Klick Button „Stornorechnung erstellen“
+   Erwartet:
+
+- Dialog nach 7: Summe 66,50 €.
+- Nach 7: Detailseite „Rechnung <nummer>“, Status „gestellt“, Abschnitt „PDF“ mit Kennzeichen „E-Rechnung (ZUGFeRD)“, Buttons „PDF herunterladen“ und „XML herunterladen“; Download als `Rechnung-<nummer>.pdf` (enthält den Anhang `factur-x.xml`) bzw. `Rechnung-<nummer>.xml` (am Handy über den Teilen-Dialog) und `<ram:TypeCode>380</ram:TypeCode>`.
+- Nach 8: Detailseite „Stornorechnung <nummer+1>“, Text „Stornorechnung zu Rechnung <nummer> vom <Datum>. Grund: E2E Test Storno“, wieder Kennzeichen und beide Links; XML-Antwort `Stornorechnung-<nummer+1>.xml` mit `<ram:TypeCode>381</ram:TypeCode>` und `InvoiceReferencedDocument`/`IssuerAssignedID` = Originalnummer.
+- Telefon 375×812: kein horizontales Scrollen, Buttons im Abschnitt „PDF“ umbrechen.
+- Außerhalb von Playwright (geprüft 12/2026): beide PDFs mit Mustang PDF/A-3b konform und XML valide.
+
+### Rechnung per Mail senden
+
+Route: /finanzen/rechnungen/<id> · Breite: Desktop (Telefon nur Layout) · Spec: rechnungen.spec.ts
+Vorbedingung: Testuser2 angemeldet; gestellte Rechnung mit PDF an einen externen Empfänger mit E-Mail-Adresse (z. B. frisch gestellt an „E2E Empfänger A1“, Betreff „E2E Versand <Suffix>“, ein Freitext-Posten 50,00 € brutto, 19 %, Erlös-Kategorie „Erlöse Test“); Die Mail geht wie in prod an die eingegebenen Adressen, deshalb nur an `rechnungen-dev@c4-leipzig.de` senden (siehe `docs/e2e.md`, „Testmails“). Die Spec sucht die Mail per IMAP im dev-Postfach (`Sent` und `INBOX`/`Verarbeitet`, Helfer `helfer/rechnungsmail.ts`) über den Header `X-C4-Rechnungsversand` = Rechnungs-Id.
+
+1. Seite zeigt Abschnitt „Versand“ mit Text „Noch nicht versendet.“ und Buttons „Per Mail senden“ und „Als versendet markieren“
+2. Klick Button „Per Mail senden“
+3. Dialog „Rechnung <Nr> per Mail senden“ zeigt „Von: Verein „C4“ e.V. <rechnungen-dev@c4-leipzig.de>“, An mit der E-Mail des Empfängers (Chip), Betreff „Rechnung <Nr>“, Nachricht mit Nummer, Datum und Betrag, „Anhang: Rechnung-<Nr>.pdf“
+4. Feld „An“ = „xyz“, Fokus weg (Tab) → Text „Keine gültige E-Mail-Adresse: xyz“; Chip „xyz“ entfernen
+5. Vorbelegten Empfänger aus „An“ entfernen (Chip), Feld „An“ = „rechnungen-dev@c4-leipzig.de,“ (mit Komma am Ende, ohne den Fokus zu verlassen): sofort Chip „rechnungen-dev@c4-leipzig.de“, Feld leer; Feld „CC (optional)“ bleibt leer; Feld „Nachricht“ um „E2E Versandtest“ ergänzen
+   5a. Feld „CC (optional)“ = „a@example.org; B@example.org a@EXAMPLE.org“ eingeben: Chips „a@example.org“ und „B@example.org“ (ohne Duplikat; das letzte Stück „a@EXAMPLE.org“ bleibt bis zum Fokusverlust im Feld und wird dann als Duplikat verworfen), danach beide Chips entfernen
+   5b. Feld „An“ = „x@example.org“ (ohne Trenner): noch kein Chip, Text bleibt im Feld; Fokus weg → Chip; Chip wieder entfernen
+   5c. In „CC (optional)“ eine Liste mit Zeilenumbrüchen einfügen („c@example.org“, Zeilenumbruch, „d@example.org“, Zeilenumbruch, „C@example.org“): Chips „c@example.org“ und „d@example.org“, Feld leer, bereits vorhandene Chips bleiben; danach alle CC-Chips entfernen
+6. Klick Button „Vorschau“ → An nur „rechnungen-dev@c4-leipzig.de“ (vor dem Senden prüfen, dass keine andere Adresse drinsteht), kein CC, Betreff, Nachricht mit „E2E Versandtest“, Anhang
+7. Klick Button „Zurück“, dann „Vorschau“ (Eingaben bleiben), Klick Button „Senden“
+   Erwartet:
+
+- Meldung „Rechnung gesendet“, Dialog geschlossen, Badge „versendet“ im Kopf.
+- Abschnitt „Versand“: Eintrag mit Badge „Mail“, „Von: Testuser2“, An/CC, „Betreff: Rechnung <Nr>“, „Nachricht anzeigen“; kein Badge „Fehler“.
+- Im dev-Postfach: Mail an `rechnungen-dev@…` mit Header `X-C4-Rechnungsversand` in `Sent`; der Abruf-Job legt dafür keinen Posteingang-Eintrag an und verschiebt sie nach `Verarbeitet` (geprüft 19.12.2026, Rechnung 045-2026).
+- Telefon 375×812: Dialog fullscreen, kein horizontales Scrollen, Inputs 16 px; die Button-Leiste („Abbrechen“/„Vorschau“, in der Vorschau „Zurück“/„Senden“) bleibt unten fest stehen, auch wenn der Inhalt scrollt (Tastatur offen bzw. Nachricht lang), Buttons ≥ 42 px hoch; ein Sendefehler steht in der Leiste.
+
+### Rechnung als versendet markieren
+
+Route: /finanzen/rechnungen/<id> · Breite: Desktop · Spec: rechnungen.spec.ts
+Vorbedingung: Testuser2 angemeldet; gestellte Rechnung mit PDF (gern direkt nach „Rechnung per Mail senden“).
+
+1. Klick Button „Als versendet markieren“
+2. Dialog „Rechnung <Nr> als versendet markieren“: Feld „Notiz (optional)“ = „E2E selbst verschickt“
+3. Klick Button „Als versendet markieren“ im Dialog
+   Erwartet:
+
+- Dialog geschlossen; Badge „versendet“ im Kopf; im Abschnitt „Versand“ oben ein neuer Eintrag mit Badge „Selbst versendet“, „Von: Testuser2“ und „Notiz: E2E selbst verschickt“; ein vorhandener „Mail“-Eintrag steht darunter.

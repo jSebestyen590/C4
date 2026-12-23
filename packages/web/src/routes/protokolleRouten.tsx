@@ -2,7 +2,9 @@ import { Route } from 'react-router-dom';
 import { ProtokollArchivPage } from '../pages/ProtokollArchivPage';
 import { ProtokollNeuPage } from '../pages/ProtokollNeuPage';
 import { ProtokollPage } from '../pages/ProtokollPage';
+import { BeschluessePage } from '../pages/BeschluessePage';
 import { ProtokollePage } from '../pages/ProtokollePage';
+import { WahlenPage } from '../pages/WahlenPage';
 import { ProtokollSuchePage } from '../pages/ProtokollSuchePage';
 import { Protected, RequireUsername } from './Geschuetzt';
 
@@ -15,6 +17,26 @@ export function protokolleRouten() {
           <Protected permission="protokolle:lesen">
             <RequireUsername>
               <ProtokollePage />
+            </RequireUsername>
+          </Protected>
+        }
+      />
+      <Route
+        path="/beschluesse"
+        element={
+          <Protected permission="protokolle:lesen">
+            <RequireUsername>
+              <BeschluessePage />
+            </RequireUsername>
+          </Protected>
+        }
+      />
+      <Route
+        path="/wahlen"
+        element={
+          <Protected permission="protokolle:lesen">
+            <RequireUsername>
+              <WahlenPage />
             </RequireUsername>
           </Protected>
         }

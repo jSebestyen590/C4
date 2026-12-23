@@ -613,6 +613,30 @@ resource "aws_scheduler_schedule" "sumup_job" {
   }
 }
 
+# Angebote job: fetches the weekly offers of the markets daily at 06:00 Berlin time (docs/plans/angebote.md).
+# The same job runs as a self-invoke of the API from the "Jetzt abrufen" button.
+resource "aws_scheduler_schedule" "angebote_job" {
+  name                         = "${local.name}-angebote-job"
+  description                  = "Fetches the offers of the markets (Selgros, Globus, Kaufland, HIT)"
+  schedule_expression          = "cron(0 6 * * ? *)"
+  schedule_expression_timezone = "Europe/Berlin"
+
+  flexible_time_window {
+    mode = "OFF"
+  }
+
+  target {
+    arn      = aws_lambda_function.api.arn
+    role_arn = aws_iam_role.scheduler.arn
+    input    = jsonencode({ c4 = "angebote-job" })
+
+    retry_policy {
+      maximum_retry_attempts       = 2
+      maximum_event_age_in_seconds = 3600
+    }
+  }
+}
+
 # ---------------------------------------------------------------- S3 (SPA + static assets)
 resource "aws_s3_bucket" "web" {
   bucket        = "${local.name}-web-${data.aws_caller_identity.current.account_id}"

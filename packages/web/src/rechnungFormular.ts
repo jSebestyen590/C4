@@ -9,6 +9,7 @@ import {
   type BelegModus,
   type BelegWareDto,
   type KontoDto,
+  type RechnungEinheitCode,
   type RechnungEmpfaenger,
   type RechnungEntwurfDaten,
   type RechnungPosten,
@@ -38,6 +39,8 @@ export interface RechnungsZeile {
   pfandCent: number | null;
   steuersatz: number;
   erloesKontoId: string | null;
+  /** UN/ECE unit code; Waren take the Gebinde as unit, the code only counts for free text. */
+  einheitCode: RechnungEinheitCode;
 }
 
 export interface RechnungFormular {
@@ -74,6 +77,7 @@ export const neueZeile = (
   pfandCent: null,
   steuersatz,
   erloesKontoId,
+  einheitCode: 'C62',
 });
 
 export const leeresFormular = (): RechnungFormular => ({
@@ -150,6 +154,7 @@ function zeileZuPosten(p: RechnungsZeile): RechnungPosten {
     einzelpreisCent: p.einzelpreisCent ?? 0,
     steuersatz: p.steuersatz,
     erloesKontoId: p.erloesKontoId,
+    einheitCode: p.einheitCode,
     ...(p.preisFormel && { preisFormel: p.preisFormel }),
   };
   if (p.art === 'ware')
@@ -192,6 +197,7 @@ function postenZuZeile(p: RechnungPosten): RechnungsZeile {
     pfandCent: p.art === 'ware' ? (p.pfandCent ?? null) : null,
     steuersatz: p.steuersatz,
     erloesKontoId: p.erloesKontoId ?? null,
+    einheitCode: p.einheitCode,
   };
 }
 

@@ -1,0 +1,856 @@
+{
+ "@odata.context": "https://transgourmet-selgros.search.windows.net/indexes('first-de-index')/$metadata#docs(*)",
+ "@odata.count": 3,
+ "value": [
+  {
+   "key": "130_165273",
+   "enabled": true,
+   "priceDataInvalid": null,
+   "updated": "2026-12-16T20:03:46.128Z",
+   "updatedStock": "2026-12-16T20:03:46.128Z",
+   "abc": null,
+   "minSellUnit": "",
+   "productId": "165273",
+   "title": "Hummus Natur frisch 150g",
+   "titleSort": "hummus natur frisch 0000000150g",
+   "firstTitleWord": "Hummus",
+   "secondTitleWord": "Natur",
+   "filterPrice": 1.7,
+   "weight": null,
+   "category": [
+    "Frisch-Convenience",
+    "Beilagen | Komponenten",
+    "Saucen | Dips",
+    "Humus"
+   ],
+   "categoryPath": "Frisch-Convenience/Beilagen | Komponenten/Saucen | Dips/Humus",
+   "productBrand": "Arte di Viva",
+   "productBrandSort": "arte di viva",
+   "hasBrand": true,
+   "isExternal": null,
+   "markets": [
+    130
+   ],
+   "offer": true,
+   "catalog": "1970384",
+   "biocideNr": "",
+   "lastChance": false,
+   "visible": true,
+   "orderable": false,
+   "labels": [
+    "isOffer",
+    "isCurrentOffer"
+   ],
+   "packageMarks": [],
+   "offerTypes": [
+    "ZSGW"
+   ],
+   "images": [
+    {
+     "url": "https://tg.on.damlivery.com/e/tg/g6YWJLGe3fGUE4lOQpeI12nDZblX7Nu9nLz20QN7dC8fXx75E2Dd3a2JBahMnVQb"
+    },
+    {
+     "url": "https://tg.on.damlivery.com/e/tg/orPqPjB4fjwwrjkqAptM02qUr-LUpCJGF_uX2iTncU8uBAwPGrIvcf8lg3UeMu3UOddiGyaveYFRYRkLV3Bzbw~~"
+    }
+   ],
+   "productDetails": [
+    {
+     "id": "generalInfo",
+     "label": "Allgemeine Infos",
+     "values": [
+      {
+       "id": "brand",
+       "label": "Marke",
+       "value": "Arte di Viva"
+      },
+      {
+       "id": "foodName",
+       "label": "Bezeichnung des Lebensmittels",
+       "value": "Kichererbsenzubereitung"
+      },
+      {
+       "id": "countryOrigin",
+       "label": "Ursprungsland",
+       "value": "Deutschland"
+      },
+      {
+       "id": "dimensions",
+       "label": "Abmessungen",
+       "value": "115x35x115 mm"
+      },
+      {
+       "id": "Z003",
+       "label": "Verpackungseinheit",
+       "value": "Karton 6 Schalen à 150 g"
+      },
+      {
+       "id": "Z102",
+       "label": "Maßeinheiten",
+       "value": "150g"
+      }
+     ]
+    },
+    {
+     "id": "ingredientsAndAllergens",
+     "label": "Zutaten und Allergene",
+     "values": [
+      {
+       "id": "ingredients",
+       "label": "Zutaten",
+       "value": "70% Kichererbsen*, Trinkwasser, Rapsöl, 7% SESAMSAMEN*, Knoblauch, Speisesalz, Zitronensaft, modifizierte Stärke, Gewürze, Konservierungsstoff: Kaliumsorbat, Antioxidationsmittel: Ascorbinsäure.*Zutaten stammen aus EU und Nicht-EU."
+      },
+      {
+       "id": "allergen_AW",
+       "label": "Glutenhaltige Getreide",
+       "value": "kann Spuren enthalten"
+      },
+      {
+       "id": "allergen_AW_GB",
+       "label": "Gerste",
+       "value": "kann Spuren enthalten"
+      },
+      {
+       "id": "allergen_AW_GO",
+       "label": "Hafer",
+       "value": "kann Spuren enthalten"
+      },
+      {
+       "id": "allergen_AW_NR",
+       "label": "Roggen",
+       "value": "kann Spuren enthalten"
+      },
+      {
+       "id": "allergen_AW_UW",
+       "label": "Weizen",
+       "value": "kann Spuren enthalten"
+      },
+      {
+       "id": "allergen_AM",
+       "label": "Milch/Erzeugnisse",
+       "value": "kann Spuren enthalten"
+      },
+      {
+       "id": "allergen_AN",
+       "label": "Schalenfrüchte/Erzeugnisse",
+       "value": "kann Spuren enthalten"
+      },
+      {
+       "id": "allergen_AN_SH",
+       "label": "Haselnüsse",
+       "value": "kann Spuren enthalten"
+      },
+      {
+       "id": "allergen_AN_SC",
+       "label": "Kaschunüsse",
+       "value": "kann Spuren enthalten"
+      },
+      {
+       "id": "allergen_AN_SM",
+       "label": "Macadamianüsse",
+       "value": "kann Spuren enthalten"
+      },
+      {
+       "id": "allergen_AN_SA",
+       "label": "Mandeln",
+       "value": "kann Spuren enthalten"
+      },
+      {
+       "id": "allergen_AN_SR",
+       "label": "Paranüsse",
+       "value": "kann Spuren enthalten"
+      },
+      {
+       "id": "allergen_AN_SP",
+       "label": "Pecannüsse",
+       "value": "kann Spuren enthalten"
+      },
+      {
+       "id": "allergen_AN_ST",
+       "label": "Pistazien",
+       "value": "kann Spuren enthalten"
+      },
+      {
+       "id": "allergen_AN_SW",
+       "label": "Walnüsse",
+       "value": "kann Spuren enthalten"
+      },
+      {
+       "id": "allergen_BM",
+       "label": "Senf/Erzeugnisse",
+       "value": "kann Spuren enthalten"
+      },
+      {
+       "id": "allergen_AS",
+       "label": "Sesamsamen/Erzeugnisse",
+       "value": "ja"
+      }
+     ]
+    },
+    {
+     "id": "lmiv",
+     "label": "LMIV / LMZ DV",
+     "values": [
+      {
+       "id": "additives",
+       "label": "Deklarationspflichtige Zusatzstoffe gemäß LMZ DV und Verbraucherhinweise",
+       "value": "Unter Schutzatmosphäre verpackt, Mit Antioxidationsmittel, Mit Konservierungsstoff oder konserviert"
+      }
+     ]
+    },
+    {
+     "id": "nutrition",
+     "label": "Nährwerte",
+     "values": [
+      {
+       "id": "nutrition_reference",
+       "label": "Nährwerte pro",
+       "value": "100 g (unzubereitet)"
+      },
+      {
+       "id": "ENER-",
+       "label": "Energie",
+       "value": "913 kJ / 218 kcal"
+      },
+      {
+       "id": "FAT",
+       "label": "Fett",
+       "value": "15 g"
+      },
+      {
+       "id": "FASAT",
+       "label": "gesättigte Fettsäuren",
+       "value": "1.9 g"
+      },
+      {
+       "id": "CHOAVL",
+       "label": "Kohlenhydrate",
+       "value": "12 g"
+      },
+      {
+       "id": "SUGAR-",
+       "label": "Zucker",
+       "value": "0.7 g"
+      },
+      {
+       "id": "FIBTG",
+       "label": "Ballaststoffe",
+       "value": "5.1 g"
+      },
+      {
+       "id": "PRO-",
+       "label": "Eiweiß",
+       "value": "5.9 g"
+      },
+      {
+       "id": "SALTEQ",
+       "label": "Salz",
+       "value": "1.3 g"
+      }
+     ]
+    },
+    {
+     "id": "preparation",
+     "label": "Zubereitung",
+     "values": [
+      {
+       "id": "Verzehrfertig - Keine Zubereitung erforderlich",
+       "label": "Verzehrfertig - Keine Zubereitung erforderlich",
+       "value": "verzehrfertig"
+      }
+     ]
+    }
+   ],
+   "stock": [
+    {
+     "status": true,
+     "number": 13.0
+    }
+   ],
+   "prices": [
+    {
+     "currency": "ZEU",
+     "plant": "0130",
+     "tax": 7.0,
+     "unit": "ST",
+     "offerPrice": {
+      "grossPrice": 1.7,
+      "grossPriceRaw": 1.7013,
+      "netPrice": 1.59,
+      "offerFrom": "2026-12-09T23:00:00.000+00:00",
+      "offerUntil": "2026-12-16T22:59:59.000+00:00",
+      "reference": "1970384 Food Conv Magazin KW 51",
+      "type": "ZSGW",
+      "bestPrice30": {
+       "grossPrice": null,
+       "netPrice": null
+      }
+     },
+     "quantityPromotions": [],
+     "appPrice": null,
+     "price": {
+      "grossPrice": 2.13,
+      "grossPriceRaw": 2.1293,
+      "netPrice": 1.99,
+      "comparePrice": null
+     }
+    },
+    {
+     "currency": "ZEU",
+     "plant": "0130",
+     "tax": 7.0,
+     "unit": "CO",
+     "offerPrice": {
+      "grossPrice": 10.21,
+      "grossPriceRaw": 10.2078,
+      "netPrice": 9.54,
+      "offerFrom": "2026-12-09T23:00:00.000+00:00",
+      "offerUntil": "2026-12-16T22:59:59.000+00:00",
+      "reference": "1970386 Food Conv Magazin KW 51_CO",
+      "type": "ZSGW",
+      "bestPrice30": {
+       "grossPrice": null,
+       "netPrice": null
+      }
+     },
+     "quantityPromotions": [],
+     "appPrice": null,
+     "price": {
+      "grossPrice": 12.78,
+      "grossPriceRaw": 12.7758,
+      "netPrice": 11.94,
+      "comparePrice": null
+     }
+    },
+    {
+     "currency": "ZEU",
+     "plant": "0130",
+     "tax": 7.0,
+     "unit": "PLL",
+     "offerPrice": null,
+     "quantityPromotions": [],
+     "appPrice": null,
+     "price": {
+      "grossPrice": 229.96,
+      "grossPriceRaw": 229.9644,
+      "netPrice": 214.92,
+      "comparePrice": null
+     }
+    },
+    {
+     "currency": "ZEU",
+     "plant": "0130",
+     "tax": 7.0,
+     "unit": "PAL",
+     "offerPrice": null,
+     "quantityPromotions": [],
+     "appPrice": null,
+     "price": {
+      "grossPrice": 2299.64,
+      "grossPriceRaw": 2299.644,
+      "netPrice": 2149.2,
+      "comparePrice": null
+     }
+    }
+   ],
+   "units": [
+    {
+     "eans": [
+      "4045319275301"
+     ],
+     "baseUnit": true,
+     "content": 1.0,
+     "numerator": 1.0,
+     "denominator": 1.0,
+     "unit": {
+      "code": "ST",
+      "isoCode": "PCE",
+      "name": "Stück"
+     },
+     "dimension": {
+      "length": 115.0,
+      "height": 35.0,
+      "width": 115.0,
+      "measurementUnit": {
+       "code": "MM",
+       "isoCode": "MMT",
+       "name": "mm"
+      }
+     },
+     "volume": {
+      "value": 462.875,
+      "measurementUnit": {
+       "code": "CCM",
+       "isoCode": "CMQ",
+       "name": "cm3"
+      }
+     },
+     "weight": {
+      "netValue": 0.15,
+      "grossValue": 0.164,
+      "measurementUnit": {
+       "code": "KG",
+       "isoCode": "KGM",
+       "name": "kg"
+      }
+     },
+     "packagingUnit": {
+      "code": "SL",
+      "name": null,
+      "pudName": "Schale"
+     }
+    },
+    {
+     "eans": [
+      "4045319475305"
+     ],
+     "baseUnit": false,
+     "content": 6.0,
+     "numerator": 6.0,
+     "denominator": 1.0,
+     "unit": {
+      "code": "CO",
+      "isoCode": "ZCO",
+      "name": "Colis"
+     },
+     "dimension": {
+      "length": 374.0,
+      "height": 96.0,
+      "width": 126.0,
+      "measurementUnit": {
+       "code": "MM",
+       "isoCode": "MMT",
+       "name": "mm"
+      }
+     },
+     "volume": {
+      "value": 4523.904,
+      "measurementUnit": {
+       "code": "CCM",
+       "isoCode": "CMQ",
+       "name": "cm3"
+      }
+     },
+     "weight": {
+      "netValue": 0.8999999999999999,
+      "grossValue": 1.084,
+      "measurementUnit": {
+       "code": "KG",
+       "isoCode": "KGM",
+       "name": "kg"
+      }
+     },
+     "packagingUnit": {
+      "code": "KA",
+      "name": "kA",
+      "pudName": "Karton"
+     }
+    },
+    {
+     "eans": [],
+     "baseUnit": false,
+     "content": 108.0,
+     "numerator": 108.0,
+     "denominator": 1.0,
+     "unit": {
+      "code": "PLL",
+      "isoCode": "PLL",
+      "name": "Palettlage"
+     },
+     "dimension": null,
+     "volume": null,
+     "weight": {
+      "netValue": 16.2,
+      "grossValue": 19.512,
+      "measurementUnit": {
+       "code": "KG",
+       "isoCode": "KGM",
+       "name": "kg"
+      }
+     },
+     "packagingUnit": null
+    },
+    {
+     "eans": [],
+     "baseUnit": false,
+     "content": 1080.0,
+     "numerator": 1080.0,
+     "denominator": 1.0,
+     "unit": {
+      "code": "PAL",
+      "isoCode": "PF",
+      "name": "Palette"
+     },
+     "dimension": {
+      "length": 1200.0,
+      "height": 1600.0,
+      "width": 800.0,
+      "measurementUnit": {
+       "code": "MM",
+       "isoCode": "MMT",
+       "name": "mm"
+      }
+     },
+     "volume": {
+      "value": 1536000.0,
+      "measurementUnit": {
+       "code": "CCM",
+       "isoCode": "CMQ",
+       "name": "cm3"
+      }
+     },
+     "weight": {
+      "netValue": 162.0,
+      "grossValue": 242.0,
+      "measurementUnit": {
+       "code": "KG",
+       "isoCode": "KGM",
+       "name": "kg"
+      }
+     },
+     "packagingUnit": null
+    }
+   ]
+  },
+  {
+   "key": "130_106522",
+   "enabled": true,
+   "priceDataInvalid": null,
+   "updated": "2026-12-16T20:03:47.523Z",
+   "updatedStock": "2026-12-16T20:03:47.523Z",
+   "abc": null,
+   "minSellUnit": "",
+   "productId": "106522",
+   "title": "REEBOK CL HE 12,5 (48) WEISS",
+   "titleSort": "reebok cl he 0000000012,0000000005 (0000000048) weiss",
+   "firstTitleWord": "REEBOK",
+   "secondTitleWord": "CL",
+   "filterPrice": 65.44,
+   "weight": null,
+   "category": [
+    "Bekleidung | Accessoires | Schuhe",
+    "Schuhe",
+    "Sportschuhe"
+   ],
+   "categoryPath": "Bekleidung | Accessoires | Schuhe/Schuhe/Sportschuhe",
+   "productBrand": "REEBOK",
+   "productBrandSort": "reebok",
+   "hasBrand": true,
+   "isExternal": null,
+   "markets": [
+    130
+   ],
+   "offer": true,
+   "catalog": "1961008",
+   "biocideNr": "",
+   "lastChance": false,
+   "visible": true,
+   "orderable": false,
+   "labels": [
+    "isOffer",
+    "isCurrentOffer"
+   ],
+   "packageMarks": [],
+   "offerTypes": [
+    "ZSGW"
+   ],
+   "images": [],
+   "productDetails": [
+    {
+     "id": "generalInfo",
+     "label": "Allgemeine Infos",
+     "values": [
+      {
+       "id": "brand",
+       "label": "Marke",
+       "value": "REEBOK"
+      },
+      {
+       "id": "countryOrigin",
+       "label": "Ursprungsland",
+       "value": "China"
+      },
+      {
+       "id": "dimensions",
+       "label": "Abmessungen",
+       "value": "215x125x335 mm"
+      }
+     ]
+    }
+   ],
+   "stock": [
+    {
+     "status": true,
+     "number": 1.0
+    }
+   ],
+   "prices": [
+    {
+     "currency": "ZEU",
+     "plant": "0130",
+     "tax": 19.0,
+     "unit": "ST",
+     "offerPrice": {
+      "grossPrice": 65.44,
+      "grossPriceRaw": 65.4381,
+      "netPrice": 54.99,
+      "offerFrom": "2026-12-09T23:00:00.000+00:00",
+      "offerUntil": "2026-12-16T22:59:59.000+00:00",
+      "reference": "1961008 WNF_KW51_2026_A52_ST_OC_2",
+      "type": "ZSGW",
+      "bestPrice30": {
+       "grossPrice": null,
+       "netPrice": null
+      }
+     },
+     "quantityPromotions": [],
+     "appPrice": null,
+     "price": {
+      "grossPrice": 83.29,
+      "grossPriceRaw": 83.2881,
+      "netPrice": 69.99,
+      "comparePrice": null
+     }
+    }
+   ],
+   "units": [
+    {
+     "eans": [
+      "4026487022584"
+     ],
+     "baseUnit": true,
+     "content": 1.0,
+     "numerator": 1.0,
+     "denominator": 1.0,
+     "unit": {
+      "code": "ST",
+      "isoCode": "PCE",
+      "name": "Stück"
+     },
+     "dimension": {
+      "length": 335.0,
+      "height": 125.0,
+      "width": 215.0,
+      "measurementUnit": {
+       "code": "MM",
+       "isoCode": "MMT",
+       "name": "mm"
+      }
+     },
+     "volume": {
+      "value": 9003.125,
+      "measurementUnit": {
+       "code": "CCM",
+       "isoCode": "CMQ",
+       "name": "cm3"
+      }
+     },
+     "weight": {
+      "netValue": 1.1,
+      "grossValue": 1.1,
+      "measurementUnit": {
+       "code": "KG",
+       "isoCode": "KGM",
+       "name": "kg"
+      }
+     },
+     "packagingUnit": {
+      "code": "PA",
+      "name": "Pa",
+      "pudName": "Paar/Päckchen"
+     }
+    }
+   ]
+  },
+  {
+   "key": "130_110458",
+   "enabled": true,
+   "priceDataInvalid": null,
+   "updated": "2026-12-16T20:03:47.523Z",
+   "updatedStock": "2026-12-16T20:03:47.523Z",
+   "abc": null,
+   "minSellUnit": "",
+   "productId": "110458",
+   "title": "Weihnachts-Nikolaus-Stuhl-Husse 1ST",
+   "titleSort": "weihnachts-nikolaus-stuhl-husse 0000000001st",
+   "firstTitleWord": "Weihnachts-Nikolaus-Stuhl-Husse",
+   "secondTitleWord": "1ST",
+   "filterPrice": 2.49,
+   "weight": null,
+   "category": [
+    "Garten | Saison",
+    "Saisonartikel",
+    "Weihnachten",
+    "Weihnachten-Artikel Textil"
+   ],
+   "categoryPath": "Garten | Saison/Saisonartikel/Weihnachten/Weihnachten-Artikel Textil",
+   "productBrand": null,
+   "productBrandSort": "",
+   "hasBrand": false,
+   "isExternal": null,
+   "markets": [
+    130
+   ],
+   "offer": true,
+   "catalog": "1937588",
+   "biocideNr": "",
+   "lastChance": false,
+   "visible": true,
+   "orderable": true,
+   "labels": [
+    "isOffer",
+    "isCurrentOffer",
+    "isDekoration"
+   ],
+   "packageMarks": [],
+   "offerTypes": [
+    "ZSGW"
+   ],
+   "images": [],
+   "productDetails": [
+    {
+     "id": "generalInfo",
+     "label": "Allgemeine Infos",
+     "values": [
+      {
+       "id": "countryOrigin",
+       "label": "Ursprungsland",
+       "value": "Deutschland"
+      },
+      {
+       "id": "dimensions",
+       "label": "Abmessungen",
+       "value": "15x210x210 mm"
+      },
+      {
+       "id": "Z102",
+       "label": "Maßeinheiten",
+       "value": "1ST"
+      }
+     ]
+    }
+   ],
+   "stock": [
+    {
+     "status": true,
+     "number": 47.0
+    }
+   ],
+   "prices": [
+    {
+     "currency": "ZEU",
+     "plant": "0130",
+     "tax": 19.0,
+     "unit": "ST",
+     "offerPrice": {
+      "grossPrice": 2.49,
+      "grossPriceRaw": 2.4871,
+      "netPrice": 2.09,
+      "offerFrom": "2026-12-09T23:00:00.000+00:00",
+      "offerUntil": "2027-01-31T22:59:59.000+00:00",
+      "reference": "1937588 1z1_NF_KW51_30PROZENT_WEIHN_2026",
+      "type": "ZSGW",
+      "bestPrice30": {
+       "grossPrice": null,
+       "netPrice": null
+      }
+     },
+     "quantityPromotions": [],
+     "appPrice": null,
+     "price": {
+      "grossPrice": 3.56,
+      "grossPriceRaw": 3.5581,
+      "netPrice": 2.99,
+      "comparePrice": null
+     }
+    },
+    {
+     "currency": "ZEU",
+     "plant": "0130",
+     "tax": 19.0,
+     "unit": "CO",
+     "offerPrice": null,
+     "quantityPromotions": [],
+     "appPrice": null,
+     "price": {
+      "grossPrice": 142.32,
+      "grossPriceRaw": 142.324,
+      "netPrice": 119.6,
+      "comparePrice": null
+     }
+    }
+   ],
+   "units": [
+    {
+     "eans": [
+      "4003564154017"
+     ],
+     "baseUnit": true,
+     "content": 1.0,
+     "numerator": 1.0,
+     "denominator": 1.0,
+     "unit": {
+      "code": "ST",
+      "isoCode": "PCE",
+      "name": "Stück"
+     },
+     "dimension": {
+      "length": 210.0,
+      "height": 210.0,
+      "width": 15.0,
+      "measurementUnit": {
+       "code": "MM",
+       "isoCode": "MMT",
+       "name": "mm"
+      }
+     },
+     "volume": {
+      "value": 661.5,
+      "measurementUnit": {
+       "code": "CCM",
+       "isoCode": "CMQ",
+       "name": "cm3"
+      }
+     },
+     "weight": {
+      "netValue": 0.444,
+      "grossValue": 0.444,
+      "measurementUnit": {
+       "code": "KG",
+       "isoCode": "KGM",
+       "name": "kg"
+      }
+     },
+     "packagingUnit": {
+      "code": "ST",
+      "name": "Stück",
+      "pudName": "Stück"
+     }
+    },
+    {
+     "eans": [],
+     "baseUnit": false,
+     "content": 40.0,
+     "numerator": 40.0,
+     "denominator": 1.0,
+     "unit": {
+      "code": "CO",
+      "isoCode": "ZCO",
+      "name": "Colis"
+     },
+     "dimension": null,
+     "volume": null,
+     "weight": {
+      "netValue": 17.76,
+      "grossValue": 17.76,
+      "measurementUnit": {
+       "code": "KG",
+       "isoCode": "KGM",
+       "name": "kg"
+      }
+     },
+     "packagingUnit": null
+    }
+   ]
+  }
+ ]
+}

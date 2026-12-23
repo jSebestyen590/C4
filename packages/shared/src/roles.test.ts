@@ -21,6 +21,14 @@ describe('permissions', () => {
       expect(hasPermission([], status, 'profil:bearbeiten')).toBe(true);
     }
   });
+  it('every status may read Angebote, but only extra permissions manage them', () => {
+    for (const status of MITGLIED_STATI) {
+      expect(hasPermission([], status, 'angebote:lesen')).toBe(true);
+      expect(hasPermission([], status, 'angebote:verwalten')).toBe(false);
+      expect(hasPermission([], status, 'angebote:verwalten', ['angebote:verwalten'])).toBe(true);
+      expect(hasPermission(['admin'], status, 'angebote:verwalten')).toBe(true);
+    }
+  });
   it('every status may read and book Waren, but only extra permissions manage them', () => {
     for (const status of MITGLIED_STATI) {
       expect(hasPermission([], status, 'waren:lesen')).toBe(true);

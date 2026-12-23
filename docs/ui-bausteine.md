@@ -28,8 +28,8 @@ Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und 
   Listen in Modal/Drawer nach dem kurzen iOS-Fokus-Scroll nicht versetzt sitzen.
 - Kein `inputMode` an Selects: Nicht durchsuchbare sind `readOnly` und öffnen keine Tastatur, durchsuchbare sollen sie
   am Handy öffnen.
-- 42px-Touch-Ziele für `CloseButton`, `InputClearButton` (aria-label „Leeren“), `Tabs`, `Switch`, Umschalter im
-  `PasswordInput`; `Pill` hat das aria-label „Entfernen“.
+- 42px-Touch-Ziele für `CloseButton`, `InputClearButton` (aria-label „Leeren“), `Tabs`, `Switch`, `SegmentedControl`
+  (Label), `Chip`, Umschalter im `PasswordInput`; `Pill` hat das aria-label „Entfernen“.
 - `Switch`: Das Label sitzt immer vertikal mittig zum Schalter (Theme, `labelWrapper` mit `justifyContent: 'center'`,
   da Mantine ihn als Spalte anlegt). Keine eigenen `mt`/`mb` zum Ausrichten; in einer Zeile mit Feldern reicht
   `Group align="flex-end"`, der Switch ist wie ein `md`-Feld 42px hoch.
@@ -55,6 +55,7 @@ Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und 
   `useUeberlassungBeenden` und `useUeberlassungenAktualisieren` (Queries, `me` und `can()` neu laden).
 - `PersonenKnopf` (`PersonenKnopf.tsx`): Icon-Knopf mit Anzahl, öffnet einen Dialog zum Eintragen der Personen eines
   Dienstes (Mitglieder, Anwärter:innen, EMs); im Schicht-Editor des Protokolls und beim Anlegen eines Events.
+- `AdressFelder` (`AdressFelder.tsx`): Gruppe Straße, PLZ + Ort + Land (Ländercode, wird groß geschrieben) mit `werte`, `onAendern(patch)`, `fehler`, `disabled`; PLZ/Ort/Land stehen unten ausgerichtet in einer Zeile und brechen am Handy um. Rechnungs-Einstellungen und Empfänger-Dialog.
 - `PfadSelect` (`PfadSelect.tsx`): Select für lange Pfad-Labels („Lager › Regal › Brett“), gewähltes Label umbrochen darunter.
 - Häufige Props am rohen `Select`: `searchable`, `allowDeselect={false}`, `nothingFoundMessage`, `selectFirstOptionOnChange`.
 
@@ -97,7 +98,7 @@ Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und 
 - `DatumFeld` (`DatumFeld.tsx`): Wert als ISO-String, `onWert`, `loeschbar` (Default true), `tippbar` (TT.MM.JJJJ mit
   Kalender-Popover, für Desktop-Seiten), `min`. Dazu `datumParsen`, `datumAlsIso`, `datumTextAlsIso`, `datumWertAlsIso`.
 - `ZeitFeld` (`ZeitFeld.tsx`): Uhrzeit als String; `ZeitraumFeld` (`ZeitraumFeld.tsx`): Von/bis-Paar mit Handy-Layout.
-- `datum.ts`: `formatDatum`, `formatDatumZeit` (Stile z. B. `ohneJahr`, `mittel`), `formatZeit` in `Europe/Berlin`.
+- `datum.ts`: `formatDatum`, `formatDatumZeit` (Stile z. B. `ohneJahr`, `mittel`), `formatZeit` in `Europe/Berlin`, `formatTagKurz` (`YYYY-MM-DD` als „Sa 19.12.“).
   Reine Datumsstrings (`YYYY-MM-DD`) über `datumAnzeigen` aus `@c4/shared`.
 
 ## Mitglieder und Status
@@ -113,7 +114,7 @@ Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und 
 - `KennzahlKachel`, `tageAnzeige` (`KennzahlKachel.tsx`): kleine Karte mit Bezeichnung, großem Wert und Zusatzzeile in einem
   `SimpleGrid` (Auswertung „Auslagen“, „Meine Belege“); `tageAnzeige` formatiert „12,5 Tage“.
 - `KartenOderTabelle` (`KartenOderTabelle.tsx`): Karten unter `sm`, Tabelle (in `Table.ScrollContainer` mit `minWidth`) ab
-  `sm`; die Seite liefert `karte`, `kopf`, `zeile`. Ohne `minWidth` ohne Scroll-Container (Finanzen-Arbeitsseiten).
+  `sm` (Prop `ab="md"` verschiebt die Grenze auf `md`, z. B. Angebote); die Seite liefert `karte`, `kopf`, `zeile`. Ohne `minWidth` ohne Scroll-Container (Finanzen-Arbeitsseiten).
   Handgeschrieben, weil nicht passend: Journal, Kontenplan, Bargeld. `KlickKarte`: ganze Karte als Link (`to`).
 - `RechteUeberlassungListe` (`RechteUeberlassungListe.tsx`): Überlassungen als Karten (Handy) bzw. Tabelle ab `sm` über
   `KartenOderTabelle`; nicht wirksame Rechte grau mit Hinweis, ganze Karte/Zeile öffnet den Dialog bei `darfBearbeiten`.
@@ -131,6 +132,7 @@ Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und 
   (Von, Eingang, Betreff, Rechnungszusammenfassung, Original-Mail herunterladen); mit `zumEintrag` zusätzlich „Zum Posteingang-Eintrag“. Auf
   der Posteingang-Detailseite und auf der Entwurf-Seite eines Mail-Eingangs. Dazu in `posteingangLogik.ts`: `STATUS_BADGE`, `eintragZiel`
   (gebuchte Einträge verlinken den Beleg), `anhangText` („Anhang n von m“), `doppelteNummerText`.
+- `AngebotAnzeige.tsx` (Angebote): `AngebotPreis` (Preis, bei App-Preis der App-Preis mit `AppBadge` „mit App“ und klein „ohne App …“, durchgestrichener statt-Preis, Grundpreis, „bis Sa 19.12.“; `gross`; mit `gebindePreis` + `standardGebinde` groß „11,28 € je Kasten“ samt Herkunftszeile), `AngebotBild`, `AngebotTitel`, `AbrufStand` (Standzeile je Markt mit gelbem Hinweis bei Fehler oder Daten älter als 2 Tage); Helfer in `angeboteDaten.ts`.
 - `FeldZeile` (`FeldZeile.tsx`): Felder einer Zeile gleich hoch, unten ausgerichtet, Platz für Fehlertexte (`platz`).
 - `BereichLink` (`BereichLink.tsx`): Link von einer Finanzen-Seite in einen anderen Bereich (Event, Ware, Mitglied), öffnet
   in neuem Tab mit kleinem Pfeil-Symbol; `to` plus Anchor-Props (`inherit`, `fw`, `underline`). Links innerhalb der
@@ -140,6 +142,10 @@ Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und 
   `replace`; Filterleisten `ZeitraumLeiste`, `JahrLeiste`, `JahreLeiste` (je mit `extra` für weitere Felder) mit `CsvKnopf` (Prop `label` für weitere Exporte, an `ZeitraumLeiste` als `csvLabel`); `BetragSchalter` + `useBetragParam` (Brutto/Netto, Query `betrag`, Standard Brutto; Einkauf und G+V); `Betrag`; `AuswertungTabelle`
   (scrollende Tabelle mit `container-type: inline-size`, sodass aufgeklappte Detailzeilen mit `position: sticky` und
   `100cqw` auf die sichtbare Breite passen, Vorbild `EinkaufTab.tsx`). CSV-Download über `csvHerunterladen.ts`.
+- Dateien unter lesbarem Namen speichern: `DateiSichernKnopf` (`DateiSichernKnopf.tsx`, Props `url`, `name`, `schluessel`) lädt eine
+  Archivdatei (Presigned-URL) vorab und speichert sie per Klick über `dateiSichern` (`dateiHerunterladen.ts`): am Handy über den
+  Teilen-Dialog („In Dateien sichern“), sonst als Download. Nötig, weil iOS ein PDF in der Vorschau öffnet und es nach der URL (Hash)
+  benennt. Nutzung: Rechnungs-PDF und -XML auf der Rechnungsdetailseite. `dateiHerunterladen(blob, name)` für erzeugte Dateien (CSV).
 - `ZurueckLink` (`ZurueckLink.tsx`): Zurück-Link am Seitenanfang; Rücksprung-Ziele über `ruecksprung.ts`.
 - `AktionsMenue` (`AktionsMenue.tsx`): „…“-Menü; Einträge vom Typ `Aktion` (`text`, `icon`, `onClick`, `color`,
   `disabled`, `sichtbar`, `primaer`, `trenner`), rendert nichts ohne Einträge.
@@ -181,6 +187,8 @@ Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und 
   von … Monaten abläuft“ und Checkbox „Auch EMs mit ablaufender Schulung einladen“; zusammen mit `useEinladungsvorschlag`
   (`schulungDaten.ts`) im Event- und im Umfrage-Formular.
 - Kopieren-Knopf: Mantine `CopyButton` mit `ActionIcon size={42}`, `IconCopy`/`IconCheck` (`timeout={1500}`; der Icon-Wechsel zum Haken ist die Rückmeldung, ein Tooltip erscheint auf dem iPhone nicht). Vorbild `HashAnzeige.tsx` (dort mit Tooltip), genutzt auch in den Status-Kacheln auf `/mitglieder` (E-Mail-Adressen für Admins) und als Monitor-Link (`MonitorLink`: readOnly-`TextInput` mit dem Knopf als `rightSection`; in der Monitor-Liste als eigener Knopf, der die Klick-Karte nicht öffnet).
+- `useVerwerfenWarnung(ungespeichert, speichern?)` (`useVerwerfenWarnung.tsx`): warnt beim Verlassen mit ungespeicherten Eingaben (`useBlocker` für Navigation in der App, `beforeunload` für Reload/Schließen). Gibt `dialog` (in die Seite rendern; ohne `speichern` „Eingabe verwerfen?“ mit „Verwerfen“ / „Weiter bearbeiten“), `abgeschlossen()` (nach erfolgreichem Speichern aufrufen, wenn danach noch navigiert wird) und `ohneWarnung` zurück. Mit `speichern` (Autosave-Variante) speichert eine Navigation zuerst und fragt nur bei Fehlschlag. Genutzt beim Bargeld zählen/umbuchen und in der Angebote-Merkliste.
+- `InventurLeiste` (`InventurLeiste.tsx`): allgemein nutzbare Leiste unten (sticky, Safe-Area) für die Hauptaktionen einer Seite, `Group grow`, Buttons Größe `md`; Inventur, Bargeld zählen, Angebote-Merkliste („Speichern (n)“ / „Verwerfen“).
 - `LoeschenDialog` (`LoeschenDialog.tsx`): Löschen mit Angebot „stattdessen archivieren“ bei 409.
 - `InfoHinweis` / `FeldLabel` (`InfoHinweis.tsx`): Hilfetext per Info-Icon an einem Feld bzw. Label mit Hilfe (Popover, antippbar; auch für die Such-Syntax der Protokoll-Suche). Breite nach Inhalt, höchstens `min(36rem, 100vw - 2rem)`; `\n` im Text wird als Zeilenumbruch gezeigt.
 - Fehlertexte: `fehlerText(e, standard)` und `fehlerAnzeigen(e)` aus `warenApi.ts`; Feldfehler aus zod über
@@ -190,6 +198,11 @@ Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und 
 - `NeuerTabLink` (`NeuerTabLink.tsx`) / `BereichLink` (mit Icon): interner Link, der die Zielseite im `TabDrawer` (`TabDrawer.tsx`, Drawer von rechts) öffnet, damit die aktuelle Seite bleibt. Normaler Linksklick = Drawer; Mittelklick, Cmd/Ctrl/Shift-Klick = Browser-Standard (neuer Tab, `href` bleibt). „Hier öffnen“ navigiert das Hauptfenster; Ein `NeuerTabLink`/`BereichLink` im Drawer öffnet einen zweiten Drawer über dem ersten (Stapel); X, Escape und Overlay schließen nur die oberste Ebene. Jede Navigation des Hauptfensters (auch „Hier öffnen“ jeder Ebene, normale Links im Drawer, Browser-Zurück) schließt den ganzen Stapel. `ZurueckLink` ist im Drawer ausgeblendet (`useImTabDrawer()`). Option `touch`: eigenständiger Link auf eigener Zeile mit 42 px Touch-Höhe (`mih=42`, `inline-flex`), nicht im Fließtext. Interne Links „daneben öffnen“ immer darüber, nie rohes `target="_blank"` mit `Link`.
 - Kopfleiste rechts (`AppLayout.tsx`): Feedback-Icon (Link auf `/feedback/neu`, siehe [feedback.md](./feedback.md)), Teilen, Profilbild; alle als `ActionIcon size={42} radius="xl"`.
 - Teilen: `TeilenKnopf` (`AppLayout.tsx`) in der Kopfleiste neben dem Profilbild teilt die aktuelle Seite über den Teilen-Dialog des Systems (`navigator.share`, wichtig in der Homescreen-App ohne Browserleiste); ohne Web Share API wird der Link in die Zwischenablage kopiert. Das Icon oben im iOS-Teilen-Dialog ist nicht steuerbar (Kompass); die Link-Vorschau beim Empfänger kommt aus den `og:`-Tags in `index.html` (Logo `icon-512.png`; der Deploy macht den Bildpfad absolut, sonst zeigt Telegram kein Bild).
+
+- `ModalFussleiste` (`ModalFussleiste.tsx`): feste Leiste unten im `Modal`-Body (sticky, hebt das Body-Padding auf, Safe-Area), nur der Inhalt scrollt; für Buttons und Fehlermeldungen von Dialogen. Genutzt in `RechnungVersandDialog`.
+- `AdressenFeld` (`AdressenFeld.tsx`): Liste von E-Mail-Adressen als Chips (An, CC). Komma, Semikolon, Leerzeichen, Zeilenumbruch und Enter machen den Text sofort zum Eintrag, auch mit Handytastatur und beim Einfügen; Duplikate fallen weg. Prüfung über `fehler`. Für Adresslisten statt `TagsInput` verwenden.
+- `RechnungVersandDialog` (`RechnungVersandDialog.tsx`): Dialog „Rechnung senden“ in zwei Schritten (Bearbeiten, dann Vorschau, dann „Senden“). Adressen (An, CC) als `TagsInput`, geprüft mit `rechnungVersandLogik.ts` (gültige E-Mail, Anzahl); „Vorschau“ ist erst mit Adresse, Betreff und Nachricht aktiv. Adressen werden sofort beim Tippen zum Eintrag (Komma, Semikolon, Leerzeichen, Enter, Einfügen mehrerer; `adressenUebernehmen`, weil Mantines `splitChars` nur im keydown wirkt, das Handytastaturen nicht melden); Buttons in der festen `ModalFussleiste`, Sendefehler stehen in der Leiste; beim Senden sind Eingaben und Knöpfe gesperrt. Dazu `RechnungVersandManuellDialog` („Als versendet markieren“ mit optionaler Notiz). Genutzt auf `FinanzenRechnungDetailPage`.
+- `RechnungVersandListe` (`RechnungVersandListe.tsx`): Verlauf der Versände einer Rechnung als Karten (in allen Breiten): Art, Zeit, `StatusName` der sendenden Person (bewusst ohne Link), An/CC, Betreff, Fehler als Badge, Text im `Spoiler`.
 
 ## Rich-Text und Vollbild-Overlays
 
@@ -202,6 +215,7 @@ Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und 
 - `TrefferVorschau` (`protokoll/TrefferVorschau.tsx`): Overlay (Mantine `Drawer.Root`, rechts, `size="min(52rem, 100%)"`, `zIndex` 300) mit Kopf (Titel, Datum · Art, zwei beschriftete Pfeilpaare „Protokoll ◀ n / m ▶“ und „Stelle im Protokoll ▲ k / n ▼“, „Protokoll öffnen“, X; Knöpfe 42 px; darunter klein und gedimmt die Fundstelle als `ortZeile`, bei Archiv mit „Seite n“) und dem Dokument eines Suchtreffers; Muster für „Treffer in der Liste ansehen, ohne die Liste zu verlassen“ (Zustand in der URL, Öffnen per Push, siehe [protokolle.md](./protokolle.md#suche-und-archiv)). Der Kopf liegt über dem Scroll-Container; seine gemessene Höhe (ResizeObserver) steht als `scroll-padding-top` am Container, damit Sprünge das Ziel nicht verdecken. Die PDF-Markierung ist halbtransparent (Textebene über dem Canvas). Die aktuelle Stelle ist orange (`aktiveStelleMarkieren`, `::highlight(protokoll-treffer-aktiv)`), Inhalte melden ihre Ranges per `onStellen` (`PdfSeiten`, `AppInhalt`); Logik in `protokoll/sucheLogik.ts`, Markieren in `protokoll/useStellenMarkierung.ts`; die Ortszeile im Kopf folgt der aktuellen Stelle.
 - `textHervorheben.ts` (`textHervorheben(container, begriffe)`, `trefferRanges`, `zuRangeScrollen`): markiert Suchbegriffe in gerendertem Text per CSS Custom Highlight API (`::highlight(protokoll-treffer)` in `textHervorheben.css`, gelb); TreeWalker über die Textknoten, Treffererkennung `trefferBereiche` aus `@c4/shared` (Umlaute, Groß-/Kleinschreibung, Wortanfang, Phrase). Gibt die Ranges und `aufraeumen()` zurück; ohne Highlight-API wird nichts markiert.
 - `PdfSeiten` Prop `begriffe`: rendert je Seite die pdf.js-`TextLayer` (transparent über dem Canvas, minimales CSS in `textHervorheben.css`), markiert die Treffer mit `textHervorheben` und scrollt zum ersten Treffer auf Seite `seite`.
+- `BausteinDrawer` (`protokoll/BausteinDrawer.tsx`): Drawer rechts (`size="min(52rem, 100%)"`), offen solange Query `baustein=<protokollId>:<bausteinId>` gesetzt ist; zeigt per `ProtokollBausteinAnsicht` (`ProtokollDokumentAnsicht.tsx`, gleicher Kontext wie die Dokumentansicht, `null` bei unbekannter Id) einen einzelnen Baustein samt Notizen. `zIndex` 190, also unter dem `TabDrawer` (200): „Protokoll öffnen" ruft `useTabDrawer().oeffnen` auf, ohne die URL zu ändern (sonst würde der TabDrawer-Stapel geschlossen). Escape wird selbst behandelt und ignoriert, solange ein weiterer Dialog offen ist. Öffnen per Push (`useBausteinOeffnen` in `BausteinListeKopf.tsx`, `state.bausteinDrawer`), Schließen per `navigate(-1)`, sonst Parameter entfernen. Genutzt von `BeschluessePage`, `WahlenPage`.
 - `useDokumentEingabe(dto, inhalt, kopf, bilder)` (`protokoll/useDokumentEingabe.ts`): baut die `DokumentEingabe` für `ProtokollDokumentAnsicht` (Mitglieder, Betrachter:in, Kategorien, Bilder); genutzt von `ProtokollPage` (Live-Daten) und `TrefferVorschau` (gespeicherter Stand).
 
 ### Erst-Abfragen nach der Anmeldung
@@ -215,7 +229,8 @@ Gemeinsame Helfer in `erstAbfragen.ts`: `lesen`/`schreiben` (`c4.passkey.nein`, 
 
 ## Sortieren
 
-- `sortierung.tsx`: `useSortierung`, `SortierKopf` (Tabellenkopf), `SortierAuswahl` (Auswahl am Handy), `sortiere`.
+- `sortierung.tsx`: `useSortierung`, `useSortierungParam(eintraege, spalten, standard)` (gleiche Rückgabe, Zustand in `sort`/`richtung` der URL per `replace`, Standard nicht in der URL; Listen „Beschlüsse“/„Wahlen“), `SortierKopf` (Tabellenkopf), `SortierAuswahl` (Auswahl am Handy), `sortiere`.
+- `useTextParam(name, standard)` (`urlParameter.ts`): Query-Parameter als Text (Suchfeld u. ä.), Standard nicht in der URL, `replace`, andere Parameter bleiben.
 - `SortierbareListe` (`SortierbareListe.tsx`): Drag-and-drop-Liste mit `Griff`, `umsortieren`.
 - `feldReihenfolge.ts`: Reihenfolge von Zeilen/Spalten.
 

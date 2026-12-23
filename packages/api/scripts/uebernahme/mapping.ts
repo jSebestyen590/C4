@@ -117,19 +117,36 @@ export function empfaengerName(e: Datensatz): string {
   return person || (e.Abteilung ?? '').trim();
 }
 
-/** Multi-line address: Abteilung, c/o, Straße Hausnummer, PLZ Ort; empty parts are left out. */
-export function anschrift(e: Datensatz): string {
+/** Structured address parts of an Empfänger; `land` defaults to `DE` (Access has no country). */
+export function anschriftFelder(e: Datensatz): {
+  strasse: string;
+  plz: string;
+  ort: string;
+  land: string;
+} {
+  const t = (x: string | undefined) => (x ?? '').trim();
+  return {
+    strasse: [t(e.Strasse), t(e.Hausnummer)].filter(Boolean).join(' '),
+    plz: t(e.PLZ),
+    ort: t(e.Ort),
+    land: 'DE',
+  };
+}
+
+/**
+ * Name incl. Abteilung and c/o: the app has no extra address line, so they are appended to the name
+ * ("Name, Abteilung, c/o X"). `zuLang` when the result exceeds the name limit of 120 characters
+ * (then the plain name is returned).
+ */
+export function empfaengerNameMitZusatz(e: Datensatz): { name: string; zuLang: boolean } {
   const t = (x: string | undefined) => (x ?? '').trim();
   const name = empfaengerName(e);
   const abteilung = t(e.Abteilung) === name ? '' : t(e.Abteilung);
   const co = t(e.c_o);
-  const zeilen = [
-    abteilung,
-    co && !/^c\/o\b/i.test(co) ? `c/o ${co}` : co,
-    [t(e.Strasse), t(e.Hausnummer)].filter(Boolean).join(' '),
-    [t(e.PLZ), t(e.Ort)].filter(Boolean).join(' '),
-  ];
-  return zeilen.filter(Boolean).join('\n');
+  const voll = [name, abteilung, co && !/^c\/o\b/i.test(co) ? `c/o ${co}` : co]
+    .filter(Boolean)
+    .join(', ');
+  return voll.length > 120 ? { name, zuLang: true } : { name: voll, zuLang: false };
 }
 
 /** E-Mail from an Access hyperlink memo like `text#mailto:x@y.de#` (or a plain address). */

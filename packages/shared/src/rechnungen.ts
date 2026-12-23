@@ -16,6 +16,7 @@ import {
   anzahlMilliFeld,
   belegBerechnen,
   belegBuchungszeilen,
+  runde,
   centFeld,
   nullish,
   steuersatzFeld,
@@ -48,6 +49,8 @@ export const RECHNUNG_ZAHLUNGSZIEL_MAX = 365;
 export const RECHNUNG_DATEI_MAX_BYTES = 20 * 1024 * 1024;
 /** Key of the PDF of a Rechnung in the archive bucket. */
 export const rechnungDateiSchluessel = (sha256: string) => `rechnungen/${sha256}.pdf`;
+/** Key of the e-invoice XML (embedded in the PDF) of a Rechnung in the archive bucket. */
+export const rechnungXmlSchluessel = (sha256: string) => `rechnungen/${sha256}.xml`;
 
 export const RECHNUNG_ZAHLWEGE = ['bank', 'bar', 'sumup'] as const;
 export type RechnungZahlweg = (typeof RECHNUNG_ZAHLWEGE)[number];
@@ -96,6 +99,12 @@ export const RECHNUNG_TEXT_PLATZHALTER = [
   { platzhalter: '{bic}', beschreibung: 'BIC' },
 ] as const;
 
+/** Replaces the known `{name}` placeholders; unknown ones stay as they are. */
+const platzhalterFuellen = (text: string, werte: Record<string, string>): string =>
+  text.replace(/\{(\w+)\}/g, (treffer, k: string) =>
+    Object.hasOwn(werte, k) ? werte[k]! : treffer,
+  );
+
 /**
  * Fills the placeholders of the text below the items. An empty text falls back to the default;
  * unknown `{...}` stay as they are.
@@ -112,16 +121,140 @@ export function rechnungTextFuellen(
   },
 ): string {
   const text = vorlage && vorlage.trim() !== '' ? vorlage : RECHNUNG_TEXT_STANDARD;
-  return text.replace(
-    /\{(nummer|faellig|betrag|bank|iban|bic)\}/g,
-    (_, k: keyof typeof werte) => werte[k],
-  );
+  return platzhalterFuellen(text, werte);
+}
+
+/** Defaults of the mail template used when sending a Rechnung; `{...}` are placeholders. */
+export const RECHNUNG_VERSAND_BETREFF_STANDARD = 'Rechnung {nummer}';
+export const RECHNUNG_VERSAND_TEXT_STANDARD =
+  'Guten Tag,\n\nanbei erhalten Sie die Rechnung {nummer} vom {datum} über {betrag}. Bitte überweisen Sie den Betrag bis zum {faellig}.\n\nMit freundlichen Grüßen\n{verein}';
+export const RECHNUNG_VERSAND_PLATZHALTER = [
+  { platzhalter: '{nummer}', beschreibung: 'Rechnungsnummer' },
+  { platzhalter: '{datum}', beschreibung: 'Rechnungsdatum' },
+  { platzhalter: '{faellig}', beschreibung: 'Fälligkeitsdatum' },
+  { platzhalter: '{betrag}', beschreibung: 'Gesamtbetrag (brutto)' },
+  { platzhalter: '{empfaenger}', beschreibung: 'Name des Empfängers' },
+  { platzhalter: '{verein}', beschreibung: 'Name des Vereins' },
+] as const;
+
+/** Subject and body of the mail of a Rechnung; empty templates fall back to the defaults. */
+export function rechnungVersandFuellen(
+  vorlage: { versandBetreff?: string | null; versandText?: string | null },
+  werte: {
+    nummer: string;
+    datum: string;
+    faellig: string;
+    betrag: string;
+    empfaenger: string;
+    verein: string;
+  },
+): { betreff: string; text: string } {
+  const oderStandard = (v: string | null | undefined, standard: string) =>
+    v && v.trim() !== '' ? v : standard;
+  return {
+    betreff: platzhalterFuellen(
+      oderStandard(vorlage.versandBetreff, RECHNUNG_VERSAND_BETREFF_STANDARD),
+      werte,
+    ),
+    text: platzhalterFuellen(
+      oderStandard(vorlage.versandText, RECHNUNG_VERSAND_TEXT_STANDARD),
+      werte,
+    ),
+  };
+}
+
+// ----- Addresses
+
+/** ISO 3166 alpha-2 country code, `DE` by default. */
+const landOhneStandard = z
+  .string()
+  .trim()
+  .regex(/^[A-Z]{2}$/, 'Bitte gib den Ländercode mit zwei Großbuchstaben an (z. B. DE).');
+export const landFeld = landOhneStandard.default('DE');
+
+const optEmail = optText(200).refine(
+  (v) => v === null || z.email().safeParse(v).success,
+  'Bitte gib eine gültige E-Mail-Adresse an.',
+);
+
+/** Postal address as printed: street, `PLZ Ort`, and the country code when it is not `DE`. */
+export function anschriftBilden(a: {
+  strasse: string;
+  plz: string;
+  ort: string;
+  land?: string | null;
+}): string {
+  const zeilen = [a.strasse.trim(), `${a.plz.trim()} ${a.ort.trim()}`.trim()];
+  const land = a.land?.trim().toUpperCase();
+  if (land && land !== 'DE') zeilen.push(land);
+  return zeilen.filter((z) => z !== '').join('\n');
+}
+
+/** Contact person line(s) of the club: name, `Tel. ...`, e-mail; empty ones are left out. */
+export function kontaktBilden(k: {
+  kontaktName?: string | null;
+  kontaktTelefon?: string | null;
+  kontaktEmail?: string | null;
+}): string | null {
+  const zeilen = [
+    k.kontaktName?.trim(),
+    k.kontaktTelefon?.trim() ? `Tel. ${k.kontaktTelefon.trim()}` : '',
+    k.kontaktEmail?.trim(),
+  ].filter((z): z is string => !!z);
+  return zeilen.length > 0 ? zeilen.join('\n') : null;
+}
+
+/**
+ * `"04109 Leipzig"` → PLZ and Ort: five digits, whitespace, then the Ort. No regex on the user input
+ * (CodeQL: polynomial backtracking).
+ */
+function plzOrtTrennen(zeile: string): { plz: string; ort: string } | null {
+  const plz = zeile.slice(0, 5);
+  const ort = zeile.slice(5).trim();
+  const istPlz = plz.length === 5 && [...plz].every((c) => c >= '0' && c <= '9');
+  return istPlz && ort !== '' && zeile[5]!.trim() === '' ? { plz, ort } : null;
+}
+
+/**
+ * Splits the free-text address of a member profile (lines, last line `PLZ Ort`) into the parts of
+ * an e-invoice. Without a 5-digit PLZ in the last line `plz` is null and the last line is the `ort`;
+ * a single line without PLZ is the `strasse` (no `ort`). A trailing line naming Germany is dropped.
+ * `strasse` may be empty (only `PLZ Ort` given).
+ */
+export function adresseZerlegen(text: string): {
+  strasse: string;
+  plz: string | null;
+  ort: string;
+  land: 'DE';
+} {
+  let zeilen = text
+    .split(/\r?\n/)
+    .map((z) => z.trim())
+    .filter((z) => z !== '');
+  if (zeilen.length > 1 && /^(deutschland|germany|de)$/i.test(zeilen[zeilen.length - 1]!))
+    zeilen = zeilen.slice(0, -1);
+  if (zeilen.length === 1) {
+    // "Musterstr. 5, 04109 Leipzig" on one line
+    const komma = zeilen[0]!.lastIndexOf(',');
+    const rest = komma < 0 ? '' : zeilen[0]!.slice(komma + 1).trim();
+    if (plzOrtTrennen(rest)) zeilen = [zeilen[0]!.slice(0, komma).trim(), rest];
+  }
+  const letzte = zeilen[zeilen.length - 1] ?? '';
+  const plzOrt = plzOrtTrennen(letzte);
+  if (plzOrt) return { strasse: zeilen.slice(0, -1).join('\n'), ...plzOrt, land: 'DE' };
+  if (zeilen.length <= 1) return { strasse: letzte, plz: null, ort: '', land: 'DE' };
+  return { strasse: zeilen.slice(0, -1).join('\n'), plz: null, ort: letzte, land: 'DE' };
 }
 
 /** Club data printed on the invoices; a copy is stored with every Rechnung. */
 export const rechnungVereinSchema = z.object({
   vereinsname: pflichtText('Bitte gib den Vereinsnamen an.', 120),
+  /** Derived from the parts below (`anschriftBilden`), not entered. */
   anschrift: pflichtText('Bitte gib die Anschrift an.', 300),
+  strasse: pflichtText('Bitte gib die Straße an.', 120),
+  plz: pflichtText('Bitte gib die PLZ an.', 10),
+  ort: pflichtText('Bitte gib den Ort an.', 80),
+  land: landFeld,
   steuernummer: pflichtText('Bitte gib die Steuernummer an.', 40),
   ustId: optText(40),
   bankName: pflichtText('Bitte gib den Namen der Bank an.', 120),
@@ -129,7 +262,14 @@ export const rechnungVereinSchema = z.object({
   bic: pflichtText('Bitte gib die BIC an.', 20),
   vorstand: pflichtText('Bitte gib den Vorstand an.', 300),
   register: optText(200),
+  /** Derived from the contact parts below (`kontaktBilden`), not entered. */
   kontakt: optText(300),
+  /** Contact person of the club (BT-41..43 of the e-invoice). */
+  kontaktName: optText(120),
+  kontaktTelefon: optText(40),
+  kontaktEmail: optEmail,
+  /** Sender address of the Rechnung mails (BT-34). */
+  rechnungEmail: optEmail,
   /** "Text unter den Posten" with placeholders, see `RECHNUNG_TEXT_PLATZHALTER`. */
   fusstext: optText(1000),
 });
@@ -138,8 +278,11 @@ export type RechnungVerein = z.output<typeof rechnungVereinSchema>;
 /** Body of `POST /api/finanzen/rechnung-einstellungen` (adds a new version). */
 /** The Vorstand is not entered: it comes from the Posten flagged as Vorstandsposten. */
 export const rechnungEinstellungenEingabeSchema = rechnungVereinSchema
-  .omit({ vorstand: true })
+  .omit({ vorstand: true, anschrift: true, kontakt: true })
   .extend({
+    /** Mail template (not part of the snapshot); empty = default, see `RECHNUNG_VERSAND_PLATZHALTER`. */
+    versandBetreff: optText(200),
+    versandText: optText(2000),
     zahlungszielTage: z
       .number('Bitte gib das Zahlungsziel an.')
       .int('Das Zahlungsziel muss in ganzen Tagen angegeben werden.')
@@ -150,12 +293,26 @@ export const rechnungEinstellungenEingabeSchema = rechnungVereinSchema
   });
 export type RechnungEinstellungenEingabe = z.output<typeof rechnungEinstellungenEingabeSchema>;
 
+/** `anschrift` and `kontakt` of the Einstellungen, derived from the entered parts. */
+export const einstellungenAbgeleitet = (
+  e: RechnungEinstellungenEingabe,
+): Pick<RechnungVerein, 'anschrift' | 'kontakt'> => ({
+  anschrift: anschriftBilden(e),
+  kontakt: kontaktBilden(e),
+});
+
 const empfaengerName = pflichtText('Bitte gib einen Namen ein.', 120);
 const empfaengerFelder = {
-  anschrift: pflichtText('Bitte gib die Anschrift an.', 300),
+  strasse: pflichtText('Bitte gib die Straße an.', 120),
+  plz: pflichtText('Bitte gib die PLZ an.', 10),
+  ort: pflichtText('Bitte gib den Ort an.', 80),
+  land: landFeld,
   email: optText(200),
   ustId: optText(40),
+  /** Leitweg-ID or order reference of the buyer (BT-10). */
+  kaeuferreferenz: optText(100),
 };
+/** `anschrift` is not entered: the API derives it with `anschriftBilden`. */
 export const rechnungsempfaengerEingabeSchema = z.object({
   name: empfaengerName,
   ...empfaengerFelder,
@@ -164,15 +321,27 @@ export type RechnungsempfaengerEingabe = z.output<typeof rechnungsempfaengerEing
 export const rechnungsempfaengerAendernSchema = z
   .object({
     name: empfaengerName.optional(),
-    anschrift: empfaengerFelder.anschrift.optional(),
+    strasse: empfaengerFelder.strasse.optional(),
+    plz: empfaengerFelder.plz.optional(),
+    ort: empfaengerFelder.ort.optional(),
+    land: landOhneStandard.optional(),
     email: optText(200).optional(),
     ustId: optText(40).optional(),
+    kaeuferreferenz: optText(100).optional(),
     archiviert: z.boolean().optional(),
   })
   .refine((v) => Object.values(v).some((x) => x !== undefined), 'Bitte gib eine Änderung an.');
 export type RechnungsempfaengerAendern = z.output<typeof rechnungsempfaengerAendernSchema>;
 
 const erloesKontoFeld = nullish(z.string().min(1));
+
+/** Unit codes of an item (UN/ECE Recommendation 20): Stück, Liter, Kilogramm, Stunde, Tag, Pauschale, Kasten. */
+export const RECHNUNG_EINHEIT_CODES = ['C62', 'LTR', 'KGM', 'HUR', 'DAY', 'LS', 'XCS'] as const;
+export type RechnungEinheitCode = (typeof RECHNUNG_EINHEIT_CODES)[number];
+const einheitCodeFeld = z.enum(RECHNUNG_EINHEIT_CODES, 'Bitte wähle eine Einheit.').default('C62');
+
+/** Tax category of every outgoing item (UNCL5305 `S`, standard rate); no tax-free items. */
+export const RECHNUNG_STEUERKATEGORIE = 'S';
 
 /** Item of a Ware (Lager): a Gebinde with an optional deposit; the price excludes the deposit. */
 export const rechnungPostenWareSchema = z.object({
@@ -189,6 +358,7 @@ export const rechnungPostenWareSchema = z.object({
   steuersatz: steuersatzFeld,
   erloesKontoId: erloesKontoFeld,
   preisFormel: preisFormelFeld,
+  einheitCode: einheitCodeFeld,
 });
 export type RechnungPostenWare = z.output<typeof rechnungPostenWareSchema>;
 
@@ -201,6 +371,7 @@ export const rechnungPostenFreiSchema = z.object({
   steuersatz: steuersatzFeld,
   erloesKontoId: erloesKontoFeld,
   preisFormel: preisFormelFeld,
+  einheitCode: einheitCodeFeld,
 });
 export type RechnungPostenFrei = z.output<typeof rechnungPostenFreiSchema>;
 
@@ -313,12 +484,80 @@ type RechnungsPosten = Pick<
   'art' | 'anzahlMilli' | 'einzelpreisCent' | 'steuersatz'
 > & { pfandCent?: number | null; erloesKontoId?: string | null };
 
-/** Totals per tax rate: the Beleg calculation with the Rechnung items as Kategorie/Ware items. */
+/**
+ * Calculation of a Rechnung: the Beleg totals plus the net amount of every position for the
+ * e-invoice (EN 16931 calculates net).
+ */
+export interface RechnungBerechnung extends BelegBerechnung {
+  /** Net amount per item (without deposit). */
+  nettoCent: number[];
+  /** Net amount of the deposit position per item; null without deposit. */
+  pfandNettoCent: (number | null)[];
+}
+
+/**
+ * Splits the net of a tax rate over its gross amounts: every gross amount is converted exactly
+ * (`gross / (1 + rate)`), rounded, and the difference to the total net is distributed in steps of 1 ct
+ * to the positions with the largest rounding error in the right direction (ties: lower index first).
+ * Every result differs from the exact net by at most 1 ct.
+ */
+function nettoVerteilen(brutto: readonly number[], nettoSumme: number, satz: number): number[] {
+  const nenner = 10000 + satz;
+  const netto = brutto.map((g) => runde((g * 10000) / nenner));
+  // Rounding error in 1/nenner ct: positive = rounded down.
+  const fehler = brutto.map((g, i) => g * 10000 - netto[i]! * nenner);
+  let rest = nettoSumme - netto.reduce((x, y) => x + y, 0);
+  const richtung = rest > 0 ? 1 : -1;
+  const reihenfolge = brutto
+    .map((_, i) => i)
+    .sort((x, y) => richtung * (fehler[y]! - fehler[x]!) || x - y);
+  for (const i of reihenfolge) {
+    if (rest === 0) break;
+    netto[i]! += richtung;
+    rest -= richtung;
+  }
+  return netto;
+}
+
+/**
+ * Totals per tax rate (the Beleg calculation with the Rechnung items as Kategorie/Ware items) and the
+ * net amount per position. Netto: the typed amounts. Brutto: the net of a rate (`jeSteuersatz`) is
+ * distributed over its positions (items and deposit positions) with `nettoVerteilen`, so the positions add
+ * up to the net of the rate (BR-CO-10, BR-S-08).
+ */
 export function rechnungBerechnen(r: {
   modus: BelegModus;
   posten: readonly RechnungsPosten[];
-}): BelegBerechnung {
-  return belegBerechnen(belegAlsRechnung(r));
+}): RechnungBerechnung {
+  const b = belegBerechnen(belegAlsRechnung(r));
+  const hatPfand = b.pfandBetraege.map((p) => p !== 0);
+  if (r.modus === 'netto')
+    return {
+      ...b,
+      nettoCent: [...b.postenBetraege],
+      pfandNettoCent: b.pfandBetraege.map((p, i) => (hatPfand[i] ? p : null)),
+    };
+  const nettoCent = new Array<number>(r.posten.length).fill(0);
+  const pfandNettoCent = new Array<number | null>(r.posten.length).fill(null);
+  for (const g of b.jeSteuersatz) {
+    // Positions of this rate in order: item, then its deposit.
+    const stellen: { i: number; pfand: boolean; brutto: number }[] = [];
+    r.posten.forEach((p, i) => {
+      if (p.steuersatz !== g.satz) return;
+      stellen.push({ i, pfand: false, brutto: b.postenBetraege[i]! });
+      if (hatPfand[i]) stellen.push({ i, pfand: true, brutto: b.pfandBetraege[i]! });
+    });
+    const verteilt = nettoVerteilen(
+      stellen.map((x) => x.brutto),
+      g.netto,
+      g.satz,
+    );
+    stellen.forEach((x, k) => {
+      if (x.pfand) pfandNettoCent[x.i] = verteilt[k]!;
+      else nettoCent[x.i] = verteilt[k]!;
+    });
+  }
+  return { ...b, nettoCent, pfandNettoCent };
 }
 
 const belegAlsRechnung = (r: { modus: BelegModus; posten: readonly RechnungsPosten[] }) => ({
@@ -491,7 +730,8 @@ export function rechnungPruefen(
     f('leistung', 'Das Ende der Leistung darf nicht vor dem Beginn liegen.');
   if (!daten.betreff.trim()) f('betreff', 'Bitte gib einen Betreff an.');
   if (daten.posten.length === 0) f('posten', 'Bitte gib mindestens einen Posten an.');
-  const gueltig = steuersaetzeAm(kontext.zeitraeume, kontext.heute).saetze;
+  // Outgoing items are always taxed (category S): no 0 %.
+  const gueltig = steuersaetzeAm(kontext.zeitraeume, kontext.heute).saetze.filter((x) => x > 0);
   const zaehler: Record<RechnungPostenArt, number> = { ware: 0, frei: 0 };
   daten.posten.forEach((p) => {
     const n = rechnungPostenLabel(p.art, ++zaehler[p.art]);
@@ -588,11 +828,26 @@ export interface RechnungVorstandDto {
   mitglied: FinanzMitgliedDto;
 }
 
+/** A holder of the Posten `buchhaltung` with the contact data the Ansprechpartner:in can take over. */
+export interface RechnungBuchhaltungDto {
+  postenName: string;
+  mitglied: FinanzMitgliedDto;
+  /** "Vorname Nachname". */
+  name: string;
+  telefon: string | null;
+  email: string | null;
+}
+
 /** The club data of the newest `fin_rechnung_einstellungen` row. */
 export interface RechnungEinstellungenDto extends Omit<RechnungVerein, 'vorstand'> {
   id: string;
+  /** Mail template; null = default (`RECHNUNG_VERSAND_*_STANDARD`). */
+  versandBetreff: string | null;
+  versandText: string | null;
   /** Holders of the Vorstandsposten today (not stored with the Einstellungen). */
   vorstand: RechnungVorstandDto[];
+  /** Holders of the Posten `buchhaltung` today, for "Von Buchhaltung übernehmen". */
+  buchhaltung: RechnungBuchhaltungDto[];
   zahlungszielTage: number;
   erloesKontoWaren: string | null;
   erstelltVon: FinanzMitgliedDto | null;
@@ -602,9 +857,16 @@ export interface RechnungEinstellungenDto extends Omit<RechnungVerein, 'vorstand
 export interface RechnungsempfaengerDto {
   id: string;
   name: string;
+  /** Derived from `strasse`, `plz`, `ort`, `land`. */
   anschrift: string;
+  strasse: string;
+  plz: string;
+  ort: string;
+  land: string;
   email: string | null;
   ustId: string | null;
+  /** Leitweg-ID or order reference of the buyer (BT-10). */
+  kaeuferreferenz: string | null;
   archiviert: boolean;
 }
 
@@ -635,6 +897,8 @@ export interface RechnungPostenDto {
   gebindeId: string | null;
   /** Gebinde designation at the time of Stellen (Ware items). */
   einheit: string | null;
+  /** UN/ECE unit code of the item. */
+  einheitCode: RechnungEinheitCode;
   text: string;
   anzahlMilli: number;
   einzelpreisCent: number;
@@ -684,6 +948,60 @@ export interface RechnungZahlungDto {
   buchungSeq: number;
 }
 
+export type RechnungVersandArt = 'mail' | 'manuell';
+
+/** One entry of the dispatch log of a Rechnung (newest first in `RechnungDetailDto.versand`). */
+export interface RechnungVersandDto {
+  id: string;
+  art: RechnungVersandArt;
+  an: string[];
+  cc: string[];
+  betreff: string;
+  /** Mail text; the note on `art` `manuell`. */
+  text: string;
+  anhangName: string | null;
+  messageId: string | null;
+  /** German error text when SMTP failed (the mail was not sent). */
+  fehler: string | null;
+  gesendetVon: FinanzMitgliedDto | null;
+  gesendetAm: string;
+}
+
+/** `GET /api/finanzen/rechnungen/:id/versand`: defaults for the dialog "Rechnung senden". */
+export interface RechnungVersandVorbelegungDto {
+  /** False when the secret section `rechnungsmail` is missing; sending is then impossible. */
+  eingerichtet: boolean;
+  /** Mailbox address and sender name shown in the mail; null when not set up. */
+  absender: { adresse: string; name: string } | null;
+  /** The e-mail of the recipient (external) or of the member; empty when unknown. */
+  an: string[];
+  emailFehlt: boolean;
+  betreff: string;
+  text: string;
+  anhangName: string;
+}
+
+const versandAdressen = (max: number, min: number) =>
+  z
+    .array(z.string().trim().max(200).pipe(z.email('Bitte gib gültige E-Mail-Adressen an.')))
+    .min(min, 'Bitte gib mindestens eine E-Mail-Adresse an.')
+    .max(max, `Es sind höchstens ${max} Adressen erlaubt.`);
+
+/** Body of `POST /api/finanzen/rechnungen/:id/versand`. */
+export const rechnungVersandSchema = z.object({
+  an: versandAdressen(10, 1),
+  cc: versandAdressen(10, 0).default([]),
+  betreff: z.string().trim().min(1, 'Bitte gib einen Betreff an.').max(200),
+  text: z.string().trim().min(1, 'Bitte gib eine Nachricht an.').max(10000),
+});
+export type RechnungVersandEingabe = z.input<typeof rechnungVersandSchema>;
+
+/** Body of `POST /api/finanzen/rechnungen/:id/versand/manuell` ("Als versendet markieren"). */
+export const rechnungVersandManuellSchema = z.object({
+  notiz: optText(500),
+});
+export type RechnungVersandManuellEingabe = z.input<typeof rechnungVersandManuellSchema>;
+
 /** `GET /api/finanzen/rechnungen/:id` */
 export interface RechnungDetailDto {
   id: string;
@@ -700,7 +1018,12 @@ export interface RechnungDetailDto {
   empfaengerId: string | null;
   empfaengerName: string;
   empfaengerAnschrift: string;
+  empfaengerStrasse: string | null;
+  empfaengerPlz: string | null;
+  empfaengerOrt: string | null;
+  empfaengerLand: string;
   empfaengerUstId: string | null;
+  empfaengerKaeuferreferenz: string | null;
   verein: RechnungVerein;
   modus: BelegModus;
   betreff: string;
@@ -718,7 +1041,18 @@ export interface RechnungDetailDto {
   buchungId: string;
   buchungSeq: number;
   zahlung: RechnungZahlungDto | null;
-  datei: { sha256: string; groesse: number; url: string } | null;
+  datei: {
+    sha256: string;
+    groesse: number;
+    /** Shown in the browser (preview, new tab), saved as `Rechnung-<nummer>.pdf`. */
+    url: string;
+    /** Downloads the PDF as `Rechnung-<nummer>.pdf`. */
+    downloadUrl: string;
+    /** The e-invoice XML embedded in the PDF; null for a PDF from before the e-invoice. */
+    xml: { sha256: string; url: string } | null;
+  } | null;
+  /** Dispatch log, newest first. */
+  versand: RechnungVersandDto[];
   erstelltVon: FinanzMitgliedDto | null;
   erstelltAm: string;
 }

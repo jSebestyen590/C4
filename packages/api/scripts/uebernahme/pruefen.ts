@@ -1,6 +1,7 @@
 import {
   gebindeFehler,
   MHD_ARTEN,
+  rechnungsempfaengerEingabeSchema,
   STEUERSATZ_ARTEN,
   VERPACKUNGSEINHEITEN,
   type Gebinde,
@@ -154,13 +155,19 @@ export function pruefen(csv: CsvDaten, app: AppDaten, zuordnung: Zuordnung = {})
   for (const z of csv.rechnungsempfaenger) {
     if (!uebernommen('rechnungsempfaenger', z)) continue;
     nameLaenge('rechnungsempfaenger', z);
-    const an = (z.anschrift ?? '').trim();
-    if (an === '') f('rechnungsempfaenger', z, 'anschrift fehlt');
-    else if (an.length > 300) f('rechnungsempfaenger', z, 'anschrift ist länger als 300 Zeichen');
-    if ((z.email ?? '').length > 200)
-      f('rechnungsempfaenger', z, 'email ist länger als 200 Zeichen');
-    if ((z.ust_id ?? '').length > 40)
-      f('rechnungsempfaenger', z, 'ust_id ist länger als 40 Zeichen');
+    const r = rechnungsempfaengerEingabeSchema.safeParse({
+      name: (z.name ?? '').trim(),
+      strasse: z.strasse ?? '',
+      plz: z.plz ?? '',
+      ort: z.ort ?? '',
+      land: (z.land ?? '').trim() || undefined,
+      email: z.email ?? '',
+      ustId: z.ust_id ?? '',
+      kaeuferreferenz: z.kaeuferreferenz ?? '',
+    });
+    if (!r.success)
+      for (const i of r.error.issues)
+        f('rechnungsempfaenger', z, `${i.path.join('.') || 'eintrag'}: ${i.message}`);
   }
 
   for (const z of csv.warengruppen) {

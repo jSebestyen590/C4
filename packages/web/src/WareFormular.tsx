@@ -9,6 +9,7 @@ import { leereWareWerte, WareFelder, wareWerte } from './WareFelder';
 import { ApiFehler, fehlerText, pruefen } from './warenApi';
 import type { WareEintrag } from './warenDaten';
 import type { GebindeEintrag } from './GebindeFormular';
+import { angeboteKeys } from './angeboteDaten';
 import { warenKeys } from './warenDaten';
 
 /** Create or edit a Ware (full screen on phones). Mount it only while it should be open. */
@@ -51,6 +52,7 @@ export function WareFormular({
     },
     onSuccess: async (angelegt) => {
       await qc.invalidateQueries({ queryKey: warenKeys.alle });
+      await qc.invalidateQueries({ queryKey: angeboteKeys.alle });
       notifications.show({ color: 'green', message: 'Die Ware wurde gespeichert.' });
       if (angelegt) onAngelegt?.(angelegt);
       onClose();

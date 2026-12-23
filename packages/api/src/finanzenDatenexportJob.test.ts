@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { describe, expect, it, vi } from 'vitest';
 import { strFromU8, strToU8, unzipSync } from 'fflate';
-import type { DatenexportDaten, ExportBeleg } from '@c4/shared';
+import type { DatenexportDaten, ExportBeleg, ExportRechnung } from '@c4/shared';
 import { datenexportMitBelegdateien, type DatenexportJobDeps } from './finanzenDatenexportJob';
 
 const sha = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
@@ -44,6 +44,7 @@ const leer: DatenexportDaten = {
   rechnungen: [],
   rechnungsposten: [],
   rechnungszahlungen: [],
+  rechnungVersand: [],
   festschreibungen: [],
 } as unknown as DatenexportDaten;
 
@@ -51,13 +52,14 @@ function aufbau(
   belege: ExportBeleg[],
   dateien: Map<string, Uint8Array>,
   belegEingaenge: DatenexportDaten['belegEingaenge'] = [],
+  rechnungen: ExportRechnung[] = [],
 ) {
   const geschrieben = new Map<string, Uint8Array>();
   const senden = vi.fn<(s: unknown) => Promise<number>>(async () => 1);
   const eintragen = vi.fn<(e: unknown) => Promise<string>>(async () => 'id');
   const deps: DatenexportJobDeps = {
     store: {
-      datenexportDaten: async () => ({ ...leer, belege, belegEingaenge }),
+      datenexportDaten: async () => ({ ...leer, belege, belegEingaenge, rechnungen }),
       datenexportEintragen: eintragen,
     },
     archiv: {
@@ -79,10 +81,43 @@ function aufbau(
   return { deps, geschrieben, senden, eintragen };
 }
 
+const rechnung = (nummer: string, pdf: Uint8Array, xml: Uint8Array | null) =>
+  ({
+    id: `id-${nummer}`,
+    nummer,
+    dateiSha256: sha(pdf),
+    dateiSchluessel: `rechnungen/${sha(pdf)}.pdf`,
+    xmlSha256: xml && sha(xml),
+    xmlSchluessel: xml && `rechnungen/${sha(xml)}.xml`,
+  }) as unknown as ExportRechnung;
+
 const auftrag = { id: 'e1', von: '2025-01-01', bis: '2025-12-31', sub: 'a' };
 const jetzt = new Date('2026-01-02T10:00:00Z');
 
 describe('datenexportMitBelegdateien', () => {
+  it('includes the PDF and the e-invoice XML of a Rechnung', async () => {
+    const xml = new TextEncoder().encode('<xml/>');
+    const t = aufbau(
+      [],
+      new Map([
+        [`rechnungen/${sha(inhaltA)}.pdf`, inhaltA],
+        [`rechnungen/${sha(xml)}.xml`, xml],
+        [`rechnungen/${sha(inhaltB)}.pdf`, inhaltB],
+      ]),
+      [],
+      [rechnung('R-1', inhaltA, xml), rechnung('R-0', inhaltB, null)],
+    );
+    expect(await datenexportMitBelegdateien(t.deps, auftrag, jetzt)).toEqual({
+      ok: true,
+      id: 'e1',
+    });
+    const dateien = unzipSync([...t.geschrieben][0]![1]);
+    expect(dateien[`rechnungen/${sha(xml)}.xml`]).toEqual(xml);
+    expect(dateien[`rechnungen/${sha(inhaltB)}.pdf`]).toEqual(inhaltB);
+    const csv = strFromU8(dateien['rechnungen.csv']!);
+    expect(csv).toContain(`rechnungen/${sha(xml)}.xml`);
+  });
+
   it('writes a ZIP with the CSVs and every Beleg file once, records it and pushes', async () => {
     const t = aufbau(
       // Two Belege share one file.

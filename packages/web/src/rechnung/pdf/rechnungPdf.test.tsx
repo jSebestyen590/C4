@@ -23,10 +23,23 @@ const rechnung: RechnungDetailDto = {
   empfaengerId: 'e1',
   empfaengerName: 'Müller GmbH',
   empfaengerAnschrift: 'Hauptstraße 1\n04109 Leipzig',
+  empfaengerStrasse: 'Hauptstraße 1',
+  empfaengerPlz: '04109',
+  empfaengerOrt: 'Leipzig',
+  empfaengerLand: 'DE',
   empfaengerUstId: null,
+  empfaengerKaeuferreferenz: null,
   verein: {
     vereinsname: 'C4 e. V.',
     anschrift: 'Beispielweg 3\n04109 Leipzig',
+    strasse: 'Beispielweg 3',
+    plz: '04109',
+    ort: 'Leipzig',
+    land: 'DE',
+    kontaktName: null,
+    kontaktTelefon: null,
+    kontaktEmail: null,
+    rechnungEmail: null,
     steuernummer: '232/123/45678',
     ustId: null,
     bankName: 'Sparkasse Leipzig',
@@ -49,6 +62,7 @@ const rechnung: RechnungDetailDto = {
       wareId: 'w1',
       gebindeId: 'g1',
       einheit: 'Kasten à 20 × 0,5 l',
+      einheitCode: 'C62',
       text: 'Ur-Krostitzer',
       anzahlMilli: 1000,
       einzelpreisCent: 2100,
@@ -65,6 +79,7 @@ const rechnung: RechnungDetailDto = {
       wareId: null,
       gebindeId: null,
       einheit: null,
+      einheitCode: 'C62',
       text: 'Raummiete',
       anzahlMilli: 1000,
       einzelpreisCent: 9500,
@@ -86,6 +101,7 @@ const rechnung: RechnungDetailDto = {
   buchungId: 'b1',
   buchungSeq: 12,
   zahlung: null,
+  versand: [],
   datei: null,
   erstelltVon: null,
   erstelltAm: '2027-01-15T10:00:00Z',
@@ -147,6 +163,19 @@ describe('Rechnung PDF', () => {
     expect(bytes.toString('latin1')).toContain('/Title');
     expect(bytes.toString('latin1')).toContain('/Subtype /Image');
     expect((await rendern(rechnung, false)).toString('latin1')).not.toContain('/Subtype /Image');
+  });
+
+  it('renders a Käuferreferenz and a unit of a free text item', async () => {
+    const mit: RechnungDetailDto = {
+      ...rechnung,
+      empfaengerKaeuferreferenz: '991-12345-67',
+      posten: rechnung.posten.map((p) =>
+        p.art === 'frei' ? { ...p, einheitCode: 'HUR' as const } : p,
+      ),
+    };
+    const bytes = await rendern(mit);
+    expect(bytes.subarray(0, 5).toString()).toBe('%PDF-');
+    expect(bytes.length).toBeGreaterThan(3000);
   });
 
   it('renders a Stornorechnung with negative amounts', async () => {

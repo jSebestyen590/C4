@@ -185,6 +185,11 @@ export interface ExportRechnung {
   dateiSchluessel: string | null;
   /** Path of the PDF in the ZIP; set by the export job when the files are included. */
   dateiPfad?: string | null;
+  /** SHA-256 / archive key of the e-invoice XML embedded in the PDF; null = none. */
+  xmlSha256: string | null;
+  xmlSchluessel: string | null;
+  /** Path of the XML in the ZIP; set by the export job when the files are included. */
+  xmlPfad?: string | null;
   erstelltVon: string;
   erstelltAm: string;
 }
@@ -213,6 +218,23 @@ export interface ExportRechnungszahlung {
   buchungId: string;
   erstelltVon: string;
   erstelltAm: string;
+}
+
+/** An entry of the dispatch log of a Rechnung (mail sent from the app, also failed, or marked as sent manually). */
+export interface ExportRechnungVersand {
+  id: string;
+  rechnungId: string;
+  art: string;
+  an: string;
+  cc: string;
+  betreff: string;
+  text: string;
+  anhangName: string | null;
+  anhangSha256: string | null;
+  messageId: string | null;
+  fehler: string | null;
+  gesendetVon: string;
+  gesendetAm: string;
 }
 
 /** A decision about a mail in the Rechnungs-Mail inbox (taken over, discarded, reopened); also of discarded private invoices. */
@@ -261,6 +283,7 @@ export interface DatenexportDaten {
   rechnungen: ExportRechnung[];
   rechnungsposten: ExportRechnungsposten[];
   rechnungszahlungen: ExportRechnungszahlung[];
+  rechnungVersand: ExportRechnungVersand[];
   festschreibungen: ExportFestschreibung[];
 }
 
@@ -670,6 +693,24 @@ export const DATENEXPORT_TABELLEN: readonly ExportTabelle[] = [
         'Pfad des Rechnungs-PDFs im ZIP (leer, wenn der Export ohne Belegdateien erstellt wurde)',
         (r) => r.dateiPfad ?? null,
       ),
+      sp<ExportRechnung>(
+        'xml_sha256',
+        'text',
+        'SHA-256 der im PDF eingebetteten E-Rechnung (XML)',
+        (r) => r.xmlSha256,
+      ),
+      sp<ExportRechnung>(
+        'xml_schluessel',
+        'text',
+        'Schlüssel der E-Rechnung (XML) im Finanzarchiv',
+        (r) => r.xmlSchluessel,
+      ),
+      sp<ExportRechnung>(
+        'xml_pfad',
+        'text',
+        'Pfad der E-Rechnung (XML) im ZIP (leer, wenn der Export ohne Belegdateien erstellt wurde)',
+        (r) => r.xmlPfad ?? null,
+      ),
       sp<ExportRechnung>('erstellt_von', 'text', 'Kennung des Erstellers', (r) => r.erstelltVon),
       sp<ExportRechnung>(
         'erstellt_am',
@@ -768,6 +809,55 @@ export const DATENEXPORT_TABELLEN: readonly ExportTabelle[] = [
         'text',
         'Zeitpunkt der Erfassung (UTC, ISO 8601)',
         (r) => r.erstelltAm,
+      ),
+    ],
+  }),
+  tabelle({
+    datei: 'rechnung_versand.csv',
+    name: 'RechnungVersand',
+    beschreibung:
+      'Versandprotokoll der Rechnungen: Mails aus der Anwendung (auch fehlgeschlagene) und manuelle Markierungen, gesendet im Zeitraum',
+    daten: 'rechnungVersand',
+    primaer: ['id'],
+    fremd: [{ spalten: ['rechnung_id'], tabelle: 'Rechnungen' }],
+    spalten: [
+      sp<ExportRechnungVersand>('id', 'text', 'Kennung des Eintrags', (r) => r.id),
+      sp<ExportRechnungVersand>('rechnung_id', 'text', 'Kennung der Rechnung', (r) => r.rechnungId),
+      sp<ExportRechnungVersand>('art', 'text', 'Art (mail, manuell)', (r) => r.art),
+      sp<ExportRechnungVersand>('an', 'text', 'Empfänger, kommagetrennt', (r) => r.an),
+      sp<ExportRechnungVersand>('cc', 'text', 'Kopie (CC), kommagetrennt', (r) => r.cc),
+      sp<ExportRechnungVersand>('betreff', 'text', 'Betreff der Mail', (r) => r.betreff),
+      sp<ExportRechnungVersand>('text', 'text', 'Nachricht der Mail bzw. Notiz', (r) => r.text),
+      sp<ExportRechnungVersand>(
+        'anhang_name',
+        'text',
+        'Dateiname des Anhangs',
+        (r) => r.anhangName,
+      ),
+      sp<ExportRechnungVersand>(
+        'anhang_sha256',
+        'text',
+        'SHA-256 des angehängten PDFs',
+        (r) => r.anhangSha256,
+      ),
+      sp<ExportRechnungVersand>('message_id', 'text', 'Message-ID der Mail', (r) => r.messageId),
+      sp<ExportRechnungVersand>(
+        'fehler',
+        'text',
+        'Fehlertext, wenn der Versand fehlgeschlagen ist',
+        (r) => r.fehler,
+      ),
+      sp<ExportRechnungVersand>(
+        'gesendet_von',
+        'text',
+        'Kennung der versendenden Person',
+        (r) => r.gesendetVon,
+      ),
+      sp<ExportRechnungVersand>(
+        'gesendet_am',
+        'text',
+        'Zeitpunkt des Versands (UTC, ISO 8601)',
+        (r) => r.gesendetAm,
       ),
     ],
   }),

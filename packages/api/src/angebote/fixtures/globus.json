@@ -1,0 +1,147 @@
+{
+ "pdf": "https://www.globus.de/faltblatt_online/aktuelle_woche/wac/ressources/pdfs/Faltblatt_KW51.pdf",
+ "pdfc1": "https://www.globus.de/faltblatt_online/aktuelle_woche/wac/ressources/pdfs/Faltblatt_KW51_c1.pdf",
+ "pdfc2": "https://www.globus.de/faltblatt_online/aktuelle_woche/wac/ressources/pdfs/Faltblatt_KW51_c2.pdf",
+ "readerPdf": "https://www.globus.de/faltblatt_online/aktuelle_woche/wac/ressources/pdfs/Faltblatt_KW51_reader.pdf",
+ "pages": [
+  {
+   "page": 1,
+   "name": "Titelseite - Preiskracher zum Fest",
+   "isonlinepage": 0,
+   "fbpage_id": "1481053",
+   "id": "2610077",
+   "image": "https://www.globus.de/faltblatt_online/aktuelle_woche/wac/ressources/img/fbs/51_nat_wac_ueg_tit__14810531796970418.jpg",
+   "imagec1": "https://www.globus.de/faltblatt_online/aktuelle_woche/wac/ressources/img/fbs/51_nat_wac_ueg_tit__1481053_c1_1796970418.jpg",
+   "imagec2": "https://www.globus.de/faltblatt_online/aktuelle_woche/wac/ressources/img/fbs/51_nat_wac_ueg_tit__1481053_c2_1796970418.jpg",
+   "zoom-image": "https://www.globus.de/faltblatt_online/aktuelle_woche/wac/ressources/img/fbs/51_nat_wac_ueg_tit__14810531796970418_OFBT.jpg",
+   "zoom-imagec1": "https://www.globus.de/faltblatt_online/aktuelle_woche/wac/ressources/img/fbs/51_nat_wac_ueg_tit__14810531796970418_OFBT_c1.jpg",
+   "zoom-imagec2": "https://www.globus.de/faltblatt_online/aktuelle_woche/wac/ressources/img/fbs/51_nat_wac_ueg_tit__14810531796970418_OFBT_c2.jpg",
+   "preview-image": "https://www.globus.de/faltblatt_online/aktuelle_woche/wac/ressources/img/fbs/1481053_preview.jpg",
+   "preview-imagec1": "https://www.globus.de/faltblatt_online/aktuelle_woche/wac/ressources/img/fbs/1481053_previewc1.jpg",
+   "preview-imagec2": "https://www.globus.de/faltblatt_online/aktuelle_woche/wac/ressources/img/fbs/1481053_previewc2.jpg",
+   "pdf": "https://www.globus.de/faltblatt_online/aktuelle_woche/wac/ressources/pdfs/Faltblatt_KW51_Seite_1.pdf",
+   "pdfc1": "https://www.globus.de/faltblatt_online/aktuelle_woche/wac/ressources/pdfs/Faltblatt_KW51_Seite_1_c1.pdf",
+   "pdfc2": "https://www.globus.de/faltblatt_online/aktuelle_woche/wac/ressources/pdfs/Faltblatt_KW51_Seite_1_c2.pdf",
+   "basewidth": 737,
+   "baseheight": 1091,
+   "articles": [
+    {
+     "article_id": "77900000037283",
+     "top": "877.34835530823",
+     "left": "197.2982995893",
+     "width": 41.00936828846,
+     "height": 4.875,
+     "title": "Ferrero Mon Chéri ",
+     "subtitle": "1 kg = 14.14",
+     "menge": "157 g",
+     "dsp": "statt 3,99 € nur ",
+     "price": "2,22 €",
+     "mgprice": "",
+     "priceinfo": "",
+     "custom": "",
+     "price_color": "red",
+     "begin": "2026-12-14",
+     "end": "2026-12-19",
+     "discountPercent": ""
+    },
+    {
+     "article_id": "77900000037283",
+     "top": "900.06658980322",
+     "left": "223.66050431371",
+     "width": 12.03920249959,
+     "height": 7.5,
+     "title": "Ferrero Mon Chéri ",
+     "subtitle": "1 kg = 14.14",
+     "menge": "157 g",
+     "dsp": "statt 3,99 € nur ",
+     "price": "2,22 €",
+     "mgprice": "",
+     "priceinfo": "",
+     "custom": "",
+     "price_color": "red",
+     "begin": "2026-12-14",
+     "end": "2026-12-19",
+     "discountPercent": ""
+    },
+    {
+     "article_id": "77900000037283",
+     "top": "885.06658980322",
+     "left": "198.68727596725",
+     "width": 37.40962570191,
+     "height": 22.5,
+     "title": "Ferrero Mon Chéri ",
+     "subtitle": "1 kg = 14.14",
+     "menge": "157 g",
+     "dsp": "statt 3,99 € nur ",
+     "price": "2,22 €",
+     "mgprice": "",
+     "priceinfo": "",
+     "custom": "",
+     "price_color": "red",
+     "begin": "2026-12-14",
+     "end": "2026-12-19",
+     "discountPercent": ""
+    }
+   ],
+   "misc": [
+    {
+     "top": "982.61417346864",
+     "left": "666.94872689435",
+     "width": 70.0591471214,
+     "height": 73.00787377546,
+     "text": "Das neue &#x000a;Glanzpunkt&#x000d;GLOBUS Spezial&#x000a;finden Sie in der &#x000a;Markthalle oder &#x000a;online unter:Jetzt erh&#x00e4;ltlich!globus.de/magazine",
+     "type": "text"
+    },
+    {
+     "top": "937.91199212599",
+     "left": "561.25987499423",
+     "width": 99.625,
+     "height": 12,
+     "text": "Das neue &#x000a;Glanzpunkt&#x000d;GLOBUS Spezial&#x000a;finden Sie in der &#x000a;Markthalle oder &#x000a;online unter:Jetzt erh&#x00e4;ltlich!globus.de/magazine",
+     "type": "text"
+    },
+    {
+     "top": "1065.0511567985",
+     "left": "616.41686247106",
+     "width": 97.81640625,
+     "height": 9,
+     "text": "Das neue &#x000a;Glanzpunkt&#x000d;GLOBUS Spezial&#x000a;finden Sie in der &#x000a;Markthalle oder &#x000a;online unter:Jetzt erh&#x00e4;ltlich!globus.de/magazine",
+     "type": "text"
+    },
+    {
+     "top": "702.94703872705",
+     "left": "8.4711507827878",
+     "width": 49.889763779527,
+     "height": 12.24566929134,
+     "text": "Wochengericht",
+     "type": "text"
+    },
+    {
+     "top": "1082.8346522997",
+     "left": "398.97637795276",
+     "width": 148.11023622047,
+     "height": 8.5039370078998,
+     "text": "*Unverbindliche Preisempfehlung des Herstellers",
+     "type": "text"
+    },
+    {
+     "top": "369.98668455878",
+     "left": "8.4994103484864",
+     "width": 67.096062992126,
+     "height": 12.24566929134,
+     "text": "Probierpreis",
+     "type": "text"
+    },
+    {
+     "top": "533.29351067875",
+     "left": "8.4711507827877",
+     "width": 49.889763779527,
+     "height": 12.24566929134,
+     "text": "Probierpreis",
+     "type": "text"
+    }
+   ],
+   "overlays": []
+  }
+ ]
+}

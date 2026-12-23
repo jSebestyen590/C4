@@ -131,9 +131,13 @@ export async function importiereLauf1(opts: {
         }
         const id = await stores.finanzen.rechnungsempfaengerAnlegen({
           name: z.name!.trim(),
-          anschrift: z.anschrift!.trim(),
+          strasse: z.strasse!.trim(),
+          plz: z.plz!.trim(),
+          ort: z.ort!.trim(),
+          land: z.land?.trim() || 'DE',
           email: z.email?.trim() || null,
           ustId: z.ust_id?.trim() || null,
+          kaeuferreferenz: z.kaeuferreferenz?.trim() || null,
         });
         schon.set(norm(z.name!), id);
         await merken('rechnungsempfaenger', z.access_id!, id);

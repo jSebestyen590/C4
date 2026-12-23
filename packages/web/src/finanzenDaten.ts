@@ -47,6 +47,7 @@ export const finanzenKeys = {
     ['finanzen', 'rechnungsempfaenger', filter] as const,
   rechnungen: (filter: Record<string, unknown>) => ['finanzen', 'rechnungen', filter] as const,
   rechnung: (id: string | undefined) => ['finanzen', 'rechnung', id] as const,
+  rechnungVersand: (id: string | undefined) => ['finanzen', 'rechnungVersand', id] as const,
   rechnungEntwurf: (id: string | undefined) => ['finanzen', 'rechnungEntwurf', id] as const,
   sumup: ['finanzen', 'sumup'] as const,
   posteingang: (ansicht: PosteingangAnsicht) => ['finanzen', 'posteingang', ansicht] as const,
@@ -557,5 +558,17 @@ export function usePosteingangAktion() {
       );
     },
     onSettled: () => void qc.invalidateQueries({ queryKey: finanzenKeys.alle }),
+  });
+}
+
+/** Defaults for the dialog "Rechnung per Mail senden". */
+export function useRechnungVersandVorbelegung(id: string | undefined) {
+  const api = useApi();
+  return useQuery({
+    queryKey: finanzenKeys.rechnungVersand(id),
+    enabled: !!id,
+    gcTime: 0,
+    queryFn: async () =>
+      unwrap(await api.finanzen.rechnungen[':id'].versand.$get({ param: { id: id! } })),
   });
 }
