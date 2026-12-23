@@ -8,6 +8,8 @@ import {
   indexXml,
   tabelleAlsCsv,
   type DatenexportDaten,
+  type ExportRechnung,
+  type ExportRechnungsposten,
 } from './finanzenDatenexport';
 
 const leer: DatenexportDaten = {
@@ -93,6 +95,56 @@ describe('tabelleAlsCsv', () => {
       ],
     });
     expect(csv.split('\r\n')[1]).toBe('b1;2;k;-1234,56;;;;keine');
+  });
+
+  it('writes the recipient snapshot and unit code of Rechnungen', () => {
+    const rechnungen = DATENEXPORT_TABELLEN.find((t) => t.datei === 'rechnungen.csv')!;
+    const posten = DATENEXPORT_TABELLEN.find((t) => t.datei === 'rechnungsposten.csv')!;
+    const kopf = (tab: typeof rechnungen) => tab.spalten.map((x) => x.name);
+    expect(kopf(rechnungen)).toEqual(
+      expect.arrayContaining([
+        'empfaenger_strasse',
+        'empfaenger_plz',
+        'empfaenger_ort',
+        'empfaenger_land',
+        'empfaenger_kaeuferreferenz',
+      ]),
+    );
+    expect(kopf(posten)).toContain('einheit_code');
+    const csv = tabelleAlsCsv(rechnungen, {
+      ...leer,
+      rechnungen: [
+        {
+          id: 'r1',
+          empfaengerStrasse: 'Hauptstr. 1',
+          empfaengerPlz: '04109',
+          empfaengerOrt: 'Leipzig',
+          empfaengerLand: 'DE',
+          empfaengerKaeuferreferenz: '991-01234-56',
+        } as unknown as ExportRechnung,
+      ],
+    });
+    const [kopfZeile, zeile] = csv.split('\r\n');
+    const felder = zeile!.split(';');
+    const wert = (n: string) => felder[kopfZeile!.split(';').indexOf(n)];
+    expect(wert('empfaenger_strasse')).toBe('Hauptstr. 1');
+    expect(wert('empfaenger_plz')).toBe('04109');
+    expect(wert('empfaenger_ort')).toBe('Leipzig');
+    expect(wert('empfaenger_land')).toBe('DE');
+    expect(wert('empfaenger_kaeuferreferenz')).toBe('991-01234-56');
+    const pCsv = tabelleAlsCsv(posten, {
+      ...leer,
+      rechnungsposten: [
+        {
+          rechnungId: 'r1',
+          pos: 1,
+          einheit: 'Kiste',
+          einheitCode: 'XBX',
+        } as unknown as ExportRechnungsposten,
+      ],
+    });
+    const [pKopf, pZeile] = pCsv.split('\r\n');
+    expect(pZeile!.split(';')[pKopf!.split(';').indexOf('einheit_code')]).toBe('XBX');
   });
 });
 

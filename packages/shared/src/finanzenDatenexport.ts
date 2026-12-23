@@ -174,7 +174,12 @@ export interface ExportRechnung {
   empfaengerId: string | null;
   empfaengerName: string;
   empfaengerAnschrift: string;
+  empfaengerStrasse: string | null;
+  empfaengerPlz: string | null;
+  empfaengerOrt: string | null;
+  empfaengerLand: string | null;
   empfaengerUstId: string | null;
+  empfaengerKaeuferreferenz: string | null;
   modus: string;
   betreff: string;
   bruttoCent: number;
@@ -200,6 +205,8 @@ export interface ExportRechnungsposten {
   art: string;
   text: string;
   einheit: string | null;
+  /** UN/ECE Recommendation 20 unit code. */
+  einheitCode: string;
   anzahlMilli: number;
   einzelpreisCent: number;
   pfandCent: number | null;
@@ -649,10 +656,40 @@ export const DATENEXPORT_TABELLEN: readonly ExportTabelle[] = [
         (r) => r.empfaengerAnschrift,
       ),
       sp<ExportRechnung>(
+        'empfaenger_strasse',
+        'text',
+        'Straße des Empfängers (Snapshot zum Rechnungsdatum)',
+        (r) => r.empfaengerStrasse,
+      ),
+      sp<ExportRechnung>(
+        'empfaenger_plz',
+        'text',
+        'Postleitzahl des Empfängers (Snapshot zum Rechnungsdatum)',
+        (r) => r.empfaengerPlz,
+      ),
+      sp<ExportRechnung>(
+        'empfaenger_ort',
+        'text',
+        'Ort des Empfängers (Snapshot zum Rechnungsdatum)',
+        (r) => r.empfaengerOrt,
+      ),
+      sp<ExportRechnung>(
+        'empfaenger_land',
+        'text',
+        'Land des Empfängers als ISO-3166-Code (Snapshot zum Rechnungsdatum)',
+        (r) => r.empfaengerLand,
+      ),
+      sp<ExportRechnung>(
         'empfaenger_ust_id',
         'text',
         'USt-IdNr. des Empfängers',
         (r) => r.empfaengerUstId,
+      ),
+      sp<ExportRechnung>(
+        'empfaenger_kaeuferreferenz',
+        'text',
+        'Käuferreferenz bzw. Leitweg-ID des Empfängers (BT-10, Snapshot zum Rechnungsdatum)',
+        (r) => r.empfaengerKaeuferreferenz,
       ),
       sp<ExportRechnung>('modus', 'text', 'Preise brutto oder netto erfasst', (r) => r.modus),
       sp<ExportRechnung>('betreff', 'text', 'Betreff', (r) => r.betreff),
@@ -736,6 +773,12 @@ export const DATENEXPORT_TABELLEN: readonly ExportTabelle[] = [
       sp<ExportRechnungsposten>('art', 'text', 'Art des Postens (ware, frei)', (r) => r.art),
       sp<ExportRechnungsposten>('text', 'text', 'Bezeichnung', (r) => r.text),
       sp<ExportRechnungsposten>('einheit', 'text', 'Gebinde bei Waren', (r) => r.einheit),
+      sp<ExportRechnungsposten>(
+        'einheit_code',
+        'text',
+        'UN/ECE-Einheitencode (Recommendation 20), z. B. C62 = Stück',
+        (r) => r.einheitCode,
+      ),
       sp<ExportRechnungsposten>(
         'anzahl_milli',
         'zahl',
