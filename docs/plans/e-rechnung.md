@@ -355,6 +355,7 @@ Branch `e-rechnung-zuordnung`, PR #182 (offen, `main` mit #181 eingemergt), auf 
   Gebinde im Posten (Posten aus einer E-Rechnung bekommen dabei nie Pfand). `WareFormular` und `GebindeFormular` laden `beleg-waren` neu.
 - **Nebenbei:** `BelegERechnung`: Text und Button „Rechnungssteller … anlegen“ brechen am Telefon um (vorher rechts abgeschnitten, gemeldet
   von der Lücken-Session).
+- **Feedback (12/2026):** iPhone-Scroll im Ware-Overlay: Modals nicht mehr verschachtelt, sondern als Geschwister (`WareFormular`, `WareZuordnenDialog`). Das Warengruppen-Feld im Ware-Formular zeigt die Kategorie in Klammern und hat ein Bearbeiten-Icon (`WarengruppeKategorieDialog.tsx`); im Belegformular speichert `StandardKategorieSpeichern.tsx` eine abweichende Kategorie als Standard der Warengruppe (`standardKategorieAnbieten` in `belegFormular.ts`). Retest: Ware-Overlay am iPhone scrollen, Kategorie ändern, Icon im Beleg.
 
 ## A1: Stammdaten für den Ausgang
 

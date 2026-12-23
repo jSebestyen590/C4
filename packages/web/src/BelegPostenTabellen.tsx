@@ -45,6 +45,7 @@ import {
 } from './belegAuswahl';
 import { BetragFeld } from './BetragFeld';
 import { BETRAG_STIL } from './finanzenDaten';
+import { StandardKategorieSpeichern } from './StandardKategorieSpeichern';
 import { NUR_RAND_KLASSE } from './FeldZeile';
 import { satzOptionen, useSteuersaetze } from './steuersaetze';
 import { HILFE } from './finanzenHilfe';
@@ -70,7 +71,7 @@ interface Spalte {
 /** Column header text and width (percent of the table) per kind. */
 const SPALTEN: Record<BelegPostenArt, readonly Spalte[]> = {
   ware: [
-    { name: 'Ware', breite: '17%' },
+    { name: 'Ware', breite: '16%' },
     { name: 'Gebinde', breite: '14%' },
     { name: 'Anzahl', breite: '7%', rechts: true },
     {
@@ -82,7 +83,7 @@ const SPALTEN: Record<BelegPostenArt, readonly Spalte[]> = {
     },
     { name: 'Pfand je Gebinde', breite: '10%', rechts: true },
     { name: 'Steuer %', breite: '7%' },
-    { name: 'Kategorie', breite: '15%', hilfe: HILFE.belege.kategorie },
+    { name: 'Kategorie', breite: '17%', hilfe: HILFE.belege.kategorie },
     { name: 'Betrag', breite: '14%', rechts: true },
   ],
   kategorie: [
@@ -425,29 +426,33 @@ function PostenTabellenZeile({
   );
   const kategorieZelle = (artikel: boolean) => (
     <Table.Td>
-      <Select
-        size="sm"
-        aria-label={`Kategorie, ${zeile}`}
-        onKeyDownCapture={enterWaehltErsteOption}
-        placeholder="Kategorie suchen"
-        searchable
-        onBlurCapture={blurWaehltMarkierte}
-        onFocus={(e) => e.currentTarget.select()}
-        selectFirstOptionOnChange
-        allowDeselect={false}
-        data={
-          artikel
-            ? kategorieOptionenMitVorschlaegen(aufwand, artikelVorschlaege, p.text)
-            : aufwand.map((k) => ({ value: k.id, label: k.name }))
-        }
-        value={p.kategorieId}
-        onChange={(v) => onAendern(kategoriePatch(aufwand, v, saetze))}
-        nothingFoundMessage="Keine Kategorie gefunden"
-        comboboxProps={dropdown}
-        error={rot(fehler.kategorie)}
-        data-nav=""
-        {...ende(!artikel)}
-      />
+      <Group gap={4} wrap="nowrap">
+        <Select
+          size="sm"
+          aria-label={`Kategorie, ${zeile}`}
+          onKeyDownCapture={enterWaehltErsteOption}
+          placeholder="Kategorie suchen"
+          searchable
+          onBlurCapture={blurWaehltMarkierte}
+          onFocus={(e) => e.currentTarget.select()}
+          selectFirstOptionOnChange
+          allowDeselect={false}
+          data={
+            artikel
+              ? kategorieOptionenMitVorschlaegen(aufwand, artikelVorschlaege, p.text)
+              : aufwand.map((k) => ({ value: k.id, label: k.name }))
+          }
+          value={p.kategorieId}
+          onChange={(v) => onAendern(kategoriePatch(aufwand, v, saetze))}
+          nothingFoundMessage="Keine Kategorie gefunden"
+          comboboxProps={dropdown}
+          error={rot(fehler.kategorie)}
+          data-nav=""
+          {...ende(!artikel)}
+          style={{ flex: 1, minWidth: 0 }}
+        />
+        <StandardKategorieSpeichern p={p} ware={ware} aufwand={aufwand} groesse={30} />
+      </Group>
     </Table.Td>
   );
 

@@ -64,10 +64,11 @@ export const kassenzaehlungenKey = (eventId: string | undefined) =>
 export const kassenKurzKey = ['kassen', 'kurz'] as const;
 
 /** Chart of accounts; with `archiviert` also the archived accounts. */
-export function useKonten(archiviert: boolean) {
+export function useKonten(archiviert: boolean, enabled = true) {
   const api = useApi();
   return useQuery({
     queryKey: finanzenKeys.konten({ archiviert }),
+    enabled,
     queryFn: async () =>
       unwrap(await api.finanzen.konten.$get({ query: archiviert ? { archiviert: '1' } : {} })),
   });
@@ -139,10 +140,11 @@ export function useArtikelVorschlaege(enabled = true) {
 }
 
 /** Warengruppen with their own and their effective Kategorie. */
-export function useWarengruppenKategorien() {
+export function useWarengruppenKategorien(enabled = true) {
   const api = useApi();
   return useQuery({
     queryKey: finanzenKeys.warengruppenKategorien,
+    enabled,
     queryFn: async () => unwrap(await api.finanzen['warengruppen-kategorien'].$get()),
   });
 }

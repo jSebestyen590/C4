@@ -10,6 +10,7 @@ import { leereWareWerte, WareFelder, wareWerte } from './WareFelder';
 import { ApiFehler, fehlerText, pruefen } from './warenApi';
 import type { WareEintrag } from './warenDaten';
 import { GebindeFormular, type GebindeEintrag } from './GebindeFormular';
+import { WarengruppeKategorieDialog } from './WarengruppeKategorieDialog';
 import { angeboteKeys } from './angeboteDaten';
 import { warenKeys } from './warenDaten';
 
@@ -43,6 +44,7 @@ export function WareFormular({
   );
   const [fehler, setFehler] = useState<string | null>(null);
   const [neuesGebinde, setNeuesGebinde] = useState(false);
+  const [kategorieBearbeiten, setKategorieBearbeiten] = useState(false);
 
   const speichern = useMutation({
     meta: { eigeneFehlermeldung: true },
@@ -85,33 +87,42 @@ export function WareFormular({
   };
 
   return (
-    <Modal
-      opened
-      onClose={onClose}
-      fullScreen={mobil}
-      title={ware ? 'Ware bearbeiten' : 'Ware anlegen'}
-    >
-      <form onSubmit={onSubmit}>
-        <Stack>
-          <WareFelder
-            werte={werte}
-            onChange={setWerte}
-            fehler={apiFeld === 'name' ? apiText : null}
-            aliasFehler={apiFeld === 'alias' ? apiText : null}
-            standardFehler={apiFeld === 'standardGebindeId' ? apiText : null}
-            warengruppen={warengruppen}
-            gebinde={gebinde}
-            onNeuesGebinde={() => setNeuesGebinde(true)}
-          />
-          {fehler && <Alert color="red">{fehler}</Alert>}
-          {apiText && !['name', 'alias', 'standardGebindeId'].includes(apiFeld ?? '') && (
-            <Alert color="red">{apiText}</Alert>
-          )}
-          <Button type="submit" loading={speichern.isPending}>
-            {ware ? 'Speichern' : 'Anlegen'}
-          </Button>
-        </Stack>
-      </form>
+    <>
+      <Modal
+        opened
+        onClose={onClose}
+        fullScreen={mobil}
+        title={ware ? 'Ware bearbeiten' : 'Ware anlegen'}
+      >
+        <form onSubmit={onSubmit}>
+          <Stack>
+            <WareFelder
+              werte={werte}
+              onChange={setWerte}
+              fehler={apiFeld === 'name' ? apiText : null}
+              aliasFehler={apiFeld === 'alias' ? apiText : null}
+              standardFehler={apiFeld === 'standardGebindeId' ? apiText : null}
+              warengruppen={warengruppen}
+              gebinde={gebinde}
+              onNeuesGebinde={() => setNeuesGebinde(true)}
+              onKategorieBearbeiten={() => setKategorieBearbeiten(true)}
+            />
+            {fehler && <Alert color="red">{fehler}</Alert>}
+            {apiText && !['name', 'alias', 'standardGebindeId'].includes(apiFeld ?? '') && (
+              <Alert color="red">{apiText}</Alert>
+            )}
+            <Button type="submit" loading={speichern.isPending}>
+              {ware ? 'Speichern' : 'Anlegen'}
+            </Button>
+          </Stack>
+        </form>
+      </Modal>
+      {kategorieBearbeiten && werte.warengruppeId && (
+        <WarengruppeKategorieDialog
+          warengruppeId={werte.warengruppeId}
+          onClose={() => setKategorieBearbeiten(false)}
+        />
+      )}
       {neuesGebinde && (
         // Outside the form: events of a portal bubble through the React parents.
         <GebindeFormular
@@ -132,6 +143,6 @@ export function WareFormular({
           onClose={() => setNeuesGebinde(false)}
         />
       )}
-    </Modal>
+    </>
   );
 }

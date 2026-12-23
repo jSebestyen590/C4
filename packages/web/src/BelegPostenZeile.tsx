@@ -46,6 +46,7 @@ import { BETRAG_STIL } from './finanzenDaten';
 import { HILFE } from './finanzenHilfe';
 import { FeldLabel } from './InfoHinweis';
 import { FeldZeile } from './FeldZeile';
+import { StandardKategorieSpeichern } from './StandardKategorieSpeichern';
 import { ZuordnungsAktionen } from './ZuordnungsAktionen';
 import { satzOptionen, useSteuersaetze } from './steuersaetze';
 
@@ -236,31 +237,35 @@ export function BelegPostenZeile({
             />
           )}
           {p.art !== 'leergut' && (
-            <Select
-              label={<FeldLabel text="Kategorie" hilfe={HILFE.belege.kategorie} />}
-              onKeyDownCapture={enterWaehltErsteOption}
-              placeholder="Kategorie suchen"
-              searchable
-              onFocus={(e) => e.currentTarget.select()}
-              onBlurCapture={blurWaehltMarkierte}
-              selectFirstOptionOnChange
-              allowDeselect={false}
-              data={
-                p.art === 'kategorie'
-                  ? kategorieOptionenMitVorschlaegen(aufwand, artikelVorschlaege, p.text)
-                  : aufwand.map((k) => ({ value: k.id, label: k.name }))
-              }
-              value={p.kategorieId}
-              onChange={(v) => onAendern(kategoriePatch(aufwand, v, saetze))}
-              nothingFoundMessage="Keine Kategorie gefunden"
-              description={
-                p.art === 'ware' && p.wareId && !p.kategorieId
-                  ? 'Der Warengruppe ist keine Kategorie zugeordnet.'
-                  : undefined
-              }
-              error={fehler.kategorie}
-              data-nav=""
-            />
+            <Group gap="xs" align="flex-end" wrap="nowrap">
+              <Select
+                label={<FeldLabel text="Kategorie" hilfe={HILFE.belege.kategorie} />}
+                onKeyDownCapture={enterWaehltErsteOption}
+                placeholder="Kategorie suchen"
+                searchable
+                onFocus={(e) => e.currentTarget.select()}
+                onBlurCapture={blurWaehltMarkierte}
+                selectFirstOptionOnChange
+                allowDeselect={false}
+                data={
+                  p.art === 'kategorie'
+                    ? kategorieOptionenMitVorschlaegen(aufwand, artikelVorschlaege, p.text)
+                    : aufwand.map((k) => ({ value: k.id, label: k.name }))
+                }
+                value={p.kategorieId}
+                onChange={(v) => onAendern(kategoriePatch(aufwand, v, saetze))}
+                nothingFoundMessage="Keine Kategorie gefunden"
+                description={
+                  p.art === 'ware' && p.wareId && !p.kategorieId
+                    ? 'Der Warengruppe ist keine Kategorie zugeordnet.'
+                    : undefined
+                }
+                error={fehler.kategorie}
+                data-nav=""
+                style={{ flex: 1, minWidth: 0 }}
+              />
+              <StandardKategorieSpeichern p={p} ware={ware} aufwand={aufwand} />
+            </Group>
           )}
           {p.art === 'leergut' && (
             <TextInput

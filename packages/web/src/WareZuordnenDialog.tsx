@@ -61,81 +61,86 @@ export function WareZuordnenDialog({
   ].filter(Boolean);
 
   return (
-    <Modal opened onClose={onClose} title="Ware zuordnen" size="md">
-      <Stack>
-        <Stack gap={2} data-testid="rechnungsposition">
-          <Text fw={600} style={{ overflowWrap: 'anywhere' }}>
-            {position.text}
-          </Text>
-          {kennung.length > 0 && (
-            <Text size="sm" c="dimmed">
-              {kennung.join(' · ')}
+    <>
+      <Modal opened onClose={onClose} title="Ware zuordnen" size="md">
+        <Stack>
+          <Stack gap={2} data-testid="rechnungsposition">
+            <Text fw={600} style={{ overflowWrap: 'anywhere' }}>
+              {position.text}
             </Text>
-          )}
-          <Text size="sm">
-            Menge: {anzahlText(position.mengeMilli)}
-            {einheit && ` ${einheit}`} · Betrag (netto): {centAnzeigen(position.nettoCent)}
-          </Text>
-        </Stack>
-        <Select
-          label="Ware"
-          placeholder="Ware suchen"
-          data-autofocus
-          searchable
-          allowDeselect={false}
-          nothingFoundMessage="Keine Ware gefunden."
-          selectFirstOptionOnChange
-          onKeyDownCapture={enterWaehltErsteOption}
-          onBlurCapture={blurWaehltMarkierte}
-          data={wareOptionen(waren)}
-          filter={wareFilter(waren)}
-          value={wareId}
-          onChange={(v) => {
-            setWareId(v);
-            setGebindeId(standardGebindeWaehlen(waren.find((w) => w.id === v)).gebindeId);
-          }}
-        />
-        <Group gap="xs" align="flex-end" wrap="nowrap">
+            {kennung.length > 0 && (
+              <Text size="sm" c="dimmed">
+                {kennung.join(' · ')}
+              </Text>
+            )}
+            <Text size="sm">
+              Menge: {anzahlText(position.mengeMilli)}
+              {einheit && ` ${einheit}`} · Betrag (netto): {centAnzeigen(position.nettoCent)}
+            </Text>
+          </Stack>
           <Select
-            label="Gebinde"
-            placeholder={ware ? 'Gebinde wählen' : 'Erst eine Ware wählen'}
+            label="Ware"
+            placeholder="Ware suchen"
+            data-autofocus
+            searchable
             allowDeselect={false}
-            disabled={!ware}
-            data={(ware?.gebinde ?? []).map((g) => ({ value: g.id, label: g.bezeichnung }))}
-            value={gebindeId}
-            onChange={setGebindeId}
-            style={{ flex: 1, minWidth: 0 }}
+            nothingFoundMessage="Keine Ware gefunden."
+            selectFirstOptionOnChange
+            onKeyDownCapture={enterWaehltErsteOption}
+            onBlurCapture={blurWaehltMarkierte}
+            data={wareOptionen(waren)}
+            filter={wareFilter(waren)}
+            value={wareId}
+            onChange={(v) => {
+              setWareId(v);
+              setGebindeId(standardGebindeWaehlen(waren.find((w) => w.id === v)).gebindeId);
+            }}
           />
-          {ware && wareBearbeitenErlaubt && (
-            <ActionIcon
-              variant="default"
-              size={42}
-              aria-label="Ware bearbeiten (Gebinde)"
-              title="Ware bearbeiten (Gebinde)"
-              onClick={() => setBearbeiten(ware)}
-            >
-              <IconPencil size={20} />
-            </ActionIcon>
-          )}
-        </Group>
-        <Text size="sm" aria-live="polite">
-          {gueltig
-            ? `= ${anzahlText(anzahlMilli)} × ${gebinde.bezeichnung} à ${centAnzeigen(
-                einzelpreisAusGesamt(position.nettoCent, anzahlMilli),
-              )} (netto)`
-            : 'Wähle Ware und Gebinde, dann siehst du hier die Anzahl und den Preis je Gebinde.'}
-        </Text>
-        <ModalFussleiste>
-          <Group justify="flex-end" wrap="nowrap">
-            <Button variant="default" onClick={onClose}>
-              Abbrechen
-            </Button>
-            <Button disabled={!gueltig} onClick={() => gueltig && onZuordnen(ware.id, gebinde.id)}>
-              Zuordnen
-            </Button>
+          <Group gap="xs" align="flex-end" wrap="nowrap">
+            <Select
+              label="Gebinde"
+              placeholder={ware ? 'Gebinde wählen' : 'Erst eine Ware wählen'}
+              allowDeselect={false}
+              disabled={!ware}
+              data={(ware?.gebinde ?? []).map((g) => ({ value: g.id, label: g.bezeichnung }))}
+              value={gebindeId}
+              onChange={setGebindeId}
+              style={{ flex: 1, minWidth: 0 }}
+            />
+            {ware && wareBearbeitenErlaubt && (
+              <ActionIcon
+                variant="default"
+                size={42}
+                aria-label="Ware bearbeiten (Gebinde)"
+                title="Ware bearbeiten (Gebinde)"
+                onClick={() => setBearbeiten(ware)}
+              >
+                <IconPencil size={20} />
+              </ActionIcon>
+            )}
           </Group>
-        </ModalFussleiste>
-      </Stack>
+          <Text size="sm" aria-live="polite">
+            {gueltig
+              ? `= ${anzahlText(anzahlMilli)} × ${gebinde.bezeichnung} à ${centAnzeigen(
+                  einzelpreisAusGesamt(position.nettoCent, anzahlMilli),
+                )} (netto)`
+              : 'Wähle Ware und Gebinde, dann siehst du hier die Anzahl und den Preis je Gebinde.'}
+          </Text>
+          <ModalFussleiste>
+            <Group justify="flex-end" wrap="nowrap">
+              <Button variant="default" onClick={onClose}>
+                Abbrechen
+              </Button>
+              <Button
+                disabled={!gueltig}
+                onClick={() => gueltig && onZuordnen(ware.id, gebinde.id)}
+              >
+                Zuordnen
+              </Button>
+            </Group>
+          </ModalFussleiste>
+        </Stack>
+      </Modal>
       {bearbeiten && (
         <BelegWareBearbeiten
           wareId={bearbeiten.id}
@@ -151,6 +156,6 @@ export function WareZuordnenDialog({
           onClose={() => setBearbeiten(null)}
         />
       )}
-    </Modal>
+    </>
   );
 }

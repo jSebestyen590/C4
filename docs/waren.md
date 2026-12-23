@@ -280,6 +280,7 @@ gespeicherte Zählwerte erzeugen Differenzen: ein Soll-Schlüssel (Platz, Ware, 
 - `/lager/stammdaten`: Tabs „Warengruppen“ (Baum, nach Name sortiert, verschiebbar über die übergeordnete Gruppe) und
   „Gebinde“ (Karten auf dem Handy, Tabelle ab `sm`; Bezeichnung, Verpackung, Pfand, Gesamtpfand; Formular mit Umschalter „Einzelgebinde“ / „Mit Untergebinde“ und Live-Vorschau der Bezeichnung).
 - `WareFelder.tsx`: wiederverwendbares Formular für Waren (Name, Warengruppe, MHD-Art, Gebinde, Aliase).
+  Mit `finanzen:lesen` zeigt das Warengruppen-Feld hinter jedem Eintrag die wirksame Kategorie in Klammern (z. B. „Getränke › Saft (Getränke Einkauf)“, ohne Kategorie keine Klammer); mit `finanzen:buchen` und gewählter Warengruppe öffnet ein Icon daneben „Kategorie der Warengruppe bearbeiten“ (`WarengruppeKategorieDialog`, Geschwister-Modal des Formulars).
 - `/waren` (`waren:lesen`): Karten aller Waren mit Suche (Name, Aliase), Warengruppenfilter (inkl. Untergruppen), Archiv-Schalter,
   aktuellem Bestand und frühestem MHD. Mit `waren:verwalten` legt „Ware anlegen“ (`WareFormular.tsx`) neue Waren an. Neben der Gebinde-Auswahl des Formulars öffnet „Neues Gebinde“ das `GebindeFormular` (gestapeltes Modal); das neue Gebinde ist danach an der Ware gewählt. Das Formular lädt auch `beleg-waren` neu.
 - `/waren/:id`: Stammdaten (Menü: Bearbeiten, Archivieren bzw. Wiederherstellen, Löschen), Schaltflächen „Einlagern“/„Entnehmen“ (`bestand:buchen`,

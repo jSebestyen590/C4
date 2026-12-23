@@ -894,3 +894,16 @@ export function gemerkteZuordnungen(
     ];
   });
 }
+
+/**
+ * Whether a Ware item offers "Als Standardkategorie der Warengruppe speichern": the chosen Kategorie differs from
+ * the Kategorie the Warengruppe of the Ware suggests (also when the group has none yet).
+ */
+export const standardKategorieAnbieten = (
+  p: Pick<PostenZeile, 'art' | 'kategorieId'>,
+  ware: Pick<BelegWareDto, 'warengruppeId' | 'kategorieId'> | undefined,
+): boolean =>
+  p.art === 'ware' &&
+  !!ware?.warengruppeId &&
+  p.kategorieId !== null &&
+  p.kategorieId !== ware.kategorieId;

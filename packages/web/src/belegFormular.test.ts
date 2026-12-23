@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { STEUERSATZ_ZEITRAEUME_SEED, eRechnungVorbelegung, type ERechnung } from '@c4/shared';
 import {
   anzahlLesen,
+  standardKategorieAnbieten,
   anzahlText,
   einzelpreisHinweis,
   formularEigenbeleg,
@@ -933,5 +934,21 @@ describe('gebindeNachWareBearbeitung', () => {
     expect(pfandFuerGebinde(frei, vorher, 'x')).toBeNull();
     expect(pfandFuerGebinde(ausRechnung, vorher, 'b')).toBeNull();
     expect(pfandFuerGebinde(frei, undefined, 'b')).toBeNull();
+  });
+});
+
+describe('standardKategorieAnbieten', () => {
+  const ware = { warengruppeId: 'g1', kategorieId: 'k1' };
+  it('offers saving when the chosen Kategorie differs from the Warengruppe', () => {
+    expect(standardKategorieAnbieten({ art: 'ware', kategorieId: 'k2' }, ware)).toBe(true);
+    expect(
+      standardKategorieAnbieten({ art: 'ware', kategorieId: 'k2' }, { ...ware, kategorieId: null }),
+    ).toBe(true);
+  });
+  it('offers nothing when equal, empty, not a Ware item or without Ware', () => {
+    expect(standardKategorieAnbieten({ art: 'ware', kategorieId: 'k1' }, ware)).toBe(false);
+    expect(standardKategorieAnbieten({ art: 'ware', kategorieId: null }, ware)).toBe(false);
+    expect(standardKategorieAnbieten({ art: 'kategorie', kategorieId: 'k2' }, ware)).toBe(false);
+    expect(standardKategorieAnbieten({ art: 'ware', kategorieId: 'k2' }, undefined)).toBe(false);
   });
 });

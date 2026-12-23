@@ -1,5 +1,14 @@
-import { Button, MultiSelect, Select, Stack, TagsInput, TextInput } from '@mantine/core';
-import { IconPlus } from '@tabler/icons-react';
+import {
+  ActionIcon,
+  Button,
+  Group,
+  MultiSelect,
+  Select,
+  Stack,
+  TagsInput,
+  TextInput,
+} from '@mantine/core';
+import { IconPlus, IconTags } from '@tabler/icons-react';
 import { useMemo } from 'react';
 import {
   gebindeBezeichnung,
@@ -11,6 +20,8 @@ import {
   type Gebinde,
   type MhdArt,
 } from '@c4/shared';
+import { useAuth } from './auth';
+import { useKonten, useWarengruppenKategorien } from './finanzenDaten';
 import { HILFE } from './finanzenHilfe';
 import { MHD_ART_LABELS } from './i18n';
 import { FeldLabel } from './InfoHinweis';
@@ -64,6 +75,7 @@ export function WareFelder({
   warengruppen,
   gebinde,
   onNeuesGebinde,
+  onKategorieBearbeiten,
 }: Readonly<{
   werte: WareWerte;
   onChange: (werte: WareWerte) => void;
@@ -77,16 +89,31 @@ export function WareFelder({
   gebinde: GebindeOption[];
   /** Shows the button "Neues Gebinde" below the Gebinde select; the caller opens the Gebinde form. */
   onNeuesGebinde?: () => void;
+  /** Shows the icon "Kategorie der Warengruppe bearbeiten" next to the Warengruppe; the caller opens the dialog. */
+  onKategorieBearbeiten?: () => void;
 }>) {
-  // Archived entries stay selectable only while the Ware already uses them.
-  const gruppenDaten = useMemo(
-    () =>
-      warengruppen
-        .filter((g) => !g.archiviert || g.id === werte.warengruppeId)
-        .map((g) => ({ value: g.id, label: pfad(warengruppen, g.id) }))
-        .sort((a, b) => a.label.localeCompare(b.label, 'de')),
-    [warengruppen, werte.warengruppeId],
-  );
+  const { can } = useAuth();
+  // The Kategorie of a Warengruppe is shown only to members who see the Finanzen.
+  const kategorienSichtbar = can('finanzen:lesen');
+  const gruppenKategorien = useWarengruppenKategorien(kategorienSichtbar);
+  const konten = useKonten(false, kategorienSichtbar);
+  const gruppenDaten = useMemo(() => {
+    const kategorieName = (gruppeId: string) => {
+      const kontoId = gruppenKategorien.data?.find((k) => k.id === gruppeId)?.wirksamKategorieId;
+      return kontoId ? konten.data?.find((k) => k.id === kontoId)?.name : undefined;
+    };
+    // Archived entries stay selectable only while the Ware already uses them.
+    return warengruppen
+      .filter((g) => !g.archiviert || g.id === werte.warengruppeId)
+      .map((g) => {
+        const kategorie = kategorieName(g.id);
+        return {
+          value: g.id,
+          label: pfad(warengruppen, g.id) + (kategorie ? ` (${kategorie})` : ''),
+        };
+      })
+      .sort((a, b) => a.label.localeCompare(b.label, 'de'));
+  }, [warengruppen, werte.warengruppeId, gruppenKategorien.data, konten.data]);
   const gebindeDaten = useMemo(() => {
     return gebindeSortieren(
       gebinde.filter((g) => !g.archiviert || werte.gebindeIds.includes(g.id)),
@@ -103,15 +130,32 @@ export function WareFelder({
         error={fehler}
         data-autofocus
       />
-      <Select
-        label="Warengruppe"
-        placeholder="Warengruppe wählen"
-        searchable
-        nothingFoundMessage="Keine Warengruppe gefunden"
-        data={gruppenDaten}
-        value={werte.warengruppeId}
-        onChange={(warengruppeId) => onChange({ ...werte, warengruppeId })}
-      />
+      <Group gap="xs" align="flex-end" wrap="nowrap">
+        <Select
+          label="Warengruppe"
+          placeholder="Warengruppe wählen"
+          searchable
+          nothingFoundMessage="Keine Warengruppe gefunden"
+          data={gruppenDaten}
+          value={werte.warengruppeId}
+          onChange={(warengruppeId) => onChange({ ...werte, warengruppeId })}
+          style={{ flex: 1, minWidth: 0 }}
+        />
+        {onKategorieBearbeiten &&
+          kategorienSichtbar &&
+          can('finanzen:buchen') &&
+          werte.warengruppeId && (
+            <ActionIcon
+              variant="default"
+              size={42}
+              aria-label="Kategorie der Warengruppe bearbeiten"
+              title="Kategorie der Warengruppe bearbeiten"
+              onClick={onKategorieBearbeiten}
+            >
+              <IconTags size={20} />
+            </ActionIcon>
+          )}
+      </Group>
       <Select
         label="Mindesthaltbarkeit (MHD)"
         allowDeselect={false}
