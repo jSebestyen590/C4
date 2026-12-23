@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { api, suffix, type Api } from './helfer/api';
-import { dialog, waehle } from './helfer/bedienung';
+import { dialog, keinHorizontalScroll, waehle } from './helfer/bedienung';
+import { alsBenutzer, zustandsDatei } from './helfer/benutzer';
 import {
   falscheSummeXml,
   grosshandelXml,
@@ -323,4 +324,69 @@ test('E-Rechnung mit Pfand und Leergut', async ({ page }) => {
     .setChecked(false, { force: true });
   await expect(leergut).toHaveCount(vorher);
   await verwirfEntwurf(page);
+});
+
+test('Mitglied reicht E-Rechnung (XML) ein und sieht lesbare Ansicht', async ({
+  browser,
+  request,
+  baseURL,
+}) => {
+  const nummer = `E2E-${Date.now()}`;
+  const kennung: Kennung = { ...neueKennung(suffix()), nummer };
+  const datei = { ...grosshandelXml(kennung), name: 'e2e-mitglied.xml' };
+  const { context, page } = await alsBenutzer(browser, 'Testuser3', baseURL!);
+  try {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('belege');
+    await page.getByRole('link', { name: 'Beleg einreichen' }).first().click();
+    await expect(page).toHaveURL(/\/belege\/einreichen$/);
+
+    await page.getByLabel('Datei wählen', { exact: true }).setInputFiles(datei);
+    await expect(page.getByText('Datei wird geprüft …')).toBeHidden();
+    await expect(page.getByText(/E-Rechnung \(XML\)/).first()).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Original herunterladen' })).toBeVisible();
+
+    await page.getByLabel('Betrag').fill('199,46');
+    await page.getByRole('combobox', { name: 'Rechnungssteller' }).fill(kennung.name);
+    await page.getByRole('button', { name: 'Einreichen' }).click();
+
+    await expect(page).toHaveURL(/\/belege$/);
+    await page.getByText(kennung.name).first().click();
+    await expect(page).toHaveURL(/\/belege\/[^/]+$/);
+
+    await expect(page.getByText('E-Rechnung geprüft: keine Auffälligkeiten')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'E-Rechnung' })).toBeVisible();
+    await expect(page.getByText('EN16931', { exact: true })).toBeVisible();
+    await expect(page.getByText('Rechnung', { exact: true }).first()).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Original herunterladen' })).toBeVisible();
+    for (const text of [
+      nummer,
+      '03.12.2026',
+      '02.12.2026',
+      kennung.name,
+      'Beispiel-Verein e. V.',
+      'Salatgurken',
+      'Einwegbecher 0,3 l (Karton à 1000 Stück)',
+      'DE02120300000000202051',
+    ]) {
+      await expect(page.getByText(text).first()).toBeVisible();
+    }
+    await expect(page.getByText('199,46 €').first()).toBeVisible();
+    await expect(page.getByText('keine Bildvorschau')).toHaveCount(0);
+    await expect(page.getByRole('switch')).toHaveCount(0);
+    await keinHorizontalScroll(page);
+
+    await page.getByRole('button', { name: 'Zurückziehen' }).click();
+    await dialog(page).getByRole('button', { name: 'Zurückziehen' }).click();
+    await expect(page).toHaveURL(/\/belege$/);
+    await expect(page.getByText(kennung.name)).toHaveCount(0);
+  } finally {
+    const a = api(request, zustandsDatei('Testuser3'));
+    const liste = await a.get<{ id: string }[]>('/api/finanzen/einreichungen').catch(() => []);
+    for (const e of liste) {
+      if (JSON.stringify(e).includes(kennung.name))
+        await a.loesche(`/api/finanzen/einreichungen/${e.id}`);
+    }
+    await context.close();
+  }
 });

@@ -444,7 +444,7 @@ XML valid, ohne Warnung; Browser-Check auf dev (Mitglieder-Ansicht am Telefon, K
 - **Leistungsdatum im XML:** `ApplicableHeaderTradeDelivery` ist nie mehr leer: ohne Zeitraum BT-72 = Leistungsdatum, mit
   Zeitraum BT-72 = Ende des Zeitraums (Leistungszeitpunkt = Vollendung) plus BG-14 `BillingSpecifiedPeriod`. Damit entfällt die
   Mustang-Warnung PEPPOL-EN16931-R008. Registrierte Rechnungen bleiben unverändert (fester Snapshot, kein erneuter Abgleich).
-- **Offen:** Prüfablauf „Mitglied reicht E-Rechnung (XML) ein“ ist `Spec: ja` (Spec in der letzten Feedback-Runde). Am Telefon ist im
+- **Offen:** Am Telefon ist im
   Alert „Rechnungssteller nicht gefunden“ (`BelegERechnung`) der Button „Rechnungssteller … anlegen“ abgeschnitten (bestand schon
   vorher; nicht hier behoben, weil E3 dieselbe Komponente ändert).
 
@@ -920,7 +920,7 @@ Vorbedingung: Testuser2 angemeldet; gestellte Rechnung mit PDF (gern direkt nach
 
 ### Mitglied reicht E-Rechnung (XML) ein und sieht lesbare Ansicht
 
-Route: /belege/einreichen, danach /belege/<id> · Breite: Telefon · Spec: ja
+Route: /belege/einreichen, danach /belege/<id> · Breite: Telefon · Spec: e-rechnung.spec.ts
 Vorbedingung: Angemeldet als Testuser3 (Mitglied). Gültige CII-XML-Datei mit Rechnungsnummer `E2E-2026-04711` (Fixture `cii-en16931-grosshandel`), Gesamtbetrag 199,46 €.
 
 1. Öffne Link "Meine Belege", dann Link "Beleg einreichen"
