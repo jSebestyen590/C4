@@ -424,7 +424,9 @@ Offen:
 
 ## Stand der Umsetzung (Lücken, 12/2026)
 
-Branch `e-rechnung-luecken`. Keine Migrationen.
+Branch `e-rechnung-luecken`, PR #181, am 23.12.2026 auf dev deployt. Keine Migrationen. `pnpm e2e` gegen dev grün (350, 1 fremder
+Flaky in `protokoll-suche.spec.ts`, Wiederholung grün); Mustang-CLI 2.27.0: Test-PDFs mit Einzeldatum und mit Zeitraum PDF/A-3b konform,
+XML valid, ohne Warnung; Browser-Check auf dev (Mitglieder-Ansicht am Telefon, Käuferreferenz, Regeltexte) ohne Befund.
 
 - **Datenexport:** `rechnungen.csv` hat zusätzlich `empfaenger_strasse`, `empfaenger_plz`, `empfaenger_ort`, `empfaenger_land`
   und `empfaenger_kaeuferreferenz` (Snapshot aus `fin_rechnungen`), `rechnungsposten.csv` `einheit_code`. `index.xml` und
@@ -442,6 +444,9 @@ Branch `e-rechnung-luecken`. Keine Migrationen.
 - **Leistungsdatum im XML:** `ApplicableHeaderTradeDelivery` ist nie mehr leer: ohne Zeitraum BT-72 = Leistungsdatum, mit
   Zeitraum BT-72 = Ende des Zeitraums (Leistungszeitpunkt = Vollendung) plus BG-14 `BillingSpecifiedPeriod`. Damit entfällt die
   Mustang-Warnung PEPPOL-EN16931-R008. Registrierte Rechnungen bleiben unverändert (fester Snapshot, kein erneuter Abgleich).
+- **Offen:** Prüfablauf „Mitglied reicht E-Rechnung (XML) ein“ ist `Spec: ja` (Spec in der letzten Feedback-Runde). Am Telefon ist im
+  Alert „Rechnungssteller nicht gefunden“ (`BelegERechnung`) der Button „Rechnungssteller … anlegen“ abgeschnitten (bestand schon
+  vorher; nicht hier behoben, weil E3 dieselbe Komponente ändert).
 
 ## Vor dem Start auf prod
 
@@ -912,3 +917,19 @@ Vorbedingung: Testuser2 angemeldet; gestellte Rechnung mit PDF (gern direkt nach
    Erwartet:
 
 - Dialog geschlossen; Badge „versendet“ im Kopf; im Abschnitt „Versand“ oben ein neuer Eintrag mit Badge „Selbst versendet“, „Von: Testuser2“ und „Notiz: E2E selbst verschickt“; ein vorhandener „Mail“-Eintrag steht darunter.
+
+### Mitglied reicht E-Rechnung (XML) ein und sieht lesbare Ansicht
+
+Route: /belege/einreichen, danach /belege/<id> · Breite: Telefon · Spec: ja
+Vorbedingung: Angemeldet als Testuser3 (Mitglied). Gültige CII-XML-Datei mit Rechnungsnummer `E2E-2026-04711` (Fixture `cii-en16931-grosshandel`), Gesamtbetrag 199,46 €.
+
+1. Öffne Link "Meine Belege", dann Link "Beleg einreichen"
+2. Datei `e2e-mitglied.xml` in "Beleg-Datei" wählen (Button "Datei wählen", Dateiauswahl)
+3. Warten bis der Text "Datei wird geprüft …" verschwindet; Hinweis "E-Rechnung (XML): Für diese Datei gibt es keine Bildvorschau" und Link "Original herunterladen" sind sichtbar
+4. Feld "Betrag" = "199,46"
+5. Feld "Rechnungssteller" = "E2E Großhandel"
+6. Klick Button "Einreichen"
+7. In der Liste "Meine Belege" Klick auf den Eintrag "E2E Großhandel" (Status "Eingereicht")
+   Erwartet: Detailseite zeigt "E-Rechnung geprüft: keine Auffälligkeiten", Überschrift "E-Rechnung" mit Badges "Rechnung" und "EN16931", Button/Link "Original herunterladen", Rechnungsnummer "E2E-2026-04711", Rechnungsdatum "03.12.2026", Leistungsdatum "02.12.2026", Verkäufer "Großhandel Muster GmbH", Käufer "Beispiel-Verein e. V.", Position "1. Salatgurken", Position "4. Einwegbecher 0,3 l (Karton à 1000 Stück)", Brutto "199,46 €", Zahlbetrag "199,46 €", Zahlung "IBAN: DE02120300000000202051". Der Text "keine Bildvorschau" erscheint nicht auf der Detailseite. Es gibt keine Privat-Schalter. Keine horizontale Scrollleiste (scrollWidth gleich innerWidth).
+8. Klick Button "Zurückziehen", im Dialog Klick Button "Zurückziehen"
+   Erwartet: Weiterleitung auf /belege; Liste enthält "E2E Großhandel" nicht mehr.
