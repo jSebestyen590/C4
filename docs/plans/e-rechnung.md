@@ -327,9 +327,9 @@ Rechnungstext und Kategorie aus dem letzten Beleg. Gelernte Zuordnung, keine KI 
 
 ## Stand der Umsetzung (E3, 12/2026)
 
-Branch `e-rechnung-zuordnung`, PR noch offen (Commits `c44f659e` Phase 1, `7b27b80d` Phase 2, dazu die Doku). Migrationen `0411` (Tabelle) und
-`0412` (Unique-Index), nächste freie Nummer `0413`. **Noch nicht auf dev getestet**: bisher nur Unit- und Fake-Tests; der DB-Zweig
-(`zuordnungenMerken`, Laden für die Vorbelegung) läuft erst auf dev.
+Branch `e-rechnung-zuordnung`, PR #182 (offen, `main` mit #181 eingemergt), auf dev deployt. Migrationen `0411` (Tabelle) und `0412`
+(Unique-Index), nächste freie Nummer `0413`. Unit-Tests shared/api/web grün; `pnpm e2e` gegen dev 351 grün, 1 fremder Fehler
+(`protokoll-suche.spec.ts`). Browser-Check auf dev: alle drei Prüfabläufe unten bestanden (Testbeleg B-2026-0068, Zuordnungen danach gelöscht).
 
 - **shared:** `eRechnung/eRechnungZuordnung.ts` (`positionsSchluessel`, `positionsSchluesselKandidaten`, `zuordnungFinden`, `faktorMilliAus`),
   `eRechnung/eRechnungVorbelegung.ts` (Waren-Posten und Kategorie-Zuordnung, Vorrang vor Pfand), `belege.ts` (`eRechnungPosition` und
@@ -343,7 +343,11 @@ Branch `e-rechnung-zuordnung`, PR noch offen (Commits `c44f659e` Phase 1, `7b27b
   Waren-Schemas (`belegPostenWareSchema` trägt `eRechnungPosition` direkt); „Ware zuordnen“ nur, wenn das Modell lesbar ist; die Ergebniszeile
   im Dialog rechnet mit dem Netto-Positionsbetrag.
 - **Offen:** Dokument-Nachlässe (BG-20) bleiben eigene Kategorie-Posten, ob sie je Zuordnung etwas brauchen, wird mit einer echten Metro-Rechnung
-  entschieden; Test auf dev und Browser-Check der Prüfabläufe unten (Entwürfe, noch nicht im Browser bestätigt).
+  entschieden; Flow-Specs für die zwei `Spec: ja`-Abläufe (letzte Feedback-Runde); bei 1024 px mit Seitenleiste scrollt die Waren-Tabelle
+  in ihrem Container (schon vor E3, `minWidth` 920), Betrag und Aktionen liegen dann rechts außerhalb; die Kategorie-Vorgabe für Posten ohne
+  Zuordnung kommt weiter aus dem ersten Kategorie-Posten des letzten Belegs (E1) und kann damit die Kategorie einer Zuordnung sein.
+- **Nebenbei:** `BelegERechnung`: Text und Button „Rechnungssteller … anlegen“ brechen am Telefon um (vorher rechts abgeschnitten, gemeldet
+  von der Lücken-Session).
 
 ## A1: Stammdaten für den Ausgang
 
@@ -1029,60 +1033,59 @@ Vorbedingung: Angemeldet als Testuser3 (Mitglied). Gültige CII-XML-Datei mit Re
 8. Klick Button "Zurückziehen", im Dialog Klick Button "Zurückziehen"
    Erwartet: Weiterleitung auf /belege; Liste enthält "E2E Großhandel" nicht mehr.
 
-### E-Rechnung: Ware zuordnen und Zuordnung merken
+### E-Rechnung: Ware zuordnen, Zuordnung merken, Vorbelegung, private Position
 
-Route: /finanzen/belege/neu · Breite: Desktop · Spec: ja
-Vorbedingung: Testuser2 angemeldet; Ware „E2E Gurken“ (Gebinde „Stück“, Warengruppe mit Kategorie) und Rechnungssteller „Großhandel Muster GmbH“ (USt-IdNr. DE123456789) vorhanden, noch ohne Zuordnungen; Datei cii-en16931-grosshandel.xml (Fixture `cii-en16931-grosshandel`, Position 1 „Salatgurken“ mit Artikelnummer 1001 und GTIN, Rechnungsnummer mit Präfix `E2E` je Lauf eindeutig)
+Route: /finanzen/belege/neu · Breite: Desktop (≥ 1280 px) · Spec: ja
+Vorbedingung: Rechnungssteller „Großhandel Muster GmbH“ ohne gemerkte Zuordnungen; eine Ware mit Präfix `E2E` und genau einem Gebinde (z. B. „E2E Saft …“, „1l Flasche“); Kategorie „Getränke“; Zahlweg „Bank“. Zwei XML-Dateien aus der Fixture `cii-en16931-grosshandel` mit den Rechnungsnummern `E2E-E3-001` und `E2E-E3-002` (Spec legt sie per `setInputFiles` als Puffer an).
 
-1. Datei in das Datei-Input laden
-   Erwartet: Entwurf mit vier Kategorie-Posten; je Posten ein Icon „Ware zuordnen“ und der Schalter „Zuordnung merken“ (aus)
-2. Bei „Salatgurken“ Klick „Ware zuordnen“
-   Erwartet: Dialog mit Position (Text, Menge 2,5 KGM); Hinweis „Wähle Ware und Gebinde …“
-3. Ware „E2E Gurken“, Gebinde „Stück“, Faktor = 4 wählen
-   Erwartet: „= 10 × Stück à … (netto)“ (Menge 2,5 × Faktor 4); Button „Zuordnen“ aktiv
-4. Klick „Zuordnen“
-   Erwartet: Posten ist jetzt in der Tabelle Waren (Anzahl 10, Pfand leer, Betrag unverändert); Schalter „Zuordnung merken“ an; Differenz 0,00 €
-5. Klick „Buchen“
-   Erwartet: Dialog nennt „1 Zuordnung wird gemerkt“ mit „Salatgurken“
-6. Klick „Buchen“ im Dialog
-   Erwartet: Beleg gebucht; auf /finanzen/rechnungssteller zeigt „Großhandel Muster GmbH“ den Knopf „Zuordnungen (1)“
+1. Seite /finanzen/belege/neu öffnen, Datei E2E-E3-001 im Bereich „Beleg-Datei“ hochladen
+   Erwartet: Feld „Rechnungssteller“ = „Großhandel Muster GmbH“, „Rechnungsnummer“ = „E2E-E3-001“, Text „Posten: 199,46 € · Belegsumme: 199,46 € · Differenz: 0,00 €“; an den vier Posten aus der E-Rechnung je „Ware zuordnen“ und „Zuordnung merken“ (nicht gedrückt)
+2. In der Zeile „Salatgurken“ (Tabelle „Kategorien“) Klick Button „Ware zuordnen“
+   Erwartet: Dialog „Ware zuordnen“ mit „Art.-Nr. 1001 · GTIN 4012345000011“ und „Menge: 2,5 Kilogramm · Betrag (netto): 8,12 €“
+3. Feld „Ware“ = „E2E Saft …“ (Gebinde „1l Flasche“ wird gesetzt), Feld „Gebinde je Rechnungseinheit“ = „4“
+   Erwartet: Text „= 10 × 1l Flasche à 0,81 € (netto)“
+4. Klick Button „Zuordnen“
+   Erwartet: Tabelle „Waren“: Ware „E2E Saft …“, Gebinde „1l Flasche“, Anzahl „10“, Preis „0,81“, Pfand leer, Steuersatz „7“, Betrag „8,12 €“; „Zuordnung merken“ gedrückt (`aria-pressed=true`); Differenz „0,00 €“
+5. In der Zeile „Mineralwasser 1,5 l“: Feld „Artikel“ = „E2E Mineralwasser“, Feld „Kategorie“ = „Getränke“, Klick Button „Zuordnung merken“
+6. Feld „Zahlweg“ = „Bank“, Klick Button „Prüfen und buchen“
+   Erwartet: Dialog zeigt „2 Zuordnungen werden gemerkt“, „Salatgurken → E2E Saft … · 1l Flasche · Faktor 4“, „Mineralwasser 1,5 l → Artikel E2E Mineralwasser → Getränke“, „Beim nächsten Beleg dieses Rechnungsstellers werden die Posten daraus vorbelegt.“
+7. Warnungen (Dublette, Kontostand) per Checkbox bestätigen, Klick Button „Buchen“
+   Erwartet: Meldung „Beleg B-… gebucht (Buchung Nr. …)“
+8. Seite /finanzen/rechnungssteller öffnen
+   Erwartet: bei „Großhandel Muster GmbH“ Button „Zuordnungen (2)“
+9. Seite /finanzen/belege/neu öffnen, Datei E2E-E3-002 hochladen
+   Erwartet: Tabelle „Waren“: „E2E Saft …“, „1l Flasche“, Anzahl „10“, Preis „0,81“, „Zuordnung merken“ gedrückt; Tabelle „Kategorien“: Artikel „E2E Mineralwasser“, Kategorie „Getränke“, Anzahl „24“, „Zuordnung merken“ gedrückt; „Wiener Würstchen“ mit „Zuordnung merken“ nicht gedrückt
+10. Checkbox „Rechnung enthält private Positionen“ einschalten, Checkbox „Position 1 ist privat“ einschalten (sichtbare nehmen)
+    Erwartet: kein „E2E Saft …“ mehr in „Waren“; Text „Privatanteil: 8,69 €“, Differenz „0,00 €“
+11. Checkbox „Position 1 ist privat“ ausschalten
+    Erwartet: „E2E Saft …“ wieder in „Waren“, Anzahl „10“, „Zuordnung merken“ gedrückt; Differenz „0,00 €“
+12. Klick Button „Entwurf verwerfen“, im Dialog „Entwurf verwerfen?“ Klick Button „Verwerfen“
+    Erwartet: Weiterleitung auf /finanzen/belege. Aufräumen: Zuordnungen von „Großhandel Muster GmbH“ löschen (nächster Ablauf)
 
-### E-Rechnung: Vorbelegung aus Zuordnung
+### Zuordnungen eines Rechnungsstellers ansehen und löschen
 
-Route: /finanzen/belege/neu · Breite: Desktop · Spec: ja
-Vorbedingung: nach „E-Rechnung: Ware zuordnen und Zuordnung merken“ (Zuordnung Artikelnummer 1001 → „E2E Gurken“, Faktor 4); zweiter Beleg mit anderer Rechnungsnummer (Präfix `E2E`) aus derselben Fixture
+Route: /finanzen/rechnungssteller · Breite: Desktop (Karten zusätzlich Telefon) · Spec: ja
+Vorbedingung: nach dem Ablauf oben: „Großhandel Muster GmbH“ hat die Zuordnungen „Salatgurken“ (Art.-Nr. 1001) und „Mineralwasser 1,5 l“ (Art.-Nr. 2002)
 
-1. Datei cii-en16931-grosshandel.xml mit neuer Rechnungsnummer laden
-   Erwartet: „Salatgurken“ steht in der Tabelle Waren (Ware „E2E Gurken“, Anzahl 10, Pfand leer), Schalter „Zuordnung merken“ an; die übrigen drei Posten sind Kategorie-Posten mit Schalter aus; Differenz 0,00 €
-2. Bei „Mineralwasser 1,5 l“ den Artikel „E2E Mineralwasser“ und eine Kategorie wählen, Schalter „Zuordnung merken“ einschalten
-   Erwartet: Schalter an
-3. Beim Waren-Posten „Salatgurken“ den Schalter „Zuordnung merken“ ausschalten, Klick „Buchen“
-   Erwartet: Dialog nennt „1 Zuordnung wird gemerkt“ („Mineralwasser 1,5 l“), nicht die Gurken
-4. Klick „Buchen“ im Dialog; danach dritten Beleg (neue Rechnungsnummer) laden
-   Erwartet: „Mineralwasser 1,5 l“ ist Kategorie-Posten mit Artikel „E2E Mineralwasser“ und der gewählten Kategorie, Schalter an; „Salatgurken“ weiter als Waren-Posten (Zuordnung unverändert, Faktor 4)
-5. Klick „Entwurf verwerfen“, Klick „Verwerfen“
+1. Seite /finanzen/rechnungssteller öffnen, Klick Button „Zuordnungen (2)“ in der Zeile „Großhandel Muster GmbH“
+   Erwartet: Dialog „Zuordnungen: Großhandel Muster GmbH“, Spalten „Rechnungstext“, „Schlüssel“, „Ziel“, „Gemerkt“, „Beleg“; Zeile „Mineralwasser 1,5 l“ · „Art.-Nr. 2002“ · „Artikel: E2E Mineralwasser → Getränke“; Zeile „Salatgurken“ · „Art.-Nr. 1001“ · „Ware: E2E Saft … · 1l Flasche · Faktor 4“; unter „Gemerkt“ Datum und Link „Testuser2“; Beleg-Link auf den gebuchten Beleg (Telefon: Karten statt Tabelle)
+2. Klick Button „Zuordnung „Mineralwasser 1,5 l“ löschen“ (sichtbaren nehmen)
+   Erwartet: Rückfrage „Zuordnung löschen?“ mit „„Mineralwasser 1,5 l“ (Art.-Nr. 2002) wird nicht mehr vorbelegt. Bereits gebuchte Belege bleiben unverändert.“
+3. Klick Button „Löschen“
+   Erwartet: Zeile „Mineralwasser 1,5 l“ weg, „Salatgurken“ bleibt
+4. Klick Button „Zuordnung „Salatgurken“ löschen“, in der Rückfrage Klick Button „Löschen“
+   Erwartet: Text „Keine Zuordnungen gemerkt.“
+5. Taste Escape
+   Erwartet: Button „Zuordnungen (0)“ ist deaktiviert
 
-### E-Rechnung: Teilübernahme mit Waren-Posten
+### E-Rechnung mit unbekanntem Rechnungssteller (Telefon, Layout)
 
-Route: /finanzen/belege/neu · Breite: Desktop · Spec: ja
-Vorbedingung: Zuordnung für „Salatgurken“ vorhanden (siehe oben); Fixture cii-en16931-grosshandel mit neuer Rechnungsnummer (Präfix `E2E`)
+Route: /finanzen/belege/neu · Breite: Telefon · Spec: nein (nur Layout, durch Layout-Smoke abgedeckt)
+Vorbedingung: XML aus der Fixture `cii-en16931-grosshandel` mit Verkäufer „E2E Sehr langer Lieferantenname Großmarkt GmbH & Co. KG“, USt-IdNr. DE999999999 (noch nicht angelegt)
 
-1. Datei laden
-   Erwartet: Waren-Posten „Salatgurken“ vorbelegt
-2. Schalter „Rechnung enthält private Positionen“ einschalten, „Position 1 ist privat“ einschalten
-   Erwartet: Waren-Posten „Salatgurken“ verschwindet aus der Tabelle Waren; Differenz 0,00 € (Privatanteil)
-3. „Position 1 ist privat“ ausschalten
-   Erwartet: der Waren-Posten kommt aus der Zuordnung zurück (Anzahl 10, Merken an)
-4. Klick „Entwurf verwerfen“, Klick „Verwerfen“
-
-### Rechnungssteller: Zuordnungen ansehen und löschen
-
-Route: /finanzen/rechnungssteller · Breite: Desktop (Telefon nur Layout) · Spec: ja
-Vorbedingung: „Großhandel Muster GmbH“ hat mindestens die Zuordnung „Salatgurken“ (Artikelnummer 1001) aus den Abläufen oben
-
-1. Klick Button „Zuordnungen (n)“ bei „Großhandel Muster GmbH“
-   Erwartet: Dialog mit Tabelle (Telefon: Karten): Text „Salatgurken“, Schlüssel „Artikelnummer 1001“, Ziel „Ware: E2E Gurken · Stück · Faktor 4“, gemerkt am, von (Testuser2 als StatusName), Beleg-Link
-2. Klick „Löschen“ bei der Zeile „Salatgurken“
-   Erwartet: Rückfrage mit dem Text der Zuordnung
-3. Klick „Löschen“ in der Rückfrage
-   Erwartet: Zeile verschwindet; der Knopf zeigt „Zuordnungen (n−1)“ (bei 0 deaktiviert); ein neuer Beleg aus der Fixture hat „Salatgurken“ wieder als Kategorie-Posten
+1. Datei im Beleg-Upload wählen
+   Erwartet: Alert „Rechnungssteller nicht gefunden“ mit vollständigem Text „(USt-IdNr. DE999999999).“; Button „Rechnungssteller „…“ anlegen“ bricht um und liegt innerhalb des Alerts (nicht klicken)
+2. Posten-Karten prüfen
+   Erwartet: Buttons „Ware zuordnen“, „Zuordnung merken“, „Posten N entfernen“ nebeneinander, je ≥ 42 × 42 px; kein horizontales Scrollen
+3. Klick Button „Entwurf verwerfen“, Klick „Verwerfen“
+   Erwartet: Weiterleitung auf /finanzen/belege
