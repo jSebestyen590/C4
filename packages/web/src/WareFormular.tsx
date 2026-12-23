@@ -1,4 +1,5 @@
 import { Alert, Button, Modal, Stack } from '@mantine/core';
+import { vollbildModalProps } from './modalProps';
 import { useMediaQuery } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -91,7 +92,8 @@ export function WareFormular({
       <Modal
         opened
         onClose={onClose}
-        fullScreen={mobil}
+        {...vollbildModalProps(mobil)}
+        closeOnEscape={!neuesGebinde && !kategorieBearbeiten}
         title={ware ? 'Ware bearbeiten' : 'Ware anlegen'}
       >
         <form onSubmit={onSubmit}>

@@ -333,6 +333,7 @@ Branch `e-rechnung-zuordnung`, PR #182 (offen, `main` mit #181 eingemergt), auf 
 (Unique-Index), nächste freie Nummer `0413`. Unit-Tests shared/api/web grün; `pnpm e2e` gegen dev 351 grün, 1 fremder Fehler
 (`protokoll-suche.spec.ts`). Browser-Check auf dev: alle drei Prüfabläufe unten bestanden (Testbeleg B-2026-0068, Zuordnungen danach gelöscht).
 
+- **Vollbild-Modals (iOS):** `modalProps.ts` (`vollbildModalProps`: `lockScroll` aus, `overscroll contain`, `inner` bis unten) in `WareFormular`/`WarenlisteModal`/`MonitorVorschauModal`; `closeOnEscape` des unteren Geschwister-Modals aus, solange das obere offen ist.
 - **shared:** `eRechnung/eRechnungZuordnung.ts` (`positionsSchluessel`, `positionsSchluesselKandidaten`, `zuordnungFinden`),
   `eRechnung/eRechnungVorbelegung.ts` (Waren-Posten und Kategorie-Zuordnung, Vorrang vor Pfand), `belege.ts` (`eRechnungPosition` und
   `zuordnungMerken` an Posten, `belegVereinsPosten`, `PositionsZuordnungDto`, `zuordnungen` in `ERechnungLesenDto`, `zuordnungAnzahl`).

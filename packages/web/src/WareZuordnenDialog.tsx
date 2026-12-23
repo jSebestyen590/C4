@@ -62,7 +62,7 @@ export function WareZuordnenDialog({
 
   return (
     <>
-      <Modal opened onClose={onClose} title="Ware zuordnen" size="md">
+      <Modal opened onClose={onClose} title="Ware zuordnen" size="md" closeOnEscape={!bearbeiten}>
         <Stack>
           <Stack gap={2} data-testid="rechnungsposition">
             <Text fw={600} style={{ overflowWrap: 'anywhere' }}>
