@@ -22,7 +22,12 @@ import {
   privatanteilBerechnen,
   ustAbweichungen,
   pruefungZusammenfuehren,
+  faktorMilliAus,
+  positionsSchluessel,
+  positionsSchluesselKandidaten,
+  zuordnungFinden,
   type ERechnung,
+  type PositionsZuordnung,
 } from './index';
 import ciiEn16931Grosshandel from './fixtures/cii-en16931-grosshandel';
 import ciiFalscheSumme from './fixtures/cii-falsche-summe';
@@ -334,7 +339,7 @@ describe('eRechnungVorbelegung', () => {
       positionen: [{ ...m.positionen[0]!, text: 'x'.repeat(250) }],
       nachlaesse: [],
     };
-    expect(eRechnungVorbelegung(lang).posten[0]?.text).toHaveLength(100);
+    expect((eRechnungVorbelegung(lang).posten[0] as { text: string }).text).toHaveLength(100);
   });
 
   it('turns a Gutschrift into negative amounts that still pass', () => {
@@ -396,6 +401,164 @@ describe('eRechnungVorbelegung', () => {
     const { v, daten } = entwurf('ubl-xrechnung-rechnung.xml');
     expect(v.belegsummeCent).toBe(13328);
     expect(belegPruefen(daten, KONTEXT)).toEqual([]);
+  });
+});
+
+describe('Positions-Zuordnung', () => {
+  const pos = (p: Partial<ERechnung['positionen'][number]>) =>
+    ({
+      text: 'Cola 12 x 1l',
+      artikelnummer: null,
+      gtin: null,
+      ...p,
+    }) as ERechnung['positionen'][number];
+
+  it('builds keys: Artikelnummer, GTIN, then normalised text', () => {
+    expect(positionsSchluessel(pos({ artikelnummer: ' 4711 ', gtin: '123' }))).toEqual({
+      schluesselArt: 'artikelnummer',
+      schluessel: '4711',
+    });
+    expect(positionsSchluessel(pos({ gtin: ' 4000 ' }))).toEqual({
+      schluesselArt: 'gtin',
+      schluessel: '4000',
+    });
+    expect(positionsSchluessel(pos({ text: '  Cola   12 X 1L ' }))).toEqual({
+      schluesselArt: 'text',
+      schluessel: 'cola 12 x 1l',
+    });
+    expect(positionsSchluessel(pos({ text: '   ' }))).toBeNull();
+    expect(positionsSchluesselKandidaten(pos({ artikelnummer: '1', gtin: '2' }))).toHaveLength(3);
+  });
+
+  it('finds the first candidate with a mapping', () => {
+    const z = [
+      { schluesselArt: 'text', schluessel: 'cola 12 x 1l' },
+      { schluesselArt: 'gtin', schluessel: '2' },
+    ] as const;
+    expect(zuordnungFinden(z, pos({ gtin: '2' }))).toBe(z[1]);
+    expect(zuordnungFinden(z, pos({ gtin: '3' }))).toBe(z[0]);
+    expect(zuordnungFinden(z, pos({ text: 'Anderes' }))).toBeNull();
+  });
+
+  it('derives the factor from booked count and quantity', () => {
+    expect(faktorMilliAus(24000, 2000)).toBe(12000);
+    expect(faktorMilliAus(-24000, 2000)).toBe(12000);
+    expect(faktorMilliAus(1000, 0)).toBeNull();
+    expect(faktorMilliAus(0, 1000)).toBeNull();
+  });
+
+  const modell = (): ERechnung => {
+    const m = modellVon('cii-pfand-leergut.xml');
+    const p = m.positionen.find((x) => !/pfand|leergut/i.test(x.text))!;
+    return {
+      ...m,
+      positionen: [{ ...p, artikelnummer: 'A1', mengeMilli: 2000, nettoCent: 2400 }],
+      nachlaesse: [],
+    };
+  };
+
+  it('turns a Ware mapping into a Ware item with factor, exact amount and no deposit', () => {
+    const z: PositionsZuordnung[] = [
+      {
+        schluesselArt: 'artikelnummer',
+        schluessel: 'A1',
+        ziel: 'ware',
+        wareId: 'w1',
+        gebindeId: 'g1',
+        faktorMilli: 12000,
+        kategorieId: 'k1',
+      },
+    ];
+    const v = eRechnungVorbelegung(modell(), 'alt', z);
+    expect(v.posten[0]).toEqual({
+      art: 'ware',
+      wareId: 'w1',
+      gebindeId: 'g1',
+      kategorieId: 'k1',
+      anzahlMilli: 24000,
+      einzelpreisCent: 100,
+      gesamtCent: 2400,
+      steuersatz: modell().positionen[0]!.steuersatz,
+      pfandCent: null,
+      eRechnungPosition: 0,
+      zuordnungMerken: true,
+    });
+  });
+
+  it('turns a Kategorie mapping into a Kategorie item with the mapped Artikel', () => {
+    const z: PositionsZuordnung[] = [
+      {
+        schluesselArt: 'artikelnummer',
+        schluessel: 'A1',
+        ziel: 'kategorie',
+        artikel: 'Kopierpapier',
+        kategorieId: 'k2',
+      },
+    ];
+    const v = eRechnungVorbelegung(modell(), 'alt', z);
+    expect(v.posten[0]).toMatchObject({
+      art: 'kategorie',
+      text: 'Kopierpapier',
+      kategorieId: 'k2',
+      anzahlMilli: 2000,
+      gesamtCent: 2400,
+      eRechnungPosition: 0,
+      zuordnungMerken: true,
+    });
+  });
+
+  it('wins over the Pfand detection and keeps the sign of a Gutschrift', () => {
+    const m = modellVon('cii-pfand-leergut.xml');
+    const pfand = m.positionen.find((p) => p.text.startsWith('Pfand Kasten'))!;
+    const z: PositionsZuordnung[] = [
+      {
+        schluesselArt: 'text',
+        schluessel: pfand.text.toLowerCase().replace(/\s+/g, ' ').trim(),
+        ziel: 'ware',
+        wareId: 'w1',
+        gebindeId: 'g1',
+        faktorMilli: 1000,
+        kategorieId: null,
+      },
+    ];
+    const v = eRechnungVorbelegung(
+      { ...m, typ: '381', positionen: [pfand], nachlaesse: [] },
+      null,
+      z,
+    );
+    expect(v.posten[0]).toMatchObject({
+      art: 'ware',
+      gesamtCent: -pfand.nettoCent,
+      kategorieId: null,
+    });
+    expect(v.hinweise.some((h) => h.includes('Pfand/Leergut erkannt'))).toBe(false);
+  });
+
+  it('belegVereinsPosten drops private Ware items too', () => {
+    const daten = belegEntwurfDatenSchema.parse({
+      posten: [
+        {
+          art: 'ware',
+          wareId: 'w',
+          gebindeId: 'g',
+          anzahlMilli: 1000,
+          einzelpreisCent: 100,
+          steuersatz: 700,
+          eRechnungPosition: 0,
+        },
+        {
+          art: 'ware',
+          wareId: 'w',
+          gebindeId: 'g',
+          anzahlMilli: 1000,
+          einzelpreisCent: 100,
+          steuersatz: 700,
+          eRechnungPosition: 1,
+        },
+      ],
+      privat: { positionen: [0], mitgliedId: null },
+    });
+    expect(belegVereinsPosten(daten).posten).toHaveLength(1);
   });
 });
 

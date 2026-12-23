@@ -2189,6 +2189,34 @@ export const finRechnungVersand = pgTable('fin_rechnung_versand', {
   gesendetAm: timestamp('gesendet_am', { withTimezone: true }).notNull(),
 });
 
+/**
+ * Stored mapping of an e-invoice position to a Ware (+ Gebinde, `faktorMilli` = Gebinde per invoice unit) or to an
+ * Artikel with Kategorie, per Rechnungssteller. Unique index `fin_positions_zuordnungen_schluessel_idx` on
+ * (`rechnungsstellerId`, `schluesselArt`, `schluessel`). A setting, not booking material: deleted for real.
+ */
+export const finPositionsZuordnungen = pgTable('fin_positions_zuordnungen', {
+  id: text('id').primaryKey(),
+  rechnungsstellerId: text('rechnungssteller_id')
+    .notNull()
+    .references(() => finRechnungssteller.id),
+  schluesselArt: text('schluessel_art').$type<'artikelnummer' | 'gtin' | 'text'>().notNull(),
+  schluessel: text('schluessel').notNull(),
+  /** Last invoice text (display only). */
+  text: text('text').notNull(),
+  ziel: text('ziel').$type<'ware' | 'kategorie'>().notNull(),
+  wareId: text('ware_id').references(() => waren.id),
+  gebindeId: text('gebinde_id').references(() => gebinde.id),
+  faktorMilli: integer('faktor_milli'),
+  artikelId: text('artikel_id').references(() => finArtikel.id),
+  kategorieId: text('kategorie_id').references(() => finKonten.id),
+  /** Beleg it was learned from last. */
+  belegId: text('beleg_id').references(() => finBelege.id),
+  /** Cognito sub. */
+  gemerktVon: text('gemerkt_von').notNull(),
+  gemerktAm: timestamp('gemerkt_am', { withTimezone: true }).notNull(),
+});
+export type FinPositionsZuordnungRow = typeof finPositionsZuordnungen.$inferSelect;
+
 /** The PDF of a Rechnung in the archive bucket (insert-only, one file per Rechnung). */
 export const finRechnungDateien = pgTable('fin_rechnung_dateien', {
   rechnungId: text('rechnung_id')

@@ -31,6 +31,7 @@ import {
   type BelegDubletteDto,
   type BelegEntwurfDaten,
   type ERechnungLesenDto,
+  type PositionsZuordnungDto,
   artikelAendernSchema,
   belegeAbfrageSchema,
   type ArtikelDto,
@@ -616,6 +617,27 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
           return c.json({ ok: true });
         },
       )
+      .get('/finanzen/rechnungssteller/:id/zuordnungen', auth, finanzenLesen, async (c) => {
+        const [liste, mitglied] = await Promise.all([
+          deps.finanzen.zuordnungen(c.req.param('id')),
+          finanzenMitglieder(),
+        ]);
+        return c.json<PositionsZuordnungDto[]>(
+          liste.map((z) => ({ ...z, gemerktVon: mitglied(z.gemerktVon) })),
+        );
+      })
+      .delete(
+        '/finanzen/rechnungssteller/:id/zuordnungen/:zid',
+        auth,
+        finanzenBuchen,
+        async (c) => {
+          gefunden(
+            await deps.finanzen.zuordnungLoeschen(c.req.param('id'), c.req.param('zid')),
+            'Zuordnung nicht gefunden',
+          );
+          return c.json({ ok: true });
+        },
+      )
       .get(
         '/finanzen/belege',
         auth,
@@ -691,6 +713,7 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
             dublette: null,
             bezugBeleg: null,
             kategorieId: null,
+            zuordnungen: [],
           };
           if (modell) {
             const treffer = rechnungsstellerFinden(
@@ -700,6 +723,9 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
             const historie = treffer
               ? await deps.finanzen.rechnungsstellerHistorie(treffer.id, modell.nummer)
               : null;
+            const zuordnungen = treffer
+              ? await deps.finanzen.zuordnungenFuerVorbelegung(treffer.id)
+              : [];
             // The booked Beleg the invoice refers to (BT-25), found like the duplicate check.
             let bezugBeleg: BelegDubletteDto | null = null;
             if (treffer)
@@ -712,7 +738,8 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
             dto = {
               ...dto,
               bezugBeleg,
-              vorschlag: eRechnungVorbelegung(modell, historie?.kategorieId ?? null),
+              vorschlag: eRechnungVorbelegung(modell, historie?.kategorieId ?? null, zuordnungen),
+              zuordnungen,
               rechnungsstellerId: treffer?.id ?? null,
               neuerRechnungssteller: treffer
                 ? null

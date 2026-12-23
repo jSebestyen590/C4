@@ -1,5 +1,6 @@
 import { einzelpreisAusGesamt, postenBetrag, type BelegKorrektur } from '../belege';
 import { E_RECHNUNG_TYP_GUTSCHRIFT, type ERechnung } from './eRechnungTypen';
+import { zuordnungFinden, type PositionsZuordnung } from './eRechnungZuordnung';
 
 /** Rounds half away from zero. */
 const runde = (x: number): number => (x < 0 ? -Math.round(-x) : Math.round(x));
@@ -15,6 +16,27 @@ export interface ERechnungVorschlagKategoriePosten {
   steuersatz: number;
   /** Index into `ERechnung.positionen`; absent for allowances and charges on document level. */
   eRechnungPosition?: number;
+  /** Set for items prefilled from a stored mapping: remember it again when booking. */
+  zuordnungMerken?: boolean;
+}
+
+/**
+ * One Ware item from a stored mapping (shape of `belegPostenWareSchema`): never carries a deposit, the
+ * invoice is authoritative (a deposit counts only as its own Leergut position). `gesamtCent` is the exact
+ * (discounted) net line amount of the position.
+ */
+export interface ERechnungVorschlagWarePosten {
+  art: 'ware';
+  wareId: string;
+  gebindeId: string;
+  kategorieId: string | null;
+  anzahlMilli: number;
+  einzelpreisCent: number;
+  gesamtCent: number;
+  steuersatz: number;
+  pfandCent: null;
+  eRechnungPosition: number;
+  zuordnungMerken: true;
 }
 
 /**
@@ -31,7 +53,9 @@ export interface ERechnungVorschlagLeergutPosten {
 }
 
 export type ERechnungVorschlagPosten =
-  ERechnungVorschlagKategoriePosten | ERechnungVorschlagLeergutPosten;
+  | ERechnungVorschlagKategoriePosten
+  | ERechnungVorschlagWarePosten
+  | ERechnungVorschlagLeergutPosten;
 
 /** Positions whose text names a deposit or returned empties. */
 const PFAND_TEXT = /pfand|leergut/i;
@@ -57,11 +81,15 @@ const kuerzen = (t: string): string => (t.length > TEXT_MAX ? `${t.slice(0, TEXT
  * Prefill of a Beleg draft from an e-invoice: Netto mode, one Kategorie item per position (exact line
  * amount as `gesamtCent`), allowances and charges on document level as own items, rounding differences per
  * tax rate as `korrekturen`. `kategorieId` is the suggested Kategorie for all items (null: the user picks).
- * A Gutschrift (381) gets negative amounts; its Belegsumme is negative.
+ * A Gutschrift (381) gets negative amounts; its Belegsumme is negative. A position with a stored mapping
+ * (`zuordnungen` of the Rechnungssteller, key Artikelnummer, GTIN, then text) becomes a Ware item
+ * (count = quantity times factor) or a Kategorie item with the mapped Artikel name and Kategorie; a mapping
+ * wins over the Pfand/Leergut detection by text.
  */
 export function eRechnungVorbelegung(
   modell: ERechnung,
   kategorieId: string | null = null,
+  zuordnungen: readonly PositionsZuordnung[] = [],
 ): ERechnungVorschlag {
   const gutschrift = modell.typ === E_RECHNUNG_TYP_GUTSCHRIFT;
   const vorzeichen = gutschrift ? -1 : 1;
@@ -83,6 +111,35 @@ export function eRechnungVorbelegung(
   const posten: ERechnungVorschlagPosten[] = modell.positionen.map((p, i) => {
     const gesamtCent = vorzeichen * p.nettoCent;
     const text = kuerzen(p.text.trim() || `Position ${p.nummer ?? i + 1}`);
+    const z = zuordnungFinden(zuordnungen, p);
+    if (z?.ziel === 'ware') {
+      const anzahlMilli = runde((p.mengeMilli * z.faktorMilli) / 1000);
+      return {
+        art: 'ware',
+        wareId: z.wareId,
+        gebindeId: z.gebindeId,
+        kategorieId: z.kategorieId ?? kategorieId,
+        anzahlMilli,
+        einzelpreisCent: einzelpreisAusGesamt(gesamtCent, anzahlMilli),
+        gesamtCent,
+        steuersatz: p.steuersatz,
+        pfandCent: null,
+        eRechnungPosition: i,
+        zuordnungMerken: true,
+      };
+    }
+    if (z?.ziel === 'kategorie')
+      return {
+        art: 'kategorie',
+        kategorieId: z.kategorieId,
+        text: kuerzen(z.artikel),
+        anzahlMilli: p.mengeMilli,
+        einzelpreisCent: einzelpreisAusGesamt(gesamtCent, p.mengeMilli),
+        gesamtCent,
+        steuersatz: p.steuersatz,
+        eRechnungPosition: i,
+        zuordnungMerken: true,
+      };
     if (PFAND_TEXT.test(p.text) && p.mengeMilli !== 0 && gesamtCent !== 0) {
       pfandAnzahl++;
       const menge = Math.abs(p.mengeMilli);
