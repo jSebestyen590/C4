@@ -4,7 +4,6 @@ import {
   anschriftFelder,
   datumAus,
   emailAusHyperlink,
-  empfaengerName,
   empfaengerNameMitZusatz,
   gebindeVorschlag,
   norm,
