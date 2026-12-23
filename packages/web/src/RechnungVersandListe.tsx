@@ -1,8 +1,7 @@
 import { Badge, Group, Paper, Spoiler, Stack, Text } from '@mantine/core';
 import type { RechnungVersandDto } from '@c4/shared';
-import { BereichLink } from './BereichLink';
 import { formatDatumZeit } from './datum';
-import { mitgliedLink, mitgliedName } from './mitglied';
+import { mitgliedName } from './mitglied';
 import { StatusName } from './StatusAnzeige';
 
 /** True when at least one entry went out successfully (mail without error, or marked as sent). */
@@ -31,9 +30,7 @@ function Eintrag({ v }: Readonly<{ v: RechnungVersandDto }>) {
             <Text span c="dimmed">
               Von:{' '}
             </Text>
-            <BereichLink to={mitgliedLink(v.gesendetVon)} underline="never">
-              <StatusName status={v.gesendetVon.status}>{mitgliedName(v.gesendetVon)}</StatusName>
-            </BereichLink>
+            <StatusName status={v.gesendetVon.status}>{mitgliedName(v.gesendetVon)}</StatusName>
           </Text>
         )}
         {manuell ? (
