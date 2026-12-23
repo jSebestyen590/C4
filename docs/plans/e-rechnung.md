@@ -299,7 +299,7 @@ Rechnungstext und Kategorie aus dem letzten Beleg. Gelernte Zuordnung, keine KI 
   Unique-Index (neue ersetzt alte). Leergut-Posten werden nicht gemerkt.
 - Routen: `GET /finanzen/rechnungssteller/:id/zuordnungen` (`finanzen:lesen`: Schlüssel, Text, Ziel mit Ware-Name, Gebinde-Bezeichnung,
   Faktor bzw. Artikel, Kategorie-Name, gemerkt am/von mit `username`/`status`, Beleg-Nummer/Id), `DELETE
-  /finanzen/rechnungssteller/:id/zuordnungen/:zid` (`finanzen:buchen`); Rechnungssteller-Liste + `zuordnungAnzahl`. Store-Interface und
+/finanzen/rechnungssteller/:id/zuordnungen/:zid` (`finanzen:buchen`); Rechnungssteller-Liste + `zuordnungAnzahl`. Store-Interface und
   Fake ergänzen.
 - Tests: shared (Schlüssel, Finden, Vorbelegung Ware/Kategorie/Faktor/Rabatt/Gutschrift/Vorrang vor Pfand, `belegVereinsPosten` mit Ware),
   Routen über den Fake (Lesen liefert Zuordnungen, Buchen merkt/ersetzt, Liste, Löschen, Rechte).
@@ -325,6 +325,26 @@ Rechnungstext und Kategorie aus dem letzten Beleg. Gelernte Zuordnung, keine KI 
 - `docs/finanzen.md` (Belege: Posten-Arten, E-Rechnung im Beleg, Rechnungssteller; API-Tabelle), `docs/waren.md` (Zugang über Beleg),
   `docs/ui-bausteine.md` (`WareZuordnenDialog`, `RechnungsstellerZuordnungen`), `## Stand der Umsetzung (E3)`, Prüfabläufe (Ware zuordnen
   und buchen, Vorbelegung beim zweiten Beleg, Zuordnung merken für Kategorie, Teilübernahme mit Waren-Posten, Zuordnung löschen).
+
+## Stand der Umsetzung (E3, 12/2026)
+
+Branch `e-rechnung-zuordnung`, PR noch offen (Commits `c44f659e` Phase 1, `7b27b80d` Phase 2, dazu die Doku). Migrationen `0411` (Tabelle) und
+`0412` (Unique-Index), nächste freie Nummer `0413`. **Noch nicht auf dev getestet**: bisher nur Unit- und Fake-Tests; der DB-Zweig
+(`zuordnungenMerken`, Laden für die Vorbelegung) läuft erst auf dev.
+
+- **shared:** `eRechnung/eRechnungZuordnung.ts` (`positionsSchluessel`, `positionsSchluesselKandidaten`, `zuordnungFinden`, `faktorMilliAus`),
+  `eRechnung/eRechnungVorbelegung.ts` (Waren-Posten und Kategorie-Zuordnung, Vorrang vor Pfand), `belege.ts` (`eRechnungPosition` und
+  `zuordnungMerken` an Posten, `belegVereinsPosten`, `PositionsZuordnungDto`, `zuordnungen` in `ERechnungLesenDto`, `zuordnungAnzahl`).
+- **API:** `db/schema.ts`, Migrationen `0411`/`0412`, `finanzenBelege.ts` (`zuordnungenMerken` beim Buchen, `zuordnungenFuerVorbelegung`,
+  Liste, Löschen), `finanzenBelege.fake.ts`, Routen in `routes/finanzen.ts` (`GET`/`DELETE …/rechnungssteller/:id/zuordnungen`).
+- **Web:** `belegFormular.ts` (`wareZuordnen`, Waren-Zweig, `privatUmschalten` mit Zuordnungen), `ZuordnungsAktionen.tsx`,
+  `WareZuordnenDialog.tsx`, `RechnungsstellerZuordnungen.tsx`, `BelegPostenTabellen.tsx`, `BelegPostenZeile.tsx`, `BelegBuchenDialog.tsx`,
+  `pages/FinanzenBelegPage.tsx`, `pages/FinanzenRechnungsstellerPage.tsx`, `finanzenDaten.ts`.
+- **Abweichungen vom Plan:** `gemerkt_von` ohne Fremdschlüssel (Cognito-`sub`, wie anderswo); keine eigene Entwurfsvariante des
+  Waren-Schemas (`belegPostenWareSchema` trägt `eRechnungPosition` direkt); „Ware zuordnen“ nur, wenn das Modell lesbar ist; die Ergebniszeile
+  im Dialog rechnet mit dem Netto-Positionsbetrag.
+- **Offen:** Dokument-Nachlässe (BG-20) bleiben eigene Kategorie-Posten, ob sie je Zuordnung etwas brauchen, wird mit einer echten Metro-Rechnung
+  entschieden; Test auf dev und Browser-Check der Prüfabläufe unten (Entwürfe, noch nicht im Browser bestätigt).
 
 ## A1: Stammdaten für den Ausgang
 
@@ -959,3 +979,61 @@ Vorbedingung: Testuser2 angemeldet; gestellte Rechnung mit PDF (gern direkt nach
    Erwartet:
 
 - Dialog geschlossen; Badge „versendet“ im Kopf; im Abschnitt „Versand“ oben ein neuer Eintrag mit Badge „Selbst versendet“, „Von: Testuser2“ und „Notiz: E2E selbst verschickt“; ein vorhandener „Mail“-Eintrag steht darunter.
+
+### E-Rechnung: Ware zuordnen und Zuordnung merken
+
+Route: /finanzen/belege/neu · Breite: Desktop · Spec: ja
+Vorbedingung: Testuser2 angemeldet; Ware „E2E Gurken“ (Gebinde „Stück“, Warengruppe mit Kategorie) und Rechnungssteller „Großhandel Muster GmbH“ (USt-IdNr. DE123456789) vorhanden, noch ohne Zuordnungen; Datei cii-en16931-grosshandel.xml (Fixture `cii-en16931-grosshandel`, Position 1 „Salatgurken“ mit Artikelnummer 1001 und GTIN, Rechnungsnummer mit Präfix `E2E` je Lauf eindeutig)
+
+1. Datei in das Datei-Input laden
+   Erwartet: Entwurf mit vier Kategorie-Posten; je Posten ein Icon „Ware zuordnen“ und der Schalter „Zuordnung merken“ (aus)
+2. Bei „Salatgurken“ Klick „Ware zuordnen“
+   Erwartet: Dialog mit Position (Text, Menge 2,5 KGM); Hinweis „Wähle Ware und Gebinde …“
+3. Ware „E2E Gurken“, Gebinde „Stück“, Faktor = 4 wählen
+   Erwartet: „= 10 × Stück à … (netto)“ (Menge 2,5 × Faktor 4); Button „Zuordnen“ aktiv
+4. Klick „Zuordnen“
+   Erwartet: Posten ist jetzt in der Tabelle Waren (Anzahl 10, Pfand leer, Betrag unverändert); Schalter „Zuordnung merken“ an; Differenz 0,00 €
+5. Klick „Buchen“
+   Erwartet: Dialog nennt „1 Zuordnung wird gemerkt“ mit „Salatgurken“
+6. Klick „Buchen“ im Dialog
+   Erwartet: Beleg gebucht; auf /finanzen/rechnungssteller zeigt „Großhandel Muster GmbH“ den Knopf „Zuordnungen (1)“
+
+### E-Rechnung: Vorbelegung aus Zuordnung
+
+Route: /finanzen/belege/neu · Breite: Desktop · Spec: ja
+Vorbedingung: nach „E-Rechnung: Ware zuordnen und Zuordnung merken“ (Zuordnung Artikelnummer 1001 → „E2E Gurken“, Faktor 4); zweiter Beleg mit anderer Rechnungsnummer (Präfix `E2E`) aus derselben Fixture
+
+1. Datei cii-en16931-grosshandel.xml mit neuer Rechnungsnummer laden
+   Erwartet: „Salatgurken“ steht in der Tabelle Waren (Ware „E2E Gurken“, Anzahl 10, Pfand leer), Schalter „Zuordnung merken“ an; die übrigen drei Posten sind Kategorie-Posten mit Schalter aus; Differenz 0,00 €
+2. Bei „Mineralwasser 1,5 l“ den Artikel „E2E Mineralwasser“ und eine Kategorie wählen, Schalter „Zuordnung merken“ einschalten
+   Erwartet: Schalter an
+3. Beim Waren-Posten „Salatgurken“ den Schalter „Zuordnung merken“ ausschalten, Klick „Buchen“
+   Erwartet: Dialog nennt „1 Zuordnung wird gemerkt“ („Mineralwasser 1,5 l“), nicht die Gurken
+4. Klick „Buchen“ im Dialog; danach dritten Beleg (neue Rechnungsnummer) laden
+   Erwartet: „Mineralwasser 1,5 l“ ist Kategorie-Posten mit Artikel „E2E Mineralwasser“ und der gewählten Kategorie, Schalter an; „Salatgurken“ weiter als Waren-Posten (Zuordnung unverändert, Faktor 4)
+5. Klick „Entwurf verwerfen“, Klick „Verwerfen“
+
+### E-Rechnung: Teilübernahme mit Waren-Posten
+
+Route: /finanzen/belege/neu · Breite: Desktop · Spec: ja
+Vorbedingung: Zuordnung für „Salatgurken“ vorhanden (siehe oben); Fixture cii-en16931-grosshandel mit neuer Rechnungsnummer (Präfix `E2E`)
+
+1. Datei laden
+   Erwartet: Waren-Posten „Salatgurken“ vorbelegt
+2. Schalter „Rechnung enthält private Positionen“ einschalten, „Position 1 ist privat“ einschalten
+   Erwartet: Waren-Posten „Salatgurken“ verschwindet aus der Tabelle Waren; Differenz 0,00 € (Privatanteil)
+3. „Position 1 ist privat“ ausschalten
+   Erwartet: der Waren-Posten kommt aus der Zuordnung zurück (Anzahl 10, Merken an)
+4. Klick „Entwurf verwerfen“, Klick „Verwerfen“
+
+### Rechnungssteller: Zuordnungen ansehen und löschen
+
+Route: /finanzen/rechnungssteller · Breite: Desktop (Telefon nur Layout) · Spec: ja
+Vorbedingung: „Großhandel Muster GmbH“ hat mindestens die Zuordnung „Salatgurken“ (Artikelnummer 1001) aus den Abläufen oben
+
+1. Klick Button „Zuordnungen (n)“ bei „Großhandel Muster GmbH“
+   Erwartet: Dialog mit Tabelle (Telefon: Karten): Text „Salatgurken“, Schlüssel „Artikelnummer 1001“, Ziel „Ware: E2E Gurken · Stück · Faktor 4“, gemerkt am, von (Testuser2 als StatusName), Beleg-Link
+2. Klick „Löschen“ bei der Zeile „Salatgurken“
+   Erwartet: Rückfrage mit dem Text der Zuordnung
+3. Klick „Löschen“ in der Rückfrage
+   Erwartet: Zeile verschwindet; der Knopf zeigt „Zuordnungen (n−1)“ (bei 0 deaktiviert); ein neuer Beleg aus der Fixture hat „Salatgurken“ wieder als Kategorie-Posten

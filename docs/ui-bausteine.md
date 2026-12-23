@@ -173,6 +173,9 @@ Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und 
 
 ## Dialoge und Hinweise
 
+- `ZuordnungsAktionen` (`ZuordnungsAktionen.tsx`): Icon-Aktionen an einem Posten einer E-Rechnung (nicht Leergut): Schalter „Zuordnung merken“ und bei Kategorie-Posten „Ware zuordnen“. Props `p` (`art`, `eRechnungPosition`, `zuordnungMerken`), `groesse` (36 Tabelle, 42 Handy), `onMerken`, `onWareZuordnen`; `hatZuordnung(p)` sagt, ob sie erscheinen. Genutzt in `BelegPostenTabellen.tsx` und `BelegPostenZeile.tsx`.
+- `WareZuordnenDialog` (`WareZuordnenDialog.tsx`): Modal „Ware zuordnen“ mit der Rechnungsposition, Ware- und Gebinde-Auswahl, Faktor (`ZahlFeld`, Gebinde je Rechnungseinheit) und Ergebniszeile (Anzahl, Preis je Gebinde). Props `position`, `waren`, `onZuordnen(wareId, gebindeId, faktorMilli)`, `onClose`; nur gemountet, solange er offen ist. Genutzt in `FinanzenBelegPage`.
+- `RechnungsstellerZuordnungen` (`RechnungsstellerZuordnungen.tsx`): Modal mit den gemerkten Zuordnungen eines Rechnungsstellers (Tabelle ab `sm`, Karten auf dem Handy), Löschen nach Rückfrage (`BestaetigenDialog`) mit `darfLoeschen`. Props `rechnungssteller`, `darfLoeschen`, `onClose`. Genutzt in `FinanzenRechnungsstellerPage`.
 - `PosteingangGrundDialog` (`PosteingangGrundDialog.tsx`): `BestaetigenDialog` mit Pflicht-Begründung (`Textarea`, höchstens 500 Zeichen); mit `schnellwahl`
   zusätzlich Buttons für häufige Gründe (`VERWERF_SCHNELLWAHL` in `posteingangLogik.ts`), die das Textfeld füllen. Props `titel`, `bestaetigenText`, `hinweis`,
   `onBestaetigt(grund)`. Genutzt für Verwerfen und Wieder öffnen eines Posteingang-Eintrags.

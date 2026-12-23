@@ -59,7 +59,7 @@ Fremdschlüssel. Entnahmen werden beim Buchen FIFO geplant (Bestand zum gewählt
 nie neu berechnet; negativer Bestand ist erlaubt.
 
 **Belege und Lager:** Ein Beleg bucht nichts ins Lager; Einlagerungen und Ware-Posten der Belege gleicht der Lager-Beleg-Abgleich je Ware ab
-(`/finanzen/lager-abgleich`, Diskrepanz auch auf `/lager` und `/waren/:id`; siehe [finanzen.md](./finanzen.md), „Lager-Beleg-Abgleich“). **Warengruppe → Kategorie:**
+(`/finanzen/lager-abgleich`, Diskrepanz auch auf `/lager` und `/waren/:id`; siehe [finanzen.md](./finanzen.md), „Lager-Beleg-Abgleich“). **Ware aus E-Rechnung:** Über „Ware zuordnen“ (Dialog `WareZuordnenDialog`) wird ein Kategorie-Posten einer E-Rechnung zum Ware-Posten; der **Faktor** („Gebinde je Rechnungseinheit“, z. B. Rechnung in Kästen, Gebinde = Flasche → 24) bestimmt die Anzahl in Gebinden (Menge × Faktor). Beim Buchen wird die Zuordnung Position → Ware/Gebinde/Faktor je Rechnungssteller gemerkt und bei der nächsten Rechnung vorbelegt (siehe [finanzen.md](./finanzen.md), „Zuordnungen je Rechnungssteller“). Das Pfand der Ware (`pfandCent`) wird dort nie angesetzt, Pfand zählt nur als Leergut-Posten der Rechnung. **Warengruppe → Kategorie:**
 `warengruppen.kategorie_id` (Aufwandskonto, nullable, an Untergruppen vererbt) schlägt die Kategorie für Ware-Posten vor; gepflegt auf
 `/finanzen/warengruppen-kategorien`.
 
