@@ -1,5 +1,5 @@
 import { Alert, Button, Modal, Stack } from '@mantine/core';
-import { vollbildModalProps } from './modalProps';
+import { useVollbildModal } from './modalProps';
 import { useMediaQuery } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -40,6 +40,7 @@ export function WareFormular({
   const api = useApi();
   const qc = useQueryClient();
   const mobil = useMediaQuery('(max-width: 48em)');
+  const vollbildModal = useVollbildModal(mobil, true);
   const [werte, setWerte] = useState(
     ware ? wareWerte(ware) : { ...leereWareWerte, name: vorbelegterName?.trim() ?? '' },
   );
@@ -92,7 +93,7 @@ export function WareFormular({
       <Modal
         opened
         onClose={onClose}
-        {...vollbildModalProps(mobil)}
+        {...vollbildModal}
         closeOnEscape={!neuesGebinde && !kategorieBearbeiten}
         title={ware ? 'Ware bearbeiten' : 'Ware anlegen'}
       >

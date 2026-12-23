@@ -1,4 +1,5 @@
 import type { ModalProps } from '@mantine/core';
+import { useSeitenScrollSperre } from './seitenScrollSperre';
 
 /**
  * Props for a Modal that is full screen on the phone. On iOS Safari react-remove-scroll (Mantine's
@@ -19,4 +20,10 @@ export function vollbildModalProps(
         }
       : undefined,
   };
+}
+
+/** `vollbildModalProps` plus the iOS-safe page scroll lock while the phone modal is open. */
+export function useVollbildModal(mobil: boolean | undefined, offen: boolean) {
+  useSeitenScrollSperre(!!mobil && offen);
+  return vollbildModalProps(mobil);
 }
