@@ -51,6 +51,7 @@ import { PosteingangMailKopf } from '../PosteingangMailKopf';
 import { posteingangPfad } from '../posteingangLogik';
 import { BelegPostenTabellen, type PostenBetraege } from '../BelegPostenTabellen';
 import { BelegNeueWare } from '../BelegNeueWare';
+import { BelegWareBearbeiten } from '../BelegWareBearbeiten';
 import { FeldZeile } from '../FeldZeile';
 import {
   blurWaehltMarkierte,
@@ -88,6 +89,7 @@ import {
   gemerkteZuordnungen,
   vorschlagUebernehmen,
   wareZuordnen,
+  gebindeNachWareBearbeitung,
   zuordnungMerkenUmschalten,
   neuerPosten,
   POSTEN_REIHENFOLGE,
@@ -249,6 +251,10 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
   };
   // "Neue Ware anlegen": the row (item key) and the typed name.
   const [neueWare, setNeueWare] = useState<{ key: string; name: string } | null>(null);
+  // "Ware bearbeiten" of an item: the Ware as it was when the form opened (to tell a new Gebinde apart).
+  const [wareBearbeiten, setWareBearbeiten] = useState<{ key: string; ware: BelegWareDto } | null>(
+    null,
+  );
   const { can } = useAuth();
   const timer = useRef<number | undefined>(undefined);
   const kette = useRef<Promise<unknown>>(Promise.resolve());
@@ -631,16 +637,13 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
     position: NonNullable<typeof wareZuordnenPosition>,
     wareId: string,
     gebindeId: string,
-    faktorMilli: number,
   ) => {
     const ware = (belegWaren.data ?? []).find((w) => w.id === wareId);
     if (!ware) return;
     aendern((f) => ({
       ...f,
       posten: postenSortieren(
-        f.posten.map((p) =>
-          p.key === key ? wareZuordnen(p, position, ware, gebindeId, faktorMilli) : p,
-        ),
+        f.posten.map((p) => (p.key === key ? wareZuordnen(p, position, ware, gebindeId) : p)),
       ),
     }));
     setWareZuordnenKey(null);
@@ -658,6 +661,30 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
     postenAendern(key, warePatch(waren, aufwand, ware.id, saetzeAm));
     fokusAnzahl(key);
   };
+  // A Ware edited in the Beleg: reload the list, then select a Gebinde added meanwhile in the item (see
+  // `gebindeNachWareBearbeitung`).
+  const wareBearbeitet = async (key: string, vorher: BelegWareDto) => {
+    await qc.invalidateQueries({ queryKey: finanzenKeys.belegWaren });
+    const nachher = (qc.getQueryData<BelegWareDto[]>(finanzenKeys.belegWaren) ?? []).find(
+      (w) => w.id === vorher.id,
+    );
+    const p = form.posten.find((x) => x.key === key);
+    if (!p) return;
+    const patch = gebindeNachWareBearbeitung(
+      vorher,
+      nachher,
+      p.gebindeId,
+      p.eRechnungPosition === null,
+    );
+    if (patch) postenAendern(key, patch);
+  };
+  const wareBearbeitenFn = can('waren:verwalten')
+    ? (key: string) => {
+        const p = form.posten.find((x) => x.key === key);
+        const ware = (belegWaren.data ?? []).find((w) => w.id === p?.wareId);
+        if (ware) setWareBearbeiten({ key, ware });
+      }
+    : undefined;
   const postenHinzu = (art: BelegPostenArt = 'ware') => {
     const neu = neuerPosten(
       form.posten.filter((p) => p.art === art).at(-1)?.steuersatz ??
@@ -1028,6 +1055,7 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
                   onNeueWare={neueWareFn}
                   onZuordnungMerken={zuordnungMerken}
                   onWareZuordnen={eRechnung?.modell ? setWareZuordnenKey : undefined}
+                  onWareBearbeiten={wareBearbeitenFn}
                   onAendern={postenAendern}
                   onEntfernen={postenEntfernen}
                 />
@@ -1053,6 +1081,7 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
                       onWareZuordnen={
                         eRechnung?.modell ? () => setWareZuordnenKey(p.key) : undefined
                       }
+                      onWareBearbeiten={wareBearbeitenFn && (() => wareBearbeitenFn(p.key))}
                       onAendern={(patch) => postenAendern(p.key, patch)}
                       onEntfernen={() => postenEntfernen(p.key)}
                     />
@@ -1377,14 +1406,9 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
           <WareZuordnenDialog
             position={wareZuordnenPosition}
             waren={belegWaren.data ?? []}
-            onZuordnen={(wareId, gebindeId, faktorMilli) =>
-              wareZuordnenAnwenden(
-                wareZuordnenKey,
-                wareZuordnenPosition,
-                wareId,
-                gebindeId,
-                faktorMilli,
-              )
+            wareBearbeitenErlaubt={can('waren:verwalten')}
+            onZuordnen={(wareId, gebindeId) =>
+              wareZuordnenAnwenden(wareZuordnenKey, wareZuordnenPosition, wareId, gebindeId)
             }
             onClose={() => setWareZuordnenKey(null)}
           />
@@ -1394,6 +1418,13 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
             name={neueWare.name}
             onAngelegt={(ware) => void wareAngelegt(neueWare.key, ware)}
             onClose={() => setNeueWare(null)}
+          />
+        )}
+        {wareBearbeiten && (
+          <BelegWareBearbeiten
+            wareId={wareBearbeiten.ware.id}
+            onGespeichert={() => void wareBearbeitet(wareBearbeiten.key, wareBearbeiten.ware)}
+            onClose={() => setWareBearbeiten(null)}
           />
         )}
         {verwerfen && (

@@ -2331,7 +2331,7 @@ describe('finanzen', () => {
           expect(z.find((x) => x.schluessel === '1001')).toMatchObject({
             schluesselArt: 'artikelnummer',
             text: 'Salatgurken',
-            ziel: { art: 'ware', wareId: 'w1', gebindeId: 'g1', faktorMilli: 2000 },
+            ziel: { art: 'ware', wareId: 'w1', gebindeId: 'g1' },
             gemerktVon: { username: expect.anything() },
             belegNummer: expect.stringMatching(/^B-2027-/),
           });
@@ -2354,17 +2354,16 @@ describe('finanzen', () => {
             wareId: 'w1',
             gebindeId: 'g1',
             kategorieId: t.kat,
-            anzahlMilli: 5000,
+            anzahlMilli: 2500,
             gesamtCent: 812,
             pfandCent: null,
             zuordnungMerken: true,
           });
           expect(l.vorschlag.posten[1]).toMatchObject({ art: 'kategorie', text: 'Mineralwasser' });
-          // A corrected count changes the factor; the mapping of the key is replaced, not duplicated.
+          // Booking again replaces the mapping of the key, it is not duplicated.
           await t.zuordnen(7500);
           const z = await t.liste();
           expect(z).toHaveLength(2);
-          expect(z.find((x) => x.schluessel === '1001')?.ziel.faktorMilli).toBe(3000);
         });
 
         it('does not remember items with the switch off, and deleting needs the right to book', async () => {

@@ -23,7 +23,6 @@ import {
   privatanteilBerechnen,
   ustAbweichungen,
   belegVereinsPosten,
-  faktorMilliAus,
   positionsSchluessel,
   type PositionsZuordnung,
   type PositionsZuordnungDto,
@@ -1081,14 +1080,12 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
       };
       const key = `${schluessel.schluesselArt}\u0000${schluessel.schluessel}`;
       if (posten.art === 'ware') {
-        const faktorMilli = faktorMilliAus(posten.anzahlMilli, position.mengeMilli);
-        if (faktorMilli === null || !posten.wareId || !posten.gebindeId) return;
+        if (!posten.wareId || !posten.gebindeId) return;
         jeSchluessel.set(key, {
           ...basis,
           ziel: 'ware',
           wareId: posten.wareId,
           gebindeId: posten.gebindeId,
-          faktorMilli,
           artikelId: null,
           kategorieId: posten.kategorieId ?? null,
         });
@@ -1102,7 +1099,6 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
           ziel: 'kategorie',
           wareId: null,
           gebindeId: null,
-          faktorMilli: null,
           artikelId: null,
           kategorieId: posten.kategorieId,
         });
@@ -1945,7 +1941,6 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
                   const g = alle.find((x) => x.id === z.gebindeId);
                   return g ? gebindeBezeichnung(g, alle) : '';
                 })(),
-                faktorMilli: z.faktorMilli!,
               }
             : {
                 art: 'kategorie' as const,
@@ -1983,7 +1978,7 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
         const basis = { schluesselArt: z.schluesselArt, schluessel: z.schluessel };
         if (z.ziel === 'ware') {
           const ware = z.wareId ? wareRows.get(z.wareId) : undefined;
-          if (!ware || !z.gebindeId || !gebindeOk.has(z.gebindeId) || !z.faktorMilli) continue;
+          if (!ware || !z.gebindeId || !gebindeOk.has(z.gebindeId)) continue;
           if (!verknuepft.some((v) => v.wareId === ware.id && v.gebindeId === z.gebindeId))
             continue;
           ergebnis.push({
@@ -1991,7 +1986,6 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
             ziel: 'ware',
             wareId: ware.id,
             gebindeId: z.gebindeId,
-            faktorMilli: z.faktorMilli,
             kategorieId: warengruppeKategorie(gruppen, ware.warengruppeId),
           });
         } else {

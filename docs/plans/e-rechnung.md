@@ -236,9 +236,9 @@ Rechnungstext und Kategorie aus dem letzten Beleg. Gelernte Zuordnung, keine KI 
 
 - **Zuordnung:** neue Tabelle (Rechnungssteller, Schlüssel, Ziel). Schlüssel: Artikelnummer (BT-155), sonst GTIN (BT-157),
   sonst normalisierter Positionstext; je Rechnungssteller und Schlüssel genau eine Zuordnung. Ziel ist eins von beiden:
-  - **Ware:** Ware, Gebinde, Faktor = Gebinde je Rechnungsmenge (Standard 1, z. B. Flaschen statt Kästen).
+  - **Ware:** Ware und Gebinde (die Anzahl ist die Rechnungsmenge; passt keins, wird ein Gebinde an der Ware ergänzt).
   - **Kategorie:** Artikel (`fin_artikel`, z. B. „Kopierpapier“) und Kategorie (Aufwandskonto).
-- **Vorbelegung:** Position mit Waren-Zuordnung → Waren-Posten (Ware, Gebinde, Anzahl = Menge × Faktor, Preis je Gebinde);
+- **Vorbelegung:** Position mit Waren-Zuordnung → Waren-Posten (Ware, Gebinde, Anzahl = Rechnungsmenge, Preis je Gebinde);
   mit Kategorie-Zuordnung → Kategorie-Posten mit Artikel und Kategorie aus der Zuordnung (Menge, Preis, Steuersatz aus der
   Rechnung); ohne Zuordnung wie bisher Kategorie-Posten mit Rechnungstext und Kategorie aus dem letzten Beleg.
 - **Lernen:** An Posten aus der E-Rechnung die Aktionen „Ware zuordnen“ (wandelt in einen Waren-Posten um) und „Zuordnung
@@ -254,8 +254,10 @@ Rechnungstext und Kategorie aus dem letzten Beleg. Gelernte Zuordnung, keine KI 
 
 - **Pfand:** Die Rechnung ist maßgeblich. Waren-Posten aus einer E-Rechnung haben nie Pfand (`pfandCent` leer); Pfand zählt nur, wenn
   die Rechnung es als Position ausweist (Leergut-Posten wie in E1). So kann nichts doppelt zählen.
-- **Faktor:** Feld „Gebinde je Rechnungseinheit“ im Dialog „Ware zuordnen“ (Standard 1). Anzahl = Menge × Faktor. Beim Buchen wird
-  der Faktor aus |Anzahl| / |Rechnungsmenge| gemerkt (Milli, gerundet); eine korrigierte Anzahl korrigiert also den Faktor.
+- **Faktor (revidiert 12/2026, entfernt):** Ein Feld „Gebinde je Rechnungseinheit“ gibt es nicht mehr. Anzahl = Rechnungsmenge, Preis je
+  Gebinde = Positions-Netto / Anzahl; gemerkt werden nur Ware und Gebinde. Passt die Rechnungseinheit zu keinem Gebinde der Ware
+  (Karton statt Flasche), legt man das Gebinde an der Ware an, direkt aus der Belegseite („Ware bearbeiten (Gebinde)“, im Formular
+  „Neues Gebinde“).
 - **Merken:** Jeder Posten aus der E-Rechnung (`eRechnungPosition`) hat den Schalter „Zuordnung merken“ (`zuordnungMerken`). An nach
   „Ware zuordnen“ und bei Posten, die aus einer Zuordnung vorbelegt wurden; aus bei Posten ohne Zuordnung. Beim Buchen wird jede
   Zuordnung mit an Schalter mit den aktuellen Werten des Postens gespeichert (Upsert); für einmalige Abweichungen abschalten.
@@ -272,21 +274,21 @@ Rechnungstext und Kategorie aus dem letzten Beleg. Gelernte Zuordnung, keine KI 
 - Migrationen (nächste freie Nummer, ein Statement je Datei, `down/`):
   - `fin_positions_zuordnungen`: `id text PK`, `rechnungssteller_id → fin_rechnungssteller`, `schluessel_art`
     (`artikelnummer|gtin|text`), `schluessel text`, `text text` (letzter Rechnungstext, nur Anzeige), `ziel` (`ware|kategorie`),
-    `ware_id → waren`, `gebinde_id → gebinde`, `faktor_milli integer`, `artikel_id → fin_artikel`, `kategorie_id → fin_konten`,
+    `ware_id → waren`, `gebinde_id → gebinde`, `artikel_id → fin_artikel`, `kategorie_id → fin_konten`,
     `beleg_id → fin_belege` (zuletzt gelernt aus), `gemerkt_von → users`, `gemerkt_am timestamptz`; CHECK: Ware-Ziel mit Ware, Gebinde,
-    Faktor > 0 und ohne Artikel, Kategorie-Ziel mit Artikel und Kategorie und ohne Ware.
+    ohne Artikel, Kategorie-Ziel mit Artikel und Kategorie und ohne Ware.
   - Unique-Index `(rechnungssteller_id, schluessel_art, schluessel)`.
   - Drizzle-Tabelle in `db/schema.ts`.
 - shared `eRechnung/eRechnungZuordnung.ts`: `positionsSchluessel(p)` (erster vorhandener: Artikelnummer getrimmt, GTIN getrimmt,
   Text klein, Leerzeichen zusammengefasst; Text leer → null), `positionsSchluesselKandidaten(p)` (alle in Reihenfolge),
   `zuordnungFinden(zuordnungen, p)` (erster Kandidat mit Treffer). Typ `PositionsZuordnung` (Zod) für die Vorbelegung:
-  `{ schluesselArt, schluessel, ziel: 'ware', wareId, gebindeId, faktorMilli, kategorieId }` (Kategorie = Vorschlags-Kategorie der
+  `{ schluesselArt, schluessel, ziel: 'ware', wareId, gebindeId, kategorieId }` (Kategorie = Vorschlags-Kategorie der
   Ware) oder `{ …, ziel: 'kategorie', artikel (Name), kategorieId }`.
 - `belege.ts`: `belegPostenWareSchema` (+ Entwurfsvariante) bekommt `eRechnungPosition?`; Kategorie-, Waren- und Leergut-Posten
   bekommen `zuordnungMerken?: boolean`. `belegVereinsPosten` filtert auch Waren-Posten (Teilübernahme). `ERechnungLesenDto` +
   `zuordnungen: PositionsZuordnung[]`.
 - `eRechnungVorbelegung(modell, kategorieId, zuordnungen = [])`: neuer Vorschlags-Typ Waren-Posten (`wareId`, `gebindeId`,
-  `kategorieId`, `anzahlMilli` = round(Menge × Faktor / 1000) mit Vorzeichen der Rechnung, `gesamtCent` = Positionsnetto,
+  `kategorieId`, `anzahlMilli` = `mengeMilli` mit Vorzeichen der Rechnung, `gesamtCent` = Positionsnetto,
   `einzelpreisCent` daraus, `steuersatz`, `pfandCent: null`, `eRechnungPosition`, `zuordnungMerken: true`); Kategorie-Zuordnung →
   Kategorie-Posten mit Artikel und Kategorie der Zuordnung, Menge/Preis/Satz aus der Rechnung, `zuordnungMerken: true`. Zuordnung vor
   Pfand-Erkennung. Gutschrift (381): Vorzeichen wie bisher.
@@ -294,27 +296,27 @@ Rechnungstext und Kategorie aus dem letzten Beleg. Gelernte Zuordnung, keine KI 
   Kategorie-Konto aktiv), in die Vorbelegung geben und im DTO liefern.
 - Buchen (`finanzenBelege.ts`, gleiche Transaktion nach den Artikeln): für jeden Vereinsposten mit `eRechnungPosition` und
   `zuordnungMerken` und Rechnungssteller und gespeichertem Modell: Schlüssel aus der **gespeicherten** Position (nie vom Client),
-  Ware-Ziel mit Faktor aus Anzahl/Menge (Menge 0 → überspringen), Kategorie-Ziel mit `artikel_id` über `name_norm`. Upsert auf den
+  Ware-Ziel mit Ware und Gebinde, Kategorie-Ziel mit `artikel_id` über `name_norm`. Upsert auf den
   Unique-Index (neue ersetzt alte). Leergut-Posten werden nicht gemerkt.
 - Routen: `GET /finanzen/rechnungssteller/:id/zuordnungen` (`finanzen:lesen`: Schlüssel, Text, Ziel mit Ware-Name, Gebinde-Bezeichnung,
-  Faktor bzw. Artikel, Kategorie-Name, gemerkt am/von mit `username`/`status`, Beleg-Nummer/Id), `DELETE
+  bzw. Artikel, Kategorie-Name, gemerkt am/von mit `username`/`status`, Beleg-Nummer/Id), `DELETE
 /finanzen/rechnungssteller/:id/zuordnungen/:zid` (`finanzen:buchen`); Rechnungssteller-Liste + `zuordnungAnzahl`. Store-Interface und
   Fake ergänzen.
-- Tests: shared (Schlüssel, Finden, Vorbelegung Ware/Kategorie/Faktor/Rabatt/Gutschrift/Vorrang vor Pfand, `belegVereinsPosten` mit Ware),
+- Tests: shared (Schlüssel, Finden, Vorbelegung Ware/Kategorie/Rabatt/Gutschrift/Vorrang vor Pfand, `belegVereinsPosten` mit Ware),
   Routen über den Fake (Lesen liefert Zuordnungen, Buchen merkt/ersetzt, Liste, Löschen, Rechte).
 
 **Phase 2: Web**
 
 - `belegFormular.ts`: `PostenZeile.zuordnungMerken`; `vorschlagPostenZuZeile` mit Waren-Zweig; `formularZuDaten`/`datenZuFormular` tragen
   `eRechnungPosition` (auch Ware) und `zuordnungMerken`; `privatUmschalten`/`privatAlleZuruecknehmen` bekommen die Zuordnungen aus `lesen`;
-  `wareZuordnen(zeile, position, ware, gebindeId, faktorMilli)` wandelt einen Kategorie-Posten in einen Waren-Posten (Betrag, Satz bleiben,
+  `wareZuordnen(zeile, position, ware, gebindeId)` wandelt einen Kategorie-Posten in einen Waren-Posten (Betrag, Satz bleiben,
   Pfand leer, Kategorie aus der Ware, Merken an).
 - Posten-Tabellen (`BelegPostenTabellen.tsx`, mobil `BelegPostenZeile.tsx`): an Posten mit `eRechnungPosition` neben dem Löschen-Icon
   ein Umschalter „Zuordnung merken“ (`IconBookmark`, gefüllt = an, Tooltip/aria-label) und an Kategorie-Posten „Ware zuordnen“
   (`IconPackage`). Leergut-Posten ohne beides.
 - `WareZuordnenDialog.tsx`: zeigt die Rechnungsposition (Text, Artikelnr./GTIN, Menge mit Einheit, Betrag), Ware-Auswahl (vorhandene
-  Ware-Suche mit Aliasen wiederverwenden), Gebinde (Standard vorbelegt), `ZahlFeld` „Gebinde je Rechnungseinheit“ (Standard 1),
-  Ergebniszeile „= 40 Flaschen à 0,45 €“, „Zuordnen“.
+  Ware-Suche mit Aliasen wiederverwenden), Gebinde (Standard vorbelegt), Stift „Ware bearbeiten (Gebinde)“,
+  Ergebniszeile „= 2 Kartons à 7,74 €“, „Zuordnen“.
 - `BelegBuchenDialog`: Hinweis „n Zuordnungen werden gemerkt“ mit kurzer Liste (Rechnungstext → Ziel).
 - `FinanzenRechnungsstellerPage`: je Zeile „Zuordnungen (n)“ → Dialog `RechnungsstellerZuordnungen.tsx` (Tabelle, auf dem Handy Karten:
   Rechnungstext, Schlüssel, Ziel, gemerkt am/von als `StatusName`, Beleg-Link; Löschen mit Bestätigung).
@@ -331,7 +333,7 @@ Branch `e-rechnung-zuordnung`, PR #182 (offen, `main` mit #181 eingemergt), auf 
 (Unique-Index), nächste freie Nummer `0413`. Unit-Tests shared/api/web grün; `pnpm e2e` gegen dev 351 grün, 1 fremder Fehler
 (`protokoll-suche.spec.ts`). Browser-Check auf dev: alle drei Prüfabläufe unten bestanden (Testbeleg B-2026-0068, Zuordnungen danach gelöscht).
 
-- **shared:** `eRechnung/eRechnungZuordnung.ts` (`positionsSchluessel`, `positionsSchluesselKandidaten`, `zuordnungFinden`, `faktorMilliAus`),
+- **shared:** `eRechnung/eRechnungZuordnung.ts` (`positionsSchluessel`, `positionsSchluesselKandidaten`, `zuordnungFinden`),
   `eRechnung/eRechnungVorbelegung.ts` (Waren-Posten und Kategorie-Zuordnung, Vorrang vor Pfand), `belege.ts` (`eRechnungPosition` und
   `zuordnungMerken` an Posten, `belegVereinsPosten`, `PositionsZuordnungDto`, `zuordnungen` in `ERechnungLesenDto`, `zuordnungAnzahl`).
 - **API:** `db/schema.ts`, Migrationen `0411`/`0412`, `finanzenBelege.ts` (`zuordnungenMerken` beim Buchen, `zuordnungenFuerVorbelegung`,
@@ -346,6 +348,11 @@ Branch `e-rechnung-zuordnung`, PR #182 (offen, `main` mit #181 eingemergt), auf 
   entschieden (siehe [Nachtest](#nachtest-mit-echter-metro-e-rechnung)); Flow-Specs für die zwei `Spec: ja`-Abläufe (letzte Feedback-Runde); bei 1024 px mit Seitenleiste scrollt die Waren-Tabelle
   in ihrem Container (schon vor E3, `minWidth` 920), Betrag und Aktionen liegen dann rechts außerhalb; die Kategorie-Vorgabe für Posten ohne
   Zuordnung kommt weiter aus dem ersten Kategorie-Posten des letzten Belegs (E1) und kann damit die Kategorie einer Zuordnung sein.
+- **Faktor entfernt, Ware bearbeiten (12/2026):** Der Faktor (Gebinde je Rechnungseinheit) ist samt Spalte `faktor_milli` (Migration `0411`
+  umgeschrieben) entfernt. Stattdessen öffnet der Stift „Ware bearbeiten (Gebinde)“ neben der Gebinde-Auswahl (Tabelle, Karte, Dialog
+  „Ware zuordnen“, nur mit `waren:verwalten`) das `WareFormular` der Ware (`BelegWareBearbeiten.tsx`); dort legt „Neues Gebinde“
+  (`GebindeFormular`, neuer Callback `onGespeichert`) ein Gebinde an. `gebindeNachWareBearbeitung` (`belegFormular.ts`) wählt das neue
+  Gebinde im Posten (Posten aus einer E-Rechnung bekommen dabei nie Pfand). `WareFormular` und `GebindeFormular` laden `beleg-waren` neu.
 - **Nebenbei:** `BelegERechnung`: Text und Button „Rechnungssteller … anlegen“ brechen am Telefon um (vorher rechts abgeschnitten, gemeldet
   von der Lücken-Session).
 
@@ -567,7 +574,7 @@ wirklich aufbaut, wissen wir erst mit der ersten echten (Pflicht ab 01.01.2027).
 - [ ] Datei kommt an (Upload und Postfach), Format, Profil und Prüfergebnis.
 - [ ] Rechnungssteller wird erkannt (USt-IdNr.), Zahlbetrag bei Kartenzahlung (Vorauszahlung, 0,00 € offen).
 - [ ] Schlüssel der Positionen: Artikelnummer (BT-155) und GTIN (BT-157) vorhanden und je Kauf stabil, sonst greift nur der Text.
-- [ ] Mengeneinheit (Karton, Flasche, kg) und damit der Faktor „Gebinde je Rechnungseinheit“.
+- [ ] Mengeneinheit (Karton, Flasche, kg): passt ein Gebinde der Ware dazu, sonst Gebinde an der Ware ergänzen?
 - [ ] Rabatte: als Positionsnachlass (BG-27), im Preis (BT-147) oder als Dokument-Nachlass (BG-20); ob BG-20 je Zuordnung etwas braucht.
 - [ ] Pfand: als eigene Position (dann Leergut-Posten) oder gar nicht; darf nicht doppelt zählen.
 - [ ] Zuordnung merken, zweite Rechnung vorbelegt, Buchung stimmt mit dem Rechnungsbetrag überein.
@@ -1058,23 +1065,23 @@ Vorbedingung: Rechnungssteller „Großhandel Muster GmbH“ ohne gemerkte Zuord
    Erwartet: Feld „Rechnungssteller“ = „Großhandel Muster GmbH“, „Rechnungsnummer“ = „E2E-E3-001“, Text „Posten: 199,46 € · Belegsumme: 199,46 € · Differenz: 0,00 €“; an den vier Posten aus der E-Rechnung je „Ware zuordnen“ und „Zuordnung merken“ (nicht gedrückt)
 2. In der Zeile „Salatgurken“ (Tabelle „Kategorien“) Klick Button „Ware zuordnen“
    Erwartet: Dialog „Ware zuordnen“ mit „Art.-Nr. 1001 · GTIN 4012345000011“ und „Menge: 2,5 Kilogramm · Betrag (netto): 8,12 €“
-3. Feld „Ware“ = „E2E Saft …“ (Gebinde „1l Flasche“ wird gesetzt), Feld „Gebinde je Rechnungseinheit“ = „4“
-   Erwartet: Text „= 10 × 1l Flasche à 0,81 € (netto)“
+3. Feld „Ware“ = „E2E Saft …“ (Gebinde „1l Flasche“ wird gesetzt), Stift „Ware bearbeiten (Gebinde)“ ist sichtbar (mit `waren:verwalten`)
+   Erwartet: Text „= 2,5 × 1l Flasche à 3,25 € (netto)“
 4. Klick Button „Zuordnen“
-   Erwartet: Tabelle „Waren“: Ware „E2E Saft …“, Gebinde „1l Flasche“, Anzahl „10“, Preis „0,81“, Pfand leer, Steuersatz „7“, Betrag „8,12 €“; „Zuordnung merken“ gedrückt (`aria-pressed=true`); Differenz „0,00 €“
+   Erwartet: Tabelle „Waren“: Ware „E2E Saft …“, Gebinde „1l Flasche“, Anzahl „2,5“, Preis „3,25“, Pfand leer, Steuersatz „7“, Betrag „8,12 €“; „Zuordnung merken“ gedrückt (`aria-pressed=true`); Differenz „0,00 €“
 5. In der Zeile „Mineralwasser 1,5 l“: Feld „Artikel“ = „E2E Mineralwasser“, Feld „Kategorie“ = „Getränke“, Klick Button „Zuordnung merken“
 6. Feld „Zahlweg“ = „Bank“, Klick Button „Prüfen und buchen“
-   Erwartet: Dialog zeigt „2 Zuordnungen werden gemerkt“, „Salatgurken → E2E Saft … · 1l Flasche · Faktor 4“, „Mineralwasser 1,5 l → Artikel E2E Mineralwasser → Getränke“, „Beim nächsten Beleg dieses Rechnungsstellers werden die Posten daraus vorbelegt.“
+   Erwartet: Dialog zeigt „2 Zuordnungen werden gemerkt“, „Salatgurken → E2E Saft … · 1l Flasche“, „Mineralwasser 1,5 l → Artikel E2E Mineralwasser → Getränke“, „Beim nächsten Beleg dieses Rechnungsstellers werden die Posten daraus vorbelegt.“
 7. Warnungen (Dublette, Kontostand) per Checkbox bestätigen, Klick Button „Buchen“
    Erwartet: Meldung „Beleg B-… gebucht (Buchung Nr. …)“
 8. Seite /finanzen/rechnungssteller öffnen
    Erwartet: bei „Großhandel Muster GmbH“ Button „Zuordnungen (2)“
 9. Seite /finanzen/belege/neu öffnen, Datei E2E-E3-002 hochladen
-   Erwartet: Tabelle „Waren“: „E2E Saft …“, „1l Flasche“, Anzahl „10“, Preis „0,81“, „Zuordnung merken“ gedrückt; Tabelle „Kategorien“: Artikel „E2E Mineralwasser“, Kategorie „Getränke“, Anzahl „24“, „Zuordnung merken“ gedrückt; „Wiener Würstchen“ mit „Zuordnung merken“ nicht gedrückt
+   Erwartet: Tabelle „Waren“: „E2E Saft …“, „1l Flasche“, Anzahl „2,5“, Preis „3,25“, „Zuordnung merken“ gedrückt; Tabelle „Kategorien“: Artikel „E2E Mineralwasser“, Kategorie „Getränke“, Anzahl „24“, „Zuordnung merken“ gedrückt; „Wiener Würstchen“ mit „Zuordnung merken“ nicht gedrückt
 10. Checkbox „Rechnung enthält private Positionen“ einschalten, Checkbox „Position 1 ist privat“ einschalten (sichtbare nehmen)
     Erwartet: kein „E2E Saft …“ mehr in „Waren“; Text „Privatanteil: 8,69 €“, Differenz „0,00 €“
 11. Checkbox „Position 1 ist privat“ ausschalten
-    Erwartet: „E2E Saft …“ wieder in „Waren“, Anzahl „10“, „Zuordnung merken“ gedrückt; Differenz „0,00 €“
+    Erwartet: „E2E Saft …“ wieder in „Waren“, Anzahl „2,5“, „Zuordnung merken“ gedrückt; Differenz „0,00 €“
 12. Klick Button „Entwurf verwerfen“, im Dialog „Entwurf verwerfen?“ Klick Button „Verwerfen“
     Erwartet: Weiterleitung auf /finanzen/belege. Aufräumen: Zuordnungen von „Großhandel Muster GmbH“ löschen (nächster Ablauf)
 
@@ -1084,7 +1091,7 @@ Route: /finanzen/rechnungssteller · Breite: Desktop (Karten zusätzlich Telefon
 Vorbedingung: nach dem Ablauf oben: „Großhandel Muster GmbH“ hat die Zuordnungen „Salatgurken“ (Art.-Nr. 1001) und „Mineralwasser 1,5 l“ (Art.-Nr. 2002)
 
 1. Seite /finanzen/rechnungssteller öffnen, Klick Button „Zuordnungen (2)“ in der Zeile „Großhandel Muster GmbH“
-   Erwartet: Dialog „Zuordnungen: Großhandel Muster GmbH“, Spalten „Rechnungstext“, „Schlüssel“, „Ziel“, „Gemerkt“, „Beleg“; Zeile „Mineralwasser 1,5 l“ · „Art.-Nr. 2002“ · „Artikel: E2E Mineralwasser → Getränke“; Zeile „Salatgurken“ · „Art.-Nr. 1001“ · „Ware: E2E Saft … · 1l Flasche · Faktor 4“; unter „Gemerkt“ Datum und Link „Testuser2“; Beleg-Link auf den gebuchten Beleg (Telefon: Karten statt Tabelle)
+   Erwartet: Dialog „Zuordnungen: Großhandel Muster GmbH“, Spalten „Rechnungstext“, „Schlüssel“, „Ziel“, „Gemerkt“, „Beleg“; Zeile „Mineralwasser 1,5 l“ · „Art.-Nr. 2002“ · „Artikel: E2E Mineralwasser → Getränke“; Zeile „Salatgurken“ · „Art.-Nr. 1001“ · „Ware: E2E Saft … · 1l Flasche“; unter „Gemerkt“ Datum und Link „Testuser2“; Beleg-Link auf den gebuchten Beleg (Telefon: Karten statt Tabelle)
 2. Klick Button „Zuordnung „Mineralwasser 1,5 l“ löschen“ (sichtbaren nehmen)
    Erwartet: Rückfrage „Zuordnung löschen?“ mit „„Mineralwasser 1,5 l“ (Art.-Nr. 2002) wird nicht mehr vorbelegt. Bereits gebuchte Belege bleiben unverändert.“
 3. Klick Button „Löschen“

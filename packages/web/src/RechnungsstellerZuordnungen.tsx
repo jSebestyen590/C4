@@ -17,7 +17,6 @@ import { Link } from 'react-router-dom';
 import { type PositionsZuordnungDto, type RechnungsstellerDto } from '@c4/shared';
 import { useApi } from './api';
 import { BestaetigenDialog } from './BestaetigenDialog';
-import { anzahlText } from './belegFormular';
 import { finanzenKeys, jsonOderFehler, useZuordnungen } from './finanzenDaten';
 import { KartenOderTabelle } from './KartenOderTabelle';
 import { mitgliedLink, mitgliedName } from './mitglied';
@@ -34,7 +33,7 @@ const schluesselText = (z: PositionsZuordnungDto) =>
 
 const zielText = (z: PositionsZuordnungDto) =>
   z.ziel.art === 'ware'
-    ? `Ware: ${z.ziel.wareName} · ${z.ziel.gebindeBezeichnung} · Faktor ${anzahlText(z.ziel.faktorMilli)}`
+    ? `Ware: ${z.ziel.wareName} · ${z.ziel.gebindeBezeichnung}`
     : `Artikel: ${z.ziel.artikel} → ${z.ziel.kategorieName}`;
 
 const datumText = (iso: string) =>

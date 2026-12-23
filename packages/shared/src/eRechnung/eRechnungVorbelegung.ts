@@ -113,7 +113,7 @@ export function eRechnungVorbelegung(
     const text = kuerzen(p.text.trim() || `Position ${p.nummer ?? i + 1}`);
     const z = zuordnungFinden(zuordnungen, p);
     if (z?.ziel === 'ware') {
-      const anzahlMilli = runde((p.mengeMilli * z.faktorMilli) / 1000);
+      const anzahlMilli = p.mengeMilli;
       return {
         art: 'ware',
         wareId: z.wareId,

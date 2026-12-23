@@ -11,7 +11,7 @@ export interface PositionsSchluessel {
 
 /**
  * Mapping of an e-invoice position to a Ware or to an Artikel with Kategorie, as the Rechnungssteller
- * prefill uses it (names resolved server side). `faktorMilli` = Gebinde per invoice unit in thousandths.
+ * prefill uses it (names resolved server side).
  */
 export const positionsZuordnungSchema = z.discriminatedUnion('ziel', [
   z.object({
@@ -20,7 +20,6 @@ export const positionsZuordnungSchema = z.discriminatedUnion('ziel', [
     ziel: z.literal('ware'),
     wareId: z.string(),
     gebindeId: z.string(),
-    faktorMilli: z.number().int().min(1),
     /** Suggested Kategorie of the Ware (null: the user picks). */
     kategorieId: z.string().nullable(),
   }),
@@ -70,11 +69,4 @@ export function zuordnungFinden<Z extends Pick<PositionsZuordnung, 'schluesselAr
     if (z) return z;
   }
   return null;
-}
-
-/** Gebinde per invoice unit in thousandths from the booked count and the invoice quantity; null if not derivable. */
-export function faktorMilliAus(anzahlMilli: number, mengeMilli: number): number | null {
-  if (mengeMilli === 0) return null;
-  const f = Math.round((Math.abs(anzahlMilli) * 1000) / Math.abs(mengeMilli));
-  return f > 0 ? f : null;
 }

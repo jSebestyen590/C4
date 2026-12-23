@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import {
-  faktorMilliAus,
   positionsSchluessel,
   type PositionsZuordnung,
   artikelListeBilden,
@@ -599,7 +598,6 @@ export function createFakeBelegeStore(
             ziel: 'ware',
             wareId: ware.id,
             gebindeId: g.id,
-            faktorMilli: z.ziel.faktorMilli,
             kategorieId: k.lager.warengruppen.get(ware.warengruppeId)?.kategorieId ?? null,
           });
         } else {
@@ -1158,8 +1156,7 @@ export function createFakeBelegeStore(
             belegNummer: nummer,
           };
           if (p.art === 'ware') {
-            const faktorMilli = faktorMilliAus(p.anzahlMilli, position.mengeMilli);
-            if (faktorMilli === null || !p.wareId || !p.gebindeId) return;
+            if (!p.wareId || !p.gebindeId) return;
             zuordnungsListe.set(key, {
               ...basis,
               ziel: {
@@ -1171,7 +1168,6 @@ export function createFakeBelegeStore(
                   const g = k.lager.gebinde.get(p.gebindeId!);
                   return g ? gebindeBezeichnung(g, [...k.lager.gebinde.values()]) : '';
                 })(),
-                faktorMilli,
               },
             });
           } else {

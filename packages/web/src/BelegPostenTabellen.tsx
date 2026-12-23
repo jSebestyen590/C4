@@ -8,8 +8,9 @@ import {
   Text,
   TextInput,
   Title,
+  Tooltip,
 } from '@mantine/core';
-import { IconTrash } from '@tabler/icons-react';
+import { IconPencil, IconTrash } from '@tabler/icons-react';
 import { useRef, useState } from 'react';
 import {
   centAnzeigen,
@@ -69,7 +70,7 @@ interface Spalte {
 const SPALTEN: Record<BelegPostenArt, readonly Spalte[]> = {
   ware: [
     { name: 'Ware', breite: '17%' },
-    { name: 'Gebinde', breite: '11%' },
+    { name: 'Gebinde', breite: '14%' },
     { name: 'Anzahl', breite: '7%', rechts: true },
     {
       name: 'Preis je Gebinde',
@@ -80,7 +81,7 @@ const SPALTEN: Record<BelegPostenArt, readonly Spalte[]> = {
     },
     { name: 'Pfand je Gebinde', breite: '10%', rechts: true },
     { name: 'Steuer %', breite: '7%' },
-    { name: 'Kategorie', breite: '16%', hilfe: HILFE.belege.kategorie },
+    { name: 'Kategorie', breite: '15%', hilfe: HILFE.belege.kategorie },
     { name: 'Betrag', breite: '14%', rechts: true },
   ],
   kategorie: [
@@ -126,6 +127,8 @@ interface Gemeinsam {
   onZuordnungMerken?: (key: string) => void;
   /** Opens "Ware zuordnen" for a Kategorie item of an e-invoice; unset = no action. */
   onWareZuordnen?: (key: string) => void;
+  /** Opens "Ware bearbeiten" (Gebinde) for the row's Ware; unset = not allowed. */
+  onWareBearbeiten?: (key: string) => void;
 }
 
 /** Amount (incl. deposit) and deposit part of a filled item, by item key. */
@@ -196,6 +199,7 @@ export function BelegPostenTabelle({
   onNeueWare,
   onZuordnungMerken,
   onWareZuordnen,
+  onWareBearbeiten,
   onAendern,
   onEntfernen,
 }: Readonly<
@@ -273,6 +277,7 @@ export function BelegPostenTabelle({
                 onNeueWare={onNeueWare}
                 onZuordnungMerken={onZuordnungMerken && (() => onZuordnungMerken(z.p.key))}
                 onWareZuordnen={onWareZuordnen && (() => onWareZuordnen(z.p.key))}
+                onWareBearbeiten={onWareBearbeiten && (() => onWareBearbeiten(z.p.key))}
                 onAendern={(patch) => onAendern(z.p.key, patch)}
                 onEntfernen={() => onEntfernen(z.p.key)}
               />
@@ -306,6 +311,7 @@ function PostenTabellenZeile({
   onNeueWare,
   onZuordnungMerken,
   onWareZuordnen,
+  onWareBearbeiten,
   onAendern,
   onEntfernen,
 }: Readonly<{
@@ -322,6 +328,7 @@ function PostenTabellenZeile({
   onNeueWare?: (key: string, suche: string) => void;
   onZuordnungMerken?: () => void;
   onWareZuordnen?: () => void;
+  onWareBearbeiten?: () => void;
   onAendern: (patch: Partial<PostenZeile>) => void;
   onEntfernen: () => void;
 }>) {
@@ -493,24 +500,39 @@ function PostenTabellenZeile({
             />
           </Table.Td>
           <Table.Td>
-            <Select
-              size="sm"
-              aria-label={`Gebinde, ${zeile}`}
-              placeholder={ware ? 'Gebinde' : 'Erst Ware'}
-              disabled={!ware}
-              allowDeselect={false}
-              data={(ware?.gebinde ?? []).map((g) => ({ value: g.id, label: g.bezeichnung }))}
-              value={p.gebindeId}
-              onChange={(v) =>
-                onAendern({
-                  gebindeId: v,
-                  pfandCent: ware?.gebinde.find((g) => g.id === v)?.pfandGesamtCent ?? null,
-                })
-              }
-              comboboxProps={{ width: 200 }}
-              error={rot(fehler.gebinde)}
-              data-nav=""
-            />
+            <Group gap={4} wrap="nowrap">
+              <Select
+                size="sm"
+                aria-label={`Gebinde, ${zeile}`}
+                placeholder={ware ? 'Gebinde' : 'Erst Ware'}
+                disabled={!ware}
+                allowDeselect={false}
+                data={(ware?.gebinde ?? []).map((g) => ({ value: g.id, label: g.bezeichnung }))}
+                value={p.gebindeId}
+                onChange={(v) =>
+                  onAendern({
+                    gebindeId: v,
+                    pfandCent: ware?.gebinde.find((g) => g.id === v)?.pfandGesamtCent ?? null,
+                  })
+                }
+                comboboxProps={{ width: 200 }}
+                style={{ flex: 1, minWidth: 0 }}
+                error={rot(fehler.gebinde)}
+                data-nav=""
+              />
+              {ware && onWareBearbeiten && (
+                <Tooltip label="Ware bearbeiten (Gebinde)">
+                  <ActionIcon
+                    variant="subtle"
+                    size={30}
+                    aria-label={`Ware bearbeiten (Gebinde), ${zeile}`}
+                    onClick={onWareBearbeiten}
+                  >
+                    <IconPencil size={16} />
+                  </ActionIcon>
+                </Tooltip>
+              )}
+            </Group>
           </Table.Td>
           {anzahl}
           {preis}

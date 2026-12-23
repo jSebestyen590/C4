@@ -9,7 +9,7 @@ import {
   Text,
   TextInput,
 } from '@mantine/core';
-import { IconTrash } from '@tabler/icons-react';
+import { IconPencil, IconTrash } from '@tabler/icons-react';
 import { useRef, useState } from 'react';
 import {
   BELEG_POSTEN_ARTEN,
@@ -64,6 +64,7 @@ export function BelegPostenZeile({
   onNeueWare,
   onZuordnungMerken,
   onWareZuordnen,
+  onWareBearbeiten,
   onAendern,
   onEntfernen,
 }: Readonly<{
@@ -87,6 +88,8 @@ export function BelegPostenZeile({
   onZuordnungMerken?: () => void;
   /** Opens "Ware zuordnen" for a Kategorie item of an e-invoice; unset = no action. */
   onWareZuordnen?: () => void;
+  /** Opens "Ware bearbeiten" (Gebinde) for the item's Ware; unset = not allowed. */
+  onWareBearbeiten?: () => void;
   onAendern: (patch: Partial<PostenZeile>) => void;
   onEntfernen: () => void;
 }>) {
@@ -180,22 +183,36 @@ export function BelegPostenZeile({
               data-nav=""
               data-kategorie=""
             />
-            <Select
-              label="Gebinde"
-              placeholder={ware ? 'Gebinde wählen' : 'Erst die Ware wählen'}
-              disabled={!ware}
-              allowDeselect={false}
-              data={(ware?.gebinde ?? []).map((g) => ({ value: g.id, label: g.bezeichnung }))}
-              value={p.gebindeId}
-              onChange={(v) =>
-                onAendern({
-                  gebindeId: v,
-                  pfandCent: ware?.gebinde.find((g) => g.id === v)?.pfandGesamtCent ?? null,
-                })
-              }
-              error={fehler.gebinde}
-              data-nav=""
-            />
+            <Group gap="xs" align="flex-end" wrap="nowrap">
+              <Select
+                label="Gebinde"
+                placeholder={ware ? 'Gebinde wählen' : 'Erst die Ware wählen'}
+                disabled={!ware}
+                allowDeselect={false}
+                data={(ware?.gebinde ?? []).map((g) => ({ value: g.id, label: g.bezeichnung }))}
+                style={{ flex: 1, minWidth: 0 }}
+                value={p.gebindeId}
+                onChange={(v) =>
+                  onAendern({
+                    gebindeId: v,
+                    pfandCent: ware?.gebinde.find((g) => g.id === v)?.pfandGesamtCent ?? null,
+                  })
+                }
+                error={fehler.gebinde}
+                data-nav=""
+              />
+              {ware && onWareBearbeiten && (
+                <ActionIcon
+                  variant="default"
+                  size={42}
+                  aria-label="Ware bearbeiten (Gebinde)"
+                  title="Ware bearbeiten (Gebinde)"
+                  onClick={onWareBearbeiten}
+                >
+                  <IconPencil size={20} />
+                </ActionIcon>
+              )}
+            </Group>
           </FeldZeile>
         )}
 

@@ -1174,7 +1174,6 @@ export interface PositionsZuordnungDto {
         wareName: string;
         gebindeId: string;
         gebindeBezeichnung: string;
-        faktorMilli: number;
       }
     | { art: 'kategorie'; artikel: string; kategorieId: string; kategorieName: string };
   gemerktAm: string;

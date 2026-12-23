@@ -3,7 +3,6 @@ import {
   belegBerechnen,
   belegDateiTypNormalisieren,
   eRechnungVorbelegung,
-  faktorMilliAus,
   privatanteilBerechnen,
   belegPruefen,
   postenBetrag,
@@ -782,15 +781,9 @@ export const zuordnungMerkenUmschalten = (f: BelegFormular, key: string): BelegF
   ),
 });
 
-/** Whole Gebinde count (thousandths) of an invoice quantity: `mengeMilli × faktorMilli / 1000`, rounded. */
-export const anzahlMitFaktor = (mengeMilli: number, faktorMilli: number): number => {
-  const x = (mengeMilli * faktorMilli) / 1000;
-  return x < 0 ? -Math.round(-x) : Math.round(x);
-};
-
 /**
- * Turns a Kategorie item of an e-invoice into a Ware item of the given Ware: Anzahl = invoice quantity ×
- * `faktorMilli` (Gebinde per invoice unit), the exact line amount and the Steuersatz stay, no deposit (the
+ * Turns a Kategorie item of an e-invoice into a Ware item of the given Ware: Anzahl = invoice quantity, the
+ * exact line amount and the Steuersatz stay, no deposit (the
  * invoice is authoritative), Kategorie from the Ware (else the item's), "Zuordnung merken" on.
  */
 export function wareZuordnen(
@@ -798,11 +791,10 @@ export function wareZuordnen(
   position: { mengeMilli: number },
   ware: Pick<BelegWareDto, 'id' | 'kategorieId'>,
   gebindeId: string,
-  faktorMilli: number,
 ): PostenZeile {
   const alt = postenZuDaten(p);
   const gesamtCent = alt.art === 'leergut' ? 0 : postenBetrag(alt);
-  const anzahlMilli = anzahlMitFaktor(position.mengeMilli, faktorMilli);
+  const anzahlMilli = position.mengeMilli;
   const exakt = anzahlMilli === 0 ? null : Number(((gesamtCent * 1000) / anzahlMilli).toFixed(6));
   return {
     ...p,
@@ -820,6 +812,36 @@ export function wareZuordnen(
   };
 }
 
+/**
+ * Gebinde (and deposit) of a Ware item after its Ware was edited: a Gebinde newly added to the Ware (not in `vorher`)
+ * is chosen, else the current one stays while the Ware still has it, else the Ware's standard Gebinde. The deposit
+ * follows only a changed Gebinde and only with `mitPfand` (items of an e-invoice never get one, the invoice rules).
+ * Null: the Ware is gone, nothing changes.
+ */
+export function gebindeNachWareBearbeitung(
+  vorher: { gebinde: readonly { id: string }[] } | undefined,
+  nachher:
+    | {
+        gebinde: readonly { id: string; pfandGesamtCent: number | null }[];
+        standardGebindeId: string | null;
+      }
+    | undefined,
+  aktuellGebindeId: string | null,
+  mitPfand: boolean,
+): { gebindeId: string | null; pfandCent?: number | null } | null {
+  if (!nachher) return null;
+  const alt = new Set(vorher?.gebinde.map((g) => g.id));
+  const neu = nachher.gebinde.find((g) => !alt.has(g.id));
+  if (!neu && nachher.gebinde.some((g) => g.id === aktuellGebindeId))
+    return { gebindeId: aktuellGebindeId };
+  const g = neu ?? nachher.gebinde.find((x) => x.id === nachher.standardGebindeId);
+  const gewaehlt = g ?? (nachher.gebinde.length === 1 ? nachher.gebinde[0] : undefined);
+  return {
+    gebindeId: gewaehlt?.id ?? null,
+    pfandCent: mitPfand ? (gewaehlt?.pfandGesamtCent ?? null) : null,
+  };
+}
+
 /** One mapping that booking will remember: the invoice text and where it points to. */
 export interface GemerkteZuordnung {
   key: string;
@@ -829,7 +851,7 @@ export interface GemerkteZuordnung {
 
 /**
  * The mappings booking remembers (items of the e-invoice with "Zuordnung merken"), for the summary before booking:
- * Ware items show Ware, Gebinde and Faktor (Gebinde per invoice unit), Kategorie items Artikel and Kategorie.
+ * Ware items show Ware and Gebinde, Kategorie items Artikel and Kategorie.
  */
 export function gemerkteZuordnungen(
   posten: readonly PostenZeile[],
@@ -853,12 +875,11 @@ export function gemerkteZuordnungen(
       ];
     const ware = waren.find((w) => w.id === p.wareId);
     const gebinde = ware?.gebinde.find((g) => g.id === p.gebindeId);
-    const faktor = faktorMilliAus(anzahlLesen(p.anzahl) ?? 0, position.mengeMilli);
     return [
       {
         key: p.key,
         rechnungstext,
-        ziel: `${ware?.name ?? 'Ware'}${gebinde ? ` · ${gebinde.bezeichnung}` : ''}${faktor !== null ? ` · Faktor ${anzahlText(faktor)}` : ''}`,
+        ziel: `${ware?.name ?? 'Ware'}${gebinde ? ` · ${gebinde.bezeichnung}` : ''}`,
       },
     ];
   });

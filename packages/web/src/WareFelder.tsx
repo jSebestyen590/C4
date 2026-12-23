@@ -1,4 +1,5 @@
-import { MultiSelect, Select, Stack, TagsInput, TextInput } from '@mantine/core';
+import { Button, MultiSelect, Select, Stack, TagsInput, TextInput } from '@mantine/core';
+import { IconPlus } from '@tabler/icons-react';
 import { useMemo } from 'react';
 import {
   gebindeBezeichnung,
@@ -62,6 +63,7 @@ export function WareFelder({
   standardFehler = null,
   warengruppen,
   gebinde,
+  onNeuesGebinde,
 }: Readonly<{
   werte: WareWerte;
   onChange: (werte: WareWerte) => void;
@@ -73,6 +75,8 @@ export function WareFelder({
   standardFehler?: string | null;
   warengruppen: WarengruppeOption[];
   gebinde: GebindeOption[];
+  /** Shows the button "Neues Gebinde" below the Gebinde select; the caller opens the Gebinde form. */
+  onNeuesGebinde?: () => void;
 }>) {
   // Archived entries stay selectable only while the Ware already uses them.
   const gruppenDaten = useMemo(
@@ -135,6 +139,16 @@ export function WareFelder({
         }}
         nothingFoundMessage="Kein Gebinde gefunden"
       />
+      {onNeuesGebinde && (
+        <Button
+          variant="light"
+          leftSection={<IconPlus size={18} />}
+          onClick={onNeuesGebinde}
+          style={{ alignSelf: 'flex-start' }}
+        >
+          Neues Gebinde
+        </Button>
+      )}
       <Select
         label={<FeldLabel text="Standard-Gebinde" hilfe={HILFE.waren.standardGebinde} />}
         description="Wird beim Erfassen eines Belegs vorausgewählt."

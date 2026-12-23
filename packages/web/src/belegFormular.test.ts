@@ -30,6 +30,7 @@ import {
   privatAlleZuruecknehmen,
   wareZuordnen,
   gemerkteZuordnungen,
+  gebindeNachWareBearbeitung,
   zuordnungMerkenUmschalten,
   privatUmschalten,
   vorschlagUebernehmen,
@@ -732,21 +733,15 @@ describe('E-Rechnung im Formular', () => {
     const start = vorschlagUebernehmen(leeresFormular(), vorschlag, 'k1', null);
     const cola = start.posten[0]!;
     expect(cola.zuordnungMerken).toBe(false);
-    const ware = wareZuordnen(
-      cola,
-      { mengeMilli: 2000 },
-      { id: 'w1', kategorieId: 'k9' },
-      'g1',
-      20000,
-    );
+    const ware = wareZuordnen(cola, { mengeMilli: 2000 }, { id: 'w1', kategorieId: 'k9' }, 'g1');
     expect(ware).toMatchObject({
       art: 'ware',
       wareId: 'w1',
       gebindeId: 'g1',
       pfandCent: null,
       kategorieId: 'k9',
-      anzahl: '40',
-      einzelpreisCent: 25,
+      anzahl: '2',
+      einzelpreisCent: 500,
       steuersatz: 1900,
       eRechnungPosition: 0,
       zuordnungMerken: true,
@@ -755,7 +750,7 @@ describe('E-Rechnung im Formular', () => {
     const daten = formularZuDaten({ ...start, posten: [ware] }).posten[0]!;
     expect(daten).toMatchObject({
       art: 'ware',
-      anzahlMilli: 40000,
+      anzahlMilli: 2000,
       gesamtCent: null,
       eRechnungPosition: 0,
       zuordnungMerken: true,
@@ -765,13 +760,7 @@ describe('E-Rechnung im Formular', () => {
   it('behält den Betrag beim Zuordnen und schaltet das Merken um', () => {
     const start = vorschlagUebernehmen(leeresFormular(), vorschlag, 'k1', null);
     const brot = start.posten[1]!;
-    const ware = wareZuordnen(
-      brot,
-      { mengeMilli: 1000 },
-      { id: 'w2', kategorieId: null },
-      'g2',
-      1000,
-    );
+    const ware = wareZuordnen(brot, { mengeMilli: 1000 }, { id: 'w2', kategorieId: null }, 'g2');
     expect(ware).toMatchObject({ anzahl: '1', einzelpreisCent: 500, kategorieId: 'k1' });
     const f = { ...start, posten: [start.posten[0]!, ware] };
     const aus = zuordnungMerkenUmschalten(f, ware.key);
@@ -792,7 +781,6 @@ describe('E-Rechnung im Formular', () => {
         ziel: 'ware' as const,
         wareId: 'w1',
         gebindeId: 'g1',
-        faktorMilli: 1000,
         kategorieId: 'k9',
       },
     ];
@@ -820,7 +808,6 @@ describe('E-Rechnung im Formular', () => {
       { mengeMilli: 1000 },
       { id: 'w1', kategorieId: null },
       'g1',
-      24000,
     );
     const waren = [
       {
@@ -830,9 +817,7 @@ describe('E-Rechnung im Formular', () => {
       },
     ] as unknown as Parameters<typeof gemerkteZuordnungen>[2];
     const liste = gemerkteZuordnungen([ware, start.posten[1]!], modell, waren, () => 'Büro');
-    expect(liste).toEqual([
-      { key: ware.key, rechnungstext: 'Cola', ziel: 'Club Mate · Flasche · Faktor 24' },
-    ]);
+    expect(liste).toEqual([{ key: ware.key, rechnungstext: 'Cola', ziel: 'Club Mate · Flasche' }]);
     const kat = { ...start.posten[1]!, zuordnungMerken: true, text: 'Brot' };
     expect(gemerkteZuordnungen([kat], modell, waren, () => 'Büro')[0]!.ziel).toBe(
       'Artikel Brot → Büro',
@@ -898,5 +883,43 @@ describe('E-Rechnung im Formular', () => {
     expect(privatHinweis('auslage', 1190)).toContain('Vereinsanteil (11,90');
     expect(privatHinweis('bank', 1190)).toContain('Forderungen an Mitglieder');
     expect(privatHinweis(null, 1190)).toBeNull();
+  });
+});
+
+describe('gebindeNachWareBearbeitung', () => {
+  const g = (id: string, pfandGesamtCent: number | null = null) => ({ id, pfandGesamtCent });
+  const vorher = { gebinde: [g('a', 8), g('b', 15)] };
+
+  it('wählt ein neu hinzugefügtes Gebinde und setzt dessen Pfand', () => {
+    const nachher = { gebinde: [g('a', 8), g('b', 15), g('c', 90)], standardGebindeId: 'a' };
+    expect(gebindeNachWareBearbeitung(vorher, nachher, 'a', true)).toEqual({
+      gebindeId: 'c',
+      pfandCent: 90,
+    });
+  });
+
+  it('gibt Posten aus einer E-Rechnung nie Pfand', () => {
+    const nachher = { gebinde: [g('a', 8), g('c', 90)], standardGebindeId: 'a' };
+    expect(gebindeNachWareBearbeitung({ gebinde: [g('a', 8)] }, nachher, 'a', false)).toEqual({
+      gebindeId: 'c',
+      pfandCent: null,
+    });
+  });
+
+  it('behält das gewählte Gebinde samt Pfand, solange es an der Ware hängt', () => {
+    const nachher = { gebinde: [g('a', 8), g('b', 15)], standardGebindeId: 'a' };
+    expect(gebindeNachWareBearbeitung(vorher, nachher, 'b', true)).toEqual({ gebindeId: 'b' });
+  });
+
+  it('fällt aufs Standard-Gebinde zurück, wenn das gewählte entfernt wurde', () => {
+    const nachher = { gebinde: [g('a', 8)], standardGebindeId: 'a' };
+    expect(gebindeNachWareBearbeitung(vorher, nachher, 'b', true)).toEqual({
+      gebindeId: 'a',
+      pfandCent: 8,
+    });
+  });
+
+  it('ändert nichts, wenn die Ware fehlt', () => {
+    expect(gebindeNachWareBearbeitung(vorher, undefined, 'a', true)).toBeNull();
   });
 });

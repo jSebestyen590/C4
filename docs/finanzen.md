@@ -479,6 +479,11 @@ Entwürfe, Buchen, Erstattung und Rechnungssteller `finanzen:buchen`, Einreichen
     „„Köstritzer“ als neue Ware anlegen“). Es öffnet das `WareFormular` mit vorbelegtem Namen; danach steht die Ware samt
     Standard-Gebinde, Pfand und Kategorie in der Zeile und `beleg-waren` wird neu geladen. Gilt auch in der Karten-Maske und beim
     Mitglied (dort nur mit dem Recht).
+  - **Ware bearbeiten aus dem Beleg:** Mit `waren:verwalten` steht neben der Gebinde-Auswahl eines Ware-Postens (Tabelle, Karte und
+    Dialog „Ware zuordnen“) der Stift „Ware bearbeiten (Gebinde)“. Er öffnet das `WareFormular` der gewählten Ware (`BelegWareBearbeiten`),
+    dort legt „Neues Gebinde“ ein Gebinde an und wählt es für die Ware aus (z. B. wenn die Rechnung in Kartons zählt). Danach lädt
+    `beleg-waren` neu; ein neu hinzugefügtes Gebinde wird im Posten gewählt (Pfand daraus, bei Posten aus einer E-Rechnung nie), sonst bleibt
+    die Auswahl, solange sie an der Ware hängt, sonst gilt das Standard-Gebinde (`gebindeNachWareBearbeitung`).
   - **Neuer Rechnungssteller aus dem Beleg:** Im Rechnungssteller-Feld steht mit Suchtext unten „„X“ als neuen Rechnungssteller
     anlegen“ (nicht bei vorhandenem Namen); Wählen legt ihn sofort an (nur Name), wählt ihn aus und springt zum Belegdatum. Nie per
     Tab/Blur (`rechnungsstellerWahl`, `blurWaehltMarkierte`).
@@ -624,8 +629,8 @@ Entwürfe, Buchen, Erstattung und Rechnungssteller `finanzen:buchen`, Einreichen
   „Nicht-E-Rechnung“. Schematron-Meldungen stehen direkt als Liste: bekannte Regeln mit deutschem Kurztext (`regelText`, `shared/src/eRechnung/eRechnungRegeln.ts`), darunter klein die englische Originalmeldung mit Regel-ID. Mitglieder sehen bei einer eingereichten E-Rechnung (`GET /finanzen/einreichungen/:id`: `eRechnung`, `eRechnungPruefung`) dieselbe lesbare Ansicht (`MeinBelegPage`, ohne Privatanteil).
 - **Zuordnung in der Oberfläche:** Jeder Posten mit `eRechnungPosition` (außer Leergut) zeigt `ZuordnungsAktionen`: den Schalter
   „Zuordnung merken“ (Lesezeichen) und, bei Kategorie-Posten, „Ware zuordnen“. Der Dialog `WareZuordnenDialog` zeigt die Position, lässt
-  Ware, Gebinde und **Faktor** („Gebinde je Rechnungseinheit“, Standard 1) wählen und rechnet Anzahl und Preis vor (mit dem
-  Netto-Positionsbetrag); er ist nur mit lesbarem Modell erreichbar. Danach wird der Posten ein Waren-Posten (Betrag und Satz bleiben,
+  Ware und Gebinde wählen (Anzahl = Rechnungsmenge) und rechnet Anzahl und Preis vor (mit dem
+  Netto-Positionsbetrag); passt kein Gebinde der Ware zur Rechnungseinheit, legt „Ware bearbeiten (Gebinde)“ eins an; er ist nur mit lesbarem Modell erreichbar. Danach wird der Posten ein Waren-Posten (Betrag und Satz bleiben,
   Pfand leer, Kategorie aus der Ware) mit Merken an. Der Merken-Schalter steht nach „Ware zuordnen“ und bei vorbelegten Posten an, sonst
   aus; für einmalige Abweichungen abschalten. Der Buchen-Dialog (`BelegBuchenDialog`) zeigt „n Zuordnungen werden gemerkt“ mit einer Liste der Posten.
   Privat markierte Positionen (Teilübernahme) nehmen ihren Waren-Posten aus dem Beleg; beim Zurücknehmen kommt er aus der Zuordnung
@@ -634,22 +639,21 @@ Entwürfe, Buchen, Erstattung und Rechnungssteller `finanzen:buchen`, Einreichen
 - **Zuordnungen je Rechnungssteller** (Plan [plans/e-rechnung.md](./plans/e-rechnung.md), E3): Tabelle `fin_positions_zuordnungen`
   (Migrationen `0411` und `0412`, Unique-Index auf `(rechnungssteller_id, schluessel_art, schluessel)`), Einstellungen, keine
   Buchungsdaten: echtes Löschen, nicht im Datenexport. Eine Zuordnung verbindet den **Schlüssel** einer Rechnungsposition mit einem
-  Ziel: **Ware** (Ware, Gebinde, `faktor_milli` = Gebinde je Rechnungseinheit, > 0) oder **Kategorie** (Artikel und Kategorie).
+  Ziel: **Ware** (Ware, Gebinde) oder **Kategorie** (Artikel und Kategorie).
   `positionsSchluessel` (`eRechnungZuordnung.ts`) nimmt den ersten vorhandenen: Artikelnummer (BT-155), sonst GTIN (BT-157), sonst den
   Positionstext (klein, Leerzeichen zusammengefasst); `zuordnungFinden` prüft die Kandidaten in dieser Reihenfolge. Gespeichert werden
   zusätzlich der letzte Rechnungstext (nur Anzeige), der Beleg, aus dem sie zuletzt gelernt wurde, und `gemerkt_von` (Cognito-`sub`,
   ohne FK) mit `gemerkt_am`.
 - **Vorbelegung aus Zuordnung:** `e-rechnung-lesen` lädt die Zuordnungen des erkannten Rechnungsstellers (nur nicht archivierte Ware und
   Gebinde, aktive Kategorie) und gibt sie in `eRechnungVorbelegung`. Eine Zuordnung schlägt die Pfand/Leergut-Erkennung über den Text.
-  Ware-Ziel wird ein **Ware-Posten**: Anzahl = Menge × Faktor (Vorzeichen der Rechnung), `gesamtCent` = Netto-Positionsbetrag, Preis je
+  Ware-Ziel wird ein **Ware-Posten**: Anzahl = Rechnungsmenge (Vorzeichen der Rechnung), `gesamtCent` = Netto-Positionsbetrag, Preis je
   Gebinde daraus, Kategorie = Vorschlags-Kategorie der Ware, **`pfandCent` immer leer** (die Rechnung ist maßgeblich, Pfand zählt nur als
   eigener Leergut-Posten der Rechnung; so zählt nichts doppelt). Positionsrabatte (BG-27) stecken im Positionsbetrag, der Preis ist also
   der effektive. Kategorie-Ziel wird ein Kategorie-Posten mit Artikel und Kategorie der Zuordnung. Dokument-Nachlässe (BG-20) bleiben
   eigene Kategorie-Posten. Beide Arten setzen `zuordnungMerken` an.
 - **Merken beim Buchen:** In derselben Transaktion (`zuordnungenMerken` in `finanzenBelege.ts`) wird für jeden Vereinsposten mit
   `eRechnungPosition` und `zuordnungMerken` (und Rechnungssteller sowie gespeichertem Modell) die Zuordnung per Upsert gespeichert; die
-  neue ersetzt die alte. Der Schlüssel kommt aus der **gespeicherten** Position, nie vom Client. Ware: Faktor = |Anzahl| / |Menge| (Milli,
-  gerundet; eine korrigierte Anzahl korrigiert den Faktor, Menge 0 wird übersprungen); Kategorie: Artikel über `name_norm`. Der
+  neue ersetzt die alte. Der Schlüssel kommt aus der **gespeicherten** Position, nie vom Client. Ware: Ware und Gebinde; Kategorie: Artikel über `name_norm`. Der
   Buchen-Dialog nennt, welche Zuordnungen gemerkt werden.
 - **Teilübernahme in der Oberfläche:** In der Ansicht hat jede Position den Schalter „privat“. Markiert: die Position steht in
   `privat.positionen`, ihr Posten verschwindet aus dem Formular; zurückgenommen: der Posten aus dem Vorschlag kommt zurück (Kategorie
@@ -935,7 +939,7 @@ eine geglückte Buchung erzeugt einen neuen.
 | `POST /api/finanzen/rechnungen/:id/datei`                                         | `finanzen:buchen`                        | `{ sha256, groesse }` registriert das PDF; 409, wenn schon eines da ist                                                                                                                                                                                  |
 | `GET /api/finanzen/belege`                                                        | `finanzen:lesen`                         | Filter Status (entwurf/gebucht/storniert), Rechnungssteller, Zeitraum, Zahlweg, Mitglied; Entwürfe zuerst, gebuchte höchstens 500 (`gekappt`)                                                                                                            |
 | `POST /api/finanzen/belege/e-rechnung-lesen`                                      | `finanzen:buchen`                        | `{ datei }` (wie im Entwurf): `{ erkannt: false }` oder `{ erkannt: true, modell, pruefung, vorschlag, rechnungsstellerId, neuerRechnungssteller, dublette, kategorieId, zuordnungen }`; 404, wenn die Datei nicht im Archiv liegt                       |
-| `GET /api/finanzen/rechnungssteller/:id/zuordnungen`                              | `finanzen:lesen`                         | gemerkte Zuordnungen: Schlüssel, Text, Ziel (Ware, Gebinde, Faktor bzw. Artikel, Kategorie), gemerkt am/von (`username`, `status`), Beleg                                                                                                                |
+| `GET /api/finanzen/rechnungssteller/:id/zuordnungen`                              | `finanzen:lesen`                         | gemerkte Zuordnungen: Schlüssel, Text, Ziel (Ware, Gebinde bzw. Artikel, Kategorie), gemerkt am/von (`username`, `status`), Beleg                                                                                                                        |
 | `DELETE /api/finanzen/rechnungssteller/:id/zuordnungen/:zid`                      | `finanzen:buchen`                        | löscht eine Zuordnung (echt); 404 sonst                                                                                                                                                                                                                  |
 | `GET /api/finanzen/belege/:id`                                                    | `finanzen:lesen`                         | gebuchter Beleg mit Posten, Korrekturen, Datei-URL, Buchung, Erstattung, `fremdNummer`, `eRechnung`, `eRechnungPruefung`, `privat`                                                                                                                       |
 | `POST /api/finanzen/belege/:id/kopieren`                                          | `finanzen:buchen`                        | neuer Entwurf mit denselben Daten und Datei                                                                                                                                                                                                              |

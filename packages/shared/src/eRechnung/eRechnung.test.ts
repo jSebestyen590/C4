@@ -22,7 +22,6 @@ import {
   privatanteilBerechnen,
   ustAbweichungen,
   pruefungZusammenfuehren,
-  faktorMilliAus,
   positionsSchluessel,
   positionsSchluesselKandidaten,
   zuordnungFinden,
@@ -440,13 +439,6 @@ describe('Positions-Zuordnung', () => {
     expect(zuordnungFinden(z, pos({ text: 'Anderes' }))).toBeNull();
   });
 
-  it('derives the factor from booked count and quantity', () => {
-    expect(faktorMilliAus(24000, 2000)).toBe(12000);
-    expect(faktorMilliAus(-24000, 2000)).toBe(12000);
-    expect(faktorMilliAus(1000, 0)).toBeNull();
-    expect(faktorMilliAus(0, 1000)).toBeNull();
-  });
-
   const modell = (): ERechnung => {
     const m = modellVon('cii-pfand-leergut.xml');
     const p = m.positionen.find((x) => !/pfand|leergut/i.test(x.text))!;
@@ -457,7 +449,7 @@ describe('Positions-Zuordnung', () => {
     };
   };
 
-  it('turns a Ware mapping into a Ware item with factor, exact amount and no deposit', () => {
+  it('turns a Ware mapping into a Ware item with the invoice quantity, exact amount and no deposit', () => {
     const z: PositionsZuordnung[] = [
       {
         schluesselArt: 'artikelnummer',
@@ -465,7 +457,6 @@ describe('Positions-Zuordnung', () => {
         ziel: 'ware',
         wareId: 'w1',
         gebindeId: 'g1',
-        faktorMilli: 12000,
         kategorieId: 'k1',
       },
     ];
@@ -475,8 +466,8 @@ describe('Positions-Zuordnung', () => {
       wareId: 'w1',
       gebindeId: 'g1',
       kategorieId: 'k1',
-      anzahlMilli: 24000,
-      einzelpreisCent: 100,
+      anzahlMilli: 2000,
+      einzelpreisCent: 1200,
       gesamtCent: 2400,
       steuersatz: modell().positionen[0]!.steuersatz,
       pfandCent: null,
@@ -517,7 +508,6 @@ describe('Positions-Zuordnung', () => {
         ziel: 'ware',
         wareId: 'w1',
         gebindeId: 'g1',
-        faktorMilli: 1000,
         kategorieId: null,
       },
     ];

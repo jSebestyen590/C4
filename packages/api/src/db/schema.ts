@@ -2190,7 +2190,7 @@ export const finRechnungVersand = pgTable('fin_rechnung_versand', {
 });
 
 /**
- * Stored mapping of an e-invoice position to a Ware (+ Gebinde, `faktorMilli` = Gebinde per invoice unit) or to an
+ * Stored mapping of an e-invoice position to a Ware (+ Gebinde) or to an
  * Artikel with Kategorie, per Rechnungssteller. Unique index `fin_positions_zuordnungen_schluessel_idx` on
  * (`rechnungsstellerId`, `schluesselArt`, `schluessel`). A setting, not booking material: deleted for real.
  */
@@ -2206,7 +2206,6 @@ export const finPositionsZuordnungen = pgTable('fin_positions_zuordnungen', {
   ziel: text('ziel').$type<'ware' | 'kategorie'>().notNull(),
   wareId: text('ware_id').references(() => waren.id),
   gebindeId: text('gebinde_id').references(() => gebinde.id),
-  faktorMilli: integer('faktor_milli'),
   artikelId: text('artikel_id').references(() => finArtikel.id),
   kategorieId: text('kategorie_id').references(() => finKonten.id),
   /** Beleg it was learned from last. */
