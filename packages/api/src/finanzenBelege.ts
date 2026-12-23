@@ -541,6 +541,9 @@ export interface EinreichungEintrag extends Omit<EinreichungDto, 'gebuchtVonAnre
   /** Sub of the Finanzer:in who booked it. */
   gebuchtVon: string | null;
   datei: BelegDatei | null;
+  /** What the API read from the file (XML / ZUGFeRD); null for other files. */
+  eRechnung: ERechnung | null;
+  eRechnungPruefung: ERechnungPruefung | null;
   posten: {
     kategorieId: string | null;
     text: string;
@@ -1373,6 +1376,8 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
         gebuchtCent: null,
         gebuchtVon: null,
         datei: d.datei,
+        eRechnung: eRechnungAusJson(e.eRechnung),
+        eRechnungPruefung: pruefungAusJson(e.eRechnungPruefung),
         posten: d.posten.map((p) => ({
           kategorieId: 'kategorieId' in p ? (p.kategorieId ?? null) : null,
           text: 'text' in p ? p.text : '',
@@ -1436,6 +1441,8 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
           gebuchtCent: b.summeCent,
           gebuchtVon: b.erstelltVon,
           datei: dateiAus(b),
+          eRechnung: eRechnungAusJson(b.eRechnung),
+          eRechnungPruefung: pruefungAusJson(b.eRechnungPruefung),
           posten: postenRows
             .filter((p) => p.belegId === b.id)
             .map((p) => ({

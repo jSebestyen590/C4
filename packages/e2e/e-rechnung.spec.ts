@@ -250,8 +250,8 @@ test('E-Rechnung mit Rechenfehler (CII)', async ({ page }) => {
   ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Prüfen und buchen' })).toBeEnabled();
   await expect(page.getByRole('button', { name: 'Vorschau einblenden' })).toBeDisabled();
-  await block.getByText('Details der Prüfung (1)').click();
-  await expect(block.getByText(/Regelverstoß BR-CO-15/)).toBeVisible();
+  await expect(block.getByText(/^BR-CO-15:/)).toBeVisible();
+  await expect(block.getByText(/Gesamtbetrag mit Umsatzsteuer ist nicht/)).toBeVisible();
   await verwirfEntwurf(page);
 });
 

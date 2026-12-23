@@ -901,6 +901,8 @@ export function createFakeBelegeStore(
           gebuchtCent: null,
           gebuchtVon: null,
           datei: e.daten.datei ?? null,
+          eRechnung: e.eRechnung,
+          eRechnungPruefung: e.eRechnungPruefung,
           posten: e.daten.posten.map((p) => ({
             kategorieId: 'kategorieId' in p ? (p.kategorieId ?? null) : null,
             text: 'text' in p ? p.text : '',
@@ -933,6 +935,8 @@ export function createFakeBelegeStore(
           gebuchtCent: b.summeCent,
           gebuchtVon: b.erstelltVon,
           datei: (b.datei as BelegDatei | null) ?? null,
+          eRechnung: b.eRechnung,
+          eRechnungPruefung: b.eRechnungPruefung,
           posten: b.posten.map((p) => ({
             kategorieId: p.kategorieId,
             text: p.text,
