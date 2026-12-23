@@ -1,4 +1,5 @@
 import { Box, Modal } from '@mantine/core';
+import { useVollbildModal } from '../modalProps';
 import { useElementSize } from '@mantine/hooks';
 import type { Seitenverhaeltnis, MonitorAnzeigeEintragDto, MonitorPlaylistDto } from '@c4/shared';
 import { MonitorAbspieler } from './MonitorAbspieler';
@@ -75,8 +76,9 @@ export function MonitorVorschauModal({
   playlist: Pick<MonitorPlaylistDto, 'plan' | 'eintraege'>;
   aufloesen?: UrlAufloesen;
 }>) {
+  const vollbildModal = useVollbildModal(true, opened);
   return (
-    <Modal opened={opened} onClose={onClose} fullScreen title="Vorschau">
+    <Modal opened={opened} onClose={onClose} title="Vorschau" {...vollbildModal}>
       <MonitorVorschau
         seitenverhaeltnis={seitenverhaeltnis}
         playlist={playlist}

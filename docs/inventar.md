@@ -286,7 +286,7 @@ jede Änderung macht `['inventar']` ungültig.
 - **Anzahl 1 wird nicht angezeigt:** Die meisten Gegenstände gibt es nur einmal, deshalb steht „1×“ nirgends (Karten, Plätze,
   IFCO-Inhalt, Ausleihe-Positionen, Bestätigungsdialog, Lager-Seite); ab 2 bleibt es („6× Spanngurt 6m“). Zentral in `inventarAnzeige.ts`
   (`anzahlText`, `mengeName`, `mengeText`, `positionText`). Zahlenfelder bleiben unverändert.
-- Wiederverwendbar: `BaumVerwaltung`/`BaumKnotenFormular` (Baum aus Name und Eltern; Texte, API-Aufrufe, Query-Keys und Recht als
+- Wiederverwendbar: `BaumVerwaltung`/`BaumKnotenFormular` (optionaler Zusatz `useZusatz`: Hook mit Feld, `geaendert` und `speichern(id)` nach dem Knoten, so das Kategorie-Feld der Warengruppen; `speichern` darf die neue id liefern; Baum aus Name und Eltern; Texte, API-Aufrufe, Query-Keys und Recht als
   `BaumKonfiguration`) tragen `WarengruppenTab` und `KategorienTab`. `inventarAnzeige.ts` bündelt Select-Optionen und Anzeigetexte.
 
 - Ansicht „Verliehen“ (`VerlieheneAnsicht`; der Menüpunkt „Lager“ > „Verleih“ führt direkt dorthin): offene Ausleihen als Karten, verliehene zuerst, dann vorgemerkte nach Beginn (`AusleiheKarte`: an wen mit Badge „Verliehen“ / „Vorgemerkt“, darunter kompakt der Zeitraum „25.10.2026 09:00 – 27.10.2026“ (`ZeitraumKurz`;

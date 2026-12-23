@@ -1,5 +1,5 @@
 import { Alert, Button, Group, Loader, Stack, Switch, Text, Title } from '@mantine/core';
-import { IconArrowsMaximize, IconArrowsMinimize, IconPlus, IconTags } from '@tabler/icons-react';
+import { IconArrowsMaximize, IconArrowsMinimize, IconPlus } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -333,14 +333,6 @@ export function LagerPage() {
         )}
       </Group>
       <Group gap="xs">
-        <Button
-          component={Link}
-          to="/lager/stammdaten"
-          variant="default"
-          leftSection={<IconTags size={18} />}
-        >
-          Warengruppen &amp; Gebinde
-        </Button>
         {(can('finanzen:lesen') || darfVerwalten) && (
           <Button component={Link} to="/finanzen/lager-abgleich" variant="default">
             Lager-Beleg-Abgleich

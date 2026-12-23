@@ -236,9 +236,9 @@ Rechnungstext und Kategorie aus dem letzten Beleg. Gelernte Zuordnung, keine KI 
 
 - **Zuordnung:** neue Tabelle (Rechnungssteller, Schlüssel, Ziel). Schlüssel: Artikelnummer (BT-155), sonst GTIN (BT-157),
   sonst normalisierter Positionstext; je Rechnungssteller und Schlüssel genau eine Zuordnung. Ziel ist eins von beiden:
-  - **Ware:** Ware, Gebinde, Faktor = Gebinde je Rechnungsmenge (Standard 1, z. B. Flaschen statt Kästen).
+  - **Ware:** Ware und Gebinde (die Anzahl ist die Rechnungsmenge; passt keins, wird ein Gebinde an der Ware ergänzt).
   - **Kategorie:** Artikel (`fin_artikel`, z. B. „Kopierpapier“) und Kategorie (Aufwandskonto).
-- **Vorbelegung:** Position mit Waren-Zuordnung → Waren-Posten (Ware, Gebinde, Anzahl = Menge × Faktor, Preis je Gebinde);
+- **Vorbelegung:** Position mit Waren-Zuordnung → Waren-Posten (Ware, Gebinde, Anzahl = Rechnungsmenge, Preis je Gebinde);
   mit Kategorie-Zuordnung → Kategorie-Posten mit Artikel und Kategorie aus der Zuordnung (Menge, Preis, Steuersatz aus der
   Rechnung); ohne Zuordnung wie bisher Kategorie-Posten mit Rechnungstext und Kategorie aus dem letzten Beleg.
 - **Lernen:** An Posten aus der E-Rechnung die Aktionen „Ware zuordnen“ (wandelt in einen Waren-Posten um) und „Zuordnung
@@ -249,6 +249,115 @@ Rechnungstext und Kategorie aus dem letzten Beleg. Gelernte Zuordnung, keine KI 
   zählen. Rabatte stecken bei BG-27/BT-147 im Positionsbetrag; Dokument-Nachlässe (BG-20) bleiben eigene Posten (erst mit einer
   echten Metro-Rechnung entscheiden, ob sie einer Position zugerechnet werden).
 - Docs: `docs/finanzen.md` (Belege, Rechnungssteller), `docs/waren.md` (Zugang über Beleg).
+
+### E3: Entscheidungen (12/2026)
+
+- **Pfand:** Die Rechnung ist maßgeblich. Waren-Posten aus einer E-Rechnung haben nie Pfand (`pfandCent` leer); Pfand zählt nur, wenn
+  die Rechnung es als Position ausweist (Leergut-Posten wie in E1). So kann nichts doppelt zählen.
+- **Faktor (revidiert 12/2026, entfernt):** Ein Feld „Gebinde je Rechnungseinheit“ gibt es nicht mehr. Anzahl = Rechnungsmenge, Preis je
+  Gebinde = Positions-Netto / Anzahl; gemerkt werden nur Ware und Gebinde. Passt die Rechnungseinheit zu keinem Gebinde der Ware
+  (Karton statt Flasche), legt man das Gebinde an der Ware an, direkt aus der Belegseite („Ware bearbeiten (Gebinde)“, im Formular
+  „Neues Gebinde“).
+- **Merken:** Jeder Posten aus der E-Rechnung (`eRechnungPosition`) hat den Schalter „Zuordnung merken“ (`zuordnungMerken`). An nach
+  „Ware zuordnen“ und bei Posten, die aus einer Zuordnung vorbelegt wurden; aus bei Posten ohne Zuordnung. Beim Buchen wird jede
+  Zuordnung mit an Schalter mit den aktuellen Werten des Postens gespeichert (Upsert); für einmalige Abweichungen abschalten.
+- **Rabatte:** Positionsrabatte (BG-27, BT-147) stecken im Positionsbetrag: Preis je Gebinde = rabattierter Netto-Positionsbetrag /
+  Anzahl (`gesamtCent` = Positionsbetrag, damit der Betrag exakt stimmt). Dokument-Nachlässe (BG-20) bleiben eigene Kategorie-Posten.
+- **Vorrang:** Eine Zuordnung schlägt die Pfand/Leergut-Erkennung über den Text (sie ist eine bewusste Entscheidung).
+- Liste der Zuordnungen als Dialog auf der Seite „Rechnungssteller“ (keine eigene Route). Zuordnungen sind Einstellungen, kein
+  Buchungsstoff: echtes Löschen, nicht im Datenexport.
+
+### E3: Umsetzungsplan
+
+**Phase 1: shared, DB, API**
+
+- Migrationen (nächste freie Nummer, ein Statement je Datei, `down/`):
+  - `fin_positions_zuordnungen`: `id text PK`, `rechnungssteller_id → fin_rechnungssteller`, `schluessel_art`
+    (`artikelnummer|gtin|text`), `schluessel text`, `text text` (letzter Rechnungstext, nur Anzeige), `ziel` (`ware|kategorie`),
+    `ware_id → waren`, `gebinde_id → gebinde`, `artikel_id → fin_artikel`, `kategorie_id → fin_konten`,
+    `beleg_id → fin_belege` (zuletzt gelernt aus), `gemerkt_von → users`, `gemerkt_am timestamptz`; CHECK: Ware-Ziel mit Ware, Gebinde,
+    ohne Artikel, Kategorie-Ziel mit Artikel und Kategorie und ohne Ware.
+  - Unique-Index `(rechnungssteller_id, schluessel_art, schluessel)`.
+  - Drizzle-Tabelle in `db/schema.ts`.
+- shared `eRechnung/eRechnungZuordnung.ts`: `positionsSchluessel(p)` (erster vorhandener: Artikelnummer getrimmt, GTIN getrimmt,
+  Text klein, Leerzeichen zusammengefasst; Text leer → null), `positionsSchluesselKandidaten(p)` (alle in Reihenfolge),
+  `zuordnungFinden(zuordnungen, p)` (erster Kandidat mit Treffer). Typ `PositionsZuordnung` (Zod) für die Vorbelegung:
+  `{ schluesselArt, schluessel, ziel: 'ware', wareId, gebindeId, kategorieId }` (Kategorie = Vorschlags-Kategorie der
+  Ware) oder `{ …, ziel: 'kategorie', artikel (Name), kategorieId }`.
+- `belege.ts`: `belegPostenWareSchema` (+ Entwurfsvariante) bekommt `eRechnungPosition?`; Kategorie-, Waren- und Leergut-Posten
+  bekommen `zuordnungMerken?: boolean`. `belegVereinsPosten` filtert auch Waren-Posten (Teilübernahme). `ERechnungLesenDto` +
+  `zuordnungen: PositionsZuordnung[]`.
+- `eRechnungVorbelegung(modell, kategorieId, zuordnungen = [])`: neuer Vorschlags-Typ Waren-Posten (`wareId`, `gebindeId`,
+  `kategorieId`, `anzahlMilli` = `mengeMilli` mit Vorzeichen der Rechnung, `gesamtCent` = Positionsnetto,
+  `einzelpreisCent` daraus, `steuersatz`, `pfandCent: null`, `eRechnungPosition`, `zuordnungMerken: true`); Kategorie-Zuordnung →
+  Kategorie-Posten mit Artikel und Kategorie der Zuordnung, Menge/Preis/Satz aus der Rechnung, `zuordnungMerken: true`. Zuordnung vor
+  Pfand-Erkennung. Gutschrift (381): Vorzeichen wie bisher.
+- API `e-rechnung-lesen`: Zuordnungen des Rechnungsstellers laden (nur Ware/Gebinde nicht archiviert, Gebinde gehört zur Ware;
+  Kategorie-Konto aktiv), in die Vorbelegung geben und im DTO liefern.
+- Buchen (`finanzenBelege.ts`, gleiche Transaktion nach den Artikeln): für jeden Vereinsposten mit `eRechnungPosition` und
+  `zuordnungMerken` und Rechnungssteller und gespeichertem Modell: Schlüssel aus der **gespeicherten** Position (nie vom Client),
+  Ware-Ziel mit Ware und Gebinde, Kategorie-Ziel mit `artikel_id` über `name_norm`. Upsert auf den
+  Unique-Index (neue ersetzt alte). Leergut-Posten werden nicht gemerkt.
+- Routen: `GET /finanzen/rechnungssteller/:id/zuordnungen` (`finanzen:lesen`: Schlüssel, Text, Ziel mit Ware-Name, Gebinde-Bezeichnung,
+  bzw. Artikel, Kategorie-Name, gemerkt am/von mit `username`/`status`, Beleg-Nummer/Id), `DELETE
+/finanzen/rechnungssteller/:id/zuordnungen/:zid` (`finanzen:buchen`); Rechnungssteller-Liste + `zuordnungAnzahl`. Store-Interface und
+  Fake ergänzen.
+- Tests: shared (Schlüssel, Finden, Vorbelegung Ware/Kategorie/Rabatt/Gutschrift/Vorrang vor Pfand, `belegVereinsPosten` mit Ware),
+  Routen über den Fake (Lesen liefert Zuordnungen, Buchen merkt/ersetzt, Liste, Löschen, Rechte).
+
+**Phase 2: Web**
+
+- `belegFormular.ts`: `PostenZeile.zuordnungMerken`; `vorschlagPostenZuZeile` mit Waren-Zweig; `formularZuDaten`/`datenZuFormular` tragen
+  `eRechnungPosition` (auch Ware) und `zuordnungMerken`; `privatUmschalten`/`privatAlleZuruecknehmen` bekommen die Zuordnungen aus `lesen`;
+  `wareZuordnen(zeile, position, ware, gebindeId)` wandelt einen Kategorie-Posten in einen Waren-Posten (Betrag, Satz bleiben,
+  Pfand leer, Kategorie aus der Ware, Merken an).
+- Posten-Tabellen (`BelegPostenTabellen.tsx`, mobil `BelegPostenZeile.tsx`): an Posten mit `eRechnungPosition` neben dem Löschen-Icon
+  ein Umschalter „Zuordnung merken“ (`IconBookmark`, gefüllt = an, Tooltip/aria-label) und an Kategorie-Posten „Ware zuordnen“
+  (`IconPackage`). Leergut-Posten ohne beides.
+- `WareZuordnenDialog.tsx`: zeigt die Rechnungsposition (Text, Artikelnr./GTIN, Menge mit Einheit, Betrag), Ware-Auswahl (vorhandene
+  Ware-Suche mit Aliasen wiederverwenden), Gebinde (Standard vorbelegt), Stift „Ware bearbeiten (Gebinde)“,
+  Ergebniszeile „= 2 Kartons à 7,74 €“, „Zuordnen“.
+- `BelegBuchenDialog`: Hinweis „n Zuordnungen werden gemerkt“ mit kurzer Liste (Rechnungstext → Ziel).
+- `FinanzenRechnungsstellerPage`: je Zeile „Zuordnungen (n)“ → Dialog `RechnungsstellerZuordnungen.tsx` (Tabelle, auf dem Handy Karten:
+  Rechnungstext, Schlüssel, Ziel, gemerkt am/von als `StatusName`, Beleg-Link; Löschen mit Bestätigung).
+
+**Phase 3: Doku und Prüfabläufe**
+
+- `docs/finanzen.md` (Belege: Posten-Arten, E-Rechnung im Beleg, Rechnungssteller; API-Tabelle), `docs/waren.md` (Zugang über Beleg),
+  `docs/ui-bausteine.md` (`WareZuordnenDialog`, `RechnungsstellerZuordnungen`), `## Stand der Umsetzung (E3)`, Prüfabläufe (Ware zuordnen
+  und buchen, Vorbelegung beim zweiten Beleg, Zuordnung merken für Kategorie, Teilübernahme mit Waren-Posten, Zuordnung löschen).
+
+## Stand der Umsetzung (E3, 12/2026)
+
+Branch `e-rechnung-zuordnung`, PR #182 (offen, `main` mit #181 eingemergt), auf dev deployt. Migrationen `0411` (Tabelle) und `0412`
+(Unique-Index), nächste freie Nummer `0413`. Unit-Tests shared/api/web grün; `pnpm e2e` gegen dev 351 grün, 1 fremder Fehler
+(`protokoll-suche.spec.ts`). Browser-Check auf dev: alle drei Prüfabläufe unten bestanden (Testbeleg B-2026-0068, Zuordnungen danach gelöscht).
+
+- **Vollbild-Modals (iOS):** `modalProps.ts` (`vollbildModalProps`: `lockScroll` aus, `overscroll contain`, `inner` bis unten) in `WareFormular`/`WarenlisteModal`/`MonitorVorschauModal`; `closeOnEscape` des unteren Geschwister-Modals aus, solange das obere offen ist.
+- **shared:** `eRechnung/eRechnungZuordnung.ts` (`positionsSchluessel`, `positionsSchluesselKandidaten`, `zuordnungFinden`),
+  `eRechnung/eRechnungVorbelegung.ts` (Waren-Posten und Kategorie-Zuordnung, Vorrang vor Pfand), `belege.ts` (`eRechnungPosition` und
+  `zuordnungMerken` an Posten, `belegVereinsPosten`, `PositionsZuordnungDto`, `zuordnungen` in `ERechnungLesenDto`, `zuordnungAnzahl`).
+- **API:** `db/schema.ts`, Migrationen `0411`/`0412`, `finanzenBelege.ts` (`zuordnungenMerken` beim Buchen, `zuordnungenFuerVorbelegung`,
+  Liste, Löschen), `finanzenBelege.fake.ts`, Routen in `routes/finanzen.ts` (`GET`/`DELETE …/rechnungssteller/:id/zuordnungen`).
+- **Web:** `belegFormular.ts` (`wareZuordnen`, Waren-Zweig, `privatUmschalten` mit Zuordnungen), `ZuordnungsAktionen.tsx`,
+  `WareZuordnenDialog.tsx`, `RechnungsstellerZuordnungen.tsx`, `BelegPostenTabellen.tsx`, `BelegPostenZeile.tsx`, `BelegBuchenDialog.tsx`,
+  `pages/FinanzenBelegPage.tsx`, `pages/FinanzenRechnungsstellerPage.tsx`, `finanzenDaten.ts`.
+- **Abweichungen vom Plan:** `gemerkt_von` ohne Fremdschlüssel (Cognito-`sub`, wie anderswo); keine eigene Entwurfsvariante des
+  Waren-Schemas (`belegPostenWareSchema` trägt `eRechnungPosition` direkt); „Ware zuordnen“ nur, wenn das Modell lesbar ist; die Ergebniszeile
+  im Dialog rechnet mit dem Netto-Positionsbetrag.
+- **Offen:** Dokument-Nachlässe (BG-20) bleiben eigene Kategorie-Posten, ob sie je Zuordnung etwas brauchen, wird mit einer echten Metro-Rechnung
+  entschieden (siehe [Nachtest](#nachtest-mit-echter-metro-e-rechnung)); bei 1024 px mit Seitenleiste scrollt die Waren-Tabelle
+  in ihrem Container (schon vor E3, `minWidth` 920), Betrag und Aktionen liegen dann rechts außerhalb; die Kategorie-Vorgabe für Posten ohne
+  Zuordnung kommt weiter aus dem ersten Kategorie-Posten des letzten Belegs (E1) und kann damit die Kategorie einer Zuordnung sein.
+- **Faktor entfernt, Ware bearbeiten (12/2026):** Der Faktor (Gebinde je Rechnungseinheit) ist samt Spalte `faktor_milli` (Migration `0411`
+  umgeschrieben) entfernt. Stattdessen öffnet der Stift „Ware bearbeiten (Gebinde)“ neben der Gebinde-Auswahl (Tabelle, Karte, Dialog
+  „Ware zuordnen“, nur mit `waren:verwalten`) das `WareFormular` der Ware (`BelegWareBearbeiten.tsx`); dort legt „Neues Gebinde“
+  (`GebindeFormular`, neuer Callback `onGespeichert`) ein Gebinde an. `gebindeNachWareBearbeitung` (`belegFormular.ts`) wählt das neue
+  Gebinde im Posten (Posten aus einer E-Rechnung bekommen dabei nie Pfand). `WareFormular` und `GebindeFormular` laden `beleg-waren` neu.
+- **Nebenbei:** `BelegERechnung`: Text und Button „Rechnungssteller … anlegen“ brechen am Telefon um (vorher rechts abgeschnitten, gemeldet
+  von der Lücken-Session).
+- **Feedback (12/2026):** iPhone-Scroll im Ware-Overlay: Modals nicht mehr verschachtelt, sondern als Geschwister (`WareFormular`, `WareZuordnenDialog`). Das Warengruppen-Feld im Ware-Formular zeigt die Kategorie in Klammern und hat ein Bearbeiten-Icon (`WarengruppeKategorieDialog.tsx`); im Belegformular speichert `StandardKategorieSpeichern.tsx` eine abweichende Kategorie als Standard der Warengruppe (`standardKategorieAnbieten` in `belegFormular.ts`). Retest: Ware-Overlay am iPhone scrollen, Kategorie ändern, Icon im Beleg.
+- **Feedback (12/2026, 2):** `/waren` hat jetzt die Tabs Waren, Warengruppen und Gebinde (`?tab=`); `/lager/stammdaten` und der Button auf der Lagerseite entfallen (`StammdatenPage` gelöscht). Das Warengruppen-Formular hat das Feld „Kategorie“ (`useZusatz` in `BaumKnotenFormular`, `WarengruppeKategorieFeld.tsx`). `routen.ts` kennt Query-Varianten (`/waren?tab=…`).
 
 ## A1: Stammdaten für den Ausgang
 
@@ -459,6 +568,22 @@ Sache des Vorstands, nicht einer Umsetzungs-Session:
 - [ ] Lieferanten informieren: E-Rechnungen an `rechnung@c4-leipzig.de`.
 - [ ] Prod-Release (Tag `v*`, Freigabe im Environment `prod`).
 
+## Nachtest mit echter Metro-E-Rechnung
+
+E3 ist bisher nur mit selbst gebauten XML-Dateien getestet, darunter eine aus der Metro-Papierrechnung vom 16.12.2026 nachgebaute
+(Kartons als `XCT`, Mengenrabatt als Positionsnachlass, Zahlung per girocard als Vorauszahlung, kein Pfand). Wie Metro die E-Rechnung
+wirklich aufbaut, wissen wir erst mit der ersten echten (Pflicht ab 01.01.2027). Mit ihr prüfen:
+
+- [ ] Datei kommt an (Upload und Postfach), Format, Profil und Prüfergebnis.
+- [ ] Rechnungssteller wird erkannt (USt-IdNr.), Zahlbetrag bei Kartenzahlung (Vorauszahlung, 0,00 € offen).
+- [ ] Schlüssel der Positionen: Artikelnummer (BT-155) und GTIN (BT-157) vorhanden und je Kauf stabil, sonst greift nur der Text.
+- [ ] Mengeneinheit (Karton, Flasche, kg): passt ein Gebinde der Ware dazu, sonst Gebinde an der Ware ergänzen?
+- [ ] Rabatte: als Positionsnachlass (BG-27), im Preis (BT-147) oder als Dokument-Nachlass (BG-20); ob BG-20 je Zuordnung etwas braucht.
+- [ ] Pfand: als eigene Position (dann Leergut-Posten) oder gar nicht; darf nicht doppelt zählen.
+- [ ] Zuordnung merken, zweite Rechnung vorbelegt, Buchung stimmt mit dem Rechnungsbetrag überein.
+
+Abweichungen gehen als Fix in den Code und hier in den Plan.
+
 ## Spikes (vor bzw. am Anfang der jeweiligen Phase)
 
 - **Spike V (Validierung, vor E1-Ende):** CEN-EN16931-Schematron (CII und UBL) mit `xslt3` zu SEF kompilieren
@@ -507,7 +632,7 @@ Sache des Vorstands, nicht einer Umsetzungs-Session:
    ab 01.01.2028 Pflicht wird.
 
 Je Session: Phasen-`implementer`, danach `tester` (`pnpm e2e`), `browser-check` für neue Flows mit `Prüfablauf`
-(Upload E-Rechnung, Posteingang verwerfen/übernehmen, Rechnung senden: alle `Spec: ja`). Migrationen ab der dann
+(Upload E-Rechnung, Posteingang verwerfen/übernehmen, Rechnung senden: alle mit Spec). Migrationen ab der dann
 nächsten freien Nummer (heute 0356), je Statement eine Datei plus `down/`.
 
 Docs je Phase: `docs/finanzen.md` (Belege, Rechnungen, Verfahrensdokumentation), `docs/ui-bausteine.md`
@@ -933,3 +1058,164 @@ Vorbedingung: Angemeldet als Testuser3 (Mitglied). Gültige CII-XML-Datei mit Re
    Erwartet: Detailseite zeigt "E-Rechnung geprüft: keine Auffälligkeiten", Überschrift "E-Rechnung" mit Badges "Rechnung" und "EN16931", Button/Link "Original herunterladen", Rechnungsnummer "E2E-2026-04711", Rechnungsdatum "03.12.2026", Leistungsdatum "02.12.2026", Verkäufer "Großhandel Muster GmbH", Käufer "Beispiel-Verein e. V.", Position "1. Salatgurken", Position "4. Einwegbecher 0,3 l (Karton à 1000 Stück)", Brutto "199,46 €", Zahlbetrag "199,46 €", Zahlung "IBAN: DE02120300000000202051". Der Text "keine Bildvorschau" erscheint nicht auf der Detailseite. Es gibt keine Privat-Schalter. Keine horizontale Scrollleiste (scrollWidth gleich innerWidth).
 8. Klick Button "Zurückziehen", im Dialog Klick Button "Zurückziehen"
    Erwartet: Weiterleitung auf /belege; Liste enthält "E2E Großhandel" nicht mehr.
+
+### E-Rechnung: Ware zuordnen, Zuordnung merken, Vorbelegung, private Position
+
+Route: /finanzen/belege/neu · Breite: Desktop (≥ 1280 px) · Spec: e-rechnung-zuordnung.spec.ts
+Vorbedingung: Rechnungssteller „Großhandel Muster GmbH“ ohne gemerkte Zuordnungen; eine Ware mit Präfix `E2E` und genau einem Gebinde (z. B. „E2E Saft …“, „1l Flasche“); Kategorie „Getränke“; Zahlweg „Bank“. Zwei XML-Dateien aus der Fixture `cii-en16931-grosshandel` mit den Rechnungsnummern `E2E-E3-001` und `E2E-E3-002` (Spec legt sie per `setInputFiles` als Puffer an).
+
+1. Seite /finanzen/belege/neu öffnen, Datei E2E-E3-001 im Bereich „Beleg-Datei“ hochladen
+   Erwartet: Feld „Rechnungssteller“ = „Großhandel Muster GmbH“, „Rechnungsnummer“ = „E2E-E3-001“, Text „Posten: 199,46 € · Belegsumme: 199,46 € · Differenz: 0,00 €“; an den vier Posten aus der E-Rechnung je „Ware zuordnen“ und „Zuordnung merken“ (nicht gedrückt)
+2. In der Zeile „Salatgurken“ (Tabelle „Kategorien“) Klick Button „Ware zuordnen“
+   Erwartet: Dialog „Ware zuordnen“ mit „Art.-Nr. 1001 · GTIN 4012345000011“ und „Menge: 2,5 Kilogramm · Betrag (netto): 8,12 €“
+3. Feld „Ware“ = „E2E Saft …“ (Gebinde „1l Flasche“ wird gesetzt), Stift „Ware bearbeiten (Gebinde)“ ist sichtbar (mit `waren:verwalten`)
+   Erwartet: Text „= 2,5 × 1l Flasche à 3,25 € (netto)“
+4. Klick Button „Zuordnen“
+   Erwartet: Tabelle „Waren“: Ware „E2E Saft …“, Gebinde „1l Flasche“, Anzahl „2,5“, Preis „3,25“, Pfand leer, Steuersatz „7“, Betrag „8,12 €“; „Zuordnung merken“ gedrückt (`aria-pressed=true`); Differenz „0,00 €“
+5. In der Zeile „Mineralwasser 1,5 l“: Feld „Artikel“ = „E2E Mineralwasser“, Feld „Kategorie“ = „Getränke“, Klick Button „Zuordnung merken“
+6. Feld „Zahlweg“ = „Bank“, Klick Button „Prüfen und buchen“
+   Erwartet: Dialog zeigt „2 Zuordnungen werden gemerkt“, „Salatgurken → E2E Saft … · 1l Flasche“, „Mineralwasser 1,5 l → Artikel E2E Mineralwasser → Getränke“, „Beim nächsten Beleg dieses Rechnungsstellers werden die Posten daraus vorbelegt.“
+7. Warnungen (Dublette, Kontostand) per Checkbox bestätigen, Klick Button „Buchen“
+   Erwartet: Meldung „Beleg B-… gebucht (Buchung Nr. …)“
+8. Seite /finanzen/rechnungssteller öffnen
+   Erwartet: bei „Großhandel Muster GmbH“ Button „Zuordnungen (2)“
+9. Seite /finanzen/belege/neu öffnen, Datei E2E-E3-002 hochladen
+   Erwartet: Tabelle „Waren“: „E2E Saft …“, „1l Flasche“, Anzahl „2,5“, Preis „3,25“, „Zuordnung merken“ gedrückt; Tabelle „Kategorien“: Artikel „E2E Mineralwasser“, Kategorie „Getränke“, Anzahl „24“, „Zuordnung merken“ gedrückt; „Wiener Würstchen“ mit „Zuordnung merken“ nicht gedrückt
+10. Checkbox „Rechnung enthält private Positionen“ einschalten, Checkbox „Position 1 ist privat“ einschalten (sichtbare nehmen)
+    Erwartet: kein „E2E Saft …“ mehr in „Waren“; Text „Privatanteil: 8,69 €“, Differenz „0,00 €“
+11. Checkbox „Position 1 ist privat“ ausschalten
+    Erwartet: „E2E Saft …“ wieder in „Waren“, Anzahl „2,5“, „Zuordnung merken“ gedrückt; Differenz „0,00 €“
+12. Klick Button „Entwurf verwerfen“, im Dialog „Entwurf verwerfen?“ Klick Button „Verwerfen“
+    Erwartet: Weiterleitung auf /finanzen/belege. Aufräumen: Zuordnungen von „Großhandel Muster GmbH“ löschen (nächster Ablauf)
+
+### Zuordnungen eines Rechnungsstellers ansehen und löschen
+
+Route: /finanzen/rechnungssteller · Breite: Desktop (Karten zusätzlich Telefon) · Spec: e-rechnung-zuordnung.spec.ts
+Vorbedingung: nach dem Ablauf oben: „Großhandel Muster GmbH“ hat die Zuordnungen „Salatgurken“ (Art.-Nr. 1001) und „Mineralwasser 1,5 l“ (Art.-Nr. 2002)
+
+1. Seite /finanzen/rechnungssteller öffnen, Klick Button „Zuordnungen (2)“ in der Zeile „Großhandel Muster GmbH“
+   Erwartet: Dialog „Zuordnungen: Großhandel Muster GmbH“, Spalten „Rechnungstext“, „Schlüssel“, „Ziel“, „Gemerkt“, „Beleg“; Zeile „Mineralwasser 1,5 l“ · „Art.-Nr. 2002“ · „Artikel: E2E Mineralwasser → Getränke“; Zeile „Salatgurken“ · „Art.-Nr. 1001“ · „Ware: E2E Saft … · 1l Flasche“; unter „Gemerkt“ Datum und Link „Testuser2“; Beleg-Link auf den gebuchten Beleg (Telefon: Karten statt Tabelle)
+2. Klick Button „Zuordnung „Mineralwasser 1,5 l“ löschen“ (sichtbaren nehmen)
+   Erwartet: Rückfrage „Zuordnung löschen?“ mit „„Mineralwasser 1,5 l“ (Art.-Nr. 2002) wird nicht mehr vorbelegt. Bereits gebuchte Belege bleiben unverändert.“
+3. Klick Button „Löschen“
+   Erwartet: Zeile „Mineralwasser 1,5 l“ weg, „Salatgurken“ bleibt
+4. Klick Button „Zuordnung „Salatgurken“ löschen“, in der Rückfrage Klick Button „Löschen“
+   Erwartet: Text „Keine Zuordnungen gemerkt.“
+5. Taste Escape
+   Erwartet: Button „Zuordnungen (0)“ ist deaktiviert
+
+### E-Rechnung mit unbekanntem Rechnungssteller (Telefon, Layout)
+
+Route: /finanzen/belege/neu · Breite: Telefon · Spec: nein (nur Layout, durch Layout-Smoke abgedeckt)
+Vorbedingung: XML aus der Fixture `cii-en16931-grosshandel` mit Verkäufer „E2E Sehr langer Lieferantenname Großmarkt GmbH & Co. KG“, USt-IdNr. DE999999999 (noch nicht angelegt)
+
+1. Datei im Beleg-Upload wählen
+   Erwartet: Alert „Rechnungssteller nicht gefunden“ mit vollständigem Text „(USt-IdNr. DE999999999).“; Button „Rechnungssteller „…“ anlegen“ bricht um und liegt innerhalb des Alerts (nicht klicken)
+2. Posten-Karten prüfen
+   Erwartet: Buttons „Ware zuordnen“, „Zuordnung merken“, „Posten N entfernen“ nebeneinander, je ≥ 42 × 42 px; kein horizontales Scrollen
+3. Klick Button „Entwurf verwerfen“, Klick „Verwerfen“
+   Erwartet: Weiterleitung auf /finanzen/belege
+
+### Ware von der Belegseite bearbeiten, neues Gebinde anlegen
+
+Route: /finanzen/belege/neu (führt zu /finanzen/belege/entwurf/<id>) · Breite: Desktop · Spec: e-rechnung-zuordnung.spec.ts (ändert Daten: legt ein Gebinde an und ändert eine Ware; der Upload geht über das Datei-Eingabefeld, in Playwright mit setInputFiles)
+Vorbedingung: Eine Ware mit mindestens einem Gebinde, z. B. eine E2E-Ware (Testdaten-Prefix E2E, Gebinde "1l Flasche" ist auch ein vorhandenes). Der Rechnungssteller "Großhandel Muster GmbH" existiert. Datei e2e-e3-10.xml (Rechnung E2E-E3-010, Position 2 "Mineralwasser 1,5 l", 24 Stück, 10,00 € netto) liegt bereit. Die Spec sollte ein eindeutiges Gebinde anlegen (z. B. Zufallsanzahl, Prefix E2E), damit sich Läufe nicht überschneiden.
+
+1. Route /finanzen/belege/neu öffnen
+2. Datei e2e-e3-10.xml in das Upload-Feld "Beleg-Datei" hochladen (Button "Datei wählen")
+3. Erwartet: Feld "Rechnungssteller" = "Großhandel Muster GmbH", Feld "Rechnungsnummer" = "E2E-E3-010"
+4. Bei Position "Mineralwasser 1,5 l" Klick Button "Ware zuordnen"
+5. Dialog "Ware zuordnen": kein Feld "Gebinde je Rechnungseinheit" sichtbar; Feld "Ware" = "<E2E-Ware>" wählen
+6. Erwartet: Feld "Gebinde" vorbelegt (z. B. "1l Flasche"); Text "= 24 × 1l Flasche à 0,42 € (netto)"
+7. Klick Button "Ware bearbeiten (Gebinde)" neben "Gebinde"
+8. Erwartet: Dialog "Ware bearbeiten" mit Feld "Gebinde"
+9. Klick Button "Neues Gebinde"
+10. Dialog "Gebinde anlegen": Klick Tab "Mit Untergebinde"
+11. Feld "Untergebinde" = "1l Flasche"; Feld "Anzahl Untergebinde" = 8; Feld "Verpackungseinheit" = "Kasten"
+12. Erwartet: Text "Bezeichnung: 8 x 1l Flasche"
+13. Klick Button "Anlegen"
+14. Erwartet: Dialog "Gebinde anlegen" geschlossen; im Dialog "Ware bearbeiten" ist "8 x 1l Flasche" unter "Gebinde" ausgewählt
+15. Klick Button "Speichern" im Dialog "Ware bearbeiten"
+16. Erwartet: Dialog "Ware zuordnen" zeigt Gebinde "8 x 1l Flasche" und den Text "= 24 × 8 x 1l Flasche à 0,42 € (netto)"
+17. Klick Button "Zuordnen"
+18. Erwartet im Ware-Posten: Gebinde "8 x 1l Flasche", Anzahl = 24, Preis je Gebinde (netto) = 0,42, Pfand je Gebinde leer (Platzhalter "kein Pfand"), Text "Differenz: 0,00 €"
+19. Gebinde-Select im Posten auf "1l Flasche" wechseln, danach wieder auf "8 x 1l Flasche"
+20. Erwartet: Pfand je Gebinde bleibt leer, Anzahl 24, Differenz 0,00 €
+21. Klick Button "Entwurf verwerfen", dann Button "Verwerfen" im Bestätigungsdialog
+    Erwartet: Rückkehr auf /finanzen/belege; Beleg nicht gebucht
+    Hinweis für Pfand: Wechsel von einem Gebinde mit Pfand auf eins ohne ist hier nicht abgedeckt, dafür eine Ware mit einem Pfand-Gebinde als Vorbedingung nehmen und prüfen, dass das Pfand-Feld leer bleibt.
+
+### Stift im Ware-Posten bei Telefonbreite
+
+Route: /finanzen/belege/entwurf/<id> · Breite: Telefon (375x812) · Spec: nein (reine Anzeige; Größe und Überlauf deckt der Layout-Smoke-Test ab)
+Vorbedingung: Entwurf mit einem Ware-Posten (siehe oben)
+
+1. Im Ware-Posten (Tab "Ware (Lager)") Button "Ware bearbeiten (Gebinde)" neben dem Gebinde-Select suchen
+   Erwartet: Button 42x42 px rechts neben dem Gebinde-Select, nichts abgeschnitten, scrollWidth gleich innerWidth (375)
+
+### Kategorie der Warengruppe im Ware-Formular ändern
+
+Route: /finanzen/belege/neu (danach /finanzen/belege/entwurf/<id>) · Breite: Desktop (1440) · Spec: warengruppen-kategorie.spec.ts (ändert Daten der Warengruppe)
+Vorbedingung: eine E2E-Ware mit E2E-Warengruppe ohne Kategorie (z. B. "E2E Cola …" mit "E2E Cola … Gruppe"). Kategorien "Einkauf" und "Getränke" existieren.
+
+1. Schalter "Eigenbeleg (ohne Datei)" einschalten
+2. Im Posten 1 Radio "Ware (Lager)" gewählt lassen
+3. Feld "Ware" (Placeholder "Ware suchen") = "E2E Cola", Option "E2E Cola …" wählen (der Entwurf wird angelegt, URL wechselt auf /entwurf/<id>)
+4. Klick Button "Ware bearbeiten (Gebinde)"
+5. Dialog "Ware bearbeiten": Feld "Warengruppe" zeigt "E2E Cola … Gruppe" ohne Klammer
+6. Klick Button "Kategorie der Warengruppe bearbeiten"
+7. Dialog "Kategorie der Warengruppe" (zeigt "E2E Cola … Gruppe"): Feld "Kategorie" = "Einkauf"
+8. Klick Button "Speichern" (im Dialog "Kategorie der Warengruppe")
+   Erwartet: Dialog "Kategorie der Warengruppe" schließt, "Ware bearbeiten" bleibt offen, Feld "Warengruppe" zeigt "E2E Cola … Gruppe (Einkauf)".
+9. Zurücksetzen: Klick Button "Kategorie der Warengruppe bearbeiten", im Feld "Kategorie" das Löschen-Kreuz klicken, Button "Speichern"
+   Erwartet: Feld "Warengruppe" zeigt wieder "E2E Cola … Gruppe" ohne Klammer.
+   Aufräumen: Dialog schließen, Button "Entwurf verwerfen", Button "Verwerfen" im Dialog "Entwurf verwerfen?"
+
+### Standardkategorie der Warengruppe aus dem Beleg speichern
+
+Route: /finanzen/belege/neu (danach /finanzen/belege/entwurf/<id>) · Breite: Telefon (375x812); gleiches Verhalten auf Desktop · Spec: warengruppen-kategorie.spec.ts (ändert Daten der Warengruppe)
+Vorbedingung: E2E-Ware mit E2E-Warengruppe ohne Kategorie; Kategorie "Getränke" existiert.
+
+1. Schalter "Eigenbeleg (ohne Datei)" einschalten
+2. Posten 1, Radio "Ware (Lager)": Feld "Ware" = "E2E Cola", Option "E2E Cola …" wählen
+   Erwartet: Hinweis "Der Warengruppe ist keine Kategorie zugeordnet."; Button "Als Standardkategorie der Warengruppe speichern" ist nicht vorhanden.
+3. Feld "Kategorie" (Placeholder "Kategorie suchen", im Posten) = "Getränke"
+   Erwartet: Icon-Button "Als Standardkategorie der Warengruppe speichern" erscheint neben dem Feld, mindestens 42x42 px, am Telefon vollständig sichtbar.
+4. Klick Button "Als Standardkategorie der Warengruppe speichern"
+   Erwartet: Dialog "Standardkategorie speichern" mit Text "Soll Getränke als Standardkategorie der Warengruppe E2E Cola … Gruppe hinterlegt werden?" und Buttons "Abbrechen", "Speichern".
+5. Klick Button "Speichern"
+   Erwartet: Dialog schließt; Button "Als Standardkategorie der Warengruppe speichern" verschwindet; Klick auf Button "Ware bearbeiten (Gebinde)" zeigt im Feld "Warengruppe" "E2E Cola … Gruppe (Getränke)".
+6. Zurücksetzen: Button "Kategorie der Warengruppe bearbeiten", im Feld "Kategorie" das Löschen-Kreuz, Button "Speichern"
+   Erwartet: Feld "Warengruppe" zeigt "E2E Cola … Gruppe" ohne Klammer.
+   Aufräumen: Ware-Dialog schließen, Button "Entwurf verwerfen", Button "Verwerfen"
+
+### Warengruppen und Gebinde als Tabs der Waren-Seite
+
+Route: /waren, /waren?tab=warengruppen, /waren?tab=gebinde · Breite: Telefon (375x812); gleiches Verhalten auf Desktop · Spec: nein (reine Navigation, abgedeckt durch Layout-Smoke)
+Vorbedingung: Testuser2 (Admin) angemeldet.
+
+1. /waren öffnen
+   Erwartet: Tabs "Waren", "Warengruppen", "Gebinde" nebeneinander, "Waren" aktiv, Button "Ware anlegen" sichtbar, kein horizontales Scrollen.
+2. Tab "Warengruppen" wählen
+   Erwartet: URL enthält `?tab=warengruppen`, Warengruppen-Baum sichtbar, kein Button "Ware anlegen".
+3. Tab "Gebinde" wählen, Seite neu laden
+   Erwartet: URL `?tab=gebinde`, nach dem Neuladen ist "Gebinde" aktiv.
+4. Browser-Zurück
+   Erwartet: verlässt /waren (Tabwechsel erzeugt keinen History-Eintrag).
+5. /lager öffnen
+   Erwartet: kein Button "Warengruppen & Gebinde".
+
+### Kategorie im Warengruppen-Formular setzen (anlegen und bearbeiten)
+
+Route: /waren?tab=warengruppen · Breite: Telefon (375x812); gleiches Verhalten auf Desktop · Spec: warengruppen-kategorie.spec.ts (ändert Daten)
+Vorbedingung: Testuser2 (Admin); Kategorie "Getränke" existiert (Aufwandskonto).
+
+1. Button "Warengruppe anlegen", Name "E2E Gruppe Kat", Feld "Kategorie" = "Getränke", Button "Anlegen"
+   Erwartet: Dialog schließt, Gruppe erscheint im Baum.
+2. Gruppe "E2E Gruppe Kat" bearbeiten (Stift)
+   Erwartet: Feld "Kategorie" zeigt "Getränke".
+3. Untergruppe "E2E Untergruppe Kat" anlegen (unter "E2E Gruppe Kat"), Kategorie leer lassen
+   Erwartet: Beim Öffnen steht unter "Kategorie" "Geerbt von E2E Gruppe Kat".
+4. Gruppe "E2E Gruppe Kat" bearbeiten, Kategorie mit dem Löschen-Kreuz leeren, "Speichern"
+   Erwartet: Dialog schließt; unter /finanzen/warengruppen-kategorien hat die Gruppe keine Kategorie.
+   Aufräumen: beide E2E-Gruppen löschen.

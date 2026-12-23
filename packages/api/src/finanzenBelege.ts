@@ -23,6 +23,9 @@ import {
   privatanteilBerechnen,
   ustAbweichungen,
   belegVereinsPosten,
+  positionsSchluessel,
+  type PositionsZuordnung,
+  type PositionsZuordnungDto,
   type ERechnung,
   type ERechnungPruefung,
   type BelegDubletteDto,
@@ -117,6 +120,7 @@ import {
   finErstattungBelege,
   finErstattungen,
   finKonten,
+  finPositionsZuordnungen,
   finRechnungssteller,
   gebinde,
   wareGebinde,
@@ -620,6 +624,11 @@ export interface EingangNeu {
   eRechnung: ERechnungAnhang | null;
 }
 
+/** A stored position mapping as the list shows it; `gemerktVon` is a Cognito sub. */
+export type PositionsZuordnungEintrag = Omit<PositionsZuordnungDto, 'gemerktVon'> & {
+  gemerktVon: string;
+};
+
 /** Belege part of `FinanzenStore`. Subs are Cognito subs; the routes turn them into member DTOs. */
 export interface BelegeStore {
   /** Belege (with items) of the bookings dated in [von, bis] and all Rechnungssteller, for the Datenexport. */
@@ -644,6 +653,15 @@ export interface BelegeStore {
     id: string,
     fremdNummer: string | null,
   ): Promise<{ kategorieId: string | null; dublette: BelegDubletteDto | null }>;
+  /** Stored position mappings of a Rechnungssteller for the list; `gemerktVon` is a Cognito sub. */
+  zuordnungen(rechnungsstellerId: string): Promise<PositionsZuordnungEintrag[]>;
+  /**
+   * The mappings the prefill may use: Ware and Gebinde not archived and the Gebinde belongs to the Ware (the
+   * Ware target carries the suggested Kategorie of its Warengruppe), Kategorie active.
+   */
+  zuordnungenFuerVorbelegung(rechnungsstellerId: string): Promise<PositionsZuordnung[]>;
+  /** False when the mapping does not exist for this Rechnungssteller. Deletes for real (a setting). */
+  zuordnungLoeschen(rechnungsstellerId: string, zuordnungId: string): Promise<boolean>;
   /** Drafts first, then booked Belege newest first, at most `limit` booked ones. */
   belege(abfrage: BelegeAbfrage & { limit: number }): Promise<BelegListeEintrag[]>;
   beleg(id: string): Promise<BelegDetailEintrag | undefined>;
@@ -1022,6 +1040,104 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
     return belegNummer(jahr, 1);
   };
 
+  /**
+   * Stores the position mappings of the booked items that ask for it (`zuordnungMerken`): the key always comes
+   * from the e-invoice stored with the draft, never from the client. A Ware item stores Ware, Gebinde and the
+   * factor (Gebinde per invoice unit, from the booked count and the invoiced quantity), a Kategorie item its
+   * Artikel (by `name_norm` of the item text, created just before) and Kategorie. A new mapping replaces the
+   * old one of the same key. Leergut items are never stored.
+   */
+  const zuordnungenMerken = async (
+    tx: Tx,
+    p: {
+      belegId: string;
+      sub: string;
+      jetzt: Date;
+      daten: BelegEntwurfDaten;
+      postenTexte: readonly string[];
+      eRechnung: ERechnung | null;
+    },
+  ) => {
+    const { daten, eRechnung } = p;
+    if (!eRechnung || !daten.rechnungsstellerId) return;
+    type Neu = typeof finPositionsZuordnungen.$inferInsert;
+    const jeSchluessel = new Map<string, Neu>();
+    const artikelNamen = new Map<string, string>();
+    daten.posten.forEach((posten, i) => {
+      if (posten.art === 'leergut' || !posten.zuordnungMerken) return;
+      if (posten.eRechnungPosition === undefined) return;
+      const position = eRechnung.positionen[posten.eRechnungPosition];
+      const schluessel = position && positionsSchluessel(position);
+      if (!position || !schluessel) return;
+      const basis = {
+        id: randomUUID(),
+        rechnungsstellerId: daten.rechnungsstellerId!,
+        ...schluessel,
+        text: position.text.trim().slice(0, 200) || p.postenTexte[i]!,
+        belegId: p.belegId,
+        gemerktVon: p.sub,
+        gemerktAm: p.jetzt,
+      };
+      const key = `${schluessel.schluesselArt}\u0000${schluessel.schluessel}`;
+      if (posten.art === 'ware') {
+        if (!posten.wareId || !posten.gebindeId) return;
+        jeSchluessel.set(key, {
+          ...basis,
+          ziel: 'ware',
+          wareId: posten.wareId,
+          gebindeId: posten.gebindeId,
+          artikelId: null,
+          kategorieId: posten.kategorieId ?? null,
+        });
+      } else {
+        const name = p.postenTexte[i]!.trim();
+        if (!name || !posten.kategorieId) return;
+        const norm = artikelNameNorm(name);
+        artikelNamen.set(key, norm);
+        jeSchluessel.set(key, {
+          ...basis,
+          ziel: 'kategorie',
+          wareId: null,
+          gebindeId: null,
+          artikelId: null,
+          kategorieId: posten.kategorieId,
+        });
+      }
+    });
+    if (jeSchluessel.size === 0) return;
+    const normen = [...new Set(artikelNamen.values())];
+    const artikel = new Map(
+      normen.length
+        ? (
+            await tx
+              .select({ id: finArtikel.id, nameNorm: finArtikel.nameNorm })
+              .from(finArtikel)
+              .where(inArray(finArtikel.nameNorm, normen))
+          ).map((a) => [a.nameNorm, a.id])
+        : [],
+    );
+    for (const [key, werte] of jeSchluessel) {
+      const norm = artikelNamen.get(key);
+      if (norm !== undefined) {
+        const artikelId = artikel.get(norm);
+        if (!artikelId) continue;
+        werte.artikelId = artikelId;
+      }
+      const aenderung = { ...werte, id: undefined };
+      await tx
+        .insert(finPositionsZuordnungen)
+        .values(werte)
+        .onConflictDoUpdate({
+          target: [
+            finPositionsZuordnungen.rechnungsstellerId,
+            finPositionsZuordnungen.schluesselArt,
+            finPositionsZuordnungen.schluessel,
+          ],
+          set: aenderung,
+        });
+    }
+  };
+
   const entwurfBuchenTx = (id: string, eingabe: BelegBuchen, sub: string) =>
     kern.wiederholen(() =>
       db.transaction(async (tx) => {
@@ -1163,6 +1279,14 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
               )
               .onConflictDoNothing();
         }
+        await zuordnungenMerken(tx, {
+          belegId,
+          sub,
+          jetzt,
+          daten,
+          postenTexte: plan.buchung.postenTexte,
+          eRechnung: daten.datei ? eRechnung : null,
+        });
         await tx.delete(finBelegEntwuerfe).where(eq(finBelegEntwuerfe.id, id));
         // A draft from the Rechnungs-Mail inbox leaves its trace: the protocol says which Beleg it became.
         if (istMailEintrag(entwurf)) {
@@ -1754,7 +1878,7 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
     },
 
     async rechnungssteller(mitArchiv) {
-      const [rows, zuletzt] = await Promise.all([
+      const [rows, zuletzt, anzahl] = await Promise.all([
         db.select().from(finRechnungssteller).orderBy(asc(finRechnungssteller.name)),
         db
           .select({
@@ -1763,13 +1887,127 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
           })
           .from(finBelege)
           .groupBy(finBelege.rechnungsstellerId),
+        db
+          .select({
+            id: finPositionsZuordnungen.rechnungsstellerId,
+            n: sql<number>`count(*)::int`,
+          })
+          .from(finPositionsZuordnungen)
+          .groupBy(finPositionsZuordnungen.rechnungsstellerId),
       ]);
+      const anzahlJe = new Map(anzahl.map((a) => [a.id, a.n]));
       const am = new Map(
         zuletzt.map((z) => [z.id, z.zuletzt ? new Date(z.zuletzt).toISOString() : null]),
       );
       return rows
         .filter((r) => mitArchiv || !r.archiviert)
-        .map((r) => ({ ...r, zuletztAm: am.get(r.id) ?? null }));
+        .map((r) => ({
+          ...r,
+          zuletztAm: am.get(r.id) ?? null,
+          zuordnungAnzahl: anzahlJe.get(r.id) ?? 0,
+        }));
+    },
+
+    async zuordnungen(rechnungsstellerId) {
+      const rows = await db
+        .select({
+          z: finPositionsZuordnungen,
+          wareName: waren.name,
+          artikelName: finArtikel.name,
+          kategorieName: finKonten.name,
+          belegNummer: finBelege.nummer,
+        })
+        .from(finPositionsZuordnungen)
+        .leftJoin(waren, eq(waren.id, finPositionsZuordnungen.wareId))
+        .leftJoin(finArtikel, eq(finArtikel.id, finPositionsZuordnungen.artikelId))
+        .leftJoin(finKonten, eq(finKonten.id, finPositionsZuordnungen.kategorieId))
+        .leftJoin(finBelege, eq(finBelege.id, finPositionsZuordnungen.belegId))
+        .where(eq(finPositionsZuordnungen.rechnungsstellerId, rechnungsstellerId))
+        .orderBy(asc(finPositionsZuordnungen.text));
+      const alle = (await db.select().from(gebinde)) as Gebinde[];
+      return rows.map(({ z, wareName, artikelName, kategorieName, belegNummer }) => ({
+        id: z.id,
+        schluesselArt: z.schluesselArt,
+        schluessel: z.schluessel,
+        text: z.text,
+        ziel:
+          z.ziel === 'ware'
+            ? {
+                art: 'ware' as const,
+                wareId: z.wareId!,
+                wareName: wareName ?? '',
+                gebindeId: z.gebindeId!,
+                gebindeBezeichnung: (() => {
+                  const g = alle.find((x) => x.id === z.gebindeId);
+                  return g ? gebindeBezeichnung(g, alle) : '';
+                })(),
+              }
+            : {
+                art: 'kategorie' as const,
+                artikel: artikelName ?? '',
+                kategorieId: z.kategorieId!,
+                kategorieName: kategorieName ?? '',
+              },
+        gemerktAm: z.gemerktAm.toISOString(),
+        gemerktVon: z.gemerktVon,
+        belegId: z.belegId,
+        belegNummer: belegNummer ?? null,
+      }));
+    },
+
+    async zuordnungenFuerVorbelegung(rechnungsstellerId) {
+      const [rows, gruppen, verknuepft, aktiveGebinde, konten, artikel] = await Promise.all([
+        db
+          .select()
+          .from(finPositionsZuordnungen)
+          .where(eq(finPositionsZuordnungen.rechnungsstellerId, rechnungsstellerId)),
+        db.select().from(warengruppen),
+        db.select().from(wareGebinde),
+        db.select().from(gebinde).where(eq(gebinde.archiviert, false)),
+        db.select().from(finKonten).where(eq(finKonten.archiviert, false)),
+        db.select().from(finArtikel),
+      ]);
+      const gebindeOk = new Set(aktiveGebinde.map((g) => g.id));
+      const kontoOk = new Set(konten.filter((k) => k.art === 'aufwand').map((k) => k.id));
+      const artikelName = new Map(artikel.map((a) => [a.id, a.name]));
+      const wareRows = new Map(
+        (await db.select().from(waren).where(eq(waren.archiviert, false))).map((w) => [w.id, w]),
+      );
+      const ergebnis: PositionsZuordnung[] = [];
+      for (const z of rows) {
+        const basis = { schluesselArt: z.schluesselArt, schluessel: z.schluessel };
+        if (z.ziel === 'ware') {
+          const ware = z.wareId ? wareRows.get(z.wareId) : undefined;
+          if (!ware || !z.gebindeId || !gebindeOk.has(z.gebindeId)) continue;
+          if (!verknuepft.some((v) => v.wareId === ware.id && v.gebindeId === z.gebindeId))
+            continue;
+          ergebnis.push({
+            ...basis,
+            ziel: 'ware',
+            wareId: ware.id,
+            gebindeId: z.gebindeId,
+            kategorieId: warengruppeKategorie(gruppen, ware.warengruppeId),
+          });
+        } else {
+          const name = z.artikelId ? artikelName.get(z.artikelId) : undefined;
+          if (!name || !z.kategorieId || !kontoOk.has(z.kategorieId)) continue;
+          ergebnis.push({ ...basis, ziel: 'kategorie', artikel: name, kategorieId: z.kategorieId });
+        }
+      }
+      return ergebnis;
+    },
+
+    async zuordnungLoeschen(rechnungsstellerId, zuordnungId) {
+      const geloescht = await db
+        .delete(finPositionsZuordnungen)
+        .where(
+          and(
+            eq(finPositionsZuordnungen.id, zuordnungId),
+            eq(finPositionsZuordnungen.rechnungsstellerId, rechnungsstellerId),
+          ),
+        )
+        .returning({ id: finPositionsZuordnungen.id });
+      return geloescht.length > 0;
     },
 
     async rechnungsstellerHistorie(id, fremdNummer) {

@@ -113,7 +113,7 @@ nicht verschachtelt). Ohne `/auth/callback` und `*`. Stand bei Planung (~79 Pfad
   `/mitglieder/:kennung`, `/historie`, `/posten`, `/posten/:id`, `/buch`, `/belege`, `/belege/einreichen`,
   `/belege/:id`, `/bilder`, `/bilder/einrichtung`, `/schluessel`, `/schluessel/:id`, `/schluessel/anfragen/:id`,
   `/trichter`, `/trichter/neu`, `/trichter/verwaltung`, alle `/privatpartys…`, `/protokolle`, `/protokolle/neu`,
-  `/protokolle/:id`, alle `/umfragen…`, `/waren`, `/waren/:id`, `/lager`, `/lager/stammdaten`, `/lager/inventur/:id`,
+  `/protokolle/:id`, alle `/umfragen…`, `/waren`, `/waren/:id`, `/lager`, `/lager/inventur/:id`,
   `/lager/:id/entnehmen|einlagern|umlagern`, alle `/inventar…`, alle `/kalender…`.
 - **finanzen-arbeit:** alle `/finanzen/…` (inkl. `/finanzen/buch…`, `/finanzen/lager-abgleich…`). Die
   Kassenzählung am Event hat keine eigene Route (Teil der Event-Seite, also mobil).
