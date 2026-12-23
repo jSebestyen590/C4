@@ -1150,3 +1150,39 @@ Vorbedingung: Entwurf mit einem Ware-Posten (siehe oben)
 
 1. Im Ware-Posten (Tab "Ware (Lager)") Button "Ware bearbeiten (Gebinde)" neben dem Gebinde-Select suchen
    Erwartet: Button 42x42 px rechts neben dem Gebinde-Select, nichts abgeschnitten, scrollWidth gleich innerWidth (375)
+
+### Kategorie der Warengruppe im Ware-Formular ändern
+
+Route: /finanzen/belege/neu (danach /finanzen/belege/entwurf/<id>) · Breite: Desktop (1440) · Spec: ja (ändert Daten der Warengruppe)
+Vorbedingung: eine E2E-Ware mit E2E-Warengruppe ohne Kategorie (z. B. "E2E Cola …" mit "E2E Cola … Gruppe"). Kategorien "Einkauf" und "Getränke" existieren.
+
+1. Schalter "Eigenbeleg (ohne Datei)" einschalten
+2. Im Posten 1 Radio "Ware (Lager)" gewählt lassen
+3. Feld "Ware" (Placeholder "Ware suchen") = "E2E Cola", Option "E2E Cola …" wählen (der Entwurf wird angelegt, URL wechselt auf /entwurf/<id>)
+4. Klick Button "Ware bearbeiten (Gebinde)"
+5. Dialog "Ware bearbeiten": Feld "Warengruppe" zeigt "E2E Cola … Gruppe" ohne Klammer
+6. Klick Button "Kategorie der Warengruppe bearbeiten"
+7. Dialog "Kategorie der Warengruppe" (zeigt "E2E Cola … Gruppe"): Feld "Kategorie" = "Einkauf"
+8. Klick Button "Speichern" (im Dialog "Kategorie der Warengruppe")
+   Erwartet: Dialog "Kategorie der Warengruppe" schließt, "Ware bearbeiten" bleibt offen, Feld "Warengruppe" zeigt "E2E Cola … Gruppe (Einkauf)".
+9. Zurücksetzen: Klick Button "Kategorie der Warengruppe bearbeiten", im Feld "Kategorie" das Löschen-Kreuz klicken, Button "Speichern"
+   Erwartet: Feld "Warengruppe" zeigt wieder "E2E Cola … Gruppe" ohne Klammer.
+   Aufräumen: Dialog schließen, Button "Entwurf verwerfen", Button "Verwerfen" im Dialog "Entwurf verwerfen?"
+
+### Standardkategorie der Warengruppe aus dem Beleg speichern
+
+Route: /finanzen/belege/neu (danach /finanzen/belege/entwurf/<id>) · Breite: Telefon (375x812); gleiches Verhalten auf Desktop · Spec: ja (ändert Daten der Warengruppe)
+Vorbedingung: E2E-Ware mit E2E-Warengruppe ohne Kategorie; Kategorie "Getränke" existiert.
+
+1. Schalter "Eigenbeleg (ohne Datei)" einschalten
+2. Posten 1, Radio "Ware (Lager)": Feld "Ware" = "E2E Cola", Option "E2E Cola …" wählen
+   Erwartet: Hinweis "Der Warengruppe ist keine Kategorie zugeordnet."; Button "Als Standardkategorie der Warengruppe speichern" ist nicht vorhanden.
+3. Feld "Kategorie" (Placeholder "Kategorie suchen", im Posten) = "Getränke"
+   Erwartet: Icon-Button "Als Standardkategorie der Warengruppe speichern" erscheint neben dem Feld, mindestens 42x42 px, am Telefon vollständig sichtbar.
+4. Klick Button "Als Standardkategorie der Warengruppe speichern"
+   Erwartet: Dialog "Standardkategorie speichern" mit Text "Soll Getränke als Standardkategorie der Warengruppe E2E Cola … Gruppe hinterlegt werden?" und Buttons "Abbrechen", "Speichern".
+5. Klick Button "Speichern"
+   Erwartet: Dialog schließt; Button "Als Standardkategorie der Warengruppe speichern" verschwindet; Klick auf Button "Ware bearbeiten (Gebinde)" zeigt im Feld "Warengruppe" "E2E Cola … Gruppe (Getränke)".
+6. Zurücksetzen: Button "Kategorie der Warengruppe bearbeiten", im Feld "Kategorie" das Löschen-Kreuz, Button "Speichern"
+   Erwartet: Feld "Warengruppe" zeigt "E2E Cola … Gruppe" ohne Klammer.
+   Aufräumen: Ware-Dialog schließen, Button "Entwurf verwerfen", Button "Verwerfen"
