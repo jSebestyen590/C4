@@ -12,11 +12,10 @@ import { StrictMode, useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, RouterProvider } from 'react-router-dom';
 import type { AppConfig } from '@c4/shared';
-import { App } from './App';
 import { AuthProvider } from './auth';
 import { loadAppConfig } from './config';
-import { MonitorAnzeigeSeite } from './monitor/MonitorAnzeigeSeite';
 import { createQueryClient } from './queryClient';
+import { routerRouten } from './routes/routerRouten';
 import { theme } from './theme';
 
 const queryClient = createQueryClient();
@@ -31,16 +30,9 @@ function Root() {
   const router = useMemo(
     () =>
       config
-        ? createBrowserRouter(
-            [
-              // Public kiosk page: outside the layout, no login.
-              { path: '/monitor/anzeige/:token', element: <MonitorAnzeigeSeite /> },
-              { path: '*', element: <App config={config} /> },
-            ],
-            {
-              basename: '/app',
-            },
-          )
+        ? createBrowserRouter(routerRouten(config), {
+            basename: '/app',
+          })
         : null,
     [config],
   );

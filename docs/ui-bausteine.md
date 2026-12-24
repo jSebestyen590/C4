@@ -258,7 +258,7 @@ Gemeinsame Helfer in `erstAbfragen.ts`: `lesen`/`schreiben` (`c4.passkey.nein`, 
 
 ## Was es (noch) nicht gibt
 
-Kein eigener Baustein für Leerzustand, Seitenkopf, Lade- oder Fehleranzeige (Mantine `Loader` direkt), Datei-Upload
+Kein eigener Baustein für Leerzustand, Seitenkopf, Lade- oder Fehleranzeige (Mantine `Loader` direkt; Absturzseiten: `FehlerSeite`, `NichtGefundenPage`, siehe [querschnitt.md](./querschnitt.md#routen-im-web)), Datei-Upload
 (Mantine `FileInput`). Die Handy-Abfrage
 `useMediaQuery('(max-width: 48em)')` steht einzeln in den Dateien. Wer so etwas ein zweites Mal braucht, macht daraus
 einen Baustein und trägt ihn hier ein.
