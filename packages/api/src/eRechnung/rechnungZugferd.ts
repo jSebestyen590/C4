@@ -7,6 +7,7 @@ import {
   type ERechnungQuelle,
 } from '@c4/shared';
 import type { Finanzarchiv } from '../finanzarchiv';
+import { archivBytesLesen } from '../finanzarchivBytes';
 
 export type ZugferdPruefung =
   { ok: true; xml: Uint8Array; xmlSha256: string } | { ok: false; status: 422; meldung: string };
@@ -24,10 +25,7 @@ export async function rechnungZugferdPruefen(
 ): Promise<ZugferdPruefung> {
   let pdf: Uint8Array;
   try {
-    const teile: Buffer[] = [];
-    for await (const teil of await archiv.lesenStream(rechnungDateiSchluessel(sha256)))
-      teile.push(Buffer.from(teil as Uint8Array));
-    pdf = new Uint8Array(Buffer.concat(teile));
+    pdf = new Uint8Array(await archivBytesLesen(archiv, rechnungDateiSchluessel(sha256)));
   } catch {
     return fehler('Die Datei wurde nicht hochgeladen.');
   }

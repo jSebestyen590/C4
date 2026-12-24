@@ -6,7 +6,7 @@ export const kennungNormalisieren = (k: string | null | undefined): string =>
 
 /**
  * The existing Rechnungssteller an e-invoice comes from: by USt-IdNr., else by Steuernummer, else by name
- * (case-insensitive). Archived ones never match.
+ * (case-insensitive). Active ones are tried first; only without a match the archived ones, in the same order.
  */
 export function rechnungsstellerFinden(
   liste: readonly Pick<
@@ -14,21 +14,23 @@ export function rechnungsstellerFinden(
     'id' | 'name' | 'archiviert' | 'ustId' | 'steuernummer'
   >[],
   verkaeufer: Pick<ERechnungPartei, 'name' | 'ustIdNr' | 'steuernummer'>,
-): { id: string; name: string } | null {
-  const offen = liste.filter((r) => !r.archiviert);
-  const ust = kennungNormalisieren(verkaeufer.ustIdNr);
-  if (ust) {
-    const t = offen.find((r) => kennungNormalisieren(r.ustId) === ust);
-    if (t) return t;
-  }
-  const steuer = kennungNormalisieren(verkaeufer.steuernummer);
-  if (steuer) {
-    const t = offen.find((r) => kennungNormalisieren(r.steuernummer) === steuer);
-    if (t) return t;
-  }
-  const name = verkaeufer.name?.trim().toLowerCase();
-  if (name) return offen.find((r) => r.name.trim().toLowerCase() === name) ?? null;
-  return null;
+): { id: string; name: string; archiviert: boolean } | null {
+  const suche = (kandidaten: typeof liste) => {
+    const ust = kennungNormalisieren(verkaeufer.ustIdNr);
+    if (ust) {
+      const t = kandidaten.find((r) => kennungNormalisieren(r.ustId) === ust);
+      if (t) return t;
+    }
+    const steuer = kennungNormalisieren(verkaeufer.steuernummer);
+    if (steuer) {
+      const t = kandidaten.find((r) => kennungNormalisieren(r.steuernummer) === steuer);
+      if (t) return t;
+    }
+    const name = verkaeufer.name?.trim().toLowerCase();
+    return name ? kandidaten.find((r) => r.name.trim().toLowerCase() === name) : undefined;
+  };
+  const t = suche(liste.filter((r) => !r.archiviert)) ?? suche(liste.filter((r) => r.archiviert));
+  return t ? { id: t.id, name: t.name, archiviert: t.archiviert } : null;
 }
 
 const nameNormalisieren = (n: string | null | undefined): string =>

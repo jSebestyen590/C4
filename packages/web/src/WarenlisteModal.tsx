@@ -12,6 +12,7 @@ import {
   Text,
   type ComboboxItem,
 } from '@mantine/core';
+import { useVollbildModal } from './modalProps';
 import { useMediaQuery } from '@mantine/hooks';
 import { IconGripVertical, IconX } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -204,6 +205,7 @@ export function WarenlisteModal({
 }: Readonly<{ lagerort: { id: string; name: string }; onClose: () => void }>) {
   const api = useApi();
   const klein = useMediaQuery('(max-width: 36em)');
+  const vollbildModal = useVollbildModal(klein, true);
   const liste = useQuery({
     queryKey: lagerortWarenKeys.eins(lagerort.id),
     queryFn: async () =>
@@ -217,7 +219,7 @@ export function WarenlisteModal({
   });
 
   return (
-    <Modal opened onClose={onClose} title={`Warenliste: ${lagerort.name}`} fullScreen={klein}>
+    <Modal opened onClose={onClose} title={`Warenliste: ${lagerort.name}`} {...vollbildModal}>
       {(liste.isPending || waren.isPending) && <Loader m="md" aria-label="Wird geladen" />}
       {(liste.isError || waren.isError) && (
         <Alert color="red">Die Warenliste konnte nicht geladen werden.</Alert>

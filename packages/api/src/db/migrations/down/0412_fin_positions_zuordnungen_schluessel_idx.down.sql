@@ -1,0 +1,1 @@
+DROP INDEX IF EXISTS fin_positions_zuordnungen_schluessel_idx

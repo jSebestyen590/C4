@@ -9,7 +9,7 @@ import {
   Text,
   TextInput,
 } from '@mantine/core';
-import { IconTrash } from '@tabler/icons-react';
+import { IconPencil, IconTrash } from '@tabler/icons-react';
 import { useRef, useState } from 'react';
 import {
   BELEG_POSTEN_ARTEN,
@@ -20,7 +20,12 @@ import {
   type BelegWareDto,
   type KontoDto,
 } from '@c4/shared';
-import { einzelpreisHinweis, preisPatch, type PostenZeile } from './belegFormular';
+import {
+  einzelpreisHinweis,
+  pfandFuerGebinde,
+  preisPatch,
+  type PostenZeile,
+} from './belegFormular';
 import {
   artikelNamen,
   artikelPatch,
@@ -41,6 +46,8 @@ import { BETRAG_STIL } from './finanzenDaten';
 import { HILFE } from './finanzenHilfe';
 import { FeldLabel } from './InfoHinweis';
 import { FeldZeile } from './FeldZeile';
+import { StandardKategorieSpeichern } from './StandardKategorieSpeichern';
+import { ZuordnungsAktionen } from './ZuordnungsAktionen';
 import { satzOptionen, useSteuersaetze } from './steuersaetze';
 
 /**
@@ -61,6 +68,9 @@ export function BelegPostenZeile({
   versucht,
   kannEntfernen,
   onNeueWare,
+  onZuordnungMerken,
+  onWareZuordnen,
+  onWareBearbeiten,
   onAendern,
   onEntfernen,
 }: Readonly<{
@@ -80,6 +90,12 @@ export function BelegPostenZeile({
   kannEntfernen: boolean;
   /** Opens "Neue Ware anlegen" with the typed search text; unset = not allowed. */
   onNeueWare?: (key: string, suche: string) => void;
+  /** Switches "Zuordnung merken" of an e-invoice item; unset = no switch. */
+  onZuordnungMerken?: () => void;
+  /** Opens "Ware zuordnen" for a Kategorie item of an e-invoice; unset = no action. */
+  onWareZuordnen?: () => void;
+  /** Opens "Ware bearbeiten" for the item's Ware; unset = not allowed. */
+  onWareBearbeiten?: () => void;
   onAendern: (patch: Partial<PostenZeile>) => void;
   onEntfernen: () => void;
 }>) {
@@ -110,16 +126,24 @@ export function BelegPostenZeile({
             onChange={(v) => onAendern(artWechselPatch(v as BelegPostenArt))}
             data={BELEG_POSTEN_ARTEN.map((a) => ({ value: a, label: BELEG_POSTEN_ART_LABELS[a] }))}
           />
-          <ActionIcon
-            variant="subtle"
-            color="red"
-            size={42}
-            aria-label={`Posten ${index + 1} entfernen`}
-            disabled={!kannEntfernen}
-            onClick={onEntfernen}
-          >
-            <IconTrash size={20} />
-          </ActionIcon>
+          <Group gap={0} wrap="nowrap">
+            <ZuordnungsAktionen
+              p={p}
+              groesse={42}
+              onMerken={onZuordnungMerken}
+              onWareZuordnen={onWareZuordnen}
+            />
+            <ActionIcon
+              variant="subtle"
+              color="red"
+              size={42}
+              aria-label={`Posten ${index + 1} entfernen`}
+              disabled={!kannEntfernen}
+              onClick={onEntfernen}
+            >
+              <IconTrash size={20} />
+            </ActionIcon>
+          </Group>
         </Group>
 
         {p.art === 'ware' && (
@@ -164,6 +188,24 @@ export function BelegPostenZeile({
               error={fehler.ware}
               data-nav=""
               data-kategorie=""
+              inputContainer={
+                ware && onWareBearbeiten
+                  ? (kinder) => (
+                      <Group gap="xs" wrap="nowrap" align="center">
+                        <div style={{ flex: 1, minWidth: 0 }}>{kinder}</div>
+                        <ActionIcon
+                          variant="default"
+                          size={42}
+                          aria-label="Ware bearbeiten"
+                          title="Ware bearbeiten"
+                          onClick={onWareBearbeiten}
+                        >
+                          <IconPencil size={20} />
+                        </ActionIcon>
+                      </Group>
+                    )
+                  : undefined
+              }
             />
             <Select
               label="Gebinde"
@@ -175,7 +217,7 @@ export function BelegPostenZeile({
               onChange={(v) =>
                 onAendern({
                   gebindeId: v,
-                  pfandCent: ware?.gebinde.find((g) => g.id === v)?.pfandGesamtCent ?? null,
+                  pfandCent: pfandFuerGebinde(p, ware, v),
                 })
               }
               error={fehler.gebinde}
@@ -199,31 +241,35 @@ export function BelegPostenZeile({
             />
           )}
           {p.art !== 'leergut' && (
-            <Select
-              label={<FeldLabel text="Kategorie" hilfe={HILFE.belege.kategorie} />}
-              onKeyDownCapture={enterWaehltErsteOption}
-              placeholder="Kategorie suchen"
-              searchable
-              onFocus={(e) => e.currentTarget.select()}
-              onBlurCapture={blurWaehltMarkierte}
-              selectFirstOptionOnChange
-              allowDeselect={false}
-              data={
-                p.art === 'kategorie'
-                  ? kategorieOptionenMitVorschlaegen(aufwand, artikelVorschlaege, p.text)
-                  : aufwand.map((k) => ({ value: k.id, label: k.name }))
-              }
-              value={p.kategorieId}
-              onChange={(v) => onAendern(kategoriePatch(aufwand, v, saetze))}
-              nothingFoundMessage="Keine Kategorie gefunden"
-              description={
-                p.art === 'ware' && p.wareId && !p.kategorieId
-                  ? 'Der Warengruppe ist keine Kategorie zugeordnet.'
-                  : undefined
-              }
-              error={fehler.kategorie}
-              data-nav=""
-            />
+            <Group gap="xs" align="flex-end" wrap="nowrap">
+              <Select
+                label={<FeldLabel text="Kategorie" hilfe={HILFE.belege.kategorie} />}
+                onKeyDownCapture={enterWaehltErsteOption}
+                placeholder="Kategorie suchen"
+                searchable
+                onFocus={(e) => e.currentTarget.select()}
+                onBlurCapture={blurWaehltMarkierte}
+                selectFirstOptionOnChange
+                allowDeselect={false}
+                data={
+                  p.art === 'kategorie'
+                    ? kategorieOptionenMitVorschlaegen(aufwand, artikelVorschlaege, p.text)
+                    : aufwand.map((k) => ({ value: k.id, label: k.name }))
+                }
+                value={p.kategorieId}
+                onChange={(v) => onAendern(kategoriePatch(aufwand, v, saetze))}
+                nothingFoundMessage="Keine Kategorie gefunden"
+                description={
+                  p.art === 'ware' && p.wareId && !p.kategorieId
+                    ? 'Der Warengruppe ist keine Kategorie zugeordnet.'
+                    : undefined
+                }
+                error={fehler.kategorie}
+                data-nav=""
+                style={{ flex: 1, minWidth: 0 }}
+              />
+              <StandardKategorieSpeichern p={p} ware={ware} aufwand={aufwand} />
+            </Group>
           )}
           {p.art === 'leergut' && (
             <TextInput

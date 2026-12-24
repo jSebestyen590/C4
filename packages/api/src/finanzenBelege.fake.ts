@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
+  positionsSchluessel,
+  type PositionsZuordnung,
   artikelListeBilden,
   artikelNameNorm,
   artikelVorschlaegeBilden,
@@ -58,13 +60,14 @@ import {
   planeBeleg,
   planeErstattung,
   type BelegeStore,
+  type PositionsZuordnungEintrag,
   type PosteingangAktion,
   type PosteingangEintrag,
   type EinreichungEintrag,
   type BelegKonto,
 } from './finanzenBelege';
 import { rechnungsnummerNormalisieren, verkaeuferGleich } from './eRechnung/rechnungssteller';
-import { BuchungUngueltig, type BuchungsEntwurf } from './finanzen';
+import { BuchungUngueltig, RechnungsstellerArchiviert, type BuchungsEntwurf } from './finanzen';
 import type { AuswertungenStore } from './finanzenAuswertungen';
 
 /** Minimal Waren/Lager state for the Belege fake (Ware items); tests seed it directly. */
@@ -186,6 +189,11 @@ export function createFakeBelegeStore(
     belegId: string | null;
   }[] = [];
   const belege: FakeBeleg[] = [];
+  /** Stored position mappings, key `rechnungsstellerId|art|schluessel`. */
+  const zuordnungsListe = new Map<
+    string,
+    PositionsZuordnungEintrag & { rechnungsstellerId: string }
+  >();
   const artikelListe = new Map<
     string,
     { id: string; name: string; steuersatzArt: SteuersatzArt | null }
@@ -541,6 +549,9 @@ export function createFakeBelegeStore(
         .sort((a, b) => a.name.localeCompare(b.name))
         .map((r) => ({
           ...r,
+          zuordnungAnzahl: [...zuordnungsListe.values()].filter(
+            (z) => z.rechnungsstellerId === r.id,
+          ).length,
           zuletztAm:
             belege
               .filter((b) => b.rechnungsstellerId === r.id)
@@ -550,11 +561,68 @@ export function createFakeBelegeStore(
         }));
     },
     async rechnungsstellerAnlegen({ name, ustId, steuernummer }) {
-      if ([...steller.values()].some((r) => gleich(r.name, name)))
+      const gleiche = [...steller.values()].filter((r) => gleich(r.name, name));
+      if (gleiche.some((r) => !r.archiviert))
         throw new BuchungUngueltig(['Diesen Rechnungssteller gibt es schon.']);
+      const archiviert = gleiche[0];
+      if (archiviert) throw new RechnungsstellerArchiviert(archiviert.id, archiviert.name);
       const id = randomUUID();
       steller.set(id, { id, name: name.trim(), archiviert: false, ustId, steuernummer });
       return id;
+    },
+    async zuordnungen(rechnungsstellerId) {
+      return [...zuordnungsListe.values()]
+        .filter((z) => z.rechnungsstellerId === rechnungsstellerId)
+        .map((z) => ({
+          id: z.id,
+          schluesselArt: z.schluesselArt,
+          schluessel: z.schluessel,
+          text: z.text,
+          ziel: z.ziel,
+          gemerktAm: z.gemerktAm,
+          gemerktVon: z.gemerktVon,
+          belegId: z.belegId,
+          belegNummer: z.belegNummer,
+        }))
+        .sort((a, b) => a.text.localeCompare(b.text, 'de'));
+    },
+    async zuordnungenFuerVorbelegung(rechnungsstellerId) {
+      const ergebnis: PositionsZuordnung[] = [];
+      for (const z of zuordnungsListe.values()) {
+        if (z.rechnungsstellerId !== rechnungsstellerId) continue;
+        const basis = { schluesselArt: z.schluesselArt, schluessel: z.schluessel };
+        if (z.ziel.art === 'ware') {
+          const ware = k.lager.waren.get(z.ziel.wareId);
+          const g = k.lager.gebinde.get(z.ziel.gebindeId);
+          if (!ware || ware.archiviert || !g || g.archiviert) continue;
+          if (!ware.gebindeIds.includes(g.id)) continue;
+          ergebnis.push({
+            ...basis,
+            ziel: 'ware',
+            wareId: ware.id,
+            gebindeId: g.id,
+            kategorieId: k.lager.warengruppen.get(ware.warengruppeId)?.kategorieId ?? null,
+          });
+        } else {
+          const konto = k.konten.get(z.ziel.kategorieId);
+          if (!konto || konto.archiviert || konto.art !== 'aufwand') continue;
+          ergebnis.push({
+            ...basis,
+            ziel: 'kategorie',
+            artikel: z.ziel.artikel,
+            kategorieId: z.ziel.kategorieId,
+          });
+        }
+      }
+      return ergebnis;
+    },
+    async zuordnungLoeschen(rechnungsstellerId, zuordnungId) {
+      const eintrag = [...zuordnungsListe].find(
+        ([, z]) => z.id === zuordnungId && z.rechnungsstellerId === rechnungsstellerId,
+      );
+      if (!eintrag) return false;
+      zuordnungsListe.delete(eintrag[0]);
+      return true;
     },
     async rechnungsstellerHistorie(id, fremdNummer) {
       const storno = storniert();
@@ -901,6 +969,8 @@ export function createFakeBelegeStore(
           gebuchtCent: null,
           gebuchtVon: null,
           datei: e.daten.datei ?? null,
+          eRechnung: e.eRechnung,
+          eRechnungPruefung: e.eRechnungPruefung,
           posten: e.daten.posten.map((p) => ({
             kategorieId: 'kategorieId' in p ? (p.kategorieId ?? null) : null,
             text: 'text' in p ? p.text : '',
@@ -933,6 +1003,8 @@ export function createFakeBelegeStore(
           gebuchtCent: b.summeCent,
           gebuchtVon: b.erstelltVon,
           datei: (b.datei as BelegDatei | null) ?? null,
+          eRechnung: b.eRechnung,
+          eRechnungPruefung: b.eRechnungPruefung,
           posten: b.posten.map((p) => ({
             kategorieId: p.kategorieId,
             text: p.text,
@@ -1066,6 +1138,55 @@ export function createFakeBelegeStore(
             steuersatzArt: zeitraum ? steuersatzArtVon(p.steuersatz, zeitraum) : null,
           });
       });
+      const eRechnungQuelle = daten.datei ? e.eRechnung : null;
+      if (eRechnungQuelle && daten.rechnungsstellerId)
+        daten.posten.forEach((p, i) => {
+          if (p.art === 'leergut' || !p.zuordnungMerken || p.eRechnungPosition === undefined)
+            return;
+          const position = eRechnungQuelle.positionen[p.eRechnungPosition];
+          const sl = position && positionsSchluessel(position);
+          if (!position || !sl) return;
+          const key = `${daten.rechnungsstellerId}|${sl.schluesselArt}|${sl.schluessel}`;
+          const basis = {
+            id: randomUUID(),
+            rechnungsstellerId: daten.rechnungsstellerId!,
+            schluesselArt: sl.schluesselArt,
+            schluessel: sl.schluessel,
+            text: position.text.trim().slice(0, 200) || plan.buchung!.postenTexte[i]!,
+            gemerktAm: new Date().toISOString(),
+            gemerktVon: sub,
+            belegId,
+            belegNummer: nummer,
+          };
+          if (p.art === 'ware') {
+            if (!p.wareId || !p.gebindeId) return;
+            zuordnungsListe.set(key, {
+              ...basis,
+              ziel: {
+                art: 'ware',
+                wareId: p.wareId,
+                wareName: k.lager.waren.get(p.wareId)?.name ?? '',
+                gebindeId: p.gebindeId,
+                gebindeBezeichnung: (() => {
+                  const g = k.lager.gebinde.get(p.gebindeId!);
+                  return g ? gebindeBezeichnung(g, [...k.lager.gebinde.values()]) : '';
+                })(),
+              },
+            });
+          } else {
+            const name = plan.buchung!.postenTexte[i]!.trim();
+            if (!name || !p.kategorieId) return;
+            zuordnungsListe.set(key, {
+              ...basis,
+              ziel: {
+                art: 'kategorie',
+                artikel: artikelListe.get(artikelNameNorm(name))?.name ?? name,
+                kategorieId: p.kategorieId,
+                kategorieName: k.konten.get(p.kategorieId)?.name ?? '',
+              },
+            });
+          }
+        });
       const mailKopf = mailInfo.get(id);
       if (mailKopf) {
         const { mail } = mailKopf;
