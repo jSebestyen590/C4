@@ -553,9 +553,8 @@ XML valid, ohne Warnung; Browser-Check auf dev (Mitglieder-Ansicht am Telefon, K
 - **Leistungsdatum im XML:** `ApplicableHeaderTradeDelivery` ist nie mehr leer: ohne Zeitraum BT-72 = Leistungsdatum, mit
   Zeitraum BT-72 = Ende des Zeitraums (Leistungszeitpunkt = Vollendung) plus BG-14 `BillingSpecifiedPeriod`. Damit entfällt die
   Mustang-Warnung PEPPOL-EN16931-R008. Registrierte Rechnungen bleiben unverändert (fester Snapshot, kein erneuter Abgleich).
-- **Offen:** Am Telefon ist im
-  Alert „Rechnungssteller nicht gefunden“ (`BelegERechnung`) der Button „Rechnungssteller … anlegen“ abgeschnitten (bestand schon
-  vorher; nicht hier behoben, weil E3 dieselbe Komponente ändert).
+- **Erledigt (in E3):** Am Telefon war im Alert „Rechnungssteller nicht gefunden“ (`BelegERechnung`) der Button
+  „Rechnungssteller … anlegen“ abgeschnitten; seit E3 brechen Text und Button um (siehe „Stand der Umsetzung (E3)“).
 
 ## Vor dem Start auf prod
 
