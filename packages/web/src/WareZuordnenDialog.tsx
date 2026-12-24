@@ -39,7 +39,7 @@ export function WareZuordnenDialog({
     'text' | 'artikelnummer' | 'gtin' | 'mengeMilli' | 'einheit' | 'nettoCent'
   >;
   waren: readonly BelegWareDto[];
-  /** Shows the button "Ware bearbeiten (Gebinde)" next to the Gebinde (right `waren:verwalten`). */
+  /** Shows the button "Ware bearbeiten" next to the Ware (right `waren:verwalten`). */
   wareBearbeitenErlaubt?: boolean;
   /** Chosen Ware and Gebinde. */
   onZuordnen: (wareId: string, gebindeId: string) => void;
@@ -78,47 +78,47 @@ export function WareZuordnenDialog({
               {einheit && ` ${einheit}`} · Betrag (netto): {centAnzeigen(position.nettoCent)}
             </Text>
           </Stack>
-          <Select
-            label="Ware"
-            placeholder="Ware suchen"
-            data-autofocus
-            searchable
-            allowDeselect={false}
-            nothingFoundMessage="Keine Ware gefunden."
-            selectFirstOptionOnChange
-            onKeyDownCapture={enterWaehltErsteOption}
-            onBlurCapture={blurWaehltMarkierte}
-            data={wareOptionen(waren)}
-            filter={wareFilter(waren)}
-            value={wareId}
-            onChange={(v) => {
-              setWareId(v);
-              setGebindeId(standardGebindeWaehlen(waren.find((w) => w.id === v)).gebindeId);
-            }}
-          />
           <Group gap="xs" align="flex-end" wrap="nowrap">
             <Select
-              label="Gebinde"
-              placeholder={ware ? 'Gebinde wählen' : 'Erst eine Ware wählen'}
+              label="Ware"
+              placeholder="Ware suchen"
+              data-autofocus
+              searchable
               allowDeselect={false}
-              disabled={!ware}
-              data={(ware?.gebinde ?? []).map((g) => ({ value: g.id, label: g.bezeichnung }))}
-              value={gebindeId}
-              onChange={setGebindeId}
+              nothingFoundMessage="Keine Ware gefunden."
+              selectFirstOptionOnChange
+              onKeyDownCapture={enterWaehltErsteOption}
+              onBlurCapture={blurWaehltMarkierte}
+              data={wareOptionen(waren)}
+              filter={wareFilter(waren)}
+              value={wareId}
+              onChange={(v) => {
+                setWareId(v);
+                setGebindeId(standardGebindeWaehlen(waren.find((w) => w.id === v)).gebindeId);
+              }}
               style={{ flex: 1, minWidth: 0 }}
             />
             {ware && wareBearbeitenErlaubt && (
               <ActionIcon
                 variant="default"
                 size={42}
-                aria-label="Ware bearbeiten (Gebinde)"
-                title="Ware bearbeiten (Gebinde)"
+                aria-label="Ware bearbeiten"
+                title="Ware bearbeiten"
                 onClick={() => setBearbeiten(ware)}
               >
                 <IconPencil size={20} />
               </ActionIcon>
             )}
           </Group>
+          <Select
+            label="Gebinde"
+            placeholder={ware ? 'Gebinde wählen' : 'Erst eine Ware wählen'}
+            allowDeselect={false}
+            disabled={!ware}
+            data={(ware?.gebinde ?? []).map((g) => ({ value: g.id, label: g.bezeichnung }))}
+            value={gebindeId}
+            onChange={setGebindeId}
+          />
           <Text size="sm" aria-live="polite">
             {gueltig
               ? `= ${anzahlText(anzahlMilli)} × ${gebinde.bezeichnung} à ${centAnzeigen(

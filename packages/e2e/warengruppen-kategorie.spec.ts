@@ -88,7 +88,7 @@ test.describe('Beleg Desktop', () => {
 
     // 4-5: Ware bearbeiten, Warengruppe ohne Klammer.
     await page
-      .getByRole('button', { name: /^Ware bearbeiten \(Gebinde\)/ })
+      .getByRole('button', { name: /^Ware bearbeiten/ })
       .first()
       .click();
     const wd = dialog(page, 'Ware bearbeiten');
@@ -157,7 +157,7 @@ test.describe('Telefon', () => {
     await expect(frage).toBeHidden();
     await expect(speichernKnopf).toHaveCount(0);
     await page
-      .getByRole('button', { name: /^Ware bearbeiten \(Gebinde\)/ })
+      .getByRole('button', { name: /^Ware bearbeiten/ })
       .first()
       .click();
     const wd = dialog(page, 'Ware bearbeiten');
