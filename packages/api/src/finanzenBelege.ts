@@ -133,6 +133,7 @@ import {
 import { sperreBeruehren } from './db/sperren';
 import {
   BuchungUngueltig,
+  RechnungsstellerArchiviert,
   zaehlungKontoFehler,
   type BuchungsEntwurf,
   type GebuchtErgebnis,
@@ -641,7 +642,7 @@ export interface BelegeStore {
   >;
   /** By name; archived ones only on request. */
   rechnungssteller(mitArchiv: boolean): Promise<RechnungsstellerDto[]>;
-  /** Throws BuchungUngueltig when the name exists already (case-insensitive). Returns the id. */
+  /** Throws BuchungUngueltig when the name exists already (case-insensitive), RechnungsstellerArchiviert when only an archived one has it. Returns the id. */
   rechnungsstellerAnlegen(daten: RechnungsstellerEingabe): Promise<string>;
   /** False when it does not exist; throws BuchungUngueltig for a name that exists already. */
   rechnungsstellerAendern(id: string, daten: RechnungsstellerAenderung): Promise<boolean>;
@@ -2049,8 +2050,11 @@ export function createBelegeStore(db: Db, kern: BelegeKern): BelegeStore {
         db.transaction(async (tx) => {
           await sperreBeruehren(tx, 'rechnungssteller');
           const alle = await tx.select().from(finRechnungssteller);
-          if (alle.some((r) => gleicherName(r.name, name)))
+          const gleich = alle.filter((r) => gleicherName(r.name, name));
+          const archiviert = gleich.find((r) => r.archiviert);
+          if (gleich.some((r) => !r.archiviert))
             throw new BuchungUngueltig(['Diesen Rechnungssteller gibt es schon.']);
+          if (archiviert) throw new RechnungsstellerArchiviert(archiviert.id, archiviert.name);
           const id = randomUUID();
           await tx
             .insert(finRechnungssteller)

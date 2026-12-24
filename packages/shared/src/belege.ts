@@ -1401,6 +1401,8 @@ export type ERechnungLesenDto =
       vorschlag: ERechnungVorschlag | null;
       /** Existing Rechnungssteller matched by USt-IdNr., Steuernummer or name. */
       rechnungsstellerId: string | null;
+      /** The match is archived: not used as `rechnungsstellerId`, the form offers to restore it. */
+      archivierterRechnungssteller: { id: string; name: string } | null;
       /** Without a match: the seller of the invoice, to offer creating it. */
       neuerRechnungssteller: NeuerRechnungssteller | null;
       dublette: BelegDubletteDto | null;

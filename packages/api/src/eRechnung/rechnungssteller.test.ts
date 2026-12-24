@@ -45,8 +45,20 @@ describe('rechnungsstellerFinden', () => {
     expect(rechnungsstellerFinden(liste, verkaeufer('GETRÄNKE müller', null))?.id).toBe('b');
   });
 
-  it('ignoriert archivierte und unbekannte', () => {
-    expect(rechnungsstellerFinden(liste, verkaeufer('Alt GmbH', 'DE111111111'))).toBeNull();
+  it('findet archivierte nur ohne aktiven Treffer und markiert sie', () => {
+    expect(rechnungsstellerFinden(liste, verkaeufer('Alt GmbH', 'DE111111111'))).toEqual({
+      id: 'c',
+      name: 'Alt GmbH',
+      archiviert: true,
+    });
+    const doppelt = [
+      r('x', 'Alt GmbH', 'DE111111111', null, true),
+      r('y', 'Neu GmbH', 'DE111111111', null),
+    ];
+    expect(rechnungsstellerFinden(doppelt, verkaeufer('Alt GmbH', 'DE111111111'))?.id).toBe('y');
+  });
+
+  it('ignoriert unbekannte', () => {
     expect(rechnungsstellerFinden(liste, verkaeufer('Neu', 'DE999999999'))).toBeNull();
     expect(rechnungsstellerFinden(liste, verkaeufer(null, null))).toBeNull();
   });

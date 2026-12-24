@@ -2180,13 +2180,34 @@ describe('finanzen', () => {
       it('suggests creating the Rechnungssteller when none matches', async () => {
         const t = await eSetup();
         await t.roh('admin-token', 'PATCH', `/rechnungssteller/${t.steller.id}`, {
-          archiviert: true,
+          ustId: 'DE000000000',
         });
         expect((await t.eLesen()).neuerRechnungssteller).toEqual({
           name: 'Großhandel Muster GmbH',
           ustId: 'DE123456789',
           steuernummer: null,
         });
+      });
+
+      it('reports an archived Rechnungssteller when reading an e-invoice and when creating it again', async () => {
+        const t = await eSetup();
+        await t.roh('admin-token', 'PATCH', `/rechnungssteller/${t.steller.id}`, {
+          archiviert: true,
+        });
+        const l = await t.eLesen();
+        expect(l.rechnungsstellerId).toBeNull();
+        expect(l.neuerRechnungssteller).toBeNull();
+        expect(l.archivierterRechnungssteller).toEqual({
+          id: t.steller.id,
+          name: 'Großhandel Muster',
+        });
+        const res = await t.roh('admin-token', 'POST', '/rechnungssteller', {
+          name: 'großhandel muster',
+        });
+        expect(res.status).toBe(409);
+        const body = (await res.json()) as Dto;
+        expect(body.error).toContain('archiviert');
+        expect(body.archivierterRechnungssteller.id).toBe(t.steller.id);
       });
 
       it('says "not recognised" for a PDF without e-invoice and an image', async () => {

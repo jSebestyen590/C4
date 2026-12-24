@@ -555,6 +555,10 @@ XML valid, ohne Warnung; Browser-Check auf dev (Mitglieder-Ansicht am Telefon, K
   Mustang-Warnung PEPPOL-EN16931-R008. Registrierte Rechnungen bleiben unverändert (fester Snapshot, kein erneuter Abgleich).
 - **Erledigt (in E3):** Am Telefon war im Alert „Rechnungssteller nicht gefunden“ (`BelegERechnung`) der Button
   „Rechnungssteller … anlegen“ abgeschnitten; seit E3 brechen Text und Button um (siehe „Stand der Umsetzung (E3)“).
+- **Feedback (12/2026): archivierter Rechnungssteller.** Ein archivierter Rechnungssteller wurde nicht erkannt („nicht gefunden“, Anlegen
+  scheiterte mit „gibt es schon“). Jetzt findet `rechnungsstellerFinden` archivierte nachrangig, `e-rechnung-lesen` liefert
+  `archivierterRechnungssteller`, `BelegERechnung` bietet „Archivierung aufheben“; das Anlegen mit archiviertem Namen antwortet 409 mit der ID
+  (`RechnungsstellerArchiviert`). E2E: `e-rechnung.spec.ts`.
 
 ## Vor dem Start auf prod
 
@@ -1218,3 +1222,14 @@ Vorbedingung: Testuser2 (Admin); Kategorie "Getränke" existiert (Aufwandskonto)
 4. Gruppe "E2E Gruppe Kat" bearbeiten, Kategorie mit dem Löschen-Kreuz leeren, "Speichern"
    Erwartet: Dialog schließt; unter /finanzen/warengruppen-kategorien hat die Gruppe keine Kategorie.
    Aufräumen: beide E2E-Gruppen löschen.
+
+### Archivierter Rechnungssteller
+
+Route: /finanzen/belege/neu (danach /finanzen/belege/entwurf/<id>) · Breite: Desktop · Spec: e-rechnung.spec.ts (ändert Daten: legt per API einen Rechnungssteller an und archiviert ihn)
+Vorbedingung: Testuser2 (Admin) angemeldet; Rechnungssteller „E2E Großhandel <x>A“ mit der USt-IdNr. der Testdatei existiert und ist archiviert.
+
+1. Seite /finanzen/belege/neu öffnen; Datei-Input (Button „Datei wählen“) = `cii-en16931-grosshandel.xml` (Name und USt-IdNr. des Rechnungsstellers)
+2. Warten bis Weiterleitung auf /finanzen/belege/entwurf/<id>
+3. Klick Button „Archivierung aufheben“
+   Erwartet: Nach 2 Alert „Rechnungssteller archiviert“ mit „<Name>“ ist archiviert, kein Alert „Rechnungssteller nicht gefunden“. Nach 3 verschwindet der Alert, Feld „Rechnungssteller suchen“ zeigt den Namen.
+   Aufräumen: Entwurf verwerfen, Rechnungssteller wieder archivieren.
