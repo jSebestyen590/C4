@@ -62,10 +62,10 @@ async function eigenbelegMitWare(page: Page, tabelle: boolean): Promise<void> {
 
 const kategorieDialog = (page: Page) => dialog(page, 'Kategorie der Warengruppe');
 
-/** Leert das Select „Kategorie“ im offenen Dialog über das Löschen-Kreuz (Button im Feld: das Kreuz hat keinen Namen). */
+/** Leert das Select „Kategorie“ im offenen Dialog über das Löschen-Kreuz (Button „Kategorie leeren“). */
 async function leereKategorie(page: Page): Promise<void> {
   const d = kategorieDialog(page);
-  await d.getByRole('combobox', { name: 'Kategorie' }).locator('..').locator('button').click();
+  await d.getByRole('button', { name: 'Kategorie leeren' }).click();
   await expect(d.getByRole('combobox', { name: 'Kategorie' })).toHaveValue('');
 }
 
@@ -215,11 +215,7 @@ test.describe('Telefon', () => {
     await page.getByRole('menuitem', { name: 'Bearbeiten' }).click();
     const wieder = dialog(page, 'Warengruppe bearbeiten');
     await expect(wieder).toBeVisible();
-    await wieder
-      .getByRole('combobox', { name: 'Kategorie' })
-      .locator('..')
-      .locator('button')
-      .click();
+    await wieder.getByRole('button', { name: 'Kategorie leeren' }).click();
     await expect(wieder.getByRole('combobox', { name: 'Kategorie' })).toHaveValue('');
     await wieder.getByRole('button', { name: 'Speichern', exact: true }).click();
     await expect(wieder).toBeHidden();

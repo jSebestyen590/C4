@@ -74,6 +74,7 @@ export function WarengruppeKategorieDialog({
           placeholder="Keine Kategorie zugeordnet"
           description={geerbtVon && aktuell === null ? `Geerbt von ${geerbtVon}` : undefined}
           clearable
+          clearButtonProps={{ 'aria-label': 'Kategorie leeren', 'aria-hidden': false }}
           searchable
           disabled={!gruppe}
           data={kontoOptionen(aufwand)}

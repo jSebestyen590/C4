@@ -32,6 +32,7 @@ export const useWarengruppeKategorieZusatz: BaumZusatzHook = ({ knoten, parentId
         placeholder="Keine Kategorie zugeordnet"
         description={geerbtVon ? `Geerbt von ${geerbtVon}` : undefined}
         clearable
+        clearButtonProps={{ 'aria-label': 'Kategorie leeren', 'aria-hidden': false }}
         searchable
         disabled={gruppen.isPending || konten.isPending}
         data={kontoOptionen(aufwand)}
