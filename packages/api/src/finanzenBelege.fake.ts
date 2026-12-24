@@ -67,7 +67,7 @@ import {
   type BelegKonto,
 } from './finanzenBelege';
 import { rechnungsnummerNormalisieren, verkaeuferGleich } from './eRechnung/rechnungssteller';
-import { BuchungUngueltig, type BuchungsEntwurf } from './finanzen';
+import { BuchungUngueltig, RechnungsstellerArchiviert, type BuchungsEntwurf } from './finanzen';
 import type { AuswertungenStore } from './finanzenAuswertungen';
 
 /** Minimal Waren/Lager state for the Belege fake (Ware items); tests seed it directly. */
@@ -561,8 +561,11 @@ export function createFakeBelegeStore(
         }));
     },
     async rechnungsstellerAnlegen({ name, ustId, steuernummer }) {
-      if ([...steller.values()].some((r) => gleich(r.name, name)))
+      const gleiche = [...steller.values()].filter((r) => gleich(r.name, name));
+      if (gleiche.some((r) => !r.archiviert))
         throw new BuchungUngueltig(['Diesen Rechnungssteller gibt es schon.']);
+      const archiviert = gleiche[0];
+      if (archiviert) throw new RechnungsstellerArchiviert(archiviert.id, archiviert.name);
       const id = randomUUID();
       steller.set(id, { id, name: name.trim(), archiviert: false, ustId, steuernummer });
       return id;

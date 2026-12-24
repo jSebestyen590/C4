@@ -555,6 +555,10 @@ XML valid, ohne Warnung; Browser-Check auf dev (Mitglieder-Ansicht am Telefon, K
   Mustang-Warnung PEPPOL-EN16931-R008. Registrierte Rechnungen bleiben unverändert (fester Snapshot, kein erneuter Abgleich).
 - **Erledigt (in E3):** Am Telefon war im Alert „Rechnungssteller nicht gefunden“ (`BelegERechnung`) der Button
   „Rechnungssteller … anlegen“ abgeschnitten; seit E3 brechen Text und Button um (siehe „Stand der Umsetzung (E3)“).
+- **Feedback (12/2026): archivierter Rechnungssteller.** Ein archivierter Rechnungssteller wurde nicht erkannt („nicht gefunden“, Anlegen
+  scheiterte mit „gibt es schon“). Jetzt findet `rechnungsstellerFinden` archivierte nachrangig, `e-rechnung-lesen` liefert
+  `archivierterRechnungssteller`, `BelegERechnung` bietet „Archivierung aufheben“; das Anlegen mit archiviertem Namen antwortet 409 mit der ID
+  (`RechnungsstellerArchiviert`). E2E: `e-rechnung.spec.ts`.
 
 ## Vor dem Start auf prod
 
@@ -1218,3 +1222,17 @@ Vorbedingung: Testuser2 (Admin); Kategorie "Getränke" existiert (Aufwandskonto)
 4. Gruppe "E2E Gruppe Kat" bearbeiten, Kategorie mit dem Löschen-Kreuz leeren, "Speichern"
    Erwartet: Dialog schließt; unter /finanzen/warengruppen-kategorien hat die Gruppe keine Kategorie.
    Aufräumen: beide E2E-Gruppen löschen.
+
+### E-Rechnung eines archivierten Rechnungsstellers: Archivierung aufheben
+
+Route: /finanzen/belege/neu → /finanzen/belege/entwurf/:id · Breite: Telefon · Spec: e-rechnung.spec.ts (Test „E-Rechnung eines archivierten Rechnungsstellers: Archivierung aufheben“)
+Vorbedingung: Rechnungssteller „E2E Archiv-Check <Zeitstempel>“ mit USt-IdNr. existiert und ist archiviert (API: POST /api/finanzen/rechnungssteller, dann PATCH `{archiviert:true}`); CII-E-Rechnung (Fixture Großhandel) mit genau diesem Namen und dieser USt-IdNr. als Verkäufer.
+
+1. Öffne /finanzen/belege/neu
+2. Datei hochladen über Feld „Datei wählen“ (die XML)
+3. Warten auf Entwurfsseite /finanzen/belege/entwurf/:id
+4. Im E-Rechnung-Block ist der Text „Rechnungssteller archiviert“ sichtbar, „Rechnungssteller nicht gefunden“ nicht
+5. Klick Button „Archivierung aufheben“
+6. Feld „Rechnungssteller suchen“ prüfen
+7. Klick Button „Entwurf verwerfen“, dann Button „Verwerfen“ im Dialog „Entwurf verwerfen?“
+   Erwartet: Nach Schritt 5 verschwindet „Rechnungssteller archiviert“; das Feld „Rechnungssteller suchen“ hat den Wert „E2E Archiv-Check <Zeitstempel>“; Button war ≥ 42 px hoch, kein horizontaler Scroll bei 375 px; nach Schritt 7 Rückkehr auf /finanzen/belege.

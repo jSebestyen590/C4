@@ -112,6 +112,7 @@ import {
 } from '@c4/shared';
 import {
   BuchungUngueltig,
+  RechnungsstellerArchiviert,
   FestschreibungKonflikt,
   KontoKonflikt,
   KontoUngueltig,
@@ -596,10 +597,20 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
         finanzenBuchen,
         zValidator('json', rechnungsstellerEingabeSchema),
         async (c) => {
-          const id = await deps.finanzen
-            .rechnungsstellerAnlegen(c.req.valid('json'))
-            .catch(finanzenFehler);
-          return c.json({ id }, 201);
+          try {
+            const id = await deps.finanzen.rechnungsstellerAnlegen(c.req.valid('json'));
+            return c.json({ id }, 201);
+          } catch (err) {
+            if (err instanceof RechnungsstellerArchiviert)
+              return c.json(
+                {
+                  error: err.message,
+                  archivierterRechnungssteller: { id: err.id, name: err.name },
+                },
+                409,
+              );
+            return finanzenFehler(err);
+          }
         },
       )
       .patch(
@@ -709,6 +720,7 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
             pruefung,
             vorschlag: null,
             rechnungsstellerId: null,
+            archivierterRechnungssteller: null,
             neuerRechnungssteller: null,
             dublette: null,
             bezugBeleg: null,
@@ -717,7 +729,7 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
           };
           if (modell) {
             const treffer = rechnungsstellerFinden(
-              await deps.finanzen.rechnungssteller(false),
+              await deps.finanzen.rechnungssteller(true),
               modell.verkaeufer,
             );
             const historie = treffer
@@ -740,7 +752,10 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
               bezugBeleg,
               vorschlag: eRechnungVorbelegung(modell, historie?.kategorieId ?? null, zuordnungen),
               zuordnungen,
-              rechnungsstellerId: treffer?.id ?? null,
+              rechnungsstellerId: treffer && !treffer.archiviert ? treffer.id : null,
+              archivierterRechnungssteller: treffer?.archiviert
+                ? { id: treffer.id, name: treffer.name }
+                : null,
               neuerRechnungssteller: treffer
                 ? null
                 : {
