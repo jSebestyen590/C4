@@ -479,8 +479,8 @@ Entwürfe, Buchen, Erstattung und Rechnungssteller `finanzen:buchen`, Einreichen
     „„Köstritzer“ als neue Ware anlegen“). Es öffnet das `WareFormular` mit vorbelegtem Namen; danach steht die Ware samt
     Standard-Gebinde, Pfand und Kategorie in der Zeile und `beleg-waren` wird neu geladen. Gilt auch in der Karten-Maske und beim
     Mitglied (dort nur mit dem Recht).
-  - **Ware bearbeiten aus dem Beleg:** Mit `waren:verwalten` steht neben der Gebinde-Auswahl eines Ware-Postens (Tabelle, Karte und
-    Dialog „Ware zuordnen“) der Stift „Ware bearbeiten (Gebinde)“. Er öffnet das `WareFormular` der gewählten Ware (`BelegWareBearbeiten`),
+  - **Ware bearbeiten aus dem Beleg:** Mit `waren:verwalten` steht neben der Ware-Auswahl eines Ware-Postens (Tabelle, Karte und
+    Dialog „Ware zuordnen“) der Stift „Ware bearbeiten“. Er öffnet das `WareFormular` der gewählten Ware (`BelegWareBearbeiten`),
     dort legt „Neues Gebinde“ ein Gebinde an und wählt es für die Ware aus (z. B. wenn die Rechnung in Kartons zählt). Danach lädt
     `beleg-waren` neu; ein neu hinzugefügtes Gebinde wird im Posten gewählt (Pfand daraus, bei Posten aus einer E-Rechnung nie; das gilt auch für den normalen Gebindewechsel, `pfandFuerGebinde`), sonst bleibt
     die Auswahl, solange sie an der Ware hängt, sonst gilt das Standard-Gebinde (`gebindeNachWareBearbeitung`).
@@ -631,7 +631,7 @@ Entwürfe, Buchen, Erstattung und Rechnungssteller `finanzen:buchen`, Einreichen
 - **Zuordnung in der Oberfläche:** Jeder Posten mit `eRechnungPosition` (außer Leergut) zeigt `ZuordnungsAktionen`: den Schalter
   „Zuordnung merken“ (Lesezeichen) und, bei Kategorie-Posten, „Ware zuordnen“. Der Dialog `WareZuordnenDialog` zeigt die Position, lässt
   Ware und Gebinde wählen (Anzahl = Rechnungsmenge) und rechnet Anzahl und Preis vor (mit dem
-  Netto-Positionsbetrag); passt kein Gebinde der Ware zur Rechnungseinheit, legt „Ware bearbeiten (Gebinde)“ eins an; er ist nur mit lesbarem Modell erreichbar. Danach wird der Posten ein Waren-Posten (Betrag und Satz bleiben,
+  Netto-Positionsbetrag); passt kein Gebinde der Ware zur Rechnungseinheit, legt „Ware bearbeiten“ eins an; er ist nur mit lesbarem Modell erreichbar. Danach wird der Posten ein Waren-Posten (Betrag und Satz bleiben,
   Pfand leer, Kategorie aus der Ware) mit Merken an. Der Merken-Schalter steht nach „Ware zuordnen“ und bei vorbelegten Posten an, sonst
   aus; für einmalige Abweichungen abschalten. Der Buchen-Dialog (`BelegBuchenDialog`) zeigt „n Zuordnungen werden gemerkt“ mit einer Liste der Posten.
   Privat markierte Positionen (Teilübernahme) nehmen ihren Waren-Posten aus dem Beleg; beim Zurücknehmen kommt er aus der Zuordnung

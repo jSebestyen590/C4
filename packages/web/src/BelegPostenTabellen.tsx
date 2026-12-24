@@ -129,7 +129,7 @@ interface Gemeinsam {
   onZuordnungMerken?: (key: string) => void;
   /** Opens "Ware zuordnen" for a Kategorie item of an e-invoice; unset = no action. */
   onWareZuordnen?: (key: string) => void;
-  /** Opens "Ware bearbeiten" (Gebinde) for the row's Ware; unset = not allowed. */
+  /** Opens "Ware bearbeiten" for the row's Ware; unset = not allowed. */
   onWareBearbeiten?: (key: string) => void;
 }
 
@@ -461,77 +461,57 @@ function PostenTabellenZeile({
       {p.art === 'ware' && (
         <>
           <Table.Td>
-            <Select
-              ref={wareEingabe}
-              size="sm"
-              aria-label={`Ware, ${zeile}`}
-              onKeyDownCapture={enterWaehltErsteOption}
-              placeholder="Ware suchen"
-              allowDeselect={false}
-              searchable
-              onBlurCapture={blurWaehltMarkierte}
-              onFocus={(e) => {
-                neueWareGewaehlt.current = false;
-                wareGewaehlt.current = false;
-                e.currentTarget.select();
-              }}
-              selectFirstOptionOnChange
-              data={wareOptionen(waren, !!onNeueWare)}
-              filter={wareFilter(waren)}
-              value={p.wareId}
-              searchValue={wareSuche}
-              onSearchChange={setWareSuche}
-              onChange={(v) => {
-                const wahl = wareWahl(
-                  v,
-                  neueWareGewaehlt.current,
-                  document.activeElement === wareEingabe.current,
-                  wareGewaehlt.current,
-                );
-                if (wahl === 'ignorieren') return;
-                if (wahl !== 'waehlen') {
-                  neueWareGewaehlt.current = true;
-                  if (wahl === 'neue-oeffnen') onNeueWare?.(p.key, wareSuche);
-                  setTimeout(() => setWareSuche(ware?.name ?? ''), 0);
-                  return;
-                }
-                wareGewaehlt.current = true;
-                onAendern(warePatch(waren, aufwand, v, saetze));
-                if (v) fokusAnzahl(p.key);
-              }}
-              nothingFoundMessage="Keine Ware gefunden"
-              comboboxProps={dropdown}
-              error={rot(fehler.ware)}
-              data-nav=""
-            />
-          </Table.Td>
-          <Table.Td>
             <Group gap={4} wrap="nowrap">
               <Select
+                ref={wareEingabe}
                 size="sm"
-                aria-label={`Gebinde, ${zeile}`}
-                placeholder={ware ? 'Gebinde' : 'Erst Ware'}
-                disabled={!ware}
+                aria-label={`Ware, ${zeile}`}
+                onKeyDownCapture={enterWaehltErsteOption}
+                placeholder="Ware suchen"
                 allowDeselect={false}
-                data={(ware?.gebinde ?? []).map((g) => ({ value: g.id, label: g.bezeichnung }))}
-                value={p.gebindeId}
-                onChange={(v) =>
-                  onAendern({
-                    gebindeId: v,
-                    pfandCent: pfandFuerGebinde(p, ware, v),
-                  })
-                }
-                comboboxProps={{ width: 200 }}
-                style={{ flex: 1, minWidth: 0 }}
-                error={rot(fehler.gebinde)}
+                searchable
+                onBlurCapture={blurWaehltMarkierte}
+                onFocus={(e) => {
+                  neueWareGewaehlt.current = false;
+                  wareGewaehlt.current = false;
+                  e.currentTarget.select();
+                }}
+                selectFirstOptionOnChange
+                data={wareOptionen(waren, !!onNeueWare)}
+                filter={wareFilter(waren)}
+                value={p.wareId}
+                searchValue={wareSuche}
+                onSearchChange={setWareSuche}
+                onChange={(v) => {
+                  const wahl = wareWahl(
+                    v,
+                    neueWareGewaehlt.current,
+                    document.activeElement === wareEingabe.current,
+                    wareGewaehlt.current,
+                  );
+                  if (wahl === 'ignorieren') return;
+                  if (wahl !== 'waehlen') {
+                    neueWareGewaehlt.current = true;
+                    if (wahl === 'neue-oeffnen') onNeueWare?.(p.key, wareSuche);
+                    setTimeout(() => setWareSuche(ware?.name ?? ''), 0);
+                    return;
+                  }
+                  wareGewaehlt.current = true;
+                  onAendern(warePatch(waren, aufwand, v, saetze));
+                  if (v) fokusAnzahl(p.key);
+                }}
+                nothingFoundMessage="Keine Ware gefunden"
+                comboboxProps={dropdown}
+                error={rot(fehler.ware)}
                 data-nav=""
+                style={{ flex: 1, minWidth: 0 }}
               />
               {ware && onWareBearbeiten && (
-                <Tooltip label="Ware bearbeiten (Gebinde)">
+                <Tooltip label="Ware bearbeiten">
                   <ActionIcon
                     variant="subtle"
                     size={30}
-                    aria-label={`Ware bearbeiten (Gebinde), ${zeile}`}
+                    aria-label={`Ware bearbeiten, ${zeile}`}
                     onClick={onWareBearbeiten}
                   >
                     <IconPencil size={16} />
@@ -539,6 +519,26 @@ function PostenTabellenZeile({
                 </Tooltip>
               )}
             </Group>
+          </Table.Td>
+          <Table.Td>
+            <Select
+              size="sm"
+              aria-label={`Gebinde, ${zeile}`}
+              placeholder={ware ? 'Gebinde' : 'Erst Ware'}
+              disabled={!ware}
+              allowDeselect={false}
+              data={(ware?.gebinde ?? []).map((g) => ({ value: g.id, label: g.bezeichnung }))}
+              value={p.gebindeId}
+              onChange={(v) =>
+                onAendern({
+                  gebindeId: v,
+                  pfandCent: pfandFuerGebinde(p, ware, v),
+                })
+              }
+              comboboxProps={{ width: 200 }}
+              error={rot(fehler.gebinde)}
+              data-nav=""
+            />
           </Table.Td>
           {anzahl}
           {preis}

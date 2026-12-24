@@ -1,4 +1,5 @@
 import { Select } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
 import { useState } from 'react';
 import { useAuth } from './auth';
 import type { BaumZusatzHook } from './BaumKnotenFormular';
@@ -14,6 +15,8 @@ export const kategorieGeaendert = (gewaehlt: string | null, eigene: string | nul
  * Kategorie set directly on the group, shows the inherited one as a hint. Saved after the group itself.
  */
 export const useWarengruppeKategorieZusatz: BaumZusatzHook = ({ knoten, parentId }) => {
+  // Searchable would open the keyboard, which covers the list on iOS (the Name field is focused already).
+  const touch = useMediaQuery('(pointer: coarse)') ?? false;
   const darf = useAuth().can('finanzen:buchen');
   const gruppen = useWarengruppenKategorien(darf);
   const konten = useKonten(false, darf);
@@ -32,7 +35,8 @@ export const useWarengruppeKategorieZusatz: BaumZusatzHook = ({ knoten, parentId
         placeholder="Keine Kategorie zugeordnet"
         description={geerbtVon ? `Geerbt von ${geerbtVon}` : undefined}
         clearable
-        searchable
+        clearButtonProps={{ 'aria-label': 'Kategorie leeren', 'aria-hidden': false }}
+        searchable={!touch}
         disabled={gruppen.isPending || konten.isPending}
         data={kontoOptionen(aufwand)}
         value={aktuell}

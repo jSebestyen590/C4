@@ -41,6 +41,9 @@ Ende `context.close()`. Selbst anmelden (`fill` mit Passwort) nur im Setup-Proje
 - Alles: `pnpm e2e 2>&1 | tail -40`
 - Eine Route: `pnpm e2e --grep "finanzen/konten" 2>&1 | tail -40` (Testtitel = Router-Pfad)
 - Nur ein Projekt: `pnpm e2e --project phone`
+- Wackeltest nachstellen: `pnpm e2e protokoll-suche.spec.ts --project flows --repeat-each=20 --workers=1`. Ohne
+  `--workers=1` laufen die Wiederholungen einer Datei parallel und kollidieren an festen dev-Testdaten (z. B. den
+  Archiv-Einträgen der Protokoll-Suche).
 - Fehler erscheinen als eine Zeile je Verstoß, z. B. `[phone] /finanzen/konten touch: button "Konto anlegen" 36x36`.
   Screenshots und Traces liegen in `packages/e2e/test-results/`, der HTML-Report in `playwright-report/`.
 
@@ -128,7 +131,7 @@ Prod-Release darf der dev-Bestand gelöscht werden.
 
 `e-rechnung-zuordnung.spec.ts`: Waren-Zuordnung bei E-Rechnungen (Ware zuordnen, Zuordnung merken und Vorbelegung, private Position, Zuordnungen am Rechnungssteller löschen, Ware und Gebinde von der Belegseite bearbeiten). Rechnungssteller (per API), Ware (`legeWareAn` mit Kategorie „Getränke“ an der Warengruppe), Rechnungsnummern (`E2E-E3-<suffix>-001/002/010`, XML aus `grosshandelXml` mit eigener Kennung) und das Gebinde „<n> x 1l Flasche“ (n zufällig, Gebinde sind eindeutig) sind je Lauf eindeutig. Die Tests laufen seriell und bauen aufeinander auf (die Zuordnungen aus dem ersten löscht der zweite). Gebuchte Belege bleiben (GoBD); aufgeräumt werden die eigenen Entwürfe (über den Rechnungssteller), Zuordnungen, Ware, Gebinde und Warengruppe (löschen, sonst archivieren) und der Rechnungssteller (archiviert).
 
-`warengruppen-kategorie.spec.ts`: Kategorie der Warengruppe (Ware-Formular und Standardkategorie im Beleg, Warengruppen-Formular). Ware und Warengruppen tragen Präfix `E2E` und Suffix, die Kategorie der Test-Warengruppe wird in jedem Ablauf zurückgesetzt, Entwürfe verwirft der Ablauf selbst. Selektor-Ausnahme: das Löschen-Kreuz eines `Select` hat keinen Namen und wird als `button` im Wrapper des Comboboxes gefunden.
+`warengruppen-kategorie.spec.ts`: Kategorie der Warengruppe (Ware-Formular und Standardkategorie im Beleg, Warengruppen-Formular). Ware und Warengruppen tragen Präfix `E2E` und Suffix, die Kategorie der Test-Warengruppe wird in jedem Ablauf zurückgesetzt, Entwürfe verwirft der Ablauf selbst. Das Kreuz eines Mantine-`Select` ist `aria-hidden`; Felder, deren Kreuz ein Spec bedient, setzen `clearButtonProps` mit eigenem Namen und `'aria-hidden': false` (Beispiel Kategorie-Feld: Button „Kategorie leeren“).
 
 `angebote.spec.ts`: Waren im Angebotsvergleich. Jeder Test legt per API eine Ware `E2E Cola <suffix>` (bzw. `E2E Saft`) mit Suchbegriff „Coca Cola“ an (`helfer/angebote.ts`; Warengruppe `… Gruppe` und das vorhandene 1-l-Flaschen-Gebinde, das stehen bleibt) und löscht sie in `finally` samt Warengruppe. Die echten Waren („Coca Cola“, „Apfelsaft“) werden nie verändert. Treffer hängen am täglichen Abruf: Titel und Preise werden nie fest erwartet, die Treffer-Titel kommen aus `GET /api/angebote/merkliste/:wareId/treffer`; „Kuratieren“ und „Fest zuordnen“ werden übersprungen, wenn zu wenige Märkte bzw. Treffer im Angebot sind. Mantine-Switches und Segmented-Controls: Switch mit `setChecked(..., { force: true })` bzw. `click({ force: true })`, Segmented-Controls über den Labeltext (`getByText(..., { exact: true })`, das Radio liegt außerhalb des Viewports).
 

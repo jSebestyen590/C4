@@ -94,7 +94,7 @@ export function BelegPostenZeile({
   onZuordnungMerken?: () => void;
   /** Opens "Ware zuordnen" for a Kategorie item of an e-invoice; unset = no action. */
   onWareZuordnen?: () => void;
-  /** Opens "Ware bearbeiten" (Gebinde) for the item's Ware; unset = not allowed. */
+  /** Opens "Ware bearbeiten" for the item's Ware; unset = not allowed. */
   onWareBearbeiten?: () => void;
   onAendern: (patch: Partial<PostenZeile>) => void;
   onEntfernen: () => void;
@@ -188,37 +188,41 @@ export function BelegPostenZeile({
               error={fehler.ware}
               data-nav=""
               data-kategorie=""
+              inputContainer={
+                ware && onWareBearbeiten
+                  ? (kinder) => (
+                      <Group gap="xs" wrap="nowrap" align="center">
+                        <div style={{ flex: 1, minWidth: 0 }}>{kinder}</div>
+                        <ActionIcon
+                          variant="default"
+                          size={42}
+                          aria-label="Ware bearbeiten"
+                          title="Ware bearbeiten"
+                          onClick={onWareBearbeiten}
+                        >
+                          <IconPencil size={20} />
+                        </ActionIcon>
+                      </Group>
+                    )
+                  : undefined
+              }
             />
-            <Group gap="xs" align="flex-end" wrap="nowrap">
-              <Select
-                label="Gebinde"
-                placeholder={ware ? 'Gebinde wählen' : 'Erst die Ware wählen'}
-                disabled={!ware}
-                allowDeselect={false}
-                data={(ware?.gebinde ?? []).map((g) => ({ value: g.id, label: g.bezeichnung }))}
-                style={{ flex: 1, minWidth: 0 }}
-                value={p.gebindeId}
-                onChange={(v) =>
-                  onAendern({
-                    gebindeId: v,
-                    pfandCent: pfandFuerGebinde(p, ware, v),
-                  })
-                }
-                error={fehler.gebinde}
-                data-nav=""
-              />
-              {ware && onWareBearbeiten && (
-                <ActionIcon
-                  variant="default"
-                  size={42}
-                  aria-label="Ware bearbeiten (Gebinde)"
-                  title="Ware bearbeiten (Gebinde)"
-                  onClick={onWareBearbeiten}
-                >
-                  <IconPencil size={20} />
-                </ActionIcon>
-              )}
-            </Group>
+            <Select
+              label="Gebinde"
+              placeholder={ware ? 'Gebinde wählen' : 'Erst die Ware wählen'}
+              disabled={!ware}
+              allowDeselect={false}
+              data={(ware?.gebinde ?? []).map((g) => ({ value: g.id, label: g.bezeichnung }))}
+              value={p.gebindeId}
+              onChange={(v) =>
+                onAendern({
+                  gebindeId: v,
+                  pfandCent: pfandFuerGebinde(p, ware, v),
+                })
+              }
+              error={fehler.gebinde}
+              data-nav=""
+            />
           </FeldZeile>
         )}
 

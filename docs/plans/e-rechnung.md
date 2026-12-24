@@ -256,7 +256,7 @@ Rechnungstext und Kategorie aus dem letzten Beleg. Gelernte Zuordnung, keine KI 
   die Rechnung es als Position ausweist (Leergut-Posten wie in E1). So kann nichts doppelt zählen.
 - **Faktor (revidiert 12/2026, entfernt):** Ein Feld „Gebinde je Rechnungseinheit“ gibt es nicht mehr. Anzahl = Rechnungsmenge, Preis je
   Gebinde = Positions-Netto / Anzahl; gemerkt werden nur Ware und Gebinde. Passt die Rechnungseinheit zu keinem Gebinde der Ware
-  (Karton statt Flasche), legt man das Gebinde an der Ware an, direkt aus der Belegseite („Ware bearbeiten (Gebinde)“, im Formular
+  (Karton statt Flasche), legt man das Gebinde an der Ware an, direkt aus der Belegseite („Ware bearbeiten“, im Formular
   „Neues Gebinde“).
 - **Merken:** Jeder Posten aus der E-Rechnung (`eRechnungPosition`) hat den Schalter „Zuordnung merken“ (`zuordnungMerken`). An nach
   „Ware zuordnen“ und bei Posten, die aus einer Zuordnung vorbelegt wurden; aus bei Posten ohne Zuordnung. Beim Buchen wird jede
@@ -315,7 +315,7 @@ Rechnungstext und Kategorie aus dem letzten Beleg. Gelernte Zuordnung, keine KI 
   ein Umschalter „Zuordnung merken“ (`IconBookmark`, gefüllt = an, Tooltip/aria-label) und an Kategorie-Posten „Ware zuordnen“
   (`IconPackage`). Leergut-Posten ohne beides.
 - `WareZuordnenDialog.tsx`: zeigt die Rechnungsposition (Text, Artikelnr./GTIN, Menge mit Einheit, Betrag), Ware-Auswahl (vorhandene
-  Ware-Suche mit Aliasen wiederverwenden), Gebinde (Standard vorbelegt), Stift „Ware bearbeiten (Gebinde)“,
+  Ware-Suche mit Aliasen wiederverwenden), Gebinde (Standard vorbelegt), Stift „Ware bearbeiten“,
   Ergebniszeile „= 2 Kartons à 7,74 €“, „Zuordnen“.
 - `BelegBuchenDialog`: Hinweis „n Zuordnungen werden gemerkt“ mit kurzer Liste (Rechnungstext → Ziel).
 - `FinanzenRechnungsstellerPage`: je Zeile „Zuordnungen (n)“ → Dialog `RechnungsstellerZuordnungen.tsx` (Tabelle, auf dem Handy Karten:
@@ -350,10 +350,10 @@ Branch `e-rechnung-zuordnung`, PR #182 (offen, `main` mit #181 eingemergt), auf 
   in ihrem Container (schon vor E3, `minWidth` 920), Betrag und Aktionen liegen dann rechts außerhalb; die Kategorie-Vorgabe für Posten ohne
   Zuordnung kommt weiter aus dem ersten Kategorie-Posten des letzten Belegs (E1) und kann damit die Kategorie einer Zuordnung sein.
 - **Faktor entfernt, Ware bearbeiten (12/2026):** Der Faktor (Gebinde je Rechnungseinheit) ist samt Spalte `faktor_milli` (Migration `0411`
-  umgeschrieben) entfernt. Stattdessen öffnet der Stift „Ware bearbeiten (Gebinde)“ neben der Gebinde-Auswahl (Tabelle, Karte, Dialog
+  umgeschrieben) entfernt. Stattdessen öffnet der Stift „Ware bearbeiten“ neben der Ware-Auswahl (Tabelle, Karte, Dialog
   „Ware zuordnen“, nur mit `waren:verwalten`) das `WareFormular` der Ware (`BelegWareBearbeiten.tsx`); dort legt „Neues Gebinde“
   (`GebindeFormular`, neuer Callback `onGespeichert`) ein Gebinde an. `gebindeNachWareBearbeitung` (`belegFormular.ts`) wählt das neue
-  Gebinde im Posten (Posten aus einer E-Rechnung bekommen dabei nie Pfand). `WareFormular` und `GebindeFormular` laden `beleg-waren` neu.
+  Gebinde im Posten (Posten aus einer E-Rechnung bekommen dabei nie Pfand). `WareFormular` und `GebindeFormular` laden `beleg-waren` neu. Nach dem dev-Feedback (12/2026) steht der Stift neben der Ware statt neben dem Gebinde (er öffnet das ganze Ware-Formular) und heißt „Ware bearbeiten“.
 - **Nebenbei:** `BelegERechnung`: Text und Button „Rechnungssteller … anlegen“ brechen am Telefon um (vorher rechts abgeschnitten, gemeldet
   von der Lücken-Session).
 - **Feedback (12/2026):** iPhone-Scroll im Ware-Overlay: Modals nicht mehr verschachtelt, sondern als Geschwister (`WareFormular`, `WareZuordnenDialog`). Das Warengruppen-Feld im Ware-Formular zeigt die Kategorie in Klammern und hat ein Bearbeiten-Icon (`WarengruppeKategorieDialog.tsx`); im Belegformular speichert `StandardKategorieSpeichern.tsx` eine abweichende Kategorie als Standard der Warengruppe (`standardKategorieAnbieten` in `belegFormular.ts`). Retest: Ware-Overlay am iPhone scrollen, Kategorie ändern, Icon im Beleg.
@@ -1068,7 +1068,7 @@ Vorbedingung: Rechnungssteller „Großhandel Muster GmbH“ ohne gemerkte Zuord
    Erwartet: Feld „Rechnungssteller“ = „Großhandel Muster GmbH“, „Rechnungsnummer“ = „E2E-E3-001“, Text „Posten: 199,46 € · Belegsumme: 199,46 € · Differenz: 0,00 €“; an den vier Posten aus der E-Rechnung je „Ware zuordnen“ und „Zuordnung merken“ (nicht gedrückt)
 2. In der Zeile „Salatgurken“ (Tabelle „Kategorien“) Klick Button „Ware zuordnen“
    Erwartet: Dialog „Ware zuordnen“ mit „Art.-Nr. 1001 · GTIN 4012345000011“ und „Menge: 2,5 Kilogramm · Betrag (netto): 8,12 €“
-3. Feld „Ware“ = „E2E Saft …“ (Gebinde „1l Flasche“ wird gesetzt), Stift „Ware bearbeiten (Gebinde)“ ist sichtbar (mit `waren:verwalten`)
+3. Feld „Ware“ = „E2E Saft …“ (Gebinde „1l Flasche“ wird gesetzt), Stift „Ware bearbeiten“ ist sichtbar (mit `waren:verwalten`)
    Erwartet: Text „= 2,5 × 1l Flasche à 3,25 € (netto)“
 4. Klick Button „Zuordnen“
    Erwartet: Tabelle „Waren“: Ware „E2E Saft …“, Gebinde „1l Flasche“, Anzahl „2,5“, Preis „3,25“, Pfand leer, Steuersatz „7“, Betrag „8,12 €“; „Zuordnung merken“ gedrückt (`aria-pressed=true`); Differenz „0,00 €“
@@ -1127,7 +1127,7 @@ Vorbedingung: Eine Ware mit mindestens einem Gebinde, z. B. eine E2E-Ware (Testd
 4. Bei Position "Mineralwasser 1,5 l" Klick Button "Ware zuordnen"
 5. Dialog "Ware zuordnen": kein Feld "Gebinde je Rechnungseinheit" sichtbar; Feld "Ware" = "<E2E-Ware>" wählen
 6. Erwartet: Feld "Gebinde" vorbelegt (z. B. "1l Flasche"); Text "= 24 × 1l Flasche à 0,42 € (netto)"
-7. Klick Button "Ware bearbeiten (Gebinde)" neben "Gebinde"
+7. Klick Button "Ware bearbeiten" neben "Ware"
 8. Erwartet: Dialog "Ware bearbeiten" mit Feld "Gebinde"
 9. Klick Button "Neues Gebinde"
 10. Dialog "Gebinde anlegen": Klick Tab "Mit Untergebinde"
@@ -1150,7 +1150,7 @@ Vorbedingung: Eine Ware mit mindestens einem Gebinde, z. B. eine E2E-Ware (Testd
 Route: /finanzen/belege/entwurf/<id> · Breite: Telefon (375x812) · Spec: nein (reine Anzeige; Größe und Überlauf deckt der Layout-Smoke-Test ab)
 Vorbedingung: Entwurf mit einem Ware-Posten (siehe oben)
 
-1. Im Ware-Posten (Tab "Ware (Lager)") Button "Ware bearbeiten (Gebinde)" neben dem Gebinde-Select suchen
+1. Im Ware-Posten (Tab "Ware (Lager)") Button "Ware bearbeiten" neben dem Ware-Select suchen
    Erwartet: Button 42x42 px rechts neben dem Gebinde-Select, nichts abgeschnitten, scrollWidth gleich innerWidth (375)
 
 ### Kategorie der Warengruppe im Ware-Formular ändern
@@ -1161,7 +1161,7 @@ Vorbedingung: eine E2E-Ware mit E2E-Warengruppe ohne Kategorie (z. B. "E2E Cola 
 1. Schalter "Eigenbeleg (ohne Datei)" einschalten
 2. Im Posten 1 Radio "Ware (Lager)" gewählt lassen
 3. Feld "Ware" (Placeholder "Ware suchen") = "E2E Cola", Option "E2E Cola …" wählen (der Entwurf wird angelegt, URL wechselt auf /entwurf/<id>)
-4. Klick Button "Ware bearbeiten (Gebinde)"
+4. Klick Button "Ware bearbeiten"
 5. Dialog "Ware bearbeiten": Feld "Warengruppe" zeigt "E2E Cola … Gruppe" ohne Klammer
 6. Klick Button "Kategorie der Warengruppe bearbeiten"
 7. Dialog "Kategorie der Warengruppe" (zeigt "E2E Cola … Gruppe"): Feld "Kategorie" = "Einkauf"
@@ -1184,7 +1184,7 @@ Vorbedingung: E2E-Ware mit E2E-Warengruppe ohne Kategorie; Kategorie "Getränke"
 4. Klick Button "Als Standardkategorie der Warengruppe speichern"
    Erwartet: Dialog "Standardkategorie speichern" mit Text "Soll Getränke als Standardkategorie der Warengruppe E2E Cola … Gruppe hinterlegt werden?" und Buttons "Abbrechen", "Speichern".
 5. Klick Button "Speichern"
-   Erwartet: Dialog schließt; Button "Als Standardkategorie der Warengruppe speichern" verschwindet; Klick auf Button "Ware bearbeiten (Gebinde)" zeigt im Feld "Warengruppe" "E2E Cola … Gruppe (Getränke)".
+   Erwartet: Dialog schließt; Button "Als Standardkategorie der Warengruppe speichern" verschwindet; Klick auf Button "Ware bearbeiten" zeigt im Feld "Warengruppe" "E2E Cola … Gruppe (Getränke)".
 6. Zurücksetzen: Button "Kategorie der Warengruppe bearbeiten", im Feld "Kategorie" das Löschen-Kreuz, Button "Speichern"
    Erwartet: Feld "Warengruppe" zeigt "E2E Cola … Gruppe" ohne Klammer.
    Aufräumen: Ware-Dialog schließen, Button "Entwurf verwerfen", Button "Verwerfen"
