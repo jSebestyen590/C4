@@ -101,6 +101,7 @@ const rechnung: RechnungDetailDto = {
   buchungId: 'b1',
   buchungSeq: 12,
   zahlung: null,
+  versand: [],
   datei: null,
   erstelltVon: null,
   erstelltAm: '2027-01-15T10:00:00Z',

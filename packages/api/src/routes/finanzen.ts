@@ -32,6 +32,7 @@ import {
   type BelegDubletteDto,
   type BelegEntwurfDaten,
   type ERechnungLesenDto,
+  type PositionsZuordnungDto,
   artikelAendernSchema,
   belegeAbfrageSchema,
   type ArtikelDto,
@@ -112,6 +113,7 @@ import {
 } from '@c4/shared';
 import {
   BuchungUngueltig,
+  RechnungsstellerArchiviert,
   FestschreibungKonflikt,
   KontoKonflikt,
   KontoUngueltig,
@@ -611,10 +613,20 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
         finanzenBuchen,
         zValidator('json', rechnungsstellerEingabeSchema),
         async (c) => {
-          const id = await deps.finanzen
-            .rechnungsstellerAnlegen(c.req.valid('json'))
-            .catch(finanzenFehler);
-          return c.json({ id }, 201);
+          try {
+            const id = await deps.finanzen.rechnungsstellerAnlegen(c.req.valid('json'));
+            return c.json({ id }, 201);
+          } catch (err) {
+            if (err instanceof RechnungsstellerArchiviert)
+              return c.json(
+                {
+                  error: err.message,
+                  archivierterRechnungssteller: { id: err.id, name: err.name },
+                },
+                409,
+              );
+            return finanzenFehler(err);
+          }
         },
       )
       .patch(
@@ -628,6 +640,27 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
               .rechnungsstellerAendern(c.req.param('id'), c.req.valid('json'))
               .catch(finanzenFehler),
             'Rechnungssteller nicht gefunden',
+          );
+          return c.json({ ok: true });
+        },
+      )
+      .get('/finanzen/rechnungssteller/:id/zuordnungen', auth, finanzenLesen, async (c) => {
+        const [liste, mitglied] = await Promise.all([
+          deps.finanzen.zuordnungen(c.req.param('id')),
+          finanzenMitglieder(),
+        ]);
+        return c.json<PositionsZuordnungDto[]>(
+          liste.map((z) => ({ ...z, gemerktVon: mitglied(z.gemerktVon) })),
+        );
+      })
+      .delete(
+        '/finanzen/rechnungssteller/:id/zuordnungen/:zid',
+        auth,
+        finanzenBuchen,
+        async (c) => {
+          gefunden(
+            await deps.finanzen.zuordnungLoeschen(c.req.param('id'), c.req.param('zid')),
+            'Zuordnung nicht gefunden',
           );
           return c.json({ ok: true });
         },
@@ -703,19 +736,24 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
             pruefung,
             vorschlag: null,
             rechnungsstellerId: null,
+            archivierterRechnungssteller: null,
             neuerRechnungssteller: null,
             dublette: null,
             bezugBeleg: null,
             kategorieId: null,
+            zuordnungen: [],
           };
           if (modell) {
             const treffer = rechnungsstellerFinden(
-              await deps.finanzen.rechnungssteller(false),
+              await deps.finanzen.rechnungssteller(true),
               modell.verkaeufer,
             );
             const historie = treffer
               ? await deps.finanzen.rechnungsstellerHistorie(treffer.id, modell.nummer)
               : null;
+            const zuordnungen = treffer
+              ? await deps.finanzen.zuordnungenFuerVorbelegung(treffer.id)
+              : [];
             // The booked Beleg the invoice refers to (BT-25), found like the duplicate check.
             let bezugBeleg: BelegDubletteDto | null = null;
             if (treffer)
@@ -728,8 +766,12 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
             dto = {
               ...dto,
               bezugBeleg,
-              vorschlag: eRechnungVorbelegung(modell, historie?.kategorieId ?? null),
-              rechnungsstellerId: treffer?.id ?? null,
+              vorschlag: eRechnungVorbelegung(modell, historie?.kategorieId ?? null, zuordnungen),
+              zuordnungen,
+              rechnungsstellerId: treffer && !treffer.archiviert ? treffer.id : null,
+              archivierterRechnungssteller: treffer?.archiviert
+                ? { id: treffer.id, name: treffer.name }
+                : null,
               neuerRechnungssteller: treffer
                 ? null
                 : {
@@ -1176,6 +1218,8 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
           dateiUrl: e.datei ? await deps.finanzarchiv.anzeigeUrl(e.datei.schluessel) : null,
           dateiName: e.datei?.name ?? null,
           dateiTyp: e.datei?.typ ?? null,
+          eRechnung: e.eRechnung,
+          eRechnungPruefung: e.eRechnungPruefung,
           zurueckziehbar: e.status === 'eingereicht',
         };
         return c.json(dto);

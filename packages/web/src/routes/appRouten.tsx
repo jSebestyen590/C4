@@ -1,6 +1,7 @@
-import { Navigate, Route } from 'react-router-dom';
+import { Route } from 'react-router-dom';
 import type { AppConfig } from '@c4/shared';
 import { CallbackPage } from '../pages/CallbackPage';
+import { NichtGefundenPage } from '../pages/NichtGefundenPage';
 import { angeboteRouten } from './angeboteRouten';
 import { anleitungenRouten } from './anleitungenRouten';
 import { bilderRouten } from './bilderRouten';
@@ -9,6 +10,7 @@ import { feedbackRouten } from './feedbackRouten';
 import { finanzenRouten } from './finanzenRouten';
 import { inventarRouten } from './inventarRouten';
 import { kalenderRouten } from './kalenderRouten';
+import { Protected } from './Geschuetzt';
 import { lagerRouten } from './lagerRouten';
 import { mitgliederRouten } from './mitgliederRouten';
 import { monitorRouten } from './monitorRouten';
@@ -50,7 +52,14 @@ export function appRouten(config: AppConfig) {
       {monitorRouten()}
       {kalenderRouten()}
       {themenRouten()}
-      <Route path="*" element={<Navigate to="/" replace />} />
+      <Route
+        path="*"
+        element={
+          <Protected>
+            <NichtGefundenPage />
+          </Protected>
+        }
+      />
     </>
   );
 }

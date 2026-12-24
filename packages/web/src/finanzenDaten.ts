@@ -30,6 +30,8 @@ export const finanzenKeys = {
     ['finanzen', 'kassenAbrechnungVorschau', kontoId] as const,
   rechnungssteller: (filter: { archiviert: boolean }) =>
     ['finanzen', 'rechnungssteller', filter] as const,
+  zuordnungen: (rechnungsstellerId: string | undefined) =>
+    ['finanzen', 'rechnungssteller', 'zuordnungen', rechnungsstellerId] as const,
   belege: (filter: Record<string, unknown>) => ['finanzen', 'belege', filter] as const,
   beleg: (id: string | undefined) => ['finanzen', 'beleg', id] as const,
   belegEntwurf: (id: string | undefined) => ['finanzen', 'belegEntwurf', id] as const,
@@ -47,6 +49,7 @@ export const finanzenKeys = {
     ['finanzen', 'rechnungsempfaenger', filter] as const,
   rechnungen: (filter: Record<string, unknown>) => ['finanzen', 'rechnungen', filter] as const,
   rechnung: (id: string | undefined) => ['finanzen', 'rechnung', id] as const,
+  rechnungVersand: (id: string | undefined) => ['finanzen', 'rechnungVersand', id] as const,
   rechnungEntwurf: (id: string | undefined) => ['finanzen', 'rechnungEntwurf', id] as const,
   sumup: ['finanzen', 'sumup'] as const,
   posteingang: (ansicht: PosteingangAnsicht) => ['finanzen', 'posteingang', ansicht] as const,
@@ -61,10 +64,11 @@ export const kassenzaehlungenKey = (eventId: string | undefined) =>
 export const kassenKurzKey = ['kassen', 'kurz'] as const;
 
 /** Chart of accounts; with `archiviert` also the archived accounts. */
-export function useKonten(archiviert: boolean) {
+export function useKonten(archiviert: boolean, enabled = true) {
   const api = useApi();
   return useQuery({
     queryKey: finanzenKeys.konten({ archiviert }),
+    enabled,
     queryFn: async () =>
       unwrap(await api.finanzen.konten.$get({ query: archiviert ? { archiviert: '1' } : {} })),
   });
@@ -101,6 +105,20 @@ export function useRechnungssteller(archiviert: boolean) {
   });
 }
 
+/** Stored position mappings of a Rechnungssteller (E-Rechnung). */
+export function useZuordnungen(rechnungsstellerId: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: finanzenKeys.zuordnungen(rechnungsstellerId),
+    queryFn: async () =>
+      unwrap(
+        await api.finanzen.rechnungssteller[':id'].zuordnungen.$get({
+          param: { id: rechnungsstellerId },
+        }),
+      ),
+  });
+}
+
 /** Waren a Ware item can pick (with Gebinde, Pfand and the suggested Kategorie). */
 export function useBelegWaren(enabled = true) {
   const api = useApi();
@@ -122,10 +140,11 @@ export function useArtikelVorschlaege(enabled = true) {
 }
 
 /** Warengruppen with their own and their effective Kategorie. */
-export function useWarengruppenKategorien() {
+export function useWarengruppenKategorien(enabled = true) {
   const api = useApi();
   return useQuery({
     queryKey: finanzenKeys.warengruppenKategorien,
+    enabled,
     queryFn: async () => unwrap(await api.finanzen['warengruppen-kategorien'].$get()),
   });
 }
@@ -557,5 +576,17 @@ export function usePosteingangAktion() {
       );
     },
     onSettled: () => void qc.invalidateQueries({ queryKey: finanzenKeys.alle }),
+  });
+}
+
+/** Defaults for the dialog "Rechnung per Mail senden". */
+export function useRechnungVersandVorbelegung(id: string | undefined) {
+  const api = useApi();
+  return useQuery({
+    queryKey: finanzenKeys.rechnungVersand(id),
+    enabled: !!id,
+    gcTime: 0,
+    queryFn: async () =>
+      unwrap(await api.finanzen.rechnungen[':id'].versand.$get({ param: { id: id! } })),
   });
 }

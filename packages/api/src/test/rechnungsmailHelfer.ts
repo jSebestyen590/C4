@@ -15,6 +15,7 @@ export function rohMail(opts: {
   text?: string;
   messageId?: string;
   anhaenge?: TestAnhang[];
+  headers?: Record<string, string>;
 }): Promise<Buffer> {
   const komponist = new MailComposer({
     from: opts.von ?? 'Lieferant GmbH <rechnung@lieferant.example>',
@@ -23,6 +24,7 @@ export function rohMail(opts: {
     text: opts.text ?? 'Anbei die Rechnung.',
     messageId: opts.messageId ?? `<${crypto.randomUUID()}@lieferant.example>`,
     attachments: opts.anhaenge ?? [],
+    ...(opts.headers && { headers: opts.headers }),
   });
   return new Promise((resolve, reject) =>
     komponist.compile().build((err, msg) => (err ? reject(err) : resolve(msg))),

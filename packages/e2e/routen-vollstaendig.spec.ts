@@ -18,7 +18,7 @@ test('routen.ts enthält alle Routen der App', () => {
       if (treffer[1] !== undefined && !ignoriert.has(treffer[1])) app.add(treffer[1]);
     }
   }
-  const bekannt = new Set(routen.map((r) => r.pfad));
+  const bekannt = new Set(routen.map((r) => r.pfad.split('?')[0] ?? r.pfad));
   const fehlen = [...app].filter((p) => !bekannt.has(p)).sort();
   const veraltet = [...bekannt].filter((p) => !app.has(p)).sort();
   expect(fehlen, `Neue Routen ohne Eintrag in routen.ts:\n${fehlen.join('\n')}`).toEqual([]);

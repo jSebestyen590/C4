@@ -4,7 +4,7 @@
 
 Das Paket `packages/e2e` (`@c4/e2e`) prüft die App automatisiert im Browser (Playwright, nur Chromium) gegen
 `https://dev.c4-leipzig.de/app/` oder gegen den lokalen Stack mit dev-Ressourcen (siehe Einrichtung). Der Lauf ist deutlich billiger als ein `browser-check` im eingebauten Browser und
-wird vom `tester`-Agenten ausgeführt. Es gibt einen **Layout-Smoke-Test über alle Routen** und **Flow-Specs** (`schulungen.spec.ts`, `rechte-ueberlassen.spec.ts`, `feedback.spec.ts`, `themen.spec.ts`, `passkey-abfrage.spec.ts`). Die Tests laufen **nicht in CI**.
+wird vom `tester`-Agenten ausgeführt. Es gibt einen **Layout-Smoke-Test über alle Routen** und **Flow-Specs** (`schulungen.spec.ts`, `rechte-ueberlassen.spec.ts`, `feedback.spec.ts`, `themen.spec.ts`, `passkey-abfrage.spec.ts`, `e-rechnung-zuordnung.spec.ts`, `warengruppen-kategorie.spec.ts`, weitere siehe Testdaten). Die Tests laufen **nicht in CI**.
 
 Abschnitte: Einrichtung, Aufruf, Projekte und Prüfungen, Routen pflegen, Ausnahmen, Flow-Specs, Testdaten, Grenzen.
 
@@ -41,6 +41,9 @@ Ende `context.close()`. Selbst anmelden (`fill` mit Passwort) nur im Setup-Proje
 - Alles: `pnpm e2e 2>&1 | tail -40`
 - Eine Route: `pnpm e2e --grep "finanzen/konten" 2>&1 | tail -40` (Testtitel = Router-Pfad)
 - Nur ein Projekt: `pnpm e2e --project phone`
+- Wackeltest nachstellen: `pnpm e2e protokoll-suche.spec.ts --project flows --repeat-each=20 --workers=1`. Ohne
+  `--workers=1` laufen die Wiederholungen einer Datei parallel und kollidieren an festen dev-Testdaten (z. B. den
+  Archiv-Einträgen der Protokoll-Suche).
 - Fehler erscheinen als eine Zeile je Verstoß, z. B. `[phone] /finanzen/konten touch: button "Konto anlegen" 36x36`.
   Screenshots und Traces liegen in `packages/e2e/test-results/`, der HTML-Report in `playwright-report/`.
 
@@ -91,7 +94,9 @@ Fachliche Abläufe werden erst zur Spec, wenn das Feature stabil ist (letzte Fee
   Mantine-Selects, `waehleMitglied`/`leereMehrfachauswahl` für Mitglieder-Mehrfachauswahlen, `dialog`, `berlinZeit`, `mitgliedWaehlen` für `MitgliedSelect`, `bestaetigen`, `meldungenSchliessen`, `keinHorizontalScroll`, `alsDesktop` für einen 1440x900-Kontext als Testuser2, `schreibeNotiz` für die Notizen eines Protokoll-Bausteins) und
   `api.ts` (`api(request, zustandsDatei?)` mit dem Login-Token aus `.auth/state.json` bzw. dem eines weiteren Testusers, Schulungs-Fabriken, Themen-Fabriken `legeThemaAn`/`raeumeThemenAuf`, `legeSitzungAn`/`raeumeSitzungAuf` (Sitzung samt Protokoll), `suffix()`, `datumIso()`) und
   `kontingente.ts` (Kontingente: `holeBetraege`/`setzeBetraege`, `legeEventAn`, `legeKontingentAn`, `raeumeEventAuf`, `standFeld`, `taste`, `storniereNeuestenEintrag`) und
-  `angebote.ts` (`legeWareAn`/`raeumeWareAuf`: E2E-Ware mit Warengruppe und 1-l-Flaschen-Gebinde, `erwarteGespeichert`).
+  `angebote.ts` (`legeWareAn`/`raeumeWareAuf`: E2E-Ware mit Warengruppe und 1-l-Flaschen-Gebinde, `erwarteGespeichert`) und
+  `rechnungen.ts` (`legeEmpfaengerAn`, `archiviereEmpfaenger`, `waehleEmpfaenger`, `stelleRechnung`: Rechnung per API stellen; das PDF entsteht erst im Browser über „PDF erzeugen“) und
+  `rechnungsmail.ts` (`rechnungsmailFinden`: sucht die versendete Mail per IMAP über den Header `X-C4-Rechnungsversand` in `Sent`, `INBOX` und `Verarbeitet`).
   Optionen und Pillen einer Mehrfachauswahl unterscheidet nur die Sichtbarkeit (`getByText(...).filter({ visible: true })`).
 - Vorbedingungen möglichst per API anlegen statt über die Oberfläche (schneller, weniger anfällig).
 - Fehler aus der Playwright-Ausgabe und `test-results/**/error-context.md` (Seitenbaum zum Fehlerzeitpunkt) beheben,
@@ -110,6 +115,8 @@ Prod-Release darf der dev-Bestand gelöscht werden.
 
 `protokoll-suche.spec.ts`: Protokoll-Suche, Treffer-Vorschau und Archiv-Pflege laufen gegen feste E2E-Archivdaten auf dev („E2E Sitzung 12.03.2008“, „E2E Mitgliederversammlung 05.06.2009“, bleiben stehen); App-Treffer werden generisch geprüft (irgendein abgeschlossenes Protokoll mit „Vorstand“, sonst Schritt übersprungen). Es gibt keine Upload-Route fürs Archiv: „Archiv löschen“ legt „E2E Löschtest 31.01.2010“ selbst an (`helfer/protokollArchiv.ts`: Minimal-PDF, dann `pnpm protokolle:archiv lesen/importieren` mit `AWS_PROFILE=C4` gegen dev, braucht also `packages/api/.env.local` und AWS-Zugang auf dem Rechner) und löscht es in `finally` per API (auch Reste älterer Läufe). „Archiv-Metadaten ändern“ stellt Titel, Datum und Art in `finally` wieder her. Auf den Suchindex wird per API-Poll (bis 60 s) gewartet.
 
+`protokoll-bearbeiten.spec.ts`: „Protokoll-Autosave beim Verlassen“ und „Abschließen gesperrt“ (Desktop-Kontext über `alsDesktop`, Seitenleiste mit „Kalender“). Jeder Ablauf legt per API eine eigene Sitzung „E2E …“ samt Entwurf an und räumt sie in `finally` mit `raeumeSitzungAuf` auf. Autosave: tippt in den letzten Absatz („Sonstiges“), klickt sofort „Kalender“ und prüft, dass das `PUT` mit 200 vor dem `DELETE …/sperre` abgeschickt wurde. Gesperrt: die fremde Sperre kommt per API mit `x-tab-id: E2E-fremd` (wird am Ende freigegeben), die künftige Sitzung per `page.route`, das `sitzung.beginn` in der GET-Antwort verschiebt. Der Editor ist die `textbox` mit der Überschrift „Vergangenes“.
+
 `monitor.spec.ts`: Monitore, Pläne, Ressourcen und Typen tragen Präfix `E2E` und Suffix. Vorbedingungen (Plan, Bild- und QR-Ressourcen, Monitore) legen die Specs per API an (`helfer/monitor.ts`, Testbilder als PNG aus `helfer/testbild.ts`, Upload über die Upload-URL der API). Aufgeräumt wird per API in `finally` über das Suffix (Monitore, Pläne, Ressourcen löschen, Typen archivieren; Typen lassen sich nicht löschen). Das Kopieren in die Zwischenablage wird mit `context.grantPermissions(['clipboard-read','clipboard-write'])` samt Inhalt geprüft. Der Kiosk läuft in einer zweiten Seite des Kontexts mit eigenem Viewport (1280x720, 720x1280); gewartet wird auf den Folienwechsel (Plan mit 5 s je Folie), Layout-Details der Folien prüft weiter der `browser-check`.
 
 `anleitungen.spec.ts`: Anleitungen tragen Präfix `E2E` und Suffix; Bilder sind im Browser erzeugte JPEGs (`jpegDatei` in `helfer/testbild.ts`). Aufgeräumt wird per API in `finally` (`DELETE /api/anleitungen/:id`).
@@ -124,7 +131,19 @@ Prod-Release darf der dev-Bestand gelöscht werden.
 
 `posteingang.spec.ts`: Posteingang der E-Rechnung (Mail-Eingang, übernehmen, buchen, verwerfen, Ansichten, Geschwister-Einträge, Mail ohne Anhang, doppelte Rechnungsnummer). Die Testmails legt `helfer/rechnungsmail.ts` per IMAP APPEND direkt in die INBOX des dev-Rechnungspostfachs (kein SMTP, `imapflow` und `nodemailer` als devDependencies). Die Zugangsdaten liest der Helfer zur Laufzeit mit der AWS-CLI aus dem Secret `c4-dev-secrets`, Abschnitt `rechnungsmail` (`AWS_PROFILE=C4`, also nur dev und nur mit AWS-Zugang auf dem Rechner; sie werden nie geloggt oder gespeichert). Der Abruf überspringt Dateien, deren SHA-256 schon als Entwurf oder Beleg existiert: Jede PDF und jedes XML trägt deshalb die Lauf-Kennung (PDF-Text, Rechnungssteller und Rechnungsnummer im XML), Betreff und Dateinamen tragen Präfix `E2E`. Danach löst `posteingangAbrufen` den Abruf aus (`POST /api/finanzen/posteingang/abrufen`; 409 „läuft gerade schon“, z. B. vom 5-Minuten-Job, wird wiederholt), und `eingangFinden` wartet per API auf die Einträge zum Betreff. Die Tests laufen seriell und bauen aufeinander auf (Mail A wird gebucht, die Mail mit gleicher Rechnungsnummer erkennt sie als Dublette). Gebuchte Belege bleiben (GoBD); in `afterAll` werden die übrigen Einträge des Laufs verworfen und der Rechnungssteller archiviert, mit `E2E_POSTEINGANG_BEHALTEN=1` bleiben sie für einen Sichtcheck offen. Die Liste zeigt den Betreff nicht, Zeilen werden über den Dateinamen gefunden; „Zum Beleg-Entwurf“, „Zum Posteingang-Eintrag“ und „Im Posteingang verwerfen“ sind Links, keine Buttons.
 
+`e-rechnung-zuordnung.spec.ts`: Waren-Zuordnung bei E-Rechnungen (Ware zuordnen, Zuordnung merken und Vorbelegung, private Position, Zuordnungen am Rechnungssteller löschen, Ware und Gebinde von der Belegseite bearbeiten). Rechnungssteller (per API), Ware (`legeWareAn` mit Kategorie „Getränke“ an der Warengruppe), Rechnungsnummern (`E2E-E3-<suffix>-001/002/010`, XML aus `grosshandelXml` mit eigener Kennung) und das Gebinde „<n> x 1l Flasche“ (n zufällig, Gebinde sind eindeutig) sind je Lauf eindeutig. Die Tests laufen seriell und bauen aufeinander auf (die Zuordnungen aus dem ersten löscht der zweite). Gebuchte Belege bleiben (GoBD); aufgeräumt werden die eigenen Entwürfe (über den Rechnungssteller), Zuordnungen, Ware, Gebinde und Warengruppe (löschen, sonst archivieren) und der Rechnungssteller (archiviert).
+
+`warengruppen-kategorie.spec.ts`: Kategorie der Warengruppe (Ware-Formular und Standardkategorie im Beleg, Warengruppen-Formular). Ware und Warengruppen tragen Präfix `E2E` und Suffix, die Kategorie der Test-Warengruppe wird in jedem Ablauf zurückgesetzt, Entwürfe verwirft der Ablauf selbst. Das Kreuz eines Mantine-`Select` ist `aria-hidden`; Felder, deren Kreuz ein Spec bedient, setzen `clearButtonProps` mit eigenem Namen und `'aria-hidden': false` (Beispiel Kategorie-Feld: Button „Kategorie leeren“).
+
 `angebote.spec.ts`: Waren im Angebotsvergleich. Jeder Test legt per API eine Ware `E2E Cola <suffix>` (bzw. `E2E Saft`) mit Suchbegriff „Coca Cola“ an (`helfer/angebote.ts`; Warengruppe `… Gruppe` und das vorhandene 1-l-Flaschen-Gebinde, das stehen bleibt) und löscht sie in `finally` samt Warengruppe. Die echten Waren („Coca Cola“, „Apfelsaft“) werden nie verändert. Treffer hängen am täglichen Abruf: Titel und Preise werden nie fest erwartet, die Treffer-Titel kommen aus `GET /api/angebote/merkliste/:wareId/treffer`; „Kuratieren“ und „Fest zuordnen“ werden übersprungen, wenn zu wenige Märkte bzw. Treffer im Angebot sind. Mantine-Switches und Segmented-Controls: Switch mit `setChecked(..., { force: true })` bzw. `click({ force: true })`, Segmented-Controls über den Labeltext (`getByText(..., { exact: true })`, das Radio liegt außerhalb des Viewports).
+
+## Testmails
+
+E2E-Specs und `browser-check`-Agents senden Rechnungs-Mails nie an vorbelegte Adressen: dev sendet wie prod an die
+eingegebenen Adressen (keine Umleitung). Vor dem Senden werden „An“ und „CC“ geleert und nur das dev-Postfach
+`rechnungen-dev@c4-leipzig.de` eingetragen; Specs prüfen vor dem Klick auf „Senden“ in der Vorschau, dass keine andere
+Adresse drinsteht. Testempfänger (Rechnungsempfänger) bekommen als E-Mail dieses Postfach (Konstante `E2E_MAILADRESSE` in
+`helfer/rechnungen.ts`).
 
 ## Grenzen
 

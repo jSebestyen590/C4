@@ -125,9 +125,8 @@ bis auf einen fremden Themen-Spec.
 - **Flow-Specs (12/2026):** `packages/e2e/e-rechnung.spec.ts` (7 Prüfabläufe, Helfer `helfer/eRechnung.ts`, ZUGFeRD-PDF per
   `pdf-lib`), zweimal grün gegen einen lokalen Worktree-Stack; volle Suite gegen dev: 314 grün, 1 fremder Fehler (`themen.spec.ts`,
   Branch einen Commit hinter `main`). Feedback-Runden abgeschlossen, PR mergebereit nach OK.
-- **Offen:** Schematron-Meldungen sind englisch; Mitglieder-Seiten zeigen bei XML nur Hinweis
-  und Download; `entwurfKopieren` übernimmt keine E-Rechnung-Daten; Testdaten auf dev (B-2026-0026, „Großhandel Muster GmbH“) ohne
-  E2E-Präfix.
+- **Offen:** Testdaten auf dev (B-2026-0026, „Großhandel Muster GmbH“) ohne E2E-Präfix. (Schematron-Texte, Mitglieder-Ansicht
+  und Kopieren: siehe „Stand der Umsetzung (Lücken)“.)
 
 ## E2: Postfach-Abruf und Prüfliste
 
@@ -237,9 +236,9 @@ Rechnungstext und Kategorie aus dem letzten Beleg. Gelernte Zuordnung, keine KI 
 
 - **Zuordnung:** neue Tabelle (Rechnungssteller, Schlüssel, Ziel). Schlüssel: Artikelnummer (BT-155), sonst GTIN (BT-157),
   sonst normalisierter Positionstext; je Rechnungssteller und Schlüssel genau eine Zuordnung. Ziel ist eins von beiden:
-  - **Ware:** Ware, Gebinde, Faktor = Gebinde je Rechnungsmenge (Standard 1, z. B. Flaschen statt Kästen).
+  - **Ware:** Ware und Gebinde (die Anzahl ist die Rechnungsmenge; passt keins, wird ein Gebinde an der Ware ergänzt).
   - **Kategorie:** Artikel (`fin_artikel`, z. B. „Kopierpapier“) und Kategorie (Aufwandskonto).
-- **Vorbelegung:** Position mit Waren-Zuordnung → Waren-Posten (Ware, Gebinde, Anzahl = Menge × Faktor, Preis je Gebinde);
+- **Vorbelegung:** Position mit Waren-Zuordnung → Waren-Posten (Ware, Gebinde, Anzahl = Rechnungsmenge, Preis je Gebinde);
   mit Kategorie-Zuordnung → Kategorie-Posten mit Artikel und Kategorie aus der Zuordnung (Menge, Preis, Steuersatz aus der
   Rechnung); ohne Zuordnung wie bisher Kategorie-Posten mit Rechnungstext und Kategorie aus dem letzten Beleg.
 - **Lernen:** An Posten aus der E-Rechnung die Aktionen „Ware zuordnen“ (wandelt in einen Waren-Posten um) und „Zuordnung
@@ -250,6 +249,115 @@ Rechnungstext und Kategorie aus dem letzten Beleg. Gelernte Zuordnung, keine KI 
   zählen. Rabatte stecken bei BG-27/BT-147 im Positionsbetrag; Dokument-Nachlässe (BG-20) bleiben eigene Posten (erst mit einer
   echten Metro-Rechnung entscheiden, ob sie einer Position zugerechnet werden).
 - Docs: `docs/finanzen.md` (Belege, Rechnungssteller), `docs/waren.md` (Zugang über Beleg).
+
+### E3: Entscheidungen (12/2026)
+
+- **Pfand:** Die Rechnung ist maßgeblich. Waren-Posten aus einer E-Rechnung haben nie Pfand (`pfandCent` leer); Pfand zählt nur, wenn
+  die Rechnung es als Position ausweist (Leergut-Posten wie in E1). So kann nichts doppelt zählen.
+- **Faktor (revidiert 12/2026, entfernt):** Ein Feld „Gebinde je Rechnungseinheit“ gibt es nicht mehr. Anzahl = Rechnungsmenge, Preis je
+  Gebinde = Positions-Netto / Anzahl; gemerkt werden nur Ware und Gebinde. Passt die Rechnungseinheit zu keinem Gebinde der Ware
+  (Karton statt Flasche), legt man das Gebinde an der Ware an, direkt aus der Belegseite („Ware bearbeiten“, im Formular
+  „Neues Gebinde“).
+- **Merken:** Jeder Posten aus der E-Rechnung (`eRechnungPosition`) hat den Schalter „Zuordnung merken“ (`zuordnungMerken`). An nach
+  „Ware zuordnen“ und bei Posten, die aus einer Zuordnung vorbelegt wurden; aus bei Posten ohne Zuordnung. Beim Buchen wird jede
+  Zuordnung mit an Schalter mit den aktuellen Werten des Postens gespeichert (Upsert); für einmalige Abweichungen abschalten.
+- **Rabatte:** Positionsrabatte (BG-27, BT-147) stecken im Positionsbetrag: Preis je Gebinde = rabattierter Netto-Positionsbetrag /
+  Anzahl (`gesamtCent` = Positionsbetrag, damit der Betrag exakt stimmt). Dokument-Nachlässe (BG-20) bleiben eigene Kategorie-Posten.
+- **Vorrang:** Eine Zuordnung schlägt die Pfand/Leergut-Erkennung über den Text (sie ist eine bewusste Entscheidung).
+- Liste der Zuordnungen als Dialog auf der Seite „Rechnungssteller“ (keine eigene Route). Zuordnungen sind Einstellungen, kein
+  Buchungsstoff: echtes Löschen, nicht im Datenexport.
+
+### E3: Umsetzungsplan
+
+**Phase 1: shared, DB, API**
+
+- Migrationen (nächste freie Nummer, ein Statement je Datei, `down/`):
+  - `fin_positions_zuordnungen`: `id text PK`, `rechnungssteller_id → fin_rechnungssteller`, `schluessel_art`
+    (`artikelnummer|gtin|text`), `schluessel text`, `text text` (letzter Rechnungstext, nur Anzeige), `ziel` (`ware|kategorie`),
+    `ware_id → waren`, `gebinde_id → gebinde`, `artikel_id → fin_artikel`, `kategorie_id → fin_konten`,
+    `beleg_id → fin_belege` (zuletzt gelernt aus), `gemerkt_von → users`, `gemerkt_am timestamptz`; CHECK: Ware-Ziel mit Ware, Gebinde,
+    ohne Artikel, Kategorie-Ziel mit Artikel und Kategorie und ohne Ware.
+  - Unique-Index `(rechnungssteller_id, schluessel_art, schluessel)`.
+  - Drizzle-Tabelle in `db/schema.ts`.
+- shared `eRechnung/eRechnungZuordnung.ts`: `positionsSchluessel(p)` (erster vorhandener: Artikelnummer getrimmt, GTIN getrimmt,
+  Text klein, Leerzeichen zusammengefasst; Text leer → null), `positionsSchluesselKandidaten(p)` (alle in Reihenfolge),
+  `zuordnungFinden(zuordnungen, p)` (erster Kandidat mit Treffer). Typ `PositionsZuordnung` (Zod) für die Vorbelegung:
+  `{ schluesselArt, schluessel, ziel: 'ware', wareId, gebindeId, kategorieId }` (Kategorie = Vorschlags-Kategorie der
+  Ware) oder `{ …, ziel: 'kategorie', artikel (Name), kategorieId }`.
+- `belege.ts`: `belegPostenWareSchema` (+ Entwurfsvariante) bekommt `eRechnungPosition?`; Kategorie-, Waren- und Leergut-Posten
+  bekommen `zuordnungMerken?: boolean`. `belegVereinsPosten` filtert auch Waren-Posten (Teilübernahme). `ERechnungLesenDto` +
+  `zuordnungen: PositionsZuordnung[]`.
+- `eRechnungVorbelegung(modell, kategorieId, zuordnungen = [])`: neuer Vorschlags-Typ Waren-Posten (`wareId`, `gebindeId`,
+  `kategorieId`, `anzahlMilli` = `mengeMilli` mit Vorzeichen der Rechnung, `gesamtCent` = Positionsnetto,
+  `einzelpreisCent` daraus, `steuersatz`, `pfandCent: null`, `eRechnungPosition`, `zuordnungMerken: true`); Kategorie-Zuordnung →
+  Kategorie-Posten mit Artikel und Kategorie der Zuordnung, Menge/Preis/Satz aus der Rechnung, `zuordnungMerken: true`. Zuordnung vor
+  Pfand-Erkennung. Gutschrift (381): Vorzeichen wie bisher.
+- API `e-rechnung-lesen`: Zuordnungen des Rechnungsstellers laden (nur Ware/Gebinde nicht archiviert, Gebinde gehört zur Ware;
+  Kategorie-Konto aktiv), in die Vorbelegung geben und im DTO liefern.
+- Buchen (`finanzenBelege.ts`, gleiche Transaktion nach den Artikeln): für jeden Vereinsposten mit `eRechnungPosition` und
+  `zuordnungMerken` und Rechnungssteller und gespeichertem Modell: Schlüssel aus der **gespeicherten** Position (nie vom Client),
+  Ware-Ziel mit Ware und Gebinde, Kategorie-Ziel mit `artikel_id` über `name_norm`. Upsert auf den
+  Unique-Index (neue ersetzt alte). Leergut-Posten werden nicht gemerkt.
+- Routen: `GET /finanzen/rechnungssteller/:id/zuordnungen` (`finanzen:lesen`: Schlüssel, Text, Ziel mit Ware-Name, Gebinde-Bezeichnung,
+  bzw. Artikel, Kategorie-Name, gemerkt am/von mit `username`/`status`, Beleg-Nummer/Id), `DELETE
+/finanzen/rechnungssteller/:id/zuordnungen/:zid` (`finanzen:buchen`); Rechnungssteller-Liste + `zuordnungAnzahl`. Store-Interface und
+  Fake ergänzen.
+- Tests: shared (Schlüssel, Finden, Vorbelegung Ware/Kategorie/Rabatt/Gutschrift/Vorrang vor Pfand, `belegVereinsPosten` mit Ware),
+  Routen über den Fake (Lesen liefert Zuordnungen, Buchen merkt/ersetzt, Liste, Löschen, Rechte).
+
+**Phase 2: Web**
+
+- `belegFormular.ts`: `PostenZeile.zuordnungMerken`; `vorschlagPostenZuZeile` mit Waren-Zweig; `formularZuDaten`/`datenZuFormular` tragen
+  `eRechnungPosition` (auch Ware) und `zuordnungMerken`; `privatUmschalten`/`privatAlleZuruecknehmen` bekommen die Zuordnungen aus `lesen`;
+  `wareZuordnen(zeile, position, ware, gebindeId)` wandelt einen Kategorie-Posten in einen Waren-Posten (Betrag, Satz bleiben,
+  Pfand leer, Kategorie aus der Ware, Merken an).
+- Posten-Tabellen (`BelegPostenTabellen.tsx`, mobil `BelegPostenZeile.tsx`): an Posten mit `eRechnungPosition` neben dem Löschen-Icon
+  ein Umschalter „Zuordnung merken“ (`IconBookmark`, gefüllt = an, Tooltip/aria-label) und an Kategorie-Posten „Ware zuordnen“
+  (`IconPackage`). Leergut-Posten ohne beides.
+- `WareZuordnenDialog.tsx`: zeigt die Rechnungsposition (Text, Artikelnr./GTIN, Menge mit Einheit, Betrag), Ware-Auswahl (vorhandene
+  Ware-Suche mit Aliasen wiederverwenden), Gebinde (Standard vorbelegt), Stift „Ware bearbeiten“,
+  Ergebniszeile „= 2 Kartons à 7,74 €“, „Zuordnen“.
+- `BelegBuchenDialog`: Hinweis „n Zuordnungen werden gemerkt“ mit kurzer Liste (Rechnungstext → Ziel).
+- `FinanzenRechnungsstellerPage`: je Zeile „Zuordnungen (n)“ → Dialog `RechnungsstellerZuordnungen.tsx` (Tabelle, auf dem Handy Karten:
+  Rechnungstext, Schlüssel, Ziel, gemerkt am/von als `StatusName`, Beleg-Link; Löschen mit Bestätigung).
+
+**Phase 3: Doku und Prüfabläufe**
+
+- `docs/finanzen.md` (Belege: Posten-Arten, E-Rechnung im Beleg, Rechnungssteller; API-Tabelle), `docs/waren.md` (Zugang über Beleg),
+  `docs/ui-bausteine.md` (`WareZuordnenDialog`, `RechnungsstellerZuordnungen`), `## Stand der Umsetzung (E3)`, Prüfabläufe (Ware zuordnen
+  und buchen, Vorbelegung beim zweiten Beleg, Zuordnung merken für Kategorie, Teilübernahme mit Waren-Posten, Zuordnung löschen).
+
+## Stand der Umsetzung (E3, 12/2026)
+
+Branch `e-rechnung-zuordnung`, PR #182 (offen, `main` mit #181 eingemergt), auf dev deployt. Migrationen `0411` (Tabelle) und `0412`
+(Unique-Index), nächste freie Nummer `0413`. Unit-Tests shared/api/web grün; `pnpm e2e` gegen dev 351 grün, 1 fremder Fehler
+(`protokoll-suche.spec.ts`). Browser-Check auf dev: alle drei Prüfabläufe unten bestanden (Testbeleg B-2026-0068, Zuordnungen danach gelöscht).
+
+- **Vollbild-Modals (iOS):** `modalProps.ts` (`vollbildModalProps`: `lockScroll` aus, `overscroll contain`, `inner` bis unten) in `WareFormular`/`WarenlisteModal`/`MonitorVorschauModal`; `closeOnEscape` des unteren Geschwister-Modals aus, solange das obere offen ist.
+- **shared:** `eRechnung/eRechnungZuordnung.ts` (`positionsSchluessel`, `positionsSchluesselKandidaten`, `zuordnungFinden`),
+  `eRechnung/eRechnungVorbelegung.ts` (Waren-Posten und Kategorie-Zuordnung, Vorrang vor Pfand), `belege.ts` (`eRechnungPosition` und
+  `zuordnungMerken` an Posten, `belegVereinsPosten`, `PositionsZuordnungDto`, `zuordnungen` in `ERechnungLesenDto`, `zuordnungAnzahl`).
+- **API:** `db/schema.ts`, Migrationen `0411`/`0412`, `finanzenBelege.ts` (`zuordnungenMerken` beim Buchen, `zuordnungenFuerVorbelegung`,
+  Liste, Löschen), `finanzenBelege.fake.ts`, Routen in `routes/finanzen.ts` (`GET`/`DELETE …/rechnungssteller/:id/zuordnungen`).
+- **Web:** `belegFormular.ts` (`wareZuordnen`, Waren-Zweig, `privatUmschalten` mit Zuordnungen), `ZuordnungsAktionen.tsx`,
+  `WareZuordnenDialog.tsx`, `RechnungsstellerZuordnungen.tsx`, `BelegPostenTabellen.tsx`, `BelegPostenZeile.tsx`, `BelegBuchenDialog.tsx`,
+  `pages/FinanzenBelegPage.tsx`, `pages/FinanzenRechnungsstellerPage.tsx`, `finanzenDaten.ts`.
+- **Abweichungen vom Plan:** `gemerkt_von` ohne Fremdschlüssel (Cognito-`sub`, wie anderswo); keine eigene Entwurfsvariante des
+  Waren-Schemas (`belegPostenWareSchema` trägt `eRechnungPosition` direkt); „Ware zuordnen“ nur, wenn das Modell lesbar ist; die Ergebniszeile
+  im Dialog rechnet mit dem Netto-Positionsbetrag.
+- **Offen:** Dokument-Nachlässe (BG-20) bleiben eigene Kategorie-Posten, ob sie je Zuordnung etwas brauchen, wird mit einer echten Metro-Rechnung
+  entschieden (siehe [Nachtest](#nachtest-mit-echter-metro-e-rechnung)); bei 1024 px mit Seitenleiste scrollt die Waren-Tabelle
+  in ihrem Container (schon vor E3, `minWidth` 920), Betrag und Aktionen liegen dann rechts außerhalb; die Kategorie-Vorgabe für Posten ohne
+  Zuordnung kommt weiter aus dem ersten Kategorie-Posten des letzten Belegs (E1) und kann damit die Kategorie einer Zuordnung sein.
+- **Faktor entfernt, Ware bearbeiten (12/2026):** Der Faktor (Gebinde je Rechnungseinheit) ist samt Spalte `faktor_milli` (Migration `0411`
+  umgeschrieben) entfernt. Stattdessen öffnet der Stift „Ware bearbeiten“ neben der Ware-Auswahl (Tabelle, Karte, Dialog
+  „Ware zuordnen“, nur mit `waren:verwalten`) das `WareFormular` der Ware (`BelegWareBearbeiten.tsx`); dort legt „Neues Gebinde“
+  (`GebindeFormular`, neuer Callback `onGespeichert`) ein Gebinde an. `gebindeNachWareBearbeitung` (`belegFormular.ts`) wählt das neue
+  Gebinde im Posten (Posten aus einer E-Rechnung bekommen dabei nie Pfand). `WareFormular` und `GebindeFormular` laden `beleg-waren` neu. Nach dem dev-Feedback (12/2026) steht der Stift neben der Ware statt neben dem Gebinde (er öffnet das ganze Ware-Formular) und heißt „Ware bearbeiten“.
+- **Nebenbei:** `BelegERechnung`: Text und Button „Rechnungssteller … anlegen“ brechen am Telefon um (vorher rechts abgeschnitten, gemeldet
+  von der Lücken-Session).
+- **Feedback (12/2026):** iPhone-Scroll im Ware-Overlay: Modals nicht mehr verschachtelt, sondern als Geschwister (`WareFormular`, `WareZuordnenDialog`). Das Warengruppen-Feld im Ware-Formular zeigt die Kategorie in Klammern und hat ein Bearbeiten-Icon (`WarengruppeKategorieDialog.tsx`); im Belegformular speichert `StandardKategorieSpeichern.tsx` eine abweichende Kategorie als Standard der Warengruppe (`standardKategorieAnbieten` in `belegFormular.ts`). Retest: Ware-Overlay am iPhone scrollen, Kategorie ändern, Icon im Beleg.
+- **Feedback (12/2026, 2):** `/waren` hat jetzt die Tabs Waren, Warengruppen und Gebinde (`?tab=`); `/lager/stammdaten` und der Button auf der Lagerseite entfallen (`StammdatenPage` gelöscht). Das Warengruppen-Formular hat das Feld „Kategorie“ (`useZusatz` in `BaumKnotenFormular`, `WarengruppeKategorieFeld.tsx`). `routen.ts` kennt Query-Varianten (`/waren?tab=…`).
 
 ## A1: Stammdaten für den Ausgang
 
@@ -298,8 +406,7 @@ Abweichungen und Entscheidungen:
 
 Feedback 1: Im Block „Ansprechpartner:in“ übernimmt der Button „Von <Postenname> übernehmen“ (bei mehreren Besetzungen „Von <Username> übernehmen“) Name, Telefon und E-Mail der Inhaber:in des Postens `buchhaltung` in die Formularfelder (erst Speichern wirkt). Daten kommen als `buchhaltung` im DTO von `GET /api/finanzen/rechnung-einstellungen`.
 
-Offen: Datenexport enthält `einheitCode` und die neuen Empfängerfelder nicht. `RechnungEmpfaengerFeld` zeigt nur die
-Anschrift (ohne Käuferreferenz). Auto-fix am PR nicht aktiviert (Freigabe nötig).
+Offen: nichts (Datenexport und Käuferreferenz in der Empfänger-Auswahl: siehe „Stand der Umsetzung (Lücken)“).
 
 ## A2: ZUGFeRD erzeugen
 
@@ -345,7 +452,6 @@ Entscheidungen:
 
 Offen:
 
-- Leistungszeitraum: `ApplicableHeaderTradeDelivery` bleibt leer (Mustang-Warnung PEPPOL-EN16931-R008, kein Fehler).
 - Alte Rechnungen mit registriertem PDF bleiben ohne E-Rechnung (409 beim erneuten Registrieren, kein Nachrüsten).
 
 ## A3: Versand per Mail
@@ -353,12 +459,133 @@ Offen:
 - Absenderpostfach = `rechnungsmail` (E2), SMTP via `nodemailer`, nach dem Senden per IMAP APPEND in „Gesendet“.
 - **Dialog „Rechnung senden“** auf der Rechnungsseite (Recht wie Stellen): An (vorbelegt mit der E-Mail des
   Empfängers bzw. Mitglieds, änderbar, mehrere erlaubt), CC (optional), Betreff und Nachricht aus der Vorlage mit
-  Platzhaltern (`{nummer}`, `{betrag}`, `{faellig}`, `{name}`), frei änderbar, Anhang (fester ZUGFeRD-PDF, Name
+  Platzhaltern (`{nummer}`, `{betrag}`, `{faellig}`, `{empfaenger}`), frei änderbar, Anhang (fester ZUGFeRD-PDF, Name
   `Rechnung-<nummer>.pdf`), Vorschau, dann „Senden“. Nichts geht ohne diesen Dialog raus, kein automatischer Versand.
 - **Protokoll** `fin_rechnung_versand` (nur INSERT): Rechnung, an, cc, betreff, text, gesendet_von, gesendet_am,
   Message-ID, Fehler. Detailseite zeigt den Verlauf; erneutes Senden erlaubt (neuer Eintrag).
 - Download bleibt wie heute; „Als versendet markieren“ für den Fall, dass die Finanzer:in selbst verschickt.
 - Hinweis im Dialog bei B2B-Empfänger ab 2028 ohne E-Mail: „E-Mail-Adresse fehlt“.
+
+### A3: Umsetzungsentscheidungen (12/2026)
+
+- **Branch** `e-rechnung-versand`, Migrationen **0406** (Tabelle `fin_rechnung_versand`) und **0407** (Index auf `rechnung_id`), je mit `down/`.
+- **Secret `rechnungsmail`** bekommt optionale Felder mit Default, damit das bestehende dev-Secret gültig bleibt:
+  `absenderName` (leer = Vereinsname aus den Einstellungen), `smtpHost` (Standard = `imapHost`), `smtpPort` (465),
+  `smtpSecure` (true), `ordnerGesendet` (`Sent`; wird wie `Verarbeitet` gesucht bzw. angelegt).
+- **Absender:** `From` ist immer die Postfach-Adresse (SMTP-Anmeldung, sonst lehnt netcup ab), Name = `absenderName` bzw.
+  Vereinsname. Ist `rechnungEmail` gesetzt und anders, wird sie `Reply-To`.
+- **Keine Umleitung (Entscheidung 21.12.2026):** Die Mail geht in jeder Umgebung (auch dev und lokal) an die eingegebenen
+  An- und CC-Adressen. Eine zuvor gebaute Sperre außerhalb von prod (Umleitung auf das Postfach, `C4_ENV`, `umgebung`,
+  `rechnungsversandZiel.ts`, `umgeleitet_an`, `umleitungAn`) ist auf Wunsch entfernt, um den Weg nach prod realistisch zu
+  testen. Getestet wird nur mit eigenen Adressen (E2E und `browser-check`: nur `rechnungen-dev@c4-leipzig.de`, siehe `docs/e2e.md`).
+- **Eigene Mails im Posteingang:** Jede Versand-Mail trägt `X-C4-Rechnungsversand: <Rechnungs-Id>`. Der Abruf-Job legt für
+  solche Mails keinen Eintrag an und verschiebt sie nur nach `Verarbeitet` (gilt auch in prod, z. B. wenn das Postfach in CC
+  steht oder die Mail an das eigene Postfach geht; sonst landet sie als Eingangsrechnung im Posteingang).
+- **Protokoll `fin_rechnung_versand`** (nur INSERT): `id`, `rechnung_id`, `art` (`mail` | `manuell`), `an`, `cc` (kommagetrennt),
+  `betreff`, `text`, `anhang_name`, `anhang_sha256`, `message_id`, `fehler`, `gesendet_von`, `gesendet_am`.
+  Ein fehlgeschlagener SMTP-Versand wird mit `fehler` protokolliert. „Als versendet markieren“ = `art manuell` mit optionaler
+  Notiz in `text`.
+- **API** (`finanzen:buchen`, nur gestellte Rechnungen mit registriertem PDF, auch Stornorechnungen):
+  `GET /finanzen/rechnungen/:id/versand` (Vorbelegung: `eingerichtet`, `absender`, `an` (E-Mail des externen Empfängers
+  bzw. Cognito-E-Mail des Mitglieds, sonst leer + `emailFehlt`), `betreff`/`text` aus `rechnungVersandFuellen`, `anhangName`),
+  `POST /finanzen/rechnungen/:id/versand` `{ an: string[] (1–10), cc: string[] (0–10), betreff, text }`
+  (PDF aus dem Archiv, SMTP, danach IMAP APPEND in `ordnerGesendet` best effort; SMTP-Fehler → Protokoll mit `fehler`, 502),
+  `POST /finanzen/rechnungen/:id/versand/manuell` `{ notiz? }`. Das Detail-DTO trägt `versand[]` (neueste zuerst).
+- **Web:** `RechnungVersandDialog.tsx` (zwei Schritte: Bearbeiten → Vorschau → „Senden“), Adressen als `TagsInput`; Button
+  „Per Mail senden“ und „Als versendet markieren“ auf der Detailseite; Abschnitt „Versand“ mit dem Verlauf. Desktop first.
+- **Datenexport:** `rechnung_versand.csv` (Einträge mit `gesendet_am` im Zeitraum).
+- **E2E:** Specs senden ausschließlich an die Postfach-Adresse `rechnungen-dev@c4-leipzig.de` (An und CC vorher leeren, in der Vorschau prüfen) und suchen die Mail per IMAP über den Betreff im Ordner
+  `Sent` des dev-Postfachs und in `INBOX`/`Verarbeitet` (Helfer `packages/e2e/helfer/rechnungsmail.ts`).
+
+## Stand der Umsetzung (A3, 12/2026)
+
+Branch `e-rechnung-versand`, PR #172. Migrationen 0406 (`fin_rechnung_versand`) und 0407 (Index auf `rechnung_id`), je mit `down/`.
+Am 19.12.2026 auf dev deployt (Migrationen 0406/0407). Seit der Feedback-Runde 1 Migrationen 0408–0410: das Versand-Protokoll wird
+ohne die Spalte `umgeleitet_an` neu angelegt (DSQL kennt kein `DROP COLUMN`; `0408` löscht die Tabelle, `0409` legt sie neu an, `0410` den Index;
+die dev-Einträge des Protokolls gehen dabei verloren).
+
+| Bereich | Dateien                                                                                                                                                                                                                                                                                           |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Shared  | `rechnungen.ts` (Versand-DTOs und Eingabe-Schemas), `finanzenDatenexport.ts` (`rechnung_versand.csv`)                                                                                                                                                                                             |
+| API     | `routes/finanzenRechnungen.ts` (Versand-Routen), `finanzenRechnungen.ts` (+ `.fake.ts`, Protokoll), `rechnungsmail.ts` (+ `.fake.ts`, `rechnungsmailTypen.ts`: SMTP, APPEND), `rechnungsmailJob.ts`, `rechnungsmailParsen.ts` (eigene Mails überspringen), `db/schema.ts`, `finanzarchivBytes.ts` |
+| Web     | `RechnungVersandDialog.tsx`, `RechnungVersandManuellDialog.tsx`, `RechnungVersandListe.tsx`, `rechnungVersandLogik.ts`, `AdressenFeld.tsx`, `ModalFussleiste.tsx`, `finanzenDaten.ts`, `pages/FinanzenRechnungDetailPage.tsx`                                                                     |
+| Infra   | `infra/modules/app/main.tf` (kein `C4_ENV` mehr für die Lambda; entfällt seit Feedback-Runde 1)                                                                                                                                                                                                   |
+
+Feedback-Runde 1 (21.12.2026):
+
+- Umleitung außerhalb von prod komplett entfernt (siehe „A3: Umsetzungsentscheidungen“): kein gelber Hinweis, kein Badge „umgeleitet (Test)“, `umgebung`/`C4_ENV` weg.
+- Dialog: Button-Leiste fest unten (`ModalFussleiste`, sticky, Safe-Area, Buttons Größe `md`, Sendefehler in der Leiste); nur der Inhalt scrollt, in beiden Schritten.
+- An/CC: Ursache der verzögerten Einträge: Mantine wertet `splitChars` nur im `keydown` (`event.key`) und beim Einfügen aus; Handytastaturen melden dort `Unidentified`/229, die Eingabe kommt nur als `input`-Event. Jetzt zerlegt `adressenUebernehmen` (`rechnungVersandLogik.ts`) den Text in `onSearchChange` (Trenner Komma, Semikolon, Leerzeichen, Zeilenumbruch; Rest bleibt im Feld), Enter ohne `key` über `onKeyDown` (`keyCode` 13); Duplikate fallen weg.
+  Fix nach dem Browser-Check: Mantine ruft nach dem Hinzufügen eines Eintrags `onSearchChange('')`; der Handler setzte dabei die veraltete Liste zurück (Einfügen und echte Trenner-Tasten ergaben keine Chips). Die Liste wird jetzt nur gesetzt, wenn der Text einen Trenner enthielt. Die Logik steckt in der neuen Komponente `AdressenFeld.tsx` (An und CC gemeinsam, Test `AdressenFeld.test.tsx`).
+- E2E: Rechnungsempfänger der Specs haben das dev-Postfach als E-Mail (`E2E_MAILADRESSE`), Regel in `docs/e2e.md`.
+
+Abweichungen vom Plan:
+
+- Platzhalter der Vorlage ist `{empfaenger}` (nicht `{name}`).
+- Die Versand-Liste ist in allen Breiten eine Kartenliste (keine Tabelle).
+- `Reply-To` kommt aus den aktuellen Einstellungen (`rechnungEmail`), sonst aus dem Snapshot der Rechnung.
+- „Vorschau“ ist erst aktiv, wenn auch eine Nachricht eingetragen ist (nicht nur Adresse und Betreff).
+- SMTP und IMAP-APPEND sind auf dev mit echtem Versand ohne Umleitung geprüft (21.12.2026, Rechnung 052-2026: Kopie in `Sent`, vom Abruf nach `Verarbeitet` verschoben).
+
+Offen:
+
+- Das Prod-Secret `rechnungsmail` braucht ggf. die SMTP-Felder (die Standards reichen bei netcup), siehe „Vor dem Start auf prod“.
+
+## Stand der Umsetzung (Lücken, 12/2026)
+
+Branch `e-rechnung-luecken`, PR #181, am 23.12.2026 auf dev deployt. Keine Migrationen. `pnpm e2e` gegen dev grün (350, 1 fremder
+Flaky in `protokoll-suche.spec.ts`, Wiederholung grün); Mustang-CLI 2.27.0: Test-PDFs mit Einzeldatum und mit Zeitraum PDF/A-3b konform,
+XML valid, ohne Warnung; Browser-Check auf dev (Mitglieder-Ansicht am Telefon, Käuferreferenz, Regeltexte) ohne Befund.
+
+- **Datenexport:** `rechnungen.csv` hat zusätzlich `empfaenger_strasse`, `empfaenger_plz`, `empfaenger_ort`, `empfaenger_land`
+  und `empfaenger_kaeuferreferenz` (Snapshot aus `fin_rechnungen`), `rechnungsposten.csv` `einheit_code`. `index.xml` und
+  `beschreibung.txt` entstehen aus `DATENEXPORT_TABELLEN` und enthalten die Spalten damit automatisch.
+- **Empfänger-Auswahl:** `RechnungEmpfaengerFeld` zeigt unter der Anschrift die Käuferreferenz.
+- **Schematron-Meldungen:** deutscher Kurztext je Regel-ID (`packages/shared/src/eRechnung/eRechnungRegeln.ts`, `regelText`),
+  darunter klein die Originalmeldung mit Regel-ID, nicht mehr eingeklappt; unbekannte Regeln zeigen nur die Originalmeldung.
+  Gespeichert wird weiter der Originaltext, alte Prüfergebnisse bekommen die Texte damit auch. BR-DE-Regeln (XRechnung) stehen
+  nicht drin: unser Regelwerk ist das CEN-EN16931-Schematron, es meldet sie nie.
+- **Mitglieder:** `MeinBelegPage` zeigt bei einer eingereichten E-Rechnung die `ERechnungAnsicht` (nur lesend);
+  `EinreichungDetailDto` trägt `eRechnung` und `eRechnungPruefung`.
+- **Kopieren eines Entwurfs:** übernimmt bewusst keine E-Rechnung-Daten (`fremdNummer`, `eRechnungPosition`, `privat`). Eine Kopie
+  ist die Vorlage für einen neuen Einkauf mit neuer Rechnung; Rechnungsnummer und Positionsbezüge der alten Rechnung würden sofort
+  eine Dublette (`nummer_doppelt`) derselben Rechnung erzeugen.
+- **Leistungsdatum im XML:** `ApplicableHeaderTradeDelivery` ist nie mehr leer: ohne Zeitraum BT-72 = Leistungsdatum, mit
+  Zeitraum BT-72 = Ende des Zeitraums (Leistungszeitpunkt = Vollendung) plus BG-14 `BillingSpecifiedPeriod`. Damit entfällt die
+  Mustang-Warnung PEPPOL-EN16931-R008. Registrierte Rechnungen bleiben unverändert (fester Snapshot, kein erneuter Abgleich).
+- **Erledigt (in E3):** Am Telefon war im Alert „Rechnungssteller nicht gefunden“ (`BelegERechnung`) der Button
+  „Rechnungssteller … anlegen“ abgeschnitten; seit E3 brechen Text und Button um (siehe „Stand der Umsetzung (E3)“).
+- **Feedback (12/2026): archivierter Rechnungssteller.** Ein archivierter Rechnungssteller wurde nicht erkannt („nicht gefunden“, Anlegen
+  scheiterte mit „gibt es schon“). Jetzt findet `rechnungsstellerFinden` archivierte nachrangig, `e-rechnung-lesen` liefert
+  `archivierterRechnungssteller`, `BelegERechnung` bietet „Archivierung aufheben“; das Anlegen mit archiviertem Namen antwortet 409 mit der ID
+  (`RechnungsstellerArchiviert`). E2E: `e-rechnung.spec.ts`.
+
+## Vor dem Start auf prod
+
+Sache des Vorstands, nicht einer Umsetzungs-Session:
+
+- [ ] Postfach `rechnung@c4-leipzig.de` und Secret-Abschnitt `rechnungsmail` in `c4-prod-secrets` (`adresse`, `benutzer`,
+      `passwort`, `imapHost`; optional `imapPort`, `imapTls`, `ordnerEingang`, `ordnerVerarbeitet`, SMTP-Felder; die Standards
+      reichen bei netcup).
+- [ ] Rechnungs-Einstellungen auf prod pflegen: Anschrift, Ansprechpartner:in, USt-IdNr. oder Registereintrag.
+- [ ] Lieferanten informieren: E-Rechnungen an `rechnung@c4-leipzig.de`.
+- [ ] Prod-Release (Tag `v*`, Freigabe im Environment `prod`).
+
+## Nachtest mit echter Metro-E-Rechnung
+
+E3 ist bisher nur mit selbst gebauten XML-Dateien getestet, darunter eine aus der Metro-Papierrechnung vom 16.12.2026 nachgebaute
+(Kartons als `XCT`, Mengenrabatt als Positionsnachlass, Zahlung per girocard als Vorauszahlung, kein Pfand). Wie Metro die E-Rechnung
+wirklich aufbaut, wissen wir erst mit der ersten echten (Pflicht ab 01.01.2027). Mit ihr prüfen:
+
+- [ ] Datei kommt an (Upload und Postfach), Format, Profil und Prüfergebnis.
+- [ ] Rechnungssteller wird erkannt (USt-IdNr.), Zahlbetrag bei Kartenzahlung (Vorauszahlung, 0,00 € offen).
+- [ ] Schlüssel der Positionen: Artikelnummer (BT-155) und GTIN (BT-157) vorhanden und je Kauf stabil, sonst greift nur der Text.
+- [ ] Mengeneinheit (Karton, Flasche, kg): passt ein Gebinde der Ware dazu, sonst Gebinde an der Ware ergänzen?
+- [ ] Rabatte: als Positionsnachlass (BG-27), im Preis (BT-147) oder als Dokument-Nachlass (BG-20); ob BG-20 je Zuordnung etwas braucht.
+- [ ] Pfand: als eigene Position (dann Leergut-Posten) oder gar nicht; darf nicht doppelt zählen.
+- [ ] Zuordnung merken, zweite Rechnung vorbelegt, Buchung stimmt mit dem Rechnungsbetrag überein.
+
+Abweichungen gehen als Fix in den Code und hier in den Plan.
 
 ## Spikes (vor bzw. am Anfang der jeweiligen Phase)
 
@@ -408,7 +635,7 @@ Offen:
    ab 01.01.2028 Pflicht wird.
 
 Je Session: Phasen-`implementer`, danach `tester` (`pnpm e2e`), `browser-check` für neue Flows mit `Prüfablauf`
-(Upload E-Rechnung, Posteingang verwerfen/übernehmen, Rechnung senden: alle `Spec: ja`). Migrationen ab der dann
+(Upload E-Rechnung, Posteingang verwerfen/übernehmen, Rechnung senden: alle mit Spec). Migrationen ab der dann
 nächsten freien Nummer (heute 0356), je Statement eine Datei plus `down/`.
 
 Docs je Phase: `docs/finanzen.md` (Belege, Rechnungen, Verfahrensdokumentation), `docs/ui-bausteine.md`
@@ -457,6 +684,18 @@ Der Ablauf steht auch in `docs/finanzen.md` („Verfahrensdokumentation“).
 - IBAN/Fälligkeit aus Eingangsrechnungen für Überweisungen (mit Scheibe 6, Konto).
 - XRechnung-CIUS und Portal-Versand an Behörden, falls das häufiger wird.
 - Umstellung auf XRechnung 4.0 / EN 16931-1:2026, sobald final.
+- **Getrenntes Postfach für den Rechnungsausgang** (besprochen 12/2026, bewusst zurückgestellt: bei wenigen Ausgangsrechnungen im
+  Jahr akzeptabel). Heute senden wir aus dem Eingangs-Postfach `rechnungsmail`. Antworten auf eine Rechnung landen dort, sofern
+  `rechnungEmail` nicht als Reply-To woanders hinzeigt. Der Abruf-Job macht daraus normale Posteingang-Einträge: ohne Anhang
+  einen Eintrag ohne Datei, der verworfen wird („Geschäftsbrief (kein Beleg)“). Schickt jemand unser PDF zurück, entsteht ein
+  Eintrag mit unserer eigenen Rechnung, den die Dublettenprüfung nicht erkennt. Verbesserung:
+  - Eigener Secret-Abschnitt `rechnungsausgang` mit eigenem Postfach (z. B. `rechnungsversand@c4-leipzig.de`, dev
+    `rechnungsversand-dev@…`) mit SMTP- und IMAP-Zugang. `rechnungsmail` bleibt reiner Eingang, die SMTP-Felder dort entfallen.
+  - Antworten wie bei der Party-Mail abrufen und der Rechnung zuordnen: zuerst über `In-Reply-To`/`References` gegen
+    `fin_rechnung_versand.message_id`, sonst über eine bekannte Rechnungsnummer im Betreff. Die Antworten erscheinen im Verlauf
+    auf der Rechnungsseite, die Roh-Mail liegt im Archiv, und es gibt einen Push an `finanzen:buchen`.
+  - Offen: Umgang mit nicht zuordenbaren Mails (Liste mit Zuordnen oder im Postfach lassen) und ob man aus der App
+    zurückschreiben kann.
 
 ## Quellen
 
@@ -772,3 +1011,228 @@ Vorbedingung: Testuser2 angemeldet; externer Empfänger „E2E Empfänger A1“ 
 - Nach 8: Detailseite „Stornorechnung <nummer+1>“, Text „Stornorechnung zu Rechnung <nummer> vom <Datum>. Grund: E2E Test Storno“, wieder Kennzeichen und beide Links; XML-Antwort `Stornorechnung-<nummer+1>.xml` mit `<ram:TypeCode>381</ram:TypeCode>` und `InvoiceReferencedDocument`/`IssuerAssignedID` = Originalnummer.
 - Telefon 375×812: kein horizontales Scrollen, Buttons im Abschnitt „PDF“ umbrechen.
 - Außerhalb von Playwright (geprüft 12/2026): beide PDFs mit Mustang PDF/A-3b konform und XML valide.
+
+### Rechnung per Mail senden
+
+Route: /finanzen/rechnungen/<id> · Breite: Desktop (Telefon nur Layout) · Spec: rechnungen.spec.ts
+Vorbedingung: Testuser2 angemeldet; gestellte Rechnung mit PDF an einen externen Empfänger mit E-Mail-Adresse (z. B. frisch gestellt an „E2E Empfänger A1“, Betreff „E2E Versand <Suffix>“, ein Freitext-Posten 50,00 € brutto, 19 %, Erlös-Kategorie „Erlöse Test“); Die Mail geht wie in prod an die eingegebenen Adressen, deshalb nur an `rechnungen-dev@c4-leipzig.de` senden (siehe `docs/e2e.md`, „Testmails“). Die Spec sucht die Mail per IMAP im dev-Postfach (`Sent` und `INBOX`/`Verarbeitet`, Helfer `helfer/rechnungsmail.ts`) über den Header `X-C4-Rechnungsversand` = Rechnungs-Id.
+
+1. Seite zeigt Abschnitt „Versand“ mit Text „Noch nicht versendet.“ und Buttons „Per Mail senden“ und „Als versendet markieren“
+2. Klick Button „Per Mail senden“
+3. Dialog „Rechnung <Nr> per Mail senden“ zeigt „Von: Verein „C4“ e.V. <rechnungen-dev@c4-leipzig.de>“, An mit der E-Mail des Empfängers (Chip), Betreff „Rechnung <Nr>“, Nachricht mit Nummer, Datum und Betrag, „Anhang: Rechnung-<Nr>.pdf“
+4. Feld „An“ = „xyz“, Fokus weg (Tab) → Text „Keine gültige E-Mail-Adresse: xyz“; Chip „xyz“ entfernen
+5. Vorbelegten Empfänger aus „An“ entfernen (Chip), Feld „An“ = „rechnungen-dev@c4-leipzig.de,“ (mit Komma am Ende, ohne den Fokus zu verlassen): sofort Chip „rechnungen-dev@c4-leipzig.de“, Feld leer; Feld „CC (optional)“ bleibt leer; Feld „Nachricht“ um „E2E Versandtest“ ergänzen
+   5a. Feld „CC (optional)“ = „a@example.org; B@example.org a@EXAMPLE.org“ eingeben: Chips „a@example.org“ und „B@example.org“ (ohne Duplikat; das letzte Stück „a@EXAMPLE.org“ bleibt bis zum Fokusverlust im Feld und wird dann als Duplikat verworfen), danach beide Chips entfernen
+   5b. Feld „An“ = „x@example.org“ (ohne Trenner): noch kein Chip, Text bleibt im Feld; Fokus weg → Chip; Chip wieder entfernen
+   5c. In „CC (optional)“ eine Liste mit Zeilenumbrüchen einfügen („c@example.org“, Zeilenumbruch, „d@example.org“, Zeilenumbruch, „C@example.org“): Chips „c@example.org“ und „d@example.org“, Feld leer, bereits vorhandene Chips bleiben; danach alle CC-Chips entfernen
+6. Klick Button „Vorschau“ → An nur „rechnungen-dev@c4-leipzig.de“ (vor dem Senden prüfen, dass keine andere Adresse drinsteht), kein CC, Betreff, Nachricht mit „E2E Versandtest“, Anhang
+7. Klick Button „Zurück“, dann „Vorschau“ (Eingaben bleiben), Klick Button „Senden“
+   Erwartet:
+
+- Meldung „Rechnung gesendet“, Dialog geschlossen, Badge „versendet“ im Kopf.
+- Abschnitt „Versand“: Eintrag mit Badge „Mail“, „Von: Testuser2“, An/CC, „Betreff: Rechnung <Nr>“, „Nachricht anzeigen“; kein Badge „Fehler“.
+- Im dev-Postfach: Mail an `rechnungen-dev@…` mit Header `X-C4-Rechnungsversand` in `Sent`; der Abruf-Job legt dafür keinen Posteingang-Eintrag an und verschiebt sie nach `Verarbeitet` (geprüft 19.12.2026, Rechnung 045-2026).
+- Telefon 375×812: Dialog fullscreen, kein horizontales Scrollen, Inputs 16 px; die Button-Leiste („Abbrechen“/„Vorschau“, in der Vorschau „Zurück“/„Senden“) bleibt unten fest stehen, auch wenn der Inhalt scrollt (Tastatur offen bzw. Nachricht lang), Buttons ≥ 42 px hoch; ein Sendefehler steht in der Leiste.
+
+### Rechnung als versendet markieren
+
+Route: /finanzen/rechnungen/<id> · Breite: Desktop · Spec: rechnungen.spec.ts
+Vorbedingung: Testuser2 angemeldet; gestellte Rechnung mit PDF (gern direkt nach „Rechnung per Mail senden“).
+
+1. Klick Button „Als versendet markieren“
+2. Dialog „Rechnung <Nr> als versendet markieren“: Feld „Notiz (optional)“ = „E2E selbst verschickt“
+3. Klick Button „Als versendet markieren“ im Dialog
+   Erwartet:
+
+- Dialog geschlossen; Badge „versendet“ im Kopf; im Abschnitt „Versand“ oben ein neuer Eintrag mit Badge „Selbst versendet“, „Von: Testuser2“ und „Notiz: E2E selbst verschickt“; ein vorhandener „Mail“-Eintrag steht darunter.
+
+### Mitglied reicht E-Rechnung (XML) ein und sieht lesbare Ansicht
+
+Route: /belege/einreichen, danach /belege/<id> · Breite: Telefon · Spec: e-rechnung.spec.ts
+Vorbedingung: Angemeldet als Testuser3 (Mitglied). Gültige CII-XML-Datei mit Rechnungsnummer `E2E-2026-04711` (Fixture `cii-en16931-grosshandel`), Gesamtbetrag 199,46 €.
+
+1. Öffne Link "Meine Belege", dann Link "Beleg einreichen"
+2. Datei `e2e-mitglied.xml` in "Beleg-Datei" wählen (Button "Datei wählen", Dateiauswahl)
+3. Warten bis der Text "Datei wird geprüft …" verschwindet; Hinweis "E-Rechnung (XML): Für diese Datei gibt es keine Bildvorschau" und Link "Original herunterladen" sind sichtbar
+4. Feld "Betrag" = "199,46"
+5. Feld "Rechnungssteller" = "E2E Großhandel"
+6. Klick Button "Einreichen"
+7. In der Liste "Meine Belege" Klick auf den Eintrag "E2E Großhandel" (Status "Eingereicht")
+   Erwartet: Detailseite zeigt "E-Rechnung geprüft: keine Auffälligkeiten", Überschrift "E-Rechnung" mit Badges "Rechnung" und "EN16931", Button/Link "Original herunterladen", Rechnungsnummer "E2E-2026-04711", Rechnungsdatum "03.12.2026", Leistungsdatum "02.12.2026", Verkäufer "Großhandel Muster GmbH", Käufer "Beispiel-Verein e. V.", Position "1. Salatgurken", Position "4. Einwegbecher 0,3 l (Karton à 1000 Stück)", Brutto "199,46 €", Zahlbetrag "199,46 €", Zahlung "IBAN: DE02120300000000202051". Der Text "keine Bildvorschau" erscheint nicht auf der Detailseite. Es gibt keine Privat-Schalter. Keine horizontale Scrollleiste (scrollWidth gleich innerWidth).
+8. Klick Button "Zurückziehen", im Dialog Klick Button "Zurückziehen"
+   Erwartet: Weiterleitung auf /belege; Liste enthält "E2E Großhandel" nicht mehr.
+
+### E-Rechnung: Ware zuordnen, Zuordnung merken, Vorbelegung, private Position
+
+Route: /finanzen/belege/neu · Breite: Desktop (≥ 1280 px) · Spec: e-rechnung-zuordnung.spec.ts
+Vorbedingung: Rechnungssteller „Großhandel Muster GmbH“ ohne gemerkte Zuordnungen; eine Ware mit Präfix `E2E` und genau einem Gebinde (z. B. „E2E Saft …“, „1l Flasche“); Kategorie „Getränke“; Zahlweg „Bank“. Zwei XML-Dateien aus der Fixture `cii-en16931-grosshandel` mit den Rechnungsnummern `E2E-E3-001` und `E2E-E3-002` (Spec legt sie per `setInputFiles` als Puffer an).
+
+1. Seite /finanzen/belege/neu öffnen, Datei E2E-E3-001 im Bereich „Beleg-Datei“ hochladen
+   Erwartet: Feld „Rechnungssteller“ = „Großhandel Muster GmbH“, „Rechnungsnummer“ = „E2E-E3-001“, Text „Posten: 199,46 € · Belegsumme: 199,46 € · Differenz: 0,00 €“; an den vier Posten aus der E-Rechnung je „Ware zuordnen“ und „Zuordnung merken“ (nicht gedrückt)
+2. In der Zeile „Salatgurken“ (Tabelle „Kategorien“) Klick Button „Ware zuordnen“
+   Erwartet: Dialog „Ware zuordnen“ mit „Art.-Nr. 1001 · GTIN 4012345000011“ und „Menge: 2,5 Kilogramm · Betrag (netto): 8,12 €“
+3. Feld „Ware“ = „E2E Saft …“ (Gebinde „1l Flasche“ wird gesetzt), Stift „Ware bearbeiten“ ist sichtbar (mit `waren:verwalten`)
+   Erwartet: Text „= 2,5 × 1l Flasche à 3,25 € (netto)“
+4. Klick Button „Zuordnen“
+   Erwartet: Tabelle „Waren“: Ware „E2E Saft …“, Gebinde „1l Flasche“, Anzahl „2,5“, Preis „3,25“, Pfand leer, Steuersatz „7“, Betrag „8,12 €“; „Zuordnung merken“ gedrückt (`aria-pressed=true`); Differenz „0,00 €“
+5. In der Zeile „Mineralwasser 1,5 l“: Feld „Artikel“ = „E2E Mineralwasser“, Feld „Kategorie“ = „Getränke“, Klick Button „Zuordnung merken“
+6. Feld „Zahlweg“ = „Bank“, Klick Button „Prüfen und buchen“
+   Erwartet: Dialog zeigt „2 Zuordnungen werden gemerkt“, „Salatgurken → E2E Saft … · 1l Flasche“, „Mineralwasser 1,5 l → Artikel E2E Mineralwasser → Getränke“, „Beim nächsten Beleg dieses Rechnungsstellers werden die Posten daraus vorbelegt.“
+7. Warnungen (Dublette, Kontostand) per Checkbox bestätigen, Klick Button „Buchen“
+   Erwartet: Meldung „Beleg B-… gebucht (Buchung Nr. …)“
+8. Seite /finanzen/rechnungssteller öffnen
+   Erwartet: bei „Großhandel Muster GmbH“ Button „Zuordnungen (2)“
+9. Seite /finanzen/belege/neu öffnen, Datei E2E-E3-002 hochladen
+   Erwartet: Tabelle „Waren“: „E2E Saft …“, „1l Flasche“, Anzahl „2,5“, Preis „3,25“, „Zuordnung merken“ gedrückt; Tabelle „Kategorien“: Artikel „E2E Mineralwasser“, Kategorie „Getränke“, Anzahl „24“, „Zuordnung merken“ gedrückt; „Wiener Würstchen“ mit „Zuordnung merken“ nicht gedrückt
+10. Checkbox „Rechnung enthält private Positionen“ einschalten, Checkbox „Position 1 ist privat“ einschalten (sichtbare nehmen)
+    Erwartet: kein „E2E Saft …“ mehr in „Waren“; Text „Privatanteil: 8,69 €“, Differenz „0,00 €“
+11. Checkbox „Position 1 ist privat“ ausschalten
+    Erwartet: „E2E Saft …“ wieder in „Waren“, Anzahl „2,5“, „Zuordnung merken“ gedrückt; Differenz „0,00 €“
+12. Klick Button „Entwurf verwerfen“, im Dialog „Entwurf verwerfen?“ Klick Button „Verwerfen“
+    Erwartet: Weiterleitung auf /finanzen/belege. Aufräumen: Zuordnungen von „Großhandel Muster GmbH“ löschen (nächster Ablauf)
+
+### Zuordnungen eines Rechnungsstellers ansehen und löschen
+
+Route: /finanzen/rechnungssteller · Breite: Desktop (Karten zusätzlich Telefon) · Spec: e-rechnung-zuordnung.spec.ts
+Vorbedingung: nach dem Ablauf oben: „Großhandel Muster GmbH“ hat die Zuordnungen „Salatgurken“ (Art.-Nr. 1001) und „Mineralwasser 1,5 l“ (Art.-Nr. 2002)
+
+1. Seite /finanzen/rechnungssteller öffnen, Klick Button „Zuordnungen (2)“ in der Zeile „Großhandel Muster GmbH“
+   Erwartet: Dialog „Zuordnungen: Großhandel Muster GmbH“, Spalten „Rechnungstext“, „Schlüssel“, „Ziel“, „Gemerkt“, „Beleg“; Zeile „Mineralwasser 1,5 l“ · „Art.-Nr. 2002“ · „Artikel: E2E Mineralwasser → Getränke“; Zeile „Salatgurken“ · „Art.-Nr. 1001“ · „Ware: E2E Saft … · 1l Flasche“; unter „Gemerkt“ Datum und Link „Testuser2“; Beleg-Link auf den gebuchten Beleg (Telefon: Karten statt Tabelle)
+2. Klick Button „Zuordnung „Mineralwasser 1,5 l“ löschen“ (sichtbaren nehmen)
+   Erwartet: Rückfrage „Zuordnung löschen?“ mit „„Mineralwasser 1,5 l“ (Art.-Nr. 2002) wird nicht mehr vorbelegt. Bereits gebuchte Belege bleiben unverändert.“
+3. Klick Button „Löschen“
+   Erwartet: Zeile „Mineralwasser 1,5 l“ weg, „Salatgurken“ bleibt
+4. Klick Button „Zuordnung „Salatgurken“ löschen“, in der Rückfrage Klick Button „Löschen“
+   Erwartet: Text „Keine Zuordnungen gemerkt.“
+5. Taste Escape
+   Erwartet: Button „Zuordnungen (0)“ ist deaktiviert
+
+### E-Rechnung mit unbekanntem Rechnungssteller (Telefon, Layout)
+
+Route: /finanzen/belege/neu · Breite: Telefon · Spec: nein (nur Layout, durch Layout-Smoke abgedeckt)
+Vorbedingung: XML aus der Fixture `cii-en16931-grosshandel` mit Verkäufer „E2E Sehr langer Lieferantenname Großmarkt GmbH & Co. KG“, USt-IdNr. DE999999999 (noch nicht angelegt)
+
+1. Datei im Beleg-Upload wählen
+   Erwartet: Alert „Rechnungssteller nicht gefunden“ mit vollständigem Text „(USt-IdNr. DE999999999).“; Button „Rechnungssteller „…“ anlegen“ bricht um und liegt innerhalb des Alerts (nicht klicken)
+2. Posten-Karten prüfen
+   Erwartet: Buttons „Ware zuordnen“, „Zuordnung merken“, „Posten N entfernen“ nebeneinander, je ≥ 42 × 42 px; kein horizontales Scrollen
+3. Klick Button „Entwurf verwerfen“, Klick „Verwerfen“
+   Erwartet: Weiterleitung auf /finanzen/belege
+
+### Ware von der Belegseite bearbeiten, neues Gebinde anlegen
+
+Route: /finanzen/belege/neu (führt zu /finanzen/belege/entwurf/<id>) · Breite: Desktop · Spec: e-rechnung-zuordnung.spec.ts (ändert Daten: legt ein Gebinde an und ändert eine Ware; der Upload geht über das Datei-Eingabefeld, in Playwright mit setInputFiles)
+Vorbedingung: Eine Ware mit mindestens einem Gebinde, z. B. eine E2E-Ware (Testdaten-Prefix E2E, Gebinde "1l Flasche" ist auch ein vorhandenes). Der Rechnungssteller "Großhandel Muster GmbH" existiert. Datei e2e-e3-10.xml (Rechnung E2E-E3-010, Position 2 "Mineralwasser 1,5 l", 24 Stück, 10,00 € netto) liegt bereit. Die Spec sollte ein eindeutiges Gebinde anlegen (z. B. Zufallsanzahl, Prefix E2E), damit sich Läufe nicht überschneiden.
+
+1. Route /finanzen/belege/neu öffnen
+2. Datei e2e-e3-10.xml in das Upload-Feld "Beleg-Datei" hochladen (Button "Datei wählen")
+3. Erwartet: Feld "Rechnungssteller" = "Großhandel Muster GmbH", Feld "Rechnungsnummer" = "E2E-E3-010"
+4. Bei Position "Mineralwasser 1,5 l" Klick Button "Ware zuordnen"
+5. Dialog "Ware zuordnen": kein Feld "Gebinde je Rechnungseinheit" sichtbar; Feld "Ware" = "<E2E-Ware>" wählen
+6. Erwartet: Feld "Gebinde" vorbelegt (z. B. "1l Flasche"); Text "= 24 × 1l Flasche à 0,42 € (netto)"
+7. Klick Button "Ware bearbeiten" neben "Ware"
+8. Erwartet: Dialog "Ware bearbeiten" mit Feld "Gebinde"
+9. Klick Button "Neues Gebinde"
+10. Dialog "Gebinde anlegen": Klick Tab "Mit Untergebinde"
+11. Feld "Untergebinde" = "1l Flasche"; Feld "Anzahl Untergebinde" = 8; Feld "Verpackungseinheit" = "Kasten"
+12. Erwartet: Text "Bezeichnung: 8 x 1l Flasche"
+13. Klick Button "Anlegen"
+14. Erwartet: Dialog "Gebinde anlegen" geschlossen; im Dialog "Ware bearbeiten" ist "8 x 1l Flasche" unter "Gebinde" ausgewählt
+15. Klick Button "Speichern" im Dialog "Ware bearbeiten"
+16. Erwartet: Dialog "Ware zuordnen" zeigt Gebinde "8 x 1l Flasche" und den Text "= 24 × 8 x 1l Flasche à 0,42 € (netto)"
+17. Klick Button "Zuordnen"
+18. Erwartet im Ware-Posten: Gebinde "8 x 1l Flasche", Anzahl = 24, Preis je Gebinde (netto) = 0,42, Pfand je Gebinde leer (Platzhalter "kein Pfand"), Text "Differenz: 0,00 €"
+19. Gebinde-Select im Posten auf "1l Flasche" wechseln, danach wieder auf "8 x 1l Flasche"
+20. Erwartet: Pfand je Gebinde bleibt leer, Anzahl 24, Differenz 0,00 €
+21. Klick Button "Entwurf verwerfen", dann Button "Verwerfen" im Bestätigungsdialog
+    Erwartet: Rückkehr auf /finanzen/belege; Beleg nicht gebucht
+    Hinweis für Pfand: Wechsel von einem Gebinde mit Pfand auf eins ohne ist hier nicht abgedeckt, dafür eine Ware mit einem Pfand-Gebinde als Vorbedingung nehmen und prüfen, dass das Pfand-Feld leer bleibt.
+
+### Stift im Ware-Posten bei Telefonbreite
+
+Route: /finanzen/belege/entwurf/<id> · Breite: Telefon (375x812) · Spec: nein (reine Anzeige; Größe und Überlauf deckt der Layout-Smoke-Test ab)
+Vorbedingung: Entwurf mit einem Ware-Posten (siehe oben)
+
+1. Im Ware-Posten (Tab "Ware (Lager)") Button "Ware bearbeiten" neben dem Ware-Select suchen
+   Erwartet: Button 42x42 px rechts neben dem Gebinde-Select, nichts abgeschnitten, scrollWidth gleich innerWidth (375)
+
+### Kategorie der Warengruppe im Ware-Formular ändern
+
+Route: /finanzen/belege/neu (danach /finanzen/belege/entwurf/<id>) · Breite: Desktop (1440) · Spec: warengruppen-kategorie.spec.ts (ändert Daten der Warengruppe)
+Vorbedingung: eine E2E-Ware mit E2E-Warengruppe ohne Kategorie (z. B. "E2E Cola …" mit "E2E Cola … Gruppe"). Kategorien "Einkauf" und "Getränke" existieren.
+
+1. Schalter "Eigenbeleg (ohne Datei)" einschalten
+2. Im Posten 1 Radio "Ware (Lager)" gewählt lassen
+3. Feld "Ware" (Placeholder "Ware suchen") = "E2E Cola", Option "E2E Cola …" wählen (der Entwurf wird angelegt, URL wechselt auf /entwurf/<id>)
+4. Klick Button "Ware bearbeiten"
+5. Dialog "Ware bearbeiten": Feld "Warengruppe" zeigt "E2E Cola … Gruppe" ohne Klammer
+6. Klick Button "Kategorie der Warengruppe bearbeiten"
+7. Dialog "Kategorie der Warengruppe" (zeigt "E2E Cola … Gruppe"): Feld "Kategorie" = "Einkauf"
+8. Klick Button "Speichern" (im Dialog "Kategorie der Warengruppe")
+   Erwartet: Dialog "Kategorie der Warengruppe" schließt, "Ware bearbeiten" bleibt offen, Feld "Warengruppe" zeigt "E2E Cola … Gruppe (Einkauf)".
+9. Zurücksetzen: Klick Button "Kategorie der Warengruppe bearbeiten", im Feld "Kategorie" das Löschen-Kreuz klicken, Button "Speichern"
+   Erwartet: Feld "Warengruppe" zeigt wieder "E2E Cola … Gruppe" ohne Klammer.
+   Aufräumen: Dialog schließen, Button "Entwurf verwerfen", Button "Verwerfen" im Dialog "Entwurf verwerfen?"
+
+### Standardkategorie der Warengruppe aus dem Beleg speichern
+
+Route: /finanzen/belege/neu (danach /finanzen/belege/entwurf/<id>) · Breite: Telefon (375x812); gleiches Verhalten auf Desktop · Spec: warengruppen-kategorie.spec.ts (ändert Daten der Warengruppe)
+Vorbedingung: E2E-Ware mit E2E-Warengruppe ohne Kategorie; Kategorie "Getränke" existiert.
+
+1. Schalter "Eigenbeleg (ohne Datei)" einschalten
+2. Posten 1, Radio "Ware (Lager)": Feld "Ware" = "E2E Cola", Option "E2E Cola …" wählen
+   Erwartet: Hinweis "Der Warengruppe ist keine Kategorie zugeordnet."; Button "Als Standardkategorie der Warengruppe speichern" ist nicht vorhanden.
+3. Feld "Kategorie" (Placeholder "Kategorie suchen", im Posten) = "Getränke"
+   Erwartet: Icon-Button "Als Standardkategorie der Warengruppe speichern" erscheint neben dem Feld, mindestens 42x42 px, am Telefon vollständig sichtbar.
+4. Klick Button "Als Standardkategorie der Warengruppe speichern"
+   Erwartet: Dialog "Standardkategorie speichern" mit Text "Soll Getränke als Standardkategorie der Warengruppe E2E Cola … Gruppe hinterlegt werden?" und Buttons "Abbrechen", "Speichern".
+5. Klick Button "Speichern"
+   Erwartet: Dialog schließt; Button "Als Standardkategorie der Warengruppe speichern" verschwindet; Klick auf Button "Ware bearbeiten" zeigt im Feld "Warengruppe" "E2E Cola … Gruppe (Getränke)".
+6. Zurücksetzen: Button "Kategorie der Warengruppe bearbeiten", im Feld "Kategorie" das Löschen-Kreuz, Button "Speichern"
+   Erwartet: Feld "Warengruppe" zeigt "E2E Cola … Gruppe" ohne Klammer.
+   Aufräumen: Ware-Dialog schließen, Button "Entwurf verwerfen", Button "Verwerfen"
+
+### Warengruppen und Gebinde als Tabs der Waren-Seite
+
+Route: /waren, /waren?tab=warengruppen, /waren?tab=gebinde · Breite: Telefon (375x812); gleiches Verhalten auf Desktop · Spec: nein (reine Navigation, abgedeckt durch Layout-Smoke)
+Vorbedingung: Testuser2 (Admin) angemeldet.
+
+1. /waren öffnen
+   Erwartet: Tabs "Waren", "Warengruppen", "Gebinde" nebeneinander, "Waren" aktiv, Button "Ware anlegen" sichtbar, kein horizontales Scrollen.
+2. Tab "Warengruppen" wählen
+   Erwartet: URL enthält `?tab=warengruppen`, Warengruppen-Baum sichtbar, kein Button "Ware anlegen".
+3. Tab "Gebinde" wählen, Seite neu laden
+   Erwartet: URL `?tab=gebinde`, nach dem Neuladen ist "Gebinde" aktiv.
+4. Browser-Zurück
+   Erwartet: verlässt /waren (Tabwechsel erzeugt keinen History-Eintrag).
+5. /lager öffnen
+   Erwartet: kein Button "Warengruppen & Gebinde".
+
+### Kategorie im Warengruppen-Formular setzen (anlegen und bearbeiten)
+
+Route: /waren?tab=warengruppen · Breite: Telefon (375x812); gleiches Verhalten auf Desktop · Spec: warengruppen-kategorie.spec.ts (ändert Daten)
+Vorbedingung: Testuser2 (Admin); Kategorie "Getränke" existiert (Aufwandskonto).
+
+1. Button "Warengruppe anlegen", Name "E2E Gruppe Kat", Feld "Kategorie" = "Getränke", Button "Anlegen"
+   Erwartet: Dialog schließt, Gruppe erscheint im Baum.
+2. Gruppe "E2E Gruppe Kat" bearbeiten (Stift)
+   Erwartet: Feld "Kategorie" zeigt "Getränke".
+3. Untergruppe "E2E Untergruppe Kat" anlegen (unter "E2E Gruppe Kat"), Kategorie leer lassen
+   Erwartet: Beim Öffnen steht unter "Kategorie" "Geerbt von E2E Gruppe Kat".
+4. Gruppe "E2E Gruppe Kat" bearbeiten, Kategorie mit dem Löschen-Kreuz leeren, "Speichern"
+   Erwartet: Dialog schließt; unter /finanzen/warengruppen-kategorien hat die Gruppe keine Kategorie.
+   Aufräumen: beide E2E-Gruppen löschen.
+
+### E-Rechnung eines archivierten Rechnungsstellers: Archivierung aufheben
+
+Route: /finanzen/belege/neu → /finanzen/belege/entwurf/:id · Breite: Telefon · Spec: e-rechnung.spec.ts (Test „E-Rechnung eines archivierten Rechnungsstellers: Archivierung aufheben“)
+Vorbedingung: Rechnungssteller „E2E Archiv-Check <Zeitstempel>“ mit USt-IdNr. existiert und ist archiviert (API: POST /api/finanzen/rechnungssteller, dann PATCH `{archiviert:true}`); CII-E-Rechnung (Fixture Großhandel) mit genau diesem Namen und dieser USt-IdNr. als Verkäufer.
+
+1. Öffne /finanzen/belege/neu
+2. Datei hochladen über Feld „Datei wählen“ (die XML)
+3. Warten auf Entwurfsseite /finanzen/belege/entwurf/:id
+4. Im E-Rechnung-Block ist der Text „Rechnungssteller archiviert“ sichtbar, „Rechnungssteller nicht gefunden“ nicht
+5. Klick Button „Archivierung aufheben“
+6. Feld „Rechnungssteller suchen“ prüfen
+7. Klick Button „Entwurf verwerfen“, dann Button „Verwerfen“ im Dialog „Entwurf verwerfen?“
+   Erwartet: Nach Schritt 5 verschwindet „Rechnungssteller archiviert“; das Feld „Rechnungssteller suchen“ hat den Wert „E2E Archiv-Check <Zeitstempel>“; Button war ≥ 42 px hoch, kein horizontaler Scroll bei 375 px; nach Schritt 7 Rückkehr auf /finanzen/belege.

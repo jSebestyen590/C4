@@ -147,6 +147,15 @@ export class BuchungUngueltig extends Error {
     super(fehler.join(' '));
   }
 }
+/** A Rechnungssteller with this name exists but is archived (restoring it is the way forward). */
+export class RechnungsstellerArchiviert extends Error {
+  constructor(
+    readonly id: string,
+    readonly name: string,
+  ) {
+    super(`Den Rechnungssteller „${name}“ gibt es schon, er ist archiviert.`);
+  }
+}
 /** The booking is already reversed, or it is itself a reversal. */
 export class StornoKonflikt extends Error {}
 /** Invalid account data (unknown parent, cycle). */
