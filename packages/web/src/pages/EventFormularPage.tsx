@@ -16,6 +16,7 @@ import {
 import { notifications } from '@mantine/notifications';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { useVerwerfenWarnung } from '../useVerwerfenWarnung';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   ausVorlage,
@@ -360,12 +361,15 @@ function Formular({
   dienstformen,
   kategorien,
   schulung,
+  schritt = false,
   schulungAbgeschlossen = false,
   schulungTermin,
 }: Readonly<{
   anfang: EventWerte;
   /** New Termin of this Schulung (create only): fixes the Kategorie kind and the circle, adds the invitation proposal. */
   schulung?: { id: string; name: string; gueltigkeitMonate: number };
+  /** Shows "Schritt 2 von 2" (new event created through the Vorlage and date step). */
+  schritt?: boolean;
   /** The edited event is the Termin of a closed Schulung: date and Kategorie are locked. */
   schulungAbgeschlossen?: boolean;
   /** The edited event is a Termin of this Schulung: shown fixed, only Teilnahme Kategorien. */
@@ -391,17 +395,30 @@ function Formular({
   const art = kategorien.find((k) => k.id === werte.kategorieId)?.art ?? null;
   const dauer = kategorien.find((k) => k.id === werte.kategorieId)?.dauer ?? 'eintaegig';
   const mitglieder = useMitgliederListe();
-  const [einladenMonate, setEinladenMonate] = useState(
-    Math.min(4, schulung?.gueltigkeitMonate ?? 4),
-  );
+  const einladenMonateAnfang = Math.min(4, schulung?.gueltigkeitMonate ?? 4);
+  const [einladenMonate, setEinladenMonate] = useState(einladenMonateAnfang);
   const [einladenEm, setEinladenEm] = useState(false);
+  // Start values to detect unsaved input; the automatic invitation proposal moves them along.
+  const [start, setStart] = useState(() => ({
+    werte: anfang,
+    einladenMonate: einladenMonateAnfang,
+    einladenEm: false,
+  }));
   const vorschlag = useEinladungsvorschlag(schulung?.id, werte.datum, einladenMonate, einladenEm);
   // The proposal (re)fills the invited people whenever date or months change; manual edits are overwritten.
   const [angewandt, setAngewandt] = useState<readonly string[] | undefined>(undefined);
   if (vorschlag.data && vorschlag.data !== angewandt) {
     setAngewandt(vorschlag.data);
-    setWerte({ ...werte, teilnahme: { ...werte.teilnahme, eingeladen: [...vorschlag.data] } });
+    const eingeladen = [...vorschlag.data];
+    setWerte({ ...werte, teilnahme: { ...werte.teilnahme, eingeladen } });
+    setStart({
+      ...start,
+      werte: { ...start.werte, teilnahme: { ...start.werte.teilnahme, eingeladen } },
+    });
   }
+  const ungespeichert =
+    JSON.stringify({ werte, einladenMonate, einladenEm }) !== JSON.stringify(start);
+  const warnung = useVerwerfenWarnung(ungespeichert);
 
   const eventBeginnIso =
     werte.datum && werte.beginnZeit ? berlinZuUtc(werte.datum, werte.beginnZeit) : undefined;
@@ -459,7 +476,10 @@ function Formular({
       notifications.show({ color: 'green', message: 'Das Event wurde gespeichert.' });
       if (bilderHinweis) notifications.show({ color: 'yellow', message: bilderHinweis });
       if (dienstHinweis) notifications.show({ color: 'yellow', message: dienstHinweis });
-      void navigate(`/kalender/events/${id}`, { replace: true });
+      warnung.ohneWarnung(() => {
+        warnung.abgeschlossen();
+        void navigate(`/kalender/events/${id}`, { replace: true });
+      });
     } catch (e) {
       setEntfernung(null);
       setFehler(fehlerText(e, 'Das Event konnte nicht gespeichert werden.'));
@@ -470,6 +490,11 @@ function Formular({
 
   return (
     <Stack>
+      {schritt && (
+        <Text size="sm" c="dimmed">
+          Schritt 2 von 2: Details
+        </Text>
+      )}
       {ersetzeSerie && (
         <Alert color="blue">
           Dieses Event ersetzt {serieName ? `„${serieName}“` : 'das Serien-Event'} an diesem Tag.
@@ -647,9 +672,10 @@ function Formular({
           Abbrechen
         </Button>
         <Button loading={laeuft} onClick={() => void speichern(false)}>
-          Speichern
+          {eventId ? 'Speichern' : 'Event anlegen'}
         </Button>
       </Group>
+      {warnung.dialog}
 
       <Modal
         opened={entfernung !== null}
@@ -729,13 +755,15 @@ function schulungWerte(datum: string, kategorien: EventKategorieDto[]): EventWer
   };
 }
 
+const OHNE_VORLAGE = 'ohne';
+
 /** New event: choose a Vorlage and a date first, then edit everything. */
 function NeuesEvent({
   dienstformen,
   kategorien,
 }: Readonly<{ dienstformen: DienstformDto[]; kategorien: EventKategorieDto[] }>) {
   const vorlagen = useVorlagen();
-  const [vorlageId, setVorlageId] = useState<string | null>(null);
+  const [vorlageId, setVorlageId] = useState<string>(OHNE_VORLAGE);
   const [suche] = useSearchParams();
   const [datum, setDatum] = useState(() => datumAusSuche(suche.get('datum')));
   const [anfang, setAnfang] = useState<{
@@ -757,6 +785,7 @@ function NeuesEvent({
         bilderOrdnerUrl={anfang.ersetzt?.bilderOrdnerUrl}
         dienstformen={dienstformen}
         kategorien={kategorien}
+        schritt
       />
     );
   }
@@ -802,22 +831,32 @@ function NeuesEvent({
   };
   return (
     <Stack>
+      <Text size="sm" c="dimmed">
+        Schritt 1 von 2: Vorlage und Datum
+      </Text>
       <Select
         label="Vorlage"
-        placeholder="Ohne Vorlage"
-        clearable
-        data={(vorlagen.data ?? []).map((v) => ({
-          value: v.id,
-          label: vorlageTitel(v, kategorien),
-        }))}
+        allowDeselect={false}
+        data={[
+          { value: OHNE_VORLAGE, label: 'Ohne Vorlage' },
+          ...(vorlagen.data ?? []).map((v) => ({
+            value: v.id,
+            label: vorlageTitel(v, kategorien),
+          })),
+        ]}
         value={vorlageId}
-        onChange={setVorlageId}
+        onChange={(v) => setVorlageId(v ?? OHNE_VORLAGE)}
         disabled={vorlagen.isPending}
       />
       <DatumFeld label="Datum" value={datum} onWert={setDatum} />
       <Button disabled={!datum} loading={tagesEvents.isPending && !!datum} onClick={weiter}>
         Weiter
       </Button>
+      {!datum && (
+        <Text size="sm" c="dimmed">
+          Wähle zuerst ein Datum.
+        </Text>
+      )}
 
       <Modal
         opened={serienFrage !== null}

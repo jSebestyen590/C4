@@ -40,6 +40,7 @@ export function useKalenderEvents(von: string, bis: string) {
     queryKey: kalenderKeys.events(von, bis),
     queryFn: async () =>
       (await unwrap(await api.kalender.events.$get({ query: { von, bis } }))) as EventDto[],
+    enabled: !!von && !!bis,
   });
 }
 

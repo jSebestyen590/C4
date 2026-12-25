@@ -434,6 +434,18 @@ describe('Erinnerungen', () => {
   });
 });
 
+/** A Betrieb Schicht ending with the event, nobody entered. */
+const schichtOhneDienste = (minimum: number, wunsch: number): EventDto['schichten'][number] => ({
+  id: 's1',
+  art: 'betrieb',
+  beginn: BEGINN,
+  ende: '2026-10-23T22:00:00.000Z',
+  bedarfe: [{ dienstformId: 'bar', minimum, wunsch }],
+  minimum: null,
+  wunsch: null,
+  dienste: [],
+});
+
 const event = (patch: Partial<EventDto> = {}): EventDto => ({
   id: 'e1',
   titel: 'Offener Abend',
@@ -446,7 +458,7 @@ const event = (patch: Partial<EventDto> = {}): EventDto => ({
   ende: '2026-10-23T22:00:00.000Z',
   abgesagt: false,
   serie: null,
-  schichten: [],
+  schichten: [schichtOhneDienste(2, 2)],
   bewertung: 'rot',
   teilnahmeStatus: null,
   verantwortlich: null,
@@ -492,7 +504,7 @@ describe('fehlende Dienste', () => {
     await fehlendeDienste(t.b, k, stundenVorher(24));
     // EM is off by default.
     expect(t.versendet.map((v) => v.endpoint)).toEqual(['https://push.example/a-1']);
-    expect(t.versendet[0]!.text).toBe('Für „Offener Abend“ am Fr, 23.10. fehlen noch Dienste.');
+    expect(t.versendet[0]!.text).toBe('„Offener Abend“ am Fr, 23.10.: Es fehlen noch 2 Personen.');
     await fehlendeDienste(t.b, k, stundenVorher(12));
     expect(t.versendet).toHaveLength(1);
   });
@@ -503,9 +515,16 @@ describe('fehlende Dienste', () => {
     await fehlendeDienste(t.b, kalender([event()]), stundenVorher(24));
     expect(t.versendet).toHaveLength(1);
     const neu = new Date(new Date(BEGINN).getTime() + 7 * 86_400_000).toISOString();
+    const neuEnde = new Date(new Date(neu).getTime() + 3 * 3600_000).toISOString();
     await fehlendeDienste(
       t.b,
-      kalender([event({ beginn: neu })]),
+      kalender([
+        event({
+          beginn: neu,
+          ende: neuEnde,
+          schichten: [{ ...schichtOhneDienste(2, 2), beginn: neu, ende: neuEnde }],
+        }),
+      ]),
       new Date(new Date(neu).getTime() - 24 * 3600_000),
     );
     expect(t.versendet).toHaveLength(2);
@@ -575,8 +594,8 @@ describe('fehlende Dienste', () => {
     const t = setup([{ sub: 'a', status: 'mitglied' }]);
     await t.abo('a');
     const jetzt = stundenVorher(10);
-    await fehlendeDienste(t.b, kalender([event({ bewertung: 'gelb' })]), jetzt);
-    await fehlendeDienste(t.b, kalender([event({ bewertung: 'gruen' })]), jetzt);
+    await fehlendeDienste(t.b, kalender([event({ schichten: [schichtOhneDienste(0, 2)] })]), jetzt);
+    await fehlendeDienste(t.b, kalender([event({ schichten: [schichtOhneDienste(0, 0)] })]), jetzt);
     await fehlendeDienste(t.b, kalender([event({ abgesagt: true })]), jetzt);
     await fehlendeDienste(t.b, kalender([event()], []), jetzt);
     await fehlendeDienste(t.b, kalender([event()]), new Date(BEGINN));
@@ -586,9 +605,17 @@ describe('fehlende Dienste', () => {
   it('sends later when the event only turns red after the hint time', async () => {
     const t = setup([{ sub: 'a', status: 'mitglied' }]);
     await t.abo('a');
-    await fehlendeDienste(t.b, kalender([event({ bewertung: 'gelb' })]), stundenVorher(23));
+    await fehlendeDienste(
+      t.b,
+      kalender([event({ schichten: [schichtOhneDienste(0, 2)] })]),
+      stundenVorher(23),
+    );
     expect(t.versendet).toHaveLength(0);
-    await fehlendeDienste(t.b, kalender([event({ bewertung: 'rot' })]), stundenVorher(20));
+    await fehlendeDienste(
+      t.b,
+      kalender([event({ schichten: [schichtOhneDienste(2, 2)] })]),
+      stundenVorher(20),
+    );
     expect(t.versendet).toHaveLength(1);
   });
 });
@@ -693,7 +720,7 @@ describe('registriereKalenderAufgaben', () => {
     await t.b.pushJob(new Date(new Date(BEGINN).getTime() - 20 * 60_000));
     expect(t.versendet.map((v) => v.titel).sort()).toEqual([
       'Bar-Dienst in 30 Minuten',
-      'Es fehlen noch Dienste',
+      'Dienste fehlen',
     ]);
   });
 });

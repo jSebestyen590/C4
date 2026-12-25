@@ -875,6 +875,90 @@ export function eventBewertung(event: {
   return SCHLECHTESTE.find((b) => alle.includes(b)) ?? 'gruen';
 }
 
+/** Whether the event and all its Schichten (Putzen can lie after the event) are over. */
+export function eventBeendet(
+  event: { ende: string; schichten: readonly { ende: string }[] },
+  jetzt: Date = new Date(),
+): boolean {
+  const t = jetzt.getTime();
+  return (
+    new Date(event.ende).getTime() <= t &&
+    event.schichten.every((s) => new Date(s.ende).getTime() <= t)
+  );
+}
+
+/**
+ * Ampel of the still open part of an event: only Schichten that have not ended count. null = no
+ * Ampel (participation event, event over, or all its Schichten over); `abgesagt` for a cancelled event.
+ */
+export function offeneBewertung(
+  event: {
+    art?: EventArt;
+    abgesagt?: boolean;
+    ende: string;
+    schichten: readonly (BewertbareSchicht & { ende: string })[];
+  },
+  jetzt: Date = new Date(),
+): EventBewertung | null {
+  if (event.abgesagt) return 'abgesagt';
+  if (event.art === 'teilnahme' || eventBeendet(event, jetzt)) return null;
+  if (event.schichten.length === 0) return 'gruen';
+  const offen = event.schichten.filter((s) => new Date(s.ende).getTime() > jetzt.getTime());
+  if (offen.length === 0) return null;
+  return eventBewertung({ schichten: offen });
+}
+
+const BEGLEITUNG_STANDARD = 'Anwärter:in braucht Begleitung (Mitglied oder EM)';
+
+/**
+ * One sentence on how well staffed Schichten are, with the Ampel it belongs to. With
+ * `dienstformName` the missing Dienstformen are listed in brackets, e.g. "(2× Bar, 1× Einlass)". Meant for a single
+ * Schicht only: over several Schichten (Aufbau/Putzen have no Dienstform) leave it out.
+ */
+export function besetzungsText(
+  details: readonly SchichtDetails[],
+  dienstformName?: (dienstformId: string) => string,
+  begleitungText: string = BEGLEITUNG_STANDARD,
+): { bewertung: SchichtBewertung; text: string } {
+  const fehlen = details.flatMap((d) => [...d.dienstformen, ...(d.anzahl ? [d.anzahl] : [])]);
+  const bisMinimum = fehlen.reduce((n, d) => n + d.bisMinimum, 0);
+  const bisWunsch = fehlen.reduce((n, d) => n + d.bisWunsch, 0);
+  const begleitungFehlt = details.some((d) => d.begleitungFehlt);
+  const personen = (n: number) => (n === 1 ? 'Person' : 'Personen');
+  const klammer = (feld: 'bisMinimum' | 'bisWunsch'): string => {
+    if (!dienstformName) return '';
+    const summen = new Map<string, number>();
+    for (const d of details) {
+      for (const f of d.dienstformen) {
+        if (f[feld] > 0) {
+          const name = dienstformName(f.dienstformId);
+          summen.set(name, (summen.get(name) ?? 0) + f[feld]);
+        }
+      }
+    }
+    if (summen.size === 0) return '';
+    if (summen.size === 1) return ` (${[...summen.keys()][0]})`;
+    return ` (${[...summen].map(([name, n]) => `${n}× ${name}`).join(', ')})`;
+  };
+  let text: string;
+  let bewertung: SchichtBewertung;
+  if (bisMinimum > 0) {
+    bewertung = 'rot';
+    text = `${bisMinimum === 1 ? 'Es fehlt' : 'Es fehlen'} noch ${bisMinimum} ${personen(bisMinimum)}${klammer('bisMinimum')}`;
+    if (begleitungFehlt) text += ` · ${begleitungText}`;
+  } else if (begleitungFehlt) {
+    bewertung = 'rot';
+    text = begleitungText;
+  } else if (bisWunsch > 0) {
+    bewertung = 'gelb';
+    text = `${bisWunsch} weitere ${personen(bisWunsch)} ${bisWunsch === 1 ? 'wäre' : 'wären'} gut${klammer('bisWunsch')}`;
+  } else {
+    bewertung = 'gruen';
+    text = 'Voll besetzt';
+  }
+  return { bewertung, text };
+}
+
 // ---------------------------------------------------------------------------------------------
 // Vorlage -> Event, overlap, Statistik
 // ---------------------------------------------------------------------------------------------

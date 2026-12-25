@@ -275,7 +275,7 @@ export function EventAboButton({ event: e }: Readonly<{ event: EventDto }>) {
           <Text size="sm">
             Du hast noch kein Kalender-Abo.{' '}
             <Anchor component={Link} to="/kalender/mein-kalender" size="sm">
-              Richte es unter „Mein Kalender“ ein.
+              Richte es unter „Kalender abonnieren“ ein.
             </Anchor>
           </Text>
         </Alert>

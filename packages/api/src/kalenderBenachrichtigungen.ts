@@ -1,8 +1,11 @@
 import {
   benachrichtigungsArt,
+  besetzungsText,
   heuteBerlin,
+  offeneBewertung,
   SCHICHT_ART_BEZEICHNUNG,
   schichtBezeichnung,
+  schichtDetails,
   type EventDto,
   type SchichtArt,
 } from '@c4/shared';
@@ -197,7 +200,8 @@ export async function fehlendeDienste(
   const events = await kalender.events(heuteBerlin(jetzt), bis);
   const sendungen: Sendung[] = [];
   for (const event of events) {
-    if (event.abgesagt || event.art === 'teilnahme' || event.bewertung !== 'rot') continue;
+    if (offeneBewertung(event, jetzt) !== 'rot') continue;
+    const offen = event.schichten.filter((x) => new Date(x.ende).getTime() > jetzt.getTime());
     const minuten = waehleErinnerung(new Date(event.beginn).getTime(), jetzt.getTime(), zeitpunkte);
     if (minuten === undefined) continue;
     {
@@ -206,8 +210,10 @@ export async function fehlendeDienste(
       const nichtVerfuegbar = event.nichtVerfuegbar.map((p) => p.sub);
       const nachricht = {
         art: FEHLENDE_DIENSTE,
-        titel: 'Es fehlen noch Dienste',
-        text: `Für „${event.anzeigeTitel}“ am ${tagText(event.beginn)} fehlen noch Dienste.`,
+        titel: 'Dienste fehlen',
+        text: `„${event.anzeigeTitel}“ am ${tagText(event.beginn)}: ${
+          besetzungsText(offen.map((x) => schichtDetails(x))).text
+        }.`,
         url: eventUrl(event.id),
       };
       // The responsible person gets the notice regardless of their setting, and only once.
