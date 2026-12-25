@@ -487,14 +487,10 @@ export const protokolleRoutes = (ctx: RoutenKontext) => {
    * date and title (official copies are skipped: they would list everything twice).
    */
   const abgeschlosseneMitInhalt = async (vorfilter: readonly string[]) => {
-    const kurz = (await deps.protokolle.alle()).filter(
-      (p) => p.status === 'abgeschlossen' && p.fassung === 'normal',
-    );
-    if (kurz.length === 0) return [];
-    const [events, ganze] = await Promise.all([
-      deps.kalender.eventsKurz(kurz.map((p) => p.eventId)),
-      Promise.all(kurz.map((p) => deps.protokolle.holen(p.id))),
-    ]);
+    // The store filters in SQL, so only protocols with such a Baustein load their text.
+    const ganze = await deps.protokolle.abgeschlosseneMitMarker(vorfilter);
+    if (ganze.length === 0) return [];
+    const events = await deps.kalender.eventsKurz(ganze.map((p) => p.eventId));
     const eventNachId = new Map(events.map((e) => [e.id, e]));
     const treffer: {
       protokollId: string;
@@ -503,7 +499,6 @@ export const protokolleRoutes = (ctx: RoutenKontext) => {
       dokument: ProtokollKnoten;
     }[] = [];
     for (const p of ganze) {
-      if (!p || !vorfilter.some((t) => p.inhalt.includes(t))) continue;
       let dokument: ProtokollKnoten;
       try {
         dokument = JSON.parse(p.inhalt) as ProtokollKnoten;
@@ -1138,6 +1133,7 @@ export const protokolleRoutes = (ctx: RoutenKontext) => {
               return protokollKonflikt(err, c);
             }
           }
+          if (lauf.patches.length > 0) await suchindexAnstossen();
           const neu = gefunden(await deps.protokolle.holen(p.id), 'Protokoll nicht gefunden');
           const antwort: ProtokollAktionenAusfuehrenAntwort = {
             version,

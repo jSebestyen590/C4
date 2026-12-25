@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, asc, desc, eq, inArray, ilike, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, ilike, isNull, ne, or, sql } from 'drizzle-orm';
 import {
   MAERKTE,
   titelNorm,
@@ -133,8 +133,8 @@ export interface AngebotStore {
   stand(): Promise<AbrufStandDto[]>;
   /** All offers of the newest `ok` fetch of each market. */
   aktuelleAngebote(): Promise<AngebotDto[]>;
-  /** Free search over the current offers: every word must be in the normalised title; at most 100 hits. */
-  suche(q: string, maerkte: readonly MarktId[]): Promise<AngebotDto[]>;
+  /** Free search over the current offers: every word must be in the normalised title; expired offers (`gueltigBis` before `heute`) are left out before the cut to at most 100 hits. */
+  suche(q: string, maerkte: readonly MarktId[], heute: string): Promise<AngebotDto[]>;
   /** All active Waren with their override (search terms, opt-out) and assignments, by name. */
   merkliste(): Promise<MerklisteEintragDto[]>;
   /** Sets the search terms and the opt-out (`vergleichen`) of a Ware. False for an unknown Ware. */
@@ -348,7 +348,7 @@ export function createAngebotStore(db: Db, jetzt: () => Date = () => new Date())
       const rows = await db.select().from(angebote).where(inArray(angebote.abrufId, ids));
       return rows.map(angebotDto);
     },
-    async suche(q, maerkte) {
+    async suche(q, maerkte, heute) {
       const woerter = suchWoerter(q);
       if (woerter.length === 0 || maerkte.length === 0) return [];
       const ids = await aktuelleAbrufIds(db, maerkte);
@@ -359,6 +359,7 @@ export function createAngebotStore(db: Db, jetzt: () => Date = () => new Date())
         .where(
           and(
             inArray(angebote.abrufId, ids),
+            or(isNull(angebote.gueltigBis), gte(angebote.gueltigBis, heute)),
             ...woerter.map((w) => ilike(angebote.titelNorm, `%${w}%`)),
           ),
         )

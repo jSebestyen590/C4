@@ -2023,6 +2023,15 @@ describe('protokolle', () => {
       expect(t.kalender.eventAnlegen).toHaveBeenCalledTimes(2);
     });
 
+    it('triggers the search index rebuild when a retry writes the result back', async () => {
+      const t = await aktionenSetup();
+      t.kalender.eventAnlegen.mockRejectedValueOnce(new Error('Kaputtes Event'));
+      expect((await t.schliessen(t.alleIds)).status).toBe(200);
+      const anstoss = vi.spyOn(t.protokollSuche, 'neuAufbauenAnstossen');
+      expect((await t.wiederholen([t.ids.neu])).status).toBe(200);
+      expect(anstoss).toHaveBeenCalledTimes(1);
+    });
+
     it('runs the Aktionen once when two closes use the same version', async () => {
       const t = await aktionenSetup();
       const [a, b] = await Promise.all([t.schliessen(t.alleIds), t.schliessen(t.alleIds)]);
@@ -2360,6 +2369,23 @@ describe('protokolle', () => {
         posten: 'Kasse',
         gewaehlt: [{ person: { sub: 'm2', username: 'user-m2', status: 'mitglied' } }],
       });
+    });
+
+    it('does not load the full text of closed protocols without a Baustein', async () => {
+      const t = await setup();
+      const id = (await (await t.anlegen('admin-token', { eventId: 's1' })).json()).id as string;
+      expect(
+        (
+          await t.app.request(
+            `/api/protokolle/${id}/status`,
+            json('admin-token', 'PUT', { status: 'abgeschlossen' }),
+          )
+        ).status,
+      ).toBe(200);
+      const holen = vi.spyOn(t.protokolle, 'holen');
+      expect((await (await lesen(t, 'beschluesse')).json()).beschluesse).toEqual([]);
+      expect((await (await lesen(t, 'wahlen')).json()).wahlen).toEqual([]);
+      expect(holen).not.toHaveBeenCalled();
     });
 
     it('needs the right to read protocols', async () => {

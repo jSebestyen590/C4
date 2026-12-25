@@ -800,7 +800,11 @@ export const benachrichtigungVerlauf = pgTable('benachrichtigung_verlauf', {
   url: text('url').notNull(),
   /** Dedupe key of the Sendung (unique per member); null without dedupe. */
   schluessel: text('schluessel'),
-  erstellt: timestamp('erstellt', { withTimezone: true }).notNull().defaultNow(),
+  /** JS default as well: DB now() has microseconds, the page cursor only milliseconds (entries at a page edge got lost). */
+  erstellt: timestamp('erstellt', { withTimezone: true })
+    .notNull()
+    .defaultNow()
+    .$defaultFn(() => new Date()),
   gelesen: timestamp('gelesen', { withTimezone: true }),
 });
 
@@ -1120,7 +1124,11 @@ export const umfragen = pgTable('umfragen', {
   erstellerSub: text('ersteller_sub')
     .notNull()
     .references(() => mitglieder.sub),
-  erstelltAm: timestamp('erstellt_am', { withTimezone: true }).notNull().defaultNow(),
+  /** JS default as well: DB now() has microseconds, the page cursor only milliseconds (entries at a page edge got lost). */
+  erstelltAm: timestamp('erstellt_am', { withTimezone: true })
+    .notNull()
+    .defaultNow()
+    .$defaultFn(() => new Date()),
   endetAm: date('endet_am', { mode: 'string' }).notNull(),
   beendetAm: timestamp('beendet_am', { withTimezone: true }),
   anonym: boolean('anonym').notNull(),

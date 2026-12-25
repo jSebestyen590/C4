@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { AngebotEingabe } from '../angebote';
+import { SUCHE_MAX, type AngebotEingabe } from '../angebote';
 import { bearer, makeApp } from '../test/appTestHelfer';
 
 describe('POST /api/angebote/abruf', () => {
@@ -202,6 +202,18 @@ describe('Angebote: Suche', () => {
     expect((await titel('?q=milch&markt=hit,selgros')).sort()).toEqual(['hit', 'selgros']);
     expect(await titel('?q=')).toEqual([]);
     expect((await anfrage(t, 'admin-token', '?q=milch&markt=aldi')).status).toBe(400);
+  });
+
+  it('finds a valid offer even when more than SUCHE_MAX cheaper offers have expired', async () => {
+    const t = makeApp();
+    const abgelaufen = Array.from({ length: SUCHE_MAX + 5 }, (_, i) => ({
+      ...eingabe(i + 1, `Milch alt ${i}`, 10 + i),
+      gueltigBis: '2020-01-01',
+    }));
+    await abrufen(t, 'hit', [...abgelaufen, eingabe(9999, 'Milch gueltig', 5000)]);
+    const res = await anfrage(t, 'admin-token', '?q=milch');
+    const treffer = (await res.json()) as { marktArtikelId: string }[];
+    expect(treffer.map((x) => x.marktArtikelId)).toEqual(['9999']);
   });
 });
 

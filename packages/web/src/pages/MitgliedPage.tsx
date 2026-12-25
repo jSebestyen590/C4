@@ -6,7 +6,7 @@ import { datumAnzeigen, type Mitglied } from '@c4/shared';
 import { unwrap, useApi } from '../api';
 import { useAuth } from '../auth';
 import { useVcardToken } from '../vcard';
-import { anzeigename, kontaktangaben, mitgliedLink, nebenname } from '../mitglied';
+import { anzeigename, kontaktangaben, nebenname } from '../mitglied';
 import { ProfilbildAnzeige } from '../ProfilbildAnzeige';
 import { KontaktSpeichernButton, KontaktkanalIcons } from '../KontaktkanalIcons';
 import { DeaktivierenFeld } from '../DeaktivierenFeld';
@@ -103,9 +103,10 @@ export function MitgliedPage() {
           mitglied={m}
           username={me.data.preferredUsername}
           onGespeichert={(username) => {
-            // A changed username changes this page's URL.
+            // A changed username changes this page's URL. Go by sub: other Lambda instances cache
+            // accounts for up to 60 s and don't know the new name yet (404).
             if (username.toLowerCase() !== kennung.toLowerCase())
-              navigate(mitgliedLink({ username, sub: m.sub }), { replace: true });
+              navigate(`/mitglieder/${encodeURIComponent(m.sub)}`, { replace: true });
             void qc.invalidateQueries({ queryKey: mitgliederKeys.alle });
           }}
         />

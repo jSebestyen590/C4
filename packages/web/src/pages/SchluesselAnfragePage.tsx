@@ -1,5 +1,6 @@
 import { Alert, Button, Loader, Paper, Stack, Text, Title } from '@mantine/core';
 import { useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { zeitfensterAnzeigen, type AnfrageDto, type AntwortDto } from '@c4/shared';
 import { useApi } from '../api';
@@ -13,28 +14,31 @@ function VorschlagZeile({
   anfrage,
   antwort,
   darfAnnehmen,
-}: Readonly<{ anfrage: AnfrageDto; antwort: AntwortDto; darfAnnehmen: boolean }>) {
+  laeuft,
+  ausfuehren,
+}: Readonly<{
+  anfrage: AnfrageDto;
+  antwort: AntwortDto;
+  darfAnnehmen: boolean;
+  /** An action of the page is running: all action buttons wait. */
+  laeuft: boolean;
+  ausfuehren: (aktion: () => Promise<void>) => Promise<void>;
+}>) {
   const api = useApi();
-  const qc = useQueryClient();
-  const annehmen = async () => {
-    try {
+  const annehmen = () =>
+    ausfuehren(async () => {
       await pruefen(
         await api.schluessel.anfragen[':id'].antworten[':antwortId'].annehmen.$post({
           param: { id: anfrage.id, antwortId: antwort.id },
         }),
       );
-    } catch (err) {
-      fehlerAnzeigen(err);
-    } finally {
-      await schluesselInvalidieren(qc);
-    }
-  };
+    });
   return (
     <Paper withBorder p="sm">
       <Stack gap="xs">
         <AntwortZeile antwort={antwort} />
         {darfAnnehmen && (
-          <Button onClick={() => void annehmen()}>
+          <Button loading={laeuft} onClick={() => void annehmen()}>
             {antwort.zeitfenster
               ? `Annehmen: ${zeitfensterAnzeigen(antwort.zeitfenster)}`
               : 'Annehmen'}
@@ -53,6 +57,19 @@ export function SchluesselAnfragePage() {
   const eigeneSub = useEigeneSub();
   const anfrage = useAnfrage(id);
   const schluessel = useSchluesselListe();
+  const [laeuft, setLaeuft] = useState(false);
+  const ausfuehren = async (aktion: () => Promise<void>) => {
+    if (laeuft) return;
+    setLaeuft(true);
+    try {
+      await aktion();
+    } catch (err) {
+      fehlerAnzeigen(err);
+    } finally {
+      await schluesselInvalidieren(qc);
+      setLaeuft(false);
+    }
+  };
 
   const zurueck = <ZurueckLink to="/schluessel">Zurück zu den Schlüsseln</ZurueckLink>;
   if (anfrage.isPending) return <Loader m="md" aria-label="Anfrage wird geladen" />;
@@ -71,15 +88,10 @@ export function SchluesselAnfragePage() {
       s.planungen.some((p) => p.an.sub === eigeneSub),
   );
   const istErsteller = a.ersteller.sub === eigeneSub;
-  const rueckzug = async () => {
-    try {
+  const rueckzug = () =>
+    ausfuehren(async () => {
       await pruefen(await api.schluessel.anfragen[':id'].rueckzug.$put({ param: { id: a.id } }));
-    } catch (err) {
-      fehlerAnzeigen(err);
-    } finally {
-      await schluesselInvalidieren(qc);
-    }
-  };
+    });
 
   return (
     <Stack maw={720}>
@@ -89,7 +101,7 @@ export function SchluesselAnfragePage() {
       </Title>
       <AnfrageKarte anfrage={a} eigeneSub={eigeneSub} meineSchluessel={meine} mitLink={false} />
       {istErsteller && a.status === 'offen' && (
-        <Button variant="default" color="red" onClick={() => void rueckzug()}>
+        <Button variant="default" color="red" loading={laeuft} onClick={() => void rueckzug()}>
           Anfrage zurückziehen
         </Button>
       )}
@@ -104,6 +116,8 @@ export function SchluesselAnfragePage() {
             anfrage={a}
             antwort={w}
             darfAnnehmen={istErsteller && a.status === 'offen'}
+            laeuft={laeuft}
+            ausfuehren={ausfuehren}
           />
         ) : (
           <Paper key={w.id} withBorder p="sm">

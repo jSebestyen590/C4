@@ -120,6 +120,17 @@ export function ProtokollSuchePage() {
     sortierung: params.get('sortierung') === 'alt' ? 'alt' : 'neu',
   };
   const [eingabe, setEingabe] = useState(anfrage.q);
+  // `q` last set by this page (typing, submit, clear) and the `q` of the previous render: a URL
+  // `q` that differs from both came from the browser history and is taken over into the field.
+  const [selbstQ, setSelbstQ] = useState(anfrage.q);
+  const [vorigesQ, setVorigesQ] = useState(anfrage.q);
+  if (anfrage.q !== vorigesQ) {
+    setVorigesQ(anfrage.q);
+    if (anfrage.q !== selbstQ) {
+      setSelbstQ(anfrage.q);
+      setEingabe(anfrage.q);
+    }
+  }
   const breit = useMediaQuery('(min-width: 48em)') ?? false;
   const [filterOffen, setFilterOffen] = useState(false);
 
@@ -132,6 +143,7 @@ export function ProtokollSuchePage() {
       if (v) neu.set(k, v);
       else neu.delete(k);
     }
+    if (aenderung.q !== undefined) setSelbstQ(aenderung.q);
     setParams(neu, { replace: true });
   };
 
@@ -268,7 +280,12 @@ export function ProtokollSuchePage() {
             label={<FeldLabel text="Suchbegriff" hilfe={SUCHHILFE} />}
             placeholder="z. B. Haushalt"
             value={eingabe}
-            onChange={(e) => setEingabe(e.currentTarget.value)}
+            onChange={(e) => {
+              const wert = e.currentTarget.value;
+              setEingabe(wert);
+              // Clearing the field drops the old hits at once (filters stay).
+              if (wert.trim() === '' && anfrage.q !== '') setzen({ q: '' });
+            }}
             data-autofocus
           />
           <Button type="submit" size="md" leftSection={<IconSearch size={18} />}>

@@ -92,8 +92,15 @@ export function InventurPage() {
       await pruefen(await api.inventuren[':id'].$delete({ param: { id } }));
     },
     onSuccess: async () => {
-      await qc.invalidateQueries({ queryKey: inventurKeys.alle });
       navigate('/lager');
+      // The deleted Inventur answers 404 and this page may still be mounted: only mark it as stale.
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: inventurKeys.eine(id), refetchType: 'none' }),
+        qc.invalidateQueries({
+          queryKey: inventurKeys.alle,
+          predicate: (q) => q.queryKey[1] !== id,
+        }),
+      ]);
     },
     onError: (e) => {
       setVerwerfen(false);

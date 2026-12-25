@@ -64,7 +64,15 @@ export function MitgliedEinladen() {
 
   return (
     <>
-      <Button onClick={open} fullWidth={false}>
+      <Button
+        onClick={() => {
+          // Drop the error of the last attempt.
+          anlegen.reset();
+          setEmailFehler(null);
+          open();
+        }}
+        fullWidth={false}
+      >
         Mitglied einladen
       </Button>
       <Modal opened={offen} onClose={close} title="Mitglied einladen" fullScreen={false}>
