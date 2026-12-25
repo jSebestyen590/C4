@@ -1,0 +1,2 @@
+-- Unique: one mapping per Rechnungssteller and key.
+CREATE UNIQUE INDEX ASYNC IF NOT EXISTS fin_positions_zuordnungen_schluessel_idx ON fin_positions_zuordnungen (rechnungssteller_id, schluessel_art, schluessel)

@@ -101,6 +101,12 @@ Seite kommt in das Modul ihres Features (neues Feature: neues Modul und Aufruf i
 (Anmeldung, optional Recht) und meist `RequireUsername` (Profil vollständig) gewickelt, beide in `routes/Geschuetzt.tsx`. Das
 Menü steht weiterhin in `AppLayout`.
 
+Der Router (`routes/routerRouten.tsx`) hat eine pfadlose Wurzelroute mit `errorElement` `pages/FehlerSeite.tsx` („Hier ist etwas
+schiefgelaufen“, Knöpfe „Neu laden“ und „Zum Kalender“, keine technischen Details); sie fängt auch den Absturz des Rahmens und
+der Monitor-Anzeige. Stürzt nur eine Seite ab, rendert die `*`-Route `App` mit der Fehlerseite statt der `<Routes>`, das Menü
+bleibt. Eine unbekannte Adresse zeigt `pages/NichtGefundenPage.tsx` („Diese Seite gibt es nicht“) hinter `Protected`; `/` leitet
+auf `/kalender`.
+
 ## Fehler im Web (Mutationen)
 
 `createQueryClient` (`packages/web/src/queryClient.ts`) hängt ein globales `MutationCache.onError` an: Jede fehlgeschlagene Mutation

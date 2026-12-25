@@ -51,6 +51,7 @@ import { PosteingangMailKopf } from '../PosteingangMailKopf';
 import { posteingangPfad } from '../posteingangLogik';
 import { BelegPostenTabellen, type PostenBetraege } from '../BelegPostenTabellen';
 import { BelegNeueWare } from '../BelegNeueWare';
+import { BelegWareBearbeiten } from '../BelegWareBearbeiten';
 import { FeldZeile } from '../FeldZeile';
 import {
   blurWaehltMarkierte,
@@ -64,6 +65,7 @@ import {
 import { useAuth } from '../auth';
 import { BelegPostenZeile } from '../BelegPostenZeile';
 import { BelegBuchenDialog } from '../BelegBuchenDialog';
+import { WareZuordnenDialog } from '../WareZuordnenDialog';
 import { BelegDateiFeld } from '../BelegDatei';
 import { BelegERechnung } from '../BelegERechnung';
 import {
@@ -84,7 +86,11 @@ import {
   privatCentVon,
   privatAlleZuruecknehmen,
   privatUmschalten,
+  gemerkteZuordnungen,
   vorschlagUebernehmen,
+  wareZuordnen,
+  gebindeNachWareBearbeitung,
+  zuordnungMerkenUmschalten,
   neuerPosten,
   POSTEN_REIHENFOLGE,
   postenHinzufuegen,
@@ -124,7 +130,7 @@ import { StueckelungFeld } from '../StueckelungFeld';
 import { HINWEIS_DAUER_MS } from '../gebuchtHinweis';
 import { lokalIstNeuer, lokalLesen, lokalLoeschen, lokalSpeichern } from '../entwurfSpeicher';
 import { dropdownOffen, enterWeiter, useVerwerfenWarnung } from '../useVerwerfenWarnung';
-import { ApiFehler, fehlerText } from '../warenApi';
+import { ApiFehler, fehlerAnzeigen, fehlerText, pruefen } from '../warenApi';
 import { ZurueckLink } from '../ZurueckLink';
 
 type Speicherstand = 'gespeichert' | 'ungespeichert' | 'speichert' | 'fehler';
@@ -226,6 +232,7 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
   const [dialog, setDialog] = useState(false);
   const [warnungen, setWarnungen] = useState<BelegWarnungDto[]>([]);
   const [verwerfen, setVerwerfen] = useState(false);
+  const [wareZuordnenKey, setWareZuordnenKey] = useState<string | null>(null);
   const [einreichungVerwerfen, setEinreichungVerwerfen] = useState(false);
   // Search text of the Rechnungssteller select (controlled, like the Ware search).
   const [rsSuche, setRsSuche] = useState('');
@@ -244,6 +251,10 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
   };
   // "Neue Ware anlegen": the row (item key) and the typed name.
   const [neueWare, setNeueWare] = useState<{ key: string; name: string } | null>(null);
+  // "Ware bearbeiten" of an item: the Ware as it was when the form opened (to tell a new Gebinde apart).
+  const [wareBearbeiten, setWareBearbeiten] = useState<{ key: string; ware: BelegWareDto } | null>(
+    null,
+  );
   const { can } = useAuth();
   const timer = useRef<number | undefined>(undefined);
   const kette = useRef<Promise<unknown>>(Promise.resolve());
@@ -532,19 +543,49 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
     if (gefuelltePosten(f.posten).length === 0) vorschlagAnwenden(eRechnung);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [eRechnung]);
+  // 409 of creating: the name belongs to an archived Rechnungssteller, offer to restore it.
+  const [archivierterId, setArchivierterId] = useState<string | null>(null);
   const rsAusRechnung = useMutation({
     meta: { eigeneFehlermeldung: true },
-    mutationFn: async (n: NeuerRechnungssteller) =>
-      jsonOderFehler<{ id: string }>(
-        await api.finanzen.rechnungssteller.$post({
-          json: { name: n.name, ustId: n.ustId, steuernummer: n.steuernummer },
-        }),
-      ),
+    mutationFn: async (n: NeuerRechnungssteller) => {
+      setArchivierterId(null);
+      const res = await api.finanzen.rechnungssteller.$post({
+        json: { name: n.name, ustId: n.ustId, steuernummer: n.steuernummer },
+      });
+      if (res.status === 409) {
+        const body = (await res.clone().json()) as {
+          archivierterRechnungssteller?: { id?: unknown };
+        } | null;
+        const id = body?.archivierterRechnungssteller?.id;
+        if (typeof id === 'string') setArchivierterId(id);
+      }
+      return jsonOderFehler<{ id: string }>(res);
+    },
     onSuccess: async ({ id: neu }) => {
       await qc.invalidateQueries({ queryKey: ['finanzen', 'rechnungssteller'] });
       void qc.invalidateQueries({ queryKey: ['finanzen', 'e-rechnung-lesen'] });
       aendern((f) => ({ ...f, rechnungsstellerId: neu }));
     },
+  });
+
+  const rsAktivieren = useMutation({
+    meta: { eigeneFehlermeldung: true },
+    mutationFn: async (id: string) => {
+      await pruefen(
+        await api.finanzen.rechnungssteller[':id'].$patch({
+          param: { id },
+          json: { archiviert: false },
+        }),
+      );
+      return id;
+    },
+    onSuccess: async (id) => {
+      await qc.invalidateQueries({ queryKey: ['finanzen', 'rechnungssteller'] });
+      void qc.invalidateQueries({ queryKey: ['finanzen', 'e-rechnung-lesen'] });
+      setArchivierterId(null);
+      aendern((f) => ({ ...f, rechnungsstellerId: id }));
+    },
+    onError: fehlerAnzeigen,
   });
 
   if (!form) {
@@ -617,6 +658,27 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
       return { ...f, posten: 'art' in patch ? postenSortieren(posten) : posten };
     });
   };
+  const wareZuordnenPosition = (() => {
+    const index = form.posten.find((p) => p.key === wareZuordnenKey)?.eRechnungPosition;
+    return index == null ? undefined : eRechnung?.modell?.positionen[index];
+  })();
+  const wareZuordnenAnwenden = (
+    key: string,
+    position: NonNullable<typeof wareZuordnenPosition>,
+    wareId: string,
+    gebindeId: string,
+  ) => {
+    const ware = (belegWaren.data ?? []).find((w) => w.id === wareId);
+    if (!ware) return;
+    aendern((f) => ({
+      ...f,
+      posten: postenSortieren(
+        f.posten.map((p) => (p.key === key ? wareZuordnen(p, position, ware, gebindeId) : p)),
+      ),
+    }));
+    setWareZuordnenKey(null);
+  };
+  const zuordnungMerken = (key: string) => aendern((f) => zuordnungMerkenUmschalten(f, key));
   const postenEntfernen = (key: string) =>
     aendern((f) => {
       const rest = f.posten.filter((x) => x.key !== key);
@@ -629,6 +691,25 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
     postenAendern(key, warePatch(waren, aufwand, ware.id, saetzeAm));
     fokusAnzahl(key);
   };
+  // A Ware edited in the Beleg: reload the list, then select a Gebinde added meanwhile in the item (see
+  // `gebindeNachWareBearbeitung`).
+  const wareBearbeitet = async (key: string, vorher: BelegWareDto) => {
+    await qc.invalidateQueries({ queryKey: finanzenKeys.belegWaren });
+    const nachher = (qc.getQueryData<BelegWareDto[]>(finanzenKeys.belegWaren) ?? []).find(
+      (w) => w.id === vorher.id,
+    );
+    const p = form.posten.find((x) => x.key === key);
+    if (!p) return;
+    const patch = gebindeNachWareBearbeitung(vorher, nachher, p.gebindeId, p);
+    if (patch) postenAendern(key, patch);
+  };
+  const wareBearbeitenFn = can('waren:verwalten')
+    ? (key: string) => {
+        const p = form.posten.find((x) => x.key === key);
+        const ware = (belegWaren.data ?? []).find((w) => w.id === p?.wareId);
+        if (ware) setWareBearbeiten({ key, ware });
+      }
+    : undefined;
   const postenHinzu = (art: BelegPostenArt = 'ware') => {
     const neu = neuerPosten(
       form.posten.filter((p) => p.art === art).at(-1)?.steuersatz ??
@@ -937,6 +1018,7 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
                       eRechnung.modell!,
                       i,
                       eRechnungKategorieId(f, eRechnung.kategorieId),
+                      eRechnung.zuordnungen,
                     ),
                   )
                 }
@@ -947,6 +1029,7 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
                       f,
                       eRechnung.modell!,
                       eRechnungKategorieId(f, eRechnung.kategorieId),
+                      eRechnung.zuordnungen,
                     ),
                   )
                 }
@@ -957,6 +1040,9 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
                 }
                 anlegenLaeuft={rsAusRechnung.isPending}
                 anlegenFehler={rsAusRechnung.isError ? fehlerText(rsAusRechnung.error) : null}
+                archivierterId={archivierterId}
+                onArchivierungAufheben={(id) => rsAktivieren.mutate(id)}
+                aufhebenLaeuft={rsAktivieren.isPending}
               />
             )}
 
@@ -995,6 +1081,9 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
                   versucht={versucht}
                   eigenbeleg={eigenbeleg}
                   onNeueWare={neueWareFn}
+                  onZuordnungMerken={zuordnungMerken}
+                  onWareZuordnen={eRechnung?.modell ? setWareZuordnenKey : undefined}
+                  onWareBearbeiten={wareBearbeitenFn}
                   onAendern={postenAendern}
                   onEntfernen={postenEntfernen}
                 />
@@ -1016,6 +1105,11 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
                       versucht={versucht}
                       kannEntfernen={form.posten.length > 1}
                       onNeueWare={neueWareFn}
+                      onZuordnungMerken={() => zuordnungMerken(p.key)}
+                      onWareZuordnen={
+                        eRechnung?.modell ? () => setWareZuordnenKey(p.key) : undefined
+                      }
+                      onWareBearbeiten={wareBearbeitenFn && (() => wareBearbeitenFn(p.key))}
                       onAendern={(patch) => postenAendern(p.key, patch)}
                       onEntfernen={() => postenEntfernen(p.key)}
                     />
@@ -1317,6 +1411,12 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
             privatMitglied={
               (mitglieder.data ?? []).find((m) => m.sub === form.privatMitgliedId) ?? null
             }
+            zuordnungen={gemerkteZuordnungen(
+              gefuellt,
+              eRechnung?.modell ?? null,
+              belegWaren.data ?? [],
+              nameVon,
+            )}
             warnungen={warnungen}
             laeuft={buchen.isPending}
             fehler={
@@ -1330,11 +1430,29 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
             onClose={() => setDialog(false)}
           />
         )}
+        {wareZuordnenKey && wareZuordnenPosition && (
+          <WareZuordnenDialog
+            position={wareZuordnenPosition}
+            waren={belegWaren.data ?? []}
+            wareBearbeitenErlaubt={can('waren:verwalten')}
+            onZuordnen={(wareId, gebindeId) =>
+              wareZuordnenAnwenden(wareZuordnenKey, wareZuordnenPosition, wareId, gebindeId)
+            }
+            onClose={() => setWareZuordnenKey(null)}
+          />
+        )}
         {neueWare && (
           <BelegNeueWare
             name={neueWare.name}
             onAngelegt={(ware) => void wareAngelegt(neueWare.key, ware)}
             onClose={() => setNeueWare(null)}
+          />
+        )}
+        {wareBearbeiten && (
+          <BelegWareBearbeiten
+            wareId={wareBearbeiten.ware.id}
+            onGespeichert={() => void wareBearbeitet(wareBearbeiten.key, wareBearbeiten.ware)}
+            onClose={() => setWareBearbeiten(null)}
           />
         )}
         {verwerfen && (

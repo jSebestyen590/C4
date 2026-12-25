@@ -12,6 +12,7 @@ import {
 } from './finanzen';
 import type { ERechnung, ERechnungPruefung } from './eRechnung/eRechnungTypen';
 import type { ERechnungVorschlag } from './eRechnung/eRechnungVorbelegung';
+import type { PositionsZuordnung } from './eRechnung/eRechnungZuordnung';
 import {
   steuersaetzeAm,
   steuersatzArtSchema,
@@ -180,6 +181,11 @@ export const belegPostenKategorieSchema = z.object({
   text: artikelFeld,
   /** Index of the position in the stored e-invoice this item comes from (`ERechnung.positionen`). */
   eRechnungPosition: z.number().int().min(0).max(9999).optional(),
+  /**
+   * E-invoice items only: remember the mapping (Ware/Artikel/Kategorie as in this item) for the
+   * Rechnungssteller when booking. Absent = off.
+   */
+  zuordnungMerken: z.boolean().optional(),
   anzahlMilli: anzahlMilliFeld,
   einzelpreisCent: centFeld,
   gesamtCent: gesamtFeld,
@@ -199,6 +205,13 @@ export const belegPostenWareSchema = z.object({
   gebindeId: nullish(z.string().min(1)),
   /** Aufwand Konto; suggested from the Warengruppe, required when booking. */
   kategorieId: nullish(z.string().min(1)),
+  /** Index of the position in the stored e-invoice this item comes from (`ERechnung.positionen`). */
+  eRechnungPosition: z.number().int().min(0).max(9999).optional(),
+  /**
+   * E-invoice items only: remember the mapping (Ware/Artikel/Kategorie as in this item) for the
+   * Rechnungssteller when booking. Absent = off.
+   */
+  zuordnungMerken: z.boolean().optional(),
   /** Number of Gebinde in thousandths. */
   anzahlMilli: anzahlMilliFeld,
   /** Price per Gebinde without deposit. */
@@ -221,6 +234,11 @@ export const belegPostenLeergutSchema = z.object({
   text: textFeld,
   /** Index of the position in the stored e-invoice this item comes from (`ERechnung.positionen`). */
   eRechnungPosition: z.number().int().min(0).max(9999).optional(),
+  /**
+   * E-invoice items only: remember the mapping (Ware/Artikel/Kategorie as in this item) for the
+   * Rechnungssteller when booking. Absent = off.
+   */
+  zuordnungMerken: z.boolean().optional(),
   anzahlMilli: anzahlMilliFeld,
   einzelpreisCent: centFeld.min(0, 'Der Pfand je Stück darf nicht negativ sein.'),
   preisFormel: preisFormelFeld,
@@ -301,6 +319,8 @@ export const belegEntwurfSchema = z.object({ daten: belegEntwurfDatenSchema });
 
 /** Body of `POST /api/finanzen/einreichungen` (a member submits a Beleg; always an Auslage). */
 export const belegEinreichenSchema = z.object({
+  /** Same key for a retry of the same submission (bad connection): the server then submits only once. */
+  idempotenzSchluessel,
   datei: belegDateiSchema,
   belegdatum: finanzDatumSchema.refine(
     (d) => d <= heuteBerlin(),
@@ -742,11 +762,7 @@ export function belegVereinsPosten<T extends Pick<BelegEntwurfDaten, 'posten' | 
     ...daten,
     posten: daten.posten.filter(
       (p) =>
-        !(
-          (p.art === 'kategorie' || p.art === 'leergut') &&
-          p.eRechnungPosition !== undefined &&
-          set.has(p.eRechnungPosition)
-        ),
+        !(p.art !== undefined && p.eRechnungPosition !== undefined && set.has(p.eRechnungPosition)),
     ),
   };
 }
@@ -933,6 +949,9 @@ export interface EinreichungDetailDto extends EinreichungDto {
   dateiUrl: string | null;
   dateiName: string | null;
   dateiTyp: string | null;
+  /** What the API read from an XML / ZUGFeRD file (read-only view for the member); null for other files. */
+  eRechnung: ERechnung | null;
+  eRechnungPruefung: ERechnungPruefung | null;
   /** True while the member can still withdraw it (`DELETE`). */
   zurueckziehbar: boolean;
   /** The Posten the member entered (or of the booked Beleg). */
@@ -1139,6 +1158,30 @@ export interface RechnungsstellerDto {
   /** Matches incoming e-invoices (USt-IdNr. first, then Steuernummer, then the name). */
   ustId: string | null;
   steuernummer: string | null;
+  /** Number of stored position mappings (E-Rechnung). */
+  zuordnungAnzahl: number;
+}
+
+/** One stored position mapping of a Rechnungssteller, for the list and for deleting. */
+export interface PositionsZuordnungDto {
+  id: string;
+  schluesselArt: 'artikelnummer' | 'gtin' | 'text';
+  schluessel: string;
+  /** Last invoice text (display only). */
+  text: string;
+  ziel:
+    | {
+        art: 'ware';
+        wareId: string;
+        wareName: string;
+        gebindeId: string;
+        gebindeBezeichnung: string;
+      }
+    | { art: 'kategorie'; artikel: string; kategorieId: string; kategorieName: string };
+  gemerktAm: string;
+  gemerktVon: FinanzMitgliedDto | null;
+  belegId: string | null;
+  belegNummer: string | null;
 }
 
 export interface BelegWarnungDto {
@@ -1360,6 +1403,8 @@ export type ERechnungLesenDto =
       vorschlag: ERechnungVorschlag | null;
       /** Existing Rechnungssteller matched by USt-IdNr., Steuernummer or name. */
       rechnungsstellerId: string | null;
+      /** The match is archived: not used as `rechnungsstellerId`, the form offers to restore it. */
+      archivierterRechnungssteller: { id: string; name: string } | null;
       /** Without a match: the seller of the invoice, to offer creating it. */
       neuerRechnungssteller: NeuerRechnungssteller | null;
       dublette: BelegDubletteDto | null;
@@ -1367,6 +1412,8 @@ export type ERechnungLesenDto =
       bezugBeleg: BelegDubletteDto | null;
       /** Kategorie of the first Kategorie item of the last Beleg of the Rechnungssteller. */
       kategorieId: string | null;
+      /** Mappings of the Rechnungssteller (usable ones only), already applied in `vorschlag`. */
+      zuordnungen: PositionsZuordnung[];
     };
 
 /** Result of booking a draft. */

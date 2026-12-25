@@ -16,7 +16,12 @@ import { useMemo, useState } from 'react';
 import { baumBauen, type BaumEintrag } from '@c4/shared';
 import { AktionsMenue } from './AktionsMenue';
 import { useAuth } from './auth';
-import { BaumKnotenFormular, type BaumKnoten, type BaumTexte } from './BaumKnotenFormular';
+import {
+  BaumKnotenFormular,
+  type BaumKnoten,
+  type BaumTexte,
+  type BaumZusatzHook,
+} from './BaumKnotenFormular';
 import { LoeschenDialog } from './LoeschenDialog';
 import { fehlerAnzeigen } from './warenApi';
 
@@ -25,7 +30,10 @@ export interface BaumApi {
   /** All nodes including archived ones. */
   laden: () => Promise<BaumKnoten[]>;
   /** Creates (`id` null) or updates a node. */
-  speichern: (id: string | null, json: { name: string; parentId: string | null }) => Promise<void>;
+  speichern: (
+    id: string | null,
+    json: { name: string; parentId: string | null },
+  ) => Promise<string | void>;
   archivieren: (id: string, archiviert: boolean) => Promise<void>;
   loeschen: (id: string) => Promise<void>;
 }
@@ -39,6 +47,8 @@ export interface BaumKonfiguration {
   invalidieren: QueryKey;
   /** Permission needed to change the tree. */
   recht: 'waren:verwalten' | 'inventar:verwalten';
+  /** Optional extra form field (e.g. the Kategorie of a Warengruppe). */
+  useZusatz?: BaumZusatzHook;
   /** Validates the form input (`warengruppeSchema`, `kategorieSchema`). */
   schema: {
     safeParse: (v: unknown) => { success: boolean; error?: { issues: { message: string }[] } };
@@ -206,6 +216,7 @@ export function BaumVerwaltung({ konfig }: Readonly<{ konfig: BaumKonfiguration 
           texte={texte}
           schema={schema}
           speichern={api.speichern}
+          useZusatz={konfig.useZusatz}
           invalidieren={invalidieren}
           onClose={() => setFormular(null)}
         />

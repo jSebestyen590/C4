@@ -141,6 +141,10 @@ test('Protokoll-Suche', async ({ page, request }) => {
   await expect(page.getByLabel('Es wird gesucht')).toBeHidden();
   await page.getByRole('button', { name: /^Filter/ }).click();
   await page.getByRole('combobox', { name: 'Von (Jahr)', exact: true }).click();
+  // The years come from the protocol list (own request); `allTextContents` does not wait for the options.
+  for (const jahr of ['2008', '2009']) {
+    await expect(page.getByRole('option', { name: jahr, exact: true })).toBeVisible();
+  }
   const jahre = (await page.getByRole('option').allTextContents()).map(Number).filter(Boolean);
   expect(jahre).toContain(2008);
   expect(jahre).toContain(2009);

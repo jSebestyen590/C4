@@ -228,6 +228,12 @@ Einen Entwurf bearbeitet immer nur **ein Tab** (Seite im Browser) gleichzeitig; 
   „Das Protokoll ist jetzt frei, du kannst es bearbeiten.“ Bekommt der Autosave die Sperr-409, hört er auf zu speichern und die Seite
   wechselt in diese Ansicht (nicht gespeicherte lokale Änderungen gehen beim Neuladen verloren). Code: `useProtokollSperre.ts`
   (Hook, in `ProtokollPage`), `protokoll/SperreHinweis.tsx`, `useProtokollAutosave.ts`.
+- **Verlassen der Seite:** Die Freigabe wartet auf das letzte Speichern (`verlassen` im Autosave: speichert sofort, nach einem
+  Fehlschlag mit den Wiederholungen nach 2, 5 und 10 s, danach gibt es auf); erst dann geht `DELETE`. Sonst käme das Speichern nach
+  der Freigabe und bekäme 409. `pagehide` gibt weiter sofort frei. Kommt jemand während des Abschieds zum selben Protokoll zurück,
+  wartet der neue Aufruf ihn ab, nimmt die Sperre danach und lädt die Version neu (`beiFrei`).
+- **Abschließen gesperrt:** Unter der Knopfzeile steht der Grund: „Abschließen geht ab Beginn der Sitzung.“ oder, bei fremder
+  Sperre, „Abschließen geht erst, wenn das Protokoll wieder frei ist.“ (nur einer, der erste hat Vorrang).
 - **Löschen:** `DELETE /api/protokolle/:id` gibt 409 (gleiche Form wie oben), solange ein anderer Tab eine gültige Sperre hält; der eigene Tab, eine freie oder abgelaufene Sperre erlauben es.
 - **Verlorene Änderungen:** Wer die Sperre verliert, verliert beim Neuladen lokale, noch nicht gespeicherte Änderungen (bewusst so entschieden).
 - **Speicher:** Spalten `sperre_sub`, `sperre_tab`, `sperre_bis` an `protokolle` (Migrationen 0163–0165).

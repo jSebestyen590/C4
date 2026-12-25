@@ -21,6 +21,7 @@ import {
   EUER_ZEILEN,
   KONTO_ART_LABELS,
   KONTO_ARTEN,
+  istSystemKonto,
   type KontoDto,
 } from '@c4/shared';
 import { AktionsMenue } from '../AktionsMenue';
@@ -103,7 +104,8 @@ export function FinanzenKontenPage() {
           text: k.archiviert ? 'Wiederherstellen' : 'Archivieren',
           icon: k.archiviert ? <IconArchiveOff size={18} /> : <IconArchive size={18} />,
           onClick: () => archivMutation.mutate(k),
-          sichtbar: darfVerwalten,
+          // System accounts are never archived (the API refuses it); restoring is always possible.
+          sichtbar: darfVerwalten && (k.archiviert || !istSystemKonto(k.id)),
           trenner: true,
         },
       ]}
