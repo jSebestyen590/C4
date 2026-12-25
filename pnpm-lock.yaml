@@ -296,8 +296,8 @@ importers:
         specifier: ^7.2.0
         version: 7.2.0
       nodemailer:
-        specifier: ^10.6.7
-        version: 10.6.7
+        specifier: ^11.1.0
+        version: 11.1.0
       pg:
         specifier: ^8.23.1
         version: 8.23.1
@@ -363,8 +363,8 @@ importers:
         specifier: ^2.15.0
         version: 2.15.0
       nodemailer:
-        specifier: ^10.6.7
-        version: 10.6.7
+        specifier: ^11.1.0
+        version: 11.1.0
       pdf-lib:
         specifier: ^1.17.1
         version: 1.17.1
@@ -2691,6 +2691,10 @@ packages:
 
   nodemailer@10.6.7:
     resolution: {integrity: sha512-oM3qCUHeOdWD7Y88IymeI/zl33dbg585hKl49e1inGhb5Z9fSOGSdrXXTCkbw6389t6Dhwf369nyF1z2tGnvLQ==}
+    engines: {node: '>=20.0.0'}
+
+  nodemailer@11.1.0:
+    resolution: {integrity: sha512-Bg69Z1Pb+k6fYoeoyJsNLmRWflW+sINpDq8+Ad5QDyEOT32qk/NpH6elDIqkrcEe7PHLrlRN+RJZp6z0nDFN0w==}
     engines: {node: '>=20.0.0'}
 
   normalize-svg-path@1.1.0:
@@ -5732,6 +5736,8 @@ snapshots:
   node-releases@2.0.57: {}
 
   nodemailer@10.6.7: {}
+
+  nodemailer@11.1.0: {}
 
   normalize-svg-path@1.1.0:
     dependencies:

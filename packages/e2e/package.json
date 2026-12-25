@@ -12,7 +12,7 @@
     "@types/node": "^26.6.12",
     "@types/nodemailer": "^8.0.2",
     "imapflow": "^2.15.0",
-    "nodemailer": "^10.6.7",
+    "nodemailer": "^11.1.0",
     "pdf-lib": "^1.17.1"
   }
 }
