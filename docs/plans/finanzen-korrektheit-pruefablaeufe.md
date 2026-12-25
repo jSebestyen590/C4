@@ -6,7 +6,7 @@ Durchlaufen am 25.12.2026 auf dev. Format und Umgang: `CLAUDE.md`, Abschnitt „
 
 ### Beleg einreichen mit verlorener Antwort
 
-Route: /belege/einreichen · Breite: Telefon · Spec: ja
+Route: /belege/einreichen · Breite: Telefon · Spec: beleg-einreichen.spec.ts
 Vorbedingung: angemeldetes Mitglied; die erste Antwort auf `POST /api/finanzen/einreichungen` bricht ab, der Request kommt aber an
 
 1. Button „Datei wählen“, PNG wählen, im Dialog „Abschnitt zuschneiden“ Button „Übernehmen“
@@ -18,7 +18,7 @@ Erwartet: „Dein Beleg wurde eingereicht.“; zweiter POST mit gleichem `idempo
 
 ### Beleg-Entwurf anlegen, ändern, verwerfen
 
-Route: /finanzen/belege/neu · Breite: Telefon · Spec: ja
+Route: /finanzen/belege/neu · Breite: Telefon · Spec: beleg-einreichen.spec.ts
 Vorbedingung: Finanzer:in
 
 1. „Rechnungsnummer“ = „E2E Entwurf“, Feld verlassen. Erwartet: „Entwurf gespeichert“, URL `/finanzen/belege/entwurf/…`
@@ -29,7 +29,7 @@ Erwartet: zurück auf /finanzen/belege, der Entwurf ist weg.
 
 ### Eingereichten Beleg mit Grund verwerfen
 
-Route: /finanzen/belege · Breite: Telefon · Spec: ja
+Route: /finanzen/belege · Breite: Telefon · Spec: beleg-einreichen.spec.ts
 Vorbedingung: eine eigene Einreichung „E2E“
 
 1. Einreichung in der Liste „Eingereicht“ öffnen, Button „Verwerfen“
@@ -39,7 +39,7 @@ Erwartet: Status verworfen mit Grund „E2E Grund“.
 
 ### Erstatteten Auslagen-Beleg stornieren
 
-Route: /finanzen/belege/neu · Breite: Desktop · Spec: ja
+Route: /finanzen/belege/neu · Breite: Desktop · Spec: finanzen-korrektheit.spec.ts
 Vorbedingung: Mitglied Testuser2, PNG-Datei
 
 1. Datei hochladen, im Dialog „Abschnitt zuschneiden“ Button „Übernehmen“
@@ -54,7 +54,7 @@ Erwartet: Der Beleg zeigt „STORNIERT“.
 
 ### Konto mit Saldo archivieren
 
-Route: /finanzen/konten · Breite: Desktop · Spec: ja
+Route: /finanzen/konten · Breite: Desktop · Spec: finanzen-korrektheit.spec.ts
 
 1. „Konto anlegen“: „Name“ = „E2E Fach“, „Art“ = Bargeld, „Übergeordnetes Konto“ = Safe
 2. Umbuchung 1,00 von „Bank (Fyrst)“ nach „E2E Fach“
@@ -65,7 +65,7 @@ Erwartet: Konto nicht mehr in der Liste; „Aktionen für Safe“ enthält kein 
 
 ### SumUp-Tag buchen und stornieren
 
-Route: /finanzen/sumup · Breite: Desktop · Spec: ja
+Route: /finanzen/sumup · Breite: Desktop · Spec: finanzen-korrektheit.spec.ts
 Vorbedingung: offener, buchbarer Tag
 
 1. „Buchen“ in der Zeile, im Dialog „SumUp-Zahlungen buchen“ Button „Jetzt buchen“. Erwartet: Tag verschwindet, Saldo steigt
@@ -75,7 +75,7 @@ Erwartet: Der Tag ist wieder buchbar, Saldo wie vorher.
 
 ### Zwei Kassenabrechnungen für ein Event
 
-Route: /finanzen/kassen · Breite: Desktop · Spec: ja
+Route: /finanzen/kassen · Breite: Desktop · Spec: finanzen-korrektheit.spec.ts
 
 1. „Kasse anlegen“: „Name“ = „E2E Kasse“, Standard-Erlöskonto und Standard-Ziel-Fach wählen
 2. Event anlegen (Sonderevent), dort „Kasse zählen“: E2E Kasse, 5,00 € einmal, „Weiter“, „Speichern“
