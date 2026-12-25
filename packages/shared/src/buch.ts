@@ -228,8 +228,12 @@ export interface BuchTarifDto {
   erstelltAm: string;
 }
 
+/** Kind of a Buch entry: normal entry or carried-over balance (Übernahme). */
+export type BuchEintragArt = 'eintrag' | 'uebertrag';
+
 export interface BuchEintragDto {
   id: string;
+  art: BuchEintragArt;
   abrechnungId: string | null;
   /** This entry reverses the entry with the given id. */
   stornoVon: string | null;
