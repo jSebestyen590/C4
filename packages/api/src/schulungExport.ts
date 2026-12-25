@@ -5,8 +5,9 @@ import type { SchulungenStore } from './schulungen';
 
 /**
  * Daily export of the Schulungen chain (docs/schulungen.md): all entries since the last export as
- * canonical JSON lines to `schulungen/export/<date>.jsonl` (skipped without new entries) and the
- * chain head to `schulungen/anker/<date>.json`, same bucket as the Finanzarchiv.
+ * canonical JSON lines to `schulungen/export/<date>-<von>-<bis>.jsonl` (skipped without new
+ * entries) and the chain head to `schulungen/anker/<date>-<bis>.json`, same bucket as the
+ * Finanzarchiv. The sequence range in the key makes a retry on the same day idempotent.
  */
 export async function schulungExport(
   deps: {
@@ -23,11 +24,11 @@ export async function schulungExport(
   const kopfHash = letzte?.hash ?? zaehler.letzterHash;
   if (eintraege.length > 0)
     await deps.archiv.exportSchreiben(
-      `schulungen/export/${datum}.jsonl`,
+      `schulungen/export/${datum}-${vonSeq + 1}-${bisSeq}.jsonl`,
       eintraege.map((e) => schulungsExportZeile(e) + '\n').join(''),
     );
   const erstelltAm = jetzt.toISOString();
-  const schluessel = `schulungen/anker/${datum}.json`;
+  const schluessel = `schulungen/anker/${datum}-${bisSeq}.json`;
   await deps.archiv.exportSchreiben(
     schluessel,
     JSON.stringify({ bis_seq: bisSeq, kopf_hash: kopfHash, erstellt_am: erstelltAm }),
@@ -39,7 +40,7 @@ export async function schulungExport(
 /**
  * Runs the Finanzen and the Schulungen export as two independent steps: a failure of one does not
  * stop the other. When at least one failed, it throws afterwards (both messages), so the Lambda
- * error stays visible (async retries are off, no double anchor).
+ * error stays visible (async retries are off; a rerun the same day writes the same keys).
  */
 export async function exporteAusfuehren(schritte: {
   finanzen: () => Promise<{ neu: number; bisSeq: number }>;

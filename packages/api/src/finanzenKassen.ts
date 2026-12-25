@@ -107,6 +107,22 @@ export interface AbrechnungKurz {
   storniert: boolean;
 }
 
+/**
+ * Per Kasse the sum of the amounts of all Abrechnungen (not reversed) that booked the event.
+ * One event can be booked by several Abrechnungen of the same Kasse; each adds its amount.
+ */
+export function abgerechneteBetraege(
+  zeilen: readonly { kontoId: string; buchungId: string | null; betragCent: number }[],
+  storniert: ReadonlySet<string | null>,
+): Map<string, number> {
+  const summe = new Map<string, number>();
+  for (const z of zeilen) {
+    if (z.buchungId !== null && storniert.has(z.buchungId)) continue;
+    summe.set(z.kontoId, (summe.get(z.kontoId) ?? 0) + z.betragCent);
+  }
+  return summe;
+}
+
 /** The newest Abrechnung that is not reversed. */
 export const letzteAbrechnung = (liste: readonly AbrechnungKurz[]): AbrechnungKurz | undefined =>
   [...liste]

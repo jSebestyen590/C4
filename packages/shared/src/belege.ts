@@ -319,6 +319,8 @@ export const belegEntwurfSchema = z.object({ daten: belegEntwurfDatenSchema });
 
 /** Body of `POST /api/finanzen/einreichungen` (a member submits a Beleg; always an Auslage). */
 export const belegEinreichenSchema = z.object({
+  /** Same key for a retry of the same submission (bad connection): the server then submits only once. */
+  idempotenzSchluessel,
   datei: belegDateiSchema,
   belegdatum: finanzDatumSchema.refine(
     (d) => d <= heuteBerlin(),

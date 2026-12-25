@@ -1857,6 +1857,8 @@ export const finBelegEntwuerfe = pgTable('fin_beleg_entwuerfe', {
   mail: text('mail'),
   /** Archive key of the raw mail (`belege/eingang/<sha256>.eml`). */
   mailSchluessel: text('mail_schluessel'),
+  /** Idempotency key of a member submission (unique, null = no submission); goes away with the draft. */
+  idempotenzSchluessel: text('idempotenz_schluessel'),
 });
 export type FinBelegEntwurfRow = typeof finBelegEntwuerfe.$inferSelect;
 

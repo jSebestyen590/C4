@@ -75,7 +75,12 @@ Tabelle `fin_konten`: `id`, `name`, `art`, `parent_id`, `stueckelung`, `steuersa
   Einnahmenüberschussrechnung zu, gepflegt im Kontenformular. Die Liste steht in
   `packages/shared/src/finanzenEuer.ts`. Siehe „Auswertungen“.
 - **Archivieren statt löschen:** Archivierte Konten erscheinen nicht mehr in der Liste (Schalter
-  „Archivierte anzeigen“) und nehmen keine neuen Buchungen an; ihre Zeilen bleiben.
+  „Archivierte anzeigen“) und nehmen keine neuen Buchungen an; ihre Zeilen bleiben. **Archivieren** (nicht das
+  Wiederherstellen) geht nur bei **Saldo 0 und leerer Stückelung** des Kontos selbst (bei Unterkonten zählt nur
+  der eigene Saldo) und **nie bei Systemkonten** (`SYSTEM_KONTO_IDS` in `packages/shared/src/finanzen.ts`: alle per
+  Migration angelegten Konten wie `safe`, `bank`, `auslagen`, `sumup`); sonst 409 mit Meldung (Regel
+  `archivierenFehler`). Die Prüfung läuft in einer Transaktion, die den Journal-Zähler berührt, damit eine
+  gleichzeitige Buchung kollidiert (DSQL: sonst Write Skew). Der Kontenplan blendet „Archivieren“ bei Systemkonten aus.
 - **Art, Stückelung und Übergeordnet** lassen sich nur ändern, solange keine Buchungszeile auf dem
   Konto liegt (sonst 409). Name, Steuersatz und Archivierung gehen immer.
 - Der Saldo je Konto (`saldoCent`) ist die Summe seiner Zeilen, `saldoGesamtCent` zusätzlich die seiner
@@ -218,8 +223,9 @@ schreiben; das Archiv kann er nicht ändern. Deshalb prüft `pruefeArchiv` zusä
   Buchungen nach dem letzten Export sind kein Fehler, das Ergebnis zählt sie als `nichtExportiert`.
 - `anker/*.json` und `festschreibung/*.json`: der Datenbank-Hash bei `bis_seq` muss dem `kopf_hash` entsprechen.
 - Alle Versionen der Objekte unter `export/`, `anker/` und `festschreibung/` werden gelesen. Mehrere Versionen
-  eines Exports oder Ankers sind ein Fehler („Archiv überschrieben“). Festschreibungs-Objekte dürfen identisch
-  neu geschrieben worden sein (ohne `erstellt_am`), etwa nach einem abgebrochenen Lauf.
+  eines Objekts sind in Ordnung, wenn der Inhalt gleich ist (JSON ohne `erstellt_am`, Export-Zeilen wörtlich), etwa
+  nach einem abgebrochenen Lauf am selben Tag. Unterschiedlicher Inhalt ist ein Fehler („Archiv überschrieben“,
+  `archivVersionenVerschieden` in `packages/shared/src/finanzen.ts`). Der Zähler der Festschreibungen zählt Monate.
 - Jede Beleg-Datei der Kette: die SHA-256-Prüfsumme in S3 (`HeadObject`) muss dem Hash in der Buchung entsprechen
   (auch fehlende Dateien sind ein Fehler).
 
@@ -263,8 +269,9 @@ Je Monat schließt `finanzen:verwalten` das Journal ab (Seite `/finanzen/festsch
   Ein Storno einer Buchung aus einem festgeschriebenen Monat bucht in einem offenen Monat; die alte Buchung bleibt unverändert.
 - **Ablauf:** `POST /api/finanzen/festschreibungen` (`{ monat, idempotenzSchluessel }`) schreibt in einer Transaktion
   (mit Zählerzeile, damit parallele Buchungen kollidieren und wiederholt werden) die Zeile und legt im Archiv
-  `festschreibung/<JJJJ-MM>.jsonl` (alle Buchungen bis `bis_seq`) und `festschreibung/<JJJJ-MM>.json` (Monat,
-  `bis_seq`, `kopf_hash`) ab. Wiederholung für denselben Monat: 200 mit `wiederholt`. „Kette prüfen“ gleicht diese Objekte ab.
+  `festschreibung/<JJJJ-MM>-<bis_seq>.jsonl` (alle Buchungen bis `bis_seq`) und `festschreibung/<JJJJ-MM>-<bis_seq>.json`
+  (Monat, `bis_seq`, `kopf_hash`) ab. Scheitert der Versuch am Zähler (Buchung dazwischen), bleibt der alte Stand unter
+  seinem eigenen Schlüssel liegen; der zweite Versuch schreibt mit höherem `bis_seq` neue Objekte. Wiederholung für denselben Monat: 200 mit `wiederholt`. „Kette prüfen“ gleicht diese Objekte ab.
 - **Hinweise** vor dem Festschreiben (blockieren nicht, Bestätigung nötig): Beleg-Entwürfe und Einreichungen mit
   Belegdatum im Monat, Events im Monat mit Kassenzählung ohne Abrechnung, offene Eingänge im Posteingang (`posteingang_offen`,
   Mail-Eingang bis Monatsende, noch nicht übernommen oder verworfen).
@@ -395,7 +402,8 @@ erscheint wie jedes Fach unter „Bargeld“ und wird mit Umbuchen gefüllt. Rei
   nicht und werden mit ihm gelöscht.
 - **Einnahmen am Event** (für alle mit `kasse:zaehlen`, vom Server berechnet): je gezählter oder zugewiesener Kasse vor der Abrechnung der
   Vorschlag der Abrechnung (`eventKassenEinnahme`, „vorläufig“: neueste Zählung des Events minus die des vorigen Events seit der letzten nicht
-  stornierten Abrechnung, bzw. minus den Bestand), danach der gebuchte Betrag aus `fin_kassenabrechnung_events` („abgerechnet“; nach Storno
+  stornierten Abrechnung, bzw. minus den Bestand), danach der gebuchte Betrag aus `fin_kassenabrechnung_events` („abgerechnet“; haben mehrere nicht stornierte
+  Abrechnungen derselben Kasse das Event gebucht, zählt die **Summe** ihrer Beträge; nach Storno
   wieder der Vorschlag). Die Summe zählt alle Kassen des Events; eine zugewiesene, noch nicht gezählte Kasse macht sie „unvollständig“.
 - **Abrechnung** (`finanzen:buchen`): Die Finanzer:in zählt die Kasse (Ist). `Soll` ist der Bestand laut Buchhaltung,
   **Einnahme = Ist − Soll** (darf negativ sein). Die **gesamte** Einnahme geht auf **ein** Erlöskonto (Standard der Kasse,
@@ -555,6 +563,7 @@ Entwürfe, Buchen, Erstattung und Rechnungssteller `finanzen:buchen`, Einreichen
 - **Warengruppe → Kategorie:** `warengruppen.kategorie_id` (Aufwandskonto, nullable) wird an Untergruppen vererbt (nächster Vorfahr mit
   Zuordnung). Gepflegt auf `/finanzen/warengruppen-kategorien` (Link von der Belege-Seite, Ändern `finanzen:buchen`).
   **Standardkategorie speichern:** Weicht bei einem Ware-Posten die gewählte Kategorie von der der Warengruppe ab (`standardKategorieAnbieten`), steht neben dem Kategorie-Feld (Tabelle und Karte) das Icon „Als Standardkategorie der Warengruppe speichern“ (`StandardKategorieSpeichern`, `finanzen:buchen`). Nach der Rückfrage „Soll X als Standardkategorie der Warengruppe Y hinterlegt werden?“ setzt es `PUT /finanzen/warengruppen/:id/kategorie`; das Icon verschwindet, sobald beide gleich sind. Im Ware-Formular lässt sich die Kategorie der Warengruppe ebenfalls ändern (siehe [waren.md](./waren.md)).
+- **Idempotenz der Einreichung:** `POST /finanzen/einreichungen` verlangt `idempotenzSchluessel` (UUID, die Seite hält sie je Inhalt, bis die Einreichung klappt). Ein Wiederholen mit demselben Schlüssel (schlechtes Netz) liefert 200 mit der Id der ersten Einreichung, ohne zweite Einreichung und ohne zweiten Push; der Schlüssel liegt in `fin_beleg_entwuerfe.idempotenz_schluessel` (eindeutiger Index, NULL mehrfach erlaubt) und gilt je Einreichende:n. Grenze: Er hängt am Entwurf und fällt mit ihm weg, wenn er gebucht oder zurückgezogen wird; ein spätes Wiederholen danach legt eine neue Einreichung an.
 - **Einreichen durch Mitglieder:** Auf `/belege/einreichen` (Handy zuerst) lädt ein Mitglied Foto/Datei hoch und gibt Belegdatum und
   Gesamtbetrag an (Pflicht; der Betrag darf auch 0 oder negativ sein; Belegdatum nicht in der Zukunft, Sätze nach Datum); optional Rechnungssteller (Auswahl oder freier Name als Vorschlag), Notiz und Posten: Kategorie-Posten (Artikel + Kategorie mit Vorschlägen und Info-i), **Ware-Posten** (Ware, Gebinde, Anzahl ohne Vorbelegung, Preis je Gebinde, im Preisfeld rechenbar wie in der Erfassung, z. B. `(7,99 + 4,50)/12`, ein exakter Preis wird als `gesamtCent` mitgeschickt; Pfand vorbelegt; Kategorie-Posten haben dort keine Anzahl) und **Leergut** (Anzahl = Rückgabe, Betrag negativ); neue Posten sind Ware, „Aufteilen (optional)“ ist ab dem ersten Posten immer offen (vorher einklappbar), damit Fehler sichtbar sind. Bei Ware-Posten setzt die API die Kategorie aus der Warengruppe (das Mitglied wählt sie nicht); fehlt sie, ergänzt die Finanzer:in sie vor dem Buchen. Die Auswahl (`/einreichungen/auswahl`) liefert dafür auch die Waren und `artikelVorschlaege`. Der
   Beleg ist immer eine **Auslage** (Zahler = Einreicher:in), kein Eigenbeleg. Es entsteht ein Entwurf mit `status = eingereicht`
@@ -564,6 +573,15 @@ Entwürfe, Buchen, Erstattung und Rechnungssteller `finanzen:buchen`, Einreichen
   „Erstattet“ aus der Erstattung. **Zurückziehen** (löschen) geht nur, solange der Beleg noch eingereicht und nicht in Bearbeitung ist
   (409 sonst); dann reicht man neu ein. Nach dem Einreichen kein Bearbeiten durch das Mitglied. **Verwerfen** durch die Finanzer:in:
   `POST /api/finanzen/beleg-entwuerfe/:id/verwerfen` mit Begründung (Pflicht; `verworfen_grund`, `_von`, `_am`), nur für eingereichte.
+  **Entwürfe ändern:** Speichern (`PUT`) geht nur bei Status `entwurf` und `eingereicht`, Löschen (`DELETE`) nur bei `entwurf` (die
+  Bedingung steht im WHERE; sonst 409, fehlender Entwurf 404). Eine Einreichung löscht man nicht, man verwirft sie mit Grund; ein
+  Posteingang-Eintrag wird zuerst übernommen.
+- **Datei vor dem Buchen prüfen:** `POST /api/finanzen/beleg-entwuerfe/:id/buchen` fragt vor der Transaktion das Archiv
+  (`dateiPruefsumme`), ob die Datei des Entwurfs mit passender SHA-256-Prüfsumme liegt (nur bei eingerichtetem Archiv und mit
+  Datei; ein Eigenbeleg ohne Datei fragt nicht). Fehlt sie oder stimmt die Prüfsumme nicht: 409 „Die Datei ist nicht
+  hochgeladen. …“; Archiv nicht erreichbar: 503. Eine Wiederholung nach erfolgreichem Buchen (Entwurf weg) antwortet weiter 200.
+- **Storno eines erstatteten Auslage-Belegs:** Solange eine nicht stornierte Erstattung den Beleg abdeckt, lehnt das Storno des Belegs ab
+  (409 „Storniere zuerst die Erstattung Nr. …“); die Prüfung läuft unter derselben Sperre wie die Erstattung (`erstattung:<mitglied>`).
 - **Reload-sicher:** Die Eingaben der Formulare überstehen ein Neuladen (`packages/web/src/entwurfSpeicher.ts`, `localStorage`): das
   Belegformular der Finanzer:in je Beleg (`beleg-neu`, `beleg-<id>`) und das Einreichen der Mitglieder (`beleg-einreichen`). Nach
   Speichern, Buchen oder Einreichen werden sie gelöscht. Die Dateivorschau beim Mitglieder-Einreichen wird nach einem Neuladen nicht
@@ -701,9 +719,9 @@ Entwürfe, Buchen, Erstattung und Rechnungssteller `finanzen:buchen`, Einreichen
   Der **Datei-Hash geht in den Buchungs-Hash** (`belege` in der kanonischen Form; Buchungen ohne Beleg behalten ihren alten Hash),
   „Kette prüfen“ lädt ihn mit. `FINANZARCHIV_BUCKET` ist optional: ohne Bucket lehnen Upload und Export ab.
 - **Täglicher Export/Anker:** Jeden Tag um 03:00 (Europe/Berlin, Schedule `finanz_export`, Zweig `finanz-export` in `lambda.ts`)
-  schreibt der Job `export/<JJJJ-MM-TT>.jsonl` (alle neuen Buchungen seit dem letzten Export, je Zeile das kanonische JSON
-  `{ hash, prev_hash, buchung }` mit Zeilen, Stückelung und Beleg-Hashes) und `anker/<JJJJ-MM-TT>.json`
-  (`{ bis_seq, kopf_hash, erstellt_am }`), danach eine Zeile in `fin_exporte`. Ohne neue Buchungen gibt es nur den Anker.
+  schreibt der Job `export/<JJJJ-MM-TT>-<von>-<bis>.jsonl` (alle neuen Buchungen seit dem letzten Export, je Zeile das kanonische JSON
+  `{ hash, prev_hash, buchung }` mit Zeilen, Stückelung und Beleg-Hashes) und `anker/<JJJJ-MM-TT>-<bis>.json`
+  (`{ bis_seq, kopf_hash, erstellt_am }`), danach eine Zeile in `fin_exporte`. Ohne neue Buchungen gibt es nur den Anker. `von` ist der letzte exportierte `seq`, `bis` der Kopf der Kette: Ein zweiter Lauf am selben Tag (etwa nach einem Fehler vor `fin_exporte`) schreibt dieselben Schlüssel mit gleichem Inhalt, eine neue Buchung dazwischen ergibt neue Schlüssel.
   Im selben Lauf läuft als zweiter, unabhängiger Schritt der Export der Schulungen-Kette (`schulungen/export/…`, `schulungen/anker/…`,
   ohne Startstichtag, siehe [schulungen.md](./schulungen.md#archiv)); scheitert einer der Schritte, läuft der andere trotzdem und der
   Lauf wirft danach (`exporteAusfuehren` in `schulungExport.ts`). Das Archiv hat damit die Präfixe `export/`, `anker/`, `festschreibung/`
@@ -824,6 +842,7 @@ Kartenzahlungen (Scheibe 7, Plan [plans/finanzen-sumup.md](./plans/finanzen-sumu
 - **Abruf:** Secret `c4-<env>-secrets`, Abschnitt `sumup` (JSON `{ "sumup": { apiKey, merchantCode?, abDatum } }`; ohne `merchantCode` fragt der Job `GET /v0.1/me`; Einrichtung im README). Der EventBridge-Job `{ "c4": "sumup-job" }` läuft stündlich; derselbe Abruf startet mit „Jetzt abrufen“ (`POST /api/finanzen/sumup/abruf`). Er liest Transaktionen der letzten 3 Tage und Auszahlungen der letzten 7 Tage vor dem letzten Stand, nie vor `abDatum`, höchstens 8 Seiten je Lauf (Zeitbudget); der Rest folgt im nächsten Lauf. Übernommen werden nur `SUCCESSFUL` und `REFUNDED`; `REFUND` und `CHARGE_BACK` zählen negativ. Doppelte Abrufe sind unschädlich (Schlüssel je Transaktion). Fehlt der Abschnitt, überspringt der Job.
 - **Prüfliste:** offene Transaktionen werden gruppiert: je Event, sonst je Geschäftstag (Tag endet um 06:00 Europe/Berlin). Event-Regel: Zeitpunkt in [Beginn, Ende + 3 h] eines nicht abgesagten Events; bei Überlappung gewinnt das zuletzt begonnene; sonst „ohne Event“ (markiert). Die Finanzer:in kann das Event je Gruppe ändern und einzelne Zahlungen abwählen. Ein Trinkgeld (`tip_amount ≠ 0`) ist nur ein Hinweis; der Betrag zählt komplett als Erlös.
 - **Buchung:** eine Buchung je Gruppe (`quelle_typ` `sumup`, mit Event): `sumup` +Brutto, `kartenerloese` −Brutto, Netto und USt (19 %) aus dem Brutto wie bei Barkassen. Ist die Summe 0, lässt sie sich nicht buchen. Nebenläufigkeit über `sperreBeruehren`-Schlüssel (Transaktionen), idempotent über den Schlüssel der Anfrage.
+- **Höchstzahl:** Eine Buchung nimmt höchstens `SUMUP_BUCHEN_MAX` = 1000 Zahlungen (400 darüber). Aurora DSQL erlaubt 3000 geänderte Zeilen je Transaktion; jede Zahlung schreibt zwei (Sperrzeile und Verknüpfung in `fin_sumup_zuordnungen`), dazu kommen rund sechs für die Buchung selbst (Buchung, 2 Zeilen, Journal-Zähler).
 - **Storno:** Wird die Buchung storniert, sind ihre Transaktionen wieder offen und erscheinen erneut in der Prüfliste.
 - **Auszahlungen:** Die Auszahlungszeilen werden zu Auszahlungen zusammengefasst und in der Seite als „offen“ angezeigt. Der Abgleich mit dem Bankumsatz (Gebühr als Aufwand auf `sumup-gebuehren`) ist noch nicht gebaut: Scheibe 6 (Konto) hängt `sumupAuszahlungFuerUmsatz` (Vorschlag), `planeSumupAuszahlung` (Buchungszeilen) und `offeneSumupAuszahlungen()` des Stores (alle in `packages/shared/src/finanzenSumup.ts` bzw. `packages/api/src/finanzenSumup.ts`) in die Bankzuordnung ein.
 - **Rechte:** Lesen `finanzen:lesen`; Abruf und Buchen `finanzen:buchen`.
@@ -961,7 +980,7 @@ eine geglückte Buchung erzeugt einen neuen.
 | `GET /api/finanzen/warengruppen-kategorien`                                       | `finanzen:lesen`                         | Warengruppen mit zugeordneter und geerbter Kategorie                                                                                                                                                                                                             |
 | `PUT /api/finanzen/warengruppen/:id/kategorie`                                    | `finanzen:buchen`                        | `{ kategorieId }` (Aufwandskonto oder `null`)                                                                                                                                                                                                                    |
 | `POST /api/finanzen/einreichungen/upload`                                         | `belege:einreichen`                      | wie `beleg-dateien/upload` für Mitglieder                                                                                                                                                                                                                        |
-| `POST /api/finanzen/einreichungen`                                                | `belege:einreichen`                      | Datei, Belegdatum, `betragCent`, optional Rechnungssteller, Notiz, Posten (Kategorie oder Ware); Zahlweg immer Auslage; 201 `{ id }`, Push `belege.eingereicht`                                                                                                  |
+| `POST /api/finanzen/einreichungen`                                                | `belege:einreichen`                      | `idempotenzSchluessel`, Datei, Belegdatum, `betragCent`, optional Rechnungssteller, Notiz, Posten (Kategorie oder Ware); Zahlweg immer Auslage; 201 `{ id }`, Push `belege.eingereicht`; Wiederholung mit gleichem Schlüssel 200, gleiche Id, kein Push          |
 | `GET /api/finanzen/einreichungen`, `/:id`                                         | `belege:einreichen`                      | eigene Einreichungen (Liste, Detail mit Status, Grund, Posten, Datei-URL); die Liste „Eingereicht“ der Seite nutzt `GET /api/finanzen/belege` (`entwurfStatus`, freier Rechnungssteller-Name als `rechnungsstellerName`, in der Liste als „(Vorschlag)“)         |
 | `DELETE /api/finanzen/einreichungen/:id`                                          | `belege:einreichen`                      | Zurückziehen, nur eigene und noch eingereichte (409 sonst)                                                                                                                                                                                                       |
 | `GET /api/finanzen/einreichungen/auswahl`                                         | `belege:einreichen`                      | `id`/`name` der Rechnungssteller und aktiven Aufwandskonten, dazu die Waren für Ware-Posten und `artikelVorschlaege`                                                                                                                                             |

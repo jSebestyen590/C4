@@ -105,6 +105,8 @@ function StornoDialog({
             json: { idempotenzSchluessel: schluessel, datum, text },
           }),
         );
+        // A reversed Kassenabrechnung also changes the amounts on its event page.
+        void qc.invalidateQueries({ queryKey: ['kassen'] });
         await qc.invalidateQueries({ queryKey: finanzenKeys.alle });
         void navigate(detailPfad(neu.id));
       }}
