@@ -468,8 +468,8 @@ importers:
         specifier: ^6.2.5
         version: 6.2.5(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react-image-crop:
-        specifier: ^11.1.2
-        version: 11.1.2(react@19.3.1)
+        specifier: ^12.0.0
+        version: 12.0.0(react@19.3.1)
       react-router-dom:
         specifier: ^7.18.7
         version: 7.18.7(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -2997,8 +2997,8 @@ packages:
       '@types/react':
         optional: true
 
-  react-image-crop@11.1.2:
-    resolution: {integrity: sha512-+0Pc2fxpwKL4u4oLmdKBw8XSwUceFbXbKEHvFOlsl/MGB1OVNic4uBlAPmEHGXYgoJIq+b63xHbc/aJMG0AVkA==}
+  react-image-crop@12.0.0:
+    resolution: {integrity: sha512-h0oX+cgBs3g/onmhe0QT06+6YWFWR2sI5n3IqvE0Wv6PzsOsxNK/cIJAb4mxzmGfXqQiYO4jMI2up1U0USgZig==}
     peerDependencies:
       react: '>=16.13.1'
 
@@ -6056,7 +6056,7 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.3.4
 
-  react-image-crop@11.1.2(react@19.3.1):
+  react-image-crop@12.0.0(react@19.3.1):
     dependencies:
       react: 19.3.1
 
