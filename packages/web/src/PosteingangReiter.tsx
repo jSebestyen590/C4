@@ -144,7 +144,7 @@ function PostfachStatus() {
         )}
       </Group>
       {s.fehler && (
-        <Alert color="red" title="Der letzte Abruf ist fehlgeschlagen">
+        <Alert color="red" title="Beim letzten Abruf gab es ein Problem">
           {s.fehler}
         </Alert>
       )}

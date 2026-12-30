@@ -1613,6 +1613,18 @@ export const kontingentEntwurfVerworfen = pgTable('kontingent_entwurf_verworfen'
 });
 export type KontingentEntwurfVerworfenRow = typeof kontingentEntwurfVerworfen.$inferSelect;
 
+/** The Rechnung issued from a noted Rechnungsentwurf (insert-only, unique per Vermerk). */
+export const kontingentEntwurfGestellt = pgTable('kontingent_entwurf_gestellt', {
+  id: text('id').primaryKey(),
+  vermerkId: text('vermerk_id')
+    .notNull()
+    .references(() => kontingentRechnungsentwuerfe.id),
+  rechnungId: text('rechnung_id')
+    .notNull()
+    .references(() => finRechnungen.id),
+  gestelltAm: timestamp('gestellt_am', { withTimezone: true }).notNull(),
+});
+
 /** Protocol of a cash count of a Fach (insert-only). `buchungId`: the difference booking, if any. */
 export const finZaehlungen = pgTable('fin_zaehlungen', {
   id: text('id').primaryKey(),

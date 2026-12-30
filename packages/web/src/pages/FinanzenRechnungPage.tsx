@@ -54,6 +54,7 @@ import {
   useRechnungsempfaenger,
   useSteuersatzZeitraeume,
 } from '../finanzenDaten';
+import { kontingentKeys } from '../kontingentDaten';
 import { HILFE } from '../finanzenHilfe';
 import { HINWEIS_DAUER_MS } from '../gebuchtHinweis';
 import { FeldLabel, InfoHinweis } from '../InfoHinweis';
@@ -331,6 +332,7 @@ export function FinanzenRechnungPage() {
       setErledigt(true);
       qc.removeQueries({ queryKey: ['finanzen', 'rechnungEntwurf'] });
       void qc.invalidateQueries({ queryKey: finanzenKeys.alle });
+      void qc.invalidateQueries({ queryKey: kontingentKeys.alle });
       // The PDF is rendered in the browser from the stored Rechnung; if that fails the detail page offers it again.
       let pdfFehler = false;
       try {
@@ -794,6 +796,7 @@ export function FinanzenRechnungPage() {
               setErledigt(true);
               qc.removeQueries({ queryKey: ['finanzen', 'rechnungEntwurf'] });
               void qc.invalidateQueries({ queryKey: ['finanzen', 'rechnungen'] });
+              void qc.invalidateQueries({ queryKey: kontingentKeys.alle });
               void navigate(rechnungenPfad, { replace: true });
             }}
           >

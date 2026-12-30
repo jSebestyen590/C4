@@ -42,6 +42,7 @@ import {
   rechnungenPfad,
   useRechnung,
 } from '../finanzenDaten';
+import { kontingentKeys } from '../kontingentDaten';
 import { HILFE } from '../finanzenHilfe';
 import { InfoHinweis } from '../InfoHinweis';
 import { KartenOderTabelle } from '../KartenOderTabelle';
@@ -452,6 +453,8 @@ export function FinanzenRechnungDetailPage() {
           onClose={() => setStorno(false)}
           onErledigt={async (ergebnis) => {
             void qc.invalidateQueries({ queryKey: finanzenKeys.alle });
+            // A Kontingent billed with this Rechnung is open for a new draft again.
+            void qc.invalidateQueries({ queryKey: kontingentKeys.alle });
             let pdfFehler = false;
             try {
               await pdfErzeugen(ergebnis.id);
