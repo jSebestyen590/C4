@@ -456,7 +456,13 @@ export const privatpartysRoutes = (ctx: RoutenKontext) => {
         }
         const eingabe = await terminVorbereiten(geparst.data);
         const id = await deps.umfragen.anlegen(umfrageSpeichern(eingabe), sub);
-        await deps.privatpartys.umfrageSetzen(e.id, id);
+        if (!(await deps.privatpartys.umfrageSetzen(e.id, id, e.umfrageId ?? null))) {
+          // Lost against a parallel request (or the request is gone): drop the poll again, no push.
+          await deps.umfragen.loeschen(id);
+          throw new HTTPException(409, {
+            message: 'Die Anfrage wurde gerade geändert. Bitte lade sie neu.',
+          });
+        }
         await bestEffort(async () => {
           const [u, k, akteur] = await Promise.all([
             deps.umfragen.holen(id),

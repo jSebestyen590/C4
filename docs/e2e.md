@@ -141,6 +141,14 @@ Prod-Release darf der dev-Bestand gelöscht werden.
 
 `angebote.spec.ts`: Waren im Angebotsvergleich. Jeder Test legt per API eine Ware `E2E Cola <suffix>` (bzw. `E2E Saft`) mit Suchbegriff „Coca Cola“ an (`helfer/angebote.ts`; Warengruppe `… Gruppe` und das vorhandene 1-l-Flaschen-Gebinde, das stehen bleibt) und löscht sie in `finally` samt Warengruppe. Die echten Waren („Coca Cola“, „Apfelsaft“) werden nie verändert. Treffer hängen am täglichen Abruf: Titel und Preise werden nie fest erwartet, die Treffer-Titel kommen aus `GET /api/angebote/merkliste/:wareId/treffer`; „Kuratieren“ und „Fest zuordnen“ werden übersprungen, wenn zu wenige Märkte bzw. Treffer im Angebot sind. Mantine-Switches und Segmented-Controls: Switch mit `setChecked(..., { force: true })` bzw. `click({ force: true })`, Segmented-Controls über den Labeltext (`getByText(..., { exact: true })`, das Radio liegt außerhalb des Viewports).
 
+`profil.spec.ts`: Vergebener Benutzername (Testuser2 gegen „Testuser3“). Eine Route lässt nur den Wunschnamen „Testuser3“ zum Server durch, sodass Testuser2 nie umbenannt wird; „Über mich“ wird in `finally` auf den Ausgangswert gesetzt.
+
+`umfragen.spec.ts`: Umfrage anlegen und löschen. Einziger Kreis ist Testuser2; eine Route bricht jedes Anlegen mit anderem Kreis ab (Pushs). Reste werden in `finally` über den Titel gelöscht.
+
+`ausleihen.spec.ts`: Beginn nach erfasster Rückgabe wird abgelehnt. Eigene Lagerorte, Inventar-Kategorie und Gegenstand (Präfix `E2E`) entstehen per API; in `finally` werden Ausleihe, Plätze, Gegenstand, Kategorie und Lagerorte gelöscht.
+
+`inventur.spec.ts`: Inventur starten und verwerfen auf einem eigenen Lagerort oberster Ebene, ohne aufblitzende Fehlermeldung. Fremde offene Inventuren stören nicht (gesperrt sind nur über- und untergeordnete Orte) und werden nie angefasst.
+
 ## Testmails
 
 E2E-Specs und `browser-check`-Agents senden Rechnungs-Mails nie an vorbelegte Adressen: dev sendet wie prod an die
