@@ -24,7 +24,7 @@ export function FinanzenWarengruppenKategorienPage() {
   const qc = useQueryClient();
   const { can } = useAuth();
   const darf = can('finanzen:buchen');
-  const gruppen = useWarengruppenKategorien();
+  const gruppen = useWarengruppenKategorien({ eigeneFehlermeldung: true });
   const konten = useKonten(false);
   const aufwand = (konten.data ?? []).filter((k) => k.art === 'aufwand' && !k.archiviert);
   const name = (id: string | null) => (konten.data ?? []).find((k) => k.id === id)?.name ?? '';

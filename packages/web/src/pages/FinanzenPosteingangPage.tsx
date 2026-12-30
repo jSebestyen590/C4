@@ -224,7 +224,7 @@ export function FinanzenPosteingangPage() {
                     wrap="nowrap"
                     align="flex-start"
                   >
-                    <Text size="sm" style={{ overflowWrap: 'anywhere' }}>
+                    <Text component="div" size="sm" style={{ overflowWrap: 'anywhere' }}>
                       {a.name}{' '}
                       <Text span c="dimmed">
                         ({groesseText(a.groesse)})

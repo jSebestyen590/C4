@@ -6,7 +6,7 @@
 export type Art = 'mobil' | 'finanzen-arbeit';
 
 export interface Route {
-  /** Pfad wie im Router, z. B. `/finanzen/journal/:id`. */
+  /** Pfad wie im Router, z. B. `/finanzen/journal/:id`; optional mit Query, z. B. `/waren?tab=gebinde`. */
   pfad: string;
   art: Art;
   /** Begründung, z. B. Seite legt beim Öffnen Daten an. */
@@ -104,7 +104,6 @@ const pfade: string[] = [
   '/lager/:id/entnehmen',
   '/lager/:id/umlagern',
   '/lager/inventur/:id',
-  '/lager/stammdaten',
   '/mitglieder',
   '/mitglieder/:kennung',
   '/monitor',
@@ -148,6 +147,8 @@ const pfade: string[] = [
   '/umfragen/neu',
   '/wahlen',
   '/waren',
+  '/waren?tab=warengruppen',
+  '/waren?tab=gebinde',
   '/waren/:id',
   '/angebote',
   '/angebote/merkliste',

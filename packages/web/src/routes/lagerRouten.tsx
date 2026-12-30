@@ -3,7 +3,6 @@ import { EinlagerungPage } from '../pages/EinlagerungPage';
 import { EntnahmePage } from '../pages/EntnahmePage';
 import { InventurPage } from '../pages/InventurPage';
 import { LagerPage } from '../pages/LagerPage';
-import { StammdatenPage } from '../pages/StammdatenPage';
 import { UmlagerungPage } from '../pages/UmlagerungPage';
 import { WareDetailPage } from '../pages/WareDetailPage';
 import { WarenPage } from '../pages/WarenPage';
@@ -78,16 +77,6 @@ export function lagerRouten() {
           <Protected permission="bestand:buchen">
             <RequireUsername>
               <UmlagerungPage />
-            </RequireUsername>
-          </Protected>
-        }
-      />
-      <Route
-        path="/lager/stammdaten"
-        element={
-          <Protected permission="waren:lesen">
-            <RequireUsername>
-              <StammdatenPage />
             </RequireUsername>
           </Protected>
         }

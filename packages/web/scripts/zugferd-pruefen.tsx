@@ -1,7 +1,8 @@
 /**
  * Checks the ZUGFeRD path of the app (not production code): renders the real RechnungPdf in Node,
  * embeds eRechnungSchreiben(test invoice) via zugferdEinbetten (as the web app does) and writes the PDF.
- *   cd packages/web && tsx scripts/zugferd-pruefen.tsx <out.pdf>
+ *   cd packages/web && tsx scripts/zugferd-pruefen.tsx <out.pdf> [zeitraum]
+ * With `zeitraum` the invoice has a service period (BG-14 plus BT-72 = end) instead of a single service date.
  *   java -jar Mustang-CLI-<version>.jar --action validate --source <out.pdf> --no-notices
  * Mustang: https://github.com/ZUGFeRD/mustangproject (Releases, Mustang-CLI-*.jar).
  */
@@ -24,7 +25,7 @@ const rechnung: RechnungDetailDto = {
   ueberfaellig: false,
   rechnungsdatum: '2027-01-15',
   leistungVon: '2027-01-10',
-  leistungBis: null,
+  leistungBis: process.argv[3] === 'zeitraum' ? '2027-01-12' : null,
   faelligAm: '2027-01-29',
   mitglied: null,
   empfaengerId: 'e1',

@@ -149,7 +149,7 @@ export function FinanzenBargeldPage() {
           </SimpleGrid>
           <Box visibleFrom="sm">
             <Table.ScrollContainer minWidth={480}>
-              <Table verticalSpacing={6} tabularNums stickyHeader stickyHeaderOffset={56}>
+              <Table verticalSpacing={6} tabularNums stickyHeader stickyHeaderOffset={0}>
                 <Table.Thead style={{ background: 'var(--mantine-color-body)' }}>
                   <Table.Tr>
                     <Table.Th style={BETRAG_STIL}>Wert</Table.Th>

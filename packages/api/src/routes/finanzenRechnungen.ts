@@ -12,6 +12,11 @@ import {
   rechnungEntwurfSchema,
   rechnungStellenSchema,
   rechnungStornoSchema,
+  rechnungVersandFuellen,
+  rechnungVersandManuellSchema,
+  rechnungVersandSchema,
+  formatEuro,
+  datumAnzeigen,
   rechnungZahlungSchema,
   rechnungenAbfrageSchema,
   rechnungsempfaengerAendernSchema,
@@ -22,6 +27,7 @@ import {
   type RechnungEntwurfDaten,
   type RechnungEntwurfDto,
   type RechnungUploadDto,
+  type RechnungVersandVorbelegungDto,
   type RechnungenSeiteDto,
   type RechnungsempfaengerDto,
 } from '@c4/shared';
@@ -32,6 +38,7 @@ import {
   RechnungKonflikt,
   type RechnungEmpfaengerErgebnis,
 } from '../finanzenRechnungen';
+import { archivBytesLesen } from '../finanzarchivBytes';
 import { type AuthEnv } from '../auth';
 import type { RoutenKontext } from './kontext';
 import { finanzenMitgliederLaden } from './finanzenMitglieder';
@@ -79,6 +86,33 @@ export const finanzenRechnungenRoutes = (ctx: RoutenKontext) => {
       ustId: null,
       kaeuferreferenz: null,
     };
+  };
+
+  /** `Rechnung-001-2027` / `Stornorechnung-001-2027`, as in the web (`rechnungDateiname`). */
+  const rechnungDateiname = (r: { istStorno: boolean; nummer: string }) =>
+    `${r.istStorno ? 'Stornorechnung' : 'Rechnung'}-${r.nummer}`;
+
+  /** The e-mail of the recipient of an issued Rechnung (external recipient or member), if known. */
+  const empfaengerEmail = async (r: {
+    empfaengerId: string | null;
+    mitgliedSub: string | null;
+  }): Promise<string | null> => {
+    if (r.mitgliedSub)
+      return (await deps.userAdmin.konten()).get(r.mitgliedSub)?.email?.trim() || null;
+    if (r.empfaengerId) {
+      const extern = (await deps.finanzen.rechnungsempfaenger(true)).find(
+        (x) => x.id === r.empfaengerId,
+      );
+      return extern?.email?.trim() || null;
+    }
+    return null;
+  };
+
+  /** An issued Rechnung with a registered PDF, ready to be sent; 404/409 otherwise. */
+  const versandRechnung = async (id: string) => {
+    const r = gefunden(await deps.finanzen.rechnung(id), 'Rechnung nicht gefunden');
+    if (!r.datei) throw new HTTPException(409, { message: 'Die Rechnung hat noch kein PDF.' });
+    return { ...r, datei: r.datei };
   };
 
   const empfaengerAnzeige = async (
@@ -314,14 +348,15 @@ export const finanzenRechnungenRoutes = (ctx: RoutenKontext) => {
           deps.finanzen.rechnung(c.req.param('id')),
           finanzenMitgliederLaden(deps),
         ]);
-        const { mitgliedSub, erstelltVon, datei, ...rechnung } = gefunden(
+        const { mitgliedSub, erstelltVon, datei, versand, ...rechnung } = gefunden(
           r,
           'Rechnung nicht gefunden',
         );
         // `Rechnung-001-2027` / `Stornorechnung-001-2027`, as in the web (`rechnungDateiname`).
-        const dateiname = `${rechnung.istStorno ? 'Stornorechnung' : 'Rechnung'}-${rechnung.nummer}`;
+        const dateiname = rechnungDateiname(rechnung);
         const dto: RechnungDetailDto = {
           ...rechnung,
+          versand: versand.map((v) => ({ ...v, gesendetVon: mitglied(v.gesendetVon) })),
           mitglied: mitgliedSub ? mitglied(mitgliedSub) : null,
           erstelltVon: mitglied(erstelltVon),
           datei: datei && {
@@ -445,6 +480,132 @@ export const finanzenRechnungenRoutes = (ctx: RoutenKontext) => {
           if (ergebnis === 'vorhanden')
             throw new HTTPException(409, { message: 'Die Rechnung hat schon ein PDF.' });
           return c.json({ ok: true }, 201);
+        },
+      )
+      // ----- Versand (mail dispatch log, see docs/finanzen.md)
+      .get('/finanzen/rechnungen/:id/versand', auth, finanzenBuchen, async (c) => {
+        const r = await versandRechnung(c.req.param('id'));
+        const [adresse, einstellungen, email] = await Promise.all([
+          deps.rechnungsmail.absenderAdresse(),
+          deps.finanzen.rechnungEinstellungen(),
+          empfaengerEmail(r),
+        ]);
+        const { betreff, text } = rechnungVersandFuellen(einstellungen ?? {}, {
+          nummer: r.nummer,
+          datum: datumAnzeigen(r.rechnungsdatum),
+          faellig: datumAnzeigen(r.faelligAm),
+          betrag: formatEuro(r.bruttoCent),
+          empfaenger: r.empfaengerName,
+          verein: r.verein.vereinsname,
+        });
+        const dto: RechnungVersandVorbelegungDto = {
+          eingerichtet: adresse !== null,
+          absender: adresse
+            ? { adresse, name: einstellungen?.vereinsname ?? r.verein.vereinsname }
+            : null,
+          an: email ? [email] : [],
+          emailFehlt: email === null,
+          betreff,
+          text,
+          anhangName: `${rechnungDateiname(r)}.pdf`,
+        };
+        return c.json(dto);
+      })
+      .post(
+        '/finanzen/rechnungen/:id/versand',
+        auth,
+        finanzenBuchen,
+        zValidator('json', rechnungVersandSchema),
+        async (c) => {
+          archivPruefen();
+          const eingabe = c.req.valid('json');
+          const r = await versandRechnung(c.req.param('id'));
+          const adresse = await deps.rechnungsmail.absenderAdresse();
+          if (!adresse)
+            throw new HTTPException(409, { message: 'Die Rechnungs-Mail ist nicht eingerichtet.' });
+          const einstellungen = await deps.finanzen.rechnungEinstellungen();
+          const vereinsname = einstellungen?.vereinsname ?? r.verein.vereinsname;
+          const antwort = einstellungen?.rechnungEmail ?? r.verein.rechnungEmail;
+          const anhangName = `${rechnungDateiname(r)}.pdf`;
+          let pdf: Buffer;
+          try {
+            pdf = await archivBytesLesen(
+              deps.finanzarchiv,
+              rechnungDateiSchluessel(r.datei.sha256),
+            );
+          } catch (err) {
+            console.error('Rechnungsversand: PDF konnte nicht gelesen werden', err);
+            throw new HTTPException(502, {
+              message: 'Das PDF der Rechnung konnte nicht gelesen werden.',
+            });
+          }
+          const protokoll = {
+            rechnungId: r.id,
+            art: 'mail' as const,
+            an: eingabe.an,
+            cc: eingabe.cc,
+            betreff: eingabe.betreff,
+            text: eingabe.text,
+            anhangName,
+            anhangSha256: r.datei.sha256,
+            gesendetVon: c.get('user').sub,
+          };
+          try {
+            const { messageId } = await deps.rechnungsmail.senden({
+              rechnungId: r.id,
+              an: eingabe.an,
+              cc: eingabe.cc,
+              betreff: eingabe.betreff,
+              text: eingabe.text,
+              anhang: { name: anhangName, inhalt: pdf },
+              absenderNameStandard: vereinsname,
+              ...(antwort &&
+                antwort.toLowerCase() !== adresse.toLowerCase() && { replyTo: antwort }),
+            });
+            const id = await deps.finanzen.versandProtokollieren({
+              ...protokoll,
+              messageId,
+              fehler: null,
+            });
+            return c.json({ id, messageId }, 201);
+          } catch (err) {
+            const meldung =
+              err instanceof Error ? err.message : 'Die Mail konnte nicht gesendet werden.';
+            console.error('Rechnungsversand fehlgeschlagen', err);
+            await deps.finanzen
+              .versandProtokollieren({
+                ...protokoll,
+                messageId: null,
+                fehler: meldung.slice(0, 500),
+              })
+              .catch((e: unknown) =>
+                console.error('Rechnungsversand: Protokoll fehlgeschlagen', e),
+              );
+            throw new HTTPException(502, { message: meldung });
+          }
+        },
+      )
+      .post(
+        '/finanzen/rechnungen/:id/versand/manuell',
+        auth,
+        finanzenBuchen,
+        zValidator('json', rechnungVersandManuellSchema),
+        async (c) => {
+          const r = await versandRechnung(c.req.param('id'));
+          const id = await deps.finanzen.versandProtokollieren({
+            rechnungId: r.id,
+            art: 'manuell',
+            an: [],
+            cc: [],
+            betreff: '',
+            text: c.req.valid('json').notiz ?? '',
+            anhangName: null,
+            anhangSha256: null,
+            messageId: null,
+            fehler: null,
+            gesendetVon: c.get('user').sub,
+          });
+          return c.json({ id }, 201);
         },
       )
   );

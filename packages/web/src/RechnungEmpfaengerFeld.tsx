@@ -151,6 +151,11 @@ export function RechnungEmpfaengerFeld({
               {anschrift}
             </Text>
           )}
+          {e?.kaeuferreferenz && (
+            <Text size="sm" c="dimmed">
+              Käuferreferenz: {e.kaeuferreferenz}
+            </Text>
+          )}
         </Stack>
       )}
       {anzeige?.adresseFehlt && m && (

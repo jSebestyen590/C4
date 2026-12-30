@@ -29,7 +29,7 @@ export const HILFE = {
     euerZeile:
       'Ordnet das Konto einer Zeile der Einnahmen-Überschuss-Rechnung (EÜR) zu. Nur Erlös-, Aufwands- und neutrale Konten. Konten ohne Zeile erscheinen in der EÜR als „Nicht zugeordnet“. Die Zeilen sind eine eigene kurze Liste, keine amtlichen Zeilennummern.',
     archivieren:
-      'Konten werden nie gelöscht, sondern archiviert. Ein archiviertes Konto nimmt keine neuen Buchungen mehr an, seine bisherigen Buchungszeilen bleiben erhalten. Du kannst es jederzeit wiederherstellen.',
+      'Konten werden nie gelöscht, sondern archiviert. Ein archiviertes Konto nimmt keine neuen Buchungen mehr an, seine bisherigen Buchungszeilen bleiben erhalten. Du kannst es jederzeit wiederherstellen. Archivieren geht nur, wenn der Saldo des Kontos 0 ist und keine Stückelung mehr übrig ist (buche den Rest vorher um); Systemkonten wie Safe, Bank oder Auslagen lassen sich nie archivieren.',
   },
   buchen: {
     modus:

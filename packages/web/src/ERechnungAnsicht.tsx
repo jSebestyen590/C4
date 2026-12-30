@@ -1,11 +1,10 @@
-import { useState, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import {
   Alert,
   Anchor,
   Badge,
   Box,
   Button,
-  Collapse,
   Group,
   Paper,
   SimpleGrid,
@@ -16,12 +15,13 @@ import {
   Title,
 } from '@mantine/core';
 import { Link } from 'react-router-dom';
-import { IconChevronDown, IconChevronUp, IconDownload } from '@tabler/icons-react';
+import { IconDownload } from '@tabler/icons-react';
 import {
   E_RECHNUNG_TYP_GUTSCHRIFT,
   datumAnzeigen,
   formatEuro,
   positionPreis,
+  regelText,
   type BelegDubletteDto,
   type ERechnung,
   type ERechnungPartei,
@@ -109,11 +109,10 @@ function Partei({ titel, p }: Readonly<{ titel: string; p: ERechnungPartei }>) {
   );
 }
 
-/** The result of the check: colored alert, own German findings directly, Schematron findings folded. */
+/** The result of the check: colored alert, own German findings and Schematron findings (German short text, original below). */
 export function ERechnungPruefungAnzeige({
   pruefung,
 }: Readonly<{ pruefung: ERechnungPruefung | null }>) {
-  const [offen, setOffen] = useState(false);
   if (!pruefung) return null;
   const eigene = pruefung.meldungen.filter((m) => m.quelle !== 'schematron');
   const schematron = pruefung.meldungen.filter((m) => m.quelle === 'schematron');
@@ -139,34 +138,23 @@ export function ERechnungPruefungAnzeige({
               {m.text}
             </Text>
           ))}
-          {schematron.length > 0 && (
-            <>
-              <Button
-                variant="subtle"
-                color="gray"
-                size="compact-md"
-                style={{ alignSelf: 'flex-start' }}
-                rightSection={offen ? <IconChevronUp size={16} /> : <IconChevronDown size={16} />}
-                onClick={() => setOffen((o) => !o)}
-                aria-expanded={offen}
-              >
-                Details der Prüfung ({schematron.length})
-              </Button>
-              <Collapse expanded={offen}>
-                <Stack gap={4}>
-                  {schematron.map((m, i) => (
-                    <Text
-                      key={`${m.code ?? ''}${i}`}
-                      size="xs"
-                      style={{ overflowWrap: 'anywhere' }}
-                    >
-                      {m.text}
-                    </Text>
-                  ))}
-                </Stack>
-              </Collapse>
-            </>
-          )}
+          {schematron.map((m, i) => {
+            const kurz = regelText(m.code);
+            // The stored text is "Regelverstoß CODE: <English>"; show it as "CODE: <English>".
+            const original = m.text.replace(/^Regelverstoß\s+(?=\S+:)/, '');
+            return kurz ? (
+              <Stack key={`${m.code ?? ''}${i}`} gap={0}>
+                <Text size="sm">{kurz}</Text>
+                <Text size="xs" c="dimmed" style={{ overflowWrap: 'anywhere' }}>
+                  {original}
+                </Text>
+              </Stack>
+            ) : (
+              <Text key={`${m.code ?? ''}${i}`} size="sm" style={{ overflowWrap: 'anywhere' }}>
+                {m.text}
+              </Text>
+            );
+          })}
         </Stack>
       )}
     </Alert>

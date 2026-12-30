@@ -34,6 +34,7 @@ export async function rechnungsmailParsen(roh: Buffer, uid: number): Promise<Rec
     betreff: m.subject ?? null,
     text,
     zeitpunkt: m.date ?? new Date(),
+    eigenerVersand: m.headers.has('x-c4-rechnungsversand'),
     anhaenge: m.attachments
       .filter((a) => a.content && a.content.length > 0)
       .map((a): RechnungsMailAnhang => ({

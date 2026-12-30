@@ -174,7 +174,12 @@ export interface ExportRechnung {
   empfaengerId: string | null;
   empfaengerName: string;
   empfaengerAnschrift: string;
+  empfaengerStrasse: string | null;
+  empfaengerPlz: string | null;
+  empfaengerOrt: string | null;
+  empfaengerLand: string | null;
   empfaengerUstId: string | null;
+  empfaengerKaeuferreferenz: string | null;
   modus: string;
   betreff: string;
   bruttoCent: number;
@@ -200,6 +205,8 @@ export interface ExportRechnungsposten {
   art: string;
   text: string;
   einheit: string | null;
+  /** UN/ECE Recommendation 20 unit code. */
+  einheitCode: string;
   anzahlMilli: number;
   einzelpreisCent: number;
   pfandCent: number | null;
@@ -218,6 +225,23 @@ export interface ExportRechnungszahlung {
   buchungId: string;
   erstelltVon: string;
   erstelltAm: string;
+}
+
+/** An entry of the dispatch log of a Rechnung (mail sent from the app, also failed, or marked as sent manually). */
+export interface ExportRechnungVersand {
+  id: string;
+  rechnungId: string;
+  art: string;
+  an: string;
+  cc: string;
+  betreff: string;
+  text: string;
+  anhangName: string | null;
+  anhangSha256: string | null;
+  messageId: string | null;
+  fehler: string | null;
+  gesendetVon: string;
+  gesendetAm: string;
 }
 
 /** A decision about a mail in the Rechnungs-Mail inbox (taken over, discarded, reopened); also of discarded private invoices. */
@@ -266,6 +290,7 @@ export interface DatenexportDaten {
   rechnungen: ExportRechnung[];
   rechnungsposten: ExportRechnungsposten[];
   rechnungszahlungen: ExportRechnungszahlung[];
+  rechnungVersand: ExportRechnungVersand[];
   festschreibungen: ExportFestschreibung[];
 }
 
@@ -631,10 +656,40 @@ export const DATENEXPORT_TABELLEN: readonly ExportTabelle[] = [
         (r) => r.empfaengerAnschrift,
       ),
       sp<ExportRechnung>(
+        'empfaenger_strasse',
+        'text',
+        'Straße des Empfängers (Snapshot zum Rechnungsdatum)',
+        (r) => r.empfaengerStrasse,
+      ),
+      sp<ExportRechnung>(
+        'empfaenger_plz',
+        'text',
+        'Postleitzahl des Empfängers (Snapshot zum Rechnungsdatum)',
+        (r) => r.empfaengerPlz,
+      ),
+      sp<ExportRechnung>(
+        'empfaenger_ort',
+        'text',
+        'Ort des Empfängers (Snapshot zum Rechnungsdatum)',
+        (r) => r.empfaengerOrt,
+      ),
+      sp<ExportRechnung>(
+        'empfaenger_land',
+        'text',
+        'Land des Empfängers als ISO-3166-Code (Snapshot zum Rechnungsdatum)',
+        (r) => r.empfaengerLand,
+      ),
+      sp<ExportRechnung>(
         'empfaenger_ust_id',
         'text',
         'USt-IdNr. des Empfängers',
         (r) => r.empfaengerUstId,
+      ),
+      sp<ExportRechnung>(
+        'empfaenger_kaeuferreferenz',
+        'text',
+        'Käuferreferenz bzw. Leitweg-ID des Empfängers (BT-10, Snapshot zum Rechnungsdatum)',
+        (r) => r.empfaengerKaeuferreferenz,
       ),
       sp<ExportRechnung>('modus', 'text', 'Preise brutto oder netto erfasst', (r) => r.modus),
       sp<ExportRechnung>('betreff', 'text', 'Betreff', (r) => r.betreff),
@@ -719,6 +774,12 @@ export const DATENEXPORT_TABELLEN: readonly ExportTabelle[] = [
       sp<ExportRechnungsposten>('text', 'text', 'Bezeichnung', (r) => r.text),
       sp<ExportRechnungsposten>('einheit', 'text', 'Gebinde bei Waren', (r) => r.einheit),
       sp<ExportRechnungsposten>(
+        'einheit_code',
+        'text',
+        'UN/ECE-Einheitencode (Recommendation 20), z. B. C62 = Stück',
+        (r) => r.einheitCode,
+      ),
+      sp<ExportRechnungsposten>(
         'anzahl_milli',
         'zahl',
         'Menge in Tausendsteln (1000 = 1)',
@@ -791,6 +852,55 @@ export const DATENEXPORT_TABELLEN: readonly ExportTabelle[] = [
         'text',
         'Zeitpunkt der Erfassung (UTC, ISO 8601)',
         (r) => r.erstelltAm,
+      ),
+    ],
+  }),
+  tabelle({
+    datei: 'rechnung_versand.csv',
+    name: 'RechnungVersand',
+    beschreibung:
+      'Versandprotokoll der Rechnungen: Mails aus der Anwendung (auch fehlgeschlagene) und manuelle Markierungen, gesendet im Zeitraum',
+    daten: 'rechnungVersand',
+    primaer: ['id'],
+    fremd: [{ spalten: ['rechnung_id'], tabelle: 'Rechnungen' }],
+    spalten: [
+      sp<ExportRechnungVersand>('id', 'text', 'Kennung des Eintrags', (r) => r.id),
+      sp<ExportRechnungVersand>('rechnung_id', 'text', 'Kennung der Rechnung', (r) => r.rechnungId),
+      sp<ExportRechnungVersand>('art', 'text', 'Art (mail, manuell)', (r) => r.art),
+      sp<ExportRechnungVersand>('an', 'text', 'Empfänger, kommagetrennt', (r) => r.an),
+      sp<ExportRechnungVersand>('cc', 'text', 'Kopie (CC), kommagetrennt', (r) => r.cc),
+      sp<ExportRechnungVersand>('betreff', 'text', 'Betreff der Mail', (r) => r.betreff),
+      sp<ExportRechnungVersand>('text', 'text', 'Nachricht der Mail bzw. Notiz', (r) => r.text),
+      sp<ExportRechnungVersand>(
+        'anhang_name',
+        'text',
+        'Dateiname des Anhangs',
+        (r) => r.anhangName,
+      ),
+      sp<ExportRechnungVersand>(
+        'anhang_sha256',
+        'text',
+        'SHA-256 des angehängten PDFs',
+        (r) => r.anhangSha256,
+      ),
+      sp<ExportRechnungVersand>('message_id', 'text', 'Message-ID der Mail', (r) => r.messageId),
+      sp<ExportRechnungVersand>(
+        'fehler',
+        'text',
+        'Fehlertext, wenn der Versand fehlgeschlagen ist',
+        (r) => r.fehler,
+      ),
+      sp<ExportRechnungVersand>(
+        'gesendet_von',
+        'text',
+        'Kennung der versendenden Person',
+        (r) => r.gesendetVon,
+      ),
+      sp<ExportRechnungVersand>(
+        'gesendet_am',
+        'text',
+        'Zeitpunkt des Versands (UTC, ISO 8601)',
+        (r) => r.gesendetAm,
       ),
     ],
   }),
