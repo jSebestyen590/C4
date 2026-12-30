@@ -6,7 +6,7 @@ import {
   type KontingentEintragDto,
 } from '@c4/shared';
 import { kontingentStandAnzeige } from './kontingentDaten';
-import { kontingentVerlauf } from './kontingentVerlauf';
+import { achsenZeiten, kontingentVerlauf } from './kontingentVerlauf';
 
 const zeit = (minute: number) => `2026-12-30T18:${String(minute).padStart(2, '0')}:00Z`;
 
@@ -68,5 +68,18 @@ describe('kontingentVerlauf', () => {
       [],
     );
     expect(punkte.map((p) => p.aenderungCent)).toEqual([1000, -300]);
+  });
+});
+
+describe('achsenZeiten', () => {
+  const minute = (ms: number) => String(Math.floor(ms / 60_000));
+
+  it('spreads five times evenly', () => {
+    expect(achsenZeiten(0, 240_000, minute)).toEqual([0, 60_000, 120_000, 180_000, 240_000]);
+  });
+
+  it('leaves out repeated labels', () => {
+    expect(achsenZeiten(0, 80_000, minute)).toEqual([0, 60_000]);
+    expect(achsenZeiten(5, 5, minute)).toEqual([5]);
   });
 });

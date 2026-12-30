@@ -51,3 +51,10 @@ export function kontingentVerlauf(
     return punkt;
   });
 }
+
+/** Up to five evenly spaced axis times; those with the same label as an earlier one are left out. */
+export function achsenZeiten(von: number, bis: number, text: (ms: number) => string): number[] {
+  const zeiten = [0, 1, 2, 3, 4].map((i) => von + ((bis - von) * i) / 4);
+  const texte = zeiten.map(text);
+  return zeiten.filter((_, i) => texte.indexOf(texte[i]!) === i);
+}

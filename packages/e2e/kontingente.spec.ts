@@ -13,6 +13,12 @@ import {
   taste,
   type Betrag,
 } from './helfer/kontingente';
+import {
+  archiviereEmpfaenger,
+  erwarteEntwurfGespeichert,
+  legeEmpfaengerAn,
+  waehleEmpfaenger,
+} from './helfer/rechnungen';
 import { beobachteConsole } from './pruefungen';
 
 // Die Abläufe teilen sich die Betragsliste (ein Datensatz) und laufen nacheinander (Projekt `flows`).
@@ -1047,5 +1053,243 @@ test('Zwei Geräte, ein Kontingent', async ({ browser, request, baseURL }) => {
     await kontextB.close();
     await raeumeEventAuf(a, eventId);
     await setzeBetraege(a, vorher);
+  }
+});
+
+test('Kontingent per Rechnung: Entwurf, Stellen, Storno, neuer Entwurf', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(180_000);
+  const a = api(request);
+  const s = suffix();
+  const titel = `E2E Kontingent Rechnung ${s}`;
+  const empfaenger = `E2E Empfänger Kontingent ${s}`;
+  const vorher = await holeBetraege(a);
+  await setzeBetraege(a, BETRAEGE);
+  await legeEmpfaengerAn(a, { name: empfaenger });
+  const eventId = await legeEventAn(a, titel);
+  const konsole = beobachteConsole(page);
+  const telefon = { width: 375, height: 812 };
+  const desktop = { width: 1440, height: 900 };
+
+  // Ab dem ersten Entwurf nur Links und Menü: ein Neuladen würde die Aktualisierung verdecken.
+  const zurueck = () => page.getByRole('link', { name: 'Zurück', exact: true }).click();
+  const filter = (name: string) =>
+    page.getByRole('radiogroup').getByText(name, { exact: true }).click();
+  const zeile = () => page.getByRole('row').filter({ hasText: titel });
+  const zurUebersicht = async () => {
+    await page
+      .getByRole('navigation')
+      .getByRole('link', { name: /^Finanzen/ })
+      .first()
+      .click();
+    await expect(page).toHaveURL(/\/finanzen$/);
+    await page
+      .getByRole('main')
+      .getByRole('link', { name: /^Kontingente/ })
+      .first()
+      .click();
+    await expect(page).toHaveURL(/\/finanzen\/kontingente$/);
+  };
+  const stelle = async (): Promise<string> => {
+    await zeile().getByRole('button', { name: 'Entwurf anlegen' }).click();
+    await expect(page.getByRole('heading', { name: 'Rechnungs-Entwurf' })).toBeVisible();
+    await waehleEmpfaenger(page, empfaenger);
+    await erwarteEntwurfGespeichert(page);
+    await page.getByRole('button', { name: 'Prüfen und stellen' }).click();
+    const d = page.getByRole('dialog');
+    await expect(d.getByRole('button', { name: 'Rechnung stellen' })).toBeVisible();
+    for (const haken of await d.getByRole('checkbox').all()) await haken.check();
+    await d.getByRole('button', { name: 'Rechnung stellen' }).click();
+    const kopf = page.getByRole('heading', { level: 2, name: /^Rechnung \S+-\d{4}$/ });
+    await expect(kopf).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText('Gestellt', { exact: true }).first()).toBeVisible();
+    return ((await kopf.textContent()) ?? '').replace(/^Rechnung\s+/, '').trim();
+  };
+  const storniereRechnung = async () => {
+    await page.getByRole('button', { name: 'Stornorechnung' }).click();
+    const d = page.getByRole('dialog');
+    await d.getByLabel('Begründung').fill('E2E Test');
+    await d.getByRole('button', { name: 'Stornorechnung erstellen' }).click();
+    await expect(page.getByRole('heading', { level: 2, name: /^Stornorechnung \d/ })).toBeVisible({
+      timeout: 30_000,
+    });
+  };
+  const pruefeAbschlussGesperrt = async (nummer: string) => {
+    await filter('Alle');
+    await page.getByRole('link', { name: titel }).click();
+    await page.setViewportSize(telefon);
+    await expect(
+      page.getByText('Die Rechnung ist gestellt, der Abschluss lässt sich nicht mehr stornieren.'),
+    ).toBeVisible();
+    await expect(page.getByRole('link', { name: `Zur Rechnung Nr. ${nummer}` })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Abschluss-Aktionen' })).toHaveCount(0);
+  };
+
+  try {
+    await page.goto(`kalender/events/${eventId}`);
+    await page.getByRole('button', { name: 'Kontingent anlegen' }).click();
+    const anlegen = page.getByRole('dialog', { name: 'Kontingent anlegen' });
+    await anlegen.getByText('Nachträglich', { exact: true }).click();
+    await anlegen.getByText('Mitglied', { exact: true }).first().click();
+    const mitglied = anlegen.getByRole('combobox', { name: 'Mitglied' });
+    await mitglied.click();
+    await mitglied.fill('Testuser3');
+    await page.getByRole('option', { name: 'Testuser3 (Testuser Drei)' }).click();
+    for (const name of [/^E2E Bier/, /^E2E Wein/])
+      await anlegen.getByRole('checkbox', { name }).click();
+    await anlegen.getByRole('button', { name: 'Weiter' }).click();
+    await page
+      .getByRole('dialog', { name: 'Kontingent anlegen?' })
+      .getByRole('button', { name: 'Anlegen' })
+      .click();
+    await expect(page).toHaveURL(/\/kontingente\/[\w-]+$/);
+
+    // Ohne Verbrauch geht „Per Rechnung“ nicht.
+    const abschliessen = page.getByRole('button', { name: 'Abschließen', exact: true });
+    const dlg = page.getByRole('dialog', { name: 'Abschließen' });
+    await abschliessen.click();
+    await expect(dlg.getByRole('radio', { name: 'Per Rechnung' })).toBeDisabled();
+    await expect(
+      dlg.getByText('Per Rechnung geht erst, wenn etwas abgestrichen ist.'),
+    ).toBeVisible();
+    await dlg.getByRole('button', { name: 'Abbrechen' }).click();
+    await expect(dlg).toBeHidden();
+
+    await taste(page, /E2E Bier/).click();
+    await taste(page, /E2E Wein/).click();
+    await expect(standFeld(page)).toHaveText('5,00 €');
+    await abschliessen.click();
+    await dlg.getByText('Per Rechnung', { exact: true }).click();
+    await dlg.getByRole('button', { name: 'Weiter' }).click();
+    await dlg.getByRole('button', { name: 'Abschließen', exact: true }).click();
+    await expect(page.getByText('Per Rechnung, 5,00 €.')).toBeVisible();
+
+    // Entwurf anlegen und verwerfen.
+    await page.setViewportSize(desktop);
+    await zurUebersicht();
+    await filter('Per Rechnung');
+    await zeile().getByRole('button', { name: 'Entwurf anlegen' }).click();
+    await expect(page.getByRole('heading', { name: 'Rechnungs-Entwurf' })).toBeVisible();
+    await expect(page.getByRole('combobox', { name: /^Steuersatz, .*Zeile 1$/ })).toHaveValue('19');
+    await expect(page.getByText('5,00 €').filter({ visible: true }).first()).toBeVisible();
+    await page.getByRole('button', { name: 'Entwurf verwerfen' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Verwerfen', exact: true }).click();
+    await expect(page).toHaveURL(/\/finanzen\/rechnungen$/);
+    await zurueck();
+    await filter('Per Rechnung');
+    await expect(zeile().getByRole('button', { name: 'Entwurf anlegen' })).toBeVisible();
+
+    // Stellen: Nummer am Kontingent, Abschluss gesperrt.
+    const erste = await stelle();
+    await zurueck();
+    await filter('Alle');
+    await zeile()
+      .getByRole('link', { name: `Zur Rechnung Nr. ${erste}` })
+      .click();
+    await expect(page.getByRole('heading', { level: 2, name: `Rechnung ${erste}` })).toBeVisible();
+    await zurueck();
+    await pruefeAbschlussGesperrt(erste);
+
+    // Storno: neuer Entwurf möglich, neue Nummer am Kontingent.
+    await page.getByRole('link', { name: `Zur Rechnung Nr. ${erste}` }).click();
+    await page.setViewportSize(desktop);
+    await storniereRechnung();
+    await zurUebersicht();
+    await filter('Per Rechnung');
+    const zweite = await stelle();
+    expect(zweite).not.toBe(erste);
+    await zurueck();
+    await filter('Alle');
+    await expect(zeile().getByRole('link', { name: `Zur Rechnung Nr. ${zweite}` })).toBeVisible();
+
+    // Auch die zweite Rechnung stornieren, dann lässt sich der Abschluss aufheben.
+    await pruefeAbschlussGesperrt(zweite);
+    await page.getByRole('link', { name: `Zur Rechnung Nr. ${zweite}` }).click();
+    await page.setViewportSize(desktop);
+    await storniereRechnung();
+    await zurUebersicht();
+    await filter('Alle');
+    await page.getByRole('link', { name: titel }).click();
+    await page.setViewportSize(telefon);
+    await page.getByRole('button', { name: 'Abschluss-Aktionen' }).click();
+    await page.getByRole('menuitem', { name: 'Abschluss stornieren' }).click();
+    const storno = page.getByRole('dialog', { name: 'Abschluss stornieren' });
+    await storno.getByLabel('Begründung').fill('E2E Test');
+    await storno.getByRole('button', { name: 'Stornieren', exact: true }).click();
+    await expect(page.getByText('Abschluss aufgehoben')).toBeVisible();
+    await expect(abschliessen).toBeVisible();
+    expect(konsole()).toEqual([]);
+  } finally {
+    await raeumeEventAuf(a, eventId);
+    await archiviereEmpfaenger(a, empfaenger);
+    await setzeBetraege(a, vorher);
+  }
+});
+
+test('Kontingent Vorauszahlung ohne Rest: Abschließen ohne Rückfrage', async ({
+  page,
+  request,
+}) => {
+  const a = api(request);
+  const eventId = await legeEventAn(a, `E2E Rest Null ${suffix()}`);
+  const konsole = beobachteConsole(page);
+  try {
+    const id = await legeKontingentAn(a, {
+      eventId,
+      art: 'vorauszahlung',
+      externName: 'E2E Leer',
+      einzahlungCent: 150,
+    });
+    await a.post(`/api/kontingente/${id}/eintraege`, {
+      idempotenzSchluessel: crypto.randomUUID(),
+      typ: 'verbrauch',
+      betragCent: 150,
+    });
+    await page.goto(`kalender/events/${eventId}/kontingente/${id}`);
+    await page.getByRole('button', { name: 'Abschließen', exact: true }).click();
+    const dlg = page.getByRole('dialog', { name: 'Abschließen' });
+    await expect(dlg.getByText('Es ist kein Rest übrig.')).toBeVisible();
+    await expect(dlg.getByRole('button', { name: 'Weiter' })).toHaveCount(0);
+    await dlg.getByRole('button', { name: 'Abschließen', exact: true }).click();
+    await expect(dlg).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Ja, zurückgegeben' })).toHaveCount(0);
+    await expect(page.getByText('Rest ausgezahlt, 0,00 €.')).toBeVisible();
+    expect(konsole()).toEqual([]);
+  } finally {
+    await raeumeEventAuf(a, eventId);
+  }
+});
+
+test('Kontingent Verlauf: nur die letzten 10 Einträge, Diagramm', async ({ page, request }) => {
+  const a = api(request);
+  const eventId = await legeEventAn(a, `E2E Verlauf ${suffix()}`);
+  const konsole = beobachteConsole(page);
+  try {
+    const id = await legeKontingentAn(a, {
+      eventId,
+      art: 'vorauszahlung',
+      externName: 'E2E Lang',
+      einzahlungCent: 2000,
+    });
+    for (let i = 0; i < 11; i++)
+      await a.post(`/api/kontingente/${id}/eintraege`, {
+        idempotenzSchluessel: crypto.randomUUID(),
+        typ: 'verbrauch',
+        betragCent: 100,
+      });
+    await page.goto(`kalender/events/${eventId}/kontingente/${id}`);
+    const eintraege = page.getByRole('button', { name: 'Eintrag-Aktionen' });
+    await expect(eintraege).toHaveCount(10);
+    await expect(page.getByRole('heading', { name: 'Rest über die Zeit' })).toBeVisible();
+    await page.getByRole('button', { name: 'Alle 12 Einträge anzeigen' }).click();
+    await expect(eintraege).toHaveCount(12);
+    await page.getByRole('button', { name: 'Weniger anzeigen' }).click();
+    await expect(eintraege).toHaveCount(10);
+    await keinHorizontalScroll(page);
+    expect(konsole()).toEqual([]);
+  } finally {
+    await raeumeEventAuf(a, eventId);
   }
 });

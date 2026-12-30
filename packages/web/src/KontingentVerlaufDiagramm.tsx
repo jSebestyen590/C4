@@ -2,7 +2,7 @@ import { LineChart } from '@mantine/charts';
 import { Paper, Stack, Text, Title } from '@mantine/core';
 import { centAnzeigen, type KontingentDetailDto } from '@c4/shared';
 import { formatDatum, formatDatumZeit, formatZeit } from './datum';
-import { kontingentVerlauf } from './kontingentVerlauf';
+import { achsenZeiten, kontingentVerlauf } from './kontingentVerlauf';
 
 const aenderungAnzeigen = (cent: number) =>
   `${cent < 0 ? '−' : '+'}${centAnzeigen(Math.abs(cent))}`;
@@ -16,6 +16,7 @@ export function KontingentVerlaufDiagramm({ k }: Readonly<{ k: KontingentDetailD
 
   const name = k.art === 'vorauszahlung' ? 'Rest' : 'Summe';
   const einTag = formatDatum(erster.x) === formatDatum(letzter.x);
+  const zeitText = (v: number) => (einTag ? formatZeit(v) : formatDatum(v, 'jahrKurz'));
 
   return (
     <Stack gap="xs">
@@ -37,8 +38,9 @@ export function KontingentVerlaufDiagramm({ k }: Readonly<{ k: KontingentDetailD
             type: 'number',
             scale: 'time',
             domain: ['dataMin', 'dataMax'],
+            ticks: achsenZeiten(erster.x, letzter.x, zeitText),
             minTickGap: 40,
-            tickFormatter: (v: number) => (einTag ? formatZeit(v) : formatDatum(v, 'jahrKurz')),
+            tickFormatter: zeitText,
           }}
           tooltipProps={{
             content: ({ payload }) => {
