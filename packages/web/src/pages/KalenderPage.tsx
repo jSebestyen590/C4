@@ -28,7 +28,7 @@ import {
   IconPlus,
   IconSettings,
 } from '@tabler/icons-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   datumAnzeigen,
@@ -71,9 +71,6 @@ import {
   zeitraumKurz,
 } from '../kalenderZeit';
 import { useEigeneSub } from '../organisator';
-
-/** Space above a scroll target for the fixed header bar. */
-const SCROLL_ABSTAND = 'calc(var(--app-shell-header-height, 60px) + 12px)';
 
 const WOCHENTAGE = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 
@@ -444,7 +441,6 @@ function MonatsRasterKompakt({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            scrollMarginTop: SCROLL_ABSTAND,
             opacity: imMonat(t) ? 1 : 0.4,
             outline: istHeute ? '2px solid var(--mantine-primary-color-filled)' : undefined,
             outlineOffset: istHeute ? -2 : undefined,
@@ -452,10 +448,9 @@ function MonatsRasterKompakt({
             border: '1px solid var(--mantine-color-default-border)',
             borderBottom: hat ? `5px solid ${tagBalkenFarbe(liste)}` : undefined,
           } as const;
-          const heuteMarke = istHeute ? { 'data-scroll-heute': '' } : {};
           if (!klickbar(t)) {
             return (
-              <Box key={t} style={stil} {...heuteMarke}>
+              <Box key={t} style={stil}>
                 {zahl}
               </Box>
             );
@@ -464,7 +459,6 @@ function MonatsRasterKompakt({
             <UnstyledButton
               key={t}
               onClick={() => antippen(t)}
-              {...heuteMarke}
               aria-label={`${Number(t.slice(8))}. ${monatAnzeigen(jahr, Number(t.slice(5, 7)) - 1).split(' ')[0]}: ${hat || feiert ? [...liste.map((e) => e.anzeigeTitel), ...(feiert ? ['Geburtstag'] : [])].join(', ') : 'Event anlegen'}`}
               style={stil}
             >
@@ -640,11 +634,9 @@ function MonatsRaster({
               p={4}
               mih={104}
               onClick={klickbar(t) ? () => antippen(t) : undefined}
-              {...(t === heute ? { 'data-scroll-heute': '' } : {})}
               style={{
                 opacity: imMonat ? 1 : 0.5,
                 minWidth: 0,
-                scrollMarginTop: SCROLL_ABSTAND,
                 cursor: klickbar(t) ? 'pointer' : undefined,
                 outline: t === heute ? '2px solid var(--mantine-primary-color-filled)' : undefined,
               }}
@@ -777,22 +769,6 @@ export function KalenderPage() {
     setMonat({ jahr: d.getUTCFullYear(), monat: d.getUTCMonth() });
   };
 
-  // "Heute" jumps to the current month and scrolls to today once the data is there (also after a
-  // month change and when the current month is already shown).
-  const [heuteAnfrage, setHeuteAnfrage] = useState(0);
-  const heuteOffen = useRef(false);
-  const springeZuHeute = () => {
-    setMonat(aktuell);
-    heuteOffen.current = true;
-    setHeuteAnfrage((n) => n + 1);
-  };
-  const imAktuellenMonat = jahr === aktuell.jahr && monat === aktuell.monat;
-  useEffect(() => {
-    if (!heuteOffen.current || !imAktuellenMonat || events.isPending || frueher) return;
-    heuteOffen.current = false;
-    document.querySelector('[data-scroll-heute]')?.scrollIntoView({ behavior: 'smooth' });
-  }, [heuteAnfrage, imAktuellenMonat, events.isPending, frueher, ansicht, breit]);
-
   return (
     <Stack maw={raster && breit ? undefined : 900} gap="md">
       <Group justify="space-between" align="center" wrap="nowrap">
@@ -847,7 +823,7 @@ export function KalenderPage() {
             size="sm"
             mih={42}
             px="xs"
-            onClick={springeZuHeute}
+            onClick={() => setMonat(aktuell)}
           >
             Heute
           </Anchor>
@@ -913,7 +889,7 @@ export function KalenderPage() {
           darfAnlegen={can('events:verwalten')}
         />
       ) : (
-        <Stack gap="sm" data-scroll-heute style={{ scrollMarginTop: SCROLL_ABSTAND }}>
+        <Stack gap="sm">
           {hatFrueheres && (
             <Button
               variant="default"
