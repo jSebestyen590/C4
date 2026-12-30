@@ -82,6 +82,8 @@ export interface KontingentMitStand {
   rechnungsentwurfId: string | null;
   /** Rechnung issued from the draft of the valid Abschluss. */
   rechnung: KontingentRechnung | null;
+  /** How many Rechnungen of the valid Abschluss were reversed by a Stornorechnung. */
+  stornierteRechnungen: number;
 }
 
 export interface KontingentDetail extends KontingentMitStand {
@@ -413,6 +415,7 @@ export function mitStand(
   eintraege: readonly KontingentEintragRow[],
   abschluesse: readonly KontingentAbschlussRow[],
   entwuerfe: ReadonlyMap<string, KontingentEntwurf>,
+  storniert: readonly Pick<KontingentRechnungsentwurfRow, 'abschlussId'>[],
 ): KontingentMitStand {
   const stand = standVon(eintraege, abschluesse);
   const entwurf = stand.abschluss ? entwuerfe.get(stand.abschluss.id) : undefined;
@@ -421,6 +424,7 @@ export function mitStand(
     stand,
     rechnungsentwurfId: entwurf?.entwurfId ?? null,
     rechnung: entwurf?.rechnung ?? null,
+    stornierteRechnungen: storniert.filter((v) => v.abschlussId === stand.abschluss?.id).length,
   };
 }
 
@@ -487,7 +491,7 @@ export function createKontingentStore(db: Db): KontingentStore {
   /** All rows belonging to the given Kontingente, grouped. */
   const zeilenLaden = async (q: Q, rows: KontingentRow[]) => {
     const ids = rows.map((r) => r.id);
-    const leer = { eintraege: [], abschluesse: [], entwuerfe: [], gestellt: [] };
+    const leer = { eintraege: [], abschluesse: [], entwuerfe: [], gestellt: [], storniert: [] };
     if (ids.length === 0) return leer;
     const [eintraege, abschluesse, entwuerfe] = await Promise.all([
       q
@@ -536,11 +540,29 @@ export function createKontingentStore(db: Db): KontingentStore {
                 entwuerfe.map((e) => e.id),
               ),
             );
+    // Nor does one whose Rechnung was reversed by a Stornorechnung.
+    const stornos =
+      gestellt.length === 0
+        ? []
+        : await q
+            .select({ stornoVon: finRechnungen.stornoVon })
+            .from(finRechnungen)
+            .where(
+              inArray(
+                finRechnungen.stornoVon,
+                gestellt.map((g) => g.id),
+              ),
+            );
+    const stornierteIds = new Set(stornos.map((s) => s.stornoVon));
+    const stornierteVermerke = new Set(
+      gestellt.filter((g) => stornierteIds.has(g.id)).map((g) => g.vermerkId),
+    );
     return {
       eintraege,
       abschluesse,
-      entwuerfe: entwuerfe.filter((e) => !weg.has(e.id)),
+      entwuerfe: entwuerfe.filter((e) => !weg.has(e.id) && !stornierteVermerke.has(e.id)),
       gestellt,
+      storniert: entwuerfe.filter((e) => stornierteVermerke.has(e.id)),
     };
   };
 
@@ -553,6 +575,7 @@ export function createKontingentStore(db: Db): KontingentStore {
         z.eintraege.filter((e) => e.kontingentId === row.id),
         z.abschluesse.filter((a) => a.kontingentId === row.id),
         entwuerfe,
+        z.storniert,
       ),
     );
   };
@@ -651,7 +674,13 @@ export function createKontingentStore(db: Db): KontingentStore {
         .where(eq(kontingentTasten.kontingentId, id))
         .orderBy(asc(kontingentTasten.position));
       return {
-        ...mitStand(geladen.row, geladen.eintraege, geladen.abschluesse, entwuerfe),
+        ...mitStand(
+          geladen.row,
+          geladen.eintraege,
+          geladen.abschluesse,
+          entwuerfe,
+          geladen.storniert,
+        ),
         tasten,
         eintraege: geladen.eintraege,
         abschluesse: geladen.abschluesse,

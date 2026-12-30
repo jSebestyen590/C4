@@ -930,6 +930,12 @@ export function makeApp(pingDb = async () => {}, appUrl?: string, authCacheTtlMs
     if (ergebnis) kontingenteFake.rechnungGestellt(id, ergebnis);
     return ergebnis;
   };
+  const rechnungStornieren = finanzen.rechnungStornieren;
+  finanzen.rechnungStornieren = async (id, ...rest) => {
+    const ergebnis = await rechnungStornieren(id, ...rest);
+    if (ergebnis) kontingenteFake.rechnungStorniert(id);
+    return ergebnis;
+  };
   const { store: protokolle, liste: protokollListe } = createFakeProtokolleStore();
   const protokollArchiv = createFakeProtokollArchivStore();
   const protokollArchivDateien = createFakeProtokollArchivDateien();

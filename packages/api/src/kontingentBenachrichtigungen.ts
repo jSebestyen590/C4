@@ -194,7 +194,10 @@ export async function kontingenteFinanzen(
       return [
         {
           art: 'rechnung',
-          marker: `${FINANZEN}:${z.row.id}:rechnung:${z.stand.abschluss.id}`,
+          // A reversed Rechnung makes the Abschluss due again, so it gets a new marker.
+          marker:
+            `${FINANZEN}:${z.row.id}:rechnung:${z.stand.abschluss.id}` +
+            (z.stornierteRechnungen ? `:${z.stornierteRechnungen}` : ''),
         },
       ];
     }

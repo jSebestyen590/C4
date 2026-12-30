@@ -58,7 +58,7 @@ export function createFakeKontingentStore() {
   const abschluesse: KontingentAbschlussRow[] = [];
   const entwuerfe: KontingentRechnungsentwurfRow[] = [];
   const verworfen = new Set<string>();
-  const gestellt: (KontingentRechnung & { vermerkId: string })[] = [];
+  const gestellt: (KontingentRechnung & { vermerkId: string; storniert: boolean })[] = [];
 
   const eventInfo = (id: string): KontingentEventInfo | undefined => {
     const e = events.get(id);
@@ -72,9 +72,13 @@ export function createFakeKontingentStore() {
         }
       : undefined;
   };
+  const storniert = (vermerkId: string) =>
+    gestellt.some((g) => g.vermerkId === vermerkId && g.storniert);
   const entwuerfeVon = (kontingentId: string) =>
     entwurfMap(
-      entwuerfe.filter((e) => e.kontingentId === kontingentId && !verworfen.has(e.id)),
+      entwuerfe.filter(
+        (e) => e.kontingentId === kontingentId && !verworfen.has(e.id) && !storniert(e.id),
+      ),
       gestellt,
     );
   const zeilen = (id: string) => ({
@@ -83,7 +87,13 @@ export function createFakeKontingentStore() {
   });
   const mitStandVon = (row: KontingentRow): KontingentMitStand => {
     const z = zeilen(row.id);
-    return mitStand(row, z.eintraege, z.abschluesse, entwuerfeVon(row.id));
+    return mitStand(
+      row,
+      z.eintraege,
+      z.abschluesse,
+      entwuerfeVon(row.id),
+      entwuerfe.filter((e) => e.kontingentId === row.id && storniert(e.id)),
+    );
   };
 
   const store: KontingentStore = {
@@ -266,7 +276,13 @@ export function createFakeKontingentStore() {
   /** What `stellenTx` of the real store writes: the noted draft became a Rechnung. */
   const rechnungGestellt = (entwurfId: string, rechnung: KontingentRechnung) => {
     const vermerk = entwuerfe.find((e) => e.entwurfId === entwurfId);
-    if (vermerk) gestellt.push({ vermerkId: vermerk.id, id: rechnung.id, nummer: rechnung.nummer });
+    if (!vermerk) return;
+    const { id, nummer } = rechnung;
+    gestellt.push({ vermerkId: vermerk.id, id, nummer, storniert: false });
+  };
+  /** The Rechnung got a Stornorechnung (the real store reads this from `fin_rechnungen`). */
+  const rechnungStorniert = (rechnungId: string) => {
+    for (const g of gestellt) if (g.id === rechnungId) g.storniert = true;
   };
   return {
     store,
@@ -278,5 +294,6 @@ export function createFakeKontingentStore() {
     verworfen,
     betraege,
     rechnungGestellt,
+    rechnungStorniert,
   };
 }

@@ -293,6 +293,21 @@ describe('kontingenteFinanzen', () => {
     expect(t.empfaenger()).toEqual(['f1', 'f2']);
   });
 
+  it('reminds again after the Rechnung was reversed', async () => {
+    let stornierteRechnungen = 0;
+    const t = setup({
+      uebersicht: () => [
+        { ...zeile('k1', { abschluss: { id: 'a1', art: 'rechnung' } }), stornierteRechnungen },
+      ],
+    });
+    await t.abos();
+    await t.finanzen(TAG1);
+    expect(t.versendet).toHaveLength(2);
+    stornierteRechnungen = 1;
+    await t.finanzen(TAG2);
+    expect(t.versendet).toHaveLength(4);
+  });
+
   it('reports open and Rechnung-without-Entwurf Kontingente once, only new ones', async () => {
     const liste = [
       zeile('k1'),

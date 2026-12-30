@@ -719,6 +719,42 @@ describe('kontingente', () => {
     expect(await aufheben.json()).toMatchObject({
       error: expect.stringContaining('Rechnung gestellt'),
     });
+
+    // A Stornorechnung releases the Kontingent: a new draft, which can be issued again.
+    await senden('POST', `/rechnungen/${gestellt.id}/storno`, {
+      idempotenzSchluessel: crypto.randomUUID(),
+      begruendung: 'Falscher Empfänger',
+    });
+    const leer = { rechnungsentwurfId: null, rechnungId: null, rechnungNummer: null };
+    const frei = await t.lesen<K>('member-token', `/kontingente/${rechnung}`);
+    expect(frei.abschluesse?.[0]).toMatchObject(leer);
+    const neu = await senden('POST', `/kontingente/${rechnung}/rechnungsentwurf`, {});
+    await senden('PUT', `/rechnung-entwuerfe/${neu.id}`, {
+      daten: {
+        ...daten,
+        empfaenger: { typ: 'extern', id: extern.id },
+        posten: [{ ...daten.posten[0], steuersatz: 1900, erloesKontoId: erloes.id }],
+      },
+    });
+    const zweite = await senden('POST', `/rechnung-entwuerfe/${neu.id}/stellen`, {
+      idempotenzSchluessel: crypto.randomUUID(),
+    });
+    expect(
+      (await t.lesen<K>('member-token', `/kontingente/${rechnung}`)).abschluesse?.[0],
+    ).toMatchObject({ rechnungId: zweite.id, rechnungNummer: zweite.nummer });
+
+    // After reversing that one too, the Abschluss can be reversed.
+    await senden('POST', `/rechnungen/${zweite.id}/storno`, {
+      idempotenzSchluessel: crypto.randomUUID(),
+      begruendung: 'Doch bar',
+    });
+    const danach = await t.anfrage(
+      'member-token',
+      'POST',
+      `/kontingente/abschluesse/${detail.abschluesse?.[0]?.id}/storno`,
+      { ...t.schluessel(), begruendung: 'x' },
+    );
+    expect(danach.status).toBe(201);
   });
 
   it('blocks deleting an event with Kontingente', async () => {
