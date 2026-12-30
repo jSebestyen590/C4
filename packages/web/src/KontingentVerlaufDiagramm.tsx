@@ -7,23 +7,22 @@ import { achsenZeiten, kontingentVerlauf } from './kontingentVerlauf';
 const aenderungAnzeigen = (cent: number) =>
   `${cent < 0 ? '−' : '+'}${centAnzeigen(Math.abs(cent))}`;
 
-/** Rest (Vorauszahlung) or Summe over time as a small step chart; nothing below two changes. */
+/** The consumed amount over time as a small step chart; nothing below two changes. */
 export function KontingentVerlaufDiagramm({ k }: Readonly<{ k: KontingentDetailDto }>) {
-  const punkte = kontingentVerlauf(k.art, k.eintraege, k.abschluesse);
+  const punkte = kontingentVerlauf(k.eintraege);
   const erster = punkte[0];
   const letzter = punkte[punkte.length - 1];
   if (!erster || !letzter || punkte.length < 2) return null;
 
-  const name = k.art === 'vorauszahlung' ? 'Rest' : 'Summe';
   const einTag = formatDatum(erster.x) === formatDatum(letzter.x);
   const zeitText = (v: number) => (einTag ? formatZeit(v) : formatDatum(v, 'jahrKurz'));
 
   return (
     <Stack gap="xs">
-      <Title order={3}>{name} über die Zeit</Title>
+      <Title order={3}>Abgestrichen über die Zeit</Title>
       <div
         role="img"
-        aria-label={`${name} über die Zeit: ${punkte.length} Änderungen, zuletzt ${centAnzeigen(letzter.cent)}`}
+        aria-label={`Abgestrichen über die Zeit: ${punkte.length} Änderungen, zuletzt ${centAnzeigen(letzter.cent)}`}
       >
         <LineChart
           h={180}
@@ -32,7 +31,7 @@ export function KontingentVerlaufDiagramm({ k }: Readonly<{ k: KontingentDetailD
           curveType="stepAfter"
           strokeWidth={2}
           textColor="var(--mantine-color-text)"
-          series={[{ name: 'cent', label: name, color: 'indigo.6' }]}
+          series={[{ name: 'cent', label: 'Abgestrichen', color: 'indigo.6' }]}
           yAxisProps={{ width: 72, domain: [0, 'auto'], tickFormatter: centAnzeigen }}
           xAxisProps={{
             type: 'number',
@@ -51,9 +50,7 @@ export function KontingentVerlaufDiagramm({ k }: Readonly<{ k: KontingentDetailD
                   <Text fw={600} size="sm">
                     {formatDatumZeit(p.x, 'jahrKurz')}
                   </Text>
-                  <Text size="sm">
-                    {name}: {centAnzeigen(p.cent)}
-                  </Text>
+                  <Text size="sm">Abgestrichen: {centAnzeigen(p.cent)}</Text>
                   <Text size="sm">Änderung: {aenderungAnzeigen(p.aenderungCent)}</Text>
                 </Paper>
               );

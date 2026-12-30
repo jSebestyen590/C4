@@ -90,7 +90,7 @@ Drizzle in `packages/api/src/db/schema.ts`. Rest-Prüfung und Abschluss laufen i
 ## Seiten
 
 - Event-Seite (`/kalender/events/:id`): Abschnitt „Kontingente“ mit Karten je Kontingent und „Kontingent anlegen“ (nur mit `kasse:zaehlen`).
-- `/kalender/events/:id/kontingente/:kontingentId`: Kopf mit Stand, Tasten (gewählte Beträge, „Beträge anpassen“), freie Eingabe, Aufstocken, Abschließen, Verlauf mit Storno (die neuesten 10 Einträge, darunter „Alle n Einträge anzeigen“ / „Weniger anzeigen“), darunter der Graph „Rest über die Zeit“ bzw. bei Nachträglich „Summe über die Zeit“ (`KontingentVerlaufDiagramm.tsx`, Stand je Änderung aus `kontingentVerlauf.ts`; alle Einträge, erst ab zwei Änderungen; Antippen zeigt Zeit, Stand und Änderung). Mobile first.
+- `/kalender/events/:id/kontingente/:kontingentId`: Kopf mit Stand, Tasten (gewählte Beträge, „Beträge anpassen“), freie Eingabe, Aufstocken, Abschließen, Verlauf mit Storno (die neuesten 10 Einträge, darunter „Alle n Einträge anzeigen“ / „Weniger anzeigen“), darunter der Graph „Abgestrichen über die Zeit“ (`KontingentVerlaufDiagramm.tsx`, Werte aus `kontingentVerlauf.ts`; bei beiden Arten die Summe der Abstreichungen, Einzahlungen und Auszahlung zählen nicht; erst ab zwei Abstreichungen; Antippen zeigt Zeit, Summe und Änderung). Mobile first.
 - `/finanzen/kontingente`: Übersicht (Tabelle ab `md`, Karten darunter), Filter offen / per Rechnung / alle, Rechnungsentwurf. Kachel auf `/finanzen`, Hilfetext `HILFE.kontingente`.
 - `/finanzen/kontingente/betraege`: Betragsliste (Pool) pflegen.
 

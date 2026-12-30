@@ -1282,7 +1282,7 @@ test('Kontingent Verlauf: nur die letzten 10 Einträge, Diagramm', async ({ page
     await page.goto(`kalender/events/${eventId}/kontingente/${id}`);
     const eintraege = page.getByRole('button', { name: 'Eintrag-Aktionen' });
     await expect(eintraege).toHaveCount(10);
-    await expect(page.getByRole('heading', { name: 'Rest über die Zeit' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Abgestrichen über die Zeit' })).toBeVisible();
     await page.getByRole('button', { name: 'Alle 12 Einträge anzeigen' }).click();
     await expect(eintraege).toHaveCount(12);
     await page.getByRole('button', { name: 'Weniger anzeigen' }).click();
