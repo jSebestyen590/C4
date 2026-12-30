@@ -924,6 +924,18 @@ export function makeApp(pingDb = async () => {}, appUrl?: string, authCacheTtlMs
   const buch = buchFake.store;
   const kontingenteFake = createFakeKontingentStore();
   const kontingente = kontingenteFake.store;
+  const rechnungStellen = finanzen.rechnungStellen;
+  finanzen.rechnungStellen = async (id, ...rest) => {
+    const ergebnis = await rechnungStellen(id, ...rest);
+    if (ergebnis) kontingenteFake.rechnungGestellt(id, ergebnis);
+    return ergebnis;
+  };
+  const rechnungStornieren = finanzen.rechnungStornieren;
+  finanzen.rechnungStornieren = async (id, ...rest) => {
+    const ergebnis = await rechnungStornieren(id, ...rest);
+    if (ergebnis) kontingenteFake.rechnungStorniert(id);
+    return ergebnis;
+  };
   const { store: protokolle, liste: protokollListe } = createFakeProtokolleStore();
   const protokollArchiv = createFakeProtokollArchivStore();
   const protokollArchivDateien = createFakeProtokollArchivDateien();

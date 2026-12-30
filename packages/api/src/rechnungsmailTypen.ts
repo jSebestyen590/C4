@@ -29,8 +29,12 @@ export interface RechnungsMailEingang {
 
 export interface RechnungsMailAbruf {
   mails: RechnungsMailEingang[];
-  /** Messages that were too large or could not be parsed; they stay in the inbox. */
+  /** Unreadable messages that could not be moved away; they stay in the inbox. */
   uebersprungen: number;
+  /** Messages currently in the folder for unreadable mails. */
+  fehlerhaft: number;
+  /** Name of that folder. */
+  ordnerFehlerhaft: string;
 }
 
 /** One outgoing invoice mail. */
@@ -51,7 +55,8 @@ export interface RechnungsMail {
   eingerichtet(): Promise<boolean>;
   /**
    * The oldest mails of the inbox (at most `max`, the folder is emptied by `verschieben`), stops fetching after
-   * `fristMs`. Throws a German error text on connection problems.
+   * `fristMs` (returning what is loaded). Mails that cannot be read are moved into `ordnerFehlerhaft`. Throws a
+   * German error text on connection problems.
    */
   abrufen(max: number, fristMs: number): Promise<RechnungsMailAbruf>;
   /** Moves processed mails (by UID) into the folder `ordnerVerarbeitet`, which is created when missing. */

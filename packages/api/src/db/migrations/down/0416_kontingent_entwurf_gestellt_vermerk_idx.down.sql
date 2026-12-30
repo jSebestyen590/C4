@@ -1,0 +1,1 @@
+DROP INDEX IF EXISTS kontingent_entwurf_gestellt_vermerk_idx

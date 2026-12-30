@@ -54,6 +54,8 @@ import {
 } from '@c4/shared';
 import type { Db } from './db/client';
 import {
+  kontingentEntwurfGestellt,
+  kontingentRechnungsentwuerfe,
   finBuchungen,
   finKonten,
   finRechnungDateien,
@@ -878,6 +880,19 @@ export function createRechnungenStore(db: Db, kern: RechnungenKern): RechnungenS
         });
         await tx.insert(finRechnungsposten).values(b.posten.map((p) => ({ rechnungId, ...p })));
         await tx.delete(finRechnungEntwuerfe).where(eq(finRechnungEntwuerfe.id, id));
+        // A Kontingent that noted this draft must keep pointing at the Rechnung.
+        const [vermerk] = await tx
+          .select({ id: kontingentRechnungsentwuerfe.id })
+          .from(kontingentRechnungsentwuerfe)
+          .where(eq(kontingentRechnungsentwuerfe.entwurfId, id));
+        if (vermerk) {
+          await tx.insert(kontingentEntwurfGestellt).values({
+            id: randomUUID(),
+            vermerkId: vermerk.id,
+            rechnungId,
+            gestelltAm: jetzt,
+          });
+        }
         return { id: rechnungId, nummer, buchungId: gebucht.id, buchungSeq: gebucht.seq };
       }),
     );

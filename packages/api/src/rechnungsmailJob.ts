@@ -17,7 +17,7 @@ import type { PostenStore } from './posten';
 import { mitgliederMitRecht } from './privatpartyBenachrichtigungen';
 import type { RechteUeberlassungenStore } from './rechteUeberlassungen';
 import { anhangTyp, verwertbareAnhaenge } from './rechnungsmailParsen';
-import type { RechnungsMail, RechnungsMailEingang } from './rechnungsmailTypen';
+import type { RechnungsMail, RechnungsMailAbruf, RechnungsMailEingang } from './rechnungsmailTypen';
 
 // The Rechnungs-Mail job: files the mails of the Rechnungs-Mail inbox as drafts of status `eingegangen`
 // (the Posteingang of the Belege, see docs/finanzen.md).
@@ -87,7 +87,8 @@ async function ausfuehren(
   let doppelt = 0;
   const fertig: number[] = [];
   /** Sets the status line and moves what is done out of the inbox; a failure only counts as a hint. */
-  const abschliessen = async (fehler: string | null, uebersprungen: number) => {
+  const abschliessen = async (fehler: string | null, abruf: RechnungsMailAbruf) => {
+    const { uebersprungen, fehlerhaft, ordnerFehlerhaft } = abruf;
     let hinweis = fehler;
     try {
       await deps.rechnungsmail.verschieben(fertig);
@@ -98,6 +99,9 @@ async function ausfuehren(
     }
     if (!hinweis && uebersprungen > 0)
       hinweis = `${uebersprungen === 1 ? '1 Mail konnte' : `${uebersprungen} Mails konnten`} nicht verarbeitet werden und ${uebersprungen === 1 ? 'bleibt' : 'bleiben'} im Posteingang des Postfachs.`;
+    // Written on every run, so it stays until somebody empties the folder.
+    if (!hinweis && fehlerhaft > 0)
+      hinweis = `${fehlerhaft === 1 ? '1 Mail konnte nicht gelesen werden und liegt' : `${fehlerhaft} Mails konnten nicht gelesen werden und liegen`} im Postfach im Ordner „${ordnerFehlerhaft}“. Bearbeite sie dort und lösche oder verschiebe sie, dann verschwindet dieser Hinweis.`;
     await deps.abrufStand
       .statusSetzen({ letzterAbruf: jetzt, fehler: hinweis?.slice(0, 500) ?? null })
       .catch(() => undefined);
@@ -117,12 +121,12 @@ async function ausfuehren(
         console.error('Rechnungs-Mail: filing a mail failed', mail.messageId, err);
         await abschliessen(
           'Eine Mail konnte nicht gespeichert werden. Der Abruf versucht es beim nächsten Mal erneut.',
-          abruf.uebersprungen,
+          abruf,
         );
         return { eingerichtet: true, neu, doppelt, fehler: null };
       }
     }
-    await abschliessen(null, abruf.uebersprungen);
+    await abschliessen(null, abruf);
     return { eingerichtet: true, neu, doppelt, fehler: null };
   } catch (err) {
     const meldung = err instanceof Error ? err.message : 'Unbekannter Fehler';
@@ -187,8 +191,21 @@ async function mailVerarbeiten(
     eRechnung: ERechnungAnhang | null;
     infoIndex: number;
   }[] = [];
+  const gesehen = new Set<string>();
   for (const d of dateien) {
     const hash = sha256(d.inhalt);
+    const infoIndex = mail.anhaenge.findIndex((a) => a.inhalt === d.inhalt);
+    // The same file attached twice: the first one counts.
+    if (gesehen.has(hash)) {
+      const info = anhangInfos[infoIndex];
+      if (info) info.verwertet = false;
+      console.log(
+        `Rechnungs-Mail: ${d.name} of ${mail.messageId} is attached twice (${hash}), skipped`,
+      );
+      doppelt++;
+      continue;
+    }
+    gesehen.add(hash);
     const vorhanden =
       (await deps.belege.dateiAlsEntwurfVorhanden(hash)) ?? (await deps.belege.dateiGebucht(hash));
     if (vorhanden) {
@@ -206,12 +223,7 @@ async function mailVerarbeiten(
       // Like an upload: a file that cannot be read counts as no e-invoice, the entry is made anyway.
       console.error('Rechnungs-Mail: e-invoice could not be read', mail.messageId, err);
     }
-    kandidaten.push({
-      d,
-      hash,
-      eRechnung,
-      infoIndex: mail.anhaenge.findIndex((a) => a.inhalt === d.inhalt),
-    });
+    kandidaten.push({ d, hash, eRechnung, infoIndex });
   }
   // The same e-invoice twice in one mail (ZUGFeRD PDF plus XML): one draft, the PDF preferred.
   const weglassen = new Set<(typeof kandidaten)[number]>();
