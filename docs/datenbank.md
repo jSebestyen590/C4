@@ -220,7 +220,7 @@ Zeilen, schlägt eine mit SQLSTATE `40001` (Codes `OC000`/`OC001`) fehl.
   `INSERT … ON CONFLICT DO UPDATE` in die Tabelle `sperren` (ein Schlüssel je umkämpfter Sache, sortiert und ohne Dopplungen
   geschrieben). Die zweite Transaktion schreibt dieselbe Zeile und scheitert mit 40001; der Retry sieht dann das Ergebnis der
   ersten und lehnt fachlich ab. Schlüssel: `gegenstand:<id>`, `lagerort:<id>`, `aufraeumaktion`,
-  `besetzung:<posten>:<mitglied>`, `umfrage:<id>`. Nötig nur, wenn zwei verschiedene Abläufe dieselbe Regel prüfen und keine
+  `besetzung:<posten>:<mitglied>`, `umfrage:<id>`, `schulung-termine:<id>` (Löschen und Event anlegen), `monitor-typ-name:<name>`, `monitor-plan-name:<name>`, `monitor-name:<name>` (Name kleingeschrieben). Nötig nur, wenn zwei verschiedene Abläufe dieselbe Regel prüfen und keine
   gemeinsame Zeile schreiben; schreiben beide ohnehin dieselbe Zeile (z. B. `inventuren` beim Abschließen), reicht der Retry.
   Die Fakes brauchen keine Sperre. Echtes Verhalten lässt sich nur auf dev prüfen (zwei gleichzeitige Requests).
 - **Regel für neuen Code:** In einem Transaktions-Callback nur Datenbankarbeit. Er kann mehrfach laufen;

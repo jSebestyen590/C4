@@ -26,6 +26,8 @@ import {
 import { unwrap, useApi } from './api';
 import { pruefen } from './warenApi';
 import { kalenderKeys } from './kalenderDaten';
+import { todosInvalidieren } from './todoDaten';
+import { themenInvalidieren } from './themen/themenDaten';
 import { mitgliederKeys, postenKeys } from './queryKeys';
 
 /** Every Protokolle query lives under this key, so one invalidation refreshes the whole area. */
@@ -278,10 +280,12 @@ export function useProtokollSpeichern() {
   };
 }
 
-/** Actions run on closing or retry change events, members and Posten: refresh those areas, too. */
-const aktionenFolgenInvalidieren = (qc: QueryClient) =>
+/** Actions run on closing or retry change events, members, Posten, Todos and Themen: refresh those areas, too. */
+export const aktionenFolgenInvalidieren = (qc: QueryClient) =>
   Promise.all([
     protokolleInvalidieren(qc),
+    todosInvalidieren(qc),
+    themenInvalidieren(qc),
     qc.invalidateQueries({ queryKey: kalenderKeys.alle }),
     qc.invalidateQueries({ queryKey: mitgliederKeys.alle }),
     qc.invalidateQueries({ queryKey: postenKeys.alle }),
