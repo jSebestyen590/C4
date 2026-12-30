@@ -72,7 +72,7 @@ export function KalenderMeinKalenderPage() {
   return (
     <Stack maw={700} gap="md">
       <ZurueckLink to="/kalender">Zurück zum Kalender</ZurueckLink>
-      <Title order={2}>Mein Kalender</Title>
+      <Title order={2}>Kalender abonnieren</Title>
       <Text>
         Abonniere deinen Kalender in deiner Kalender-App. Alles erscheint dort automatisch, auch
         wenn sich etwas ändert oder du dich austrägst. Im Abo stehen deine eigenen Dienste, Events,

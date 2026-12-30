@@ -152,6 +152,8 @@ Prod-Release darf der dev-Bestand gelöscht werden.
 
 `inventur.spec.ts`: Inventur starten und verwerfen auf einem eigenen Lagerort oberster Ebene, ohne aufblitzende Fehlermeldung. Fremde offene Inventuren stören nicht (gesperrt sind nur über- und untergeordnete Orte) und werden nie angefasst.
 
+`kalender.spec.ts`: Eintragen (auch in abgesagte und beendete Events) und Event anlegen samt „Eingabe verwerfen?“. Die Events (Präfix `E2E` und Suffix, Kategorie „Barabend“ oder die erste eintägige Dienste-Kategorie) entstehen relativ zu heute per API; in `finally` werden erst die Dienste, dann die Events gelöscht, auch das über das Formular angelegte. Die Serien-Frage beim Anlegen erscheint nur an Tagen mit Serien-Event und wird dann mit „Zusätzlich anlegen“ beantwortet.
+
 ## Testmails
 
 E2E-Specs und `browser-check`-Agents senden Rechnungs-Mails nie an vorbelegte Adressen: dev sendet wie prod an die

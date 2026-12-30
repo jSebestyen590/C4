@@ -1,9 +1,11 @@
-import { ActionIcon, Menu } from '@mantine/core';
+import { ActionIcon, Menu, Text } from '@mantine/core';
 import { IconDots } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 
 export interface Aktion {
   text: string;
+  /** Small gray subtitle below the text. */
+  beschreibung?: string;
   icon: ReactNode;
   onClick: () => void;
   color?: string;
@@ -39,6 +41,11 @@ export function AktionsMenue({ aktionen, label }: Readonly<{ aktionen: Aktion[];
               mih={42}
             >
               {a.text}
+              {a.beschreibung && (
+                <Text size="xs" c="dimmed">
+                  {a.beschreibung}
+                </Text>
+              )}
             </Menu.Item>
           </div>
         ))}
