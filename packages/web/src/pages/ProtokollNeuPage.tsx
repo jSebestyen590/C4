@@ -15,6 +15,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth';
 import { tagAnzeigen } from '../kalenderZeit';
 import { protokollLink, useProtokollAnlegen, useProtokollSitzungen } from '../protokollDaten';
+import { useVerwerfenWarnung } from '../useVerwerfenWarnung';
 import { fehlerText } from '../warenApi';
 import { ZurueckLink } from '../ZurueckLink';
 
@@ -36,11 +37,14 @@ export function ProtokollNeuPage() {
     null,
   );
   const aktiv = gewaehlt ?? naechste?.id ?? null;
+  // Only an actively picked Sitzung other than the preselected one counts as input.
+  const warnung = useVerwerfenWarnung(gewaehlt !== null && gewaehlt !== (naechste?.id ?? null));
 
   const absenden = async () => {
     if (!aktiv) return;
     try {
       const id = await anlegen.mutateAsync(aktiv);
+      warnung.abgeschlossen();
       void navigate(protokollLink(id), { replace: true });
     } catch {
       // Shown below via anlegen.error.
@@ -49,6 +53,7 @@ export function ProtokollNeuPage() {
 
   return (
     <Stack maw="40rem">
+      {warnung.dialog}
       <ZurueckLink to="/protokolle">Protokolle</ZurueckLink>
       <Title order={2}>Neues Protokoll</Title>
       {sitzungen.isPending && <Loader m="md" aria-label="Sitzungen werden geladen" />}

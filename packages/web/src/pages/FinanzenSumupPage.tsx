@@ -220,16 +220,26 @@ export function FinanzenSumupPage() {
 
   const buchenKnopf = (g: SumupGruppeDto, volleBreite: boolean) => {
     const a = sumupAuswahl(g.transaktionen, abgewaehlt);
+    const gesperrt = a.anzahl === 0 || a.summeCent === 0;
+    const hinweisId = `sumup-buchen-hinweis-${g.key}`;
     return (
-      <Button
-        size="md"
-        data-sumup-buchen={g.key}
-        fullWidth={volleBreite}
-        disabled={a.anzahl === 0 || a.summeCent === 0}
-        onClick={() => setPruefen(vorbereiten(g))}
-      >
-        Buchen
-      </Button>
+      <Stack gap={4} align={volleBreite ? 'stretch' : 'flex-start'}>
+        <Button
+          size="md"
+          data-sumup-buchen={g.key}
+          fullWidth={volleBreite}
+          disabled={gesperrt}
+          aria-describedby={gesperrt ? hinweisId : undefined}
+          onClick={() => setPruefen(vorbereiten(g))}
+        >
+          Buchen
+        </Button>
+        {gesperrt && (
+          <Text id={hinweisId} size="sm" c="dimmed" maw={volleBreite ? undefined : 200}>
+            {a.anzahl === 0 ? 'Zahlung auswählen.' : 'Die Summe ist 0 €.'}
+          </Text>
+        )}
+      </Stack>
     );
   };
 

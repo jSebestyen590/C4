@@ -356,6 +356,7 @@ function UeberlassungAbschnitt({ posten }: Readonly<{ posten: Posten }>) {
   const eigeneSub = useEigeneSub();
   const [offen, { open, close }] = useDisclosure(false);
   const liste = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: ueberlassungKeys.posten(posten.id),
     queryFn: async () =>
       unwrap(await api['rechte-ueberlassungen'].$get({ query: { posten: posten.id } })),
@@ -439,6 +440,7 @@ export function PostenDetailPage() {
   const darfBearbeiten = can('posten:bearbeiten');
   const [zuweisen, { open, close }] = useDisclosure(false);
   const posten = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: postenKeys.eins(id),
     queryFn: async () => {
       const res = await api.posten[':id'].$get({ param: { id } });

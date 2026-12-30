@@ -38,6 +38,7 @@ export function InventurPage() {
   const enterWeiter = useEnterWeiter('inventur-weiter');
 
   const daten = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: inventurKeys.eine(id),
     queryFn: async () => unwrap(await api.inventuren[':id'].$get({ param: { id } })),
     staleTime: 0,

@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { unwrap, useApi } from './api';
 import { useAuth } from './auth';
+import { abfrageMeta, type AbfrageOptionen } from './queryClient';
 
 export const lagerAbgleichKeys = {
   alle: ['lager-abgleich'] as const,
@@ -21,9 +22,10 @@ export function useAbgleichRechte() {
 }
 
 /** All Waren with Ist, Soll, Korrektur and Diskrepanz since the Stichtag. */
-export function useLagerAbgleich(enabled = true) {
+export function useLagerAbgleich(enabled = true, opts?: AbfrageOptionen) {
   const api = useApi();
   return useQuery({
+    meta: abfrageMeta(opts),
     queryKey: lagerAbgleichKeys.liste,
     enabled,
     queryFn: async () => unwrap(await api['lager-abgleich'].$get()),
@@ -33,6 +35,7 @@ export function useLagerAbgleich(enabled = true) {
 export function useLagerAbgleichWare(id: string | undefined) {
   const api = useApi();
   return useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: lagerAbgleichKeys.ware(id),
     enabled: !!id,
     retry: false,

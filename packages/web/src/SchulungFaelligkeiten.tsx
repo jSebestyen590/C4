@@ -10,7 +10,10 @@ import { StatusName } from './StatusAnzeige';
 function MitgliedLink({ f }: Readonly<{ f: FaelligkeitDto }>) {
   const m = f.mitglied;
   return (
-    <Link to={mitgliedLink(m)} style={{ textDecoration: 'none' }}>
+    <Link
+      to={mitgliedLink(m)}
+      style={{ textDecoration: 'none', minWidth: 0, overflowWrap: 'anywhere' }}
+    >
       <StatusName status={m.status}>{mitgliedName(m)}</StatusName>
     </Link>
   );

@@ -35,6 +35,7 @@ export function StatusHistorie({
   const [bearbeiten, setBearbeiten] = useState<StatusEintrag | 'neu' | null>(null);
   const [loeschen, setLoeschen] = useState<StatusEintrag | null>(null);
   const historie = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: mitgliederKeys.statusHistorie(sub),
     queryFn: async () =>
       unwrap(await api.mitglieder[':kennung'].historie.$get({ param: { kennung: sub } })),

@@ -4,7 +4,7 @@
 
 Das Paket `packages/e2e` (`@c4/e2e`) prüft die App automatisiert im Browser (Playwright, nur Chromium) gegen
 `https://dev.c4-leipzig.de/app/` oder gegen den lokalen Stack mit dev-Ressourcen (siehe Einrichtung). Der Lauf ist deutlich billiger als ein `browser-check` im eingebauten Browser und
-wird vom `tester`-Agenten ausgeführt. Es gibt einen **Layout-Smoke-Test über alle Routen** und **Flow-Specs** (`schulungen.spec.ts`, `rechte-ueberlassen.spec.ts`, `feedback.spec.ts`, `themen.spec.ts`, `passkey-abfrage.spec.ts`, `e-rechnung-zuordnung.spec.ts`, `warengruppen-kategorie.spec.ts`, weitere siehe Testdaten). Die Tests laufen **nicht in CI**.
+wird vom `tester`-Agenten ausgeführt. Es gibt einen **Layout-Smoke-Test über alle Routen** und **Flow-Specs** (`schulungen.spec.ts`, `rechte-ueberlassen.spec.ts`, `feedback.spec.ts`, `themen.spec.ts`, `passkey-abfrage.spec.ts`, `eingabeverlust.spec.ts`, `e-rechnung-zuordnung.spec.ts`, `warengruppen-kategorie.spec.ts`, weitere siehe Testdaten). Die Tests laufen **nicht in CI**.
 
 Abschnitte: Einrichtung, Aufruf, Projekte und Prüfungen, Routen pflegen, Ausnahmen, Flow-Specs, Testdaten, Grenzen.
 
@@ -92,6 +92,7 @@ Fachliche Abläufe werden erst zur Spec, wenn das Feature stabil ist (letzte Fee
 - Wiederkehrende Bedienung (z. B. `ZahlFeld`, Mitglied wählen, Bestätigungsdialog) als Helfer in `packages/e2e/helfer/`;
   vor einer neuen Spec dort nachsehen, neue Helfer dort ablegen. Bisher: `bedienung.ts` (`zahlFeld`, `waehle` für
   Mantine-Selects, `waehleMitglied`/`leereMehrfachauswahl` für Mitglieder-Mehrfachauswahlen, `dialog`, `berlinZeit`, `mitgliedWaehlen` für `MitgliedSelect`, `bestaetigen`, `meldungenSchliessen`, `keinHorizontalScroll`, `alsDesktop` für einen 1440x900-Kontext als Testuser2, `schreibeNotiz` für die Notizen eines Protokoll-Bausteins) und
+  `inApp.ts` (`inAppOeffnen` öffnet eine Seite per In-App-Navigation, damit `page.goBack()` in der App bleibt und den Router-Blocker auslöst; `startseiteOeffnen`) und
   `api.ts` (`api(request, zustandsDatei?)` mit dem Login-Token aus `.auth/state.json` bzw. dem eines weiteren Testusers, Schulungs-Fabriken, Themen-Fabriken `legeThemaAn`/`raeumeThemenAuf`, `legeSitzungAn`/`raeumeSitzungAuf` (Sitzung samt Protokoll), `suffix()`, `datumIso()`) und
   `kontingente.ts` (Kontingente: `holeBetraege`/`setzeBetraege`, `legeEventAn`, `legeKontingentAn`, `raeumeEventAuf`, `standFeld`, `taste`, `storniereNeuestenEintrag`) und
   `angebote.ts` (`legeWareAn`/`raeumeWareAuf`: E2E-Ware mit Warengruppe und 1-l-Flaschen-Gebinde, `erwarteGespeichert`) und
@@ -140,6 +141,8 @@ Prod-Release darf der dev-Bestand gelöscht werden.
 `warengruppen-kategorie.spec.ts`: Kategorie der Warengruppe (Ware-Formular und Standardkategorie im Beleg, Warengruppen-Formular). Ware und Warengruppen tragen Präfix `E2E` und Suffix, die Kategorie der Test-Warengruppe wird in jedem Ablauf zurückgesetzt, Entwürfe verwirft der Ablauf selbst. Das Kreuz eines Mantine-`Select` ist `aria-hidden`; Felder, deren Kreuz ein Spec bedient, setzen `clearButtonProps` mit eigenem Namen und `'aria-hidden': false` (Beispiel Kategorie-Feld: Button „Kategorie leeren“).
 
 `angebote.spec.ts`: Waren im Angebotsvergleich. Jeder Test legt per API eine Ware `E2E Cola <suffix>` (bzw. `E2E Saft`) mit Suchbegriff „Coca Cola“ an (`helfer/angebote.ts`; Warengruppe `… Gruppe` und das vorhandene 1-l-Flaschen-Gebinde, das stehen bleibt) und löscht sie in `finally` samt Warengruppe. Die echten Waren („Coca Cola“, „Apfelsaft“) werden nie verändert. Treffer hängen am täglichen Abruf: Titel und Preise werden nie fest erwartet, die Treffer-Titel kommen aus `GET /api/angebote/merkliste/:wareId/treffer`; „Kuratieren“ und „Fest zuordnen“ werden übersprungen, wenn zu wenige Märkte bzw. Treffer im Angebot sind. Mantine-Switches und Segmented-Controls: Switch mit `setChecked(..., { force: true })` bzw. `click({ force: true })`, Segmented-Controls über den Labeltext (`getByText(..., { exact: true })`, das Radio liegt außerhalb des Viewports).
+
+`eingabeverlust.spec.ts`: „Eingabe verwerfen?“ je Formular (unverändert, zurückgeändert, geändert mit Weiter bearbeiten/Verwerfen), Erfolgsmeldungen nach Speichern/Löschen, gesperrte Privatparty-Knöpfe mit Sperrgrund und die globale Ladefehler-Meldung (per `page.route`). Testdaten (Schulung, Thema, Privatparty samt Person, Feedback von Testuser3, zwei Sitzungen) legt `beforeAll` per API an, `afterAll` löscht sie. Umfrage und Ausleihe werden nie abgesendet, ein Protokoll wird nie angelegt.
 
 `profil.spec.ts`: Vergebener Benutzername (Testuser2 gegen „Testuser3“). Eine Route lässt nur den Wunschnamen „Testuser3“ zum Server durch, sodass Testuser2 nie umbenannt wird; „Über mich“ wird in `finally` auf den Ausgangswert gesetzt.
 

@@ -1,9 +1,12 @@
 import { Alert, Button, Group, Loader, Stack, Textarea, TextInput, Title } from '@mantine/core';
+import { notifications } from '@mantine/notifications';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { GUELTIGKEIT_MONATE_MAX, schulungEingabeSchema, type SchulungDetailDto } from '@c4/shared';
 import { useApi } from '../api';
+import { useGeaendert } from '../startwerte';
+import { useVerwerfenWarnung } from '../useVerwerfenWarnung';
 import { LoeschenDialog } from '../LoeschenDialog';
 import { schulungenInvalidieren, useSchulung } from '../schulungDaten';
 import { fehlerAnzeigen, fehlerText, pruefen } from '../warenApi';
@@ -28,6 +31,7 @@ function SchulungFormular({ schulung }: Readonly<{ schulung?: SchulungDetailDto 
     beschreibung: schulung?.beschreibung ?? '',
     gueltigkeitMonate: schulung?.gueltigkeitMonate ?? 12,
   });
+  const warnung = useVerwerfenWarnung(useGeaendert(werte));
   const [fehler, setFehler] = useState<Record<string, string>>({});
   const [loeschen, setLoeschen] = useState(false);
 
@@ -50,6 +54,11 @@ function SchulungFormular({ schulung }: Readonly<{ schulung?: SchulungDetailDto 
     },
     onSuccess: async (id) => {
       await schulungenInvalidieren(qc);
+      warnung.abgeschlossen();
+      notifications.show({
+        color: 'green',
+        message: schulung ? 'Die Schulung wurde gespeichert.' : 'Die Schulung wurde angelegt.',
+      });
       void navigate(detailLink(id), { replace: true });
     },
   });
@@ -59,12 +68,21 @@ function SchulungFormular({ schulung }: Readonly<{ schulung?: SchulungDetailDto 
       await api.schulungen[':id'].archiv.$put({ param: { id: schulung.id }, json: { archiviert } }),
     );
     await schulungenInvalidieren(qc);
-    if (archiviert) void navigate('/schulungen');
+    notifications.show({
+      color: 'green',
+      message: archiviert ? 'Die Schulung wurde archiviert.' : 'Die Schulung wurde reaktiviert.',
+    });
+    if (archiviert) {
+      warnung.abgeschlossen();
+      void navigate('/schulungen');
+    }
   };
   const loeschenBestaetigt = async () => {
     if (!schulung) return;
     await pruefen(await api.schulungen[':id'].$delete({ param: { id: schulung.id } }));
     await schulungenInvalidieren(qc);
+    warnung.abgeschlossen();
+    notifications.show({ color: 'green', message: 'Die Schulung wurde gelöscht.' });
     void navigate('/schulungen');
   };
 
@@ -76,6 +94,7 @@ function SchulungFormular({ schulung }: Readonly<{ schulung?: SchulungDetailDto 
 
   return (
     <Stack maw={520}>
+      {warnung.dialog}
       <ZurueckLink to={schulung ? detailLink(schulung.id) : '/schulungen'}>
         {schulung ? schulung.name : 'Schulungen'}
       </ZurueckLink>

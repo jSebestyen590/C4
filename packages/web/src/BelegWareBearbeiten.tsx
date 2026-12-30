@@ -20,8 +20,9 @@ export function BelegWareBearbeiten({
   onClose: () => void;
 }>) {
   const api = useApi();
-  const stamm = useWarenStammdaten();
+  const stamm = useWarenStammdaten({ eigeneFehlermeldung: true });
   const ware = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: warenKeys.detail(wareId),
     queryFn: async () => unwrap(await api.waren[':id'].$get({ param: { id: wareId } })),
   });

@@ -205,6 +205,7 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
     lg: { position: 'sticky' as const, top: 16 },
   });
   const entwurf = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: finanzenKeys.belegEntwurf(id),
     enabled: !!id && !erledigt,
     // Always load fresh when the page opens (a cached copy may predate the last save); changes made on
@@ -510,6 +511,7 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
       ? form.datei
       : null;
   const lesen = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: ['finanzen', 'e-rechnung-lesen', leseDatei?.sha256 ?? null],
     enabled: !!leseDatei,
     staleTime: 5 * 60_000,

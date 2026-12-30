@@ -45,6 +45,7 @@ export function AngebotePage() {
   const ansichtWechseln = (neu: string) =>
     setParams(neu === 'tag' ? { ansicht: 'tag' } : {}, { replace: true });
   const vergleich = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: angeboteKeys.vergleich,
     queryFn: async () => unwrap(await api.angebote.vergleich.$get()),
   });
@@ -290,6 +291,7 @@ function AngebotSuche() {
   const [maerkte, setMaerkte] = useState<string[]>(AKTIVE_MAERKTE.map((m) => m.id));
   const [q] = useDebouncedValue(text.trim(), 300);
   const suche = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: angeboteKeys.suche(q, maerkte),
     enabled: q !== '' && maerkte.length > 0,
     queryFn: async () => {

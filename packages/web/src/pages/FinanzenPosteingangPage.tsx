@@ -50,7 +50,7 @@ export function FinanzenPosteingangPage() {
   const { id } = useParams<{ id: string }>();
   const { can } = useAuth();
   const navigate = useNavigate();
-  const eintrag = usePosteingangEintrag(id);
+  const eintrag = usePosteingangEintrag(id, { eigeneFehlermeldung: true });
   const aktion = usePosteingangAktion();
   const [dialog, setDialog] = useState<'verwerfen' | 'wieder-oeffnen' | null>(null);
   const kopf = <ZurueckLink to={POSTEINGANG_LISTE_PFAD}>Posteingang</ZurueckLink>;

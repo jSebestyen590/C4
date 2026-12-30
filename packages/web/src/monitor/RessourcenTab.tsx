@@ -100,7 +100,11 @@ const StatusBadge = ({ r }: Readonly<{ r: MonitorRessourceDto }>) => (
 /** Resources: list with preview, filter by type and status; opens the resource page. */
 export function RessourcenTab() {
   const navigate = useNavigate();
-  const { data: ressourcen = [], isLoading, error } = useMonitorRessourcen();
+  const {
+    data: ressourcen = [],
+    isLoading,
+    error,
+  } = useMonitorRessourcen({ eigeneFehlermeldung: true });
   const { data: typen = [] } = useMonitorTypen();
   const [typId, setTypId] = useState<string | null>(null);
   const [status, setStatus] = useState<StatusFilter>('offen');

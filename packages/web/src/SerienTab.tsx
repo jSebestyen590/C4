@@ -142,9 +142,9 @@ type Nachfrage = {
 export function SerienTab() {
   const api = useApi();
   const qc = useQueryClient();
-  const serien = useSerien();
+  const serien = useSerien({ eigeneFehlermeldung: true });
   const vorlagen = useVorlagen();
-  const kategorien = useEventKategorien();
+  const kategorien = useEventKategorien({ eigeneFehlermeldung: false });
   const [bearbeiten, setBearbeiten] = useState<{
     serie: SerieListeDto | null;
     werte: SerieWerte;

@@ -5,23 +5,27 @@ import type { WareInfo } from './inventurDaten';
 import type { BestandsZeile } from './lagerBestand';
 import { useWarenStammdaten } from './warenDaten';
 import { lagerortKeys, lagerortWarenKeys, warenKeys } from './warenDaten';
+import { abfrageMeta, type AbfrageOptionen } from './queryClient';
 
 /**
  * Everything the stock pages need: Lagerorte and Gebinde (with archived), all wares, the current
  * stock of every node and the Warenlisten (ordered ware ids per node).
  */
-export function useLagerBestand() {
+export function useLagerBestand(opts?: AbfrageOptionen) {
   const api = useApi();
-  const stamm = useWarenStammdaten();
+  const stamm = useWarenStammdaten(opts);
   const bestand = useQuery({
+    meta: abfrageMeta(opts),
     queryKey: lagerortKeys.bestand,
     queryFn: async (): Promise<BestandsZeile[]> => unwrap(await api.lagerorte.bestand.$get()),
   });
   const listen = useQuery({
+    meta: abfrageMeta(opts),
     queryKey: lagerortWarenKeys.liste,
     queryFn: async () => unwrap(await api.lagerorte.warenlisten.$get()),
   });
   const katalog = useQuery({
+    meta: abfrageMeta(opts),
     queryKey: warenKeys.liste(true),
     queryFn: async () => unwrap(await api.waren.$get({ query: { archiv: '1' } })),
   });

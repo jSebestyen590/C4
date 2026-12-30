@@ -38,6 +38,7 @@ export function useVerlauf(ansicht: VerlaufAnsicht) {
   const api = useApi();
   return useInfiniteQuery({
     queryKey: benachrichtigungKeys.liste(ansicht),
+    meta: { eigeneFehlermeldung: true },
     initialPageParam: null as string | null,
     queryFn: async ({ pageParam }) => {
       const res = await api.me.benachrichtigungen.verlauf.$get({
@@ -59,6 +60,7 @@ export function useVerlauf(ansicht: VerlaufAnsicht) {
 export function useUngelesen(enabled = true) {
   const api = useApi();
   return useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: benachrichtigungKeys.ungelesen,
     enabled,
     refetchInterval: 60_000,

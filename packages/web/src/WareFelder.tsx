@@ -95,8 +95,8 @@ export function WareFelder({
   const { can } = useAuth();
   // The Kategorie of a Warengruppe is shown only to members who see the Finanzen.
   const kategorienSichtbar = can('finanzen:lesen');
-  const gruppenKategorien = useWarengruppenKategorien(kategorienSichtbar);
-  const konten = useKonten(false, kategorienSichtbar);
+  const gruppenKategorien = useWarengruppenKategorien({ enabled: kategorienSichtbar });
+  const konten = useKonten(false, { enabled: kategorienSichtbar });
   const gruppenDaten = useMemo(() => {
     const kategorieName = (gruppeId: string) => {
       const kontoId = gruppenKategorien.data?.find((k) => k.id === gruppeId)?.wirksamKategorieId;

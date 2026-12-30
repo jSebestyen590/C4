@@ -1,4 +1,5 @@
 import { Alert, Button, Group, Stack, TextInput, Textarea } from '@mantine/core';
+import { notifications } from '@mantine/notifications';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -7,6 +8,8 @@ import {
   themaEingabeSchema,
   type ThemaDetailDto,
 } from '@c4/shared';
+import { useGeaendert } from '../startwerte';
+import { useVerwerfenWarnung } from '../useVerwerfenWarnung';
 import { fehlerText } from '../warenApi';
 import { zodFeldFehler } from '../zodFehler';
 import { useThemaSpeichern } from './themenDaten';
@@ -19,6 +22,7 @@ export function ThemaFormular({ thema }: Readonly<{ thema?: ThemaDetailDto }>) {
   const [beschreibung, setBeschreibung] = useState(thema?.beschreibung ?? '');
   const [fehler, setFehler] = useState<Record<string, string>>({});
   const [apiFehler, setApiFehler] = useState<string | null>(null);
+  const warnung = useVerwerfenWarnung(useGeaendert({ titel, beschreibung }));
 
   const absenden = async () => {
     const ergebnis = themaEingabeSchema.safeParse({ titel, beschreibung });
@@ -28,6 +32,11 @@ export function ThemaFormular({ thema }: Readonly<{ thema?: ThemaDetailDto }>) {
     if (!ergebnis.success) return;
     try {
       const neu = await speichern.mutateAsync(ergebnis.data);
+      warnung.abgeschlossen();
+      notifications.show({
+        color: 'green',
+        message: thema ? 'Das Thema wurde gespeichert.' : 'Das Thema wurde eingereicht.',
+      });
       navigate(`/themen/${encodeURIComponent(neu.id)}`, { replace: true });
     } catch (e) {
       setApiFehler(fehlerText(e));
@@ -36,6 +45,7 @@ export function ThemaFormular({ thema }: Readonly<{ thema?: ThemaDetailDto }>) {
 
   return (
     <Stack maw={{ base: '100%', md: 720 }}>
+      {warnung.dialog}
       <TextInput
         label="Titel"
         value={titel}

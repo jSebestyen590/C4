@@ -55,7 +55,9 @@ import {
 } from '../inventarTeile';
 import { jetztLokal } from '../inventurDaten';
 import { useEigeneSub, useMitgliederListe } from '../organisator';
+import { istGeaendert } from '../startwerte';
 import { useEnterWeiter } from '../useEnterWeiter';
+import { useVerwerfenWarnung } from '../useVerwerfenWarnung';
 import { zielWert } from '../inventarAnzeige';
 import { fehlerText, pruefen } from '../warenApi';
 import { zeitAnzeigen } from '../warenAnzeige';
@@ -97,7 +99,7 @@ export function AusleihePage() {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const inv = useInventar();
+  const inv = useInventar({ eigeneFehlermeldung: true });
   const { ausleihen: offeneAusleihen, laedt: ausleihenLaden } = useAusleihen(true);
   const {
     ausleihe: bearbeitete,
@@ -124,6 +126,19 @@ export function AusleihePage() {
     rueckgabe: '',
     kommentar: '',
   });
+  /**
+   * Start state for the unsaved-input warning. The page mounts at once and fills fields later (organiser,
+   * prefill from the URL or the loaded Ausleihe); those places move exactly their fields here, so input
+   * typed meanwhile still counts as changed and the prefill itself never warns.
+   */
+  const [start, setStart] = useState<Record<string, unknown>>(() => ({
+    kopf,
+    gegenstandIds: [],
+    ifcoIds: [],
+    gruppen: [],
+    saetze: {},
+    mengen: {},
+  }));
   // Preselect the logged-in user as organiser once the Mitglieder are known (unless chosen already).
   if (
     kopf.organisiertVon === '' &&
@@ -133,6 +148,7 @@ export function AusleihePage() {
   ) {
     setOrganisatorVorbelegt(true);
     setKopf((k) => ({ ...k, organisiertVon: eigeneSub }));
+    setStart((s) => ({ ...s, kopf: { ...(s.kopf as AusleiheKopf), organisiertVon: eigeneSub } }));
   }
   const [rueckgabeFehler, setRueckgabeFehler] = useState<string | null>(null);
   const [gegenstandIds, setGegenstandIds] = useState<string[]>([]);
@@ -143,6 +159,11 @@ export function AusleihePage() {
   const [saetze, setSaetze] = useState<Record<string, number | string>>({});
   const [mengen, setMengen] = useState<Record<string, number | string>>({});
   const [vorbelegt, setVorbelegt] = useState(false);
+  /** The prefill from the URL ran: the next render takes its selection over as start state. */
+  const [urlVorbelegt, setUrlVorbelegt] = useState(false);
+  const warnung = useVerwerfenWarnung(
+    istGeaendert({ kopf, gegenstandIds, ifcoIds, gruppen, saetze, mengen }, start),
+  );
   const [fehler, setFehler] = useState<string | null>(null);
   const [bestaetigung, setBestaetigung] = useState<{
     daten: ReturnType<typeof ausleiheAendernSchema.parse>;
@@ -269,13 +290,14 @@ export function AusleihePage() {
   if (bearbeiten && !vorbelegt && bereit && !bearbeiteteLaedt && bearbeitete) {
     // Edit mode: reproduce the header and the open positions of the Ausleihe.
     setVorbelegt(true);
-    setKopf({
+    const neuerKopf = {
       an: bearbeitete.an,
       organisiertVon: bearbeitete.organisator?.sub ?? bearbeitete.organisiertVon ?? '',
       zeitpunkt: isoZuLokal(bearbeitete.ausgeliehenAm),
       rueckgabe: bearbeitete.rueckgabeGeplant ?? '',
       kommentar: bearbeitete.kommentar ?? '',
-    });
+    };
+    setKopf(neuerKopf);
     const v = ausleiheVorbelegung(
       bearbeitete.positionen.filter((p) => p.zurueckAm === null),
       inv.gegenstaende,
@@ -286,8 +308,17 @@ export function AusleihePage() {
     setIfcoIds(v.ifcoIds);
     setGruppen(v.gruppen);
     setSaetze(v.saetze);
+    setStart({
+      kopf: neuerKopf,
+      gegenstandIds: v.gegenstandIds,
+      ifcoIds: v.ifcoIds,
+      gruppen: v.gruppen,
+      saetze: v.saetze,
+      mengen: v.mengen,
+    });
   } else if (!bearbeiten && !vorbelegt && bereit) {
     setVorbelegt(true);
+    setUrlVorbelegt(true);
     const gegenstandId = params.get('gegenstand');
     const ifcoId = params.get('ifco');
     if (gegenstandId && eltern.some((e) => e.id === gegenstandId)) gruppeHinzufuegen(gegenstandId);
@@ -296,6 +327,12 @@ export function AusleihePage() {
     if (ifcoId) {
       hinzufuegen(ifcoInhalt(ifcoId).ids, ifcoId);
     }
+  }
+
+  if (urlVorbelegt) {
+    // Nothing could be selected before the prefill (the form is only shown once loaded), so the current selection is the prefilled one.
+    setUrlVorbelegt(false);
+    setStart((s) => ({ ...s, gegenstandIds, ifcoIds, gruppen, saetze, mengen }));
   }
 
   const ifcoOptionen = useMemo(
@@ -375,6 +412,7 @@ export function AusleihePage() {
         color: 'green',
         message: bearbeiten ? 'Die Änderungen wurden gespeichert.' : 'Die Ausleihe wurde angelegt.',
       });
+      warnung.abgeschlossen();
       navigate(`/inventar/ausleihen/${encodeURIComponent(id)}`);
     },
     onError: (e) => {
@@ -651,6 +689,7 @@ export function AusleihePage() {
 
   return (
     <Stack maw={900} mih="calc(100dvh - 60px)" gap="md">
+      {warnung.dialog}
       <Stack gap={2}>
         <Title order={2}>{bearbeiten ? 'Ausleihe bearbeiten' : 'Verleihen'}</Title>
         <Text size="sm" c="dimmed">

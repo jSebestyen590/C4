@@ -73,6 +73,8 @@ import { SchulungEinladungFelder } from '../SchulungEinladungFelder';
 import { useEinladungsvorschlag, useSchulung } from '../schulungDaten';
 import { ApiFehler, fehlerText } from '../warenApi';
 import { postenKeys } from '../queryKeys';
+import { istGeaendert } from '../startwerte';
+import { useVerwerfenWarnung } from '../useVerwerfenWarnung';
 import { ZurueckLink } from '../ZurueckLink';
 
 let zaehler = 0;
@@ -580,6 +582,8 @@ function Formular({
     Math.min(4, schulung?.gueltigkeitMonate ?? 4),
   );
   const [einladenEm, setEinladenEm] = useState(false);
+  // Start state for the unsaved-input warning; the proposal below fills the circle without the user's doing.
+  const [start, setStart] = useState(() => ({ w, einladenMonate, einladenEm }));
   // Reference date of the proposal: the earliest date of the poll, else today.
   const fruehesterTermin =
     w.termin?.termine
@@ -596,18 +600,18 @@ function Formular({
   const [angewandt, setAngewandt] = useState<readonly string[] | undefined>(undefined);
   if (schulung && vorschlag.data && vorschlag.data !== angewandt) {
     setAngewandt(vorschlag.data);
-    setW({
-      ...w,
-      pflicht: { ...w.pflicht, status: [], posten: [], personen: [...vorschlag.data] },
-    });
+    const pflicht = { ...w.pflicht, status: [], posten: [], personen: [...vorschlag.data] };
+    setW({ ...w, pflicht });
+    setStart((alt) => ({ ...alt, w: { ...alt.w, pflicht } }));
   }
   const nurTeilnahme = !!schulung || !!umfrage?.schulung;
   const [fehler, setFehler] = useState<string | null>(null);
   const [laeuft, setLaeuft] = useState(false);
   const [betroffene, setBetroffene] = useState<number | null>(null);
+  const warnung = useVerwerfenWarnung(istGeaendert({ w, einladenMonate, einladenEm }, start));
   const set = <K extends keyof Werte>(k: K, v: Werte[K]) => setW((alt) => ({ ...alt, [k]: v }));
 
-  const kategorien = useEventKategorien();
+  const kategorien = useEventKategorien({ eigeneFehlermeldung: false });
   const vorlagen = useVorlagen();
   const speichern = async (bestaetigt = false) => {
     const kategorie = w.termin
@@ -664,6 +668,7 @@ function Formular({
         id = ((await res.json()) as { id: string }).id;
       }
       await umfragenInvalidieren(qc);
+      warnung.abgeschlossen();
       navigate(umfrageLink(id!), { replace: true });
     } catch (e) {
       setFehler(fehlerText(e));
@@ -685,6 +690,7 @@ function Formular({
         void speichern();
       }}
     >
+      {warnung.dialog}
       <Stack>
         {/* The Kategorie or Vorlage decides what the rest of the form asks for. */}
         {umfrage?.schulung && (

@@ -110,7 +110,7 @@ const dateiText = (e: PosteingangEintragDto) =>
 /** State of the Rechnungs-Postfach with the "Jetzt abrufen" button (only with `finanzen:buchen`). */
 function PostfachStatus() {
   const { can } = useAuth();
-  const status = usePosteingangStatus();
+  const status = usePosteingangStatus({ eigeneFehlermeldung: true });
   const abrufen = usePosteingangAbrufen();
   if (status.isPending) return <Loader size="sm" aria-label="Postfach wird geladen" />;
   if (status.isError || !status.data)

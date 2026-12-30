@@ -77,7 +77,7 @@ export function PrivatpartysPage() {
   const [suche, setSuche] = useSearchParams();
   const param = suche.get('status');
   const filter: PrivatpartyFilter = FILTER.find((f) => f === param) ?? 'offen';
-  const liste = usePrivatpartys(filter);
+  const liste = usePrivatpartys(filter, { eigeneFehlermeldung: true });
 
   return (
     <Stack maw="60rem">

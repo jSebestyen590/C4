@@ -5,6 +5,7 @@ import type { AnfrageDto, Halter, HalterDto, SchluesselDetailDto, SchluesselDto 
 import { unwrap, useApi } from './api';
 import { mitgliedLink, mitgliedName } from './mitglied';
 import { StatusName } from './StatusAnzeige';
+import { abfrageMeta, type AbfrageOptionen } from './queryClient';
 
 /** Every Schlüssel query lives under this key, so one invalidation refreshes the whole area. */
 export const schluesselKeys = {
@@ -22,9 +23,10 @@ export const schluesselLink = (id: string) => `/schluessel/${encodeURIComponent(
 
 export const anfrageLink = (id: string) => `/schluessel/anfragen/${encodeURIComponent(id)}`;
 
-export function useSchluesselListe(mitArchiv = false) {
+export function useSchluesselListe(mitArchiv = false, opts?: AbfrageOptionen) {
   const api = useApi();
   return useQuery({
+    meta: abfrageMeta(opts),
     queryKey: schluesselKeys.liste(mitArchiv),
     queryFn: async () =>
       (await unwrap(
@@ -36,6 +38,7 @@ export function useSchluesselListe(mitArchiv = false) {
 export function useSchluessel(id: string | undefined) {
   const api = useApi();
   return useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: schluesselKeys.detail(id),
     enabled: !!id,
     queryFn: async () =>
@@ -49,6 +52,7 @@ export function useSchluessel(id: string | undefined) {
 export function useAnfragen() {
   const api = useApi();
   return useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: schluesselKeys.anfragen,
     queryFn: async () => (await unwrap(await api.schluessel.anfragen.$get())) as AnfrageDto[],
   });
@@ -57,6 +61,7 @@ export function useAnfragen() {
 export function useAnfrage(id: string | undefined) {
   const api = useApi();
   return useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: schluesselKeys.anfrage(id),
     enabled: !!id,
     queryFn: async () =>

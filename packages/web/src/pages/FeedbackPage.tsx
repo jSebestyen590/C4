@@ -13,6 +13,7 @@ import {
   Title,
   UnstyledButton,
 } from '@mantine/core';
+import { notifications } from '@mantine/notifications';
 import { IconCheck, IconPencil, IconRestore, IconTrash } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -249,6 +250,7 @@ export function FeedbackPage() {
           onClose={() => setDialog(null)}
           onBestaetigt={async () => {
             await pruefen(await api.feedback[':id'].$delete({ param: { id: f.id } }));
+            notifications.show({ color: 'green', message: 'Das Feedback wurde gelöscht.' });
             void navigate('/feedback', { replace: true });
             qc.removeQueries({ queryKey: feedbackKeys.detail(f.id) });
             await feedbackInvalidieren(qc);

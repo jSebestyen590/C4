@@ -18,8 +18,8 @@ export const useWarengruppeKategorieZusatz: BaumZusatzHook = ({ knoten, parentId
   // Searchable would open the keyboard, which covers the list on iOS (the Name field is focused already).
   const touch = useMediaQuery('(pointer: coarse)') ?? false;
   const darf = useAuth().can('finanzen:buchen');
-  const gruppen = useWarengruppenKategorien(darf);
-  const konten = useKonten(false, darf);
+  const gruppen = useWarengruppenKategorien({ enabled: darf });
+  const konten = useKonten(false, { enabled: darf });
   const speichern = useWarengruppeKategorieSpeichern();
   const [wert, setWert] = useState<string | null | undefined>(undefined);
   const eigene = knoten

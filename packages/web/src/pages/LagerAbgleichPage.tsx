@@ -111,7 +111,7 @@ function StichtagBereich({ stichtag }: Readonly<{ stichtag: string | null }>) {
 /** Per Ware: Lager (Ist) against Belege (Soll) since the Stichtag. */
 export function LagerAbgleichPage() {
   const navigate = useNavigate();
-  const abgleich = useLagerAbgleich();
+  const abgleich = useLagerAbgleich(true, { eigeneFehlermeldung: true });
   const [nurDiskrepanz, setNurDiskrepanz] = useState(true);
   const waren = (abgleich.data?.waren ?? []).filter((w) => !nurDiskrepanz || w.diskrepanz !== 0);
 

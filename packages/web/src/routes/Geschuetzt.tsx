@@ -38,10 +38,12 @@ export function Protected({
 export function RequireUsername({ children }: Readonly<{ children: ReactNode }>) {
   const api = useApi();
   const me = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: mitgliederKeys.me,
     queryFn: async () => unwrap(await api.me.$get()),
   });
   const mitglied = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: mitgliederKeys.mitglied,
     queryFn: async () => {
       const res = await api.me.mitglied.$get();

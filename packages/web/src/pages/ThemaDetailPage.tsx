@@ -1,4 +1,5 @@
 import { Alert, Button, Group, Loader, Stack, Text, Title } from '@mantine/core';
+import { notifications } from '@mantine/notifications';
 import { IconLock, IconLockOpen, IconPencil, IconTrash } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -113,6 +114,7 @@ export function ThemaDetailPage() {
           onClose={() => setLoeschen(false)}
           onBestaetigt={async () => {
             await aktion.loeschen();
+            notifications.show({ color: 'green', message: 'Das Thema wurde gelöscht.' });
             navigate('/themen', { replace: true });
           }}
         >

@@ -40,6 +40,7 @@ export function usePasskeyAnzahl(): { anzahl: number | undefined; laedt: boolean
   const { user, can } = useAuth();
   const aktiv = !!user && can('profil:bearbeiten');
   const query = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: mitgliederKeys.passkeys,
     enabled: aktiv,
     retry: false,

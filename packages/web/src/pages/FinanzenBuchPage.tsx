@@ -149,7 +149,7 @@ export function FinanzenBuchPage() {
   const navigate = useNavigate();
   const [ansicht, setAnsicht] = useState<'aktiv' | 'archiv'>('aktiv');
   const [anlegen, setAnlegen] = useState(false);
-  const seiten = useBuchSeiten(ansicht === 'archiv');
+  const seiten = useBuchSeiten(ansicht === 'archiv', { eigeneFehlermeldung: true });
   const aktive = useBuchSeiten(false);
   const liste = seiten.data ?? [];
   const darfBuchen = can('finanzen:buchen');
