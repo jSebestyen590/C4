@@ -36,6 +36,7 @@ Alles am Event (anlegen, aufstocken, abstreichen, stornieren, abschließen, Betr
 - Der **Abschluss** speichert seinen Betrag als Snapshot; der Client schickt den erwarteten Betrag mit, weicht der Stand ab (paralleles Abstreichen), antwortet die API mit 409 „Stand hat sich geändert“. Die Abschluss-Art muss zur Kontingent-Art passen (sonst 400). „Per Rechnung“ über 0,00 € lehnt die API mit 400 ab (im Dialog nicht wählbar), stattdessen „Bar bezahlt“.
 - Nach dem Abschluss sind Einzahlung, Abstreichen und Storno von Einträgen gesperrt (409). **Abschluss stornieren** storniert den Abschluss (Begründung), das Kontingent ist wieder offen. Gültiger Abschluss = neuester ohne Storno-Gegenzeile.
 - Stand nach „Rest ausgezahlt“: groß „Rest 0,00 €“ mit Zusatz „X € ausgezahlt“ (`kontingentStandAnzeige` in `kontingentDaten.ts`, gilt auf Kontingent-Seite, Event-Karte und Finanzen-Übersicht). Ist ein Rechnungsentwurf angelegt (und nicht verworfen) oder schon die Rechnung gestellt, lässt sich der Abschluss nicht mehr stornieren; die Seite sagt das und verlinkt den Entwurf bzw. „Zur Rechnung Nr. …“ (`finanzen:lesen`). Nach „Entwurf verwerfen“ oder einer Stornorechnung zur gestellten Rechnung gilt das Kontingent wieder als „per Rechnung ohne Entwurf“: Abschluss stornierbar, neuer Entwurf anlegbar.
+- Abschließen-Dialog: Betrag mit „Weiter“, dann die Rückfrage zum Bargeld bzw. zur Rechnung. Bei 0,00 € (Rest oder „Bar bezahlt“) entfällt die Rückfrage, der erste Schritt hat direkt „Abschließen“. Ändert sich der Betrag währenddessen auf über 0,00 €, gilt wieder der zweistufige Weg.
 - Idempotenz: derselbe Schlüssel liefert 200 mit dem vorhandenen Datensatz.
 
 ## Rechnungsentwurf
@@ -89,7 +90,7 @@ Drizzle in `packages/api/src/db/schema.ts`. Rest-Prüfung und Abschluss laufen i
 ## Seiten
 
 - Event-Seite (`/kalender/events/:id`): Abschnitt „Kontingente“ mit Karten je Kontingent und „Kontingent anlegen“ (nur mit `kasse:zaehlen`).
-- `/kalender/events/:id/kontingente/:kontingentId`: Kopf mit Stand, Tasten (gewählte Beträge, „Beträge anpassen“), freie Eingabe, Aufstocken, Abschließen, Verlauf mit Storno. Mobile first.
+- `/kalender/events/:id/kontingente/:kontingentId`: Kopf mit Stand, Tasten (gewählte Beträge, „Beträge anpassen“), freie Eingabe, Aufstocken, Abschließen, Verlauf mit Storno (die neuesten 10 Einträge, darunter „Alle n Einträge anzeigen“ / „Weniger anzeigen“), darunter der Graph „Rest über die Zeit“ bzw. bei Nachträglich „Summe über die Zeit“ (`KontingentVerlaufDiagramm.tsx`, Stand je Änderung aus `kontingentVerlauf.ts`; alle Einträge, erst ab zwei Änderungen; Antippen zeigt Zeit, Stand und Änderung). Mobile first.
 - `/finanzen/kontingente`: Übersicht (Tabelle ab `md`, Karten darunter), Filter offen / per Rechnung / alle, Rechnungsentwurf. Kachel auf `/finanzen`, Hilfetext `HILFE.kontingente`.
 - `/finanzen/kontingente/betraege`: Betragsliste (Pool) pflegen.
 
@@ -107,5 +108,5 @@ Zwei abschaltbare Push-Arten (Bereich „Getränke-Kontingente“, Details in [b
 
 - Shared: `packages/shared/src/kontingente.ts` (Schemas, DTOs, `kontingentStand`, `formelAusAuswahl`).
 - API: `packages/api/src/kontingente.ts` (Store, plus `.fake.ts`), `packages/api/src/routes/kontingente.ts`; Löschsperre in `packages/api/src/kalender.ts`; Push in `packages/api/src/kontingentBenachrichtigungen.ts`.
-- Web: `EventKontingente.tsx`, `BetragTasten.tsx`, `BetragAuswahl.tsx`, `abstreichLogik.ts`, `haptik.ts`, `kontingentDaten.ts`, `pages/KontingentPage.tsx`, `pages/FinanzenKontingentePage.tsx`, `pages/FinanzenKontingentBetraegePage.tsx` (alle unter `packages/web/src/`).
+- Web: `EventKontingente.tsx`, `BetragTasten.tsx`, `BetragAuswahl.tsx`, `abstreichLogik.ts`, `haptik.ts`, `kontingentDaten.ts`, `kontingentVerlauf.ts`, `KontingentVerlaufDiagramm.tsx`, `pages/KontingentPage.tsx`, `pages/FinanzenKontingentePage.tsx`, `pages/FinanzenKontingentBetraegePage.tsx` (alle unter `packages/web/src/`).
 - E2E: Routen in `packages/e2e/routen.ts`, Id-Quelle in `packages/e2e/setup/idQuellen.ts`.
