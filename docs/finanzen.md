@@ -741,13 +741,18 @@ Entwürfe, Buchen, Erstattung und Rechnungssteller `finanzen:buchen`, Einreichen
   der Entwurf-Seite eines Mail-Eingangs (`posteingang: true` im Entwurf-DTO) ersetzt „Im Posteingang verwerfen“ das Löschen (die API lehnt es mit 409 ab). Die Datei ist dort gesperrt (`BelegDateiFeld` mit `disabled`, Hinweis „Datei kommt aus dem Posteingang und ist nicht änderbar“; die API lehnt die Dateiänderung mit 409 ab) und der Mail-Kopf mit „Zum Posteingang-Eintrag“ steht neben der Datei.
   Code: `PosteingangReiter.tsx`, `PosteingangGrundDialog.tsx`, `posteingangLogik.ts`, `PosteingangMailKopf.tsx`, `pages/FinanzenPosteingangPage.tsx`.
 - **Postfach (Rechnungs-Mail):** Das Postfach `rechnung@c4-leipzig.de` wird per IMAP abgerufen. Zugang: Secret `c4-<env>-secrets`, Abschnitt
-  `rechnungsmail` (JSON `{ "rechnungsmail": { adresse, benutzer, passwort, imapHost, imapPort?, imapTls?, ordnerEingang?, ordnerVerarbeitet?, absenderName?, smtpHost?, smtpPort?, smtpSecure?, ordnerGesendet? } }`;
+  `rechnungsmail` (JSON `{ "rechnungsmail": { adresse, benutzer, passwort, imapHost, imapPort?, imapTls?, ordnerEingang?, ordnerVerarbeitet?, ordnerFehlerhaft?, absenderName?, smtpHost?, smtpPort?, smtpSecure?, ordnerGesendet? } }`;
   Pflicht sind `adresse`, `benutzer`, `passwort`, `imapHost`; Standard `imapPort` 993, `imapTls` true, `ordnerEingang` `INBOX`,
-  `ordnerVerarbeitet` `Verarbeitet`, `smtpHost` = `imapHost`, `smtpPort` 465, `smtpSecure` true, `ordnerGesendet` `Sent`, `absenderName` leer = Vereinsname; die SMTP-Felder und `ordnerGesendet` gelten für den Versand). Der Job überspringt eigene Versand-Mails (Header `X-C4-Rechnungsversand`) ohne Eintrag und verschiebt sie nach `Verarbeitet`. Fehlt der Abschnitt oder ist er unbrauchbar, gilt das Postfach als **nicht eingerichtet**: Der Job
+  `ordnerVerarbeitet` `Verarbeitet`, `ordnerFehlerhaft` `Fehlerhaft`, `smtpHost` = `imapHost`, `smtpPort` 465, `smtpSecure` true, `ordnerGesendet` `Sent`, `absenderName` leer = Vereinsname; die SMTP-Felder und `ordnerGesendet` gelten für den Versand). Der Job überspringt eigene Versand-Mails (Header `X-C4-Rechnungsversand`) ohne Eintrag und verschiebt sie nach `Verarbeitet`. Fehlt der Abschnitt oder ist er unbrauchbar, gilt das Postfach als **nicht eingerichtet**: Der Job
   überspringt den Lauf, der Reiter zeigt einen Hinweis, „Jetzt abrufen“ antwortet mit 409. Der EventBridge-Job
   `{ "c4": "rechnungsmail-job" }` (Schedule `rechnungsmail_job`, Variable `rechnungsmail_job_rate`) läuft in dev alle 5 Minuten, in prod stündlich von 7 bis 22 Uhr (Europe/Berlin); „Jetzt abrufen“ startet
   denselben Lauf. Ein Lauf hält eine Lease (60 s, Tabelle `mail_abruf`, Zeile `rechnungsmail`; ein zweiter Lauf meldet „läuft schon“),
-  verarbeitet **höchstens 5 Mails** und beginnt nach ca. 10 s keine neue Mail mehr (Rest beim nächsten Lauf). Mails über 30 MB werden übersprungen.
+  verarbeitet **höchstens 5 Mails** und beginnt nach ca. 10 s keine neue Mail mehr (Rest beim nächsten Lauf).
+  **Unlesbare Mails** (nicht parsbar oder über 30 MB) verschiebt der Lauf in den Ordner `Fehlerhaft` (wie `Verarbeitet` angelegt); scheitert das,
+  bleiben sie liegen und die übrigen werden trotzdem verarbeitet. **Zeitüberschreitung** (6 s) beim Abruf: Bereits geladene Mails werden verarbeitet
+  (die langsame ist beim nächsten Lauf die erste). Ist noch keine geladen und hängt als erste eine Mail über 1 MB, kommt sie über eine zweite
+  Verbindung (höchstens 5 s) nach `Fehlerhaft`; hängt eine kleinere (oder Größe unbekannt), liegt es an der Verbindung: Fehler, sie bleibt liegen.
+  Solange Mails in `Fehlerhaft` liegen, zeigt der Reiter bei jedem Lauf einen Hinweis mit ihrer Zahl (aktuelle Fehler haben Vorrang).
   Er liest alle Mails im Eingangsordner (kein UID-Stand) und verschiebt die erledigten gebündelt am Ende in den Ordner `Verarbeitet`
   (oberste Ebene, wird angelegt; Fallback `INBOX<Trenner>Verarbeitet`). Scheitert das Verschieben, bleiben die Mails liegen und werden beim
   nächsten Lauf als bekannt erkannt. Der Lauf schreibt Zeitpunkt und Fehler in `mail_abruf`; ein Push `belege.posteingang` geht je Lauf mit neuen
@@ -759,7 +764,8 @@ Entwürfe, Buchen, Erstattung und Rechnungssteller `finanzen:buchen`, Einreichen
   draußen). Je verwertbarem Anhang entsteht ein Entwurf mit Status `eingegangen` (`erstellt_von = system:rechnungsmail`), bei einer E-Rechnung mit
   gelesenem Modell und Prüfergebnis wie beim Upload. Eine Mail ohne verwertbaren Anhang ergibt einen Eintrag ohne Datei (nur Verwerfen). Ist die
   Datei (gleicher SHA-256) schon Entwurf in einem beliebigen Status oder gebuchter Beleg, entsteht **kein** Eintrag, nur eine Logzeile; sind alle
-  Anhänge einer Mail Dubletten, bleibt sie ohne Eintrag. Enthält eine Mail dieselbe E-Rechnung mehrfach (z. B. als PDF mit eingebettetem XML und als
+  Anhänge einer Mail Dubletten, bleibt sie ohne Eintrag. Hängt dieselbe Datei (gleicher SHA-256) mehrfach an einer Mail, zählt nur die erste
+  (die weiteren bleiben unverwertet und zählen als Dublette). Enthält eine Mail dieselbe E-Rechnung mehrfach (z. B. als PDF mit eingebettetem XML und als
   separates XML), entsteht nur **ein** Eintrag, bevorzugt aus dem PDF; der andere Anhang bleibt unverwertet und trägt den Vermerk `gleicheERechnungWie`.
 - **Spam und Fälschungen:** Der Absender ist ungeprüft (die Anzeige ist nur der Mail-Kopf); ein Eingang ist nur ein Vorschlag. Es wird nichts
   automatisch gebucht oder bezahlt; jede Rechnung prüft und bucht die Finanzer:in selbst, Unerwünschtes wird mit Grund verworfen.

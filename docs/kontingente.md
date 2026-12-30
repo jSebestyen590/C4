@@ -33,14 +33,14 @@ Alles am Event (anlegen, aufstocken, abstreichen, stornieren, abschließen, Betr
 ## Storno und Abschluss
 
 - Einträge und Abschlüsse werden nie geändert: Korrektur per Storno (Gegeneintrag mit `storno_von`, negativer Betrag, Begründung Pflicht, im Dialog mit „Vertippt“ vorbelegt). Stornierte Einträge stehen grau durchgestrichen im Verlauf.
-- Der **Abschluss** speichert seinen Betrag als Snapshot; der Client schickt den erwarteten Betrag mit, weicht der Stand ab (paralleles Abstreichen), antwortet die API mit 409 „Stand hat sich geändert“. Die Abschluss-Art muss zur Kontingent-Art passen (sonst 400).
+- Der **Abschluss** speichert seinen Betrag als Snapshot; der Client schickt den erwarteten Betrag mit, weicht der Stand ab (paralleles Abstreichen), antwortet die API mit 409 „Stand hat sich geändert“. Die Abschluss-Art muss zur Kontingent-Art passen (sonst 400). „Per Rechnung“ über 0,00 € lehnt die API mit 400 ab (im Dialog nicht wählbar), stattdessen „Bar bezahlt“.
 - Nach dem Abschluss sind Einzahlung, Abstreichen und Storno von Einträgen gesperrt (409). **Abschluss stornieren** storniert den Abschluss (Begründung), das Kontingent ist wieder offen. Gültiger Abschluss = neuester ohne Storno-Gegenzeile.
-- Stand nach „Rest ausgezahlt“: groß „Rest 0,00 €“ mit Zusatz „X € ausgezahlt“ (`kontingentStandAnzeige` in `kontingentDaten.ts`, gilt auf Kontingent-Seite, Event-Karte und Finanzen-Übersicht). Ist ein Rechnungsentwurf angelegt (und nicht verworfen), lässt sich der Abschluss nicht mehr stornieren; die Seite sagt das und verlinkt den Entwurf (`finanzen:lesen`). Nach „Entwurf verwerfen“ gilt das Kontingent wieder als „per Rechnung ohne Entwurf“: Abschluss stornierbar, neuer Entwurf anlegbar.
+- Stand nach „Rest ausgezahlt“: groß „Rest 0,00 €“ mit Zusatz „X € ausgezahlt“ (`kontingentStandAnzeige` in `kontingentDaten.ts`, gilt auf Kontingent-Seite, Event-Karte und Finanzen-Übersicht). Ist ein Rechnungsentwurf angelegt (und nicht verworfen) oder schon die Rechnung gestellt, lässt sich der Abschluss nicht mehr stornieren; die Seite sagt das und verlinkt den Entwurf bzw. „Zur Rechnung Nr. …“ (`finanzen:lesen`). Nach „Entwurf verwerfen“ gilt das Kontingent wieder als „per Rechnung ohne Entwurf“: Abschluss stornierbar, neuer Entwurf anlegbar.
 - Idempotenz: derselbe Schlüssel liefert 200 mit dem vorhandenen Datensatz.
 
 ## Rechnungsentwurf
 
-Unter `/finanzen/kontingente` stehen die „Per Rechnung“-Kontingente. „Rechnungsentwurf anlegen“ (`finanzen:buchen`) legt über `rechnungEntwurfAnlegen` einen Entwurf an ([finanzen.md](./finanzen.md), „Rechnungen“): Empfänger vorbelegt bei Mitglied, sonst leer; Leistungszeitraum = Event-Datum; ein Freitext-Posten „Getränkekontingent <Event> (<Datum>)“ über die Summe. Danach geht es zu `/finanzen/rechnungen/entwurf/:id`. Die Entwurfs-Id wird in `kontingent_rechnungsentwuerfe` vermerkt; solange der Entwurf besteht, ist ein zweiter ausgeschlossen (409), und der Abschluss lässt sich nicht stornieren (409). „Entwurf verwerfen“ (`DELETE /api/finanzen/rechnung-entwuerfe/:id`) trägt zusätzlich eine Zeile in `kontingent_entwurf_verworfen` ein; der Store ignoriert beim Lesen Vermerke mit so einer Zeile (insert-only, nichts wird gelöscht). Danach lässt sich ein neuer Entwurf anlegen (neuer Vermerk, der alte bleibt als verworfen stehen). Wird der Entwurf gestellt, bleibt der Vermerk gültig: kein zweiter Entwurf, kein Storno.
+Unter `/finanzen/kontingente` stehen die „Per Rechnung“-Kontingente. „Rechnungsentwurf anlegen“ (`finanzen:buchen`) legt über `rechnungEntwurfAnlegen` einen Entwurf an ([finanzen.md](./finanzen.md), „Rechnungen“): Empfänger vorbelegt bei Mitglied, sonst leer; Leistungszeitraum = Event-Datum; ein Freitext-Posten „Getränkekontingent <Event> (<Datum>)“ über die Summe. Der Steuersatz ist der Regelsatz aus den gepflegten Steuersatz-Zeiträumen zum heutigen Datum (wie beim Stellen); Leistungszeitraum und Postentext behalten das Event-Datum. Danach geht es zu `/finanzen/rechnungen/entwurf/:id`. Die Entwurfs-Id wird in `kontingent_rechnungsentwuerfe` vermerkt; solange der Entwurf besteht, ist ein zweiter ausgeschlossen (409), und der Abschluss lässt sich nicht stornieren (409). „Entwurf verwerfen“ (`DELETE /api/finanzen/rechnung-entwuerfe/:id`) trägt zusätzlich eine Zeile in `kontingent_entwurf_verworfen` ein; der Store ignoriert beim Lesen Vermerke mit so einer Zeile (insert-only, nichts wird gelöscht). Danach lässt sich ein neuer Entwurf anlegen (neuer Vermerk, der alte bleibt als verworfen stehen). Wird der Entwurf gestellt, schreibt dieselbe Transaktion eine Zeile in `kontingent_entwurf_gestellt` (Vermerk, Rechnung). Der Vermerk bleibt gültig: kein zweiter Entwurf, kein Storno, keine Erinnerung „ohne Rechnungsentwurf“; API und Seiten liefern statt `rechnungsentwurfId` dann `rechnungId`/`rechnungNummer` (Link „Zur Rechnung Nr. …“).
 
 ## Betragsliste und Tasten
 
@@ -54,7 +54,7 @@ Ein Event mit Kontingenten lässt sich nicht löschen (409 „Event hat Kontinge
 
 ## Datenmodell
 
-Migrationen `0337`–`0355` (Indizes `ASYNC`, je eine eigene Datei). Alle Tabellen außer `kontingent_betraege` und `kontingent_tasten` (beide Konfiguration, werden ersetzt) sind **nur INSERT** (Guard `finanzenNurInsert.test.ts`).
+Migrationen `0337`–`0355` und `0415`–`0416` (Indizes `ASYNC`, je eine eigene Datei). Alle Tabellen außer `kontingent_betraege` und `kontingent_tasten` (beide Konfiguration, werden ersetzt) sind **nur INSERT** (Guard `finanzenNurInsert.test.ts`).
 
 | Tabelle                         | Inhalt                                                                                                         |
 | ------------------------------- | -------------------------------------------------------------------------------------------------------------- |
@@ -65,6 +65,7 @@ Migrationen `0337`–`0355` (Indizes `ASYNC`, je eine eigene Datei). Alle Tabell
 | `kontingent_abschluesse`        | `art` (`rest_ausgezahlt`/`bar_bezahlt`/`rechnung`), `betrag_cent`, `notiz`, `storno_von`, `storno_begruendung` |
 | `kontingent_rechnungsentwuerfe` | `kontingent_id`, `abschluss_id`, `entwurf_id` (je Abschluss mehrere nur, wenn die früheren verworfen sind)     |
 | `kontingent_entwurf_verworfen`  | `vermerk_id` (unique): der Entwurf dieses Vermerks wurde verworfen, der Vermerk zählt nicht mehr               |
+| `kontingent_entwurf_gestellt`   | `vermerk_id` (unique), `rechnung_id`: aus dem Entwurf wurde diese Rechnung                                     |
 
 Drizzle in `packages/api/src/db/schema.ts`. Rest-Prüfung und Abschluss laufen in einer Transaktion mit `sperreBeruehren(tx, 'kontingent:<id>')`.
 

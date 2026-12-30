@@ -52,7 +52,7 @@ import {
   useKontingentBetraege,
 } from '../kontingentDaten';
 import { useAuth } from '../auth';
-import { rechnungEntwurfPfad } from '../finanzenDaten';
+import { rechnungEntwurfPfad, rechnungPfad } from '../finanzenDaten';
 import { mitgliedName } from '../mitglied';
 import { StatusName } from '../StatusAnzeige';
 import { fehlerText } from '../warenApi';
@@ -230,13 +230,16 @@ function AbschlussModal({ k, onClose }: Readonly<{ k: KontingentDetailDto; onClo
   const api = useApi();
   const invalidieren = useKontingentInvalidieren();
   const handy = useMediaQuery('(max-width: 48em)');
-  const [art, setArt] = useState<KontingentAbschlussArt>(
+  const [gewaehlt, setArt] = useState<KontingentAbschlussArt>(
     k.art === 'vorauszahlung' ? 'rest_ausgezahlt' : 'bar_bezahlt',
   );
   const [notiz, setNotiz] = useState('');
   const [bestaetigen, setBestaetigen] = useState(false);
   const [geaendert, setGeaendert] = useState(false);
   const schluessel = useRef<{ schluessel: string; inhalt: string } | null>(null);
+  // No Rechnung over 0,00 € (the server refuses it, too).
+  const ohneRechnung = k.stand.verbrauchtCent === 0;
+  const art = gewaehlt === 'rechnung' && ohneRechnung ? 'bar_bezahlt' : gewaehlt;
   const betrag = kontingentAbschlussBetragCent(k.art, art, k.stand) ?? 0;
   const name = k.mitglied ? mitgliedName(k.mitglied) : (k.externName ?? '');
 
@@ -293,9 +296,14 @@ function AbschlussModal({ k, onClose }: Readonly<{ k: KontingentDetailDto; onClo
             onChange={(v) => setArt(v as KontingentAbschlussArt)}
             data={[
               { value: 'bar_bezahlt', label: 'Bar bezahlt' },
-              { value: 'rechnung', label: 'Per Rechnung' },
+              { value: 'rechnung', label: 'Per Rechnung', disabled: ohneRechnung },
             ]}
           />
+        )}
+        {k.art === 'nachtraeglich' && !bestaetigen && ohneRechnung && (
+          <Text size="sm" c="dimmed">
+            Per Rechnung geht erst, wenn etwas abgestrichen ist.
+          </Text>
         )}
         {geaendert && (
           <Alert color="yellow" title="Stand geändert">
@@ -609,6 +617,7 @@ function KontingentInhalt({
   const anzeige = kontingentStandAnzeige(k);
   const { can } = useAuth();
   const entwurfId = k.abschluesse.find((a) => a.rechnungsentwurfId !== null)?.rechnungsentwurfId;
+  const rechnung = k.abschluesse.find((a) => a.rechnungId !== null);
   const [aufstocken, setAufstocken] = useState(false);
   const [anpassen, setAnpassen] = useState(false);
   const kannAnpassen = !abschluss && can('kasse:zaehlen');
@@ -664,7 +673,7 @@ function KontingentInhalt({
     ...k.eintraege.map((e): VerlaufZeile => ({ art: 'eintrag', zeit: e.erstelltAm, e })),
     ...k.abschluesse.map((a): VerlaufZeile => ({ art: 'abschluss', zeit: a.erstelltAm, a })),
   ].sort((x, y) => y.zeit.localeCompare(x.zeit));
-  const entwurf = k.abschluesse.some((a) => a.rechnungsentwurfId !== null);
+  const entwurf = !!entwurfId || !!rechnung;
 
   return (
     <>
@@ -731,7 +740,19 @@ function KontingentInhalt({
       {abgeschlossen ? (
         <Alert color="gray" title="Abgeschlossen">
           {KONTINGENT_ABSCHLUSS_LABEL[abschluss.art]}, {centAnzeigen(abschluss.betragCent)}.{' '}
-          {entwurfId ? (
+          {rechnung?.rechnungId ? (
+            <>
+              Die Rechnung ist gestellt, der Abschluss lässt sich nicht mehr stornieren.
+              {can('finanzen:lesen') && (
+                <>
+                  {' '}
+                  <Anchor component={Link} to={rechnungPfad(rechnung.rechnungId)}>
+                    Zur Rechnung Nr. {rechnung.rechnungNummer}
+                  </Anchor>
+                </>
+              )}
+            </>
+          ) : entwurfId ? (
             <>
               Der Rechnungsentwurf ist angelegt, der Abschluss lässt sich nicht mehr stornieren.
               {can('finanzen:lesen') && (

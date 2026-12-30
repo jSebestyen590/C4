@@ -35,12 +35,19 @@ function event(extra: Record<string, unknown> = {}): EventDto {
 
 const kontingent = (
   id: string,
-  extra: { sub?: string; extern?: string; abschluss?: unknown; entwurf?: string | null } = {},
+  extra: {
+    sub?: string;
+    extern?: string;
+    abschluss?: unknown;
+    entwurf?: string | null;
+    rechnung?: { id: string; nummer: string };
+  } = {},
 ): KontingentMitStand =>
   ({
     row: { id, mitgliedSub: extra.sub ?? null, externName: extra.extern ?? null },
     stand: { abschluss: extra.abschluss ?? null },
     rechnungsentwurfId: extra.entwurf ?? null,
+    rechnung: extra.rechnung ?? null,
   }) as unknown as KontingentMitStand;
 
 function setup(opts: {
@@ -262,7 +269,12 @@ describe('kontingenteAbschliessen', () => {
 describe('kontingenteFinanzen', () => {
   const zeile = (
     id: string,
-    extra: { ende?: string; abschluss?: unknown; entwurf?: string | null } = {},
+    extra: {
+      ende?: string;
+      abschluss?: unknown;
+      entwurf?: string | null;
+      rechnung?: { id: string; nummer: string };
+    } = {},
   ): KontingentUebersichtZeile =>
     ({
       ...kontingent(id, extra),
@@ -288,6 +300,11 @@ describe('kontingenteFinanzen', () => {
       zeile('k3', { abschluss: { id: 'a3', art: 'rechnung' } }),
       zeile('k4', { abschluss: { id: 'a4', art: 'rechnung' }, entwurf: 'r4' }),
       zeile('k5', { abschluss: { id: 'a5', art: 'bar_bezahlt' } }),
+      // Already issued: nothing to remind about.
+      zeile('k7', {
+        abschluss: { id: 'a7', art: 'rechnung' },
+        rechnung: { id: 'r7', nummer: 'RE-2026-0007' },
+      }),
       zeile('k6', { ende: '2026-06-30T09:00:00Z' }), // event not over yet
     ];
     const t = setup({ uebersicht: () => liste });

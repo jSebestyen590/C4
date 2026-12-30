@@ -144,7 +144,6 @@ import type { Tx } from './waren';
 // Finanzen Belege (see docs/finanzen.md): drafts, booking a Beleg and the Sammelerstattung of
 // Auslagen. The planning (validation, journal lines, warnings) is pure and shared with the fake.
 
-/** Booking was refused because warnings have not been confirmed; `warnungen` are the open ones. */
 /** Outcome of saving or deleting a draft: its status decides whether that is allowed. */
 export type EntwurfAenderung = 'ok' | 'fehlt' | 'eingereicht' | 'eingegangen' | 'verworfen';
 
@@ -166,6 +165,7 @@ export function entwurfAenderung(
 export const erstattungStornoMeldung = (seq: number): string =>
   `Der Beleg ist schon erstattet. Storniere zuerst die Erstattung Nr. ${seq}, dann den Beleg.`;
 
+/** Booking was refused because warnings have not been confirmed; `warnungen` are the open ones. */
 export class BelegWarnungenOffen extends Error {
   constructor(readonly warnungen: BelegWarnungDto[]) {
     super('Bitte bestätige die Warnungen.');

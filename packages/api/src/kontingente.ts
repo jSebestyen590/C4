@@ -17,10 +17,12 @@ import { sperreBeruehren } from './db/sperren';
 import {
   eventKategorien,
   events,
+  finRechnungen,
   kontingentAbschluesse,
   kontingentBetraege,
   kontingentEintraege,
   kontingentRechnungsentwuerfe,
+  kontingentEntwurfGestellt,
   kontingentEntwurfVerworfen,
   kontingentTasten,
   kontingente,
@@ -60,19 +62,34 @@ export interface KontingentEventInfo {
 
 export type KontingentStandRow = KontingentStand<KontingentAbschlussRow>;
 
+/** A Rechnung issued from the noted draft. */
+export interface KontingentRechnung {
+  id: string;
+  nummer: string;
+}
+
+/** What became of the noted Rechnungsentwurf: still an open draft, or already an issued Rechnung. */
+export interface KontingentEntwurf {
+  /** Null once the Rechnung is issued. */
+  entwurfId: string | null;
+  rechnung: KontingentRechnung | null;
+}
+
 export interface KontingentMitStand {
   row: KontingentRow;
   stand: KontingentStandRow;
-  /** Rechnungsentwurf of the valid Abschluss, if created. */
+  /** Open Rechnungsentwurf of the valid Abschluss; null if none or already issued. */
   rechnungsentwurfId: string | null;
+  /** Rechnung issued from the draft of the valid Abschluss. */
+  rechnung: KontingentRechnung | null;
 }
 
 export interface KontingentDetail extends KontingentMitStand {
   /** Chronological, Storno rows included. */
   eintraege: KontingentEintragRow[];
   abschluesse: KontingentAbschlussRow[];
-  /** Rechnungsentwurf per Abschluss id. */
-  entwuerfe: Map<string, string>;
+  /** Rechnungsentwurf (open or issued) per Abschluss id. */
+  entwuerfe: Map<string, KontingentEntwurf>;
   event: KontingentEventInfo;
   /** The chosen amount buttons in display order. */
   tasten: KontingentTasteRow[];
@@ -165,6 +182,12 @@ export const ABSCHLUSS_SCHON_STORNIERT = 'Der Abschluss ist bereits aufgehoben.'
 export const STORNO_NICHT_STORNIERBAR = 'Ein Storno kann nicht storniert werden.';
 export const KONTINGENT_HAT_ENTWURF =
   'Zu diesem Abschluss gibt es schon einen Rechnungsentwurf. Der Abschluss lässt sich nicht mehr aufheben.';
+export const KONTINGENT_HAT_RECHNUNG =
+  'Zu diesem Abschluss ist schon eine Rechnung gestellt. Der Abschluss lässt sich nicht mehr aufheben.';
+export const KONTINGENT_SCHON_ENTWURF = 'Zu diesem Abschluss gibt es schon einen Rechnungsentwurf.';
+export const KONTINGENT_SCHON_GESTELLT = 'Zu diesem Abschluss ist schon eine Rechnung gestellt.';
+export const KONTINGENT_RECHNUNG_NULL =
+  'Über 0,00 € gibt es keine Rechnung. Schließe das Kontingent mit „Bar bezahlt“ ab.';
 export const KONTINGENT_ABSCHLUSS_NICHT_RECHNUNG =
   'Das Kontingent ist nicht „per Rechnung“ abgeschlossen.';
 
@@ -241,6 +264,9 @@ export function abschlussPruefen(
       betragCent,
     });
   }
+  if (eingabe.art === 'rechnung' && betragCent === 0) {
+    throw new KontingentUngueltig(KONTINGENT_RECHNUNG_NULL);
+  }
   return betragCent;
 }
 
@@ -248,13 +274,18 @@ export function abschlussPruefen(
 export function abschlussStornoPruefen(
   original: KontingentAbschlussRow,
   abschluesse: readonly KontingentAbschlussRow[],
-  entwurfIds: ReadonlyMap<string, string>,
+  entwuerfe: ReadonlyMap<string, KontingentEntwurf>,
 ): void {
   if (original.stornoVon !== null) throw new KontingentKonflikt(STORNO_NICHT_STORNIERBAR);
   if (abschluesse.some((a) => a.stornoVon === original.id)) {
     throw new KontingentKonflikt(ABSCHLUSS_SCHON_STORNIERT);
   }
-  if (entwurfIds.has(original.id)) throw new KontingentKonflikt(KONTINGENT_HAT_ENTWURF);
+  const entwurf = entwuerfe.get(original.id);
+  if (entwurf) {
+    throw new KontingentKonflikt(
+      entwurf.rechnung ? KONTINGENT_HAT_RECHNUNG : KONTINGENT_HAT_ENTWURF,
+    );
+  }
 }
 
 export const kontingentZeile = (
@@ -358,18 +389,38 @@ export const abschlussStornoZeile = (
   erstelltAm: jetzt,
 });
 
+/** The noted drafts per Abschluss id (shared with the fake); `gestellt` by Vermerk id. */
+export function entwurfMap(
+  vermerke: readonly KontingentRechnungsentwurfRow[],
+  gestellt: readonly (KontingentRechnung & { vermerkId: string })[],
+): Map<string, KontingentEntwurf> {
+  return new Map(
+    vermerke.map((v) => {
+      const r = gestellt.find((g) => g.vermerkId === v.id);
+      return [
+        v.abschlussId,
+        r
+          ? { entwurfId: null, rechnung: { id: r.id, nummer: r.nummer } }
+          : { entwurfId: v.entwurfId, rechnung: null },
+      ];
+    }),
+  );
+}
+
 /** Combines a Kontingent with its rows (shared with the fake). */
 export function mitStand(
   row: KontingentRow,
   eintraege: readonly KontingentEintragRow[],
   abschluesse: readonly KontingentAbschlussRow[],
-  entwuerfe: ReadonlyMap<string, string>,
+  entwuerfe: ReadonlyMap<string, KontingentEntwurf>,
 ): KontingentMitStand {
   const stand = standVon(eintraege, abschluesse);
+  const entwurf = stand.abschluss ? entwuerfe.get(stand.abschluss.id) : undefined;
   return {
     row,
     stand,
-    rechnungsentwurfId: stand.abschluss ? (entwuerfe.get(stand.abschluss.id) ?? null) : null,
+    rechnungsentwurfId: entwurf?.entwurfId ?? null,
+    rechnung: entwurf?.rechnung ?? null,
   };
 }
 
@@ -436,7 +487,7 @@ export function createKontingentStore(db: Db): KontingentStore {
   /** All rows belonging to the given Kontingente, grouped. */
   const zeilenLaden = async (q: Q, rows: KontingentRow[]) => {
     const ids = rows.map((r) => r.id);
-    const leer = { eintraege: [], abschluesse: [], entwuerfe: [] };
+    const leer = { eintraege: [], abschluesse: [], entwuerfe: [], gestellt: [] };
     if (ids.length === 0) return leer;
     const [eintraege, abschluesse, entwuerfe] = await Promise.all([
       q
@@ -468,12 +519,34 @@ export function createKontingentStore(db: Db): KontingentStore {
               ),
             );
     const weg = new Set(verworfen.map((v) => v.vermerkId));
-    return { eintraege, abschluesse, entwuerfe: entwuerfe.filter((e) => !weg.has(e.id)) };
+    const gestellt =
+      entwuerfe.length === 0
+        ? []
+        : await q
+            .select({
+              vermerkId: kontingentEntwurfGestellt.vermerkId,
+              id: finRechnungen.id,
+              nummer: finRechnungen.nummer,
+            })
+            .from(kontingentEntwurfGestellt)
+            .innerJoin(finRechnungen, eq(finRechnungen.id, kontingentEntwurfGestellt.rechnungId))
+            .where(
+              inArray(
+                kontingentEntwurfGestellt.vermerkId,
+                entwuerfe.map((e) => e.id),
+              ),
+            );
+    return {
+      eintraege,
+      abschluesse,
+      entwuerfe: entwuerfe.filter((e) => !weg.has(e.id)),
+      gestellt,
+    };
   };
 
   const zusammenbauen = async (q: Q, rows: KontingentRow[]): Promise<KontingentMitStand[]> => {
     const z = await zeilenLaden(q, rows);
-    const entwuerfe = new Map(z.entwuerfe.map((e) => [e.abschlussId, e.entwurfId]));
+    const entwuerfe = entwurfMap(z.entwuerfe, z.gestellt);
     return rows.map((row) =>
       mitStand(
         row,
@@ -571,7 +644,7 @@ export function createKontingentStore(db: Db): KontingentStore {
       if (!geladen) return undefined;
       const event = (await eventInfo(db, [geladen.row.eventId])).get(geladen.row.eventId);
       if (!event) return undefined;
-      const entwuerfe = new Map(geladen.entwuerfe.map((e) => [e.abschlussId, e.entwurfId]));
+      const entwuerfe = entwurfMap(geladen.entwuerfe, geladen.gestellt);
       const tasten = await db
         .select()
         .from(kontingentTasten)
@@ -724,11 +797,7 @@ export function createKontingentStore(db: Db): KontingentStore {
             if (!original) return undefined;
             const k = await laden(tx, original.kontingentId);
             if (!k) return undefined;
-            abschlussStornoPruefen(
-              original,
-              k.abschluesse,
-              new Map(k.entwuerfe.map((e) => [e.abschlussId, e.entwurfId])),
-            );
+            abschlussStornoPruefen(original, k.abschluesse, entwurfMap(k.entwuerfe, k.gestellt));
             const neu = abschlussStornoZeile(original, eingabe, sub, new Date());
             await tx.insert(kontingentAbschluesse).values(neu);
             return { id: neu.id };
@@ -766,9 +835,10 @@ export function createKontingentStore(db: Db): KontingentStore {
             ) {
               throw new KontingentKonflikt(KONTINGENT_ABSCHLUSS_NICHT_RECHNUNG);
             }
-            if (k.entwuerfe.some((e) => e.abschlussId === abschlussId)) {
+            const vorhanden = entwurfMap(k.entwuerfe, k.gestellt).get(abschlussId);
+            if (vorhanden) {
               throw new KontingentKonflikt(
-                'Zu diesem Abschluss gibt es schon einen Rechnungsentwurf.',
+                vorhanden.rechnung ? KONTINGENT_SCHON_GESTELLT : KONTINGENT_SCHON_ENTWURF,
               );
             }
             const zeile: KontingentRechnungsentwurfRow = {

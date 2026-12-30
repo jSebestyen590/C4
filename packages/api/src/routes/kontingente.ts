@@ -14,7 +14,6 @@ import {
   kontingentTastenBodySchema,
   rechnungEntwurfDatenSchema,
   steuersaetzeAm,
-  STEUERSATZ_ZEITRAEUME_SEED,
   type FinanzMitgliedDto,
   type KontingentAbschlussDto,
   type KontingentBetragDto,
@@ -25,9 +24,12 @@ import {
   type KontingentUebersichtDto,
 } from '@c4/shared';
 import {
+  KONTINGENT_SCHON_ENTWURF,
+  KONTINGENT_SCHON_GESTELLT,
   KontingentKonflikt,
   KontingentUngueltig,
   type KontingentDetail,
+  type KontingentEntwurf,
   type KontingentEventInfo,
   type KontingentMitStand,
 } from '../kontingente';
@@ -55,7 +57,7 @@ export const kontingenteRoutes = (ctx: RoutenKontext) => {
   const abschlussDto = (
     a: KontingentDetail['abschluesse'][number],
     alle: readonly KontingentDetail['abschluesse'][number][],
-    entwuerfe: ReadonlyMap<string, string>,
+    entwuerfe: ReadonlyMap<string, KontingentEntwurf>,
     mitglied: Mitglied,
   ): KontingentAbschlussDto => ({
     id: a.id,
@@ -65,7 +67,9 @@ export const kontingenteRoutes = (ctx: RoutenKontext) => {
     stornoVon: a.stornoVon,
     stornoBegruendung: a.stornoBegruendung,
     storniert: alle.some((x) => x.stornoVon === a.id),
-    rechnungsentwurfId: entwuerfe.get(a.id) ?? null,
+    rechnungsentwurfId: entwuerfe.get(a.id)?.entwurfId ?? null,
+    rechnungId: entwuerfe.get(a.id)?.rechnung?.id ?? null,
+    rechnungNummer: entwuerfe.get(a.id)?.rechnung?.nummer ?? null,
     erstelltAm: a.erstelltAm.toISOString(),
     erstelltVon: mitglied(a.erstelltVon),
   });
@@ -86,7 +90,9 @@ export const kontingenteRoutes = (ctx: RoutenKontext) => {
         ? abschlussDto(
             z.stand.abschluss,
             [z.stand.abschluss],
-            new Map(z.rechnungsentwurfId ? [[z.stand.abschluss.id, z.rechnungsentwurfId]] : []),
+            new Map([
+              [z.stand.abschluss.id, { entwurfId: z.rechnungsentwurfId, rechnung: z.rechnung }],
+            ]),
             mitglied,
           )
         : null,
@@ -287,6 +293,8 @@ export const kontingenteRoutes = (ctx: RoutenKontext) => {
             ...kontingentDto(z, mitglied),
             event: eventDto(z.event),
             rechnungsentwurfId: z.rechnungsentwurfId,
+            rechnungId: z.rechnung?.id ?? null,
+            rechnungNummer: z.rechnung?.nummer ?? null,
           }));
           return c.json(dto);
         },
@@ -302,17 +310,22 @@ export const kontingenteRoutes = (ctx: RoutenKontext) => {
           return c.json({ error: 'Das Kontingent ist nicht „per Rechnung“ abgeschlossen.' }, 409);
         }
         const vorhanden = k.entwuerfe.get(abschluss.id);
+        if (vorhanden?.rechnung) {
+          return c.json(
+            { error: KONTINGENT_SCHON_GESTELLT, rechnungId: vorhanden.rechnung.id },
+            409,
+          );
+        }
         if (vorhanden) {
           return c.json(
-            {
-              error: 'Zu diesem Abschluss gibt es schon einen Rechnungsentwurf.',
-              rechnungsentwurfId: vorhanden,
-            },
+            { error: KONTINGENT_SCHON_ENTWURF, rechnungsentwurfId: vorhanden.entwurfId },
             409,
           );
         }
         const datum = heuteBerlin(k.event.beginn);
         const einstellungen = await deps.finanzen.rechnungEinstellungen();
+        // Same rate as when the Rechnung is issued: the maintained periods at today's date.
+        const zeitraeume = await deps.finanzen.steuersatzZeitraeume();
         const daten = rechnungEntwurfDatenSchema.parse({
           empfaenger: k.row.mitgliedSub ? { typ: 'mitglied', sub: k.row.mitgliedSub } : null,
           leistungVon: datum,
@@ -325,7 +338,7 @@ export const kontingenteRoutes = (ctx: RoutenKontext) => {
               text: `Getränkekontingent ${k.event.titel} (${datumAnzeigen(datum)})`.slice(0, 200),
               anzahlMilli: 1000,
               einzelpreisCent: abschluss.betragCent,
-              steuersatz: steuersaetzeAm(STEUERSATZ_ZEITRAEUME_SEED, datum).regel,
+              steuersatz: steuersaetzeAm(zeitraeume, heuteBerlin()).regel,
               erloesKontoId: einstellungen?.erloesKontoWaren ?? null,
             },
           ],
