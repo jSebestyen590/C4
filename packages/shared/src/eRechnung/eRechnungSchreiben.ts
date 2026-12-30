@@ -292,9 +292,9 @@ export function eRechnungSchreiben(r: ERechnungQuelle): string {
       kaeufer +
       `</ram:ApplicableHeaderTradeAgreement>`,
     `<ram:ApplicableHeaderTradeDelivery>` +
-      (zeitraum === ''
-        ? `<ram:ActualDeliverySupplyChainEvent><ram:OccurrenceDateTime>${datumElement(r.leistungVon)}</ram:OccurrenceDateTime></ram:ActualDeliverySupplyChainEvent>` // BT-72
-        : '') +
+      // BT-72: the delivery date; with a period the end of it (completion of the service). The element must never
+      // be empty (PEPPOL-EN16931-R008), BG-14 above only carries the period itself.
+      `<ram:ActualDeliverySupplyChainEvent><ram:OccurrenceDateTime>${datumElement(zeitraum === '' ? r.leistungVon : r.leistungBis!)}</ram:OccurrenceDateTime></ram:ActualDeliverySupplyChainEvent>` +
       `</ram:ApplicableHeaderTradeDelivery>`,
     `<ram:ApplicableHeaderTradeSettlement>` +
       `<ram:InvoiceCurrencyCode>EUR</ram:InvoiceCurrencyCode>` + // BT-5

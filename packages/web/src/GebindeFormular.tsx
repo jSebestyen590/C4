@@ -28,6 +28,7 @@ import { EINHEIT_LABELS, VERPACKUNGSEINHEIT_LABELS } from './i18n';
 import { fehlerText, pruefen } from './warenApi';
 import { ZahlFeld } from './ZahlFeld';
 import { gebindeKeys } from './warenDaten';
+import { finanzenKeys } from './finanzenDaten';
 
 export type GebindeEintrag = Gebinde & { archiviert: boolean };
 
@@ -45,11 +46,14 @@ const zahl = (v: number | string): number | null => (v === '' ? null : Number(v)
 export function GebindeFormular({
   gebinde,
   alle,
+  onGespeichert,
   onClose,
 }: Readonly<{
   /** Set when editing. */
   gebinde?: GebindeEintrag;
   alle: GebindeEintrag[];
+  /** Called after saving (lists already reloaded), with the saved Gebinde incl. its id. */
+  onGespeichert?: (gebinde: GebindeEintrag) => void;
   onClose: () => void;
 }>) {
   const api = useApi();
@@ -67,15 +71,19 @@ export function GebindeFormular({
 
   const speichern = useMutation({
     meta: { eigeneFehlermeldung: true },
-    mutationFn: async (json: GebindeDaten) => {
+    mutationFn: async (json: GebindeDaten): Promise<GebindeEintrag> => {
       if (gebinde) {
         await pruefen(await api.gebinde[':id'].$put({ param: { id: gebinde.id }, json }));
-      } else {
-        await pruefen(await api.gebinde.$post({ json }));
+        return { ...json, id: gebinde.id, archiviert: gebinde.archiviert };
       }
+      const res = await api.gebinde.$post({ json });
+      await pruefen(res);
+      return { ...json, id: ((await res.json()) as { id: string }).id, archiviert: false };
     },
-    onSuccess: async () => {
+    onSuccess: async (gespeichert) => {
       await qc.invalidateQueries({ queryKey: gebindeKeys.alle });
+      await qc.invalidateQueries({ queryKey: finanzenKeys.belegWaren });
+      onGespeichert?.(gespeichert);
       onClose();
     },
   });

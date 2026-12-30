@@ -38,7 +38,7 @@ Migrationen `0120`–`0129` (siehe [datenbank.md](./datenbank.md)); Text-IDs, ke
 2. **Umfrage erstellen** („Umfrage erstellen“ auf der Detailseite, `POST /api/privatpartys/:id/umfrage { vorlageId, endetAm, pflicht }`):
    Die API legt eine Terminumfrage mit Vorlage an (Titel „Privatparty: Terminabstimmung“, ohne Anlass, da Titel und Push für alle Status sichtbar sind; eine Antwort je Wunschtermin,
    Name „19:00–02:00 · Bevorzugt“). Der Kreis sind alle Status, bei `pflicht` als Pflicht-, sonst als optionaler Kreis. Danach
-   kommt `umfrage.neu`. Geht nur, solange keine laufende verknüpfte Umfrage existiert (409). Siehe [umfragen.md](./umfragen.md).
+   kommt `umfrage.neu`. Geht nur, solange keine laufende verknüpfte Umfrage existiert (409). Zwei parallele Anfragen legen nicht zwei Umfragen an: `umfrageSetzen` ist ein bedingtes UPDATE (nur wenn `umfrage_id` noch der gelesene Wert ist), die Verliererin löscht ihre Umfrage wieder und antwortet 409 „Die Anfrage wurde gerade geändert. Bitte lade sie neu.“, ohne Push. Siehe [umfragen.md](./umfragen.md).
    Ändert `PUT /api/privatpartys/:id` die Wunschtermine, solange die Umfrage läuft, zieht die API die Antworten nach: neue Termine kommen hinzu,
    entfernte fallen weg (mit ihren Stimmen; wer dadurch keine gültige Stimme mehr hat, muss erneut abstimmen). Antworten werden über Datum und Name erkannt, ein geänderter Termin ist also
    eine neue Antwort ohne Stimmen. Wer dadurch erneut abstimmen muss, bekommt den Push „Bitte stimme erneut ab“, alle anderen im Kreis (und Abstimmende außerhalb) „Die Termine haben sich geändert.“ (Art `umfrage.erneut_abstimmen`, je Änderung einmal; ohne Änderung der Antworten nichts). Bestehende Umfragen behalten ihren Titel.

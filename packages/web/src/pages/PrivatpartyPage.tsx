@@ -57,6 +57,11 @@ export function PrivatpartyPage() {
   const p = privatparty.data;
   const mitEvent = p.status === 'zugesagt' && p.event !== null;
   const umfrageLaeuft = p.umfrage?.laeuft === true;
+  // Why "Zusagen" / "Umfrage erstellen" are locked: shown only while one of the locked buttons is visible.
+  const zusagenSichtbar = p.status !== 'zugesagt';
+  const umfrageSichtbar = zusagenSichtbar && !umfrageLaeuft;
+  const ohneTermine = p.termine.length === 0 && zusagenSichtbar;
+  const sperrHinweisId = ohneTermine ? 'privatparty-ohne-termine' : undefined;
 
   const statusSetzen = async (status: 'offen' | 'abgesagt') => {
     await pruefen(
@@ -107,23 +112,25 @@ export function PrivatpartyPage() {
       </Group>
 
       <Group gap="xs">
-        {p.status !== 'zugesagt' && (
+        {zusagenSichtbar && (
           <Button
             size="md"
             mih={42}
             onClick={() => setDialog('zusagen')}
             disabled={p.termine.length === 0}
+            aria-describedby={sperrHinweisId}
           >
             Zusagen
           </Button>
         )}
-        {p.status !== 'zugesagt' && !umfrageLaeuft && (
+        {umfrageSichtbar && (
           <Button
             size="md"
             mih={42}
             variant="default"
             onClick={() => setDialog('umfrage')}
             disabled={p.termine.length === 0}
+            aria-describedby={sperrHinweisId}
           >
             Umfrage erstellen
           </Button>
@@ -145,6 +152,13 @@ export function PrivatpartyPage() {
           </Button>
         )}
       </Group>
+      {ohneTermine && (
+        <Text id="privatparty-ohne-termine" size="sm" c="dimmed">
+          {umfrageSichtbar
+            ? 'Zum Zusagen oder Umfrage erstellen fehlt ein Wunschtermin. Füge beim Bearbeiten einen hinzu.'
+            : 'Zum Zusagen fehlt ein Wunschtermin. Füge beim Bearbeiten einen hinzu.'}
+        </Text>
+      )}
 
       {(p.umfrage || p.event || (p.status === 'zugesagt' && !p.event)) && (
         <Stack gap={4}>
@@ -265,6 +279,7 @@ export function PrivatpartyPage() {
           onBestaetigt={async () => {
             await pruefen(await api.privatpartys[':id'].$delete({ param: { id: p.id } }));
             await privatpartysInvalidieren(qc);
+            notifications.show({ color: 'green', message: 'Die Privatparty wurde gelöscht.' });
             void navigate('/privatpartys', { replace: true });
           }}
         >

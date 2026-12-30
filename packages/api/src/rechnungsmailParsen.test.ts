@@ -27,6 +27,19 @@ describe('rechnungsmailParsen', () => {
   });
 });
 
+describe('attachment names', () => {
+  it('never is blank and has no control characters (storing the draft would fail)', async () => {
+    const datei = (filename: string) => ({
+      filename,
+      content: PDF,
+      contentType: 'application/pdf',
+    });
+    const roh = await rohMail({ anhaenge: [datei('   '), datei('R\u0000E.pdf')] });
+    const mail = await rechnungsmailParsen(roh, 1);
+    expect(mail.anhaenge.map((a) => a.name)).toEqual(['Anhang', 'RE.pdf']);
+  });
+});
+
 describe('verwertbareAnhaenge', () => {
   const anhang = (name: string, typ: string, disposition: string | null = 'attachment') => ({
     name,

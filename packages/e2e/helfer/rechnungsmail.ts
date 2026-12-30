@@ -248,3 +248,57 @@ export function mailMitDoppelterNummer(
     anhaenge: [{ ...xml, name: `nochmal-${kennung}.xml`, buffer: Buffer.from(text, 'utf8') }],
   };
 }
+
+/** Gefundene Rechnungs-Mail im dev-Postfach (Kopf und Text, ohne Anhänge zu zerlegen). */
+export interface GefundeneRechnungsmail {
+  ordner: string;
+  quelle: string;
+}
+
+/**
+ * Sucht die von der App versendete Mail zur Rechnung (Header `X-C4-Rechnungsversand` = Rechnungs-Id) in `Sent`,
+ * `INBOX` und `Verarbeitet`. Wartet bis `fristMs`, weil die Kopie in `Sent` nach dem Senden asynchron entsteht;
+ * liefert `null`, wenn sie nicht auftaucht.
+ */
+export async function rechnungsmailFinden(
+  rechnungId: string,
+  fristMs = 60_000,
+): Promise<GefundeneRechnungsmail | null> {
+  const z = await zugangLesen();
+  const ende = Date.now() + fristMs;
+  for (;;) {
+    const client = new ImapFlow({
+      host: z.imapHost,
+      port: z.imapPort,
+      secure: z.imapTls,
+      auth: { user: z.benutzer, pass: z.passwort },
+      logger: false,
+    });
+    await client.connect();
+    try {
+      for (const ordner of ['Sent', z.ordnerEingang, 'Verarbeitet']) {
+        const lock = await client.getMailboxLock(ordner).catch(() => null);
+        if (!lock) continue;
+        try {
+          const treffer = await client.search({ header: { 'X-C4-Rechnungsversand': rechnungId } });
+          if (treffer && treffer.length > 0) {
+            const mail = await client.fetchOne(
+              String(treffer[treffer.length - 1]),
+              {
+                source: true,
+              },
+              { uid: false },
+            );
+            if (mail && mail.source) return { ordner, quelle: mail.source.toString('utf8') };
+          }
+        } finally {
+          lock.release();
+        }
+      }
+    } finally {
+      await client.logout();
+    }
+    if (Date.now() > ende) return null;
+    await warte(3000);
+  }
+}

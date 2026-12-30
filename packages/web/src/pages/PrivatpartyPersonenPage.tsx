@@ -13,7 +13,7 @@ const anzahlText = (n: number) => (n === 1 ? '1 Privatparty' : `${n} Privatparty
 /** The people who rent the club, with a search. */
 export function PrivatpartyPersonenPage() {
   const navigate = useNavigate();
-  const personen = usePrivatpartyPersonen();
+  const personen = usePrivatpartyPersonen({ eigeneFehlermeldung: true });
   const [suche, setSuche] = useState('');
   const [neu, setNeu] = useState(false);
   const treffer = useMemo(() => {

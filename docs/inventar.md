@@ -195,7 +195,7 @@ Beim Löschen einer IFCO fallen ihre Häkchen mit weg.
   in der orangen Warnung.
 - **Seit / ab:** Texte zum Beginn einer Ausleihe laufen über einen Helfer (`beginnText` in shared, `seitAbText` im Web): Beginn in der
   Zukunft „ab …“, sonst „seit …“ (Karten, Detail, Gegenstand-Notizen, IFCO-Badges, Blockierer-Hinweise).
-- **Beendet:** Eine Ausleihe, deren Positionen alle zurück sind, geht nicht wieder auf: `PUT` mit `positionen` ist dann 409 „Die Ausleihe ist beendet. Leg eine neue Ausleihe an.“ (`beendetPruefen`). Der Kopf (Wer, Zeiten, Kommentar) bleibt änderbar; die Seite „Ausleihe bearbeiten“ zeigt für beendete Ausleihen nur diesen Hinweis.
+- **Beendet:** Eine Ausleihe, deren Positionen alle zurück sind, geht nicht wieder auf: `PUT` mit `positionen` ist dann 409 „Die Ausleihe ist beendet. Leg eine neue Ausleihe an.“ (`beendetPruefen`). Der Kopf (Wer, Zeiten, Kommentar) bleibt änderbar, der Beginn aber nicht nach der frühesten erfassten Rückgabe (400 „Der Beginn kann nicht nach einer erfassten Rückgabe liegen.“, `beginnVorRueckgabePruefen`); die Seite „Ausleihe bearbeiten“ zeigt für beendete Ausleihen nur diesen Hinweis.
 - **Rückgabe** je Position (Teilrückgaben möglich), nur für offene Positionen dieser Ausleihe und nicht vor dem Ausleihzeitpunkt und nicht an einem Berliner Tag in der Zukunft (je 400, „Das Datum darf nicht in der Zukunft liegen.“).
   Eine Ausleihe ist `erledigt`, wenn alle Positionen zurück sind. `DELETE` entfernt eine Ausleihe samt Positionen (Fehleintrag).
 - **Umräumen unter Verliehenes** (Platz entfernen oder Anzahl senken, `verliehenFehler`, ebenso IFCO-Inhalt und Archivieren von IFCO/Lagerort) wird
@@ -286,7 +286,7 @@ jede Änderung macht `['inventar']` ungültig.
 - **Anzahl 1 wird nicht angezeigt:** Die meisten Gegenstände gibt es nur einmal, deshalb steht „1×“ nirgends (Karten, Plätze,
   IFCO-Inhalt, Ausleihe-Positionen, Bestätigungsdialog, Lager-Seite); ab 2 bleibt es („6× Spanngurt 6m“). Zentral in `inventarAnzeige.ts`
   (`anzahlText`, `mengeName`, `mengeText`, `positionText`). Zahlenfelder bleiben unverändert.
-- Wiederverwendbar: `BaumVerwaltung`/`BaumKnotenFormular` (Baum aus Name und Eltern; Texte, API-Aufrufe, Query-Keys und Recht als
+- Wiederverwendbar: `BaumVerwaltung`/`BaumKnotenFormular` (optionaler Zusatz `useZusatz`: Hook mit Feld, `geaendert` und `speichern(id)` nach dem Knoten, so das Kategorie-Feld der Warengruppen; `speichern` darf die neue id liefern; Baum aus Name und Eltern; Texte, API-Aufrufe, Query-Keys und Recht als
   `BaumKonfiguration`) tragen `WarengruppenTab` und `KategorienTab`. `inventarAnzeige.ts` bündelt Select-Optionen und Anzeigetexte.
 
 - Ansicht „Verliehen“ (`VerlieheneAnsicht`; der Menüpunkt „Lager“ > „Verleih“ führt direkt dorthin): offene Ausleihen als Karten, verliehene zuerst, dann vorgemerkte nach Beginn (`AusleiheKarte`: an wen mit Badge „Verliehen“ / „Vorgemerkt“, darunter kompakt der Zeitraum „25.10.2026 09:00 – 27.10.2026“ (`ZeitraumKurz`;

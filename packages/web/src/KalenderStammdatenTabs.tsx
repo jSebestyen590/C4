@@ -468,7 +468,7 @@ function ZusammenfuehrenModal({
 
 export function ExterneTab() {
   const api = useApi();
-  const q = useExterne(true);
+  const q = useExterne(true, { eigeneFehlermeldung: true });
   const [zusammen, setZusammen] = useState(false);
   return (
     <>

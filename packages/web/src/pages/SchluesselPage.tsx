@@ -180,7 +180,7 @@ export function SchluesselPage() {
   const [archiv, setArchiv] = useState(false);
   const [anlegen, setAnlegen] = useState(false);
   const [anfrageArt, setAnfrageArt] = useState<'bedarf' | 'abgabe' | null>(null);
-  const liste = useSchluesselListe(darfVerwalten && archiv);
+  const liste = useSchluesselListe(darfVerwalten && archiv, { eigeneFehlermeldung: true });
   const anfragen = useAnfragen();
 
   const daten = useMemo(() => liste.data ?? [], [liste.data]);

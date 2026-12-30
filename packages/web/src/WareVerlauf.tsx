@@ -19,6 +19,7 @@ export function WareVerlauf({ wareId, gebinde }: Readonly<{ wareId: string; gebi
   const [jetzt] = useState(() => Date.now());
   const [ansicht, setAnsicht] = useState<'gesamt' | 'lager'>('gesamt');
   const daten = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: warenKeys.verlauf(wareId),
     queryFn: async () => unwrap(await api.waren[':id'].verlauf.$get({ param: { id: wareId } })),
   });

@@ -1,6 +1,6 @@
 import { Alert, Button, Modal, Select, Stack, TextInput } from '@mantine/core';
 import { useMutation, useQueryClient, type QueryKey } from '@tanstack/react-query';
-import { useMemo, useState, type SubmitEvent } from 'react';
+import { useMemo, useState, type ReactNode, type SubmitEvent } from 'react';
 import { pfad, teilbaumIds } from '@c4/shared';
 import { fehlerText } from './warenApi';
 
@@ -21,6 +21,27 @@ export interface BaumTexte {
   genus: 'm' | 'w' | 's';
 }
 
+/** What an extra field of the form reports: the field itself, whether it changed and how to save it. */
+export interface BaumZusatzZustand {
+  /** Rendered below the parent select; null when the field is not available (e.g. missing right). */
+  feld: ReactNode;
+  geaendert: boolean;
+  /** Saves the extra value for the node `id`, after the node itself was saved. */
+  speichern: (id: string) => Promise<void>;
+}
+
+/** Hook (one stable hook per tree) that owns the state of an extra form field. */
+export type BaumZusatzHook = (a: {
+  knoten?: BaumKnoten;
+  parentId: string | null;
+}) => BaumZusatzZustand;
+
+const keinZusatz: BaumZusatzHook = () => ({
+  feld: null,
+  geaendert: false,
+  speichern: async () => {},
+});
+
 const UEBERGEORDNET = { m: 'Übergeordneter', w: 'Übergeordnete', s: 'Übergeordnetes' } as const;
 
 /** Create or edit (rename, move) a tree node. Mount it only while it should be open. */
@@ -31,6 +52,7 @@ export function BaumKnotenFormular({
   texte,
   schema,
   speichern: speichernCall,
+  useZusatz = keinZusatz,
   invalidieren,
   onClose,
 }: Readonly<{
@@ -43,7 +65,12 @@ export function BaumKnotenFormular({
   schema: {
     safeParse: (v: unknown) => { success: boolean; error?: { issues: { message: string }[] } };
   };
-  speichern: (id: string | null, json: { name: string; parentId: string | null }) => Promise<void>;
+  speichern: (
+    id: string | null,
+    json: { name: string; parentId: string | null },
+  ) => Promise<string | void>;
+  /** Optional extra field saved after the node (see `BaumZusatzHook`). */
+  useZusatz?: BaumZusatzHook;
   invalidieren: QueryKey;
   onClose: () => void;
 }>) {
@@ -51,6 +78,9 @@ export function BaumKnotenFormular({
   const [name, setName] = useState(knoten?.name ?? '');
   const [parent, setParent] = useState<string | null>(knoten?.parentId ?? parentId ?? null);
   const [fehler, setFehler] = useState<string | null>(null);
+  // Set once a new node was created but a later step failed: a retry then edits it instead of creating a duplicate.
+  const [angelegtId, setAngelegtId] = useState<string | null>(null);
+  const zusatz = useZusatz({ knoten, parentId: parent });
 
   // Never itself or one of its descendants (that would form a cycle); archived ones cannot be chosen.
   const eltern = useMemo(() => {
@@ -63,12 +93,18 @@ export function BaumKnotenFormular({
 
   const speichern = useMutation({
     meta: { eigeneFehlermeldung: true },
-    mutationFn: (json: { name: string; parentId: string | null }) =>
-      speichernCall(knoten?.id ?? null, json),
-    onSuccess: async () => {
-      await qc.invalidateQueries({ queryKey: invalidieren });
-      onClose();
+    mutationFn: async (json: { name: string; parentId: string | null }) => {
+      try {
+        const vorhanden = knoten?.id ?? angelegtId;
+        const neu = await speichernCall(vorhanden, json);
+        const id = vorhanden ?? neu ?? null;
+        if (!vorhanden && id) setAngelegtId(id);
+        if (id && zusatz.geaendert) await zusatz.speichern(id);
+      } finally {
+        await qc.invalidateQueries({ queryKey: invalidieren });
+      }
     },
+    onSuccess: () => onClose(),
   });
 
   const onSubmit = (e: SubmitEvent<HTMLFormElement>) => {
@@ -85,7 +121,7 @@ export function BaumKnotenFormular({
       opened
       onClose={onClose}
       title={
-        knoten
+        knoten || angelegtId
           ? `${texte.singular} bearbeiten`
           : parentId
             ? `${texte.unter} anlegen`
@@ -111,11 +147,12 @@ export function BaumKnotenFormular({
             value={parent}
             onChange={setParent}
           />
+          {zusatz.feld}
           {speichern.isError && (
             <Alert color="red">{fehlerText(speichern.error, 'Speichern fehlgeschlagen.')}</Alert>
           )}
           <Button type="submit" loading={speichern.isPending}>
-            {knoten ? 'Speichern' : 'Anlegen'}
+            {knoten || angelegtId ? 'Speichern' : 'Anlegen'}
           </Button>
         </Stack>
       </form>

@@ -109,7 +109,7 @@ export function AusleiheDetailPage() {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const darfUmraeumen = useAuth().can('inventar:umraeumen');
-  const inv = useInventar();
+  const inv = useInventar({ eigeneFehlermeldung: true });
   const { ausleihe, laedt, fehler } = useAusleihe(id);
   const [gewaehlt, setGewaehlt] = useState<Set<string>>(new Set());
   const [zurueckAm, setZurueckAm] = useState(jetztLokal);

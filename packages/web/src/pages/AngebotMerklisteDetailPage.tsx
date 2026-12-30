@@ -35,6 +35,7 @@ export function AngebotMerklisteDetailPage() {
   const { wareId } = useParams<{ wareId: string }>();
   const api = useApi();
   const merkliste = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: angeboteKeys.merkliste,
     queryFn: async () => unwrap(await api.angebote.merkliste.$get()),
   });
@@ -61,6 +62,7 @@ function Detail({
   const wareId = eintrag.ware.id;
 
   const treffer = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: angeboteKeys.treffer(wareId),
     queryFn: async () =>
       unwrap(await api.angebote.merkliste[':wareId'].treffer.$get({ param: { wareId } })),

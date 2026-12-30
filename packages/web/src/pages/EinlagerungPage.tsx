@@ -29,7 +29,7 @@ export function EinlagerungPage() {
   const { id = '' } = useParams();
   const api = useApi();
   const abschluss = useBuchungAbschluss();
-  const daten = useLagerBestand();
+  const daten = useLagerBestand({ eigeneFehlermeldung: true });
   const mitIfcos = useOrteMitIfcos();
   const enterWeiter = useEnterWeiter('buchen-weiter');
   const [zustaende, setZustaende] = useState<Record<string, KnotenZustand> | null>(null);

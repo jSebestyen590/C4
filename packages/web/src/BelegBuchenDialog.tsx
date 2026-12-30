@@ -19,6 +19,7 @@ import {
   EIGENBELEG_HINWEIS,
   formularEigenbeleg,
   privatHinweis,
+  type GemerkteZuordnung,
   stueckelungAus,
 } from './belegFormular';
 import { StatusName } from './StatusAnzeige';
@@ -44,6 +45,7 @@ export function BelegBuchenDialog({
   berechnung,
   privatCent = 0,
   privatMitglied = null,
+  zuordnungen = [],
   warnungen,
   laeuft,
   fehler,
@@ -59,6 +61,8 @@ export function BelegBuchenDialog({
   /** Teilübernahme: gross amount of the private positions and the member they are for. */
   privatCent?: number;
   privatMitglied?: Pick<Mitglied, 'username' | 'vorname' | 'nachname' | 'status' | 'sub'> | null;
+  /** Mappings of e-invoice items that booking remembers for the Rechnungssteller. */
+  zuordnungen?: readonly GemerkteZuordnung[];
   warnungen: readonly BelegWarnungDto[];
   laeuft: boolean;
   fehler: string | null;
@@ -198,6 +202,23 @@ export function BelegBuchenDialog({
                 </Text>
               )}
               <Text size="sm">{privatHinweis(zahlweg, berechnung.summe)}</Text>
+            </Stack>
+          </Alert>
+        )}
+        {zuordnungen.length > 0 && (
+          <Alert
+            color="blue"
+            title={`${zuordnungen.length} ${zuordnungen.length === 1 ? 'Zuordnung wird' : 'Zuordnungen werden'} gemerkt`}
+          >
+            <Stack gap={2}>
+              {zuordnungen.map((z) => (
+                <Text key={z.key} size="sm" style={{ overflowWrap: 'anywhere' }}>
+                  {z.rechnungstext} → {z.ziel}
+                </Text>
+              ))}
+              <Text size="xs" c="dimmed">
+                Beim nächsten Beleg dieses Rechnungsstellers werden die Posten daraus vorbelegt.
+              </Text>
             </Stack>
           </Alert>
         )}

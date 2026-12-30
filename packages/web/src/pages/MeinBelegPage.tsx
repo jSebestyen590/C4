@@ -6,6 +6,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { centAnzeigen, type BelegDateiTyp } from '@c4/shared';
 import { useApi } from '../api';
 import { BelegVorschau } from '../BelegDatei';
+import { ERechnungAnsicht } from '../ERechnungAnsicht';
 import { datumDe, finanzenKeys, jsonOderFehler, useEinreichung } from '../finanzenDaten';
 import { fehlerText } from '../warenApi';
 import { ZurueckLink } from '../ZurueckLink';
@@ -38,6 +39,7 @@ export function MeinBelegPage() {
   });
 
   const e = daten.data;
+  const hatERechnung = !!(e?.eRechnung || e?.eRechnungPruefung);
   return (
     <Stack gap="md">
       <ZurueckLink to="/belege">Meine Belege</ZurueckLink>
@@ -108,13 +110,24 @@ export function MeinBelegPage() {
             </Alert>
           )}
           {e.dateiUrl && e.dateiTyp ? (
-            <BelegVorschau
-              url={e.dateiUrl}
-              typ={e.dateiTyp as BelegDateiTyp}
-              name={e.dateiName ?? 'Beleg'}
-            />
+            // A readable XML is shown by the e-invoice view below; the plain preview would only repeat it.
+            !(hatERechnung && e.dateiTyp === 'application/xml') && (
+              <BelegVorschau
+                url={e.dateiUrl}
+                typ={e.dateiTyp as BelegDateiTyp}
+                name={e.dateiName ?? 'Beleg'}
+              />
+            )
           ) : (
             <Text c="dimmed">Keine Datei vorhanden.</Text>
+          )}
+          {hatERechnung && (
+            <ERechnungAnsicht
+              modell={e.eRechnung}
+              pruefung={e.eRechnungPruefung}
+              dateiUrl={e.dateiUrl}
+              dateiName={e.dateiName ?? undefined}
+            />
           )}
           {zurueckziehen.error && (
             <Alert color="red">

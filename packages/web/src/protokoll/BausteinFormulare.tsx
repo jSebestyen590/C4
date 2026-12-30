@@ -155,8 +155,8 @@ export function EventFormular({
   editierbar,
 }: Readonly<FormularProps<BausteinEventDaten>>) {
   const vorlagen = useVorlagen(true);
-  const kategorien = useEventKategorien();
-  const dienstformen = useDienstformen();
+  const kategorien = useEventKategorien({ eigeneFehlermeldung: false });
+  const dienstformen = useDienstformen({ eigeneFehlermeldung: false });
   const mitglieder = useMitgliederListe();
   const events = useProtokollEvents();
 

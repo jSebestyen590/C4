@@ -44,6 +44,7 @@ const leer: DatenexportDaten = {
   rechnungen: [],
   rechnungsposten: [],
   rechnungszahlungen: [],
+  rechnungVersand: [],
   festschreibungen: [],
 } as unknown as DatenexportDaten;
 

@@ -46,7 +46,7 @@ function KopierenButton({ wert, text }: Readonly<{ wert: string; text: string }>
 export function KalenderMeinKalenderPage() {
   const api = useApi();
   const qc = useQueryClient();
-  const vorhanden = useKalenderToken();
+  const vorhanden = useKalenderToken({ eigeneFehlermeldung: true });
   // The plain token only exists right after creation; the server keeps just its hash.
   const [token, setToken] = useState<string | null>(null);
   const [laeuft, setLaeuft] = useState(false);

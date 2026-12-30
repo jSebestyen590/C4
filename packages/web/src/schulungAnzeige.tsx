@@ -15,7 +15,7 @@ const ZUSTAND_FARBE: Record<FaelligkeitZustand, string> = {
 /** State of a member for a Schulung as a colored badge ("Gültig", "Läuft bald ab", ...). */
 export function SchulungZustandBadge({ zustand }: Readonly<{ zustand: FaelligkeitZustand }>) {
   return (
-    <Badge color={ZUSTAND_FARBE[zustand]} variant="light">
+    <Badge color={ZUSTAND_FARBE[zustand]} variant="light" style={{ flexShrink: 0 }}>
       {SCHULUNG_ZUSTAND_LABELS[zustand]}
     </Badge>
   );

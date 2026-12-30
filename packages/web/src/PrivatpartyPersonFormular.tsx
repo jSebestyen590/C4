@@ -1,4 +1,5 @@
 import { Alert, Button, Group, Modal, Stack, Textarea, TextInput } from '@mantine/core';
+import { notifications } from '@mantine/notifications';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
 import { privatpartyPersonEingabeSchema, type PrivatpartyPersonDto } from '@c4/shared';
@@ -45,6 +46,10 @@ export function PrivatpartyPersonFormular({
         id = ((await res.json()) as { id: string }).id;
       }
       await privatpartysInvalidieren(qc);
+      notifications.show({
+        color: 'green',
+        message: person ? 'Die Person wurde gespeichert.' : 'Die Person wurde angelegt.',
+      });
       onGespeichert?.(id);
       onClose();
     } catch (err) {

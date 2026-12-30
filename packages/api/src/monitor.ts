@@ -7,6 +7,7 @@ import {
   type MonitorQrStil,
 } from '@c4/shared';
 import type { Db } from './db/client';
+import { sperreBeruehren } from './db/sperren';
 import {
   monitore,
   monitorPlaene,
@@ -187,6 +188,7 @@ export function createMonitorStore(db: Db): MonitorStore {
 
     async typAnlegen(name) {
       return db.transaction(async (tx) => {
+        await sperreBeruehren(tx, `monitor-typ-name:${name.toLowerCase()}`);
         const alle = await tx.select({ name: monitorTypen.name }).from(monitorTypen);
         if (alle.some((t) => gleicherName(t.name, name))) throw new MonitorNameDoppelt();
         const id = randomUUID();
@@ -197,6 +199,9 @@ export function createMonitorStore(db: Db): MonitorStore {
 
     async typAendern(id, aenderung) {
       return db.transaction(async (tx) => {
+        if (aenderung.name !== undefined) {
+          await sperreBeruehren(tx, `monitor-typ-name:${aenderung.name.toLowerCase()}`);
+        }
         const alle = await tx.select().from(monitorTypen);
         const alt = alle.find((t) => t.id === id);
         if (!alt) return undefined;
@@ -298,6 +303,7 @@ export function createMonitorStore(db: Db): MonitorStore {
 
     async planAnlegen(daten) {
       return db.transaction(async (tx) => {
+        await sperreBeruehren(tx, `monitor-plan-name:${daten.name.toLowerCase()}`);
         const namen = await tx.select({ name: monitorPlaene.name }).from(monitorPlaene);
         if (namen.some((p) => gleicherName(p.name, daten.name))) throw new MonitorNameDoppelt();
         const id = randomUUID();
@@ -314,6 +320,7 @@ export function createMonitorStore(db: Db): MonitorStore {
 
     async planAendern(id, daten) {
       return db.transaction(async (tx) => {
+        await sperreBeruehren(tx, `monitor-plan-name:${daten.name.toLowerCase()}`);
         const alle = await tx
           .select({ id: monitorPlaene.id, name: monitorPlaene.name })
           .from(monitorPlaene);
@@ -360,6 +367,7 @@ export function createMonitorStore(db: Db): MonitorStore {
 
     async monitorAnlegen(daten, token) {
       return db.transaction(async (tx) => {
+        await sperreBeruehren(tx, `monitor-name:${daten.name.toLowerCase()}`);
         const namen = await tx.select({ name: monitore.name }).from(monitore);
         if (namen.some((m) => gleicherName(m.name, daten.name))) throw new MonitorNameDoppelt();
         const id = randomUUID();
@@ -370,6 +378,7 @@ export function createMonitorStore(db: Db): MonitorStore {
 
     async monitorAendern(id, daten) {
       return db.transaction(async (tx) => {
+        await sperreBeruehren(tx, `monitor-name:${daten.name.toLowerCase()}`);
         const alle = await tx.select({ id: monitore.id, name: monitore.name }).from(monitore);
         if (!alle.some((m) => m.id === id)) return false;
         if (alle.some((m) => m.id !== id && gleicherName(m.name, daten.name))) {

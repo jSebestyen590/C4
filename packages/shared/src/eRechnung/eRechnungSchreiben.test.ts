@@ -103,8 +103,20 @@ describe('eRechnungSchreiben', () => {
     const { m } = lesen('zeitraum');
     expect(m.leistungVon).toBe('2026-11-01');
     expect(m.leistungBis).toBe('2026-11-30');
-    expect(m.leistungsdatum).toBeNull();
+    expect(m.leistungsdatum).toBe('2026-11-30'); // BT-72 = end of the period
     expect(lesen('netto').m.leistungsdatum).toBe('2026-12-02');
+  });
+
+  it('Leistungsdatum: BT-72 immer gesetzt (bei Zeitraum = Ende), BG-14 nur bei Zeitraum, nie ein leeres Delivery', () => {
+    const { xml } = lesen('zeitraum');
+    expect(xml).toContain('<ram:BillingSpecifiedPeriod>');
+    expect(xml).toContain('<ram:OccurrenceDateTime><udt:DateTimeString format="102">20261130');
+    expect(lesen('netto').xml).not.toContain('<ram:BillingSpecifiedPeriod>');
+    for (const name of Object.keys(q)) {
+      expect(lesen(name).xml).not.toContain(
+        '<ram:ApplicableHeaderTradeDelivery></ram:ApplicableHeaderTradeDelivery>',
+      );
+    }
   });
 
   it('Stornorechnung: 381, Bezug auf das Original, positive Beträge', () => {

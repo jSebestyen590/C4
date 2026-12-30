@@ -6,7 +6,7 @@ import { datumAnzeigen, type Mitglied } from '@c4/shared';
 import { unwrap, useApi } from '../api';
 import { useAuth } from '../auth';
 import { useVcardToken } from '../vcard';
-import { anzeigename, kontaktangaben, mitgliedLink, nebenname } from '../mitglied';
+import { anzeigename, kontaktangaben, nebenname } from '../mitglied';
 import { ProfilbildAnzeige } from '../ProfilbildAnzeige';
 import { KontaktSpeichernButton, KontaktkanalIcons } from '../KontaktkanalIcons';
 import { DeaktivierenFeld } from '../DeaktivierenFeld';
@@ -29,6 +29,7 @@ function UeberlassungAbschnitt({
   const { can } = useAuth();
   const [offen, { open, close }] = useDisclosure(false);
   const liste = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: ueberlassungKeys.mitglied(mitglied.sub),
     queryFn: async () =>
       unwrap(await api['rechte-ueberlassungen'].$get({ query: { mitglied: mitglied.sub } })),
@@ -75,10 +76,12 @@ export function MitgliedPage() {
   const qc = useQueryClient();
   const { can } = useAuth();
   const me = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: mitgliederKeys.me,
     queryFn: async () => unwrap(await api.me.$get()),
   });
   const mitglied = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: mitgliederKeys.eins(kennung),
     queryFn: async () => {
       const res = await api.mitglieder[':kennung'].$get({ param: { kennung } });
@@ -103,9 +106,10 @@ export function MitgliedPage() {
           mitglied={m}
           username={me.data.preferredUsername}
           onGespeichert={(username) => {
-            // A changed username changes this page's URL.
+            // A changed username changes this page's URL. Go by sub: other Lambda instances cache
+            // accounts for up to 60 s and don't know the new name yet (404).
             if (username.toLowerCase() !== kennung.toLowerCase())
-              navigate(mitgliedLink({ username, sub: m.sub }), { replace: true });
+              navigate(`/mitglieder/${encodeURIComponent(m.sub)}`, { replace: true });
             void qc.invalidateQueries({ queryKey: mitgliederKeys.alle });
           }}
         />

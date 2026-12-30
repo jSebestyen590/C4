@@ -23,12 +23,31 @@ export interface RechnungsMailEingang {
   text: string;
   zeitpunkt: Date;
   anhaenge: RechnungsMailAnhang[];
+  /** True for the mails this app sent itself (header `X-C4-Rechnungsversand`); the job does not file them. */
+  eigenerVersand?: boolean;
 }
 
 export interface RechnungsMailAbruf {
   mails: RechnungsMailEingang[];
-  /** Messages that were too large or could not be parsed; they stay in the inbox. */
+  /** Unreadable messages that could not be moved away; they stay in the inbox. */
   uebersprungen: number;
+  /** Messages currently in the folder for unreadable mails. */
+  fehlerhaft: number;
+  /** Name of that folder. */
+  ordnerFehlerhaft: string;
+}
+
+/** One outgoing invoice mail. */
+export interface RechnungsMailVersand {
+  rechnungId: string;
+  an: string[];
+  cc: string[];
+  betreff: string;
+  text: string;
+  anhang: { name: string; inhalt: Buffer };
+  /** Name in `From` when the secret has no `absenderName`. */
+  absenderNameStandard: string;
+  replyTo?: string;
 }
 
 export interface RechnungsMail {
@@ -36,9 +55,17 @@ export interface RechnungsMail {
   eingerichtet(): Promise<boolean>;
   /**
    * The oldest mails of the inbox (at most `max`, the folder is emptied by `verschieben`), stops fetching after
-   * `fristMs`. Throws a German error text on connection problems.
+   * `fristMs` (returning what is loaded). Mails that cannot be read are moved into `ordnerFehlerhaft`. Throws a
+   * German error text on connection problems.
    */
   abrufen(max: number, fristMs: number): Promise<RechnungsMailAbruf>;
   /** Moves processed mails (by UID) into the folder `ordnerVerarbeitet`, which is created when missing. */
   verschieben(uids: number[]): Promise<void>;
+  /** The mailbox address, or null when not set up. */
+  absenderAdresse(): Promise<string | null>;
+  /**
+   * Sends the mail via SMTP (From = mailbox address) and files a copy into `ordnerGesendet` (best effort, within
+   * `fristMs`; a failure there is only logged). Throws a German error text when SMTP fails.
+   */
+  senden(mail: RechnungsMailVersand): Promise<{ messageId: string }>;
 }

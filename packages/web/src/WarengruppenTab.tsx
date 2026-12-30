@@ -1,6 +1,7 @@
 import { warengruppeSchema } from '@c4/shared';
 import { unwrap, useApi } from './api';
 import { BaumVerwaltung, type BaumKonfiguration } from './BaumVerwaltung';
+import { useWarengruppeKategorieZusatz } from './WarengruppeKategorieFeld';
 import { pruefen } from './warenApi';
 import { warengruppeKeys } from './warenDaten';
 
@@ -13,14 +14,15 @@ export function WarengruppenTab() {
     invalidieren: warengruppeKeys.alle,
     recht: 'waren:verwalten',
     schema: warengruppeSchema,
+    useZusatz: useWarengruppeKategorieZusatz,
     api: {
       laden: async () => unwrap(await api.warengruppen.$get({ query: { archiv: '1' } })),
-      speichern: async (id, json) =>
-        pruefen(
-          id
-            ? await api.warengruppen[':id'].$put({ param: { id }, json })
-            : await api.warengruppen.$post({ json }),
-        ),
+      speichern: async (id, json) => {
+        if (id) return pruefen(await api.warengruppen[':id'].$put({ param: { id }, json }));
+        const res = await api.warengruppen.$post({ json });
+        await pruefen(res);
+        return ((await res.json()) as { id: string }).id;
+      },
       archivieren: async (id, archiviert) =>
         pruefen(await api.warengruppen[':id'].archiv.$put({ param: { id }, json: { archiviert } })),
       loeschen: async (id) => pruefen(await api.warengruppen[':id'].$delete({ param: { id } })),

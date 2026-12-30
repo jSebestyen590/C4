@@ -45,8 +45,8 @@ describe('finanzExport', () => {
     const { store, exporte } = createFakeFinanzenStore();
     const { archiv, dateien } = archivFake();
     await finanzExport({ store, archiv }, new Date('2026-11-18T02:00:00Z'));
-    expect([...dateien.keys()]).toEqual(['anker/2026-11-18.json']);
-    expect(JSON.parse(dateien.get('anker/2026-11-18.json')!)).toMatchObject({
+    expect([...dateien.keys()]).toEqual(['anker/2026-11-18-0.json']);
+    expect(JSON.parse(dateien.get('anker/2026-11-18-0.json')!)).toMatchObject({
       bis_seq: 0,
       kopf_hash: GENESIS_HASH,
     });
@@ -58,18 +58,60 @@ describe('finanzExport', () => {
     const { archiv, dateien } = archivFake();
     buchungen.push(buchung(1), buchung(2));
     await finanzExport({ store, archiv }, new Date('2026-11-18T02:00:00Z'));
-    expect(dateien.get('export/2026-11-18.jsonl')!.trim().split('\n')).toHaveLength(2);
+    expect(dateien.get('export/2026-11-18-1-2.jsonl')!.trim().split('\n')).toHaveLength(2);
     buchungen.push(buchung(3));
     const r = await finanzExport({ store, archiv }, new Date('2026-11-19T02:00:00Z'));
     expect(r).toEqual({ neu: 1, bisSeq: 3 });
-    expect(dateien.get('export/2026-11-19.jsonl')!.trim().split('\n')).toHaveLength(1);
+    expect(dateien.get('export/2026-11-19-3-3.jsonl')!.trim().split('\n')).toHaveLength(1);
     expect(exporte.map((e) => [e.vonSeq, e.bisSeq])).toEqual([
       [0, 2],
       [2, 3],
     ]);
     await finanzExport({ store, archiv }, new Date('2026-11-20T02:00:00Z'));
-    expect(dateien.has('export/2026-11-20.jsonl')).toBe(false);
-    expect(dateien.has('anker/2026-11-20.json')).toBe(true);
+    expect(dateien.has('export/2026-11-20-4-3.jsonl')).toBe(false);
+    expect(dateien.has('anker/2026-11-20-3.json')).toBe(true);
+  });
+
+  it('retries on the same day with the same keys and content after a failure', async () => {
+    const { store, buchungen } = createFakeFinanzenStore();
+    const { archiv, dateien } = archivFake();
+    buchungen.push(buchung(1), buchung(2));
+    const eintragen = vi.spyOn(store, 'exportEintragen').mockRejectedValueOnce(new Error('DB weg'));
+    await expect(
+      finanzExport({ store, archiv }, new Date('2026-11-18T02:00:00Z')),
+    ).rejects.toThrow();
+    const erster = new Map(dateien);
+    await finanzExport({ store, archiv }, new Date('2026-11-18T02:05:00Z'));
+    expect(eintragen).toHaveBeenCalledTimes(2);
+    expect([...dateien.keys()].sort()).toEqual([
+      'anker/2026-11-18-2.json',
+      'export/2026-11-18-1-2.jsonl',
+    ]);
+    expect(dateien.get('export/2026-11-18-1-2.jsonl')).toBe(
+      erster.get('export/2026-11-18-1-2.jsonl'),
+    );
+    expect(JSON.parse(dateien.get('anker/2026-11-18-2.json')!)).toMatchObject({
+      bis_seq: 2,
+      kopf_hash: 'h2',
+    });
+  });
+
+  it('uses other keys when an entry arrives between two runs of the same day', async () => {
+    const { store, buchungen } = createFakeFinanzenStore();
+    const { archiv, dateien } = archivFake();
+    buchungen.push(buchung(1));
+    vi.spyOn(store, 'exportEintragen').mockRejectedValueOnce(new Error('DB weg'));
+    await expect(
+      finanzExport({ store, archiv }, new Date('2026-11-18T02:00:00Z')),
+    ).rejects.toThrow();
+    buchungen.push(buchung(2));
+    await finanzExport({ store, archiv }, new Date('2026-11-18T02:05:00Z'));
+    expect([...dateien.keys()].sort()).toEqual([
+      'anker/2026-11-18-1.json',
+      'anker/2026-11-18-2.json',
+      'export/2026-11-18-1-1.jsonl',
+      'export/2026-11-18-1-2.jsonl',
+    ]);
   });
 
   describe('Festschreibung reminder', () => {

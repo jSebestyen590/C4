@@ -37,12 +37,12 @@ Abschnitte: Invarianten, Dateien, Rechte, Datenmodell, IFCO-Lagerplätze, Regale
 
 ## Dateien
 
-| Bereich | Dateien                                                                                                                                                                                                                                                                                                                                                                                       |
-| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| API     | `packages/api/src/waren.ts` (Stores, Planung der Sammelbuchungen, Inventur), `ifcoPlatz.ts` (IFCO-Kapazitätsprüfung), Routen in `routes/waren.ts`                                                                                                                                                                                                                                             |
-| Shared  | `packages/shared/src/waren.ts` (Schemas, Gebinde, Bestand, FIFO, Verlauf, Inventurabgleich, Regale)                                                                                                                                                                                                                                                                                           |
-| Web     | Seiten `pages/LagerPage.tsx`, `EntnahmePage.tsx`, `EinlagerungPage.tsx`, `UmlagerungPage.tsx`, `InventurPage.tsx`, `StammdatenPage.tsx`, `WarenPage.tsx`, `WareDetailPage.tsx`; Komponenten `LagerBaum.tsx`, `LagerKachel.tsx`, `BestandAbschnitt.tsx`, `BestandZeile.tsx`, `BuchungModal.tsx`, `InventurZusammenfassung.tsx`; Logik `lagerAnsicht.ts`, `lagerBestand.ts`, `inventurDaten.ts` |
-| Tests   | `packages/shared/src/waren.test.ts`, `packages/api/src/waren.test.ts`, `packages/web/src/lagerAnsicht.test.ts`, `lagerBestand.test.ts`                                                                                                                                                                                                                                                        |
+| Bereich | Dateien                                                                                                                                                                                                                                                                                                                                                                 |
+| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| API     | `packages/api/src/waren.ts` (Stores, Planung der Sammelbuchungen, Inventur), `ifcoPlatz.ts` (IFCO-Kapazitätsprüfung), Routen in `routes/waren.ts`                                                                                                                                                                                                                       |
+| Shared  | `packages/shared/src/waren.ts` (Schemas, Gebinde, Bestand, FIFO, Verlauf, Inventurabgleich, Regale)                                                                                                                                                                                                                                                                     |
+| Web     | Seiten `pages/LagerPage.tsx`, `EntnahmePage.tsx`, `EinlagerungPage.tsx`, `UmlagerungPage.tsx`, `InventurPage.tsx`, `WarenPage.tsx`, `WareDetailPage.tsx`; Komponenten `LagerBaum.tsx`, `LagerKachel.tsx`, `BestandAbschnitt.tsx`, `BestandZeile.tsx`, `BuchungModal.tsx`, `InventurZusammenfassung.tsx`; Logik `lagerAnsicht.ts`, `lagerBestand.ts`, `inventurDaten.ts` |
+| Tests   | `packages/shared/src/waren.test.ts`, `packages/api/src/waren.test.ts`, `packages/web/src/lagerAnsicht.test.ts`, `lagerBestand.test.ts`                                                                                                                                                                                                                                  |
 
 ## Rechte
 
@@ -59,9 +59,9 @@ Fremdschlüssel. Entnahmen werden beim Buchen FIFO geplant (Bestand zum gewählt
 nie neu berechnet; negativer Bestand ist erlaubt.
 
 **Belege und Lager:** Ein Beleg bucht nichts ins Lager; Einlagerungen und Ware-Posten der Belege gleicht der Lager-Beleg-Abgleich je Ware ab
-(`/finanzen/lager-abgleich`, Diskrepanz auch auf `/lager` und `/waren/:id`; siehe [finanzen.md](./finanzen.md), „Lager-Beleg-Abgleich“). **Warengruppe → Kategorie:**
+(`/finanzen/lager-abgleich`, Diskrepanz auch auf `/lager` und `/waren/:id`; siehe [finanzen.md](./finanzen.md), „Lager-Beleg-Abgleich“). **Ware aus E-Rechnung:** Über „Ware zuordnen“ (Dialog `WareZuordnenDialog`) wird ein Kategorie-Posten einer E-Rechnung zum Ware-Posten; die Anzahl ist die Rechnungsmenge, passt keins der Gebinde zur Rechnungseinheit (z. B. Karton), legt man es über „Ware bearbeiten“ an (siehe unten, „Neues Gebinde“ im Ware-Formular). Beim Buchen wird die Zuordnung Position → Ware/Gebinde je Rechnungssteller gemerkt und bei der nächsten Rechnung vorbelegt (siehe [finanzen.md](./finanzen.md), „Zuordnungen je Rechnungssteller“). Das Pfand der Ware (`pfandCent`) wird dort nie angesetzt, Pfand zählt nur als Leergut-Posten der Rechnung. **Warengruppe → Kategorie:**
 `warengruppen.kategorie_id` (Aufwandskonto, nullable, an Untergruppen vererbt) schlägt die Kategorie für Ware-Posten vor; gepflegt auf
-`/finanzen/warengruppen-kategorien`.
+`/finanzen/warengruppen-kategorien` und im Warengruppen-Formular (Feld „Kategorie“, `finanzen:buchen`; zuerst wird die Gruppe gespeichert, dann die Kategorie, bei einem Fehler bleibt das Formular im Bearbeiten-Zustand offen).
 
 Stammdaten werden nur gelöscht, wenn nichts darauf verweist (sonst 409), ansonsten archiviert
 (`PUT …/:id/archiv { archiviert }`). Ein Lagerort lässt sich nur archivieren, wenn der Bestand seines ganzen Teilbaums 0 ist und im Teilbaum kein Inventar
@@ -277,11 +277,12 @@ gespeicherte Zählwerte erzeugen Differenzen: ein Soll-Schlüssel (Platz, Ware, 
     „+ Ware“ (ohne „dauerhaft in die Liste“, das braucht `waren:verwalten`). `POST /bestand/einlagerungen`.
   - **Umlagern** (`UmlagerungPage.tsx`): wie Entnehmen, dazu je Abschnitt ein Pflichtfeld „Nach“ (anderer nicht archivierter
     Platz). `POST /bestand/umlagerungen`.
-- `/lager/stammdaten`: Tabs „Warengruppen“ (Baum, nach Name sortiert, verschiebbar über die übergeordnete Gruppe) und
+- `/waren` hat drei Tabs (Auswahl in der URL: `?tab=warengruppen|gebinde`, ohne Parameter „Waren“): „Waren“ (siehe unten), „Warengruppen“ (Baum, nach Name sortiert, verschiebbar über die übergeordnete Gruppe; im Formular beim Anlegen und Bearbeiten das Feld „Kategorie“, Aufwandskonto, nur mit `finanzen:buchen`, Hinweis „Geerbt von …“; `WarengruppeKategorieFeld.tsx`) und
   „Gebinde“ (Karten auf dem Handy, Tabelle ab `sm`; Bezeichnung, Verpackung, Pfand, Gesamtpfand; Formular mit Umschalter „Einzelgebinde“ / „Mit Untergebinde“ und Live-Vorschau der Bezeichnung).
 - `WareFelder.tsx`: wiederverwendbares Formular für Waren (Name, Warengruppe, MHD-Art, Gebinde, Aliase).
-- `/waren` (`waren:lesen`): Karten aller Waren mit Suche (Name, Aliase), Warengruppenfilter (inkl. Untergruppen), Archiv-Schalter,
-  aktuellem Bestand und frühestem MHD. Mit `waren:verwalten` legt „Ware anlegen“ (`WareFormular.tsx`) neue Waren an.
+  Mit `finanzen:lesen` zeigt das Warengruppen-Feld hinter jedem Eintrag die wirksame Kategorie in Klammern (z. B. „Getränke › Saft (Getränke Einkauf)“, ohne Kategorie keine Klammer); mit `finanzen:buchen` und gewählter Warengruppe öffnet ein Icon daneben „Kategorie der Warengruppe bearbeiten“ (`WarengruppeKategorieDialog`, Geschwister-Modal des Formulars).
+- Tab „Waren“ von `/waren` (`waren:lesen`): Karten aller Waren mit Suche (Name, Aliase), Warengruppenfilter (inkl. Untergruppen), Archiv-Schalter,
+  aktuellem Bestand und frühestem MHD. Mit `waren:verwalten` legt „Ware anlegen“ (`WareFormular.tsx`) neue Waren an. Neben der Gebinde-Auswahl des Formulars öffnet „Neues Gebinde“ das `GebindeFormular` (gestapeltes Modal); das neue Gebinde ist danach an der Ware gewählt. Das Formular lädt auch `beleg-waren` neu.
 - `/waren/:id`: Stammdaten (Menü: Bearbeiten, Archivieren bzw. Wiederherstellen, Löschen), Schaltflächen „Einlagern“/„Entnehmen“ (`bestand:buchen`,
   `BuchungModal.tsx`; Entnahme zeigt danach die FIFO-Zeilen), Bestand je Lagerort (`WareBestand.tsx`), Bestandsverlauf als
   Stufendiagramm je Basisgebinde, umschaltbar Gesamt / Je Lager (`WareVerlauf.tsx`; `GET /waren/:id/verlauf` liefert dazu

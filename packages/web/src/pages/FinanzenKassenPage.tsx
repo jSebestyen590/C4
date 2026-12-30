@@ -130,7 +130,7 @@ function KassenKarte({
 /** The Kassen (Fächer of the Safe with Grundbestand): stock, deviation, open counts, and the way to the Abrechnung. */
 export function FinanzenKassenPage() {
   const { can } = useAuth();
-  const kassen = useKassen(true);
+  const kassen = useKassen(true, { eigeneFehlermeldung: true });
   const [formular, setFormular] = useState<KasseDto | 'neu' | null>(null);
   const liste = kassen.data ?? [];
   return (

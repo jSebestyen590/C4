@@ -800,7 +800,11 @@ export const benachrichtigungVerlauf = pgTable('benachrichtigung_verlauf', {
   url: text('url').notNull(),
   /** Dedupe key of the Sendung (unique per member); null without dedupe. */
   schluessel: text('schluessel'),
-  erstellt: timestamp('erstellt', { withTimezone: true }).notNull().defaultNow(),
+  /** JS default as well: DB now() has microseconds, the page cursor only milliseconds (entries at a page edge got lost). */
+  erstellt: timestamp('erstellt', { withTimezone: true })
+    .notNull()
+    .defaultNow()
+    .$defaultFn(() => new Date()),
   gelesen: timestamp('gelesen', { withTimezone: true }),
 });
 
@@ -1120,7 +1124,11 @@ export const umfragen = pgTable('umfragen', {
   erstellerSub: text('ersteller_sub')
     .notNull()
     .references(() => mitglieder.sub),
-  erstelltAm: timestamp('erstellt_am', { withTimezone: true }).notNull().defaultNow(),
+  /** JS default as well: DB now() has microseconds, the page cursor only milliseconds (entries at a page edge got lost). */
+  erstelltAm: timestamp('erstellt_am', { withTimezone: true })
+    .notNull()
+    .defaultNow()
+    .$defaultFn(() => new Date()),
   endetAm: date('endet_am', { mode: 'string' }).notNull(),
   beendetAm: timestamp('beendet_am', { withTimezone: true }),
   anonym: boolean('anonym').notNull(),
@@ -1605,6 +1613,18 @@ export const kontingentEntwurfVerworfen = pgTable('kontingent_entwurf_verworfen'
 });
 export type KontingentEntwurfVerworfenRow = typeof kontingentEntwurfVerworfen.$inferSelect;
 
+/** The Rechnung issued from a noted Rechnungsentwurf (insert-only, unique per Vermerk). */
+export const kontingentEntwurfGestellt = pgTable('kontingent_entwurf_gestellt', {
+  id: text('id').primaryKey(),
+  vermerkId: text('vermerk_id')
+    .notNull()
+    .references(() => kontingentRechnungsentwuerfe.id),
+  rechnungId: text('rechnung_id')
+    .notNull()
+    .references(() => finRechnungen.id),
+  gestelltAm: timestamp('gestellt_am', { withTimezone: true }).notNull(),
+});
+
 /** Protocol of a cash count of a Fach (insert-only). `buchungId`: the difference booking, if any. */
 export const finZaehlungen = pgTable('fin_zaehlungen', {
   id: text('id').primaryKey(),
@@ -1857,6 +1877,8 @@ export const finBelegEntwuerfe = pgTable('fin_beleg_entwuerfe', {
   mail: text('mail'),
   /** Archive key of the raw mail (`belege/eingang/<sha256>.eml`). */
   mailSchluessel: text('mail_schluessel'),
+  /** Idempotency key of a member submission (unique, null = no submission); goes away with the draft. */
+  idempotenzSchluessel: text('idempotenz_schluessel'),
 });
 export type FinBelegEntwurfRow = typeof finBelegEntwuerfe.$inferSelect;
 
@@ -2167,6 +2189,54 @@ export const finRechnungZahlungen = pgTable('fin_rechnung_zahlungen', {
   erstelltVon: text('erstellt_von').notNull(),
   erstelltAm: timestamp('erstellt_am', { withTimezone: true }).notNull(),
 });
+
+/** Dispatch log of a Rechnung (insert-only): mails sent from the app (also failed ones) and manual marks. */
+export const finRechnungVersand = pgTable('fin_rechnung_versand', {
+  id: text('id').primaryKey(),
+  rechnungId: text('rechnung_id')
+    .notNull()
+    .references(() => finRechnungen.id),
+  art: text('art').$type<'mail' | 'manuell'>().notNull(),
+  /** Comma-separated addresses as entered. */
+  an: text('an').notNull(),
+  cc: text('cc').notNull(),
+  betreff: text('betreff').notNull(),
+  /** Mail text; the note on `manuell`. */
+  text: text('text').notNull(),
+  anhangName: text('anhang_name'),
+  anhangSha256: text('anhang_sha256'),
+  messageId: text('message_id'),
+  fehler: text('fehler'),
+  gesendetVon: text('gesendet_von').notNull(),
+  gesendetAm: timestamp('gesendet_am', { withTimezone: true }).notNull(),
+});
+
+/**
+ * Stored mapping of an e-invoice position to a Ware (+ Gebinde) or to an
+ * Artikel with Kategorie, per Rechnungssteller. Unique index `fin_positions_zuordnungen_schluessel_idx` on
+ * (`rechnungsstellerId`, `schluesselArt`, `schluessel`). A setting, not booking material: deleted for real.
+ */
+export const finPositionsZuordnungen = pgTable('fin_positions_zuordnungen', {
+  id: text('id').primaryKey(),
+  rechnungsstellerId: text('rechnungssteller_id')
+    .notNull()
+    .references(() => finRechnungssteller.id),
+  schluesselArt: text('schluessel_art').$type<'artikelnummer' | 'gtin' | 'text'>().notNull(),
+  schluessel: text('schluessel').notNull(),
+  /** Last invoice text (display only). */
+  text: text('text').notNull(),
+  ziel: text('ziel').$type<'ware' | 'kategorie'>().notNull(),
+  wareId: text('ware_id').references(() => waren.id),
+  gebindeId: text('gebinde_id').references(() => gebinde.id),
+  artikelId: text('artikel_id').references(() => finArtikel.id),
+  kategorieId: text('kategorie_id').references(() => finKonten.id),
+  /** Beleg it was learned from last. */
+  belegId: text('beleg_id').references(() => finBelege.id),
+  /** Cognito sub. */
+  gemerktVon: text('gemerkt_von').notNull(),
+  gemerktAm: timestamp('gemerkt_am', { withTimezone: true }).notNull(),
+});
+export type FinPositionsZuordnungRow = typeof finPositionsZuordnungen.$inferSelect;
 
 /** The PDF of a Rechnung in the archive bucket (insert-only, one file per Rechnung). */
 export const finRechnungDateien = pgTable('fin_rechnung_dateien', {

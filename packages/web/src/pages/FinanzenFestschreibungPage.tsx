@@ -56,7 +56,7 @@ export function FinanzenFestschreibungPage() {
   const api = useApi();
   const qc = useQueryClient();
   const { can } = useAuth();
-  const uebersicht = useFestschreibungen();
+  const uebersicht = useFestschreibungen(true, { eigeneFehlermeldung: true });
   const [offen, setOffen] = useState(false);
   const schluessel = useRef<string | null>(null);
   const u = uebersicht.data;

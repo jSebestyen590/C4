@@ -186,11 +186,18 @@ export async function kontingenteFinanzen(
     if (z.stand.abschluss === null) {
       return [{ art: 'offen', marker: `${FINANZEN}:${z.row.id}:offen` }];
     }
-    if (z.stand.abschluss.art === 'rechnung' && z.rechnungsentwurfId === null) {
+    if (
+      z.stand.abschluss.art === 'rechnung' &&
+      z.rechnungsentwurfId === null &&
+      z.rechnung === null
+    ) {
       return [
         {
           art: 'rechnung',
-          marker: `${FINANZEN}:${z.row.id}:rechnung:${z.stand.abschluss.id}`,
+          // A reversed Rechnung makes the Abschluss due again, so it gets a new marker.
+          marker:
+            `${FINANZEN}:${z.row.id}:rechnung:${z.stand.abschluss.id}` +
+            (z.stornierteRechnungen ? `:${z.stornierteRechnungen}` : ''),
         },
       ];
     }

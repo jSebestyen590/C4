@@ -23,6 +23,7 @@ export const themenInvalidieren = (qc: QueryClient) =>
 export function useThemenListe(status: ThemaStatus) {
   const api = useApi();
   return useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: themenKeys.liste(status),
     queryFn: async () =>
       (await unwrap(await api.themen.$get({ query: { status } }))) as ThemaListeDto[],
@@ -45,6 +46,7 @@ export function useThemenAlle(): readonly ThemaListeDto[] | undefined {
 export function useThema(id: string | undefined) {
   const api = useApi();
   return useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: themenKeys.detail(id ?? ''),
     enabled: !!id,
     queryFn: async () =>

@@ -202,6 +202,31 @@ describe('Hash-Kette', () => {
       ]),
     );
   });
+  it('Archivversionen: gleicher Inhalt ok, anderer Inhalt Fehler', async () => {
+    const k = await kette(2);
+    const zeilen = k.map(schulungsExportZeile).join('\n');
+    const anker = (bis: number, hash: string, am: string) =>
+      JSON.stringify({ bis_seq: bis, kopf_hash: hash, erstellt_am: am });
+    const ok = await pruefeSchulungsKette(k, null, {
+      objekte: [
+        { schluessel: 'schulungen/export/a.jsonl', versionen: [zeilen, zeilen] },
+        {
+          schluessel: 'schulungen/anker/a.json',
+          versionen: [anker(2, k[1]!.hash, 'a'), anker(2, k[1]!.hash, 'b')],
+        },
+      ],
+    });
+    expect(ok.fehler).toEqual([]);
+    const schlecht = await pruefeSchulungsKette(k, null, {
+      objekte: [
+        {
+          schluessel: 'schulungen/anker/a.json',
+          versionen: [anker(2, k[1]!.hash, 'a'), anker(1, k[0]!.hash, 'a')],
+        },
+      ],
+    });
+    expect(schlecht.fehler.map((f) => f.art)).toContain('archiv_ueberschrieben');
+  });
   it('Finanz-Hash-Helfer bleiben exportiert', () => {
     expect(kanonischJson({ b: 1, a: [true] })).toBe('{"a":[true],"b":1}');
   });

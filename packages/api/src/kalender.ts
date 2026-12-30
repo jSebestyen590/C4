@@ -64,6 +64,7 @@ import {
   type VorlageSchicht,
 } from '@c4/shared';
 import type { Db } from './db/client';
+import { sperreBeruehren } from './db/sperren';
 import {
   dienste,
   dienstformen,
@@ -1144,6 +1145,7 @@ export function createKalenderStore(db: Db): KalenderStore {
       daten.schichten.map((eingabe, index) => ({ index, eingabe })),
     );
     if (schulung) {
+      await sperreBeruehren(tx, `schulung-termine:${schulung.schulungId}`);
       const [s] = await tx
         .select({ archiviert: schulungenTabelle.archiviert })
         .from(schulungenTabelle)

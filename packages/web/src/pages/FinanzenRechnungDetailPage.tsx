@@ -42,6 +42,7 @@ import {
   rechnungenPfad,
   useRechnung,
 } from '../finanzenDaten';
+import { kontingentKeys } from '../kontingentDaten';
 import { HILFE } from '../finanzenHilfe';
 import { InfoHinweis } from '../InfoHinweis';
 import { KartenOderTabelle } from '../KartenOderTabelle';
@@ -50,6 +51,9 @@ import { rechnungDateiname, rechnungTitel } from '../rechnung/rechnungDatei';
 import { useRechnungPdfErzeugen } from '../rechnung/useRechnungPdf';
 import { RECHNUNG_EINHEIT_LABELS } from '../i18n';
 import { RechnungStornoDialog } from '../RechnungStornoDialog';
+import { RechnungVersandDialog } from '../RechnungVersandDialog';
+import { RechnungVersandListe, istVersendet } from '../RechnungVersandListe';
+import { RechnungVersandManuellDialog } from '../RechnungVersandManuellDialog';
 import { RechnungZahlungDialog } from '../RechnungZahlungDialog';
 import { StatusName } from '../StatusAnzeige';
 import { fehlerText } from '../warenApi';
@@ -107,6 +111,7 @@ export function FinanzenRechnungDetailPage() {
   const pdfErzeugen = useRechnungPdfErzeugen();
   const [zahlung, setZahlung] = useState(false);
   const [storno, setStorno] = useState(false);
+  const [versandOffen, setVersandOffen] = useState<'mail' | 'manuell' | null>(null);
 
   const pdf = useMutation({
     meta: { eigeneFehlermeldung: true },
@@ -146,6 +151,11 @@ export function FinanzenRechnungDetailPage() {
               ? 'Storno'
               : RECHNUNG_STATUS_LABELS[r.status]}
         </Badge>
+        {istVersendet(r.versand) && (
+          <Badge color="teal" variant="light" size="lg">
+            versendet
+          </Badge>
+        )}
       </Group>
 
       {r.stornoVon && (
@@ -390,6 +400,11 @@ export function FinanzenRechnungDetailPage() {
         )}
       </Stack>
 
+      <Stack gap="xs">
+        <Title order={4}>Versand</Title>
+        <RechnungVersandListe versand={r.versand} />
+      </Stack>
+
       {kopieren.isError && (
         <Alert color="red">{fehlerText(kopieren.error, 'Das Kopieren ist fehlgeschlagen.')}</Alert>
       )}
@@ -403,6 +418,16 @@ export function FinanzenRechnungDetailPage() {
               Stornorechnung
             </Button>
           )}
+          {r.datei && r.status !== 'entwurf' && (
+            <>
+              <Button variant="light" onClick={() => setVersandOffen('mail')}>
+                Per Mail senden
+              </Button>
+              <Button variant="light" onClick={() => setVersandOffen('manuell')}>
+                Als versendet markieren
+              </Button>
+            </>
+          )}
           {!r.istStorno && (
             <Button
               variant="default"
@@ -415,6 +440,12 @@ export function FinanzenRechnungDetailPage() {
         </Group>
       )}
 
+      {versandOffen === 'mail' && (
+        <RechnungVersandDialog rechnung={r} onClose={() => setVersandOffen(null)} />
+      )}
+      {versandOffen === 'manuell' && (
+        <RechnungVersandManuellDialog rechnung={r} onClose={() => setVersandOffen(null)} />
+      )}
       {zahlung && <RechnungZahlungDialog rechnung={r} onClose={() => setZahlung(false)} />}
       {storno && (
         <RechnungStornoDialog
@@ -422,6 +453,8 @@ export function FinanzenRechnungDetailPage() {
           onClose={() => setStorno(false)}
           onErledigt={async (ergebnis) => {
             void qc.invalidateQueries({ queryKey: finanzenKeys.alle });
+            // A Kontingent billed with this Rechnung is open for a new draft again.
+            void qc.invalidateQueries({ queryKey: kontingentKeys.alle });
             let pdfFehler = false;
             try {
               await pdfErzeugen(ergebnis.id);

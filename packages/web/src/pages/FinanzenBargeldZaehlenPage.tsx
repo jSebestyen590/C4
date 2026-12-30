@@ -192,7 +192,7 @@ function ZaehlungsZusammenfassung({
 export function FinanzenBargeldZaehlenPage() {
   const api = useApi();
   const qc = useQueryClient();
-  const bargeld = useBargeld();
+  const bargeld = useBargeld({ eigeneFehlermeldung: true });
   const [datum, setDatum] = useState(heuteBerlin());
   const [text, setText] = useState('');
   const [fach, setFach] = useState<string | null>(null);

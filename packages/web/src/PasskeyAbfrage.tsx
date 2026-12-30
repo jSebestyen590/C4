@@ -22,11 +22,13 @@ export function PasskeyAbfrage() {
   const { pathname } = useLocation();
   const darf = !!user && can('profil:bearbeiten');
   const me = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: mitgliederKeys.me,
     enabled: darf,
     queryFn: async () => unwrap(await api.me.$get()),
   });
   const mitglied = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: mitgliederKeys.mitglied,
     enabled: darf,
     queryFn: async () => {
