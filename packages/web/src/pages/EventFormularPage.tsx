@@ -771,7 +771,8 @@ function NeuesEvent({
     ersetzt?: EventDto;
   } | null>(null);
   const [serienFrage, setSerienFrage] = useState<EventDto | null>(null);
-  const tagesEvents = useKalenderEvents(datum, datum);
+  // The page has no own display for this load error, so the global message applies.
+  const tagesEvents = useKalenderEvents(datum, datum, { eigeneFehlermeldung: false });
   const serien = useSerien();
   const serieNameVon = (e?: EventDto) =>
     serien.data?.find((x) => x.id === e?.serie)?.name ?? 'Serie';
