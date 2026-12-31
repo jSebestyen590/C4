@@ -28,19 +28,6 @@ export function AnfangssaldoEingabe({
 
   return (
     <Stack gap="xs">
-      <SegmentedControl
-        fullWidth
-        size="md"
-        value={schulden ? 'schulden' : 'guthaben'}
-        onChange={(v) => {
-          setSchulden(v === 'schulden');
-          melden(v === 'schulden', text);
-        }}
-        data={[
-          { value: 'schulden', label: 'Schulden' },
-          { value: 'guthaben', label: 'Guthaben' },
-        ]}
-      />
       <BetragFeld
         size="md"
         label={<FeldLabel text={label} hilfe={HILFE.buch.anfangssaldo} />}
@@ -52,6 +39,20 @@ export function AnfangssaldoEingabe({
           melden(schulden, e.currentTarget.value);
         }}
         onWert={() => undefined}
+      />
+      <SegmentedControl
+        fullWidth
+        aria-label="Schulden oder Guthaben"
+        size="md"
+        value={schulden ? 'schulden' : 'guthaben'}
+        onChange={(v) => {
+          setSchulden(v === 'schulden');
+          melden(v === 'schulden', text);
+        }}
+        data={[
+          { value: 'schulden', label: 'Schulden' },
+          { value: 'guthaben', label: 'Guthaben' },
+        ]}
       />
     </Stack>
   );
