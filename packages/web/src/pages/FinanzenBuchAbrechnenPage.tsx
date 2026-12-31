@@ -413,7 +413,7 @@ export function FinanzenBuchAbrechnenPage() {
                 <Table.Thead>
                   <Table.Tr>
                     <Table.Th w={70}>Nr.</Table.Th>
-                    <Table.Th>Mitglied / Extern</Table.Th>
+                    <Table.Th miw={150}>Mitglied / Extern</Table.Th>
                     <Table.Th style={BETRAG}>Saldo jetzt</Table.Th>
                     <Table.Th w={110}>
                       <FeldLabel text="Striche" hilfe={HILFE.buch.striche} />

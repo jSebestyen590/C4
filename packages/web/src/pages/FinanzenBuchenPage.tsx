@@ -241,7 +241,8 @@ export function FinanzenBuchenPage() {
               ]}
               w={{ base: '100%', sm: 320 }}
             />
-            <Grid align="flex-end" gap="md">
+            {/* Both labels are one line, so the inputs align at the top; an error below must not move one. */}
+            <Grid align="flex-start" gap="md">
               <Grid.Col span={{ base: 12, sm: 4 }}>
                 <DatumFeld
                   label={<FeldLabel text="Datum" hilfe={HILFE.buchen.datum} />}
@@ -362,7 +363,8 @@ export function FinanzenBuchenPage() {
               ) : (
                 <Text size="sm" c="dimmed" style={{ flex: 1, minWidth: 200 }}>
                   Noch nicht möglich: {gruende[0]}
-                  {gruende.length > 1 && ` (und ${gruende.length - 1} weitere Hinweise)`}
+                  {gruende.length > 1 &&
+                    ` (und ${gruende.length === 2 ? '1 weiterer Hinweis' : `${gruende.length - 1} weitere Hinweise`})`}
                 </Text>
               )}
             </Group>

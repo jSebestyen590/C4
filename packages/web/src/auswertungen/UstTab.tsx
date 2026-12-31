@@ -195,7 +195,7 @@ function Erklaerung({ z, e }: Readonly<{ z: UstZeitraumDto; e: UstErklaerungDto 
 function LeererZeitraum({ label, children }: Readonly<{ label: string; children: ReactNode }>) {
   const [offen, setOffen] = useState(false);
   return (
-    <Stack gap="xs">
+    <Stack gap="xs" style={{ gridColumn: '1 / -1' }}>
       <Paper withBorder px="sm">
         <UnstyledButton mih={42} w="100%" aria-expanded={offen} onClick={() => setOffen(!offen)}>
           <Group gap="xs" wrap="nowrap">

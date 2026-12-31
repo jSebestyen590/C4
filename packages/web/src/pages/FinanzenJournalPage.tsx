@@ -99,12 +99,12 @@ function StornoBadges({ b }: Readonly<{ b: BuchungListeDto }>) {
   return (
     <>
       {b.stornoVon && (
-        <Badge color="orange" variant="light">
+        <Badge color="orange" variant="light" miw="max-content">
           Storno von Nr. {b.stornoVon.seq}
         </Badge>
       )}
       {b.storniertDurch && (
-        <Badge color="red" variant="light">
+        <Badge color="red" variant="light" miw="max-content">
           Storniert durch Nr. {b.storniertDurch.seq}
         </Badge>
       )}
@@ -396,7 +396,7 @@ export function FinanzenJournalPage() {
                       <SortKopf spalte="nach" {...kopfProps} />
                     </Table.Th>
                   )}
-                  <Table.Th w={170} style={BETRAG_STIL} aria-sort={ariaSort('betrag')}>
+                  <Table.Th w={130} style={BETRAG_STIL} aria-sort={ariaSort('betrag')}>
                     <SortKopf spalte="betrag" rechts {...kopfProps} />
                   </Table.Th>
                   {kontoId && (
@@ -459,7 +459,7 @@ export function FinanzenJournalPage() {
                         <Saldo cent={b.konto.saldoNachCent} />
                       </Table.Td>
                     )}
-                    <Table.Td>
+                    <Table.Td style={{ whiteSpace: 'nowrap' }}>
                       <Ersteller b={b} />
                     </Table.Td>
                   </Table.Tr>

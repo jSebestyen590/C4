@@ -195,7 +195,11 @@ export function FinanzenKontenPage() {
                     fw={600}
                     component={Link}
                     to={`/finanzen/journal?konto=${encodeURIComponent(k.id)}`}
-                    c={saldoUngewoehnlich(k.art, k.saldoGesamtCent) ? 'red' : undefined}
+                    c={
+                      saldoUngewoehnlich(k.art, k.saldoGesamtCent)
+                        ? 'red'
+                        : 'var(--mantine-color-text)'
+                    }
                     style={{ textDecoration: 'none', whiteSpace: 'nowrap' }}
                     aria-label={`Buchungen von ${k.name}, Saldo ${centAnzeigen(k.saldoGesamtCent)}`}
                   >
@@ -266,7 +270,11 @@ export function FinanzenKontenPage() {
                         fw={600}
                         component={Link}
                         to={`/finanzen/journal?konto=${encodeURIComponent(k.id)}`}
-                        c={saldoUngewoehnlich(k.art, k.saldoGesamtCent) ? 'red' : undefined}
+                        c={
+                          saldoUngewoehnlich(k.art, k.saldoGesamtCent)
+                            ? 'red'
+                            : 'var(--mantine-color-text)'
+                        }
                         style={{ textDecoration: 'none', ...BETRAG_STIL }}
                         aria-label={`Buchungen von ${k.name}, Saldo ${centAnzeigen(k.saldoGesamtCent)}`}
                       >

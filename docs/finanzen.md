@@ -753,7 +753,7 @@ Entwürfe, Buchen, Erstattung und Rechnungssteller `finanzen:buchen`, Einreichen
   Entscheidungen. Aktionen: **Übernehmen** (nur mit Datei und Status „eingegangen“, danach der Entwurf), **Verwerfen** (Grund Pflicht, Schnellwahl
   „Privateinkauf“, „Doppelt“, „Keine Rechnung“, „Geschäftsbrief (kein Beleg)“ für Korrespondenz ohne Belegfunktion wie Mahnungen oder Angebote, bleibt archiviert; auch aus dem übernommenen Entwurf) und **Wieder öffnen** (nur Verworfene, Begründung Pflicht). Auf
   der Entwurf-Seite eines Mail-Eingangs (`posteingang: true` im Entwurf-DTO) ersetzt „Im Posteingang verwerfen“ das Löschen (die API lehnt es mit 409 ab). Die Datei ist dort gesperrt (`BelegDateiFeld` mit `disabled`, Hinweis „Datei kommt aus dem Posteingang und ist nicht änderbar“; die API lehnt die Dateiänderung mit 409 ab) und der Mail-Kopf mit „Zum Posteingang-Eintrag“ steht neben der Datei.
-  In der Ansicht „Offen“ haben Zeilen und Karten mit `finanzen:buchen` auch **Übernehmen** und **Verwerfen** (gleiche Bedingungen und
+  Die Tabelle fasst Lieferant und Absender in einer Spalte zusammen (Name als Link), Datei und Badges stehen untereinander. In der Ansicht „Offen“ haben Zeilen und Karten mit `finanzen:buchen` auch **Übernehmen** und **Verwerfen** (gleiche Bedingungen und
   Abläufe wie auf der Detailseite, `PosteingangAktionen.tsx`). Bei doppelter Rechnungsnummer, Hinweisen oder Formatfehler der E-Rechnung fragt
   „Übernehmen“ aus der Liste vorher nach. Das Prüf-Badge ohne Meldungen heißt „E-Rechnung geprüft“ (nur bei E-Rechnungen).
   Code: `PosteingangReiter.tsx`, `PosteingangAktionen.tsx`, `PosteingangGrundDialog.tsx`, `posteingangLogik.ts`, `PosteingangMailKopf.tsx`, `pages/FinanzenPosteingangPage.tsx`.

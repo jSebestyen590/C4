@@ -1,5 +1,6 @@
 import {
   Alert,
+  Anchor,
   Badge,
   Button,
   Group,
@@ -14,7 +15,7 @@ import {
 import { notifications } from '@mantine/notifications';
 import { IconAlertTriangle, IconRefresh } from '@tabler/icons-react';
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   centAnzeigen,
   datumAnzeigen,
@@ -58,7 +59,7 @@ export function PruefstufeBadge({
   if (!stufe) return null;
   const { label, color } = pruefstufeAnzeige(stufe);
   return (
-    <Badge color={color} variant="light">
+    <Badge color={color} variant="light" miw="max-content">
       {label}
     </Badge>
   );
@@ -68,7 +69,12 @@ export function PruefstufeBadge({
 function DoppeltBadge({ e }: Readonly<{ e: PosteingangEintragDto }>) {
   if (!e.doppelteNummer) return null;
   return (
-    <Badge color="yellow" variant="light" leftSection={<IconAlertTriangle size={12} />}>
+    <Badge
+      color="yellow"
+      variant="light"
+      miw="max-content"
+      leftSection={<IconAlertTriangle size={12} />}
+    >
       Rechnungsnr. doppelt
     </Badge>
   );
@@ -80,7 +86,7 @@ function ZeilenBadges({ e }: Readonly<{ e: PosteingangEintragDto }>) {
   return (
     <>
       {anhang && (
-        <Badge color="gray" variant="outline">
+        <Badge color="gray" variant="outline" miw="max-content">
           {anhang}
         </Badge>
       )}
@@ -91,8 +97,11 @@ function ZeilenBadges({ e }: Readonly<{ e: PosteingangEintragDto }>) {
 }
 
 /** Beleg number and who/when booked (view `gebucht`). */
-function GebuchtText({ e }: Readonly<{ e: PosteingangEintragDto }>) {
+function GebuchtText({ e, ohneLink }: Readonly<{ e: PosteingangEintragDto; ohneLink?: boolean }>) {
   if (!e.beleg) return null;
+  const von = e.gebuchtVon && (
+    <StatusName status={e.gebuchtVon.status}>{mitgliedName(e.gebuchtVon)}</StatusName>
+  );
   return (
     <Text size="sm" style={{ overflowWrap: 'anywhere' }}>
       Beleg {e.beleg.nummer}
@@ -100,9 +109,7 @@ function GebuchtText({ e }: Readonly<{ e: PosteingangEintragDto }>) {
       {e.gebuchtVon && (
         <>
           {' von '}
-          <BereichLink to={mitgliedLink(e.gebuchtVon)}>
-            <StatusName status={e.gebuchtVon.status}>{mitgliedName(e.gebuchtVon)}</StatusName>
-          </BereichLink>
+          {ohneLink ? von : <BereichLink to={mitgliedLink(e.gebuchtVon)}>{von}</BereichLink>}
         </>
       )}
     </Text>
@@ -232,7 +239,7 @@ function PosteingangTabelle({
           {e.rechnungsdatum ? ` · Rechnung vom ${datumAnzeigen(e.rechnungsdatum)}` : ''}
         </Text>
       </Group>
-      {gebucht && <GebuchtText e={e} />}
+      {gebucht && <GebuchtText e={e} ohneLink />}
       {verworfen && e.verworfenGrund && (
         <Text size="sm" style={{ overflowWrap: 'anywhere' }}>
           Grund: {e.verworfenGrund}
@@ -246,7 +253,7 @@ function PosteingangTabelle({
       <KartenOderTabelle
         zeilen={eintraege}
         zeilenKey={(e) => e.id}
-        minWidth={mitAktionen ? 1050 : 900}
+        minWidth={800}
         karte={(e) =>
           mitAktionen ? (
             // Buttons must not sit inside the card link, so the link only covers the content.
@@ -265,11 +272,9 @@ function PosteingangTabelle({
         kopf={
           <Table.Tr>
             <Table.Th>Eingang</Table.Th>
-            <Table.Th>Absender</Table.Th>
-            <Table.Th>Lieferant</Table.Th>
+            <Table.Th>Lieferant / Absender</Table.Th>
             <Table.Th>Rechnungsdatum</Table.Th>
             <Table.Th style={BETRAG_STIL}>Betrag</Table.Th>
-            <Table.Th>Prüfung</Table.Th>
             <Table.Th>{verworfen ? 'Datei / Grund' : 'Datei'}</Table.Th>
             {gebucht && <Table.Th>Gebucht</Table.Th>}
             {mitAktionen && <Table.Th>Aktionen</Table.Th>}
@@ -278,24 +283,34 @@ function PosteingangTabelle({
         zeile={(e) => (
           <Table.Tr
             style={{ cursor: 'pointer' }}
-            onClick={() => void navigate(eintragZiel(e, belegPfad))}
+            onClick={(ev) => {
+              // The name link navigates on its own.
+              if (!(ev.target as HTMLElement).closest('a'))
+                void navigate(eintragZiel(e, belegPfad));
+            }}
           >
             <Table.Td style={{ whiteSpace: 'nowrap' }}>{formatDatumZeit(e.eingang)}</Table.Td>
-            <Table.Td style={{ overflowWrap: 'anywhere' }}>{absenderText(e)}</Table.Td>
-            <Table.Td style={{ overflowWrap: 'anywhere' }}>{e.lieferant ?? '–'}</Table.Td>
+            <Table.Td style={{ overflowWrap: 'anywhere' }} miw={160}>
+              <Anchor component={Link} to={eintragZiel(e, belegPfad)} c="inherit" fw={600} inherit>
+                {e.lieferant ?? absenderText(e)}
+              </Anchor>
+              {e.lieferant && (
+                <Text size="sm" c="dimmed">
+                  {absenderText(e)}
+                </Text>
+              )}
+            </Table.Td>
             <Table.Td style={{ whiteSpace: 'nowrap' }}>
               {e.rechnungsdatum ? datumAnzeigen(e.rechnungsdatum) : '–'}
             </Table.Td>
             <Table.Td style={BETRAG_STIL}>
               {e.betragCent === null ? '–' : centAnzeigen(e.betragCent)}
             </Table.Td>
-            <Table.Td>
-              <Group gap="xs">
+            <Table.Td style={{ overflowWrap: 'anywhere' }} miw={160}>
+              <Stack gap={4} align="flex-start">
+                <Text size="sm">{dateiText(e)}</Text>
                 <ZeilenBadges e={e} />
-              </Group>
-            </Table.Td>
-            <Table.Td style={{ overflowWrap: 'anywhere' }}>
-              {dateiText(e)}
+              </Stack>
               {verworfen && e.verworfenGrund && (
                 <Text size="sm" c="dimmed">
                   {e.verworfenGrund}

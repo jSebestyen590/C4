@@ -334,7 +334,7 @@ export function EinkaufTab() {
             </Title>
             <InfoHinweis feld="Pfandsaldo" text={HILFE.auswertungen.pfandsaldo} />
           </Group>
-          <BetragHinweis>Beträge brutto</BetragHinweis>
+          <BetragHinweis>Beträge immer brutto</BetragHinweis>
           <SimpleGrid cols={{ base: 2, sm: 4 }}>
             {(
               [

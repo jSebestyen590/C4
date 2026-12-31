@@ -53,7 +53,7 @@ export function FinanzenUntermenue({
         opened={offen}
         onChange={(neu) => setManuell({ pfad: pathname, offen: { ...vonHand, [g.label]: neu } })}
         aria-expanded={offen}
-        childrenOffset={16}
+        childrenOffset={4}
         py="sm"
       >
         {g.eintraege.map(eintrag)}
