@@ -87,8 +87,7 @@ test('Ausleihe: Beginn nach Rückgabe', async ({ page, request }) => {
     await expect(page.getByText(/^Zurück am /)).toHaveCount(1);
     await expect(haken).toHaveCount(1);
 
-    await page.getByRole('button', { name: /^Aktionen für die Ausleihe/ }).click();
-    await page.getByRole('menuitem', { name: 'Bearbeiten' }).click();
+    await page.getByRole('link', { name: 'Bearbeiten', exact: true }).click();
     // Solange etwas offen ist, öffnet „Bearbeiten“ die ganze Seite (mit Bestätigung).
     await expect(page.getByRole('heading', { name: 'Ausleihe bearbeiten' })).toBeVisible();
     await page.getByLabel('Zeitpunkt').fill(`${datumIso(1)}T10:00`);
@@ -104,6 +103,7 @@ test('Ausleihe: Beginn nach Rückgabe', async ({ page, request }) => {
     const offen = page.getByRole('dialog', { name: 'Änderungen speichern' });
     if (await offen.isVisible()) await offen.getByRole('button', { name: 'Abbrechen' }).click();
     await page.getByRole('link', { name: 'Abbrechen' }).click();
+    await dialog(page, 'Eingabe verwerfen?').getByRole('button', { name: 'Verwerfen' }).click();
     await expect(page.getByRole('heading', { name: 'Verliehen an Testuser2' })).toBeVisible();
 
     await zurueckgeben(page, name, 1);
@@ -115,7 +115,7 @@ test('Ausleihe: Beginn nach Rückgabe', async ({ page, request }) => {
       .getByRole('button', { name: 'Löschen', exact: true })
       .click();
     await expect(page).toHaveURL(/\/inventar\?ansicht=verliehen$/);
-    await expect(page.getByRole('heading', { name: 'Inventar' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Verleih' })).toBeVisible();
     await expect(page.getByRole('progressbar')).toHaveCount(0);
     await expect(page.getByText(kommentar)).toHaveCount(0);
     await expect(page.getByText(name)).toHaveCount(0);

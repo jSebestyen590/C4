@@ -66,7 +66,7 @@ Geprüft in `packages/shared/src/trichter.ts` (Schemas) und `POST /api/trichter/
 
 - `trichter:lesen` (alle Status): Rangliste und Durchgänge ansehen, Durchgänge eintragen.
 - `trichter:verwalten` (Gruppe `admin`, wählbar in `POSTEN_RECHTE`; die Vorstandsposten haben es nicht automatisch): Trichter anlegen,
-  bearbeiten, archivieren/reaktivieren, fremde Durchgänge löschen.
+  bearbeiten, archivieren/wiederherstellen, fremde Durchgänge löschen.
 
 ## Datenmodell
 
@@ -93,7 +93,7 @@ löschen die Tabellen.
 | -------------------------------------- | --------- | --------------------------------------------------------------------- |
 | `GET /api/trichter`                    | lesen     | `?archiviert=1` auch archivierte                                      |
 | `POST /api/trichter`                   | verwalten | `{ name, volumenL, auslaesse }`                                       |
-| `PUT /api/trichter/:id`                | verwalten | beliebige Felder, `archiviert` archiviert/reaktiviert                 |
+| `PUT /api/trichter/:id`                | verwalten | beliebige Felder, `archiviert` archiviert/stellt wieder her           |
 | `GET /api/trichter/uebersicht`         | lesen     | `?jahr=2026` oder `alle`: Könige, Rangliste, Jahre                    |
 | `GET /api/trichter/durchgaenge`        | lesen     | seitenweise, `?vor=<weiter>`                                          |
 | `POST /api/trichter/durchgaenge`       | lesen     | `{ trichterId, volumenL, teilnehmende, zeitpunkt? }`; 400 bei Verstoß |

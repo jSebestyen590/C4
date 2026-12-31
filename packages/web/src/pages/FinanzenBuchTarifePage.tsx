@@ -93,7 +93,7 @@ export function FinanzenBuchTarifePage() {
 
   return (
     <Stack maw={1000}>
-      <ZurueckLink to="/finanzen/buch">Buch</ZurueckLink>
+      <ZurueckLink to="/finanzen/buch">Buchseiten</ZurueckLink>
       <Title order={2}>Tarife</Title>
       <Text c="dimmed" size="sm">
         Strichwert und maximaler Überzug je Status. Tarife werden nie geändert, ein neuer ersetzt
@@ -140,7 +140,7 @@ export function FinanzenBuchTarifePage() {
             }}
           >
             <Stack>
-              <Title order={3}>Neuer Tarif</Title>
+              <Title order={3}>Tarif anlegen</Title>
               <SimpleGrid style={{ alignItems: 'end' }} cols={{ base: 1, sm: 2, lg: 4 }}>
                 <Select
                   size="md"
@@ -174,7 +174,7 @@ export function FinanzenBuchTarifePage() {
                 />
               </SimpleGrid>
               <Group>
-                <Button type="submit">Tarif prüfen und speichern</Button>
+                <Button type="submit">Tarif prüfen und anlegen</Button>
               </Group>
             </Stack>
           </form>

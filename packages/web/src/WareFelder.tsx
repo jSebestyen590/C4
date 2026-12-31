@@ -87,7 +87,7 @@ export function WareFelder({
   standardFehler?: string | null;
   warengruppen: WarengruppeOption[];
   gebinde: GebindeOption[];
-  /** Shows the button "Neues Gebinde" below the Gebinde select; the caller opens the Gebinde form. */
+  /** Shows the button "Gebinde anlegen" below the Gebinde select; the caller opens the Gebinde form. */
   onNeuesGebinde?: () => void;
   /** Shows the icon "Kategorie der Warengruppe bearbeiten" next to the Warengruppe; the caller opens the dialog. */
   onKategorieBearbeiten?: () => void;
@@ -190,7 +190,7 @@ export function WareFelder({
           onClick={onNeuesGebinde}
           style={{ alignSelf: 'flex-start' }}
         >
-          Neues Gebinde
+          Gebinde anlegen
         </Button>
       )}
       <Select

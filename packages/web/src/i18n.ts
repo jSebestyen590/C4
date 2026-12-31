@@ -104,7 +104,7 @@ export const BENACHRICHTIGUNG_BEREICH_LABELS: Record<string, string> = {
   todo: 'Todos',
   privatpartys: 'Privatpartys',
   feedback: 'Feedback',
-  buch: 'Buch',
+  buch: 'Mein Buch',
   belege: 'Belege',
   finanzen: 'Finanzen',
   rechte: 'Rechte',
@@ -195,7 +195,7 @@ export const BENACHRICHTIGUNG_ART_LABELS: Record<string, { titel: string; beschr
     },
     'umfrage.neu': {
       titel: 'Neue Umfragen',
-      beschreibung: 'Wenn jemand eine Umfrage erstellt, bei der du abstimmen sollst oder kannst.',
+      beschreibung: 'Wenn jemand eine Umfrage anlegt, bei der du abstimmen sollst oder kannst.',
     },
     'umfrage.erinnerung': {
       titel: 'Erinnerungen an Umfragen',

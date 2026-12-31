@@ -134,8 +134,8 @@ test('Rechnungsempfänger mit Anschriftsfeldern und Käuferreferenz anlegen und 
   page,
 }) => {
   await page.goto('finanzen/rechnungsempfaenger');
-  await page.getByRole('button', { name: 'Neuer Empfänger' }).click();
-  const d = dialog(page, 'Neuer Empfänger');
+  await page.getByRole('button', { name: 'Empfänger anlegen' }).click();
+  const d = dialog(page, 'Empfänger anlegen');
 
   // 2: Pflichtfelder.
   await d.getByRole('button', { name: 'Anlegen' }).click();
@@ -206,7 +206,7 @@ test('Rechnungsempfänger mit Anschriftsfeldern und Käuferreferenz anlegen und 
   await feld.fill('E2E Empf');
   await expect(page.getByRole('option', { name: empfaengerName })).toBeVisible();
   await page.getByRole('option', { name: '„E2E Empf“ als neuen Empfänger anlegen' }).click();
-  const neu = dialog(page, 'Neuer Empfänger');
+  const neu = dialog(page, 'Empfänger anlegen');
   await expect(neu.getByLabel('Name', { exact: true })).toHaveValue('E2E Empf');
   await neu.getByRole('button', { name: 'Abbrechen' }).click();
   await expect(neu).toBeHidden();

@@ -414,7 +414,7 @@ export function FinanzenRechnungDetailPage() {
             <Button onClick={() => setZahlung(true)}>Zahlung erfassen</Button>
           )}
           {r.status === 'gestellt' && !r.istStorno && (
-            <Button variant="default" color="red" onClick={() => setStorno(true)}>
+            <Button variant="light" color="red" onClick={() => setStorno(true)}>
               Stornorechnung
             </Button>
           )}

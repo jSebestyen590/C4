@@ -189,10 +189,8 @@ test('Schulungstermin anlegen und Schulung abschließen', async ({ page, request
         'Die Schulung ist abgeschlossen, die Teilnahme kann nicht mehr geändert werden.',
       ),
     ).toBeVisible();
-    await page.getByRole('button', { name: 'Event-Aktionen' }).click();
-    await expect(page.getByRole('menuitem')).toHaveCount(1);
-    await expect(page.getByRole('menuitem', { name: 'Bearbeiten' })).toBeVisible();
-    await page.keyboard.press('Escape');
+    await expect(page.getByRole('link', { name: 'Bearbeiten', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Event-Aktionen' })).toHaveCount(0);
 
     // Nachtragen: zweites Konto ist das Testkonto `Testuser`, kein echtes Mitglied.
     await page.getByRole('button', { name: 'Teilnehmende nachtragen' }).click();
@@ -207,8 +205,7 @@ test('Schulungstermin anlegen und Schulung abschließen', async ({ page, request
     await expect(page.getByText('Teilnehmende (2)')).toBeVisible();
     await expect(page.getByText('Offen', { exact: true })).toHaveCount(2);
 
-    await page.getByRole('button', { name: 'Event-Aktionen' }).click();
-    await page.getByRole('menuitem', { name: 'Bearbeiten' }).click();
+    await page.getByRole('link', { name: 'Bearbeiten', exact: true }).click();
     await expect(
       page.getByText(
         'Die Schulung ist abgeschlossen: Datum und Kategorie können nicht mehr geändert werden.',
@@ -372,12 +369,12 @@ test('Schulungstermin bearbeiten und absagen', async ({ page, request }) => {
     await expect(page.getByText('19:00–21:00 Uhr')).toBeVisible();
     await expect(page.getByText('1 nimmt teil')).toBeVisible();
 
-    const aktionen = page.getByRole('button', { name: 'Event-Aktionen' });
-    await aktionen.click();
-    for (const eintrag of ['Bearbeiten', 'Absagen', 'Löschen']) {
+    await page.getByRole('button', { name: 'Event-Aktionen' }).click();
+    for (const eintrag of ['Absagen', 'Löschen']) {
       await expect(page.getByRole('menuitem', { name: eintrag })).toBeVisible();
     }
-    await page.getByRole('menuitem', { name: 'Bearbeiten' }).click();
+    await page.keyboard.press('Escape');
+    await page.getByRole('link', { name: 'Bearbeiten', exact: true }).click();
 
     await expect(page.getByRole('link', { name })).toHaveAttribute(
       'href',
@@ -401,14 +398,14 @@ test('Schulungstermin bearbeiten und absagen', async ({ page, request }) => {
     await expect(page.getByRole('heading', { name: `Schulung: ${name}` })).toBeVisible();
     await expect(page.getByText('Noch nicht abgeschlossen.')).toBeVisible();
 
-    await aktionen.click();
+    await page.getByRole('button', { name: 'Event-Aktionen' }).click();
     await page.getByRole('menuitem', { name: 'Absagen' }).click();
     await expect(dialog(page, 'Event absagen')).toBeVisible();
     await dialog(page).getByRole('button', { name: 'Absagen' }).click();
     await expect(page.getByText('Abgesagt', { exact: true }).first()).toBeVisible();
     await expect(page.getByText('Dieses Event findet nicht statt.')).toBeVisible();
-    await aktionen.click();
-    for (const eintrag of ['Bearbeiten', 'Wieder aufnehmen', 'Löschen']) {
+    await page.getByRole('button', { name: 'Event-Aktionen' }).click();
+    for (const eintrag of ['Wieder aufnehmen', 'Löschen']) {
       await expect(page.getByRole('menuitem', { name: eintrag })).toBeVisible();
     }
     await page.getByRole('menuitem', { name: 'Wieder aufnehmen' }).click();
@@ -468,7 +465,7 @@ test('Terminfindung für eine Schulung → Event', async ({ page, request }) => 
     // Schutz vor Push an echte Mitglieder: „Müssen abstimmen“ nur mit dem Testkonto.
     await leereMehrfachauswahl(muessen, 'Personen wählen');
     await waehleMitglied(page, muessen, /^Testuser2/, 'Testuser2');
-    await page.getByRole('button', { name: 'Erstellen' }).click();
+    await page.getByRole('button', { name: 'Anlegen', exact: true }).click();
 
     await expect(page.getByRole('heading', { name: 'E2E Hygiene Terminfindung' })).toBeVisible();
     umfrageId = new URL(page.url()).pathname.split('/').pop();

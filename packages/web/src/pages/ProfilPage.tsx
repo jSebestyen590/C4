@@ -289,7 +289,7 @@ export function ProfilFormular({
               />
               {bildKey && (
                 <Button
-                  variant="subtle"
+                  variant="light"
                   color="red"
                   size="sm"
                   onClick={() => {
@@ -434,12 +434,14 @@ export function ProfilFormular({
           <Text>
             Du hast ungespeicherte Änderungen. Wenn du die Seite verlässt, gehen sie verloren.
           </Text>
-          <Button fullWidth size="md" color="red" onClick={() => blocker.proceed?.()}>
-            Verwerfen
-          </Button>
-          <Button fullWidth size="md" variant="default" onClick={() => blocker.reset?.()}>
-            Weiter bearbeiten
-          </Button>
+          <Group grow preventGrowOverflow={false}>
+            <Button size="md" variant="default" onClick={() => blocker.reset?.()}>
+              Weiter bearbeiten
+            </Button>
+            <Button size="md" color="red" onClick={() => blocker.proceed?.()}>
+              Verwerfen
+            </Button>
+          </Group>
         </Stack>
       </Modal>
     </Stack>

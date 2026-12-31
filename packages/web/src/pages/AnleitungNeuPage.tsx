@@ -37,7 +37,7 @@ export function AnleitungNeuPage() {
     <Stack maw="40rem">
       {warnung.dialog}
       <ZurueckLink to="/anleitungen">Anleitungen</ZurueckLink>
-      <Title order={2}>Neue Anleitung</Title>
+      <Title order={2}>Anleitung anlegen</Title>
       <TextInput
         label="Titel"
         required

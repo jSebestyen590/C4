@@ -129,7 +129,7 @@ export function MonitorBildFeld({
           </Button>
         )}
         {wert && entfernbar && (
-          <Button variant="subtle" color="red" onClick={() => onChange(null)}>
+          <Button variant="light" color="red" onClick={() => onChange(null)}>
             Entfernen
           </Button>
         )}

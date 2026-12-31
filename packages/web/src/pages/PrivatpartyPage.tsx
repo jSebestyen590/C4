@@ -11,12 +11,12 @@ import {
   Title,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { IconPencil, IconTrash } from '@tabler/icons-react';
+import { IconTrash } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useApi } from '../api';
-import { AktionsMenue } from '../AktionsMenue';
+import { DetailAktionen, TitelZeile } from '../AktionsMenue';
 import { BestaetigenDialog } from '../BestaetigenDialog';
 import { privatpartyName, PrivatpartyStatusBadge, StufeBadge } from '../PrivatpartyAnzeige';
 import { UmfrageDialog, ZusageDialog } from '../PrivatpartyDialoge';
@@ -57,7 +57,7 @@ export function PrivatpartyPage() {
   const p = privatparty.data;
   const mitEvent = p.status === 'zugesagt' && p.event !== null;
   const umfrageLaeuft = p.umfrage?.laeuft === true;
-  // Why "Zusagen" / "Umfrage erstellen" are locked: shown only while one of the locked buttons is visible.
+  // Why "Zusagen" / "Umfrage anlegen" are locked: shown only while one of the locked buttons is visible.
   const zusagenSichtbar = p.status !== 'zugesagt';
   const umfrageSichtbar = zusagenSichtbar && !umfrageLaeuft;
   const ohneTermine = p.termine.length === 0 && zusagenSichtbar;
@@ -77,7 +77,23 @@ export function PrivatpartyPage() {
   return (
     <Stack maw="50rem">
       <ZurueckLink to="/privatpartys">Privatpartys</ZurueckLink>
-      <Group justify="space-between" wrap="nowrap" align="flex-start" gap="xs">
+      <TitelZeile
+        aktionen={
+          <DetailAktionen
+            bearbeiten={{ to: `/privatpartys/${p.id}/bearbeiten` }}
+            label="Privatparty-Aktionen"
+            aktionen={[
+              {
+                text: 'Löschen',
+                icon: <IconTrash size={18} />,
+                color: 'red',
+                trenner: true,
+                onClick: () => setDialog('loeschen'),
+              },
+            ]}
+          />
+        }
+      >
         <Stack gap={4} style={{ minWidth: 0 }}>
           <Title order={2} style={{ overflowWrap: 'anywhere' }}>
             {privatpartyName(p)}
@@ -92,24 +108,7 @@ export function PrivatpartyPage() {
             )}
           </Group>
         </Stack>
-        <AktionsMenue
-          label="Privatparty-Aktionen"
-          aktionen={[
-            {
-              text: 'Bearbeiten',
-              icon: <IconPencil size={18} />,
-              onClick: () => void navigate(`/privatpartys/${p.id}/bearbeiten`),
-            },
-            {
-              text: 'Löschen',
-              icon: <IconTrash size={18} />,
-              color: 'red',
-              trenner: true,
-              onClick: () => setDialog('loeschen'),
-            },
-          ]}
-        />
-      </Group>
+      </TitelZeile>
 
       <Group gap="xs">
         {zusagenSichtbar && (
@@ -132,14 +131,14 @@ export function PrivatpartyPage() {
             disabled={p.termine.length === 0}
             aria-describedby={sperrHinweisId}
           >
-            Umfrage erstellen
+            Umfrage anlegen
           </Button>
         )}
         {p.status !== 'abgesagt' && (
           <Button
             size="md"
             mih={42}
-            variant="default"
+            variant="light"
             color="red"
             onClick={() => setDialog('absagen')}
           >
@@ -155,7 +154,7 @@ export function PrivatpartyPage() {
       {ohneTermine && (
         <Text id="privatparty-ohne-termine" size="sm" c="dimmed">
           {umfrageSichtbar
-            ? 'Zum Zusagen oder Umfrage erstellen fehlt ein Wunschtermin. Füge beim Bearbeiten einen hinzu.'
+            ? 'Zum Zusagen oder für eine Umfrage fehlt ein Wunschtermin. Füge beim Bearbeiten einen hinzu.'
             : 'Zum Zusagen fehlt ein Wunschtermin. Füge beim Bearbeiten einen hinzu.'}
         </Text>
       )}

@@ -80,7 +80,7 @@ Es gibt bewusst keine Update- oder Delete-Routen. Die Deaktivieren-Vorschau der 
 
 ## Oberfläche
 
-- `/buch` (mobile first, Menüpunkt „Buch“): eigener Saldo groß (nach Stufe grün/gelb/rot), Tarif, Verlauf als Karten,
+- `/buch` (mobile first, Menüpunkt und Titel „Mein Buch“): eigener Saldo groß (nach Stufe grün/gelb/rot), Tarif (Strich und Überzug mit `InfoHinweis`), Verlauf als Karten,
   darunter die Rangliste mit Jahresauswahl.
 - `/finanzen/buch` (desktop first): Seitenliste (Nummer, Mitglied/Extern, Saldo), „Seite anlegen“, „Abrechnen“,
   „Tarife“, Umschalter Aktiv/Archiviert.

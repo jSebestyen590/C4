@@ -479,7 +479,7 @@ export function FinanzenRechnungPage() {
       <Stack>
         <ZurueckLink to={rechnungenPfad}>Rechnungen</ZurueckLink>
         <Group justify="space-between" align="flex-end" wrap="wrap">
-          <Title order={2}>{id ? 'Rechnungs-Entwurf' : 'Neue Rechnung'}</Title>
+          <Title order={2}>{id ? 'Rechnungs-Entwurf' : 'Rechnung anlegen'}</Title>
           {(id || stand !== 'gespeichert') && (
             <Text size="sm" c={stand === 'fehler' ? 'red' : 'dimmed'} role="status">
               {SPEICHER_TEXT[stand]}
@@ -723,7 +723,7 @@ export function FinanzenRechnungPage() {
               </Text>
               <Button
                 type="button"
-                variant="subtle"
+                variant="light"
                 color="red"
                 onClick={() => {
                   if (entwurfId.current) return setVerwerfen(true);

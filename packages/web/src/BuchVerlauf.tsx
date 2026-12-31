@@ -72,7 +72,7 @@ export function BuchVerlauf({
             )}
             {onStorno && !e.storniert && !e.stornoVon && (
               <Group>
-                <Button variant="subtle" color="red" size="md" onClick={() => onStorno(e)}>
+                <Button variant="light" color="red" size="md" onClick={() => onStorno(e)}>
                   Stornieren
                 </Button>
               </Group>

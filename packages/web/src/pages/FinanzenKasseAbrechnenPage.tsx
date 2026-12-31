@@ -220,7 +220,7 @@ function NachschubZeile({
           </Text>
           <Button
             type="button"
-            variant="subtle"
+            variant="light"
             color="red"
             size="sm"
             onClick={() => onWahl(undefined)}
@@ -1011,8 +1011,9 @@ function AbrechnenFormular({
           )}
           <Group align="center" gap="md">
             <Button
+              color="red"
               type="button"
-              variant="default"
+              variant="light"
               onClick={eingabenVerwerfen}
               disabled={!ungespeichert}
             >

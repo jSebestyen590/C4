@@ -1,16 +1,17 @@
 import { Alert, Anchor, Button, Group, Loader, Stack, Text, Title } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { IconPencil, IconPlus, IconTrash } from '@tabler/icons-react';
+import { IconPlus, IconTrash } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useApi } from '../api';
-import { AktionsMenue } from '../AktionsMenue';
+import { DetailAktionen, TitelZeile } from '../AktionsMenue';
 import { BestaetigenDialog } from '../BestaetigenDialog';
 import { PrivatpartyListe } from '../PrivatpartyAnzeige';
 import { PrivatpartyPersonFormular } from '../PrivatpartyPersonFormular';
 import { privatpartysInvalidieren, usePrivatpartyPerson } from '../privatpartyDaten';
 import { pruefen } from '../warenApi';
+import { useVerwerfenWarnung } from '../useVerwerfenWarnung';
 import { ZurueckLink } from '../ZurueckLink';
 
 /** One person with contact data, notes and their Privatpartys. */
@@ -21,6 +22,8 @@ export function PrivatpartyPersonPage() {
   const navigate = useNavigate();
   const person = usePrivatpartyPerson(id, { eigeneFehlermeldung: true });
   const [dialog, setDialog] = useState<'bearbeiten' | 'loeschen' | null>(null);
+  const [personGeaendert, setPersonGeaendert] = useState(false);
+  const warnung = useVerwerfenWarnung(personGeaendert);
 
   if (person.isPending) return <Loader m="md" aria-label="Person wird geladen" />;
   if (person.isError) {
@@ -36,28 +39,27 @@ export function PrivatpartyPersonPage() {
   return (
     <Stack maw="60rem">
       <ZurueckLink to="/privatpartys/personen">Personen</ZurueckLink>
-      <Group justify="space-between" wrap="nowrap" align="flex-start" gap="xs">
+      <TitelZeile
+        aktionen={
+          <DetailAktionen
+            bearbeiten={{ onClick: () => setDialog('bearbeiten') }}
+            label="Personen-Aktionen"
+            aktionen={[
+              {
+                text: 'Löschen',
+                icon: <IconTrash size={18} />,
+                color: 'red',
+                trenner: true,
+                onClick: () => setDialog('loeschen'),
+              },
+            ]}
+          />
+        }
+      >
         <Title order={2} style={{ overflowWrap: 'anywhere' }}>
           {p.name}
         </Title>
-        <AktionsMenue
-          label="Personen-Aktionen"
-          aktionen={[
-            {
-              text: 'Bearbeiten',
-              icon: <IconPencil size={18} />,
-              onClick: () => setDialog('bearbeiten'),
-            },
-            {
-              text: 'Löschen',
-              icon: <IconTrash size={18} />,
-              color: 'red',
-              trenner: true,
-              onClick: () => setDialog('loeschen'),
-            },
-          ]}
-        />
-      </Group>
+      </TitelZeile>
       <Stack gap={4}>
         {p.email && (
           <Text>
@@ -80,7 +82,7 @@ export function PrivatpartyPersonPage() {
           variant="default"
           leftSection={<IconPlus size={18} />}
         >
-          Neue Privatparty
+          Privatparty anlegen
         </Button>
       </Group>
       {p.privatpartys.length === 0 ? (
@@ -89,7 +91,12 @@ export function PrivatpartyPersonPage() {
         <PrivatpartyListe liste={p.privatpartys} />
       )}
       {dialog === 'bearbeiten' && (
-        <PrivatpartyPersonFormular person={p} onClose={() => setDialog(null)} />
+        <PrivatpartyPersonFormular
+          person={p}
+          onClose={() => setDialog(null)}
+          onGeaendert={setPersonGeaendert}
+          seitenwarnungOffen={warnung.offen}
+        />
       )}
       {dialog === 'loeschen' && (
         <BestaetigenDialog
@@ -109,6 +116,7 @@ export function PrivatpartyPersonPage() {
           </Text>
         </BestaetigenDialog>
       )}
+      {warnung.dialog}
     </Stack>
   );
 }

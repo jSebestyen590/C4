@@ -92,7 +92,7 @@ Migrationen `0037`–`0065` (`*_kalender_*`; Tabellen, Indizes, Standard-Erinner
 ## Terminserien
 
 Serien erzeugen Events aus einer Vorlage nach einer Regel, z. B. ein Barabend montags, mittwochs und sonntags oder ein
-Plenum am 1. Dienstag im Monat. Sie werden in der Einrichtung (Tab „Serien“, auf dem Handy per Auswahlfeld) angelegt;
+Plenum am 1. Dienstag im Monat. Sie werden in den Kalender-Einstellungen (Tab „Serien“, auf dem Handy per Auswahlfeld) angelegt;
 nichts davon ist im Code oder in Migrationen festgelegt (Kategorien, Vorlagen und Serien legt man selbst an).
 
 - **Regel:** `woechentlich` (Wochentage) oder `monatlich` (Wochentage × Wochen 1., 2., 3., 4. oder letzte), dazu Start und
@@ -109,7 +109,7 @@ nichts davon ist im Code oder in Migrationen festgelegt (Kategorien, Vorlagen un
   (Log). Nach Anlegen oder Ändern einer Serie wird der Tages-Schlüssel freigegeben, der Rest kommt mit dem nächsten Lauf.
   **Sofort beim Speichern:** POST, PUT und PUT `/aktiv` (mit `aktiv=true`) erzeugen die fälligen Events der Serie direkt in der
   Anfrage (`serieSofortErzeugen`, gleiche Logik wie der Job), höchstens die nächsten 40 fälligen Tage bzw. ca. 10 s. Ein Fehler dabei
-  wird nur geloggt, das Speichern gelingt trotzdem. Die Antwort enthält `erzeugt`, die Einrichtung zeigt „n Termine angelegt“.
+  wird nur geloggt, das Speichern gelingt trotzdem. Die Antwort enthält `erzeugt`, die Seite zeigt „n Termine angelegt“.
 - **Gelöscht bleibt gelöscht:** Der Eintrag in `serien_termine` bleibt, auch wenn das Event gelöscht, verschoben oder
   umbenannt wird. Der Tag kommt nie wieder (außer die Serie räumt ihn selbst ab, s. u.).
 - **Unverändert:** Ein künftiges Serien-Event gilt als unverändert, wenn `serie_angepasst` nicht gesetzt ist (wird beim
@@ -151,7 +151,7 @@ Events und Vorlagen Pflicht ist (Schema und API, 400 sonst; `kategorie_id` ist `
   Ampel steht „x nehmen teil“, im Monatsraster ein grauer Streifen (Legende: „Teilnahme“). Formular und Vorlagen-Editor zeigen
   je nach Art der gewählten Kategorie den Schicht-Editor oder den Abschnitt Teilnahme (vorbelegt mit dem Standard-Kreis).
 - **Sitzung mit Protokoll:** Eine Teilnahme-Kategorie kann das Häkchen `protokoll` tragen (Spalte `event_kategorien.protokoll`,
-  Badge „Protokoll“ in der Einrichtung; Dienste-Kategorien: 400). Zu Events dieser Kategorie lassen sich Protokolle schreiben,
+  Badge „Protokoll“ in den Kalender-Einstellungen; Dienste-Kategorien: 400). Zu Events dieser Kategorie lassen sich Protokolle schreiben,
   siehe [protokolle.md](./protokolle.md). Ein Event mit Protokoll, mit Finanzbuchungen, mit Kassenzählungen oder mit Kassenabrechnungen lässt sich nicht löschen (409, Sperre `finanzen` in `eventsLoeschenTx`), und Serienänderungen
   löschen oder ersetzen es nie. Mit dem Häkchen wählt man die **Art** (`protokollArt`: Sitzung = mehr als die Hälfte, Mitgliederversammlung = mehr als zwei Drittel der Mitglieder beschlussfähig).
 
@@ -292,7 +292,7 @@ Alle Routen unter `/api` in `routes/kalender.ts` (Fotos in `routes/bilder.ts`). 
 
 Dienstformen, Kategorien und Vorlagen (`GET /kalender/dienstformen|kategorien|vorlagen` mit `kalender:lesen`; `POST`, `PUT /:id`
 und `DELETE /kalender/vorlagen/:id` mit `kalender:einrichten`) sowie `GET`/`PUT /kalender/erinnerungen` (Schreiben mit
-`kalender:einrichten`) bilden die Einrichtung. Der ICS-Feed (`GET /kalender/feed/:token`, öffentlich) und der Token
+`kalender:einrichten`) bilden die Kalender-Einstellungen. Der ICS-Feed (`GET /kalender/feed/:token`, öffentlich) und der Token
 (`/me/kalender-token`) stehen unter „Kalender abonnieren“.
 
 ## Geburtstage

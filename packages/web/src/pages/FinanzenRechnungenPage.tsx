@@ -108,7 +108,7 @@ export function FinanzenRechnungenPage() {
             to="/finanzen/rechnungen/neu"
             leftSection={<IconPlus size={18} />}
           >
-            Neue Rechnung
+            Rechnung anlegen
           </Button>
         )}
       </Group>

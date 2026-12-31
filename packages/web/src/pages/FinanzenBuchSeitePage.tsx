@@ -275,7 +275,7 @@ export function FinanzenBuchSeitePage() {
 
   return (
     <Stack maw={900}>
-      <ZurueckLink to="/finanzen/buch">Buch</ZurueckLink>
+      <ZurueckLink to="/finanzen/buch">Buchseiten</ZurueckLink>
       {seite.isPending && <Loader m="md" aria-label="Seite wird geladen" />}
       {seite.isError && <Alert color="red">Die Seite konnte nicht geladen werden.</Alert>}
       {s && (
@@ -306,11 +306,20 @@ export function FinanzenBuchSeitePage() {
                 <Text size="sm" c="dimmed">
                   Tarif heute
                 </Text>
-                <Text>
-                  {s.tarif
-                    ? `Strich ${centAnzeigen(s.tarif.strichwertCent)} · Überzug bis ${centAnzeigen(s.tarif.maxUeberzugCent)}`
-                    : 'Kein Tarif hinterlegt'}
-                </Text>
+                {s.tarif ? (
+                  <Group gap="md">
+                    <Group gap={2}>
+                      <Text>Strich {centAnzeigen(s.tarif.strichwertCent)}</Text>
+                      <InfoHinweis feld="Strich" text={HILFE.buch.strich} />
+                    </Group>
+                    <Group gap={2}>
+                      <Text>Überzug bis {centAnzeigen(s.tarif.maxUeberzugCent)}</Text>
+                      <InfoHinweis feld="Überzug" text={HILFE.buch.ueberzug} />
+                    </Group>
+                  </Group>
+                ) : (
+                  <Text>Kein Tarif hinterlegt</Text>
+                )}
               </Stack>
             </Group>
           </Paper>

@@ -211,7 +211,7 @@ function FeedbackFormular({ bearbeiten }: Readonly<{ bearbeiten?: FeedbackDto }>
             </Button>
             {bildUrl && (
               <Button
-                variant="subtle"
+                variant="light"
                 color="red"
                 leftSection={<IconTrash size={18} />}
                 onClick={bildEntfernen}

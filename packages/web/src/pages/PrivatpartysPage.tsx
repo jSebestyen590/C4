@@ -101,7 +101,7 @@ export function PrivatpartysPage() {
             to="/privatpartys/neu"
             leftSection={<IconPlus size={18} />}
           >
-            Neu
+            Privatparty anlegen
           </Button>
         </Group>
       </Group>
@@ -121,7 +121,7 @@ export function PrivatpartysPage() {
           {filter === 'offen'
             ? 'Keine offenen Anfragen.'
             : filter === 'alle'
-              ? 'Noch keine Privatpartys. Lege die erste mit „Neu“ an.'
+              ? 'Noch keine Privatpartys. Lege die erste mit „Privatparty anlegen“ an.'
               : `Keine ${filterLabel(filter).toLowerCase()}en Privatpartys.`}
         </Text>
       )}

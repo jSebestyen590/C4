@@ -40,7 +40,12 @@ export async function waehleEmpfaenger(page: Page, name: string): Promise<void> 
   const feld = page.getByPlaceholder('Mitglied oder externen Empfänger suchen');
   await feld.click();
   await feld.fill(name);
-  await page.getByRole('option', { name }).first().click();
+  // Solange die Empfänger noch laden, steht nur „… als neuen Empfänger anlegen“ in der Liste.
+  await page
+    .getByRole('option', { name })
+    .filter({ hasNotText: 'als neuen Empfänger anlegen' })
+    .first()
+    .click();
 }
 
 /** Die Seite des Rechnungs-Entwurfs hat gespeichert (Statuszeile „Entwurf gespeichert“). */

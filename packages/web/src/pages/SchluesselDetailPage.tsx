@@ -99,7 +99,7 @@ export function SchluesselDetailPage() {
             leftSection={s.archiviert ? <IconArchiveOff size={18} /> : <IconArchive size={18} />}
             onClick={() => setDialog('archiv')}
           >
-            {s.archiviert ? 'Reaktivieren' : 'Archivieren'}
+            {s.archiviert ? 'Wiederherstellen' : 'Archivieren'}
           </Button>
         </Group>
       )}
@@ -122,8 +122,8 @@ export function SchluesselDetailPage() {
       )}
       {dialog === 'archiv' && (
         <BestaetigenDialog
-          titel={s.archiviert ? 'Schlüssel reaktivieren' : 'Schlüssel archivieren'}
-          bestaetigenText={s.archiviert ? 'Reaktivieren' : 'Archivieren'}
+          titel={s.archiviert ? 'Schlüssel wiederherstellen' : 'Schlüssel archivieren'}
+          bestaetigenText={s.archiviert ? 'Wiederherstellen' : 'Archivieren'}
           color={s.archiviert ? 'blue' : 'red'}
           onClose={() => setDialog(null)}
           onBestaetigt={async () => {

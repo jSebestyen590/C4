@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import type { Gebinde } from '@c4/shared';
 import { unwrap, useApi } from '../api';
-import { AktionsMenue } from '../AktionsMenue';
+import { DetailAktionen, TitelZeile } from '../AktionsMenue';
 import { BestandAbschnitt } from '../BestandAbschnitt';
 import { useEnterWeiter } from '../useEnterWeiter';
 import { InventurLeiste } from '../InventurLeiste';
@@ -139,12 +139,18 @@ export function InventurPage() {
       ) : (
         <>
           <Stack gap={2} pb="xs">
-            <Group justify="space-between" wrap="nowrap" gap="xs" align="flex-start">
+            <TitelZeile
+              aktionen={
+                <DetailAktionen
+                  label="Inventur-Aktionen"
+                  aktionen={verwerfenAktion(setVerwerfen)}
+                />
+              }
+            >
               <Text fw={700} size="lg" style={{ overflowWrap: 'anywhere' }}>
                 Inventur: {inventur.lagerortPfad}
               </Text>
-              <AktionsMenue label="Inventur-Aktionen" aktionen={verwerfenAktion(setVerwerfen)} />
-            </Group>
+            </TitelZeile>
             <Group justify="space-between" wrap="nowrap" gap="xs" align="flex-start">
               <Text size="sm" c="dimmed">
                 Leere Felder übernehmen den erwarteten Bestand (grau).

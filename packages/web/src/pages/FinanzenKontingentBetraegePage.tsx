@@ -156,7 +156,7 @@ function BetraegeFormular({ start }: Readonly<{ start: Zeile[] }>) {
               </ActionIcon>
               <ActionIcon
                 size={42}
-                variant="default"
+                variant="subtle"
                 color="red"
                 aria-label="Entfernen"
                 onClick={() => setZeilen(liste.filter((x) => x.key !== z.key))}

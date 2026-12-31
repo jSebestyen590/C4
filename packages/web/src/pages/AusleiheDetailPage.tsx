@@ -12,12 +12,12 @@ import {
   Title,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { IconArrowBackUp, IconEdit, IconTrash } from '@tabler/icons-react';
+import { IconArrowBackUp, IconTrash } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type MouseEvent, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { platzText, positionenGruppieren, rueckgabeSchema } from '@c4/shared';
-import { AktionsMenue } from '../AktionsMenue';
+import { DetailAktionen, TitelZeile } from '../AktionsMenue';
 import { useApi } from '../api';
 import { AusleiheBearbeitenModal } from '../AusleiheBearbeitenModal';
 import {
@@ -236,7 +236,29 @@ export function AusleiheDetailPage() {
   return (
     <Stack maw={900}>
       {zurueck}
-      <Group justify="space-between" wrap="nowrap" align="flex-start" gap={4}>
+      <TitelZeile
+        aktionen={
+          <DetailAktionen
+            bearbeiten={{
+              sichtbar: darfUmraeumen,
+              ...(ausleihe.erledigt
+                ? { onClick: () => setBearbeiten(true) }
+                : { to: `/inventar/ausleihen/${encodeURIComponent(id)}/bearbeiten` }),
+            }}
+            label={`Aktionen für die Ausleihe an ${ausleihe.an}`}
+            aktionen={[
+              {
+                text: 'Löschen',
+                icon: <IconTrash size={18} />,
+                color: 'red',
+                onClick: () => setLoeschen(true),
+                sichtbar: darfUmraeumen,
+                trenner: true,
+              },
+            ]}
+          />
+        }
+      >
         <Stack gap={4} style={{ minWidth: 0 }}>
           <Title order={2} style={{ overflowWrap: 'anywhere' }}>
             {ausleihe.status === 'geplant' ? 'Vorgemerkt für' : 'Verliehen an'} {ausleihe.an}
@@ -254,29 +276,7 @@ export function AusleiheDetailPage() {
             </Text>
           )}
         </Stack>
-        <AktionsMenue
-          label={`Aktionen für die Ausleihe an ${ausleihe.an}`}
-          aktionen={[
-            {
-              text: 'Bearbeiten',
-              icon: <IconEdit size={18} />,
-              onClick: () =>
-                ausleihe.erledigt
-                  ? setBearbeiten(true)
-                  : navigate(`/inventar/ausleihen/${encodeURIComponent(id)}/bearbeiten`),
-              sichtbar: darfUmraeumen,
-            },
-            {
-              text: 'Löschen',
-              icon: <IconTrash size={18} />,
-              color: 'red',
-              onClick: () => setLoeschen(true),
-              sichtbar: darfUmraeumen,
-              trenner: true,
-            },
-          ]}
-        />
-      </Group>
+      </TitelZeile>
 
       <Group justify="space-between" wrap="wrap">
         <Title order={3}>Positionen</Title>

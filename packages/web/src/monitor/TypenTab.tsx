@@ -84,7 +84,7 @@ export function TypenTab() {
               <ActionIcon
                 variant="default"
                 size="input-md"
-                aria-label={t.archiviert ? `${t.name} reaktivieren` : `${t.name} archivieren`}
+                aria-label={t.archiviert ? `${t.name} wiederherstellen` : `${t.name} archivieren`}
                 loading={archivieren.isPending && archivieren.variables?.id === t.id}
                 onClick={() => archivieren.mutate(t)}
               >

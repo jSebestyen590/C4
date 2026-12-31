@@ -4,7 +4,6 @@ import {
   Button,
   Group,
   Loader,
-  Modal,
   Paper,
   SimpleGrid,
   Stack,
@@ -14,6 +13,7 @@ import {
 import { IconMinus, IconPlus, IconTrash } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { BestaetigenDialog } from './BestaetigenDialog';
 import { useApi } from './api';
 import { BewegungModal } from './BewegungModal';
 import { GRUND_LABELS, label } from './i18n';
@@ -28,7 +28,7 @@ import {
 import type { LagerKnoten } from './LagerBaum';
 import { mitgliedName } from './mitglied';
 import { StatusName } from './StatusAnzeige';
-import { fehlerText, pruefen } from './warenApi';
+import { pruefen } from './warenApi';
 
 /**
  * History of a Gegenstand: Zugänge and Abgänge, newest first (`+7 gekauft`, `−3 verloren`), with
@@ -61,7 +61,6 @@ export function BewegungVerlauf({
       ),
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: inventarKeys.alle });
-      setLoeschen(null);
     },
   });
 
@@ -150,32 +149,25 @@ export function BewegungVerlauf({
           onClose={() => setBuchen(null)}
         />
       )}
-      <Modal opened={loeschen !== null} onClose={() => setLoeschen(null)} title="Buchung löschen">
-        {loeschen && (
-          <Stack>
-            <Text>
-              „{loeschen.art === 'zugang' ? '+' : '−'}
-              {loeschen.anzahl} {label(GRUND_LABELS, loeschen.grund)}“ vom{' '}
-              {datumText(loeschen.datum)} löschen?{' '}
-              {loeschen.art === 'zugang'
-                ? 'Die Anzahl sinkt entsprechend.'
-                : 'Die Stück zählen danach wieder mit, aber ohne Platz.'}
-            </Text>
-            {loeschenMutation.isError && (
-              <Alert color="red">
-                {fehlerText(loeschenMutation.error, 'Löschen fehlgeschlagen.')}
-              </Alert>
-            )}
-            <Button
-              color="red"
-              loading={loeschenMutation.isPending}
-              onClick={() => loeschenMutation.mutate(loeschen)}
-            >
-              Löschen
-            </Button>
-          </Stack>
-        )}
-      </Modal>
+      {loeschen && (
+        <BestaetigenDialog
+          titel="Buchung löschen"
+          bestaetigenText="Löschen"
+          onClose={() => setLoeschen(null)}
+          onBestaetigt={async () => {
+            await loeschenMutation.mutateAsync(loeschen);
+          }}
+        >
+          <Text>
+            „{loeschen.art === 'zugang' ? '+' : '−'}
+            {loeschen.anzahl} {label(GRUND_LABELS, loeschen.grund)}“ vom {datumText(loeschen.datum)}{' '}
+            löschen?{' '}
+            {loeschen.art === 'zugang'
+              ? 'Die Anzahl sinkt entsprechend.'
+              : 'Die Stück zählen danach wieder mit, aber ohne Platz.'}
+          </Text>
+        </BestaetigenDialog>
+      )}
     </>
   );
 }

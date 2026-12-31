@@ -1,4 +1,5 @@
 import {
+  ActionIcon,
   Alert,
   Anchor,
   Button,
@@ -25,7 +26,6 @@ import {
 } from '@c4/shared';
 import { useApi } from './api';
 import { formatDatumZeit } from './datum';
-import { AktionsMenue } from './AktionsMenue';
 import { mitgliedLink, mitgliedName } from './mitglied';
 import { privatpartyName } from './PrivatpartyAnzeige';
 import { privatpartysInvalidieren, usePrivatpartys } from './privatpartyDaten';
@@ -206,16 +206,15 @@ function Nachricht({
               {formatDatumZeit(n.zeitpunkt, 'mittel')}
             </Text>
           </Stack>
-          <AktionsMenue
-            label="Nachrichten-Aktionen"
-            aktionen={[
-              {
-                text: 'Andere Anfrage zuordnen',
-                icon: <IconArrowsExchange size={18} />,
-                onClick: () => setZuordnen(true),
-              },
-            ]}
-          />
+          <ActionIcon
+            variant="subtle"
+            color="gray"
+            size={42}
+            aria-label="Andere Anfrage zuordnen"
+            onClick={() => setZuordnen(true)}
+          >
+            <IconArrowsExchange size={18} />
+          </ActionIcon>
         </Group>
         {n.betreff && (
           <Text fw={500} style={{ overflowWrap: 'anywhere' }}>

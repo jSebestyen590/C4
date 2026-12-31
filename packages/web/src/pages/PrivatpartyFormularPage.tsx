@@ -80,22 +80,22 @@ function Formular({
   const [notizen, setNotizen] = useState(start.notizen);
   const [termine, setTermine] = useState<TerminFeld[]>(start.termine);
   const [neuePerson, setNeuePerson] = useState(false);
+  const [personGeaendert, setPersonGeaendert] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
   const [laeuft, setLaeuft] = useState(false);
-  const warnung = useVerwerfenWarnung(
-    useGeaendert({
-      personId: personId ?? '',
-      anlass,
-      notizen,
-      termine: termine.map(({ id, datum, beginn, ende, stufe }) => ({
-        id,
-        datum,
-        beginn,
-        ende,
-        stufe,
-      })),
-    }),
-  );
+  const geaendert = useGeaendert({
+    personId: personId ?? '',
+    anlass,
+    notizen,
+    termine: termine.map(({ id, datum, beginn, ende, stufe }) => ({
+      id,
+      datum,
+      beginn,
+      ende,
+      stufe,
+    })),
+  });
+  const warnung = useVerwerfenWarnung(geaendert || personGeaendert);
 
   const aendern = (key: number, werte: Partial<TerminFeld>) =>
     setTermine((liste) => liste.map((t) => (t.key === key ? { ...t, ...werte } : t)));
@@ -166,7 +166,7 @@ function Formular({
             onChange={setPersonId}
           />
           <Button size="md" mih={42} variant="default" onClick={() => setNeuePerson(true)}>
-            Neue Person
+            Person anlegen
           </Button>
         </Group>
         <TextInput
@@ -271,6 +271,8 @@ function Formular({
         <PrivatpartyPersonFormular
           onClose={() => setNeuePerson(false)}
           onGespeichert={(id) => setPersonId(id)}
+          onGeaendert={setPersonGeaendert}
+          seitenwarnungOffen={warnung.offen}
         />
       )}
     </form>
@@ -315,7 +317,7 @@ export function PrivatpartyFormularPage() {
       <ZurueckLink to={p ? privatpartyLink(p.id) : '/privatpartys'}>
         {p ? 'Privatparty' : 'Privatpartys'}
       </ZurueckLink>
-      <Title order={2}>{p ? 'Privatparty bearbeiten' : 'Neue Privatparty'}</Title>
+      <Title order={2}>{p ? 'Privatparty bearbeiten' : 'Privatparty anlegen'}</Title>
       <Formular key={p?.id ?? 'neu'} start={start} bearbeiten={p} />
     </Stack>
   );

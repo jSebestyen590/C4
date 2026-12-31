@@ -67,12 +67,12 @@ export function ThemaFormular({ thema }: Readonly<{ thema?: ThemaDetailDto }>) {
         error={fehler.beschreibung}
       />
       {apiFehler && <Alert color="red">{apiFehler}</Alert>}
-      <Group>
-        <Button size="md" onClick={absenden} loading={speichern.isPending}>
-          {thema ? 'Speichern' : 'Thema einreichen'}
-        </Button>
+      <Group grow preventGrowOverflow={false}>
         <Button size="md" variant="default" onClick={() => navigate(-1)}>
           Abbrechen
+        </Button>
+        <Button size="md" onClick={absenden} loading={speichern.isPending}>
+          {thema ? 'Speichern' : 'Thema einreichen'}
         </Button>
       </Group>
     </Stack>
