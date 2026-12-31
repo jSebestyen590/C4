@@ -31,6 +31,7 @@ import { pfad, platzText, teilbaumIds } from '@c4/shared';
 import { TeileStatusBadges } from '../TeileStatusBadges';
 import { useAuth } from '../auth';
 import { FilterBereich } from '../FilterBereich';
+import { useBreit } from '../useBreit';
 import { GegenstandFormular } from '../GegenstandFormular';
 import { IfcoFormular } from '../IfcoFormular';
 import { typAnzeige } from '../ifcoPlatz';
@@ -552,6 +553,7 @@ function IfcoTabelle({
 
 /** Where is what? Gegenstände and IFCOs with their places, search, Kategorie filter and archive switch. */
 export function InventarPage() {
+  const breit = useBreit();
   const inv = useInventar({ eigeneFehlermeldung: true });
   const darfVerwalten = useAuth().can('inventar:verwalten');
   const [params, setParams] = useSearchParams();
@@ -663,14 +665,26 @@ export function InventarPage() {
     : ifcos;
 
   const imGegenstand = ansicht === 'gegenstaende';
-  // Only what the current view offers counts; the sort order counts when it is not the default.
+  // Only what the current view offers behind "Filter" counts.
   const aktiveFilter = [
     archiv,
     imGegenstand && kategorie !== null,
     imGegenstand && teileAnzeigen,
-    imGegenstand ? sortierung !== 'name' : ifcoSortierung !== 'name',
   ].filter(Boolean).length;
   const leer = imGegenstand ? gegenstaende.length === 0 : ifcoListe.length === 0;
+  // From `sm` on next to the search, below it behind "Filter".
+  const kategorieFeld = imGegenstand && (
+    <Select
+      placeholder="Alle Kategorien"
+      aria-label="Kategorie"
+      searchable
+      clearable
+      nothingFoundMessage="Keine Kategorie gefunden"
+      data={kategorienDaten}
+      value={kategorie}
+      onChange={setKategorie}
+    />
+  );
 
   return (
     <Stack>
@@ -716,28 +730,22 @@ export function InventarPage() {
       )}
       {ansicht !== 'verliehen' && (
         <>
-          <TextInput
-            placeholder={imGegenstand ? 'Name, IFCO oder Platz suchen' : 'Name oder Inhalt suchen'}
-            aria-label="Suche"
-            leftSection={<IconSearch size={18} />}
-            value={suche}
-            onChange={(e) => setSuche(e.currentTarget.value)}
-          />
-          <FilterBereich aktiv={aktiveFilter}>
-            <Stack>
-              {imGegenstand && (
-                <Select
-                  placeholder="Alle Kategorien"
-                  aria-label="Kategorie"
-                  searchable
-                  clearable
-                  nothingFoundMessage="Keine Kategorie gefunden"
-                  data={kategorienDaten}
-                  value={kategorie}
-                  onChange={setKategorie}
-                />
-              )}
-              {imGegenstand ? (
+          <SimpleGrid style={{ alignItems: 'end' }} cols={{ base: 1, sm: imGegenstand ? 2 : 1 }}>
+            <TextInput
+              placeholder={
+                imGegenstand ? 'Name, IFCO oder Platz suchen' : 'Name oder Inhalt suchen'
+              }
+              aria-label="Suche"
+              leftSection={<IconSearch size={18} />}
+              value={suche}
+              onChange={(e) => setSuche(e.currentTarget.value)}
+            />
+            {breit && kategorieFeld}
+          </SimpleGrid>
+          <FilterBereich
+            aktiv={aktiveFilter}
+            neben={
+              imGegenstand ? (
                 <Select
                   label="Sortieren nach"
                   data={GEGENSTAND_SORTIERUNGEN}
@@ -765,7 +773,11 @@ export function InventarPage() {
                   allowDeselect={false}
                   maw={{ sm: 280 }}
                 />
-              )}
+              )
+            }
+          >
+            <Stack>
+              {!breit && kategorieFeld}
               <Group gap="lg">
                 <Switch
                   label="Archivierte anzeigen"

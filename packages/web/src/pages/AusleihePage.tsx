@@ -420,7 +420,8 @@ export function AusleihePage() {
         message: bearbeiten ? 'Die Änderungen wurden gespeichert.' : 'Die Ausleihe wurde angelegt.',
       });
       warnung.abgeschlossen();
-      navigate(`/inventar/ausleihen/${encodeURIComponent(id)}`);
+      // Replaces the form, so "Zurück" leads to where the form was opened from, not back into it.
+      navigate(`/inventar/ausleihen/${encodeURIComponent(id)}`, { replace: true });
     },
     onError: (e) => {
       setBestaetigung(null);

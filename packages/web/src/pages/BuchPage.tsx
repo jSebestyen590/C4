@@ -6,13 +6,6 @@ import { BuchVerlauf } from '../BuchVerlauf';
 import { HILFE } from '../finanzenHilfe';
 import { InfoHinweis } from '../InfoHinweis';
 
-/** The balance as a sentence; a negative balance means the member owes the Verein. */
-function saldoSatz(cent: number): string {
-  if (cent === 0) return 'Dein Buch ist ausgeglichen.';
-  const betrag = centAnzeigen(Math.abs(cent));
-  return cent < 0 ? `Du schuldest dem Verein ${betrag}.` : `Du hast ${betrag} Guthaben.`;
-}
-
 /** The caller's own Buch page with balance and Verlauf, plus the Rangliste. Mobile first. */
 export function BuchPage() {
   const meine = useBuchMeine();
@@ -42,7 +35,6 @@ export function BuchPage() {
               <Text fz={36} lh={1.1}>
                 <BuchSaldo cent={s.saldoCent} maxUeberzugCent={s.tarif?.maxUeberzugCent} />
               </Text>
-              <Text>{saldoSatz(s.saldoCent)}</Text>
               <Text size="sm" c="dimmed">
                 <BuchInhaber seite={s} verlinken={false} />
                 {!s.tarif && ' · Noch kein Tarif hinterlegt'}

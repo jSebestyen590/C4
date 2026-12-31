@@ -1,9 +1,12 @@
 import { MantineProvider } from '@mantine/core';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EinreichungDto, MeineAuslagenDto } from '@c4/shared';
 import { auslagenSaetze, EinreichungKarte, MeineAuslagenKarte } from './MeineBelegePage';
+
+const breit = vi.hoisted(() => ({ wert: false }));
+vi.mock('../useBreit', () => ({ useBreit: () => breit.wert }));
 
 const e = (extra: Partial<EinreichungDto> = {}): EinreichungDto => ({
   id: 'e1',
@@ -70,12 +73,22 @@ describe('MeineAuslagenKarte', () => {
     },
     ...extra,
   });
-  const render = (x: MeineAuslagenDto | null, liste: EinreichungDto[] = [], offen = true) =>
+  const render = (x: MeineAuslagenDto | null, liste: EinreichungDto[] = []) =>
     renderToStaticMarkup(
       <MantineProvider>
-        <MeineAuslagenKarte a={x} einreichungen={liste} anfangsOffen={offen} />
+        <MeineAuslagenKarte a={x} einreichungen={liste} />
       </MantineProvider>,
     );
+  // The figures are asserted in the desktop layout, where they are always shown.
+  beforeEach(() => {
+    breit.wert = true;
+  });
+
+  it('shows the figures without a button from sm on', () => {
+    const h = render(a());
+    expect(h).toContain('Ausgelegt 2026');
+    expect(h).not.toContain('Kennzahlen anzeigen');
+  });
 
   it('shows open, year figures and the fallback delay', () => {
     const h = render(a());
@@ -93,8 +106,9 @@ describe('MeineAuslagenKarte', () => {
     expect(render(null, [e()])).toMatch(/Eingereicht:<\/p>.*?12,34\s€/);
   });
 
-  it('starts with the sentence and keeps the figures collapsed', () => {
-    const h = render(a(), [e({ betragCent: 1230 })], false);
+  it('starts with the sentence and keeps the figures collapsed on phones', () => {
+    breit.wert = false;
+    const h = render(a(), [e({ betragCent: 1230 })]);
     expect(h).toMatch(/Du bekommst noch 25,00\s€ zurück\./);
     expect(h).toMatch(/Dazu 1 eingereichter Beleg über 12,30\s€, der noch geprüft wird\./);
     expect(h).toContain('Kennzahlen anzeigen');

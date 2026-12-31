@@ -1,12 +1,13 @@
 import {
+  ActionIcon,
   Alert,
   Avatar,
   Badge,
-  Button,
+  Box,
+  CopyButton,
   Flex,
   Group,
   Loader,
-  Menu,
   Paper,
   Select,
   SimpleGrid,
@@ -18,8 +19,13 @@ import {
   Title,
   UnstyledButton,
 } from '@mantine/core';
-import { IconChevronDown, IconCopy, IconChevronUp, IconSelector } from '@tabler/icons-react';
-import { notifications } from '@mantine/notifications';
+import {
+  IconCheck,
+  IconChevronDown,
+  IconChevronUp,
+  IconCopy,
+  IconSelector,
+} from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -39,7 +45,7 @@ import {
 } from '../mitglied';
 import { BADGE_FARBE, StatusBadge, StatusName } from '../StatusAnzeige';
 import { MITGLIED_STATUS_MEHRZAHL } from '../i18n';
-import { MITGLIED_STATI, type Mitglied } from '@c4/shared';
+import { MITGLIED_STATI, type Mitglied, type MitgliedStatus } from '@c4/shared';
 import { KartenOderTabelle } from '../KartenOderTabelle';
 import { mitgliederKeys } from '../queryKeys';
 
@@ -88,73 +94,90 @@ function SortKopf({
   );
 }
 
-const emailsVon = (mitglieder: readonly Mitglied[]) =>
-  mitglieder
-    .map((m) => m.email)
-    .filter((e): e is string => !!e)
-    .sort((a, b) => a.localeCompare(b, 'de', { sensitivity: 'base' }));
-
-async function emailsKopieren(emails: readonly string[]) {
-  try {
-    await navigator.clipboard.writeText(emails.join('\n'));
-    notifications.show({
-      color: 'green',
-      message: `${emails.length} ${emails.length === 1 ? 'E-Mail-Adresse' : 'E-Mail-Adressen'} kopiert.`,
-    });
-  } catch {
-    notifications.show({
-      color: 'red',
-      message: 'Die E-Mail-Adressen konnten nicht kopiert werden.',
-    });
-  }
-}
-
-/** How many active accounts each status has; deactivated accounts are not counted. */
-function StatusUebersicht({
+/**
+ * How many active accounts each status has (deactivated ones are not counted). A tile toggles its
+ * status in the filter; admins copy the email addresses of a status with the icon on top of it.
+ */
+export function StatusUebersicht({
   mitglieder,
   kopieren,
-}: Readonly<{ mitglieder: readonly Mitglied[]; kopieren: boolean }>) {
+  gewaehlt,
+  onUmschalten,
+}: Readonly<{
+  mitglieder: readonly Mitglied[];
+  kopieren: boolean;
+  gewaehlt: readonly MitgliedStatus[];
+  onUmschalten: (status: MitgliedStatus) => void;
+}>) {
   const aktive = mitglieder.filter((m) => !m.deaktiviert);
-  const jeStatus = MITGLIED_STATI.map((status) => {
-    const inStatus = aktive.filter((m) => m.status === status);
-    return { status, anzahl: inStatus.length, emails: emailsVon(inStatus) };
-  });
   return (
-    <Stack gap="xs" align="flex-start">
-      <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="xs" w="100%" aria-label="Anzahl je Status">
-        {jeStatus.map(({ status, anzahl }) => (
-          <Paper key={status} withBorder radius="md" p="sm">
-            <Text fz="xl" fw={700} c={BADGE_FARBE[status]} lh={1.2}>
-              {anzahl}
-            </Text>
-            <Text size="sm" c="dimmed">
-              {MITGLIED_STATUS_MEHRZAHL[status]}
-            </Text>
-          </Paper>
-        ))}
-      </SimpleGrid>
-      {kopieren && (
-        <Menu position="bottom-start">
-          <Menu.Target>
-            <Button variant="default" leftSection={<IconCopy size={20} />}>
-              E-Mail-Adressen kopieren
-            </Button>
-          </Menu.Target>
-          <Menu.Dropdown>
-            {jeStatus.map(({ status, emails }) => (
-              <Menu.Item
-                key={status}
-                mih={42}
-                disabled={emails.length === 0}
-                onClick={() => void emailsKopieren(emails)}
+    <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="xs" role="group" aria-label="Anzahl je Status">
+      {MITGLIED_STATI.map((status) => {
+        const inStatus = aktive.filter((m) => m.status === status);
+        const emails = inStatus
+          .map((m) => m.email)
+          .filter((e): e is string => !!e)
+          .sort((a, b) => a.localeCompare(b, 'de', { sensitivity: 'base' }))
+          .join('\n');
+        const aktiv = gewaehlt.includes(status);
+        const farbe = `var(--mantine-color-${BADGE_FARBE[status]}-filled)`;
+        return (
+          <Box key={status} pos="relative">
+            <UnstyledButton
+              aria-pressed={aktiv}
+              onClick={() => onUmschalten(status)}
+              w="100%"
+              h="100%"
+              p="sm"
+              style={{
+                borderRadius: 'var(--mantine-radius-md)',
+                border: `1px solid ${aktiv ? farbe : 'var(--mantine-color-default-border)'}`,
+                // Thickens the border of a chosen tile without moving the content.
+                boxShadow: aktiv ? `inset 0 0 0 2px ${farbe}` : undefined,
+                background: aktiv
+                  ? `var(--mantine-color-${BADGE_FARBE[status]}-light)`
+                  : 'var(--mantine-color-body)',
+              }}
+            >
+              <Text
+                component="span"
+                display="block"
+                fz="xl"
+                fw={700}
+                c={BADGE_FARBE[status]}
+                lh={1.2}
+                mih={kopieren ? 42 : undefined}
               >
-                {MITGLIED_STATUS_MEHRZAHL[status]} ({emails.length})
-              </Menu.Item>
-            ))}
-          </Menu.Dropdown>
-        </Menu>
-      )}
-    </Stack>
+                {inStatus.length}
+              </Text>
+              <Text component="span" display="block" size="sm" c="dimmed">
+                {MITGLIED_STATUS_MEHRZAHL[status]}
+              </Text>
+            </UnstyledButton>
+            {/* A sibling on top of the tile: copying does not change the filter. */}
+            {kopieren && (
+              <CopyButton value={emails} timeout={1500}>
+                {({ copied, copy }) => (
+                  <ActionIcon
+                    pos="absolute"
+                    top="var(--mantine-spacing-sm)"
+                    right="var(--mantine-spacing-sm)"
+                    variant="subtle"
+                    color={copied ? 'teal' : 'gray'}
+                    size={42}
+                    onClick={copy}
+                    disabled={emails === ''}
+                    aria-label={`E-Mail-Adressen der ${MITGLIED_STATUS_MEHRZAHL[status]} kopieren`}
+                  >
+                    {copied ? <IconCheck size={20} /> : <IconCopy size={20} />}
+                  </ActionIcon>
+                )}
+              </CopyButton>
+            )}
+          </Box>
+        );
+      })}
+    </SimpleGrid>
   );
 }
 
@@ -167,6 +190,11 @@ export function MitgliederPage() {
   const [aufsteigend, setAufsteigend] = useState(true);
   const [mitDeaktivierten, setMitDeaktivierten] = useState(false);
   const [pushFilter, setPushFilter] = useState<string>('alle');
+  const [statusFilter, setStatusFilter] = useState<MitgliedStatus[]>([]);
+  const statusUmschalten = (status: MitgliedStatus) =>
+    setStatusFilter((alt) =>
+      alt.includes(status) ? alt.filter((s) => s !== status) : [...alt, status],
+    );
   const zeigeDeaktivierte = istAdmin && mitDeaktivierten;
   // Own cache entry: the default `['mitglieder']` list feeds the pickers and must never contain deactivated members.
   const mitglieder = useQuery({
@@ -189,6 +217,7 @@ export function MitgliederPage() {
   };
 
   const treffer = (mitglieder.data ?? [])
+    .filter((m) => statusFilter.length === 0 || statusFilter.includes(m.status))
     .filter((m) =>
       `${m.vorname} ${m.nachname} ${m.username ?? ''} ${m.email ?? ''}`
         .toLowerCase()
@@ -221,7 +250,14 @@ export function MitgliederPage() {
           w={{ base: '100%', sm: 280 }}
         />
       </Flex>
-      {mitglieder.data && <StatusUebersicht mitglieder={mitglieder.data} kopieren={istAdmin} />}
+      {mitglieder.data && (
+        <StatusUebersicht
+          mitglieder={mitglieder.data}
+          kopieren={istAdmin}
+          gewaehlt={statusFilter}
+          onUmschalten={statusUmschalten}
+        />
+      )}
       {istAdmin && (
         <Group align="flex-end" gap="md">
           <Select

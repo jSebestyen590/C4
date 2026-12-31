@@ -373,7 +373,7 @@ test('Mitglied reicht E-Rechnung (XML) ein und sieht lesbare Ansicht', async ({
     await expect(page.getByRole('link', { name: 'Original herunterladen' })).toBeVisible();
 
     await page.getByLabel('Betrag').fill('199,46');
-    await page.getByRole('combobox', { name: 'Geschäft' }).fill(kennung.name);
+    await page.getByRole('combobox', { name: 'Rechnungssteller' }).fill(kennung.name);
     await page.getByRole('button', { name: 'Einreichen' }).click();
 
     await expect(page).toHaveURL(/\/belege$/);

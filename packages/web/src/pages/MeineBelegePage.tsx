@@ -27,6 +27,7 @@ import { KennzahlKachel, tageAnzeige } from '../KennzahlKachel';
 import { KlickKarte } from '../KartenOderTabelle';
 import { InfoHinweis } from '../InfoHinweis';
 import { HILFE } from '../finanzenHilfe';
+import { useBreit } from '../useBreit';
 
 const GEBUCHT_VON: Gegendert = {
   maennlich: 'Vom Finanzer gebucht',
@@ -58,7 +59,7 @@ export function EinreichungKarte({ e }: Readonly<{ e: EinreichungDto }>) {
         <Group justify="space-between" wrap="nowrap" align="flex-start">
           <Stack gap={0} style={{ minWidth: 0 }}>
             <Text fw={600} truncate>
-              {e.rechnungssteller ?? 'Ohne Geschäft'}
+              {e.rechnungssteller ?? 'Ohne Rechnungssteller'}
             </Text>
             <Text c="dimmed" size="sm">
               {datumDe(e.belegdatum)}
@@ -152,12 +153,9 @@ export function auslagenSaetze(offenCent: number, anzahl: number, summeCent: num
 export function MeineAuslagenKarte({
   a,
   einreichungen,
-  anfangsOffen = false,
 }: Readonly<{
   a: MeineAuslagenDto | null;
   einreichungen: readonly EinreichungDto[];
-  /** The figures start unfolded (tests render without clicking). */
-  anfangsOffen?: boolean;
 }>) {
   const jahr = a?.jahr.jahr ?? Number(heuteBerlin().slice(0, 4));
   const offen = einreichungen.filter((e) => e.status === 'eingereicht');
@@ -166,8 +164,45 @@ export function MeineAuslagenKarte({
   const offenCent = a?.offenCent ?? 0;
   const anzahl = (a?.offenAnzahl ?? 0) + offen.length;
   const tage = a ? (a.jahr.verzoegerungEinreichung ?? a.jahr.verzoegerungBeleg) : null;
-  const [kennzahlen, setKennzahlen] = useState(anfangsOffen);
+  // From `sm` on the figures are always shown; on phones they start folded away behind a button.
+  const breit = useBreit();
+  const [kennzahlen, setKennzahlen] = useState(false);
   const { satz, zusatz } = auslagenSaetze(offenCent, offen.length, summe(offen));
+  const kacheln = (
+    // Phone: the two-line tiles take the full width, the others share a row.
+    <Grid aria-label="Meine Auslagen">
+      <Grid.Col span={{ base: 12, sm: 6, lg: 3 }}>
+        <KennzahlKachel
+          label={offenCent < 0 ? 'Du schuldest' : 'Offen'}
+          wert={<GebuchtEingereicht gebucht={Math.abs(offenCent)} eingereicht={summe(offen)} />}
+          zusatz={
+            anzahl === 0
+              ? 'nichts offen'
+              : `${anzahl} ${anzahl === 1 ? 'Beleg' : 'Belege'}${
+                  a?.aeltesteOffen
+                    ? `, älteste gebuchte seit ${a.aeltesteOffen.tage} ${a.aeltesteOffen.tage === 1 ? 'Tag' : 'Tagen'}`
+                    : ''
+                }`
+          }
+        />
+      </Grid.Col>
+      <Grid.Col span={{ base: 12, sm: 6, lg: 3 }}>
+        <KennzahlKachel
+          label={`Ausgelegt ${jahr}`}
+          wert={<GebuchtEingereicht gebucht={a?.jahr.summeCent ?? 0} eingereicht={summe(imJahr)} />}
+        />
+      </Grid.Col>
+      <Grid.Col span={{ base: 6, lg: 3 }}>
+        <KennzahlKachel
+          label={`Erstattet ${jahr}`}
+          wert={centAnzeigen(a?.jahr.erstattetCent ?? 0)}
+        />
+      </Grid.Col>
+      <Grid.Col span={{ base: 6, lg: 3 }}>
+        <KennzahlKachel label="Ø bis zur Erstattung" wert={tageAnzeige(tage)} />
+      </Grid.Col>
+    </Grid>
+  );
   return (
     <Stack gap="xs">
       <Group gap={4}>
@@ -182,51 +217,21 @@ export function MeineAuslagenKarte({
           {zusatz}
         </Text>
       )}
-      <Button
-        variant="subtle"
-        aria-expanded={kennzahlen}
-        onClick={() => setKennzahlen((k) => !k)}
-        style={{ alignSelf: 'flex-start' }}
-      >
-        {kennzahlen ? 'Kennzahlen ausblenden' : 'Kennzahlen anzeigen'}
-      </Button>
-      <Collapse expanded={kennzahlen}>
-        {/* Phone: the two-line tiles take the full width, the others share a row. */}
-        <Grid aria-label="Meine Auslagen">
-          <Grid.Col span={{ base: 12, sm: 6, lg: 3 }}>
-            <KennzahlKachel
-              label={offenCent < 0 ? 'Du schuldest' : 'Offen'}
-              wert={<GebuchtEingereicht gebucht={Math.abs(offenCent)} eingereicht={summe(offen)} />}
-              zusatz={
-                anzahl === 0
-                  ? 'nichts offen'
-                  : `${anzahl} ${anzahl === 1 ? 'Beleg' : 'Belege'}${
-                      a?.aeltesteOffen
-                        ? `, älteste gebuchte seit ${a.aeltesteOffen.tage} ${a.aeltesteOffen.tage === 1 ? 'Tag' : 'Tagen'}`
-                        : ''
-                    }`
-              }
-            />
-          </Grid.Col>
-          <Grid.Col span={{ base: 12, sm: 6, lg: 3 }}>
-            <KennzahlKachel
-              label={`Ausgelegt ${jahr}`}
-              wert={
-                <GebuchtEingereicht gebucht={a?.jahr.summeCent ?? 0} eingereicht={summe(imJahr)} />
-              }
-            />
-          </Grid.Col>
-          <Grid.Col span={{ base: 6, lg: 3 }}>
-            <KennzahlKachel
-              label={`Erstattet ${jahr}`}
-              wert={centAnzeigen(a?.jahr.erstattetCent ?? 0)}
-            />
-          </Grid.Col>
-          <Grid.Col span={{ base: 6, lg: 3 }}>
-            <KennzahlKachel label="Ø bis zur Erstattung" wert={tageAnzeige(tage)} />
-          </Grid.Col>
-        </Grid>
-      </Collapse>
+      {breit ? (
+        kacheln
+      ) : (
+        <>
+          <Button
+            variant="subtle"
+            aria-expanded={kennzahlen}
+            onClick={() => setKennzahlen((k) => !k)}
+            style={{ alignSelf: 'flex-start' }}
+          >
+            {kennzahlen ? 'Kennzahlen ausblenden' : 'Kennzahlen anzeigen'}
+          </Button>
+          <Collapse expanded={kennzahlen}>{kacheln}</Collapse>
+        </>
+      )}
     </Stack>
   );
 }
