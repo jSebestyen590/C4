@@ -26,6 +26,9 @@ Dialoge und Hinweise, Wörter, Rich-Text und Vollbild-Overlays, Sortieren, Entw�
   Enter springt per Tastatur zum nächsten Feld.
 - `Popover` (und damit Dropdowns von Select/MultiSelect/Autocomplete/TagsInput, Menüs): `floatingStrategy: 'fixed'`, damit
   Listen in Modal/Drawer nach dem kurzen iOS-Fokus-Scroll nicht versetzt sitzen.
+- `Combobox` (Listen von Select/MultiSelect/Autocomplete/TagsInput): Auf Touch-Geräten darf die Liste auch offen die Seite wechseln
+  (Mantine friert sie sonst beim Öffnen ein) und wird nur so hoch wie der sichtbare Platz (`maxDropdownHeight` im Theme), damit sie nicht hinter der
+  Handytastatur liegt. Wer `comboboxProps.middlewares` oder `maxDropdownHeight` setzt, hebt das auf.
 - Kein `inputMode` an Selects: Nicht durchsuchbare sind `readOnly` und öffnen keine Tastatur, durchsuchbare sollen sie
   am Handy öffnen.
 - 42px-Touch-Ziele für `CloseButton`, `InputClearButton` (aria-label „Leeren“; das Kreuz eines `Select` ist `aria-hidden`, für Specs `clearButtonProps` mit eigenem Namen und `'aria-hidden': false` setzen), `Tabs`, `Switch`, `SegmentedControl`

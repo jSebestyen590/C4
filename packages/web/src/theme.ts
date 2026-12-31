@@ -16,10 +16,19 @@ import {
   Switch,
   Tabs,
   CloseButton,
+  Combobox,
   Textarea,
   TagsInput,
   TextInput,
 } from '@mantine/core';
+
+/**
+ * Lists of Select, MultiSelect, ... next to the on-screen keyboard: Mantine freezes the side (below / above)
+ * when the list opens, which is before the keyboard is up, so the list stayed hidden behind it. On touch
+ * devices the side may change while the list is open, and the list is only as high as the visible space.
+ */
+const TOUCH = globalThis.matchMedia?.('(pointer: coarse)')?.matches ?? false;
+const LISTEN_HOEHE = 'min(220px, var(--liste-platz, 220px))';
 
 // Mobile first: "md" inputs/buttons are 42px tall (our minimum tap target) with a 16px font (iOS Safari zooms
 // into inputs with a smaller font on focus).
@@ -68,6 +77,24 @@ export const theme = createTheme({
     // (autoUpdate gets no scroll event for it). A fixed dropdown moves with the fixed Modal/Drawer, and Floating
     // UI corrects fixed positions for the visual viewport offset.
     Popover: Popover.extend({ defaultProps: { floatingStrategy: 'fixed' } }),
+    Combobox: Combobox.extend({
+      defaultProps: TOUCH
+        ? {
+            preventPositionChangeWhenVisible: false,
+            middlewares: {
+              size: {
+                padding: 10,
+                // At least two options, even when there is hardly any space.
+                apply: ({ availableHeight, elements }) =>
+                  elements.floating.style.setProperty(
+                    '--liste-platz',
+                    `${Math.max(availableHeight - 10, 84)}px`,
+                  ),
+              },
+            },
+          }
+        : {},
+    }),
     Tabs: Tabs.extend({ styles: { tab: { minHeight: '2.625rem' } } }),
     // Segments are tapped on their label: 42px touch target (Mantine's md is ~33px).
     SegmentedControl: SegmentedControl.extend({
@@ -88,16 +115,28 @@ export const theme = createTheme({
     // No opening on (keyboard) focus: Enter then moves to the next field instead of picking the
     // highlighted option; a click or typing still opens the dropdown.
     Select: Select.extend({
-      defaultProps: { size: 'md', autoComplete: 'off', openOnFocus: false },
+      defaultProps: {
+        size: 'md',
+        autoComplete: 'off',
+        openOnFocus: false,
+        maxDropdownHeight: LISTEN_HOEHE,
+      },
     }),
-    Autocomplete: Autocomplete.extend({ defaultProps: { size: 'md' } }),
+    Autocomplete: Autocomplete.extend({
+      defaultProps: { size: 'md', maxDropdownHeight: LISTEN_HOEHE },
+    }),
     NumberInput: NumberInput.extend({ defaultProps: { size: 'md' } }),
     // Like Select: no opening on focus (a dialog's autofocus would cover its buttons with the list);
     // a click, the chevron or typing opens it.
     MultiSelect: MultiSelect.extend({
-      defaultProps: { size: 'md', autoComplete: 'off', openOnFocus: false },
+      defaultProps: {
+        size: 'md',
+        autoComplete: 'off',
+        openOnFocus: false,
+        maxDropdownHeight: LISTEN_HOEHE,
+      },
     }),
-    TagsInput: TagsInput.extend({ defaultProps: { size: 'md' } }),
+    TagsInput: TagsInput.extend({ defaultProps: { size: 'md', maxDropdownHeight: LISTEN_HOEHE } }),
     Checkbox: Checkbox.extend({ defaultProps: { size: 'md' } }),
     // md is 32px high: 42px touch target.
     Chip: Chip.extend({
