@@ -93,6 +93,23 @@ describe('zeitfensterAnzeigen', () => {
       'Fr, 13.11. bis 12:00',
     );
   });
+
+  it('adds the year for days outside the current year', () => {
+    expect(zeitfensterAnzeigen({ datum: '2028-11-28', ab: '16:00', bis: '18:00' }, heute)).toBe(
+      'Di, 28.11.2028 16:00–18:00',
+    );
+    expect(zeitfensterAnzeigen({ datum: '2025-11-13', ab: null, bis: '12:00' }, heute)).toBe(
+      'Do, 13.11.2025 bis 12:00',
+    );
+  });
+
+  it('keeps heute / morgen across the turn of the year', () => {
+    const silvester = '2026-12-31';
+    const am = (datum: string) => zeitfensterAnzeigen({ datum, ab: null, bis: null }, silvester);
+    expect(am('2026-12-31')).toBe('heute im Laufe des Tages');
+    expect(am('2027-01-01')).toBe('morgen im Laufe des Tages');
+    expect(am('2027-01-02')).toBe('Sa, 02.01.2027 im Laufe des Tages');
+  });
 });
 
 describe('erwarteteHalter', () => {

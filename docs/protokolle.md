@@ -159,7 +159,8 @@ Events, auf die das alte Protokoll zeigt.
 ## Aktionen beim Abschließen
 
 Beim Abschließen führt das Protokoll die Aktionen seiner Bausteine aus (Events, Status, Posten, Todos). Regeln und Ablauf
-stehen in [protokolle/aktionen.md](./protokolle/aktionen.md).
+stehen in [protokolle/aktionen.md](./protokolle/aktionen.md). Die Karte „Aktionen“ eines abgeschlossenen Protokolls steht
+unter dem Dokument.
 
 ## Offizielles Protokoll
 

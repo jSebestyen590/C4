@@ -22,6 +22,7 @@ export function BestandAbschnitt({
   katalog,
   gebinde,
   platzhalter,
+  vorhanden,
   mhdFehler,
   dauerhaft = true,
   onChange,
@@ -34,6 +35,8 @@ export function BestandAbschnitt({
   gebinde: Gebinde[];
   /** Grey placeholder of an input (the Inventur shows the expected stock). */
   platzhalter?: (wareId: string, gebindeId: string, mhd: string | null) => string;
+  /** Current stock of a Ware on this node, shown under its name (Einlagerung). */
+  vorhanden?: (wareId: string) => string | null;
   /** Rows whose MHD input is marked as missing. */
   mhdFehler?: (zeile: Zeile) => boolean;
   /** Offer "Dauerhaft in die Liste aufnehmen" when adding a Ware. */
@@ -112,6 +115,7 @@ export function BestandAbschnitt({
               platzhalter={
                 platzhalter && ((gebindeId, mhd) => platzhalter(ware.id, gebindeId, mhd))
               }
+              vorhanden={erste ? vorhanden?.(ware.id) : null}
               mhdFehler={mhdFehler?.(zeile)}
               aktionen={aktionen}
               onAnzahl={(gebindeId, wert) =>

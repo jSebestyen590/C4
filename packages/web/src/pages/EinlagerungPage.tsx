@@ -2,7 +2,13 @@ import { Alert, Box, Button } from '@mantine/core';
 import { useMutation } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { einlagerungenSchema, ifcoPlatzHatIfcosFehler, pfad, tiefensuche } from '@c4/shared';
+import {
+  bestandAnzeigen,
+  einlagerungenSchema,
+  ifcoPlatzHatIfcosFehler,
+  pfad,
+  tiefensuche,
+} from '@c4/shared';
 import { useApi } from '../api';
 import { BestandAbschnitt } from '../BestandAbschnitt';
 import { BuchungsFuss, zeitpunktIso } from '../BuchungsFuss';
@@ -62,6 +68,14 @@ export function EinlagerungPage() {
   }
   const zustandVon = (lid: string): KnotenZustand =>
     zustaende?.[lid] ?? { zeilen: [], extra: [], inListe: [] };
+
+  /** Current stock of a Ware on the node itself, or null when there is none. */
+  const vorhanden = (lid: string, wareId: string): string | null => {
+    const posten = daten.bestand.filter(
+      (b) => b.lagerortId === lid && b.wareId === wareId && b.menge !== 0,
+    );
+    return posten.length > 0 ? bestandAnzeigen(posten, daten.gebinde) : null;
+  };
 
   const mhdFehlt = (z: Zeile, ware: WareInfo | undefined) =>
     !!ware && ware.mhdArt !== 'keins' && hatMenge(z) && !z.mhd;
@@ -138,6 +152,7 @@ export function EinlagerungPage() {
             katalog={daten.katalog}
             gebinde={daten.gebinde}
             dauerhaft={false}
+            vorhanden={(wareId) => vorhanden(k.id, wareId)}
             mhdFehler={(z) => versucht && mhdFehlt(z, daten.waren.get(z.wareId))}
             onChange={(f) =>
               setZustaende((alt) =>

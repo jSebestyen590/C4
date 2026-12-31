@@ -196,12 +196,19 @@ export function TodosPage() {
           Todo anlegen
         </Button>
       </Group>
+      <Text c="dimmed" size="sm">
+        Todos, für die du zuständig bist, auch aus Protokollen.
+      </Text>
       {todos.isPending && <Loader m="md" aria-label="Todos werden geladen" />}
       {todos.isError && <Alert color="red">Die Todos konnten nicht geladen werden.</Alert>}
       {todos.data && (
         <>
           <Title order={3}>Offen</Title>
-          {offen.length === 0 ? <Text c="dimmed">Keine offenen Todos.</Text> : offen.map(karte)}
+          {offen.length === 0 ? (
+            <Text c="dimmed">Du hast keine offenen Todos.</Text>
+          ) : (
+            offen.map(karte)
+          )}
           {fertig.length > 0 && (
             <>
               <Button

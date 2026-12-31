@@ -53,7 +53,7 @@ Navigation: „Themen“ steht mit „Protokolle“ unter dem ausklappbaren Eint
 
 - **`/themen`:** Umschalter „Offen“ / „Abgeschlossen“; Karten auf dem Handy, Tabelle ab `sm`, ganze Karte klickbar: Titel,
   Einreicher:in (`StatusName`, ohne Link), Datum, Kommentar-Anzahl; abgeschlossene zusätzlich „durch Protokoll vom …“ bzw.
-  „außerhalb abgeschlossen“. Button „Thema einreichen“.
+  „außerhalb abgeschlossen“. Button „Thema einreichen“, darunter ein Satz zur Seite; ohne offene Themen lädt der Leertext zum Einreichen ein.
 - **`/themen/neu`, `/themen/:id/bearbeiten`:** Titel, Beschreibung (`Textarea`, wächst mit). Nach dem Speichern ersetzt (`replace`) die Detailseite das Formular.
 - **`/themen/:id`:** Kopf (Titel, Status, Einreicher:in ohne Link, Beschreibung), Aktionen je Recht (Bearbeiten, Abschließen / Wieder
   öffnen, Löschen mit Bestätigung; die Flags `kannBearbeiten`, `kannStatusAendern`, `kannLoeschen` kommen vom Server), Abschnitt

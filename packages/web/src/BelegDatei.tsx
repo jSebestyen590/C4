@@ -306,8 +306,13 @@ export function BelegDateiFeld({
         >
           <Stack align="center" gap="sm">
             <Text ta="center" c="dimmed" size="sm">
-              Datei hierher ziehen oder wählen (PDF, JPEG, PNG, HEIC, XML-E-Rechnung; höchstens 20
-              MB).
+              <Text span inherit hiddenFrom="lg">
+                Datei wählen
+              </Text>
+              <Text span inherit visibleFrom="lg">
+                Datei hierher ziehen oder wählen
+              </Text>{' '}
+              (PDF, JPEG, PNG, HEIC, XML-E-Rechnung; höchstens 20 MB).
             </Text>
             <Group justify="center">
               <Button
@@ -339,6 +344,9 @@ export function BelegDateiFeld({
                 Langen Bon scannen
               </Button>
             </Group>
+            <Text ta="center" c="dimmed" size="sm" hiddenFrom="lg">
+              Für lange Kassenbons: Du fotografierst sie in Abschnitten, daraus wird ein PDF.
+            </Text>
           </Stack>
         </Paper>
       )}

@@ -4,14 +4,16 @@ import {
   Box,
   Button,
   Checkbox,
+  Collapse,
   Group,
   Paper,
   Radio,
   Stack,
   Text,
   Title,
+  UnstyledButton,
 } from '@mantine/core';
-import { IconCheck } from '@tabler/icons-react';
+import { IconCheck, IconChevronDown, IconChevronUp } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { NeuerTabLink } from '../NeuerTabLink';
@@ -182,6 +184,8 @@ export function AktionenKarte({
   onAusfuehren,
   zusaetzlich = [],
   onZusaetzlich = () => {},
+  offen = false,
+  onOffen = () => {},
 }: Readonly<{
   aktionen: readonly ProtokollAktionDto[];
   /** Id of the Aktion that is running now (its button spins), or null. */
@@ -192,42 +196,59 @@ export function AktionenKarte({
   /** Ids of Aktionen with a Serienevent that are created in addition instead of replacing it. */
   zusaetzlich?: readonly string[];
   onZusaetzlich?: (neu: string[]) => void;
+  /** Unfolded by the reader; with something left to run the card is always unfolded. */
+  offen?: boolean;
+  onOffen?: (offen: boolean) => void;
 }>) {
   if (aktionen.length === 0) return null;
+  const laeuft = aktionen.some(aktionLaeuft);
+  const aufgeklappt = laeuft || offen;
+  const titel = <Title order={4}>Aktionen ({aktionen.length})</Title>;
   return (
     <Paper withBorder p="md" radius="md" data-druck="aus">
       <Stack gap="sm">
-        <Title order={4}>Aktionen</Title>
-        <Stack gap="md" component="ul" m={0} p={0} style={{ listStyle: 'none' }}>
-          {aktionen.map((a) => (
-            <li key={a.id}>
-              <Stack gap={4}>
-                <Text style={{ overflowWrap: 'anywhere' }}>{a.text}</Text>
-                <Vorlaeufig aktion={a} />
-                <AktionBezug aktion={a} />
-                <SerieWahl
-                  aktion={a}
-                  zusaetzlich={zusaetzlich}
-                  onZusaetzlich={onZusaetzlich}
-                  disabled={!aktionLaeuft(a)}
-                />
-                <AktionZustand aktion={a} />
-                {aktionLaeuft(a) && (
-                  <Box>
-                    <Button
-                      variant={a.zustand === 'fehler' ? 'filled' : 'default'}
-                      loading={laeuftId === a.id}
-                      disabled={gesperrt && laeuftId !== a.id}
-                      onClick={() => onAusfuehren(a.id)}
-                    >
-                      {a.zustand === 'fehler' ? 'Erneut versuchen' : 'Ausführen'}
-                    </Button>
-                  </Box>
-                )}
-              </Stack>
-            </li>
-          ))}
-        </Stack>
+        {laeuft ? (
+          titel
+        ) : (
+          <UnstyledButton mih={42} aria-expanded={aufgeklappt} onClick={() => onOffen(!offen)}>
+            <Group justify="space-between" wrap="nowrap">
+              {titel}
+              {aufgeklappt ? <IconChevronUp size={20} /> : <IconChevronDown size={20} />}
+            </Group>
+          </UnstyledButton>
+        )}
+        <Collapse expanded={aufgeklappt}>
+          <Stack gap="md" component="ul" m={0} p={0} style={{ listStyle: 'none' }}>
+            {aktionen.map((a) => (
+              <li key={a.id}>
+                <Stack gap={4}>
+                  <Text style={{ overflowWrap: 'anywhere' }}>{a.text}</Text>
+                  <Vorlaeufig aktion={a} />
+                  <AktionBezug aktion={a} />
+                  <SerieWahl
+                    aktion={a}
+                    zusaetzlich={zusaetzlich}
+                    onZusaetzlich={onZusaetzlich}
+                    disabled={!aktionLaeuft(a)}
+                  />
+                  <AktionZustand aktion={a} />
+                  {aktionLaeuft(a) && (
+                    <Box>
+                      <Button
+                        variant={a.zustand === 'fehler' ? 'filled' : 'default'}
+                        loading={laeuftId === a.id}
+                        disabled={gesperrt && laeuftId !== a.id}
+                        onClick={() => onAusfuehren(a.id)}
+                      >
+                        {a.zustand === 'fehler' ? 'Erneut versuchen' : 'Ausführen'}
+                      </Button>
+                    </Box>
+                  )}
+                </Stack>
+              </li>
+            ))}
+          </Stack>
+        </Collapse>
       </Stack>
     </Paper>
   );

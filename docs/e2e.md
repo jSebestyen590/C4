@@ -152,7 +152,11 @@ Prod-Release darf der dev-Bestand gelöscht werden.
 
 `umfragen.spec.ts`: Umfrage anlegen und löschen. Einziger Kreis ist Testuser2; eine Route bricht jedes Anlegen mit anderem Kreis ab (Pushs). Reste werden in `finally` über den Titel gelöscht. „Typwechsel mit und ohne Eingaben“ sendet nie ab.
 
-`ausleihen.spec.ts`: Beginn nach erfasster Rückgabe wird abgelehnt. Eigene Lagerorte, Inventar-Kategorie und Gegenstand (Präfix `E2E`) entstehen per API; in `finally` werden Ausleihe, Plätze, Gegenstand, Kategorie und Lagerorte gelöscht.
+`ausleihen.spec.ts`: „Ausleihe: Beginn nach Rückgabe“ (abgelehnt), „Verleihen mit Vormerkung“ (die Vormerkung ist eine per API angelegte Ausleihe mit Beginn in der Zukunft) und „Zurück nach dem Verleihen“. Eigene Lagerorte, Inventar-Kategorie und Gegenstände (Präfix `E2E`) entstehen per API; in `finally` werden Ausleihen (am Kommentar bzw. Empfänger „E2E Test …“ erkannt), Plätze, Gegenstände, Kategorie und Lagerorte gelöscht.
+
+`ware-buchen.spec.ts`: Ware einlagern und entnehmen. Ware, Warengruppe und Lagerort (Präfix `E2E`) entstehen per API, ein vorhandenes Kasten-Gebinde wird mitbenutzt. In `finally` werden die Buchungen (`DELETE /api/bestand/vorgaenge/:id`), dann Ware, Warengruppe und Lagerort gelöscht.
+
+`protokoll-aktionen.spec.ts`: Protokoll abschließen und Aktionen später ausführen. Sitzung samt Entwurf per API; der Inhalt der Vorlage wird per API durch ein Thema mit zwei Todos (nur Testuser2) ersetzt, damit keine Aktionen aus früheren Sitzungen dazukommen. Sitzung und Protokoll werden in `finally` gelöscht. Die beiden Todos lassen sich nicht löschen (Herkunft Protokoll): Sie werden abgehakt und bleiben bei Testuser2 stehen.
 
 `inventur.spec.ts`: Inventur starten und verwerfen auf einem eigenen Lagerort oberster Ebene, ohne aufblitzende Fehlermeldung. Fremde offene Inventuren stören nicht (gesperrt sind nur über- und untergeordnete Orte) und werden nie angefasst.
 

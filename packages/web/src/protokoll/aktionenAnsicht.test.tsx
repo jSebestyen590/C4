@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import type { ProtokollAktionDto } from '@c4/shared';
 import { AktionenAuswahl, AktionenKarte } from './AktionenAnsicht';
+import { offeneAktionenText } from './aktionenLogik';
 
 const basis: ProtokollAktionDto = {
   id: 'a:event.anlegen',
@@ -149,11 +150,35 @@ describe('AktionenKarte', () => {
         onAusfuehren={() => undefined}
       />,
     );
-    expect(html).toContain('>Aktionen<');
+    expect(html).toContain('Aktionen (');
+    expect(html).not.toContain('aria-expanded'); // unfolded and without toggle while open
     expect(html.match(/Ausführen</g)).toHaveLength(2); // the two open ones
     expect(html).toContain('Erneut versuchen');
     expect(html).toContain('Nicht ausführbar: Keine Person gewählt');
     expect(html).toContain('Fehlgeschlagen: Posten nicht gefunden');
+  });
+
+  it('is folded behind a toggle when nothing is left to run', () => {
+    const fertig = [{ ...basis, zustand: 'erledigt' as const, erledigt: true }];
+    const karte = (offen: boolean) =>
+      rendern(
+        <AktionenKarte
+          aktionen={fertig}
+          laeuftId={null}
+          gesperrt={false}
+          onAusfuehren={() => undefined}
+          offen={offen}
+        />,
+      );
+    expect(karte(false)).toContain('aria-expanded="false"');
+    expect(karte(false)).toContain('Aktionen (1)');
+    expect(karte(true)).toContain('aria-expanded="true"');
+  });
+
+  it('counts the open and failed Aktionen for the hint above the document', () => {
+    expect(offeneAktionenText(liste)).toBe('3 Aktionen offen');
+    expect(offeneAktionenText([basis])).toBe('1 Aktion offen');
+    expect(offeneAktionenText([{ ...basis, zustand: 'erledigt' }])).toBeNull();
   });
 
   it('shows a done Aktion with its text, the result message and the event link', () => {
@@ -184,6 +209,7 @@ describe('AktionenKarte', () => {
         laeuftId={null}
         gesperrt={false}
         onAusfuehren={() => undefined}
+        offen
       />,
     );
     expect(html).toContain('Event „Test“ am 20.11.2026 im Kalender anlegen');

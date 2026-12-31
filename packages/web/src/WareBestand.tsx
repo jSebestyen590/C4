@@ -2,6 +2,7 @@ import { Group, Paper, Stack, Text } from '@mantine/core';
 import {
   bestandAnzeigen,
   gebindeBezeichnung,
+  gebindeKurz,
   mhdAnzeigen,
   pfad,
   vergleicheGebinde,
@@ -22,6 +23,10 @@ export function WareBestand({
   const name = (id: string) => {
     const g = gebinde.find((x) => x.id === id);
     return g ? gebindeBezeichnung(g, gebinde) : '?';
+  };
+  const einheit = (id: string, menge: number) => {
+    const g = gebinde.find((x) => x.id === id);
+    return g ? gebindeKurz(g, menge) : '';
   };
   const vergleiche = (a: string, b: string) => {
     const ga = gebinde.find((g) => g.id === a);
@@ -68,7 +73,7 @@ export function WareBestand({
                       c={p.menge < 0 ? 'red' : undefined}
                       style={{ whiteSpace: 'nowrap' }}
                     >
-                      {p.menge}
+                      {p.menge} {einheit(p.gebindeId, p.menge)}
                     </Text>
                   </Group>
                 );

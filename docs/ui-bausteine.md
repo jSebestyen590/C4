@@ -109,12 +109,18 @@ Dialoge und Hinweise, Wörter, Rich-Text und Vollbild-Overlays, Sortieren, Entw�
 
 - `StatusName` (`StatusAnzeige.tsx`): jede Erwähnung eines Mitglieds, fett in Statusfarbe, mit `mitgliedLink` (`mitglied.ts`)
   zur Mitgliedsseite. Daneben `StatusBadge`, `StatusTitel`, `StatusFeld`, `useStatusFarbe`.
-- `mitglied.ts`: `anzeigename`, `mitgliedName`, `nebenname` (Username mit Fallback auf den Namen), `kontaktangaben`.
+- `mitglied.ts`: `anzeigename`, `mitgliedName`, `nebenname` (Username mit Fallback auf den Namen, ganz ohne Namen „Ohne Namen“ = `OHNE_NAMEN`; `anzeigename` nimmt davor die E-Mail), `kontaktangaben`.
 - `KontaktkanalIcons`, `KontaktkanalAuswahl`, `KontaktSpeichernButton` (`KontaktkanalIcons.tsx`), `ProfilbildAnzeige`,
   `RollenAnzeige`.
 
 ## Listen und Layout
 
+- `FilterBereich` (`FilterBereich.tsx`): Filter einer Liste. Unter `sm` ein Knopf „Filter“ (Badge mit der Zahl aktiver Filter,
+  `aria-label` „2 aktiv“) mit Collapse, ab `sm` die Kinder direkt. Props `aktiv`, `children`, optional `neben` (immer sichtbar, unter `sm` in einer Zeile
+  mit dem Knopf, etwa „Sortieren nach“). Die Suche bleibt außerhalb.
+  Genutzt in `ProtokollSuchePage` und `InventarPage`.
+- `useBreit` (`useBreit.ts`): wahr ab `sm`, schon beim ersten Rendern (kein Flackern), wenn sich Inhalt statt nur CSS
+  unterscheidet.
 - `KennzahlKachel`, `tageAnzeige` (`KennzahlKachel.tsx`): kleine Karte mit Bezeichnung, großem Wert und Zusatzzeile in einem
   `SimpleGrid` (Auswertung „Auslagen“, „Meine Belege“); `tageAnzeige` formatiert „12,5 Tage“.
 - `KartenOderTabelle` (`KartenOderTabelle.tsx`): Karten unter `sm`, Tabelle (in `Table.ScrollContainer` mit `minWidth`) ab
