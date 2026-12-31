@@ -146,6 +146,8 @@ export const HILFE = {
       'Das Archiv ist ein unveränderlicher Speicher außerhalb der Datenbank. „Nicht exportiert“ sind Buchungen, die noch nicht ins Archiv geschrieben wurden; das ist kein Fehler.',
   },
   buch: {
+    anfangssaldo:
+      'Der Saldo, der zu Beginn im Papierbuch auf der Seite stand (Übertrag). „Schulden“ heißt, die Person schuldet dem Verein Geld. Er zählt zum Saldo, aber nicht als Umsatz in der Rangliste, und es geht keine Benachrichtigung raus. Je Seite gibt es einen; ist er falsch, storniere ihn im Verlauf und trag ihn neu nach.',
     nummer:
       'Die Nummer der Buchseite. Sie ist unter allen aktiven Seiten eindeutig; archivierst du eine Seite, wird ihre Nummer wieder frei.',
     inhaber:
