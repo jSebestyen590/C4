@@ -297,7 +297,7 @@ function VorlageEditor({
           Abbrechen
         </Button>
         <Button loading={laeuft} onClick={() => void speichern()}>
-          Speichern
+          {vorlage ? 'Speichern' : 'Anlegen'}
         </Button>
       </Group>
     </Stack>

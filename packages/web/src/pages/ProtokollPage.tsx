@@ -33,7 +33,7 @@ import {
   type ProtokollDto,
   type ProtokollKopf as KopfDaten,
 } from '@c4/shared';
-import { AktionsMenue } from '../AktionsMenue';
+import { DetailAktionen } from '../AktionsMenue';
 import { useAuth } from '../auth';
 import { BestaetigenDialog } from '../BestaetigenDialog';
 import { useTabDrawerPfad } from '../TabDrawer';
@@ -519,7 +519,7 @@ function ProtokollAnsicht({
           <Button variant="default" leftSection={<IconPrinter size={18} />} onClick={drucken}>
             Drucken
           </Button>
-          <AktionsMenue
+          <DetailAktionen
             label="Weitere Aktionen"
             aktionen={[
               {

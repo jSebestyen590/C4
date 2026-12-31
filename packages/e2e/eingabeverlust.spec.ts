@@ -269,7 +269,12 @@ const faelle: Fall[] = [
   },
   ausleiheFall('Ausleihe neu', false),
   ausleiheFall('Ausleihe neu mit Gegenstand (?gegenstand=)', true),
-  textFall('Privatparty neu', () => 'privatpartys/neu', 'Anlass', ueberschrift('Neue Privatparty')),
+  textFall(
+    'Privatparty neu',
+    () => 'privatpartys/neu',
+    'Anlass',
+    ueberschrift('Privatparty anlegen'),
+  ),
   textFall(
     'Privatparty bearbeiten',
     () => `privatpartys/${daten.partyId}/bearbeiten`,
@@ -301,7 +306,7 @@ const faelle: Fall[] = [
     async (page) => await expect(page.getByLabel('Titel')).toHaveValue(FEEDBACK_TITEL),
     { benutzer: 'Testuser3' },
   ),
-  textFall('Anleitung neu', () => 'anleitungen/neu', 'Titel', ueberschrift('Neue Anleitung')),
+  textFall('Anleitung neu', () => 'anleitungen/neu', 'Titel', ueberschrift('Anleitung anlegen')),
   protokollFall(),
   textFall(
     'Thema neu',
@@ -535,7 +540,7 @@ test.describe('Speichern und Löschen ohne Dialog, mit Erfolgsmeldung', () => {
       await page.getByRole('option', { name: new RegExp(`E2E Person ${ZEIT}`) }).click();
       await page.getByLabel('Anlass').fill(`E2E Anlass Meldung ${ZEIT}`);
       await page.getByLabel('Datum').fill(datumIso(70));
-      await page.getByRole('button', { name: 'Anlegen' }).click();
+      await page.getByRole('button', { name: 'Anlegen', exact: true }).click();
       await expect(page).toHaveURL(detailUrl('privatpartys'));
       id = idAus(page, 'privatpartys');
       await expect(verwerfenDialog(page)).toHaveCount(0);
@@ -578,8 +583,7 @@ test.describe('Speichern und Löschen ohne Dialog, mit Erfolgsmeldung', () => {
       await erwarteGrueneMeldung(page, 'Das Feedback wurde gesendet.');
       await meldungenSchliessen(page);
 
-      await page.getByRole('button', { name: 'Feedback-Aktionen' }).first().click();
-      await page.getByRole('menuitem', { name: 'Bearbeiten' }).click();
+      await page.getByRole('link', { name: 'Bearbeiten', exact: true }).click();
       await page.getByLabel('Titel').fill(`${titel} geändert`);
       await page.getByRole('button', { name: 'Speichern' }).click();
       await expect(page).toHaveURL(new RegExp(`/feedback/${id}$`));
@@ -602,9 +606,9 @@ test.describe('Speichern und Löschen ohne Dialog, mit Erfolgsmeldung', () => {
 });
 
 test.describe('Privatparty ohne Wunschtermin', () => {
-  const HINWEIS = 'Zum Zusagen oder Umfrage erstellen fehlt ein Wunschtermin.';
+  const HINWEIS = 'Zum Zusagen oder für eine Umfrage fehlt ein Wunschtermin.';
 
-  test('Hinweis sichtbar, Zusagen und Umfrage erstellen gesperrt', async ({ page }) => {
+  test('Hinweis sichtbar, Zusagen und Umfrage anlegen gesperrt', async ({ page }) => {
     const muster = new RegExp(`/api/privatpartys/${daten.partyId}$`);
     await page.route(muster, async (route) => {
       if (route.request().method() !== 'GET') return route.continue();
@@ -617,7 +621,7 @@ test.describe('Privatparty ohne Wunschtermin', () => {
     await expect(page.getByText('Noch keine Wunschtermine.')).toBeVisible();
     const hinweis = page.getByText(new RegExp(`^${HINWEIS}`));
     await expect(hinweis).toBeVisible();
-    for (const name of ['Zusagen', 'Umfrage erstellen']) {
+    for (const name of ['Zusagen', 'Umfrage anlegen']) {
       const knopf = page.getByRole('button', { name, exact: true });
       await expect(knopf).toBeDisabled();
       await expect(knopf).toHaveAttribute('aria-describedby', 'privatparty-ohne-termine');
@@ -629,7 +633,7 @@ test.describe('Privatparty ohne Wunschtermin', () => {
     await expect(page.getByRole('heading', { name: 'Wunschtermine' })).toBeVisible();
     await expect(page.getByText(/fehlt ein Wunschtermin/)).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Zusagen', exact: true })).toBeEnabled();
-    await expect(page.getByRole('button', { name: 'Umfrage erstellen' })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Umfrage anlegen' })).toBeEnabled();
   });
 });
 

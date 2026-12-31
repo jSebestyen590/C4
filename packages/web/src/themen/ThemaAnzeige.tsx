@@ -22,7 +22,7 @@ export const ThemaStatusBadge = ({ status }: Readonly<{ status: ThemaListeDto['s
   </Badge>
 );
 
-/** "durch Protokoll vom ..." resp. "außerhalb eines Protokolls geschlossen" of a closed Thema; nothing while open. */
+/** "durch Protokoll vom ..." resp. "außerhalb eines Protokolls abgeschlossen" of a closed Thema; nothing while open. */
 export function GeschlossenText({
   thema,
   mitMitglied = false,
@@ -36,14 +36,14 @@ export function GeschlossenText({
     const ziel = `/protokolle/${encodeURIComponent(q.protokollId)}`;
     return (
       <Text size="sm" c="dimmed">
-        Geschlossen durch Protokoll{' '}
+        Abgeschlossen durch Protokoll{' '}
         {link && can('protokolle:lesen') ? <NeuerTabLink to={ziel}>{text}</NeuerTabLink> : text}
       </Text>
     );
   }
   return (
     <Text size="sm" c="dimmed">
-      außerhalb eines Protokolls geschlossen
+      außerhalb eines Protokolls abgeschlossen
       {mitMitglied && thema.geschlossenVon && (
         <>
           {' von '}

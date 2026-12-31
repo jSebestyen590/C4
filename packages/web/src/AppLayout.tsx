@@ -34,6 +34,7 @@ import {
   IconNotes,
   IconUserCheck,
   IconPhoto,
+  IconPresentation,
   IconCheck,
   IconCoin,
   IconHistory,
@@ -78,7 +79,6 @@ const FARBMODI: { wert: MantineColorScheme; text: string; icon: ReactNode }[] = 
   { wert: 'auto', text: 'Systemeinstellung', icon: <IconDeviceDesktop size={18} /> },
 ];
 
-/** Own profile picture in the header; opens the menu with the profile link and the light/dark/system choice. */
 /** Shares the current page via the system share sheet (needed in the installed PWA, which has no browser UI). */
 function TeilenKnopf() {
   async function teilen() {
@@ -107,6 +107,7 @@ function TeilenKnopf() {
   );
 }
 
+/** Own profile picture in the header; opens the menu with the profile link and the light/dark/system choice. */
 function ProfilMenue() {
   const api = useApi();
   const { can } = useAuth();
@@ -352,7 +353,7 @@ export function AppLayout({ children }: Readonly<{ children: ReactNode }>) {
     },
     {
       label: 'Sitzungen',
-      icon: <IconGavel size={20} />,
+      icon: <IconPresentation size={20} />,
       show: true,
       kinder: [
         {
@@ -380,13 +381,13 @@ export function AppLayout({ children }: Readonly<{ children: ReactNode }>) {
           show: can('protokolle:lesen'),
         },
         { to: '/todos', label: 'Todos', icon: <IconChecklist size={18} />, show: !!user },
-        {
-          to: '/umfragen',
-          label: 'Umfragen',
-          icon: <IconListCheck size={18} />,
-          show: can('umfragen:lesen'),
-        },
       ],
+    },
+    {
+      to: '/umfragen',
+      label: 'Umfragen',
+      icon: <IconListCheck size={20} />,
+      show: can('umfragen:lesen'),
     },
     {
       to: '/schluessel',
@@ -427,7 +428,7 @@ export function AppLayout({ children }: Readonly<{ children: ReactNode }>) {
       icon: <IconCoin size={20} />,
       show: can('finanzen:lesen'),
       kinder: [
-        { to: '/buch', label: 'Buch', icon: <IconBook size={18} />, show: can('buch:lesen') },
+        { to: '/buch', label: 'Mein Buch', icon: <IconBook size={18} />, show: can('buch:lesen') },
         {
           to: '/belege',
           label: 'Meine Belege',
@@ -483,6 +484,12 @@ export function AppLayout({ children }: Readonly<{ children: ReactNode }>) {
       label: 'Trichter',
       icon: <IconBeer size={20} />,
       show: can('trichter:lesen'),
+    },
+    {
+      to: '/feedback',
+      label: 'Feedback',
+      icon: <IconMessageReport size={20} />,
+      show: !!user,
     },
   ]);
 

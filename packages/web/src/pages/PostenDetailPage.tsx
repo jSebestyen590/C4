@@ -502,7 +502,7 @@ export function PostenDetailPage() {
                 loading={archivieren.isPending}
                 onClick={() => archivieren.mutate(!p.archiviert)}
               >
-                {p.archiviert ? 'Reaktivieren' : 'Archivieren'}
+                {p.archiviert ? 'Wiederherstellen' : 'Archivieren'}
               </Button>
             </Group>
           )}

@@ -168,7 +168,7 @@ export function FinanzenBuchPage() {
   return (
     <Stack maw={1100}>
       <ZurueckLink to="/finanzen">Finanzen</ZurueckLink>
-      <Title order={2}>Buch</Title>
+      <Title order={2}>Buchseiten</Title>
       <Text c="dimmed" size="sm">
         Die Strichlisten aller Mitglieder und Gäste. Das Buch ist ein Nebenbuch: Es erzeugt keine
         Journalbuchungen.

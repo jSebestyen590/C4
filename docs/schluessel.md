@@ -127,7 +127,7 @@ abgegeben hast.“ Code: `packages/api/src/schluesselBenachrichtigungen.ts`. Pus
 
 - `schluessel:lesen` (alle Status): Liste und Verlauf ansehen, Übergaben zwischen Haltern eintragen.
 - `schluessel:verwalten` (Gruppe `admin`, Vorstandsposten per Migration `0076`, wählbar in `POSTEN_RECHTE`): Schlüssel
-  anlegen, bearbeiten, archivieren/reaktivieren, Archiv ansehen, Halter „niemand“ setzen, ersten Halter eintragen.
+  anlegen, bearbeiten, archivieren/wiederherstellen, Archiv ansehen, Halter „niemand“ setzen, ersten Halter eintragen.
 
 ## Datenmodell
 

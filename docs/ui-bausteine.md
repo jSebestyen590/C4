@@ -11,7 +11,7 @@ Verhalten, das an mehreren Stellen gleich sein soll, gehört in den Baustein ode
 einzelne Aufrufe.
 
 Abschnitte: Theme-Defaults, Auswahlfelder, Zahlen und Beträge, Datum und Zeit, Mitglieder und Status, Listen und Layout,
-Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und Netz, Was es (noch) nicht gibt
+Dialoge und Hinweise, Wörter, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und Netz, Was es (noch) nicht gibt
 
 ## Theme-Defaults
 
@@ -26,6 +26,9 @@ Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und 
   Enter springt per Tastatur zum nächsten Feld.
 - `Popover` (und damit Dropdowns von Select/MultiSelect/Autocomplete/TagsInput, Menüs): `floatingStrategy: 'fixed'`, damit
   Listen in Modal/Drawer nach dem kurzen iOS-Fokus-Scroll nicht versetzt sitzen.
+- `Combobox` (Listen von Select/MultiSelect/Autocomplete/TagsInput): Auf Touch-Geräten darf die Liste auch offen die Seite wechseln
+  (Mantine friert sie sonst beim Öffnen ein) und wird nur so hoch wie der sichtbare Platz (`maxDropdownHeight` im Theme), damit sie nicht hinter der
+  Handytastatur liegt. Sie wird auch nicht ausgeblendet, wenn das Feld als verdeckt gilt (`hideDetached: false`; iOS meldet das beim Aufklappen der Tastatur). Wer `comboboxProps.middlewares` oder `maxDropdownHeight` setzt, hebt das auf.
 - Kein `inputMode` an Selects: Nicht durchsuchbare sind `readOnly` und öffnen keine Tastatur, durchsuchbare sollen sie
   am Handy öffnen.
 - 42px-Touch-Ziele für `CloseButton`, `InputClearButton` (aria-label „Leeren“; das Kreuz eines `Select` ist `aria-hidden`, für Specs `clearButtonProps` mit eigenem Namen und `'aria-hidden': false` setzen), `Tabs`, `Switch`, `SegmentedControl`
@@ -150,7 +153,14 @@ Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und 
 - `ZurueckLink` (`ZurueckLink.tsx`): Zurück-Link am Seitenanfang; Rücksprung-Ziele über `ruecksprung.ts`.
 - `AktionsMenue` (`AktionsMenue.tsx`): „…“-Menü; Einträge vom Typ `Aktion` (`text`, `icon`, `onClick`, `color`,
   `disabled`, `sichtbar`, `primaer`, `trenner`, `beschreibung` = kleiner grauer Untertitel im Menüpunkt), rendert nichts ohne Einträge.
-  Genutzt auch als Kopf-Menü „Weitere Kalender-Seiten“ auf `/kalender`.
+  Genutzt auch als Kopf-Menü „Weitere Kalender-Seiten“ auf `/kalender`. Hätte eine Listenzeile immer nur einen
+  Eintrag, kommt stattdessen ein Knopf mit Text (ohne Platz: `ActionIcon size={42}` mit sprechendem `aria-label`);
+  haben nur manche Zeilen einen Eintrag, bleibt das Menü, damit die Zeilen gleich aussehen.
+- `DetailAktionen` / `TitelZeile` (`AktionsMenue.tsx`): Aktionen in der Titelzeile einer Detailseite. Props `bearbeiten`
+  (`{ to }` als Link oder `{ onClick }`, optional `sichtbar`), `aktionen` (`Aktion[]`), `label` (des Menüs). Mit
+  „Bearbeiten“ steht es als Knopf da und alle weiteren Aktionen (auch nur Löschen) im „…“-Menü daneben; ohne
+  „Bearbeiten“ wird eine einzige Aktion zum Knopf mit Text (rot `light`, sonst `default`), ab zwei ein Menü.
+  `TitelZeile` (`children`, `aktionen`) lässt die Aktionen unter einen langen Titel umbrechen.
 - `KommentarListe` (`themen/KommentarListe.tsx`): Kommentare unter einem Eintrag: Liste (Verfasser:in als `StatusName` ohne Link, Zeit,
   „bearbeitet“), Eingabe unten (`Textarea` + „Kommentieren“), eigene bearbeiten, eigene bzw. mit Recht löschen über `AktionsMenue`.
   Props `kommentare` (`ThemaKommentarDto[]`), `onKommentieren`, `onAendern`, `onLoeschen` (async, Fehler erscheinen am Feld bzw.
@@ -164,8 +174,8 @@ Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und 
   (`protokoll/OffeneThemen.tsx`: Liste offener Themen unter der Gliederung mit „Einfügen“ bzw. Badge „Im Protokoll“). `MitgliedName`
   (`themen/ThemaAnzeige.tsx`): Name als `StatusName` ohne Link (Einreicher:in, Schließer:in). Siehe [themen.md](./themen.md).
 - Ausklappbarer Navigationseintrag (`NavGruppe` in `AppLayout.tsx`, Logik `navigation.ts`: `navSichtbar`, `pfadAktiv`, `aktivesKind`, `kindAktiv`): Eintrag mit
-  `kinder` (z. B. „Sitzungen“ > Protokolle, Themen, Todos, Umfragen). Gruppe mit eigener Seite (`to`, z. B. „Kalender“ > Privatpartys,
-  „Lager“ > Inventar, Verleih, Waren, „Finanzen“ > Buch, Meine Belege): `show` gilt nur für diese Seite, Klick auf den Namen führt dorthin; ohne
+  `kinder` (z. B. „Sitzungen“ > Protokolle, Themen, Todos). Gruppe mit eigener Seite (`to`, z. B. „Kalender“ > Privatpartys,
+  „Lager“ > Inventar, Verleih, Waren, „Finanzen“ > Mein Buch, Meine Belege): `show` gilt nur für diese Seite, Klick auf den Namen führt dorthin; ohne
   Das `to` eines Kindes darf eine Query tragen (z. B. „Lager“ > Verleih → `/inventar?ansicht=verliehen`); `aktivesKind(kinder, pathname, search)`
   liefert höchstens ein aktives Kind, ein Query-Treffer gewinnt vor Pfad-Treffern. Ohne
   sichtbare Kinder ist sie ein normaler Link ohne Pfeil. Gruppe ohne eigene Seite: Klick navigiert zum ersten sichtbaren Kind, ohne sichtbare
@@ -177,7 +187,7 @@ Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und 
 
 - `ZuordnungsAktionen` (`ZuordnungsAktionen.tsx`): Icon-Aktionen an einem Posten einer E-Rechnung (nicht Leergut): Schalter „Zuordnung merken“ und bei Kategorie-Posten „Ware zuordnen“. Props `p` (`art`, `eRechnungPosition`, `zuordnungMerken`), `groesse` (36 Tabelle, 42 Handy), `onMerken`, `onWareZuordnen`; `hatZuordnung(p)` sagt, ob sie erscheinen. Genutzt in `BelegPostenTabellen.tsx` und `BelegPostenZeile.tsx`.
 - `BelegWareBearbeiten` (`BelegWareBearbeiten.tsx`): Wrapper wie `BelegNeueWare`, öffnet das `WareFormular` einer vorhandenen Ware (lädt `GET /waren/:id` und die Stammdaten) zum Bearbeiten, vor allem für neue Gebinde. Props `wareId`, `onGespeichert`, `onClose`; nur gemountet, solange offen, und außerhalb des Beleg-`<form>`. Genutzt auf der Belegseite (Stift neben der Gebinde-Auswahl in `BelegPostenTabellen`/`BelegPostenZeile`) und im `WareZuordnenDialog`.
-- `WareFormular`/`WareFelder`: Knopf „Neues Gebinde“ (Prop `onNeuesGebinde` der Felder) öffnet das `GebindeFormular`; dessen neuer Callback `onGespeichert(gebinde)` liefert das gespeicherte Gebinde samt Id (Nutzung in `GebindeTab` unverändert); `WareFormular` hat zusätzlich `onGespeichert(ware)` nach jedem Speichern.
+- `WareFormular`/`WareFelder`: Knopf „Gebinde anlegen“ (Prop `onNeuesGebinde` der Felder) öffnet das `GebindeFormular`; dessen neuer Callback `onGespeichert(gebinde)` liefert das gespeicherte Gebinde samt Id (Nutzung in `GebindeTab` unverändert); `WareFormular` hat zusätzlich `onGespeichert(ware)` nach jedem Speichern.
 - `WareZuordnenDialog` (`WareZuordnenDialog.tsx`): Modal „Ware zuordnen“ mit der Rechnungsposition, Ware- und Gebinde-Auswahl (mit Stift „Ware bearbeiten“ neben der Ware über `BelegWareBearbeiten`, wenn `wareBearbeitenErlaubt`) und Ergebniszeile (Anzahl = Rechnungsmenge, Preis je Gebinde). Props `position`, `waren`, `wareBearbeitenErlaubt`, `onZuordnen(wareId, gebindeId)`, `onClose`; nur gemountet, solange er offen ist. Genutzt in `FinanzenBelegPage`.
 - `RechnungsstellerZuordnungen` (`RechnungsstellerZuordnungen.tsx`): Modal mit den gemerkten Zuordnungen eines Rechnungsstellers (Tabelle ab `sm`, Karten auf dem Handy), Löschen nach Rückfrage (`BestaetigenDialog`) mit `darfLoeschen`. Props `rechnungssteller`, `darfLoeschen`, `onClose`. Genutzt in `FinanzenRechnungsstellerPage`.
 - `PosteingangGrundDialog` (`PosteingangGrundDialog.tsx`): `BestaetigenDialog` mit Pflicht-Begründung (`Textarea`, höchstens 500 Zeichen); mit `schnellwahl`
@@ -194,9 +204,9 @@ Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und 
   von … Monaten abläuft“ und Checkbox „Auch EMs mit ablaufender Schulung einladen“; zusammen mit `useEinladungsvorschlag`
   (`schulungDaten.ts`) im Event- und im Umfrage-Formular.
 - Kopieren-Knopf: Mantine `CopyButton` mit `ActionIcon size={42}`, `IconCopy`/`IconCheck` (`timeout={1500}`; der Icon-Wechsel zum Haken ist die Rückmeldung, ein Tooltip erscheint auf dem iPhone nicht). Vorbild `HashAnzeige.tsx` (dort mit Tooltip), genutzt auch in den Status-Kacheln auf `/mitglieder` (E-Mail-Adressen für Admins) und als Monitor-Link (`MonitorLink`: readOnly-`TextInput` mit dem Knopf als `rightSection`; in der Monitor-Liste als eigener Knopf, der die Klick-Karte nicht öffnet).
-- `useVerwerfenWarnung(ungespeichert, speichern?)` (`useVerwerfenWarnung.tsx`): warnt beim Verlassen mit ungespeicherten Eingaben (`useBlocker` für Navigation in der App, `beforeunload` für Reload/Schließen). Gibt `dialog` (in die Seite rendern; ohne `speichern` „Eingabe verwerfen?“ mit „Verwerfen“ / „Weiter bearbeiten“), `abgeschlossen()` (nach erfolgreichem Speichern aufrufen, wenn danach noch navigiert wird) und `ohneWarnung` zurück. Mit `speichern` (Autosave-Variante) speichert eine Navigation zuerst und fragt nur bei Fehlschlag. Genutzt beim Bargeld zählen/umbuchen, in der Angebote-Merkliste und im Event-Formular (Startwerte als State, Vergleich per `JSON.stringify`; der automatische Einladungsvorschlag zieht die Startwerte mit).
+- `useVerwerfenWarnung(ungespeichert, speichern?)` (`useVerwerfenWarnung.tsx`): warnt beim Verlassen mit ungespeicherten Eingaben (`useBlocker` für Navigation in der App, `beforeunload` für Reload/Schließen). Gibt `dialog` (in die Seite rendern; ohne `speichern` „Eingabe verwerfen?“ mit „Verwerfen“ / „Weiter bearbeiten“), `abgeschlossen()` (nach erfolgreichem Speichern aufrufen, wenn danach noch navigiert wird), `ohneWarnung` und `offen` zurück. Die Warnung liegt per `zIndex` über allen Dialogen der Seite; hat die Seite einen eigenen Dialog, bekommt er `offen`, um solange Escape zu ignorieren. Mit `speichern` (Autosave-Variante) speichert eine Navigation zuerst und fragt nur bei Fehlschlag. Genutzt beim Bargeld zählen/umbuchen, in der Angebote-Merkliste und im Event-Formular (Startwerte als State, Vergleich per `JSON.stringify`; der automatische Einladungsvorschlag zieht die Startwerte mit).
 - `istGeaendert(werte, start)` / `useGeaendert(werte)` (`startwerte.ts`): Vergleich der Eingaben mit dem Startstand (JSON; Zahl und Zahl-String gelten als gleich, Ändern und Zurückändern ist wieder „unverändert“). `useGeaendert` hält den ersten Stand fest und liefert das `ungespeichert` für `useVerwerfenWarnung`. Alle Anlegen-/Bearbeiten-Formulare (Feedback, Schulung, Anleitung neu, Protokoll neu, Thema, Privatparty, Umfrage, Ausleihe) warnen so vor Eingabeverlust; `abgeschlossen()` nach Erfolg, vor `navigate`. Werden Felder erst nach dem Mounten vorbelegt (Ausleihe: Organisator, `?gegenstand=`), führt die Seite den Startstand an genau diesen Stellen mit (eigener State statt `useGeaendert`). Pro Seite genau ein Aufruf (React Router erlaubt nur einen Blocker).
-- Grund unter gesperrtem Knopf: kurzer Satz `<Text size="sm" c="dimmed">` mit `id`, am Knopf per `aria-describedby` verknüpft, nur solange der Knopf gesperrt ist und sagt, was zu tun ist (Privatparty „Zusagen“/„Umfrage erstellen“ ohne Wunschtermin, SumUp „Buchen“ ohne Auswahl bzw. bei Summe 0 €).
+- Grund unter gesperrtem Knopf: kurzer Satz `<Text size="sm" c="dimmed">` mit `id`, am Knopf per `aria-describedby` verknüpft, nur solange der Knopf gesperrt ist und sagt, was zu tun ist (Privatparty „Zusagen“/„Umfrage anlegen“ ohne Wunschtermin, SumUp „Buchen“ ohne Auswahl bzw. bei Summe 0 €).
 - Erfolgsmeldung nach Speichern/Löschen: `notifications.show({ color: 'green', message: 'Der/Die/Das X wurde …' })`, wenn das Ergebnis nicht direkt sichtbar ist (Formulare, Löschen); nicht bei Kommentaren und Statuswechseln.
 - `InventurLeiste` (`InventurLeiste.tsx`): allgemein nutzbare Leiste unten (sticky, Safe-Area) für die Hauptaktionen einer Seite, `Group grow`, Buttons Größe `md`; Inventur, Bargeld zählen, Angebote-Merkliste („Speichern (n)“ / „Verwerfen“).
 - `LoeschenDialog` (`LoeschenDialog.tsx`): Löschen mit Angebot „stattdessen archivieren“ bei 409.
@@ -207,7 +217,7 @@ Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und 
 - Bild-Upload: `bildSkalieren` (verkleinert auf 2000 px, immer JPEG) und `bildPut` (PUT auf die presigned URL mit Fortschritt) aus `bildLogik.ts` (`packages/web/src/bildLogik.ts`, allgemein nutzbar); im Protokoll-Editor, im Feedback-Formular (`feedbackBildHochladen` in `feedbackDaten.ts`) und im Anleitungen-Formular.
 - Fokus im Modal: `data-autofocus` am ersten Feld.
 - `NeuerTabLink` (`NeuerTabLink.tsx`) / `BereichLink` (mit Icon): interner Link, der die Zielseite im `TabDrawer` (`TabDrawer.tsx`, Drawer von rechts) öffnet, damit die aktuelle Seite bleibt. Normaler Linksklick = Drawer; Mittelklick, Cmd/Ctrl/Shift-Klick = Browser-Standard (neuer Tab, `href` bleibt). „Hier öffnen“ navigiert das Hauptfenster; Ein `NeuerTabLink`/`BereichLink` im Drawer öffnet einen zweiten Drawer über dem ersten (Stapel); X, Escape und Overlay schließen nur die oberste Ebene. Jede Navigation des Hauptfensters (auch „Hier öffnen“ jeder Ebene, normale Links im Drawer, Browser-Zurück) schließt den ganzen Stapel. `ZurueckLink` ist im Drawer ausgeblendet (`useImTabDrawer()`). Option `touch`: eigenständiger Link auf eigener Zeile mit 42 px Touch-Höhe (`mih=42`, `inline-flex`), nicht im Fließtext. Interne Links „daneben öffnen“ immer darüber, nie rohes `target="_blank"` mit `Link`.
-- Kopfleiste rechts (`AppLayout.tsx`): Feedback-Icon (Link auf `/feedback/neu`, siehe [feedback.md](./feedback.md)), Teilen, Profilbild; alle als `ActionIcon size={42} radius="xl"`.
+- Kopfleiste rechts (`AppLayout.tsx`): Feedback-Icon (Link auf `/feedback/neu`, siehe [feedback.md](./feedback.md)), Teilen, Profilbild; die Liste `/feedback` steht im normalen Menü; alle als `ActionIcon size={42} radius="xl"`.
 - Teilen: `TeilenKnopf` (`AppLayout.tsx`) in der Kopfleiste neben dem Profilbild teilt die aktuelle Seite über den Teilen-Dialog des Systems (`navigator.share`, wichtig in der Homescreen-App ohne Browserleiste); ohne Web Share API wird der Link in die Zwischenablage kopiert. Das Icon oben im iOS-Teilen-Dialog ist nicht steuerbar (Kompass); die Link-Vorschau beim Empfänger kommt aus den `og:`-Tags in `index.html` (Logo `icon-512.png`; der Deploy macht den Bildpfad absolut, sonst zeigt Telegram kein Bild).
 
 - `ModalFussleiste` (`ModalFussleiste.tsx`): feste Leiste unten im `Modal`-Body (sticky, hebt das Body-Padding auf, Safe-Area), nur der Inhalt scrollt; für Buttons und Fehlermeldungen von Dialogen. Genutzt in `RechnungVersandDialog`.
@@ -219,6 +229,29 @@ Dialoge und Hinweise, Rich-Text und Vollbild-Overlays, Sortieren, Entwürfe und 
 - `AdressenFeld` (`AdressenFeld.tsx`): Liste von E-Mail-Adressen als Chips (An, CC). Komma, Semikolon, Leerzeichen, Zeilenumbruch und Enter machen den Text sofort zum Eintrag, auch mit Handytastatur und beim Einfügen; Duplikate fallen weg. Prüfung über `fehler`. Für Adresslisten statt `TagsInput` verwenden.
 - `RechnungVersandDialog` (`RechnungVersandDialog.tsx`): Dialog „Rechnung senden“ in zwei Schritten (Bearbeiten, dann Vorschau, dann „Senden“). Adressen (An, CC) als `TagsInput`, geprüft mit `rechnungVersandLogik.ts` (gültige E-Mail, Anzahl); „Vorschau“ ist erst mit Adresse, Betreff und Nachricht aktiv. Adressen werden sofort beim Tippen zum Eintrag (Komma, Semikolon, Leerzeichen, Enter, Einfügen mehrerer; `adressenUebernehmen`, weil Mantines `splitChars` nur im keydown wirkt, das Handytastaturen nicht melden); Buttons in der festen `ModalFussleiste`, Sendefehler stehen in der Leiste; beim Senden sind Eingaben und Knöpfe gesperrt. Dazu `RechnungVersandManuellDialog` („Als versendet markieren“ mit optionaler Notiz). Genutzt auf `FinanzenRechnungDetailPage`.
 - `RechnungVersandListe` (`RechnungVersandListe.tsx`): Verlauf der Versände einer Rechnung als Karten (in allen Breiten): Art, Zeit, `StatusName` der sendenden Person (bewusst ohne Link), An/CC, Betreff, Fehler als Badge, Text im `Spoiler`.
+
+- **Knopf-Reihenfolge:** Abbrechen bzw. die sichere Wahl („Weiter bearbeiten“, „Bleiben“, `variant="default"`) links,
+  die Hauptaktion rechts, in `<Group grow preventGrowOverflow={false}>` (rechtsbündige Zeilen ohne `grow` sind auch
+  in Ordnung). Zwei Knöpfe stehen nebeneinander. Ausnahme: Bei drei Wahlmöglichkeiten (Serien-Fragen) stehen sie
+  untereinander, Abbrechen zuletzt.
+- **Löschknöpfe:** Auslöser mit Text, die löschen, entfernen, verwerfen, stornieren, ablehnen oder absagen, sind
+  `color="red" variant="light"`; der Bestätigungsknopf im Dialog ist gefüllt rot, `ActionIcon`s bleiben `subtle`.
+  Kein Löschknopf in diesem Sinn: „Verwerfen“ der Angebote-Merkliste (setzt nur die ungespeicherten Änderungen zurück).
+- **Verlustwarnung in einem Dialog:** Schließen (X, Escape, daneben, Abbrechen) fragt bei Änderungen per
+  `BestaetigenDialog` als Geschwister nach; `PrivatpartyPersonFormular` meldet den Stand zusätzlich über `onGeaendert`
+  an die Seite, die damit ihr `useVerwerfenWarnung` füttert.
+
+## Wörter
+
+Gleiche Aktion, gleiches Wort. Menüpunkt und Seitentitel heißen gleich.
+
+- Neu anlegen: „… anlegen“ (Überschrift und Knopf zum Öffnen), „Anlegen“ (Absendeknopf). „Speichern“ nur beim Bearbeiten.
+- „Hinzufügen“ nur für Zeilen in einem Formular oder für Zuordnungen.
+- Archivieren rückgängig: „Wiederherstellen“. Vorgang beenden und rückgängig machen: „Abschließen“ / „Wieder öffnen“.
+- „Einstellungen“ heißt die Seite oder der Menüpunkt; „einrichten“ nur für die erstmalige Einrichtung (Passkey,
+  Kalender-Abo, OneDrive).
+- Fachliche Ausnahmen: Verleihen, Einreichen, Umfrage beenden, Event absagen, Buchseite reaktivieren, Dokument oder
+  Datei erstellen (PDF, Export, Stornorechnung), „Erstellt von“.
 
 ## Rich-Text und Vollbild-Overlays
 

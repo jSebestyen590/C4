@@ -112,7 +112,14 @@ export function FinanzenRechnungsstellerPage() {
             onChange={(e) => setBearbeiten({ ...bearbeiten, steuernummer: e.currentTarget.value })}
           />
         </SimpleGrid>
-        <Group gap="xs">
+        <Group grow preventGrowOverflow={false}>
+          <Button
+            variant="default"
+            leftSection={<IconX size={18} />}
+            onClick={() => setBearbeiten(null)}
+          >
+            Abbrechen
+          </Button>
           <Button
             leftSection={<IconCheck size={18} />}
             onClick={() => sichern(bearbeiten)}
@@ -120,13 +127,6 @@ export function FinanzenRechnungsstellerPage() {
             disabled={bearbeiten.name.trim() === ''}
           >
             Speichern
-          </Button>
-          <Button
-            variant="default"
-            leftSection={<IconX size={18} />}
-            onClick={() => setBearbeiten(null)}
-          >
-            Abbrechen
           </Button>
         </Group>
       </Stack>
@@ -196,7 +196,7 @@ export function FinanzenRechnungsstellerPage() {
         <Group align="flex-start" wrap="nowrap">
           <TextInput
             style={{ flex: 1 }}
-            aria-label="Neuer Rechnungssteller"
+            aria-label="Rechnungssteller anlegen"
             placeholder="Name des neuen Rechnungsstellers"
             value={neu}
             maxLength={120}

@@ -1,9 +1,9 @@
-import { Alert, Anchor, Button, Group, Loader, Paper, Stack, Text, Title } from '@mantine/core';
-import { IconEdit, IconPlayerPlay, IconTrash } from '@tabler/icons-react';
+import { Alert, Anchor, Button, Loader, Paper, Stack, Text, Title } from '@mantine/core';
+import { IconPlayerPlay, IconTrash } from '@tabler/icons-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { datumAnzeigen, datumBerlin, type AnleitungMitglied } from '@c4/shared';
-import { AktionsMenue } from '../AktionsMenue';
+import { DetailAktionen, TitelZeile } from '../AktionsMenue';
 import {
   anleitungLesenLink,
   anleitungLink,
@@ -51,30 +51,28 @@ export function AnleitungPage() {
       {abfrage.isError && <Alert color="red">Die Anleitung konnte nicht geladen werden.</Alert>}
       {a && (
         <>
-          <Group justify="space-between" wrap="nowrap" align="flex-start" gap="xs">
+          <TitelZeile
+            aktionen={
+              <DetailAktionen
+                bearbeiten={{ to: `${anleitungLink(a.id)}/bearbeiten`, sichtbar: schreiben }}
+                label="Aktionen"
+                aktionen={[
+                  {
+                    text: 'Löschen',
+                    icon: <IconTrash size={18} />,
+                    color: 'red',
+                    onClick: () => setLoeschenOffen(true),
+                    sichtbar: schreiben,
+                    trenner: true,
+                  },
+                ]}
+              />
+            }
+          >
             <Title order={2} style={{ overflowWrap: 'anywhere' }}>
               {a.titel}
             </Title>
-            <AktionsMenue
-              label="Aktionen"
-              aktionen={[
-                {
-                  text: 'Bearbeiten',
-                  icon: <IconEdit size={18} />,
-                  onClick: () => void navigate(`${anleitungLink(a.id)}/bearbeiten`),
-                  sichtbar: schreiben,
-                },
-                {
-                  text: 'Löschen',
-                  icon: <IconTrash size={18} />,
-                  color: 'red',
-                  onClick: () => setLoeschenOffen(true),
-                  sichtbar: schreiben,
-                  trenner: true,
-                },
-              ]}
-            />
-          </Group>
+          </TitelZeile>
           {a.beschreibung && (
             <Text style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
               {a.beschreibung}

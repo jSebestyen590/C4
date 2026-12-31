@@ -63,15 +63,15 @@ function KommentarEingabe({
         maxLength={THEMA_KOMMENTAR_MAX}
         error={fehler}
       />
-      <Group gap="xs">
-        <Button size="md" onClick={senden} loading={laeuft}>
-          {button}
-        </Button>
+      <Group grow preventGrowOverflow={false}>
         {onAbbrechen && (
           <Button size="md" variant="default" onClick={onAbbrechen} disabled={laeuft}>
             Abbrechen
           </Button>
         )}
+        <Button size="md" onClick={senden} loading={laeuft}>
+          {button}
+        </Button>
       </Group>
     </Stack>
   );

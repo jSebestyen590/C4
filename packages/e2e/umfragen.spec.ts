@@ -42,7 +42,7 @@ test('Umfrage anlegen und löschen', async ({ page, request }) => {
     await page.goto('umfragen');
     await expect(page.getByRole('heading', { name: 'Umfragen', exact: true })).toBeVisible();
     await meldungenSchliessen(page);
-    await page.getByRole('link', { name: 'Erstellen' }).click();
+    await page.getByRole('link', { name: 'Umfrage anlegen' }).click();
     await page.getByRole('button', { name: /^Frage oder Fragen/ }).click();
 
     await page.getByLabel('Titel').fill(titel);
@@ -66,7 +66,7 @@ test('Umfrage anlegen und löschen', async ({ page, request }) => {
     ).toHaveCount(0);
     await expect(page.getByText(/^Testuser2( \(.*\))?$/).filter({ visible: true })).toHaveCount(1);
 
-    await page.getByRole('button', { name: 'Erstellen', exact: true }).click();
+    await page.getByRole('button', { name: 'Anlegen', exact: true }).click();
     await expect(page.getByRole('heading', { name: titel })).toBeVisible();
     await expect(page.getByText(/0 von 1 abgestimmt/)).toBeVisible();
 
@@ -81,4 +81,42 @@ test('Umfrage anlegen und löschen', async ({ page, request }) => {
   } finally {
     await raeumeUmfragenAuf(a, titel);
   }
+});
+
+test('Umfrage anlegen: Typwechsel mit und ohne Eingaben', async ({ page }) => {
+  const frage = page.getByRole('button', { name: /^Frage oder Fragen/ });
+  const wechseln = page.getByRole('button', { name: 'Anderen Typ wählen' });
+  const auswahl = page.getByText('Was möchtest du anlegen?');
+  const titel = page.getByLabel('Titel');
+  const warnung = dialog(page, 'Eingabe verwerfen?');
+
+  await page.goto('umfragen');
+  await expect(page.getByRole('heading', { name: 'Umfragen', exact: true })).toBeVisible();
+  await meldungenSchliessen(page);
+  await page.getByRole('link', { name: 'Umfrage anlegen' }).click();
+  await frage.click();
+  await expect(titel).toBeVisible();
+
+  await wechseln.click();
+  await expect(auswahl).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  await frage.click();
+  await titel.fill('E2E Umfrage');
+  await wechseln.click();
+  await expect(
+    warnung.getByText('Beim Wechsel des Typs gehen deine Eingaben verloren.'),
+  ).toBeVisible();
+  await warnung.getByRole('button', { name: 'Abbrechen' }).click();
+  await expect(warnung).toHaveCount(0);
+  await expect(titel).toHaveValue('E2E Umfrage');
+
+  await wechseln.click();
+  await warnung.getByRole('button', { name: 'Verwerfen' }).click();
+  await expect(auswahl).toBeVisible();
+
+  await page.getByRole('link', { name: 'Zurück' }).click();
+  await expect(page).toHaveURL(/\/umfragen$/);
+  await expect(page.getByRole('heading', { name: 'Umfragen', exact: true })).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });

@@ -1,17 +1,10 @@
 import { Alert, Badge, Button, Group, Loader, SimpleGrid, Stack, Text, Title } from '@mantine/core';
-import {
-  IconArchive,
-  IconArchiveOff,
-  IconEdit,
-  IconMinus,
-  IconPlus,
-  IconTrash,
-} from '@tabler/icons-react';
+import { IconArchive, IconArchiveOff, IconMinus, IconPlus, IconTrash } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { gebindeBezeichnung, pfad } from '@c4/shared';
-import { AktionsMenue } from '../AktionsMenue';
+import { DetailAktionen, TitelZeile } from '../AktionsMenue';
 import { unwrap, useApi } from '../api';
 import { useAuth } from '../auth';
 import { BuchungModal, type BuchungsModus } from '../BuchungModal';
@@ -80,7 +73,30 @@ export function WareDetailPage() {
   return (
     <Stack maw={900}>
       {zurueck}
-      <Group justify="space-between" wrap="nowrap" align="flex-start" gap={4}>
+      <TitelZeile
+        aktionen={
+          <DetailAktionen
+            bearbeiten={{ onClick: () => setBearbeiten(true), sichtbar: darfVerwalten }}
+            label={`Aktionen für ${ware.name}`}
+            aktionen={[
+              {
+                text: ware.archiviert ? 'Wiederherstellen' : 'Archivieren',
+                icon: ware.archiviert ? <IconArchiveOff size={18} /> : <IconArchive size={18} />,
+                onClick: () => archivMutation.mutate(!ware.archiviert),
+                sichtbar: darfVerwalten,
+                trenner: true,
+              },
+              {
+                text: 'Löschen',
+                icon: <IconTrash size={18} />,
+                color: 'red',
+                onClick: () => setLoeschen(true),
+                sichtbar: darfVerwalten,
+              },
+            ]}
+          />
+        }
+      >
         <Stack gap={4} style={{ minWidth: 0 }}>
           <Title order={2} style={{ overflowWrap: 'anywhere' }}>
             {ware.name}
@@ -100,32 +116,7 @@ export function WareDetailPage() {
             )}
           </Group>
         </Stack>
-        <AktionsMenue
-          label={`Aktionen für ${ware.name}`}
-          aktionen={[
-            {
-              text: 'Bearbeiten',
-              icon: <IconEdit size={18} />,
-              onClick: () => setBearbeiten(true),
-              sichtbar: darfVerwalten,
-            },
-            {
-              text: ware.archiviert ? 'Wiederherstellen' : 'Archivieren',
-              icon: ware.archiviert ? <IconArchiveOff size={18} /> : <IconArchive size={18} />,
-              onClick: () => archivMutation.mutate(!ware.archiviert),
-              sichtbar: darfVerwalten,
-              trenner: true,
-            },
-            {
-              text: 'Löschen',
-              icon: <IconTrash size={18} />,
-              color: 'red',
-              onClick: () => setLoeschen(true),
-              sichtbar: darfVerwalten,
-            },
-          ]}
-        />
-      </Group>
+      </TitelZeile>
 
       <Stack gap={2}>
         <Text fw={600}>Gebinde</Text>

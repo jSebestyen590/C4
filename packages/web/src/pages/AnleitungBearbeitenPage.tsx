@@ -134,7 +134,7 @@ function SchrittKarte({
               <IconArrowDown size={20} />
             </ActionIcon>
             <ActionIcon
-              variant="light"
+              variant="subtle"
               color="red"
               size={42}
               aria-label={`Schritt ${nummer} entfernen`}

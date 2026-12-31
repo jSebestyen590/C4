@@ -71,7 +71,7 @@ Archiv: Tabelle `protokoll_archiv` (`id`, `sha256` eindeutig über `protokoll_ar
 
 ## Sitzungen
 
-- Eine Kategorie mit Teilnahme bekommt in der Kalender-Einrichtung das Häkchen **„Sitzung mit Protokoll“**
+- Eine Kategorie mit Teilnahme bekommt in den Kalender-Einstellungen das Häkchen **„Sitzung mit Protokoll“**
   (`event_kategorien.protokoll`; für Dienste-Kategorien 400). Events dieser Kategorie sind Sitzungen. Siehe auch
   [kalender.md](./kalender.md).
 - **Art der Sitzung** (`protokollArt` an der Kategorie, `sitzung` oder `mitgliederversammlung`, Standard `sitzung`) bestimmt
@@ -202,7 +202,7 @@ Protokoll bearbeitet (Sperre, Autosave, Version); Echtnamen und Farblosigkeit im
   Anwesenheit (siehe oben, mit den Live-Daten der Seite), listet der Dialog jede Stelle als Link, der zum Baustein scrollt, und
   „Abschließen“ ist gesperrt. Ein
   abgeschlossenes Protokoll ist schreibgeschützt (409 bei `PUT`/`DELETE`).
-- **Löschen** nur im Entwurf (Menü „Weitere Aktionen“ mit Bestätigung).
+- **Löschen** nur im Entwurf (Knopf „Löschen“ mit Bestätigung).
 - **Drucken und PDF:** siehe [protokolle/ansicht-pdf.md](./protokolle/ansicht-pdf.md#drucken).
 
 ## Bearbeitungssperre

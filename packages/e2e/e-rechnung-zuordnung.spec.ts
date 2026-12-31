@@ -322,8 +322,8 @@ test('Ware von der Belegseite bearbeiten, neues Gebinde anlegen', async ({ page 
   await expect(bearbeiten).toBeVisible();
   await expect(bearbeiten.getByText('Gebinde', { exact: true }).first()).toBeVisible();
 
-  // 9-13: Neues Gebinde mit Untergebinde anlegen.
-  await bearbeiten.getByRole('button', { name: 'Neues Gebinde' }).click();
+  // 9-13: Gebinde anlegen mit Untergebinde anlegen.
+  await bearbeiten.getByRole('button', { name: 'Gebinde anlegen' }).click();
   const gebinde = dialog(page, 'Gebinde anlegen');
   await expect(gebinde).toBeVisible();
   await gebinde.getByText('Mit Untergebinde', { exact: true }).click();

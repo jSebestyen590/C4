@@ -232,13 +232,13 @@ export function BilderPage() {
         <Title order={2}>Bilder</Title>
         <Group gap="xs" wrap="nowrap">
           {istAdmin && (
-            <Tooltip label="Einrichtung">
+            <Tooltip label="Einstellungen">
               <ActionIcon
                 component={Link}
                 to="/bilder/einrichtung"
                 variant="default"
                 size="xl"
-                aria-label="Einrichtung"
+                aria-label="Einstellungen"
               >
                 <IconSettings size={20} />
               </ActionIcon>
@@ -264,7 +264,7 @@ export function BilderPage() {
           <Text>OneDrive ist nicht verbunden.</Text>
           {istAdmin && (
             <Anchor component={Link} to="/bilder/einrichtung">
-              Zur Einrichtung
+              Zu den Einstellungen
             </Anchor>
           )}
         </Alert>

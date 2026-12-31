@@ -686,7 +686,7 @@ function themaSchliessen(
 ): Eintrag | null {
   if (!daten.erledigt) return null;
   const titel = daten.titel.trim();
-  const text = `Thema schließen${titel ? `: „${titel}“` : ''}`;
+  const text = `Thema abschließen${titel ? `: „${titel}“` : ''}`;
   if (k.themen) {
     const thema = k.themen[daten.themaId];
     if (!thema) return nichtAusfuehrbar(text, 'Das Thema gibt es nicht mehr.');

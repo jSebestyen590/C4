@@ -215,7 +215,7 @@ gespeicherte Zählwerte erzeugen Differenzen: ein Soll-Schlüssel (Platz, Ware, 
 ## Oberfläche (Details)
 
 - `/lager` (`waren:lesen`): Lagerort-Baum als einklappbare Liste. Mit `waren:verwalten` gibt es je Knoten ein Menü
-  (Unterebene anlegen bzw. bei Regalen „Böden hinzufügen“, Bearbeiten, Nach oben/unten (nicht bei Regalböden), Warenliste bearbeiten, Archivieren bzw. Wiederherstellen, Löschen; bei 409 wird
+  (Unterebene anlegen bzw. bei Regalen „Böden anlegen“, Bearbeiten, Nach oben/unten (nicht bei Regalböden), Warenliste bearbeiten, Archivieren bzw. Wiederherstellen, Löschen; bei 409 wird
   stattdessen Archivieren angeboten). Die Reihenfolge der Warenliste (per Drag & Drop am Griff links, auch per Touch und Tastatur)
   ist die Zählreihenfolge der Inventur und die Reihenfolge der Bestandsanzeige.
   - **Bestand je Platz:** Der Schalter „Bestand anzeigen“ (standardmäßig an, Wahl im `localStorage`) zeigt unter jedem Knoten
@@ -245,7 +245,7 @@ gespeicherte Zählwerte erzeugen Differenzen: ein Soll-Schlüssel (Platz, Ware, 
     hat (wo ein Regal erlaubt ist) den Umschalter „Lagerort“ / „Regal“. Für ein Regal: Reihen (Standard 1), Plätze je Reihe (Standard 5),
     zusammen höchstens 50, Namensmuster (Standard `Boden {n}`, bei mehreren Reihen `Reihe {r} Platz {p}`), Startnummer (für `{n}`)
     und die Liste der erzeugten Namen als Eingabefelder, einzeln überschreibbar (Änderung von Muster/Anzahl erzeugt sie neu). „Böden
-    hinzufügen“ nutzt dieselben Felder, `{n}` beginnt nach den vorhandenen Böden. Beim Bearbeiten ist der Umschalter gesperrt (mit Hinweis),
+    anlegen“ nutzt dieselben Felder, `{n}` beginnt nach den vorhandenen Böden. Beim Bearbeiten ist der Umschalter gesperrt (mit Hinweis),
     wenn die Regeln es nicht erlauben; Regalböden sind einzeln über „Bearbeiten“ umbenennbar.
   - **Auf-/Zuklappen:** Standard: oberste Knoten aufgeklappt, tiefere zugeklappt; Regale sind bei jedem Aufruf zugeklappt (ihre Wahl gilt nur bis
     zum Verlassen der Seite und wird nicht gespeichert, `zuMerken`). Eigene Wahl anderer Knoten wird je Knoten im `localStorage`
@@ -282,8 +282,8 @@ gespeicherte Zählwerte erzeugen Differenzen: ein Soll-Schlüssel (Platz, Ware, 
 - `WareFelder.tsx`: wiederverwendbares Formular für Waren (Name, Warengruppe, MHD-Art, Gebinde, Aliase).
   Mit `finanzen:lesen` zeigt das Warengruppen-Feld hinter jedem Eintrag die wirksame Kategorie in Klammern (z. B. „Getränke › Saft (Getränke Einkauf)“, ohne Kategorie keine Klammer); mit `finanzen:buchen` und gewählter Warengruppe öffnet ein Icon daneben „Kategorie der Warengruppe bearbeiten“ (`WarengruppeKategorieDialog`, Geschwister-Modal des Formulars).
 - Tab „Waren“ von `/waren` (`waren:lesen`): Karten aller Waren mit Suche (Name, Aliase), Warengruppenfilter (inkl. Untergruppen), Archiv-Schalter,
-  aktuellem Bestand und frühestem MHD. Mit `waren:verwalten` legt „Ware anlegen“ (`WareFormular.tsx`) neue Waren an. Neben der Gebinde-Auswahl des Formulars öffnet „Neues Gebinde“ das `GebindeFormular` (gestapeltes Modal); das neue Gebinde ist danach an der Ware gewählt. Das Formular lädt auch `beleg-waren` neu.
-- `/waren/:id`: Stammdaten (Menü: Bearbeiten, Archivieren bzw. Wiederherstellen, Löschen), Schaltflächen „Einlagern“/„Entnehmen“ (`bestand:buchen`,
+  aktuellem Bestand und frühestem MHD. Mit `waren:verwalten` legt „Ware anlegen“ (`WareFormular.tsx`) neue Waren an. Neben der Gebinde-Auswahl des Formulars öffnet „Gebinde anlegen“ das `GebindeFormular` (gestapeltes Modal); das neue Gebinde ist danach an der Ware gewählt. Das Formular lädt auch `beleg-waren` neu.
+- `/waren/:id`: Stammdaten (Knopf „Bearbeiten“, im Menü daneben Archivieren bzw. Wiederherstellen, Löschen), Schaltflächen „Einlagern“/„Entnehmen“ (`bestand:buchen`,
   `BuchungModal.tsx`; Entnahme zeigt danach die FIFO-Zeilen), Bestand je Lagerort (`WareBestand.tsx`), Bestandsverlauf als
   Stufendiagramm je Basisgebinde, umschaltbar Gesamt / Je Lager (`WareVerlauf.tsx`; `GET /waren/:id/verlauf` liefert dazu
   neben `zeilen` in Basiseinheiten auch `punkte` mit den Mengen je Lager und Gebinde für den Tooltip) sowie die Vorgänge,
@@ -302,5 +302,5 @@ gespeicherte Zählwerte erzeugen Differenzen: ein Soll-Schlüssel (Platz, Ware, 
 - Tastatur: numerisches Tastaturlayout, Eingaben nur Ziffern, Schriftgröße 16px. Enter springt zum nächsten Zahlen- oder
   MHD-Feld (über Plätze hinweg), im letzten Feld auf „Zur Zusammenfassung“.
 - Die Zusammenfassung (`InventurZusammenfassung.tsx`) speichert zuvor alles Ausstehende, zeigt Soll → Ist je Platz und Ware
-  (nur Abweichungen, optional alle) und bucht mit frei wählbarem Zeitpunkt nach Bestätigung. „Inventur verwerfen“ liegt im
-  Menü. Abgeschlossene Inventuren sind nur ein Hinweis.
+  (nur Abweichungen, optional alle) und bucht mit frei wählbarem Zeitpunkt nach Bestätigung. „Inventur verwerfen“ steht als
+  Knopf oben rechts. Abgeschlossene Inventuren sind nur ein Hinweis.

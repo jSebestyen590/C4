@@ -141,12 +141,11 @@ export function taste(page: Page, name: string | RegExp): Locator {
 }
 
 /**
- * Storniert den neuesten Eintrag, der sich stornieren lässt (erste Schaltfläche „Eintrag-Aktionen“ im Verlauf), mit
+ * Storniert den neuesten Eintrag, der sich stornieren lässt (erster Knopf „Stornieren“ im Verlauf), mit
  * der vorbelegten Begründung oder `begruendung`.
  */
 export async function storniereNeuestenEintrag(page: Page, begruendung?: string): Promise<void> {
-  await page.getByRole('button', { name: 'Eintrag-Aktionen' }).first().click();
-  await page.getByRole('menuitem', { name: 'Stornieren' }).click();
+  await page.getByRole('button', { name: 'Stornieren', exact: true }).first().click();
   const dialog = page.getByRole('dialog', { name: 'Eintrag stornieren' });
   await expect(dialog).toBeVisible();
   if (begruendung) await dialog.getByLabel('Begründung').fill(begruendung);

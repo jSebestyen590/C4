@@ -70,7 +70,9 @@ function SchulungFormular({ schulung }: Readonly<{ schulung?: SchulungDetailDto 
     await schulungenInvalidieren(qc);
     notifications.show({
       color: 'green',
-      message: archiviert ? 'Die Schulung wurde archiviert.' : 'Die Schulung wurde reaktiviert.',
+      message: archiviert
+        ? 'Die Schulung wurde archiviert.'
+        : 'Die Schulung wurde wiederhergestellt.',
     });
     if (archiviert) {
       warnung.abgeschlossen();
@@ -144,7 +146,7 @@ function SchulungFormular({ schulung }: Readonly<{ schulung?: SchulungDetailDto 
               archivieren(!schulung.archiviert).catch((e: unknown) => fehlerAnzeigen(e))
             }
           >
-            {schulung.archiviert ? 'Reaktivieren' : 'Archivieren'}
+            {schulung.archiviert ? 'Wiederherstellen' : 'Archivieren'}
           </Button>
           <Button color="red" variant="light" onClick={() => setLoeschen(true)}>
             Löschen

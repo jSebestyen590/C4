@@ -666,7 +666,7 @@ export function InventarPage() {
 
   return (
     <Stack>
-      <Title order={2}>Inventar</Title>
+      <Title order={2}>{ansicht === 'verliehen' ? 'Verleih' : 'Inventar'}</Title>
       <SegmentedControl
         fullWidth
         size="md"
@@ -702,7 +702,7 @@ export function InventarPage() {
             to="/inventar/stammdaten"
             leftSection={<IconSettings size={18} />}
           >
-            Kategorien
+            Kategorien & IFCO-Typen
           </Button>
         </SimpleGrid>
       )}

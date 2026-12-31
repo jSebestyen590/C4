@@ -123,7 +123,7 @@ auf den OneDrive greift C4 erst zu, wenn sich jemand mit diesem Konto in Schritt
 2. **Zertifikate & Geheimnisse → Neuer geheimer Clientschlüssel** (höchstens 24 Monate; vor Ablauf erneuern und neu eintragen).
 3. **API-Berechtigungen**: Microsoft Graph, delegiert: `Files.ReadWrite`, `offline_access`, `User.Read`.
 4. Client-ID (Anwendungs-ID), Secret und Basisordner (`bilderOrdner`) von Hand im AWS-Secret `c4-<env>-secrets`, Abschnitt
-   `onedrive`, eintragen (README, Schritt 7). Danach in der App unter **Bilder → Einrichtung** (`/bilder/einrichtung`)
+   `onedrive`, eintragen (README, Schritt 7). Danach in der App unter **Bilder → Einstellungen** (`/bilder/einrichtung`)
    **Mit Microsoft verbinden** und mit dem Konto anmelden, dem der OneDrive gehört.
 
 Ablauf: Die API liefert die Authorize-URL (`/consumers`-Endpunkt, `state` gegen CSRF im `sessionStorage`); Microsoft leitet

@@ -152,19 +152,21 @@ export function MeinBelegPage() {
           >
             <Stack>
               <Text>Der Beleg wird gelöscht. Du kannst ihn danach neu einreichen.</Text>
-              <Button
-                size="md"
-                color="red"
-                loading={zurueckziehen.isPending}
-                onClick={() =>
-                  zurueckziehen.mutate(undefined, { onSettled: () => setBestaetigen(false) })
-                }
-              >
-                Zurückziehen
-              </Button>
-              <Button size="md" variant="default" onClick={() => setBestaetigen(false)}>
-                Abbrechen
-              </Button>
+              <Group grow preventGrowOverflow={false}>
+                <Button size="md" variant="default" onClick={() => setBestaetigen(false)}>
+                  Abbrechen
+                </Button>
+                <Button
+                  size="md"
+                  color="red"
+                  loading={zurueckziehen.isPending}
+                  onClick={() =>
+                    zurueckziehen.mutate(undefined, { onSettled: () => setBestaetigen(false) })
+                  }
+                >
+                  Zurückziehen
+                </Button>
+              </Group>
             </Stack>
           </Modal>
         </>

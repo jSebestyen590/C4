@@ -1511,7 +1511,7 @@ describe('protokolle', () => {
       expect(aktionen).toMatchObject([
         {
           id: `${tickedId}:thema.schliessen`,
-          text: 'Thema schließen: „Kasse“',
+          text: 'Thema abschließen: „Kasse“',
           ausfuehrbar: true,
         },
         {
