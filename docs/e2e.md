@@ -91,7 +91,7 @@ Fachliche Abläufe werden erst zur Spec, wenn das Feature stabil ist (letzte Fee
 - Keine festen Wartezeiten (`waitForTimeout`), sondern `expect(...).toBeVisible()` u. ä.
 - Wiederkehrende Bedienung (z. B. `ZahlFeld`, Mitglied wählen, Bestätigungsdialog) als Helfer in `packages/e2e/helfer/`;
   vor einer neuen Spec dort nachsehen, neue Helfer dort ablegen. Bisher: `bedienung.ts` (`zahlFeld`, `waehle` für
-  Mantine-Selects, `waehleMitglied`/`leereMehrfachauswahl` für Mitglieder-Mehrfachauswahlen, `dialog`, `berlinZeit`, `mitgliedWaehlen` für `MitgliedSelect`, `bestaetigen`, `meldungenSchliessen`, `keinHorizontalScroll`, `alsDesktop` für einen 1440x900-Kontext als Testuser2, `schreibeNotiz` für die Notizen eines Protokoll-Bausteins) und
+  Mantine-Selects, `waehleMitglied`/`leereMehrfachauswahl` für Mitglieder-Mehrfachauswahlen, `dialog`, `berlinZeit`, `mitgliedWaehlen` für `MitgliedSelect`, `bestaetigen`, `meldungenSchliessen`, `schliessenKreuz`, `keinHorizontalScroll`, `alsDesktop` für einen 1440x900-Kontext als Testuser2, `schreibeNotiz` für die Notizen eines Protokoll-Bausteins) und
   `inApp.ts` (`inAppOeffnen` öffnet eine Seite per In-App-Navigation, damit `page.goBack()` in der App bleibt und den Router-Blocker auslöst; `startseiteOeffnen`) und
   `api.ts` (`api(request, zustandsDatei?)` mit dem Login-Token aus `.auth/state.json` bzw. dem eines weiteren Testusers, Schulungs-Fabriken, Themen-Fabriken `legeThemaAn`/`raeumeThemenAuf`, `legeSitzungAn`/`raeumeSitzungAuf` (Sitzung samt Protokoll), `suffix()`, `datumIso()`) und
   `kontingente.ts` (Kontingente: `holeBetraege`/`setzeBetraege`, `legeEventAn`, `legeKontingentAn`, `raeumeEventAuf`, `standFeld`, `taste`, `storniereNeuestenEintrag`) und
@@ -144,9 +144,13 @@ Prod-Release darf der dev-Bestand gelöscht werden.
 
 `eingabeverlust.spec.ts`: „Eingabe verwerfen?“ je Formular (unverändert, zurückgeändert, geändert mit Weiter bearbeiten/Verwerfen), Erfolgsmeldungen nach Speichern/Löschen, gesperrte Privatparty-Knöpfe mit Sperrgrund und die globale Ladefehler-Meldung (per `page.route`). Testdaten (Schulung, Thema, Privatparty samt Person, Feedback von Testuser3, zwei Sitzungen) legt `beforeAll` per API an, `afterAll` löscht sie. Umfrage und Ausleihe werden nie abgesendet, ein Protokoll wird nie angelegt.
 
+`privatparty.spec.ts`: Person im Dialog anlegen (Verlustschutz über X, Escape, Klick außerhalb, „Abbrechen“, Browser-Zurück), bearbeiten, löschen. Die Person `E2E Dialog <Suffix>` wird in `finally` per API gelöscht (samt etwaigen Privatpartys von ihr). Das X eines Mantine-Modals hat keinen Namen und wird als erster Button des Dialogs gefunden (`schliessenKreuz`).
+
+`auswahl-tastatur.spec.ts`: Mitgliederliste neben der Handytastatur (rein lesend); die iOS-Tastatur wird über einen verkleinerten `visualViewport` nachgestellt.
+
 `profil.spec.ts`: Vergebener Benutzername (Testuser2 gegen „Testuser3“). Eine Route lässt nur den Wunschnamen „Testuser3“ zum Server durch, sodass Testuser2 nie umbenannt wird; „Über mich“ wird in `finally` auf den Ausgangswert gesetzt.
 
-`umfragen.spec.ts`: Umfrage anlegen und löschen. Einziger Kreis ist Testuser2; eine Route bricht jedes Anlegen mit anderem Kreis ab (Pushs). Reste werden in `finally` über den Titel gelöscht.
+`umfragen.spec.ts`: Umfrage anlegen und löschen. Einziger Kreis ist Testuser2; eine Route bricht jedes Anlegen mit anderem Kreis ab (Pushs). Reste werden in `finally` über den Titel gelöscht. „Typwechsel mit und ohne Eingaben“ sendet nie ab.
 
 `ausleihen.spec.ts`: Beginn nach erfasster Rückgabe wird abgelehnt. Eigene Lagerorte, Inventar-Kategorie und Gegenstand (Präfix `E2E`) entstehen per API; in `finally` werden Ausleihe, Plätze, Gegenstand, Kategorie und Lagerorte gelöscht.
 
