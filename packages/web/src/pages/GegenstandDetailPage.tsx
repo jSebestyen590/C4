@@ -178,7 +178,7 @@ export function GegenstandDetailPage() {
               <>
                 {g.verliehen > 0 && (
                   <Badge variant="light" color="grape">
-                    {verliehenText(g.verliehen, einzeln)}
+                    {verliehenText(g.verliehen, g.anzahl, einzeln)}
                   </Badge>
                 )}
                 {g.vorgemerkt > 0 && (

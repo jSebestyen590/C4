@@ -21,6 +21,7 @@ export function BestandZeile({
   warnung,
   mhdFeld = true,
   mhdFehler = false,
+  vorhanden,
   aktionen,
   onAnzahl,
   onMhd,
@@ -40,6 +41,8 @@ export function BestandZeile({
   mhdFeld?: boolean;
   /** Marks the MHD input as missing. */
   mhdFehler?: boolean;
+  /** Current stock as text, shown dimmed below the label. */
+  vorhanden?: string | null;
   /** Small links below the label ("+ MHD", "Entfernen"). */
   aktionen?: { text: string; onClick: () => void }[];
   onAnzahl: (gebindeId: string, wert: string) => void;
@@ -70,6 +73,11 @@ export function BestandZeile({
         <Text size="sm" fw={500} lh={1.25} style={{ overflowWrap: 'anywhere' }}>
           {name}
         </Text>
+        {vorhanden && (
+          <Text size="xs" c="dimmed" lh={1.25}>
+            vorhanden: {vorhanden}
+          </Text>
+        )}
         {mitMhd && !fest && (
           <TextInput
             size="md"

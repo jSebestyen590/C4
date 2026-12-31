@@ -203,7 +203,7 @@ export function SchluesselPage() {
         <Title order={2}>Schlüssel</Title>
         {darfVerwalten && (
           <Button leftSection={<IconPlus size={18} />} onClick={() => setAnlegen(true)}>
-            Anlegen
+            Schlüssel anlegen
           </Button>
         )}
       </Group>

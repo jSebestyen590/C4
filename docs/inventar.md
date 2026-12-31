@@ -237,7 +237,9 @@ jede Änderung macht `['inventar']` ungültig.
 
 - `/inventar`: Umschalter „Gegenstände“ / „IFCOs“ / „Verliehen“ (`?ansicht=ifcos|verliehen`), Suche (bei
   Gegenständen Name, Beschreibung, IFCO und Lagerort-Pfad der Plätze; bei IFCOs Name, Platz, Inhalt), Kategoriefilter inkl.
-  Unterkategorien (nur bei Gegenständen), Archiv-Schalter. Sortierung (Select „Sortieren nach“, Standard Name): Name, Kategorie (Pfad, dann Name), Anzahl (absteigend), Platz (erster Platz, ohne Platz zuletzt), deutsch verglichen (`gegenstaendeSortieren` in `inventarAnzeige.ts`); in der Tabelle sortieren auch die Spaltenköpfe, ein zweiter Klick kehrt um. Auf dem Handy sind es Karten, ab `sm` eine Tabelle (Name mit Beschreibung, Kategorie, Anzahl, Plätze mit „3 verliehen“ in Lila und „2 vorgemerkt“ in Cyan, Status mit Abweichung/Archiviert); die ganze Zeile öffnet den Gegenstand. Karten zeigen Plätze mit Pfad („6×“ im Kopf, am Platz „Lager › Regal · 3 verliehen · 2 vorgemerkt“; die Verleih-Hinweise stehen nur an den Plätzen) und ein oranges Badge
+  Unterkategorien (nur bei Gegenständen), Archiv-Schalter. Suche und „Sortieren nach“ sind immer sichtbar; Kategorie, „Archivierte
+  anzeigen“ und „Teile anzeigen“ liegen unter `sm` hinter dem Knopf „Filter“ neben der Sortierung, mit der Zahl der aktiven
+  Filter (`FilterBereich`). Sortierung (Select „Sortieren nach“, Standard Name): Name, Kategorie (Pfad, dann Name), Anzahl (absteigend), Platz (erster Platz, ohne Platz zuletzt), deutsch verglichen (`gegenstaendeSortieren` in `inventarAnzeige.ts`); in der Tabelle sortieren auch die Spaltenköpfe, ein zweiter Klick kehrt um. Auf dem Handy sind es Karten, ab `sm` eine Tabelle (Name mit Beschreibung, Kategorie, Anzahl, Plätze mit „3 von 5 verliehen“ in Lila und „2 vorgemerkt“ in Cyan, Status mit Abweichung/Archiviert); die ganze Zeile öffnet den Gegenstand. Karten zeigen Plätze mit Pfad („6×“ im Kopf, am Platz „Lager › Regal · 3 von 6 verliehen · 2 vorgemerkt“; die Verleih-Hinweise stehen nur an den Plätzen) und ein oranges Badge
   bei Abweichung (`inventarAbweichung`/`abweichungText`). IFCOs: auf dem Handy Karten, ab `sm` eine Tabelle (Name mit Typ, Standort,
   Inhalt, Status; beim Aufräumen eine Spalte mit „Fertig“), sortierbar nach Name (Zahlen der Reihe nach) und Standort (Pfad, ohne
   Platz zuletzt) über „Sortieren nach“ oder die Spaltenköpfe (`ifcosSortieren`). Mit `inventar:verwalten`: „Gegenstand anlegen“ / „IFCO anlegen“ und „Kategorien & IFCO-Typen“.
@@ -290,11 +292,13 @@ jede Änderung macht `['inventar']` ungültig.
   `BaumKonfiguration`) tragen `WarengruppenTab` und `KategorienTab`. `inventarAnzeige.ts` bündelt Select-Optionen und Anzeigetexte.
 
 - Ansicht „Verliehen“ (Seitentitel dann „Verleih“; `VerlieheneAnsicht`; der Menüpunkt „Lager“ > „Verleih“ führt direkt dorthin): offene Ausleihen als Karten, verliehene zuerst, dann vorgemerkte nach Beginn (`AusleiheKarte`: an wen mit Badge „Verliehen“ / „Vorgemerkt“, darunter kompakt der Zeitraum „25.10.2026 09:00 – 27.10.2026“ (`ZeitraumKurz`;
-  überfällig rot mit „· überfällig“; ohne geplante Rückgabe „Seit …“ / „Ab …“), in der nächsten Zeile der Organisator, Badge „Gefährdet: <an> ist überfällig“, Positionen „3× Kabeltrommel aus Lager › Regal“), Schalter „Auch erledigte anzeigen“, Suche, Button „Verleihen“
+  überfällig nur rot, „Überfällig“ sagt das Badge; ohne geplante Rückgabe „Seit …“ / „Ab …“), in der nächsten Zeile der Organisator, Badge „Gefährdet: <an> ist überfällig“, Positionen „3× Kabeltrommel aus Lager › Regal“), Schalter „Auch erledigte anzeigen“, Suche, Button „Verleihen“
   (`inventar:umraeumen`). Daten über `useAusleihen(nurOffen)` / `useAusleihe(id)` (Keys `['inventar','ausleihen',…]`); jede Änderung macht
   `['inventar']` ungültig, damit auch `verliehen` an Gegenständen und IFCOs nachzieht.
-- `/inventar/ausleihen/neu` (`AusleihePage`, `inventar:umraeumen`): An wen, „Organisiert von“ (durchsuchbare Mitgliederliste, vorbelegt mit dir selbst), Zeitpunkt (jetzt, änderbar), geplante Rückgabe (Pflicht, mit Sternchen),
-  Kommentar; Gegenstand per Suche hinzufügen, je Platz das im gewählten Zeitraum Verfügbare (ändert sich mit Zeitpunkt und Rückgabe; ohne Rückgabedatum rechnet die Seite offen) als Zahlenfeld
+- `/inventar/ausleihen/neu` (`AusleihePage`, `inventar:umraeumen`): oben der Zurück-Link („Alle Ausleihen“, beim Bearbeiten
+  „Zur Ausleihe“), dann „Was wird verliehen?“ (Auswahl und Positionen), darunter „An wen und bis wann?“. Unter der Rückgabe steht ein Hinweis,
+  wenn im gewählten Zeitraum zu viel eingetragen oder etwas Ausgewähltes gar nicht verfügbar ist (Letzteres wird nicht mitverliehen); fehlt beim Absenden die Rückgabe, springt die Seite zum Feld. Felder: An wen, „Organisiert von“ (durchsuchbare Mitgliederliste, vorbelegt mit dir selbst), Zeitpunkt (jetzt, änderbar), geplante Rückgabe (Pflicht, mit Sternchen),
+  Kommentar; Gegenstand per Suche hinzufügen, je Platz das im gewählten Zeitraum Verfügbare (ändert sich mit Zeitpunkt und Rückgabe; solange das Rückgabedatum fehlt, zählt nur der Starttag) als Zahlenfeld
   – bei einem Platz mit zugeordneter Anzahl 1 stattdessen ein Schalter „Verleihen aus <Pfad>“ (≥ 42 px, `standardMenge`): hat der Gegenstand nur
   diesen einen Platz und ist er frei, ist er mit dem Hinzufügen schon gewählt; sonst gesperrt mit Hinweis, wer ihn hat. Ganze IFCOs übernehmen als
   Standard das Verfügbare (Platzhalter = verfügbar; mehr als verfügbar: orange mit Fehler, Absenden gesperrt). „Ganze IFCO verleihen“ übernimmt den verfügbaren Inhalt
@@ -337,6 +341,7 @@ jede Änderung macht `['inventar']` ungültig.
     und fragt beim Anlegen („Teil anlegen“) weder Grund noch Datum noch eine eigene Anzahl: nur „Anzahl je …“ mit „Gesamt: N“
     darunter; die Anzahl am Platz folgt dem Gesamt.
   - Lager-Seite: Teile erscheinen an ihren Plätzen mit „· Teil von Pavillon“.
+- Verliehenes steht als Satz „1 von 2 verliehen“ (bei mehr als einem Stück, dann ohne „2×“; `verliehenText`).
 - Bei Gesamtanzahl 1 steht „verliehen“ / „vorgemerkt“ ohne Zahl (Übersicht, Detailseite, `PlatzAusleihHinweise`, Lager).
 - Lager-Seite: zeigt das Inventar je Knoten (in Karten und im Drawer von Stellplatz-Kacheln; bei Kacheln zählen IFCOs und direkt zugeordnete
   Gegenstände im Zähler, eine offene Inventur trägt ein Symbol), siehe [waren.md](./waren.md).

@@ -48,6 +48,9 @@ export function ThemenPage() {
           Thema einreichen
         </Button>
       </Group>
+      <Text c="dimmed" size="sm">
+        Themen für die nächste Sitzung. Reich ein, was besprochen werden soll.
+      </Text>
       <SegmentedControl
         size="md"
         value={status}
@@ -61,7 +64,9 @@ export function ThemenPage() {
       {themen.isError && <Alert color="red">Die Themen konnten nicht geladen werden.</Alert>}
       {themen.data?.length === 0 && (
         <Text c="dimmed">
-          {status === 'offen' ? 'Keine offenen Themen.' : 'Keine abgeschlossenen Themen.'}
+          {status === 'offen'
+            ? 'Keine offenen Themen. Reich eins für die nächste Sitzung ein.'
+            : 'Keine abgeschlossenen Themen.'}
         </Text>
       )}
       <KartenOderTabelle

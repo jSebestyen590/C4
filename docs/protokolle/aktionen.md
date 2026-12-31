@@ -73,8 +73,10 @@ Bausteine in den Notizen anderer Bausteine. Eine Aktion hat `id` (`bausteinId:ar
   „erledigt“. Die angehakten Ids gehen im `PUT .../status` mit. Danach meldet eine Benachrichtigung das Ergebnis („3 Aktionen
   erledigt, 1 fehlgeschlagen“; nichts, wenn keine lief), und Protokoll, Kalender, Mitglieder und Posten werden neu geladen.
   Die reine Logik (Vorauswahl, Zusammenfassung) steht in `protokoll/aktionenLogik.ts`.
-- **Karte „Aktionen“ (Web):** Über dem Dokument eines abgeschlossenen Protokolls, nur mit `protokolle:schreiben` und nur, wenn es
-  Aktionen gibt. Je Aktion der Zustand (erledigt, fehlgeschlagen mit Text des Ergebnisses, offen, nicht ausführbar mit Grund) und
+- **Karte „Aktionen“ (Web):** Unter dem Dokument eines abgeschlossenen Protokolls, nur mit `protokolle:schreiben` und nur, wenn es
+  Aktionen gibt, Kopf „Aktionen (5)“. Ist noch etwas offen oder fehlgeschlagen, ist sie aufgeklappt und über dem Dokument steht ein
+  Knopf „2 Aktionen offen“, der zur Karte springt; sie bleibt offen, wenn die letzte Aktion darin ausgeführt wurde. Sonst ist sie
+  eingeklappt und der Kopf klappt sie auf. Je Aktion der Zustand (erledigt, fehlgeschlagen mit Text des Ergebnisses, offen, nicht ausführbar mit Grund) und
   „Ausführen“ (offen) bzw. „Erneut versuchen“ (fehlgeschlagen) per `POST .../aktionen`, danach Neuladen.
 - Der Hinweis auf Event-Änderungen (Benachrichtigung) geht wie im Kalender raus. Einladungen verschicken auf dev eine echte Mail.
 

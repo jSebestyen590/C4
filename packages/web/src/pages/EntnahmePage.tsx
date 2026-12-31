@@ -24,7 +24,8 @@ import { fehlerAnzeigen, pruefen } from '../warenApi';
 
 interface Nachfuellen {
   an: boolean;
-  quelle: string | null;
+  /** Not set until chosen or cleared by hand. */
+  quelle?: string | null;
 }
 
 /** Withdraw several wares from a node and its sub-nodes in one booking, optionally refilling from elsewhere. */
@@ -63,12 +64,21 @@ export function EntnahmePage() {
     [daten.lagerorte],
   );
 
+  const quellenFuer = (lid: string) => quellen.filter((q) => q.value !== lid);
+  /** Chosen source of the refill; a single possible one is preselected. */
+  const quelleVon = (lid: string): string | null => {
+    const wahl = nachfuellen[lid]?.quelle;
+    if (wahl !== undefined) return wahl;
+    const optionen = quellenFuer(lid);
+    return optionen.length === 1 ? optionen[0]!.value : null;
+  };
+
   const positionen = ausgangPositionen(abschnitte, eingaben);
   const mitPosition = new Set(positionen.map((p) => p.lagerortId));
   const aktiv = abschnitte.filter((a) => mitPosition.has(a.lagerortId));
   const nachfuellenListe = aktiv
     .filter((a) => nachfuellen[a.lagerortId]?.an)
-    .map((a) => ({ lagerortId: a.lagerortId, quelleId: nachfuellen[a.lagerortId]?.quelle ?? '' }));
+    .map((a) => ({ lagerortId: a.lagerortId, quelleId: quelleVon(a.lagerortId) ?? '' }));
 
   const buchen = useMutation({
     meta: { eigeneFehlermeldung: true },
@@ -105,19 +115,18 @@ export function EntnahmePage() {
       titel: a.pfad,
       zeilen: positionenText(positionen, a.lagerortId, daten.waren, daten.gebinde),
       hinweis: nachfuellen[a.lagerortId]?.an
-        ? `Nachfüllen aus ${pfad(daten.lagerorte, nachfuellen[a.lagerortId]?.quelle ?? '')}`
+        ? `Nachfüllen aus ${pfad(daten.lagerorte, quelleVon(a.lagerortId) ?? '')}`
         : undefined,
     }));
 
-  const nachfuellenFuer = (lid: string): Nachfuellen =>
-    nachfuellen[lid] ?? { an: false, quelle: null };
+  const nachfuellenFuer = (lid: string): Nachfuellen => nachfuellen[lid] ?? { an: false };
   const setzeNachfuellen = (lid: string, teil: Partial<Nachfuellen>) =>
     setNachfuellen((alt) => ({ ...alt, [lid]: { ...nachfuellenFuer(lid), ...alt[lid], ...teil } }));
 
   return (
     <BuchungsSeite
       titel={`Entnehmen: ${pfad(daten.lagerorte, id)}`}
-      hinweis="Trag ein, was du entnimmst. Grau steht der aktuelle Bestand."
+      hinweis="Trag ein, was du entnimmst. Grau steht der aktuelle Bestand, das Älteste geht zuerst raus."
       laedt={daten.laedt}
       fehler={daten.fehler}
       leer={abschnitte.length === 0 ? 'Hier ist kein Bestand vorhanden.' : undefined}
@@ -152,8 +161,8 @@ export function EntnahmePage() {
                     placeholder="Platz wählen"
                     searchable
                     nothingFoundMessage="Kein Platz gefunden"
-                    data={quellen.filter((q) => q.value !== a.lagerortId)}
-                    value={n.quelle}
+                    data={quellenFuer(a.lagerortId)}
+                    value={quelleVon(a.lagerortId)}
                     onChange={(quelle) => setzeNachfuellen(a.lagerortId, { quelle })}
                     styles={{ input: { fontSize: 16 } }}
                   />

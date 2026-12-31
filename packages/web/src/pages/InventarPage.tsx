@@ -30,6 +30,8 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { pfad, platzText, teilbaumIds } from '@c4/shared';
 import { TeileStatusBadges } from '../TeileStatusBadges';
 import { useAuth } from '../auth';
+import { FilterBereich } from '../FilterBereich';
+import { useBreit } from '../useBreit';
 import { GegenstandFormular } from '../GegenstandFormular';
 import { IfcoFormular } from '../IfcoFormular';
 import { typAnzeige } from '../ifcoPlatz';
@@ -263,11 +265,11 @@ function GegenstandTabelle({
             <Table.Td>
               {zeilen.map((z) => (
                 <Text key={z.id} size="sm" style={{ overflowWrap: 'anywhere' }}>
-                  {[anzahlText(z.anzahl), z.text].filter(Boolean).join(' ')}
+                  {[z.verliehen > 0 ? '' : anzahlText(z.anzahl), z.text].filter(Boolean).join(' ')}
                   {z.verliehen > 0 && (
                     <Text span size="xs" c="grape" inherit>
                       {' · '}
-                      {verliehenText(z.verliehen, g.anzahl === 1)}
+                      {verliehenText(z.verliehen, z.anzahl, g.anzahl === 1)}
                     </Text>
                   )}
                   {z.vorgemerkt > 0 && (
@@ -551,6 +553,7 @@ function IfcoTabelle({
 
 /** Where is what? Gegenstände and IFCOs with their places, search, Kategorie filter and archive switch. */
 export function InventarPage() {
+  const breit = useBreit();
   const inv = useInventar({ eigeneFehlermeldung: true });
   const darfVerwalten = useAuth().can('inventar:verwalten');
   const [params, setParams] = useSearchParams();
@@ -662,7 +665,26 @@ export function InventarPage() {
     : ifcos;
 
   const imGegenstand = ansicht === 'gegenstaende';
+  // Only what the current view offers behind "Filter" counts.
+  const aktiveFilter = [
+    archiv,
+    imGegenstand && kategorie !== null,
+    imGegenstand && teileAnzeigen,
+  ].filter(Boolean).length;
   const leer = imGegenstand ? gegenstaende.length === 0 : ifcoListe.length === 0;
+  // From `sm` on next to the search, below it behind "Filter".
+  const kategorieFeld = imGegenstand && (
+    <Select
+      placeholder="Alle Kategorien"
+      aria-label="Kategorie"
+      searchable
+      clearable
+      nothingFoundMessage="Keine Kategorie gefunden"
+      data={kategorienDaten}
+      value={kategorie}
+      onChange={setKategorie}
+    />
+  );
 
   return (
     <Stack>
@@ -718,62 +740,60 @@ export function InventarPage() {
               value={suche}
               onChange={(e) => setSuche(e.currentTarget.value)}
             />
-            {imGegenstand && (
-              <Select
-                placeholder="Alle Kategorien"
-                aria-label="Kategorie"
-                searchable
-                clearable
-                nothingFoundMessage="Keine Kategorie gefunden"
-                data={kategorienDaten}
-                value={kategorie}
-                onChange={setKategorie}
-              />
-            )}
+            {breit && kategorieFeld}
           </SimpleGrid>
-          {imGegenstand ? (
-            <Select
-              label="Sortieren nach"
-              data={GEGENSTAND_SORTIERUNGEN}
-              value={sortierung}
-              onChange={(v) => {
-                if (v) {
-                  setSortierung(v as GegenstandSortierung);
-                  setUmgekehrt(false);
-                }
-              }}
-              allowDeselect={false}
-              maw={{ sm: 280 }}
-            />
-          ) : (
-            <Select
-              label="Sortieren nach"
-              data={IFCO_SORTIERUNGEN}
-              value={ifcoSortierung}
-              onChange={(v) => {
-                if (v) {
-                  setIfcoSortierung(v as IfcoSortierung);
-                  setIfcoUmgekehrt(false);
-                }
-              }}
-              allowDeselect={false}
-              maw={{ sm: 280 }}
-            />
-          )}
-          <Group gap="lg">
-            <Switch
-              label="Archivierte anzeigen"
-              checked={archiv}
-              onChange={(e) => setArchiv(e.currentTarget.checked)}
-            />
-            {imGegenstand && (
-              <Switch
-                label="Teile anzeigen"
-                checked={teileAnzeigen}
-                onChange={(e) => setTeileAnzeigen(e.currentTarget.checked)}
-              />
-            )}
-          </Group>
+          <FilterBereich
+            aktiv={aktiveFilter}
+            neben={
+              imGegenstand ? (
+                <Select
+                  label="Sortieren nach"
+                  data={GEGENSTAND_SORTIERUNGEN}
+                  value={sortierung}
+                  onChange={(v) => {
+                    if (v) {
+                      setSortierung(v as GegenstandSortierung);
+                      setUmgekehrt(false);
+                    }
+                  }}
+                  allowDeselect={false}
+                  maw={{ sm: 280 }}
+                />
+              ) : (
+                <Select
+                  label="Sortieren nach"
+                  data={IFCO_SORTIERUNGEN}
+                  value={ifcoSortierung}
+                  onChange={(v) => {
+                    if (v) {
+                      setIfcoSortierung(v as IfcoSortierung);
+                      setIfcoUmgekehrt(false);
+                    }
+                  }}
+                  allowDeselect={false}
+                  maw={{ sm: 280 }}
+                />
+              )
+            }
+          >
+            <Stack>
+              {!breit && kategorieFeld}
+              <Group gap="lg">
+                <Switch
+                  label="Archivierte anzeigen"
+                  checked={archiv}
+                  onChange={(e) => setArchiv(e.currentTarget.checked)}
+                />
+                {imGegenstand && (
+                  <Switch
+                    label="Teile anzeigen"
+                    checked={teileAnzeigen}
+                    onChange={(e) => setTeileAnzeigen(e.currentTarget.checked)}
+                  />
+                )}
+              </Group>
+            </Stack>
+          </FilterBereich>
           {inv.laedt && <Loader m="md" aria-label="Inventar wird geladen" />}
           {inv.fehler && <Alert color="red">Das Inventar konnte nicht geladen werden.</Alert>}
           {!inv.laedt && !inv.fehler && leer && (

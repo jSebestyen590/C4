@@ -34,7 +34,7 @@ export function WareDetailPage() {
   const darfAngebote = can('angebote:verwalten');
   const stamm = useWarenStammdaten({ eigeneFehlermeldung: true });
   const abgleichRechte = useAbgleichRechte();
-  const abgleich = useLagerAbgleich(abgleichRechte.lesen);
+  const abgleich = useLagerAbgleich(abgleichRechte.schreiben);
   const diskrepanz = abgleich.data?.waren.find((w) => w.wareId === id);
   const [bearbeiten, setBearbeiten] = useState(false);
   const [loeschen, setLoeschen] = useState(false);
@@ -152,7 +152,7 @@ export function WareDetailPage() {
         </SimpleGrid>
       )}
 
-      {diskrepanz && diskrepanz.diskrepanz !== 0 && (
+      {abgleichRechte.schreiben && diskrepanz && diskrepanz.diskrepanz !== 0 && (
         <Alert color="red" title="Diskrepanz zwischen Lager und Belegen">
           <Group justify="space-between" align="center" wrap="wrap">
             <Text size="sm">{diskrepanz.diskrepanzText} laut Lager-Beleg-Abgleich.</Text>

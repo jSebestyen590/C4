@@ -83,11 +83,11 @@ löschen die Tabellen.
 
 ## Seiten und API
 
-| Seite                  | Zweck                                                                                                                                                              |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `/trichter`            | Könige oben, „Trichtern eintragen“, Rangliste (Handy: Karten mit „Sortieren nach“; ab `sm` Tabelle mit sortierbaren Spalten), „Letzte Durchgänge“ mit „Mehr laden“ |
-| `/trichter/neu`        | Trichter, Teilnehmende (ohne einen selbst), Volumen, optional anderer Zeitpunkt                                                                                    |
-| `/trichter/verwaltung` | Verwaltung: Trichter anlegen/bearbeiten/archivieren, Schalter „Archivierte anzeigen“                                                                               |
+| Seite                  | Zweck                                                                                                                                                                                                                                                            |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/trichter`            | Ein Satz zur Seite, Könige oben, „Trichtern eintragen“, Rangliste (Handy: Karten mit „Sortieren nach“; ab `sm` Tabelle mit sortierbaren Spalten), „Letzte Durchgänge“ mit „Mehr laden“. Ohne jeden Durchgang statt Königen, Rangliste und Liste nur ein Leertext |
+| `/trichter/neu`        | Trichter, Teilnehmende (ohne einen selbst), Volumen, optional anderer Zeitpunkt                                                                                                                                                                                  |
+| `/trichter/verwaltung` | Verwaltung: Trichter anlegen/bearbeiten/archivieren, Schalter „Archivierte anzeigen“                                                                                                                                                                             |
 
 | Route                                  | Recht     | Hinweise                                                              |
 | -------------------------------------- | --------- | --------------------------------------------------------------------- |

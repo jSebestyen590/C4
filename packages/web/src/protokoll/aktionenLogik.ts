@@ -27,6 +27,14 @@ export const gueltigeAuswahl = (
 const zahl = (n: number, einzahl: string, mehrzahl: string) =>
   `${n} ${n === 1 ? einzahl : mehrzahl}`;
 
+/** "2 Aktionen offen" for the Aktionen that can still run (open or failed); null without any. */
+export function offeneAktionenText(
+  aktionen: readonly Pick<ProtokollAktionDto, 'ausfuehrbar' | 'zustand'>[],
+): string | null {
+  const anzahl = aktionen.filter(aktionLaeuft).length;
+  return anzahl > 0 ? `${zahl(anzahl, 'Aktion', 'Aktionen')} offen` : null;
+}
+
 /**
  * Text of the notification after Aktionen ran, e.g. "3 Aktionen erledigt, 1 fehlgeschlagen".
  * Skipped ones are not mentioned; null when nothing was erledigt or failed.
