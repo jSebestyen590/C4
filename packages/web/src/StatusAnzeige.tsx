@@ -53,7 +53,7 @@ export function StatusBadge({
   anrede,
 }: Readonly<{ status: MitgliedStatus; anrede: Anrede }>) {
   return (
-    <Badge color={BADGE_FARBE[status]} variant="light">
+    <Badge color={BADGE_FARBE[status]} variant="light" miw="max-content">
       {labelFuer(MITGLIED_STATUS_LABELS, status, anrede)}
     </Badge>
   );

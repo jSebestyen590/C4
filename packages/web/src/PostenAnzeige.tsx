@@ -14,6 +14,8 @@ export function PostenLinks({ posten }: Readonly<{ posten: Mitglied['posten'] }>
           to={`/posten/${encodeURIComponent(p.id)}`}
           variant="light"
           color="indigo"
+          // Full width in the members table; on phones a long name must not widen the page.
+          miw={{ sm: 'max-content' }}
           style={{ cursor: 'pointer', textTransform: 'none' }}
         >
           {p.bezeichnung}

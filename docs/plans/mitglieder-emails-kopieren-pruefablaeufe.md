@@ -8,6 +8,6 @@ Route: /mitglieder · Breite: Telefon · Spec: nein (nur lesend, ändert keine D
 Vorbedingung: Admin angemeldet; mindestens ein aktives Mitglied mit E-Mail je Status.
 
 1. Seite "Mitglieder" öffnen; Kachel "Mitglieder" zeigt Zahl N
-2. Klick Button "E-Mail-Adressen der Mitglieder kopieren"
+2. Klick Button "E-Mail-Adressen kopieren: Mitglieder"
 3. Zwischenablage lesen (`navigator.clipboard.readText`)
-   Erwartet: Icon wechselt kurz zum Haken; Zwischenablage hat N Zeilen (minus Mitglieder ohne E-Mail), jede Zeile eine E-Mail-Adresse, alphabetisch sortiert. Gleiches gilt für "E-Mail-Adressen der Anwärter:innen kopieren", "… der EMs kopieren", "… der Externe kopieren". Button ist deaktiviert, wenn kein Status-Mitglied eine Adresse hat.
+   Erwartet: Icon wechselt kurz zum Haken; Zwischenablage hat N Zeilen (minus Mitglieder ohne E-Mail), jede Zeile eine E-Mail-Adresse, alphabetisch sortiert. Gleiches gilt für "E-Mail-Adressen kopieren: Anwärter:innen", "…: EMs", "…: Externe". Button ist deaktiviert, wenn kein Status-Mitglied eine Adresse hat.
