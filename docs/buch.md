@@ -9,7 +9,7 @@ Abrechnung (spätere Scheibe) als Bareinnahme gebucht.
 
 Das Buch ist die digitale Strichliste des Vereins und ein Nebenbuch der Finanzen (Scheibe 2): keine Journalbuchungen, keine Konten in `fin_konten`, kein Teil des Bargeldbestands. Eine Seite (`buch_seiten`) gehört einem Mitglied oder einem externen Namen, hat eine Nummer und kann archiviert werden. Das Geld der Abzahlungen liegt in einer Barkasse und wird erst mit deren Abrechnung gebucht.
 
-Beim Anlegen oder später kann eine Seite einen **Anfangssaldo** bekommen (Übertrag aus dem Papierbuch).
+Beim Anlegen oder später kann eine Seite einen **Anfangssaldo** bekommen (Übertrag aus dem Buch).
 
 Abschnitte: Konzept, Rechte, Routen (`routes/buch.ts`), Oberfläche, Tabellen
 
@@ -50,7 +50,7 @@ Abschnitte: Konzept, Rechte, Routen (`routes/buch.ts`), Oberfläche, Tabellen
   einer Abrechnung bekommt jedes Mitglied mit rotem Saldo einen Push `buch.ueberzug` („Du bist mit 30,50 € in der
   Barzahlung“, siehe [benachrichtigungen.md](./benachrichtigungen.md)); bei einer wiederholten Abrechnung (gleicher
   Schlüssel) nicht erneut. Externe Seiten bekommen keinen Push.
-- **Anfangssaldo** (Übertrag aus dem Papierbuch): Die Eintragsart steht in `buch_eintraege.art` (Migration `0417`,
+- **Anfangssaldo** (Übertrag aus dem Buch): Die Eintragsart steht in `buch_eintraege.art` (Migration `0417`,
   nullable; `null` zählt als `'eintrag'`). Ein Eintrag `art = 'uebertrag'` hat `betrag_cent` = Saldo (positiv Guthaben,
   negativ Schulden), Striche, Bar und Abzahlung 0, keine Abrechnung. Er zählt im Saldo (auch in der
   Deaktivieren-Vorschau), aber nicht in der Rangliste und den Jahren (`fuerRangliste` liest nur `eintrag`), löst keinen

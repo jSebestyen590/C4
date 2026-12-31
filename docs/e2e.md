@@ -158,6 +158,8 @@ Prod-Release darf der dev-Bestand gelöscht werden.
 
 `kalender.spec.ts`: Eintragen (auch in abgesagte und beendete Events) und Event anlegen samt „Eingabe verwerfen?“. Die Events (Präfix `E2E` und Suffix, Kategorie „Barabend“ oder die erste eintägige Dienste-Kategorie) entstehen relativ zu heute per API; in `finally` werden erst die Dienste, dann die Events gelöscht, auch das über das Formular angelegte. Die Serien-Frage beim Anlegen erscheint nur an Tagen mit Serien-Event und wird dann mit „Zusätzlich anlegen“ beantwortet.
 
+`buch-anfangssaldo.spec.ts` (Desktop): Anfangssaldo einer Buchseite beim Anlegen und nachgetragen samt Storno. Die externen Seiten `E2E Anfangssaldo … <suffix>` werden im Ablauf storniert und archiviert, nach einem Fehlschlag per API (Einträge stornieren, Seite archivieren). Die archivierten Seiten bleiben (Einträge sind nicht löschbar).
+
 ## Testmails
 
 E2E-Specs und `browser-check`-Agents senden Rechnungs-Mails nie an vorbelegte Adressen: dev sendet wie prod an die

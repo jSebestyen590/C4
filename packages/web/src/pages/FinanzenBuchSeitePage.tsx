@@ -167,7 +167,7 @@ function AnfangssaldoDialog({
       >
         <Stack>
           <AnfangssaldoEingabe
-            label="Betrag aus dem Papierbuch"
+            label="Betrag aus dem Buch"
             onWert={(cent, gueltig) => setSaldo({ cent, gueltig })}
           />
           {saldo.cent !== null && (

@@ -135,7 +135,7 @@ function SeiteAnlegenModal({
             />
           )}
           <AnfangssaldoEingabe
-            label="Anfangssaldo aus dem Papierbuch (optional)"
+            label="Anfangssaldo aus dem Buch (optional)"
             onWert={(cent, gueltig) => setSaldo({ cent, gueltig })}
           />
           {anlegen.isError && <Alert color="red">{fehlerText(anlegen.error)}</Alert>}
