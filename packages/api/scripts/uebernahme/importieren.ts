@@ -1,5 +1,11 @@
-import { gebindeDoppelt, gebindeErgaenzen, type MhdArt, type SteuersatzArt } from '@c4/shared';
-import type { BuchStore } from '../../src/buch';
+import {
+  formatEuro,
+  gebindeDoppelt,
+  gebindeErgaenzen,
+  type MhdArt,
+  type SteuersatzArt,
+} from '@c4/shared';
+import { ANFANGSSALDO_VORHANDEN, SEITE_ARCHIVIERT, type BuchStore } from '../../src/buch';
 import type { FinanzenStore } from '../../src/finanzen';
 import type { WarenStore } from '../../src/waren';
 import type { Datensatz } from './csv';
@@ -22,7 +28,7 @@ export type ImportFinanzen = Pick<
   | 'warengruppeKategorieSetzen'
   | 'artikelAnlegen'
 >;
-export type ImportBuch = Pick<BuchStore, 'seiten' | 'seiteAnlegen' | 'uebertragAnlegen'>;
+export type ImportBuch = Pick<BuchStore, 'seiten' | 'seite' | 'seiteAnlegen' | 'uebertragAnlegen'>;
 
 export interface ImportStores {
   waren: ImportWaren;
@@ -310,13 +316,16 @@ export async function importiereLauf1(opts: {
 
 export const UEBERTRAG_TEXT = 'Übertrag aus Access (Stand 31.12.2026)';
 
-/** Lauf 2: one Übertrag per released Saldenliste row; idempotent via the key. */
+/**
+ * Lauf 2: one Übertrag per released Saldenliste row; idempotent via the key. A page that already has
+ * an Anfangssaldo (entered in the app) or is archived is skipped and listed with both balances.
+ */
 export async function importiereLauf2(opts: {
   zeilen: Datensatz[];
-  buch: Pick<BuchStore, 'uebertragAnlegen'>;
+  buch: Pick<BuchStore, 'uebertragAnlegen' | 'seite'>;
   von: string;
-}): Promise<{ angelegt: number; vorhanden: number; fehler: string[] }> {
-  const r = { angelegt: 0, vorhanden: 0, fehler: [] as string[] };
+}): Promise<{ angelegt: number; vorhanden: number; uebersprungen: string[]; fehler: string[] }> {
+  const r = { angelegt: 0, vorhanden: 0, uebersprungen: [] as string[], fehler: [] as string[] };
   for (const z of opts.zeilen) {
     if (entscheidungLesen(z.entscheidung)?.art !== 'uebernehmen') continue;
     try {
@@ -332,7 +341,17 @@ export async function importiereLauf2(opts: {
       if (neu) r.angelegt++;
       else r.vorhanden++;
     } catch (e) {
-      r.fehler.push(`saldenliste.csv, nummer ${z.nummer}: ${fehlerText(e)}`);
+      const grund = fehlerText(e);
+      if (grund === ANFANGSSALDO_VORHANDEN || grund === SEITE_ARCHIVIERT) {
+        const seite = await opts.buch.seite(z.seite_id!.trim());
+        const app = seite ? formatEuro(seite.saldoCent) : 'unbekannt';
+        const art = grund === SEITE_ARCHIVIERT ? 'archiviert' : 'hat schon einen Anfangssaldo';
+        r.uebersprungen.push(
+          `Seite ${z.nummer} ${art}: Saldo in der App ${app}, aus Access ${formatEuro(Number(z.saldo_cent))}`,
+        );
+      } else {
+        r.fehler.push(`saldenliste.csv, nummer ${z.nummer}: ${grund}`);
+      }
     }
   }
   return r;

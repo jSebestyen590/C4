@@ -280,8 +280,10 @@ Zuerst auf dev, Abgleich, dann prod.
 **Lauf 2 (Anfang Januar 2027, nach Abschluss 2026 in Access):** Buch-Überträge. `salden` schreibt `saldenliste.csv`
 (je Access-Buchseite Anfangsbestand, Summe, Saldo zum 31.12.2026, Zahl der Abrechnungen, letzte Abrechnung). Saldo wie
 in Access: `Anfangsbestand + Σ (Abzahlung − Striche × 1,10 € − Cash)`. Du prüfst die Liste gegen Access;
-`importieren --lauf 2` legt je Zeile mit `uebernehmen` einen Eintrag der Art „Übertrag“ an ([buch.md](./buch.md)). Saldo 0
-oder fehlende Seite schlägt `salden` als `nicht` vor.
+`importieren --lauf 2` legt je Zeile mit `uebernehmen` einen Anfangssaldo (Eintragsart `uebertrag`, [buch.md](./buch.md)) an. Saldo 0
+oder fehlende Seite schlägt `salden` als `nicht` vor. Den Anfangssaldo kann man auch in der App eintragen (beim Anlegen
+der Seite oder nachträglich): Hat eine Seite schon einen nicht stornierten oder ist sie archiviert, überspringt Lauf 2 sie,
+ändert nichts und listet sie mit Saldo in der App und Saldo aus Access auf, damit Abweichungen auffallen.
 
 ### CSV-Format
 

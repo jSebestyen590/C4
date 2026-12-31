@@ -171,8 +171,12 @@ async function main(): Promise<void> {
         await prueffreiSub(v, values.von!);
         const r = await importiereLauf2({ zeilen, buch: v.stores.buch, von: values.von! });
         console.log(
-          `Import Lauf 2: ${r.angelegt} Überträge angelegt, ${r.vorhanden} schon vorhanden`,
+          `Import Lauf 2: ${r.angelegt} Überträge angelegt, ${r.vorhanden} schon vorhanden, ${r.uebersprungen.length} übersprungen`,
         );
+        if (r.uebersprungen.length) {
+          console.log(`\nÜbersprungen (bitte Salden vergleichen):`);
+          for (const u of r.uebersprungen) console.log(`- ${u}`);
+        }
         if (r.fehler.length) {
           for (const f of r.fehler) console.error(`- ${f}`);
           process.exit(1);

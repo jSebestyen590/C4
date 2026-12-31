@@ -101,9 +101,34 @@ describe('importiereLauf2', () => {
     ];
     const erster = await importiereLauf2({ zeilen, buch: t.stores.buch, von: 'x' });
     const zweiter = await importiereLauf2({ zeilen, buch: t.stores.buch, von: 'x' });
-    expect(erster).toMatchObject({ angelegt: 1, vorhanden: 0, fehler: [] });
+    expect(erster).toMatchObject({ angelegt: 1, vorhanden: 0, uebersprungen: [], fehler: [] });
     expect(zweiter).toMatchObject({ angelegt: 0, vorhanden: 1, fehler: [] });
     expect(t.buch.eintraege).toHaveLength(1);
     expect(t.buch.eintraege[0]).toMatchObject({ betragCent: -550, art: 'uebertrag' });
+  });
+
+  it('überspringt Seiten mit Anfangssaldo und archivierte Seiten und nennt beide Salden', async () => {
+    const t = createTestStores();
+    const mitSaldo = await t.stores.buch.seiteAnlegen(
+      { nummer: 1, mitgliedSub: null, externName: 'Hand', anfangssaldoCent: -300 },
+      'x',
+    );
+    const archiviert = await t.stores.buch.seiteAnlegen(
+      { nummer: 2, mitgliedSub: null, externName: 'Alt' },
+      'x',
+    );
+    await t.buch.store.seiteArchivieren(archiviert, 'x');
+    const zeilen = [
+      { nummer: '1', seite_id: mitSaldo, saldo_cent: '-550', entscheidung: 'uebernehmen' },
+      { nummer: '2', seite_id: archiviert, saldo_cent: '120', entscheidung: 'uebernehmen' },
+    ];
+    const r = await importiereLauf2({ zeilen, buch: t.stores.buch, von: 'x' });
+    expect(r).toMatchObject({ angelegt: 0, vorhanden: 0, fehler: [] });
+    expect(r.uebersprungen).toHaveLength(2);
+    expect(r.uebersprungen[0]).toMatch(
+      /Seite 1 hat schon einen Anfangssaldo: Saldo in der App -3,00\s€, aus Access -5,50\s€/,
+    );
+    expect(r.uebersprungen[1]).toContain('Seite 2 archiviert');
+    expect(t.buch.eintraege).toHaveLength(1);
   });
 });

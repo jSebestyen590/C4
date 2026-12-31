@@ -57,7 +57,8 @@ Abschnitte: Konzept, Rechte, Routen (`routes/buch.ts`), Oberfläche, Tabellen
   Push aus und wirkt weder auf Kasse noch Journal. Er entsteht beim Anlegen der Seite (dieselbe Transaktion) oder
   nachträglich (`uebertragAnlegen`, idempotent über den Schlüssel, nur auf aktiven Seiten). Je Seite gibt es höchstens
   einen nicht stornierten (409, Sperre `buchuebertrag:<seiteId>`). Der Storno negiert `betragCent`, erbt `art` und
-  gibt den Weg für einen neuen frei.
+  gibt den Weg für einen neuen frei. Die Übernahme aus Access ([finanzen.md](./finanzen.md#übernahme-aus-access), Lauf 2)
+  nutzt `uebertragAnlegen` und überspringt Seiten, die in der App schon einen Anfangssaldo haben oder archiviert sind.
 - **Rangliste** (gesamt oder je Kalenderjahr, Berlin): sortiert nach Umsatz in Euro = Σ (Striche × Strichwert + Bar),
   Abzahlungen zählen nicht, Stornos ziehen ab. Zusätzlich die Striche. Sie zeigt nie einen Saldo.
 
