@@ -14,12 +14,18 @@ test('Inventur starten und verwerfen', async ({ page, request }) => {
     await page.goto('lager');
     await expect(page.getByRole('heading', { name: 'Lager', exact: true })).toBeVisible();
     await meldungenSchliessen(page);
+    // Stocks of the Lagerorte above load late and push the button away; Mantine then hides the open
+    // menu because its target left the viewport.
+    await page.waitForLoadState('networkidle');
     await page.getByRole('button', { name: `Aktionen für ${ort}` }).click();
-    const gestartet = page.waitForResponse(
-      (r) => r.request().method() === 'POST' && /\/api\/inventuren$/.test(r.url()),
-    );
-    await page.getByRole('menuitem', { name: 'Inventur starten' }).click();
-    inventurId = ((await (await gestartet).json()) as { id: string }).id;
+    // Promise.all: a failing click must not leave an unhandled rejection that skips the cleanup.
+    const [gestartet] = await Promise.all([
+      page.waitForResponse(
+        (r) => r.request().method() === 'POST' && /\/api\/inventuren$/.test(r.url()),
+      ),
+      page.getByRole('menuitem', { name: 'Inventur starten' }).click(),
+    ]);
+    inventurId = ((await gestartet.json()) as { id: string }).id;
     await expect(page).toHaveURL(new RegExp(`/lager/inventur/${inventurId}$`));
     await expect(page.getByText(`Inventur: ${ort}`)).toBeVisible();
 

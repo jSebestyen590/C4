@@ -2,6 +2,10 @@ import { Button, Modal, Stack, Text, Group } from '@mantine/core';
 import { useEffect, useRef, useState } from 'react';
 import { useBlocker } from 'react-router-dom';
 
+// Above every dialog and full-screen overlay with its own zIndex (highest: ZuschnittDialog, 450):
+// otherwise the warning opens invisibly behind an open dialog and the back button seems dead.
+const WARNUNG_Z_INDEX = 500;
+
 /**
  * Warns before unsaved input is lost: on reload/close and on in-app navigation. Call
  * `abgeschlossen()` after a successful save so the next navigation is not blocked, and render
@@ -52,6 +56,7 @@ export function useVerwerfenWarnung(ungespeichert: boolean, speichern?: () => Pr
       onClose={() => blocker.reset?.()}
       title="Speichern fehlgeschlagen"
       centered
+      zIndex={WARNUNG_Z_INDEX}
     >
       <Stack>
         <Text>
@@ -69,16 +74,23 @@ export function useVerwerfenWarnung(ungespeichert: boolean, speichern?: () => Pr
       </Stack>
     </Modal>
   ) : (
-    <Modal opened={gesperrt} onClose={() => blocker.reset?.()} title="Eingabe verwerfen?" centered>
+    <Modal
+      opened={gesperrt}
+      onClose={() => blocker.reset?.()}
+      title="Eingabe verwerfen?"
+      centered
+      zIndex={WARNUNG_Z_INDEX}
+    >
       <Stack>
         <Text>
           Du hast noch nicht gespeichert. Wenn du die Seite verlässt, gehen deine Eingaben verloren.
         </Text>
         <Group grow preventGrowOverflow={false}>
-          <Button variant="default" onClick={() => blocker.reset?.()}>
+          {/* Narrow padding so both fit side by side at 375px. */}
+          <Button variant="default" px="sm" onClick={() => blocker.reset?.()}>
             Weiter bearbeiten
           </Button>
-          <Button color="red" onClick={() => blocker.proceed?.()}>
+          <Button color="red" px="sm" onClick={() => blocker.proceed?.()}>
             Verwerfen
           </Button>
         </Group>
@@ -87,6 +99,8 @@ export function useVerwerfenWarnung(ungespeichert: boolean, speichern?: () => Pr
   );
   return {
     dialog,
+    /** True while a navigation is blocked; dialogs of the page then ignore Escape. */
+    offen: gesperrt,
     abgeschlossen: () => (fertig.current = true),
     /** Runs a navigation of the page itself (e.g. a `replace` after saving) without the warning. */
     ohneWarnung: (aktion: () => void) => {

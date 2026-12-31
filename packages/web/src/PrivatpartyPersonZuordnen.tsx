@@ -77,6 +77,7 @@ export function PrivatpartyPersonZuordnen({ p }: Readonly<{ p: PrivatpartyDetail
           onClose={() => setNeu(false)}
           onGespeichert={(id) => warnung.ohneWarnung(() => weiter(id))}
           onGeaendert={setPersonGeaendert}
+          seitenwarnungOffen={warnung.offen}
         />
       )}
       {warnung.dialog}

@@ -95,6 +95,7 @@ export function PrivatpartyPersonPage() {
           person={p}
           onClose={() => setDialog(null)}
           onGeaendert={setPersonGeaendert}
+          seitenwarnungOffen={warnung.offen}
         />
       )}
       {dialog === 'loeschen' && (

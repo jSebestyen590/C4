@@ -56,7 +56,7 @@ export function AnleitungenPage() {
 
   return (
     <Stack maw="60rem">
-      <Group justify="space-between" wrap="nowrap" gap="xs">
+      <Group justify="space-between" gap="xs">
         <Title order={2}>Anleitungen</Title>
         {can('anleitungen:schreiben') && (
           <Button component={Link} to="/anleitungen/neu" leftSection={<IconPlus size={18} />}>

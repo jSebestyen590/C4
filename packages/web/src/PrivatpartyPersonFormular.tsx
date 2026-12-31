@@ -19,6 +19,7 @@ export function PrivatpartyPersonFormular({
   onGespeichert,
   onGeaendert,
   vorgabe,
+  seitenwarnungOffen = false,
 }: Readonly<{
   person?: Pick<PrivatpartyPersonDto, 'id' | 'name' | 'email' | 'kontakt' | 'notizen'>;
   onClose: () => void;
@@ -26,6 +27,8 @@ export function PrivatpartyPersonFormular({
   onGeaendert?: (geaendert: boolean) => void;
   /** Prefill of a new person, e.g. from the sender of a mail. */
   vorgabe?: { name?: string | null; email?: string | null };
+  /** The page warning lies on top: Escape must only close that one. */
+  seitenwarnungOffen?: boolean;
 }>) {
   const api = useApi();
   const qc = useQueryClient();
@@ -81,7 +84,7 @@ export function PrivatpartyPersonFormular({
       <Modal
         opened
         onClose={schliessen}
-        closeOnEscape={!verwerfenFrage}
+        closeOnEscape={!verwerfenFrage && !seitenwarnungOffen}
         title={person ? 'Person bearbeiten' : 'Person anlegen'}
       >
         <form onSubmit={(e) => void onSubmit(e)}>
@@ -130,7 +133,7 @@ export function PrivatpartyPersonFormular({
       </Modal>
       {verwerfenFrage && (
         <BestaetigenDialog
-          titel="Eingaben verwerfen?"
+          titel="Eingabe verwerfen?"
           bestaetigenText="Verwerfen"
           onClose={() => setVerwerfenFrage(false)}
           onBestaetigt={async () => onClose()}

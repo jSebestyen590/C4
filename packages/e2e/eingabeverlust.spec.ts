@@ -540,7 +540,7 @@ test.describe('Speichern und Löschen ohne Dialog, mit Erfolgsmeldung', () => {
       await page.getByRole('option', { name: new RegExp(`E2E Person ${ZEIT}`) }).click();
       await page.getByLabel('Anlass').fill(`E2E Anlass Meldung ${ZEIT}`);
       await page.getByLabel('Datum').fill(datumIso(70));
-      await page.getByRole('button', { name: 'Anlegen' }).click();
+      await page.getByRole('button', { name: 'Anlegen', exact: true }).click();
       await expect(page).toHaveURL(detailUrl('privatpartys'));
       id = idAus(page, 'privatpartys');
       await expect(verwerfenDialog(page)).toHaveCount(0);
@@ -606,7 +606,7 @@ test.describe('Speichern und Löschen ohne Dialog, mit Erfolgsmeldung', () => {
 });
 
 test.describe('Privatparty ohne Wunschtermin', () => {
-  const HINWEIS = 'Zum Zusagen oder Umfrage anlegen fehlt ein Wunschtermin.';
+  const HINWEIS = 'Zum Zusagen oder für eine Umfrage fehlt ein Wunschtermin.';
 
   test('Hinweis sichtbar, Zusagen und Umfrage anlegen gesperrt', async ({ page }) => {
     const muster = new RegExp(`/api/privatpartys/${daten.partyId}$`);

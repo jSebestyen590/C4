@@ -112,6 +112,7 @@ export function PrivatpartyPersonenPage() {
             warnung.ohneWarnung(() => void navigate(privatpartyPersonLink(id)))
           }
           onGeaendert={setPersonGeaendert}
+          seitenwarnungOffen={warnung.offen}
         />
       )}
       {warnung.dialog}

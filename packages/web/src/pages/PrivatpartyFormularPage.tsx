@@ -272,6 +272,7 @@ function Formular({
           onClose={() => setNeuePerson(false)}
           onGespeichert={(id) => setPersonId(id)}
           onGeaendert={setPersonGeaendert}
+          seitenwarnungOffen={warnung.offen}
         />
       )}
     </form>

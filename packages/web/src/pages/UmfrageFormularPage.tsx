@@ -996,7 +996,7 @@ export function UmfrageFormularPage() {
       {!id && typ && !schulungId && <Formular key={typ} typ={typ} onGeaendert={setGeaendert} />}
       {typFrage && (
         <BestaetigenDialog
-          titel="Eingaben verwerfen?"
+          titel="Eingabe verwerfen?"
           bestaetigenText="Verwerfen"
           onClose={() => setTypFrage(false)}
           onBestaetigt={async () => typWechseln()}

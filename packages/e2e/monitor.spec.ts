@@ -311,7 +311,7 @@ test('Bild-Ressource anlegen (zugeschnitten, mit Ablauf)', async ({ page, reques
     // 9-10: Start leeren, Ablauf in 30 Tagen
     await page.getByRole('button', { name: 'Datum löschen' }).first().click();
     await page.getByLabel('Ablauf (optional)').fill(datumIso(30));
-    await page.getByRole('button', { name: 'Speichern' }).click();
+    await page.getByRole('button', { name: 'Anlegen', exact: true }).click();
     await expect(page).toHaveURL(/\/monitor\/ressourcen\/(?!neu)[^/]+$/);
     await page.reload();
     await expect(page.getByLabel('Titel')).toHaveValue(titel);

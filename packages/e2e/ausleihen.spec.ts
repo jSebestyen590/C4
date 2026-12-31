@@ -103,6 +103,7 @@ test('Ausleihe: Beginn nach Rückgabe', async ({ page, request }) => {
     const offen = page.getByRole('dialog', { name: 'Änderungen speichern' });
     if (await offen.isVisible()) await offen.getByRole('button', { name: 'Abbrechen' }).click();
     await page.getByRole('link', { name: 'Abbrechen' }).click();
+    await dialog(page, 'Eingabe verwerfen?').getByRole('button', { name: 'Verwerfen' }).click();
     await expect(page.getByRole('heading', { name: 'Verliehen an Testuser2' })).toBeVisible();
 
     await zurueckgeben(page, name, 1);
