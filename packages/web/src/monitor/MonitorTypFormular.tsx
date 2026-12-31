@@ -58,7 +58,7 @@ export function MonitorTypFormular({
               Abbrechen
             </Button>
             <Button type="submit" loading={speichern.isPending}>
-              Speichern
+              {typ ? 'Speichern' : 'Anlegen'}
             </Button>
           </Group>
         </Stack>

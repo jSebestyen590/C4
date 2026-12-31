@@ -166,7 +166,7 @@ function Formular({
             onChange={setPersonId}
           />
           <Button size="md" mih={42} variant="default" onClick={() => setNeuePerson(true)}>
-            Neue Person
+            Person anlegen
           </Button>
         </Group>
         <TextInput
@@ -315,7 +315,7 @@ export function PrivatpartyFormularPage() {
       <ZurueckLink to={p ? privatpartyLink(p.id) : '/privatpartys'}>
         {p ? 'Privatparty' : 'Privatpartys'}
       </ZurueckLink>
-      <Title order={2}>{p ? 'Privatparty bearbeiten' : 'Neue Privatparty'}</Title>
+      <Title order={2}>{p ? 'Privatparty bearbeiten' : 'Privatparty anlegen'}</Title>
       <Formular key={p?.id ?? 'neu'} start={start} bearbeiten={p} />
     </Stack>
   );

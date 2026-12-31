@@ -60,7 +60,7 @@ export function PrivatpartyPersonFormular({
   };
 
   return (
-    <Modal opened onClose={onClose} title={person ? 'Person bearbeiten' : 'Neue Person'}>
+    <Modal opened onClose={onClose} title={person ? 'Person bearbeiten' : 'Person anlegen'}>
       <form onSubmit={(e) => void onSubmit(e)}>
         <Stack>
           <TextInput

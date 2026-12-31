@@ -327,7 +327,7 @@ function RessourcenFormular({ ressource }: Readonly<{ ressource?: MonitorRessour
 
           {angezeigterFehler && <Alert color="red">{angezeigterFehler}</Alert>}
           <Button type="submit" loading={speichern.isPending}>
-            Speichern
+            {ressource ? 'Speichern' : 'Anlegen'}
           </Button>
         </Stack>
       </form>

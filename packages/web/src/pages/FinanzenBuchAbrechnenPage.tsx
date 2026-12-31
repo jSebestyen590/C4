@@ -340,7 +340,7 @@ export function FinanzenBuchAbrechnenPage() {
 
   return (
     <Stack maw={1200}>
-      <ZurueckLink to="/finanzen/buch">Buch</ZurueckLink>
+      <ZurueckLink to="/finanzen/buch">Buchseiten</ZurueckLink>
       <Title order={2}>Abrechnen</Title>
       <Group gap={2}>
         <Text c="dimmed" size="sm">

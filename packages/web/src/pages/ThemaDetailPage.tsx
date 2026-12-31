@@ -73,7 +73,7 @@ export function ThemaDetailPage() {
                 loading={aktion.schliessen.isPending}
                 onClick={() => aktion.schliessen.mutate()}
               >
-                Schließen
+                Abschließen
               </Button>
             ) : (
               <Button

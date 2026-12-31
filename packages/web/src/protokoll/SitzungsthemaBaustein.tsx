@@ -124,7 +124,7 @@ export function SitzungsthemaFormular({
           )}
           {ausserhalbGeschlossen && (
             <Badge color="green" variant="light">
-              Bereits geschlossen
+              Bereits abgeschlossen
             </Badge>
           )}
         </Group>

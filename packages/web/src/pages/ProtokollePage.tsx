@@ -166,7 +166,7 @@ export function ProtokollePage() {
           </Button>
           {can('protokolle:schreiben') && (
             <Button component={Link} to="/protokolle/neu" leftSection={<IconPlus size={18} />}>
-              Neues Protokoll
+              Protokoll anlegen
             </Button>
           )}
         </Group>
@@ -176,7 +176,7 @@ export function ProtokollePage() {
       {liste.data && gruppen.length === 0 && (
         <Text c="dimmed">
           Noch keine Protokolle.
-          {can('protokolle:schreiben') ? ' Lege das erste mit „Neues Protokoll“ an.' : ''}
+          {can('protokolle:schreiben') ? ' Lege das erste mit „Protokoll anlegen“ an.' : ''}
         </Text>
       )}
       {gruppen.map(([jahr, eintraege]) => (

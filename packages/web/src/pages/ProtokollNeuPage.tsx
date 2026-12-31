@@ -55,18 +55,18 @@ export function ProtokollNeuPage() {
     <Stack maw="40rem">
       {warnung.dialog}
       <ZurueckLink to="/protokolle">Protokolle</ZurueckLink>
-      <Title order={2}>Neues Protokoll</Title>
+      <Title order={2}>Protokoll anlegen</Title>
       {sitzungen.isPending && <Loader m="md" aria-label="Sitzungen werden geladen" />}
       {sitzungen.isError && <Alert color="red">Die Sitzungen konnten nicht geladen werden.</Alert>}
       {sitzungen.data && sitzungen.data.length === 0 && (
         <Alert color="yellow">
           <Text>
             Es gibt keine Sitzung ohne Protokoll. Eine Sitzung ist ein Event, dessen Kategorie in
-            der Kalender-Einrichtung als „Sitzung mit Protokoll“ markiert ist.
+            der Kalender-Einstellungen als „Sitzung mit Protokoll“ markiert ist.
           </Text>
           {can('kalender:einrichten') && (
             <Anchor component={Link} to="/kalender/einrichtung">
-              Zur Kalender-Einrichtung
+              Zur Kalender-Einstellungen
             </Anchor>
           )}
         </Alert>

@@ -32,8 +32,8 @@ test('Anleitung mit Bildern anlegen und bearbeiten', async ({ page, request }) =
     ).toBeVisible();
     await meldungenSchliessen(page);
     await page
-      .getByRole('link', { name: 'Neue Anleitung' })
-      .or(page.getByRole('button', { name: 'Neue Anleitung' }))
+      .getByRole('link', { name: 'Anleitung anlegen' })
+      .or(page.getByRole('button', { name: 'Anleitung anlegen' }))
       .first()
       .click();
     await page.getByRole('textbox', { name: 'Titel', exact: true }).fill(titel);
@@ -153,8 +153,8 @@ test('Anleitung löschen', async ({ page, request }) => {
     await page.goto('anleitungen');
     await meldungenSchliessen(page);
     await page
-      .getByRole('link', { name: 'Neue Anleitung' })
-      .or(page.getByRole('button', { name: 'Neue Anleitung' }))
+      .getByRole('link', { name: 'Anleitung anlegen' })
+      .or(page.getByRole('button', { name: 'Anleitung anlegen' }))
       .first()
       .click();
     await page.getByRole('textbox', { name: 'Titel', exact: true }).fill(titel);

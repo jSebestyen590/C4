@@ -779,7 +779,7 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
       <Stack>
         <ZurueckLink to="/finanzen/belege">Belege</ZurueckLink>
         <Group justify="space-between" align="flex-end" wrap="wrap">
-          <Title order={2}>{id ? 'Beleg-Entwurf' : 'Neuer Beleg'}</Title>
+          <Title order={2}>{id ? 'Beleg-Entwurf' : 'Beleg anlegen'}</Title>
           {(id || stand !== 'gespeichert') && (
             <Text size="sm" c={stand === 'fehler' ? 'red' : 'dimmed'} role="status">
               {SPEICHER_TEXT[stand]}

@@ -196,7 +196,7 @@ export function FinanzenRechnungsstellerPage() {
         <Group align="flex-start" wrap="nowrap">
           <TextInput
             style={{ flex: 1 }}
-            aria-label="Neuer Rechnungssteller"
+            aria-label="Rechnungssteller anlegen"
             placeholder="Name des neuen Rechnungsstellers"
             value={neu}
             maxLength={120}

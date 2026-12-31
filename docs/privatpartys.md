@@ -32,10 +32,10 @@ Migrationen `0120`–`0129` (siehe [datenbank.md](./datenbank.md)); Text-IDs, ke
 
 ## Ablauf
 
-1. **Anlegen** (`/privatpartys/neu`, optional `?person=<id>`): Person wählen oder „Neue Person“, Anlass, Wunschtermine (Datum, Von, Bis,
+1. **Anlegen** (`/privatpartys/neu`, optional `?person=<id>`): Person wählen oder „Person anlegen“, Anlass, Wunschtermine (Datum, Von, Bis,
    Stufe), Notizen. Person und mindestens ein Termin sind Pflicht; die Store-Methode erlaubt auch leere Einträge (Grundlage für
    Anfragen aus Mails).
-2. **Umfrage erstellen** („Umfrage erstellen“ auf der Detailseite, `POST /api/privatpartys/:id/umfrage { vorlageId, endetAm, pflicht }`):
+2. **Umfrage anlegen** („Umfrage anlegen“ auf der Detailseite, `POST /api/privatpartys/:id/umfrage { vorlageId, endetAm, pflicht }`):
    Die API legt eine Terminumfrage mit Vorlage an (Titel „Privatparty: Terminabstimmung“, ohne Anlass, da Titel und Push für alle Status sichtbar sind; eine Antwort je Wunschtermin,
    Name „19:00–02:00 · Bevorzugt“). Der Kreis sind alle Status, bei `pflicht` als Pflicht-, sonst als optionaler Kreis. Danach
    kommt `umfrage.neu`. Geht nur, solange keine laufende verknüpfte Umfrage existiert (409). Zwei parallele Anfragen legen nicht zwei Umfragen an: `umfrageSetzen` ist ein bedingtes UPDATE (nur wenn `umfrage_id` noch der gelesene Wert ist), die Verliererin löscht ihre Umfrage wieder und antwortet 409 „Die Anfrage wurde gerade geändert. Bitte lade sie neu.“, ohne Push. Siehe [umfragen.md](./umfragen.md).
@@ -66,9 +66,9 @@ Detail `GET /api/kalender/events/:id` und nur mit dem Recht gefüllt).
 
 Mobile first; Karten auf dem Handy, ab `sm` eine Tabelle (ganze Karte bzw. Zeile klickbar).
 
-- `/privatpartys`: Filter Offen (Standard), Zugesagt, Abgesagt, Alle (`?status=`), „Neu“, „Personen“. Eintrag: Person (bzw. Antwortadresse),
+- `/privatpartys`: Filter Offen (Standard), Zugesagt, Abgesagt, Alle (`?status=`), „Privatparty anlegen“, „Personen“. Eintrag: Person (bzw. Antwortadresse),
   Anlass, Termine (bis 3), Status, Punkt „Unbeantwortet“. Sortiert nach letzter Nachricht bzw. Anlegedatum.
-- `/privatpartys/:id`: Status, Aktionen (Zusagen, Umfrage erstellen, Absagen, Wieder öffnen; Menü: Bearbeiten, Löschen), Links zu Umfrage
+- `/privatpartys/:id`: Status, Aktionen (Zusagen, Umfrage anlegen, Absagen, Wieder öffnen; Menü: Bearbeiten, Löschen), Links zu Umfrage
   und Event, Person (mit E-Mail und Kontakt), Wunschtermine mit Stufe, Notizen. Löschen geht nur ohne Event und Nachrichten (409).
   Bearbeiten kann den zugesagten Termin nicht entfernen (409).
 - `/privatpartys/:id/bearbeiten`, `/privatpartys/neu`: `PrivatpartyFormularPage`.

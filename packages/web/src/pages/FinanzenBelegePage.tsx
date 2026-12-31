@@ -286,7 +286,7 @@ export function FinanzenBelegePage() {
           </Button>
           {can('finanzen:buchen') && (
             <Button component={Link} to="/finanzen/belege/neu" leftSection={<IconPlus size={18} />}>
-              Neuer Beleg
+              Beleg anlegen
             </Button>
           )}
         </Group>

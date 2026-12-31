@@ -71,7 +71,7 @@ Archiv: Tabelle `protokoll_archiv` (`id`, `sha256` eindeutig über `protokoll_ar
 
 ## Sitzungen
 
-- Eine Kategorie mit Teilnahme bekommt in der Kalender-Einrichtung das Häkchen **„Sitzung mit Protokoll“**
+- Eine Kategorie mit Teilnahme bekommt in den Kalender-Einstellungen das Häkchen **„Sitzung mit Protokoll“**
   (`event_kategorien.protokoll`; für Dienste-Kategorien 400). Events dieser Kategorie sind Sitzungen. Siehe auch
   [kalender.md](./kalender.md).
 - **Art der Sitzung** (`protokollArt` an der Kategorie, `sitzung` oder `mitgliederversammlung`, Standard `sitzung`) bestimmt

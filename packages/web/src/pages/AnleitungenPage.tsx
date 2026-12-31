@@ -60,7 +60,7 @@ export function AnleitungenPage() {
         <Title order={2}>Anleitungen</Title>
         {can('anleitungen:schreiben') && (
           <Button component={Link} to="/anleitungen/neu" leftSection={<IconPlus size={18} />}>
-            Neue Anleitung
+            Anleitung anlegen
           </Button>
         )}
       </Group>
@@ -76,7 +76,7 @@ export function AnleitungenPage() {
       {liste.data && liste.data.length === 0 && (
         <Text c="dimmed">
           Noch keine Anleitungen.
-          {can('anleitungen:schreiben') ? ' Lege die erste mit „Neue Anleitung“ an.' : ''}
+          {can('anleitungen:schreiben') ? ' Lege die erste mit „Anleitung anlegen“ an.' : ''}
         </Text>
       )}
       {liste.data && liste.data.length > 0 && treffer.length === 0 && (

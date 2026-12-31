@@ -238,7 +238,7 @@ describe('Aktion thema.schliessen', () => {
     const [a] = protokollAktionen(dok(true), kontext());
     expect(a).toMatchObject({
       art: 'thema.schliessen',
-      text: 'Thema schließen: „Kasse“',
+      text: 'Thema abschließen: „Kasse“',
       ausfuehrbar: true,
       plan: { art: 'thema.schliessen', themaId: ID1, protokollId: 'p1' },
     });

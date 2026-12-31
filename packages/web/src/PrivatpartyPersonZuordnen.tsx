@@ -63,7 +63,7 @@ export function PrivatpartyPersonZuordnen({ p }: Readonly<{ p: PrivatpartyDetail
               Zuordnen
             </Button>
             <Button size="md" mih={42} variant="default" onClick={() => setNeu(true)}>
-              Neue Person
+              Person anlegen
             </Button>
           </Group>
         </Stack>

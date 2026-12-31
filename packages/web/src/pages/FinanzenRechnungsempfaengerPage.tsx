@@ -55,7 +55,7 @@ export function FinanzenRechnungsempfaengerPage() {
         </Group>
         {darf && (
           <Button leftSection={<IconPlus size={18} />} onClick={() => setDialog({})}>
-            Neuer Empfänger
+            Empfänger anlegen
           </Button>
         )}
       </Group>

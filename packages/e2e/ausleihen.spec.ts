@@ -115,7 +115,7 @@ test('Ausleihe: Beginn nach Rückgabe', async ({ page, request }) => {
       .getByRole('button', { name: 'Löschen', exact: true })
       .click();
     await expect(page).toHaveURL(/\/inventar\?ansicht=verliehen$/);
-    await expect(page.getByRole('heading', { name: 'Inventar' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Verleih' })).toBeVisible();
     await expect(page.getByRole('progressbar')).toHaveCount(0);
     await expect(page.getByText(kommentar)).toHaveCount(0);
     await expect(page.getByText(name)).toHaveCount(0);

@@ -80,7 +80,7 @@ export function PrivatpartyPersonPage() {
           variant="default"
           leftSection={<IconPlus size={18} />}
         >
-          Neue Privatparty
+          Privatparty anlegen
         </Button>
       </Group>
       {p.privatpartys.length === 0 ? (

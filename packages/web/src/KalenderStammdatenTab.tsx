@@ -160,7 +160,7 @@ export function KalenderStammdatenTab<T extends { id: string; archiviert: boolea
                 Abbrechen
               </Button>
               <Button loading={laeuft} onClick={() => void absenden()}>
-                Speichern
+                {bearbeiten.eintrag ? 'Speichern' : 'Anlegen'}
               </Button>
             </Group>
           </Stack>

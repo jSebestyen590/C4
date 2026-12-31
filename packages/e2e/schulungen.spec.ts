@@ -468,7 +468,7 @@ test('Terminfindung für eine Schulung → Event', async ({ page, request }) => 
     // Schutz vor Push an echte Mitglieder: „Müssen abstimmen“ nur mit dem Testkonto.
     await leereMehrfachauswahl(muessen, 'Personen wählen');
     await waehleMitglied(page, muessen, /^Testuser2/, 'Testuser2');
-    await page.getByRole('button', { name: 'Erstellen' }).click();
+    await page.getByRole('button', { name: 'Anlegen', exact: true }).click();
 
     await expect(page.getByRole('heading', { name: 'E2E Hygiene Terminfindung' })).toBeVisible();
     umfrageId = new URL(page.url()).pathname.split('/').pop();

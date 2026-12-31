@@ -112,7 +112,7 @@ export function FinanzenPage() {
         <Kachel
           to="/finanzen/buch"
           icon={<IconNotebook size={28} />}
-          titel="Buch"
+          titel="Buchseiten"
           text="Strichlisten aller Mitglieder: Seiten, Abrechnung und Tarife."
         />
         <Kachel

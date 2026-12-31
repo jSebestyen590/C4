@@ -40,7 +40,7 @@ export function lagerAktionen(node: LagerKnoten, ctx: LagerKontext): Aktion[] {
         ctx.darfVerwalten && !node.archiviert && node.art === null && node.ifcoHoeheCm === null,
     },
     {
-      text: 'Böden hinzufügen',
+      text: 'Böden anlegen',
       icon: <IconPlus size={18} />,
       onClick: () => ctx.boeden(node),
       sichtbar: ctx.darfVerwalten && !node.archiviert && node.art === 'regal',

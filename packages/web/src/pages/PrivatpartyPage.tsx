@@ -57,7 +57,7 @@ export function PrivatpartyPage() {
   const p = privatparty.data;
   const mitEvent = p.status === 'zugesagt' && p.event !== null;
   const umfrageLaeuft = p.umfrage?.laeuft === true;
-  // Why "Zusagen" / "Umfrage erstellen" are locked: shown only while one of the locked buttons is visible.
+  // Why "Zusagen" / "Umfrage anlegen" are locked: shown only while one of the locked buttons is visible.
   const zusagenSichtbar = p.status !== 'zugesagt';
   const umfrageSichtbar = zusagenSichtbar && !umfrageLaeuft;
   const ohneTermine = p.termine.length === 0 && zusagenSichtbar;
@@ -132,7 +132,7 @@ export function PrivatpartyPage() {
             disabled={p.termine.length === 0}
             aria-describedby={sperrHinweisId}
           >
-            Umfrage erstellen
+            Umfrage anlegen
           </Button>
         )}
         {p.status !== 'abgesagt' && (
@@ -155,7 +155,7 @@ export function PrivatpartyPage() {
       {ohneTermine && (
         <Text id="privatparty-ohne-termine" size="sm" c="dimmed">
           {umfrageSichtbar
-            ? 'Zum Zusagen oder Umfrage erstellen fehlt ein Wunschtermin. Füge beim Bearbeiten einen hinzu.'
+            ? 'Zum Zusagen oder Umfrage anlegen fehlt ein Wunschtermin. Füge beim Bearbeiten einen hinzu.'
             : 'Zum Zusagen fehlt ein Wunschtermin. Füge beim Bearbeiten einen hinzu.'}
         </Text>
       )}

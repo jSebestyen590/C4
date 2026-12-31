@@ -34,7 +34,7 @@ export function PrivatpartyPersonenPage() {
           leftSection={<IconPlus size={18} />}
           onClick={() => setNeu(true)}
         >
-          Neue Person
+          Person anlegen
         </Button>
       </Group>
       <TextInput

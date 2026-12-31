@@ -794,7 +794,7 @@ export function KalenderPage() {
                 onClick: () => void navigate('/kalender/mein-kalender'),
               },
               {
-                text: 'Einrichtung',
+                text: 'Einstellungen',
                 icon: <IconSettings size={18} />,
                 onClick: () => void navigate('/kalender/einrichtung'),
                 sichtbar: can('kalender:einrichten'),

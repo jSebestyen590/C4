@@ -121,7 +121,7 @@ export function TrichterFormular({
               disabled={laeuft}
               onClick={() => void archivieren(!trichter.archiviert)}
             >
-              {trichter.archiviert ? 'Reaktivieren' : 'Archivieren'}
+              {trichter.archiviert ? 'Wiederherstellen' : 'Archivieren'}
             </Button>
           )}
         </Stack>

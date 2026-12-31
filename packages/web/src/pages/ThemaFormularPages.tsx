@@ -36,7 +36,7 @@ export function ThemaBearbeitenPage() {
       <Stack>
         {zurueck}
         <Alert color="yellow">
-          Dieses Thema kann nicht bearbeitet werden (geschlossen oder nicht von dir).
+          Dieses Thema kann nicht bearbeitet werden (abgeschlossen oder nicht von dir).
         </Alert>
       </Stack>
     );

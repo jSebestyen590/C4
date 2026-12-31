@@ -58,7 +58,7 @@ export function StatusEintragModal({
     <Modal
       opened
       onClose={onClose}
-      title={eintrag ? 'Eintrag bearbeiten' : 'Eintrag hinzufügen'}
+      title={eintrag ? 'Eintrag bearbeiten' : 'Eintrag anlegen'}
       fullScreen={mobil}
     >
       <form
@@ -97,7 +97,7 @@ export function StatusEintragModal({
               Abbrechen
             </Button>
             <Button type="submit" loading={speichern.isPending}>
-              Speichern
+              {eintrag ? 'Speichern' : 'Anlegen'}
             </Button>
           </Group>
         </Stack>

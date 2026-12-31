@@ -149,8 +149,8 @@ export function UmfrageDialog({
   const [pflicht, setPflicht] = useState(false);
   return (
     <Dialog
-      titel="Umfrage erstellen"
-      senden="Umfrage erstellen"
+      titel="Umfrage anlegen"
+      senden="Umfrage anlegen"
       gesperrt={!vorlageId || !endetAm}
       onClose={onClose}
       ausfuehren={async () => {
@@ -161,7 +161,7 @@ export function UmfrageDialog({
           }),
         );
         await privatpartysInvalidieren(qc);
-        notifications.show({ color: 'green', message: 'Die Umfrage wurde erstellt.' });
+        notifications.show({ color: 'green', message: 'Die Umfrage wurde angelegt.' });
       }}
     >
       <Text size="sm" c="dimmed">

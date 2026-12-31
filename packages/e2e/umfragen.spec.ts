@@ -42,7 +42,7 @@ test('Umfrage anlegen und löschen', async ({ page, request }) => {
     await page.goto('umfragen');
     await expect(page.getByRole('heading', { name: 'Umfragen', exact: true })).toBeVisible();
     await meldungenSchliessen(page);
-    await page.getByRole('link', { name: 'Erstellen' }).click();
+    await page.getByRole('link', { name: 'Umfrage anlegen' }).click();
     await page.getByRole('button', { name: /^Frage oder Fragen/ }).click();
 
     await page.getByLabel('Titel').fill(titel);
@@ -66,7 +66,7 @@ test('Umfrage anlegen und löschen', async ({ page, request }) => {
     ).toHaveCount(0);
     await expect(page.getByText(/^Testuser2( \(.*\))?$/).filter({ visible: true })).toHaveCount(1);
 
-    await page.getByRole('button', { name: 'Erstellen', exact: true }).click();
+    await page.getByRole('button', { name: 'Anlegen', exact: true }).click();
     await expect(page.getByRole('heading', { name: titel })).toBeVisible();
     await expect(page.getByText(/0 von 1 abgestimmt/)).toBeVisible();
 

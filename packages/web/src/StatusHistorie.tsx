@@ -102,7 +102,7 @@ export function StatusHistorie({
             leftSection={<IconPlus size={18} />}
             onClick={() => setBearbeiten('neu')}
           >
-            Eintrag hinzufügen
+            Eintrag anlegen
           </Button>
         </div>
       )}

@@ -278,7 +278,7 @@ const eingabeAus = (w: Werte, kategorie?: EventKategorieDto) => ({
 function TypWahl({ onWahl }: Readonly<{ onWahl: (typ: UmfrageTyp) => void }>) {
   return (
     <Stack gap="sm">
-      <Text>Was möchtest du erstellen?</Text>
+      <Text>Was möchtest du anlegen?</Text>
       {UMFRAGE_TYPEN.map((t) => (
         <UnstyledButton key={t.typ} onClick={() => onWahl(t.typ)}>
           <Paper withBorder p="md" mih={42}>
@@ -892,7 +892,7 @@ function Formular({
             Abbrechen
           </Button>
           <Button type="submit" loading={laeuft}>
-            {umfrage ? 'Speichern' : 'Erstellen'}
+            {umfrage ? 'Speichern' : 'Anlegen'}
           </Button>
         </Group>
       </Stack>
@@ -935,11 +935,7 @@ export function UmfrageFormularPage() {
         Zurück
       </ZurueckLink>
       <Title order={2}>
-        {id
-          ? 'Umfrage bearbeiten'
-          : schulungId
-            ? 'Terminfindung für Schulung'
-            : 'Umfrage erstellen'}
+        {id ? 'Umfrage bearbeiten' : schulungId ? 'Terminfindung für Schulung' : 'Umfrage anlegen'}
       </Title>
       {!id && !typ && <TypWahl onWahl={setTyp} />}
       {!id && typ && !schulungId && (
