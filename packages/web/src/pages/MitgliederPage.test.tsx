@@ -39,7 +39,9 @@ describe('StatusUebersicht', () => {
     await act(async () => kacheln[0]!.click());
     expect(onUmschalten).toHaveBeenCalledTimes(1);
 
-    const icon = container.querySelector<HTMLButtonElement>('button[aria-label$="kopieren"]')!;
+    const icon = container.querySelector<HTMLButtonElement>(
+      'button[aria-label^="E-Mail-Adressen kopieren"]',
+    )!;
     expect(kacheln.some((k) => k.contains(icon))).toBe(false);
     await act(async () => icon.click());
     expect(onUmschalten).toHaveBeenCalledTimes(1);

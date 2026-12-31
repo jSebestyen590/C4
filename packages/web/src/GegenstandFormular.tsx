@@ -88,6 +88,8 @@ export function GegenstandFormular({
   // null: follows the Anzahl until changed by hand.
   const [platzAnzahl, setPlatzAnzahl] = useState<number | string | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
+  const [kategorieFehler, setKategorieFehler] = useState<string | null>(null);
+  const kategorieFeld = useRef<HTMLInputElement>(null);
   const [teile, setTeile] = useState<TeilZeile[]>([]);
   const [teilFehler, setTeilFehler] = useState<Record<number, string>>({});
   const naechsterKey = useRef(0);
@@ -178,17 +180,23 @@ export function GegenstandFormular({
     };
     const parsed = (gegenstand ? gegenstandSchema : gegenstandAnlegenSchema).safeParse(eingabe);
     if (!parsed.success) {
-      // Errors inside a part row belong to that row, the rest goes to the alert.
+      // Errors inside a part row and a missing Kategorie belong to their field, the rest goes to the alert.
       const zeilen: Record<number, string> = {};
+      let kategorie: string | null = null;
       let allgemein: string | null = null;
       for (const issue of parsed.error.issues) {
         const [feld, index] = issue.path;
         const zeile = feld === 'teile' && typeof index === 'number' ? teile[index] : undefined;
         if (zeile) zeilen[zeile.key] ??= issue.message;
+        else if (feld === 'kategorieId') kategorie ??= issue.message;
         else allgemein ??= issue.message;
       }
       setTeilFehler(zeilen);
-      return setFehler(allgemein ?? (Object.keys(zeilen).length ? null : 'Ungültige Eingabe.'));
+      setKategorieFehler(kategorie);
+      // On phones the field is out of sight when submitting; the alert at the bottom takes precedence.
+      if (kategorie && !allgemein) kategorieFeld.current?.scrollIntoView({ block: 'center' });
+      const amFeld = kategorie !== null || Object.keys(zeilen).length > 0;
+      return setFehler(allgemein ?? (amFeld ? null : 'Ungültige Eingabe.'));
     }
     setTeilFehler({});
     const regel =
@@ -216,13 +224,18 @@ export function GegenstandFormular({
           />
           {teilVon === null ? (
             <Select
+              ref={kategorieFeld}
               label="Kategorie"
               placeholder="Kategorie wählen"
               searchable
               nothingFoundMessage="Keine Kategorie gefunden"
               data={optionen}
               value={kategorieId}
-              onChange={setKategorieId}
+              onChange={(v) => {
+                setKategorieId(v);
+                setKategorieFehler(null);
+              }}
+              error={kategorieFehler}
             />
           ) : (
             <Text size="sm" c="dimmed">

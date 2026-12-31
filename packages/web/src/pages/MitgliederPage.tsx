@@ -167,7 +167,7 @@ export function StatusUebersicht({
                     size={42}
                     onClick={copy}
                     disabled={emails === ''}
-                    aria-label={`E-Mail-Adressen der ${MITGLIED_STATUS_MEHRZAHL[status]} kopieren`}
+                    aria-label={`E-Mail-Adressen kopieren: ${MITGLIED_STATUS_MEHRZAHL[status]}`}
                   >
                     {copied ? <IconCheck size={20} /> : <IconCopy size={20} />}
                   </ActionIcon>
@@ -396,17 +396,17 @@ export function MitgliederPage() {
                   </Link>
                   <Group gap={4}>
                     {m.deaktiviert && (
-                      <Badge color="gray" variant="light">
+                      <Badge color="gray" variant="light" miw="max-content">
                         Deaktiviert
                       </Badge>
                     )}
                     {!m.aktiviert && !m.deaktiviert && (
-                      <Badge color="yellow" variant="light">
+                      <Badge color="yellow" variant="light" miw="max-content">
                         Noch nicht aktiviert
                       </Badge>
                     )}
                     {m.pushGeraete === 0 && !m.deaktiviert && (
-                      <Badge color="orange" variant="light">
+                      <Badge color="orange" variant="light" miw="max-content">
                         Keine Benachrichtigungen
                       </Badge>
                     )}
