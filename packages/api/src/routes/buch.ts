@@ -3,6 +3,7 @@ import { HTTPException } from 'hono/http-exception';
 import { zValidator } from '@hono/zod-validator';
 import {
   buchAbrechnungEingabeSchema,
+  buchAnfangssaldoSchema,
   buchNummerSchema,
   buchJahre,
   buchRangliste,
@@ -104,6 +105,7 @@ export const buchRoutes = (ctx: RoutenKontext) => {
 
   const eintragDto = (v: BuchVerlaufEintrag, mitglied: MitgliedSuche): BuchEintragDto => ({
     id: v.row.id,
+    art: v.row.art ?? 'eintrag',
     abrechnungId: v.row.abrechnungId,
     stornoVon: v.row.stornoVon,
     storniert: v.storniert,
@@ -213,6 +215,25 @@ export const buchRoutes = (ctx: RoutenKontext) => {
           }
           const id = await deps.buch.seiteAnlegen(daten, c.get('user').sub).catch(buchFehler);
           return c.json({ id }, 201);
+        },
+      )
+      // Opening balance of an existing page (carried over from the paper book); no push.
+      .post(
+        '/buch/seiten/:id/anfangssaldo',
+        auth,
+        finanzenBuchen,
+        zValidator('json', buchAnfangssaldoSchema),
+        async (c) => {
+          const seiteId = c.req.param('id');
+          gefunden(await deps.buch.seite(seiteId), 'Seite nicht gefunden');
+          const { anfangssaldoCent, idempotenzSchluessel } = c.req.valid('json');
+          const ergebnis = await deps.buch
+            .uebertragAnlegen(
+              { seiteId, betragCent: anfangssaldoCent, idempotenzSchluessel },
+              c.get('user').sub,
+            )
+            .catch(buchFehler);
+          return c.json({ id: ergebnis.id }, ergebnis.neu ? 201 : 200);
         },
       )
       .post('/buch/seiten/:id/archivieren', auth, finanzenBuchen, async (c) => {

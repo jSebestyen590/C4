@@ -9,6 +9,8 @@ Abrechnung (spätere Scheibe) als Bareinnahme gebucht.
 
 Das Buch ist die digitale Strichliste des Vereins und ein Nebenbuch der Finanzen (Scheibe 2): keine Journalbuchungen, keine Konten in `fin_konten`, kein Teil des Bargeldbestands. Eine Seite (`buch_seiten`) gehört einem Mitglied oder einem externen Namen, hat eine Nummer und kann archiviert werden. Das Geld der Abzahlungen liegt in einer Barkasse und wird erst mit deren Abrechnung gebucht.
 
+Beim Anlegen oder später kann eine Seite einen **Anfangssaldo** bekommen (Übertrag aus dem Buch).
+
 Abschnitte: Konzept, Rechte, Routen (`routes/buch.ts`), Oberfläche, Tabellen
 
 ## Konzept
@@ -48,6 +50,14 @@ Abschnitte: Konzept, Rechte, Routen (`routes/buch.ts`), Oberfläche, Tabellen
   einer Abrechnung bekommt jedes Mitglied mit rotem Saldo einen Push `buch.ueberzug` („Du bist mit 30,50 € in der
   Barzahlung“, siehe [benachrichtigungen.md](./benachrichtigungen.md)); bei einer wiederholten Abrechnung (gleicher
   Schlüssel) nicht erneut. Externe Seiten bekommen keinen Push.
+- **Anfangssaldo** (Übertrag aus dem Buch): Die Eintragsart steht in `buch_eintraege.art` (Migration `0417`,
+  nullable; `null` zählt als `'eintrag'`). Ein Eintrag `art = 'uebertrag'` hat `betrag_cent` = Saldo (positiv Guthaben,
+  negativ Schulden), Striche, Bar und Abzahlung 0, keine Abrechnung. Er zählt im Saldo (auch in der
+  Deaktivieren-Vorschau), aber nicht in der Rangliste und den Jahren (`fuerRangliste` liest nur `eintrag`), löst keinen
+  Push aus und wirkt weder auf Kasse noch Journal. Er entsteht beim Anlegen der Seite (dieselbe Transaktion) oder
+  nachträglich (`uebertragAnlegen`, idempotent über den Schlüssel, nur auf aktiven Seiten). Je Seite gibt es höchstens
+  einen nicht stornierten (409, Sperre `buchuebertrag:<seiteId>`). Der Storno negiert `betragCent`, erbt `art` und
+  gibt den Weg für einen neuen frei.
 - **Rangliste** (gesamt oder je Kalenderjahr, Berlin): sortiert nach Umsatz in Euro = Σ (Striche × Strichwert + Bar),
   Abzahlungen zählen nicht, Stornos ziehen ab. Zusätzlich die Striche. Sie zeigt nie einen Saldo.
 
@@ -62,19 +72,20 @@ Abschnitte: Konzept, Rechte, Routen (`routes/buch.ts`), Oberfläche, Tabellen
 
 ## Routen (`routes/buch.ts`)
 
-| Route                                    | Recht                                   | Zweck                                                      |
-| ---------------------------------------- | --------------------------------------- | ---------------------------------------------------------- |
-| `GET /api/buch/meine`                    | `buch:lesen`                            | eigene aktive Seite(n) mit Saldo, Tarif, Überzug, Verlauf  |
-| `GET /api/buch/rangliste?jahr=`          | `buch:lesen`                            | Rangliste (`alle` oder Jahr)                               |
-| `GET /api/buch/seiten?archiviert=true`   | `finanzen:lesen`                        | aktive bzw. archivierte Seiten mit Saldo                   |
-| `GET /api/buch/seiten/:id`               | `finanzen:lesen`                        | Seite mit Verlauf                                          |
-| `POST /api/buch/seiten`                  | `finanzen:buchen`                       | Seite anlegen (`nummer`, `mitgliedSub` oder `externName`)  |
-| `POST /api/buch/seiten/:id/archivieren`  | `finanzen:buchen`                       | archivieren (der Saldo bleibt offen)                       |
-| `POST /api/buch/seiten/:id/nummer`       | `finanzen:buchen`                       | Nummer ändern (`nummer`)                                   |
-| `POST /api/buch/seiten/:id/reaktivieren` | `finanzen:buchen`                       | archivierte Seite mit neuer Nummer reaktivieren (`nummer`) |
-| `GET/POST /api/buch/tarife`              | `finanzen:lesen` / `finanzen:verwalten` | Tarife lesen / anlegen                                     |
-| `POST /api/buch/abrechnungen`            | `finanzen:buchen`                       | Abrechnung (`idempotenzSchluessel`, `zeilen`)              |
-| `POST /api/buch/eintraege/:id/storno`    | `finanzen:buchen`                       | Storno (`text`, `idempotenzSchluessel`)                    |
+| Route                                    | Recht                                   | Zweck                                                                                                                |
+| ---------------------------------------- | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/buch/meine`                    | `buch:lesen`                            | eigene aktive Seite(n) mit Saldo, Tarif, Überzug, Verlauf                                                            |
+| `GET /api/buch/rangliste?jahr=`          | `buch:lesen`                            | Rangliste (`alle` oder Jahr)                                                                                         |
+| `GET /api/buch/seiten?archiviert=true`   | `finanzen:lesen`                        | aktive bzw. archivierte Seiten mit Saldo                                                                             |
+| `GET /api/buch/seiten/:id`               | `finanzen:lesen`                        | Seite mit Verlauf                                                                                                    |
+| `POST /api/buch/seiten`                  | `finanzen:buchen`                       | Seite anlegen (`nummer`, `mitgliedSub` oder `externName`, optional `anfangssaldoCent`)                               |
+| `POST /api/buch/seiten/:id/anfangssaldo` | `finanzen:buchen`                       | Anfangssaldo nachtragen (`anfangssaldoCent` ≠ 0, `idempotenzSchluessel`); 201, 200 bei bekanntem Schlüssel, 404, 409 |
+| `POST /api/buch/seiten/:id/archivieren`  | `finanzen:buchen`                       | archivieren (der Saldo bleibt offen)                                                                                 |
+| `POST /api/buch/seiten/:id/nummer`       | `finanzen:buchen`                       | Nummer ändern (`nummer`)                                                                                             |
+| `POST /api/buch/seiten/:id/reaktivieren` | `finanzen:buchen`                       | archivierte Seite mit neuer Nummer reaktivieren (`nummer`)                                                           |
+| `GET/POST /api/buch/tarife`              | `finanzen:lesen` / `finanzen:verwalten` | Tarife lesen / anlegen                                                                                               |
+| `POST /api/buch/abrechnungen`            | `finanzen:buchen`                       | Abrechnung (`idempotenzSchluessel`, `zeilen`)                                                                        |
+| `POST /api/buch/eintraege/:id/storno`    | `finanzen:buchen`                       | Storno (`text`, `idempotenzSchluessel`)                                                                              |
 
 Es gibt bewusst keine Update- oder Delete-Routen. Die Deaktivieren-Vorschau der Mitglieder listet offene Buch-Salden.
 
@@ -84,6 +95,10 @@ Es gibt bewusst keine Update- oder Delete-Routen. Die Deaktivieren-Vorschau der 
   darunter die Rangliste mit Jahresauswahl.
 - `/finanzen/buch` (desktop first): Seitenliste (Nummer, Mitglied/Extern, Saldo), „Seite anlegen“, „Abrechnen“,
   „Tarife“, Umschalter Aktiv/Archiviert.
+- **Anfangssaldo** (`AnfangssaldoEingabe.tsx`: „Schulden“/„Guthaben“ plus Betrag, Vorauswahl Schulden, damit das
+  Vorzeichen nicht vertippt wird): optional in „Seite anlegen“; auf der Seitenansicht „Anfangssaldo nachtragen“ (mit
+  `finanzen:buchen`, bei aktiver Seite ohne offenen Anfangssaldo, mit Vorschau Saldo vorher → danach). Im Verlauf trägt
+  der Eintrag das Badge „Anfangssaldo“.
 - `/finanzen/buch/abrechnen`: Abrechnung **seitenweise**, wie das Papierbuch (Striche zählen und durchstreichen, Bar,
   Abzahlung, Seite abschließen, neuen Saldo ins Buch schreiben). Tabelle aller aktiven Seiten nach Nummer mit Striche, Bar,
   Abzahlung; Enter springt zeilenweise zum nächsten Feld, Enter in „Abzahlung“ (oder „Seite abschließen“) öffnet die
@@ -102,6 +117,6 @@ Es gibt bewusst keine Update- oder Delete-Routen. Die Deaktivieren-Vorschau der 
 
 ## Tabellen
 
-`buch_seiten`, `buch_seiten_verlauf`, `buch_tarife`, `buch_abrechnungen`, `buch_eintraege` (Migrationen `0169`–`0179`, siehe
+`buch_seiten`, `buch_seiten_verlauf`, `buch_tarife`, `buch_abrechnungen`, `buch_eintraege` (Migrationen `0169`–`0179`, `0417`, siehe
 [datenbank.md](./datenbank.md)). Die Schicht liegt in `packages/api/src/buch.ts` (+ `buch.fake.ts`), die reine Logik
 (Tarifwahl, Wirkung, Rangliste, Schemas, DTOs) in `packages/shared/src/buch.ts`.

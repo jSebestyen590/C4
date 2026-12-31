@@ -65,6 +65,7 @@ Dialoge und Hinweise, Wörter, Rich-Text und Vollbild-Overlays, Sortieren, Entw�
 ## Zahlen und Beträge
 
 - `ZahlFeld` (`ZahlFeld.tsx`): statt `NumberInput`; große -/+ Buttons, die die Tastatur nicht öffnen.
+- `AnfangssaldoEingabe` (`AnfangssaldoEingabe.tsx`): Betrag mit Richtung (`SegmentedControl` „Schulden“/„Guthaben“ plus `BetragFeld`), `onWert(cent mit Vorzeichen, gueltig)`, `label`. Für Salden, bei denen das Vorzeichen nicht vertippt werden darf; im Buch (Seite anlegen, Anfangssaldo nachtragen).
 - `BetragFeld` (`BetragFeld.tsx`): Eurobetrag in ganzen Cent (`value: number | null`), `onWert(cent, exaktCent?, formel?)`,
   `negativ`, `rechnen` (Rechnen im Feld), `formel`, `ergebnisAnzeigen` (mit `rechnen`: Ergebnis einer Rechnung als „= 4,50 €“
   unter dem Feld). Mit `rechnen` liest der Parser auch × ÷ − `:` und Klammern; auf Touch-Geräten erscheint die `RechenTastatur`.
