@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import type { PrivatpartyPersonDto } from '@c4/shared';
 import { PrivatpartyPersonFormular } from '../PrivatpartyPersonFormular';
 import { privatpartyPersonLink, usePrivatpartyPersonen } from '../privatpartyDaten';
+import { useVerwerfenWarnung } from '../useVerwerfenWarnung';
 import { ZurueckLink } from '../ZurueckLink';
 import { KartenOderTabelle, KlickKarte } from '../KartenOderTabelle';
 
@@ -13,9 +14,11 @@ const anzahlText = (n: number) => (n === 1 ? '1 Privatparty' : `${n} Privatparty
 /** The people who rent the club, with a search. */
 export function PrivatpartyPersonenPage() {
   const navigate = useNavigate();
-  const personen = usePrivatpartyPersonen();
+  const personen = usePrivatpartyPersonen({ eigeneFehlermeldung: true });
   const [suche, setSuche] = useState('');
   const [neu, setNeu] = useState(false);
+  const [personGeaendert, setPersonGeaendert] = useState(false);
+  const warnung = useVerwerfenWarnung(personGeaendert);
   const treffer = useMemo(() => {
     const q = suche.trim().toLowerCase();
     return (personen.data ?? []).filter(
@@ -34,7 +37,7 @@ export function PrivatpartyPersonenPage() {
           leftSection={<IconPlus size={18} />}
           onClick={() => setNeu(true)}
         >
-          Neue Person
+          Person anlegen
         </Button>
       </Group>
       <TextInput
@@ -105,9 +108,14 @@ export function PrivatpartyPersonenPage() {
       {neu && (
         <PrivatpartyPersonFormular
           onClose={() => setNeu(false)}
-          onGespeichert={(id) => void navigate(privatpartyPersonLink(id))}
+          onGespeichert={(id) =>
+            warnung.ohneWarnung(() => void navigate(privatpartyPersonLink(id)))
+          }
+          onGeaendert={setPersonGeaendert}
+          seitenwarnungOffen={warnung.offen}
         />
       )}
+      {warnung.dialog}
     </Stack>
   );
 }

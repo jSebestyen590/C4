@@ -32,8 +32,8 @@ test('Anleitung mit Bildern anlegen und bearbeiten', async ({ page, request }) =
     ).toBeVisible();
     await meldungenSchliessen(page);
     await page
-      .getByRole('link', { name: 'Neue Anleitung' })
-      .or(page.getByRole('button', { name: 'Neue Anleitung' }))
+      .getByRole('link', { name: 'Anleitung anlegen' })
+      .or(page.getByRole('button', { name: 'Anleitung anlegen' }))
       .first()
       .click();
     await page.getByRole('textbox', { name: 'Titel', exact: true }).fill(titel);
@@ -120,12 +120,13 @@ test('Anleitung mit Bildern anlegen und bearbeiten', async ({ page, request }) =
     await expect(page.getByText('2. Zapfanlage')).toBeVisible();
     await expect(page.getByText('1 Bild', { exact: true })).toBeVisible();
     await expect(page.getByText('3. Schritt 3')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Bearbeiten', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Aktionen' }).first().click();
-    await expect(page.getByRole('menuitem', { name: 'Bearbeiten' })).toBeVisible();
     await expect(page.getByRole('menuitem', { name: 'Löschen' })).toBeVisible();
+    await page.keyboard.press('Escape');
 
     // 16-17: Bild entfernen
-    await page.getByRole('menuitem', { name: 'Bearbeiten' }).click();
+    await page.getByRole('link', { name: 'Bearbeiten', exact: true }).click();
     await expect(page).toHaveURL(/\/bearbeiten$/);
     const bild = page.getByRole('button', { name: 'Bild entfernen' });
     await expect(bild).toHaveCount(3);
@@ -153,8 +154,8 @@ test('Anleitung löschen', async ({ page, request }) => {
     await page.goto('anleitungen');
     await meldungenSchliessen(page);
     await page
-      .getByRole('link', { name: 'Neue Anleitung' })
-      .or(page.getByRole('button', { name: 'Neue Anleitung' }))
+      .getByRole('link', { name: 'Anleitung anlegen' })
+      .or(page.getByRole('button', { name: 'Anleitung anlegen' }))
       .first()
       .click();
     await page.getByRole('textbox', { name: 'Titel', exact: true }).fill(titel);

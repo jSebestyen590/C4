@@ -319,6 +319,8 @@ export const belegEntwurfSchema = z.object({ daten: belegEntwurfDatenSchema });
 
 /** Body of `POST /api/finanzen/einreichungen` (a member submits a Beleg; always an Auslage). */
 export const belegEinreichenSchema = z.object({
+  /** Same key for a retry of the same submission (bad connection): the server then submits only once. */
+  idempotenzSchluessel,
   datei: belegDateiSchema,
   belegdatum: finanzDatumSchema.refine(
     (d) => d <= heuteBerlin(),
@@ -1401,6 +1403,8 @@ export type ERechnungLesenDto =
       vorschlag: ERechnungVorschlag | null;
       /** Existing Rechnungssteller matched by USt-IdNr., Steuernummer or name. */
       rechnungsstellerId: string | null;
+      /** The match is archived: not used as `rechnungsstellerId`, the form offers to restore it. */
+      archivierterRechnungssteller: { id: string; name: string } | null;
       /** Without a match: the seller of the invoice, to offer creating it. */
       neuerRechnungssteller: NeuerRechnungssteller | null;
       dublette: BelegDubletteDto | null;

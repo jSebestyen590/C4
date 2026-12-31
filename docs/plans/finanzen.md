@@ -255,7 +255,7 @@ letzten, wenn alle Tabellen stehen (nach 6, 10, Ü und E3).
   (1:1, also 150 € + 100 € bei zwei Gutschein-Posten).
 - PDF mit `@react-pdf/renderer` (Muster `packages/web/src/protokoll/pdf/`), Ablage im Archiv.
 - Status Entwurf → gestellt → bezahlt (Zuordnung zum Bankumsatz oder bar) → Stornorechnung.
-- Offener Punkt: E-Rechnung (ZUGFeRD) als Folgescheibe, wird für B2B absehbar Pflicht.
+- E-Rechnung (ZUGFeRD, Empfang und Versand): umgesetzt, siehe [e-rechnung.md](./e-rechnung.md).
 
 ### Scheibe 9: Auswertungen (umgesetzt)
 
@@ -357,7 +357,7 @@ Betriebsprüfung darauf verlassen, testen wir ihn als eine der letzten Scheiben 
 
 Verweis
 Beleg ↔ Inventar-Gegenstand mit Anschaffungswert, digitales Buch (in der App abstreichen),
-FinTS-Überweisungen, E-Rechnung.
+FinTS-Überweisungen (E-Rechnung ist umgesetzt, siehe [e-rechnung.md](./e-rechnung.md)).
 
 ## Weitere Ideen (teils aus der Access-Datenbank)
 

@@ -213,8 +213,8 @@ export function TerminQuelleFelder({
   /** Only Kategorien with Teilnahme (poll for a Schulung). */
   nurTeilnahme?: boolean;
 }>) {
-  const kategorien = useEventKategorien();
-  const dienstformen = useDienstformen();
+  const kategorien = useEventKategorien({ eigeneFehlermeldung: false });
+  const dienstformen = useDienstformen({ eigeneFehlermeldung: false });
   const vorlagen = useVorlagen();
   const vorlagenListe = vorlagen.data ?? [];
   const kategorie = terminKategorie(werte, kategorien.liste, vorlagenListe);
@@ -340,7 +340,7 @@ export function UmfrageTerminFelder({
   werte,
   onChange,
 }: Readonly<{ werte: TerminWerte; onChange: (t: TerminWerte) => void }>) {
-  const kategorien = useEventKategorien();
+  const kategorien = useEventKategorien({ eigeneFehlermeldung: false });
   const vorlagen = useVorlagen();
   const kategorie = terminKategorie(werte, kategorien.liste, vorlagen.data ?? []);
   const dauer: EventDauer = kategorie?.dauer ?? 'eintaegig';

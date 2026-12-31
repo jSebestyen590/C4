@@ -17,6 +17,7 @@ export function FinanzenZaehlungPage() {
   const api = useApi();
   const { id = '' } = useParams();
   const zaehlung = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: finanzenKeys.zaehlung(id),
     queryFn: async () => unwrap(await api.finanzen.zaehlungen[':id'].$get({ param: { id } })),
   });

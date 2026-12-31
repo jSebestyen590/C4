@@ -124,13 +124,7 @@ export const angeboteRoutes = (ctx: RoutenKontext) => {
     .get('/angebote', auth, angeboteLesen, zValidator('query', suchSchema), async (c) => {
       const q = c.req.valid('query').q?.trim() ?? '';
       const maerkte = maerkteLesen(c.req.queries('markt') ?? []);
-      return c.json(
-        q === ''
-          ? []
-          : (await deps.angebote.suche(q, maerkte)).filter(
-              (a) => !angebotAbgelaufen(a, heuteBerlin()),
-            ),
-      );
+      return c.json(q === '' ? [] : await deps.angebote.suche(q, maerkte, heuteBerlin()));
     })
     .post('/angebote/abruf', auth, angeboteVerwalten, async (c) => {
       if (await deps.angebote.laufenderAbruf())

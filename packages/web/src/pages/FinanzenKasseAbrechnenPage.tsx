@@ -220,7 +220,7 @@ function NachschubZeile({
           </Text>
           <Button
             type="button"
-            variant="subtle"
+            variant="light"
             color="red"
             size="sm"
             onClick={() => onWahl(undefined)}
@@ -1011,8 +1011,9 @@ function AbrechnenFormular({
           )}
           <Group align="center" gap="md">
             <Button
+              color="red"
               type="button"
-              variant="default"
+              variant="light"
               onClick={eingabenVerwerfen}
               disabled={!ungespeichert}
             >
@@ -1057,8 +1058,8 @@ function AbrechnenFormular({
 export function FinanzenKasseAbrechnenPage() {
   const { kontoId } = useParams();
   const vorschau = useKassenAbrechnungVorschau(kontoId);
-  const bargeld = useBargeld();
-  const konten = useKonten(true);
+  const bargeld = useBargeld({ eigeneFehlermeldung: true });
+  const konten = useKonten(true, { eigeneFehlermeldung: true });
   const zeitraeume = useSteuersatzZeitraeume();
   if (vorschau.isError || bargeld.isError || konten.isError) {
     return (

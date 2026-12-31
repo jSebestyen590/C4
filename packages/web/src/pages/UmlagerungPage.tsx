@@ -28,7 +28,7 @@ export function UmlagerungPage() {
   const { id = '' } = useParams();
   const api = useApi();
   const abschluss = useBuchungAbschluss();
-  const daten = useLagerBestand();
+  const daten = useLagerBestand({ eigeneFehlermeldung: true });
   const mitIfcos = useOrteMitIfcos().orte;
   const enterWeiter = useEnterWeiter('buchen-weiter');
   const [eingaben, setEingaben] = useState<Eingaben>({});
@@ -61,6 +61,14 @@ export function UmlagerungPage() {
     [daten.lagerorte, mitIfcos],
   );
 
+  /** Chosen target of a section; a single possible one is preselected. */
+  const zielVon = (lid: string): string | null => {
+    const wahl = ziele[lid];
+    if (wahl !== undefined) return wahl;
+    const optionen = zielDaten.filter((z) => z.value !== lid);
+    return optionen.length === 1 ? optionen[0]!.value : null;
+  };
+
   const positionen = ausgangPositionen(abschnitte, eingaben);
   const mitPosition = new Set(positionen.map((p) => p.lagerortId));
   const aktiv = abschnitte.filter((a) => mitPosition.has(a.lagerortId));
@@ -74,7 +82,7 @@ export function UmlagerungPage() {
         gebindeId: p.gebindeId,
         anzahl: p.anzahl,
         vonId: p.lagerortId,
-        nachId: ziele[p.lagerortId] ?? '',
+        nachId: zielVon(p.lagerortId) ?? '',
       })),
     });
 
@@ -93,7 +101,7 @@ export function UmlagerungPage() {
     setZielFehlt(false);
     if (!zeitpunktIso(zeitpunkt)) return setFehler('Ungültiger Zeitpunkt.');
     if (positionen.length === 0) return setFehler('Bitte gib mindestens eine Menge ein.');
-    if (aktiv.some((a) => !ziele[a.lagerortId])) {
+    if (aktiv.some((a) => !zielVon(a.lagerortId))) {
       setZielFehlt(true);
       return setFehler('Bitte wähle für jeden Platz mit Menge ein Ziel.');
     }
@@ -108,7 +116,7 @@ export function UmlagerungPage() {
     aktiv.map((a) => ({
       titel: a.pfad,
       zeilen: positionenText(positionen, a.lagerortId, daten.waren, daten.gebinde),
-      hinweis: `Nach ${pfad(daten.lagerorte, ziele[a.lagerortId] ?? '')}`,
+      hinweis: `Nach ${pfad(daten.lagerorte, zielVon(a.lagerortId) ?? '')}`,
     }));
 
   return (
@@ -141,8 +149,8 @@ export function UmlagerungPage() {
                 searchable
                 nothingFoundMessage="Kein Platz gefunden"
                 data={zielDaten.filter((z) => z.value !== a.lagerortId)}
-                value={ziele[a.lagerortId] ?? null}
-                error={zielFehlt && mitPosition.has(a.lagerortId) && !ziele[a.lagerortId]}
+                value={zielVon(a.lagerortId)}
+                error={zielFehlt && mitPosition.has(a.lagerortId) && !zielVon(a.lagerortId)}
                 onChange={(wert) => setZiele((alt) => ({ ...alt, [a.lagerortId]: wert }))}
                 styles={{ input: { fontSize: 16 } }}
               />

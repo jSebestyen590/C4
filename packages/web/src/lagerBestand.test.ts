@@ -8,6 +8,8 @@ import {
   bestandAnzeigeJeKnoten,
   bestandKarte,
   verfuegbar,
+  lagerortVorauswahl,
+  vorhandenText,
   warenSortieren,
   type BestandsZeile,
 } from './lagerBestand';
@@ -141,5 +143,40 @@ describe('lagerBestand', () => {
     expect(ausgangPositionen(abschnitte, { 'l|a': { k: '1', f: '0' } })).toEqual([
       { lagerortId: 'l', wareId: 'a', gebindeId: 'k', anzahl: 1 },
     ]);
+  });
+});
+
+describe('vorhandenText / lagerortVorauswahl', () => {
+  const orte = [
+    { id: 'lager', parentId: null, name: 'Lager', position: 0 },
+    { id: 'regal', parentId: 'lager', name: 'Regal', position: 0 },
+    { id: 'keller', parentId: null, name: 'Keller', position: 1 },
+  ] as Parameters<typeof vorhandenText>[1];
+  const gebinde = [
+    { id: 'f', verpackungseinheit: 'flasche', unterGebindeId: null, menge: 0.5, einheit: 'l' },
+  ] as Parameters<typeof vorhandenText>[3];
+  const posten = [
+    { lagerortId: 'lager', gebindeId: 'f', menge: 2 },
+    { lagerortId: 'regal', gebindeId: 'f', menge: 3 },
+  ];
+
+  it('sums the subtree for an Entnahme and only the node for an Einlagerung', () => {
+    expect(vorhandenText(posten, orte, 'lager', gebinde, true)).toBe('Hier vorhanden: 5 Flaschen');
+    expect(vorhandenText(posten, orte, 'lager', gebinde, false)).toBe('Hier vorhanden: 2 Flaschen');
+    expect(vorhandenText(posten, orte, 'keller', gebinde, true)).toBe('Hier ist nichts vorhanden.');
+  });
+
+  it('preselects the only node with stock for an Entnahme', () => {
+    const alle = ['lager', 'regal', 'keller'];
+    expect(lagerortVorauswahl(posten, alle, true)).toBeNull();
+    expect(lagerortVorauswahl([posten[1]!], alle, true)).toBe('regal');
+    expect(lagerortVorauswahl([posten[1]!], ['lager'], true)).toBeNull();
+    expect(lagerortVorauswahl([{ ...posten[1]!, menge: 0 }], alle, true)).toBeNull();
+    expect(lagerortVorauswahl([], alle, true)).toBeNull();
+  });
+
+  it('preselects the only selectable node for an Einlagerung', () => {
+    expect(lagerortVorauswahl(posten, ['keller'], false)).toBe('keller');
+    expect(lagerortVorauswahl(posten, ['keller', 'lager'], false)).toBeNull();
   });
 });

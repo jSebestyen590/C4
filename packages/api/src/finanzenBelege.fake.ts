@@ -53,6 +53,9 @@ import {
 } from '@c4/shared';
 import {
   BelegWarnungenOffen,
+  ENTWURF_LOESCHBAR,
+  ENTWURF_SPEICHERBAR,
+  entwurfAenderung,
   belegTeilung,
   belegWarnungenBilden,
   datumBerlin,
@@ -67,7 +70,7 @@ import {
   type BelegKonto,
 } from './finanzenBelege';
 import { rechnungsnummerNormalisieren, verkaeuferGleich } from './eRechnung/rechnungssteller';
-import { BuchungUngueltig, type BuchungsEntwurf } from './finanzen';
+import { BuchungUngueltig, RechnungsstellerArchiviert, type BuchungsEntwurf } from './finanzen';
 import type { AuswertungenStore } from './finanzenAuswertungen';
 
 /** Minimal Waren/Lager state for the Belege fake (Ware items); tests seed it directly. */
@@ -154,9 +157,11 @@ interface FakeErstattung {
 }
 
 /** Map-backed Belege store for tests; mirrors `createBelegeStore`. */
-export function createFakeBelegeStore(
-  k: BelegeFakeKern,
-): BelegeStore & Pick<AuswertungenStore, 'auswertungAuslagen'> {
+export function createFakeBelegeStore(k: BelegeFakeKern): BelegeStore &
+  Pick<AuswertungenStore, 'auswertungAuslagen'> & {
+    /** Seq of the active Erstattung covering the Auslage Beleg booked as `buchungId`, if any. */
+    aktiveErstattungSeq(buchungId: string): number | null;
+  } {
   const steller = new Map<
     string,
     {
@@ -168,6 +173,8 @@ export function createFakeBelegeStore(
     }
   >();
   const entwuerfe = new Map<string, BelegEntwurfEintrag>();
+  /** Idempotency keys of member submissions (draft id -> key). */
+  const einreichungsSchluessel = new Map<string, string>();
   /** Mail head and archive key of the drafts that came from a mail. */
   const mailInfo = new Map<
     string,
@@ -452,7 +459,17 @@ export function createFakeBelegeStore(
     return 'ok';
   };
 
-  const store: BelegeStore & Pick<AuswertungenStore, 'auswertungAuslagen'> = {
+  const store: BelegeStore &
+    Pick<AuswertungenStore, 'auswertungAuslagen'> & {
+      aktiveErstattungSeq(buchungId: string): number | null;
+    } = {
+    aktiveErstattungSeq(buchungId) {
+      const b = belege.find((x) => x.buchungId === buchungId);
+      if (b?.zahlweg !== 'auslage' || !b.mitgliedId) return null;
+      const storno = storniert();
+      const e = erstattungen.find((x) => x.belegIds.includes(b.id) && !storno.has(x.buchungId));
+      return e ? e.buchungSeq : null;
+    },
     async auswertungAuslagen({ von, bis, mitgliedId }) {
       const storno = storniert();
       return belege
@@ -561,8 +578,11 @@ export function createFakeBelegeStore(
         }));
     },
     async rechnungsstellerAnlegen({ name, ustId, steuernummer }) {
-      if ([...steller.values()].some((r) => gleich(r.name, name)))
+      const gleiche = [...steller.values()].filter((r) => gleich(r.name, name));
+      if (gleiche.some((r) => !r.archiviert))
         throw new BuchungUngueltig(['Diesen Rechnungssteller gibt es schon.']);
+      const archiviert = gleiche[0];
+      if (archiviert) throw new RechnungsstellerArchiviert(archiviert.id, archiviert.name);
       const id = randomUUID();
       steller.set(id, { id, name: name.trim(), archiviert: false, ustId, steuernummer });
       return id;
@@ -795,19 +815,24 @@ export function createFakeBelegeStore(
     },
     async entwurfSpeichern(id, daten, eRechnung) {
       const e = entwuerfe.get(id);
-      if (!e) return false;
+      if (!e) return 'fehlt';
+      const art = entwurfAenderung(e.status, ENTWURF_SPEICHERBAR);
+      if (art !== 'ok') return art;
       entwuerfe.set(id, {
         ...e,
         daten,
         ...(eRechnung && { eRechnung: eRechnung.modell, eRechnungPruefung: eRechnung.pruefung }),
         geaendertAm: new Date().toISOString(),
       });
-      return true;
+      return 'ok';
     },
     async entwurfLoeschen(id) {
       const e = entwuerfe.get(id);
-      if (e && mailInfo.has(id)) return false;
-      return entwuerfe.delete(id);
+      if (!e || mailInfo.has(id)) return 'fehlt';
+      const art = entwurfAenderung(e.status, ENTWURF_LOESCHBAR);
+      if (art !== 'ok') return art;
+      entwuerfe.delete(id);
+      return 'ok';
     },
     async eingangAnlegen(eingabe) {
       const id = randomUUID();
@@ -910,7 +935,14 @@ export function createFakeBelegeStore(
         entscheidungen.some((x) => x.mailSchluessel === mailSchluessel)
       );
     },
-    async einreichungAnlegen(eingabe, sub, eRechnung) {
+    async einreichungZuSchluessel(sub, schluessel) {
+      return [...einreichungsSchluessel].find(
+        ([id, s]) => s === schluessel && entwuerfe.get(id)?.eingereichtVon === sub,
+      )?.[0];
+    },
+    async einreichungAnlegen(eingabe, sub, schluessel, eRechnung) {
+      const schon = await store.einreichungZuSchluessel(sub, schluessel);
+      if (schon) return { id: schon, wiederholt: true };
       const l = k.lager;
       const { daten, fehler } = einreichungWarePosten(eingabe, (wid) => {
         const w = l.waren.get(wid);
@@ -931,7 +963,8 @@ export function createFakeBelegeStore(
         eingereichtVon: sub,
         eingereichtAm: e.erstelltAm,
       });
-      return id;
+      einreichungsSchluessel.set(id, schluessel);
+      return { id };
     },
     async entwurfVerwerfen(id, grund) {
       const e = entwuerfe.get(id);

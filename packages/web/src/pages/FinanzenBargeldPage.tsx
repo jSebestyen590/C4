@@ -67,7 +67,7 @@ function FachKarte({ fach, abrechnen }: Readonly<{ fach: BargeldFachDto; abrechn
 /** Bargeld overview: the Fächer of the Safe with their stock per coin and note, and the way to the actions. */
 export function FinanzenBargeldPage() {
   const { can } = useAuth();
-  const bargeld = useBargeld();
+  const bargeld = useBargeld({ eigeneFehlermeldung: true });
   const b = bargeld.data;
   // Fächer that are a Kasse get a link to their Abrechnung.
   const kassen = useKassen(false);
@@ -149,7 +149,7 @@ export function FinanzenBargeldPage() {
           </SimpleGrid>
           <Box visibleFrom="sm">
             <Table.ScrollContainer minWidth={480}>
-              <Table verticalSpacing={6} tabularNums stickyHeader stickyHeaderOffset={56}>
+              <Table verticalSpacing={6} tabularNums stickyHeader stickyHeaderOffset={0}>
                 <Table.Thead style={{ background: 'var(--mantine-color-body)' }}>
                   <Table.Tr>
                     <Table.Th style={BETRAG_STIL}>Wert</Table.Th>

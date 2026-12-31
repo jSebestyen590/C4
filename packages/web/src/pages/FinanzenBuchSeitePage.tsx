@@ -22,6 +22,7 @@ import {
   type BuchSeiteDetailDto,
   type BuchSeitenEreignisDto,
 } from '@c4/shared';
+import { AnfangssaldoEingabe } from '../AnfangssaldoEingabe';
 import { useApi } from '../api';
 import { useAuth } from '../auth';
 import { BestaetigenDialog } from '../BestaetigenDialog';
@@ -78,12 +79,13 @@ function StornoDialog({
     <Modal opened onClose={storno.isPending ? () => undefined : onClose} title="Eintrag stornieren">
       <Stack>
         <Text>
-          {eintragTeile(eintrag).join(' · ')} (Wirkung auf den Saldo:{' '}
-          {saldoText(eintrag.betragCent)})
+          {eintrag.art === 'uebertrag' ? 'Anfangssaldo' : eintragTeile(eintrag).join(' · ')}{' '}
+          (Wirkung auf den Saldo: {saldoText(eintrag.betragCent)})
         </Text>
         <Text size="sm" c="dimmed">
           Das Storno ist ein neuer Eintrag mit umgekehrten Werten. Der ursprüngliche Eintrag bleibt
           sichtbar.
+          {eintrag.art === 'uebertrag' && ' Danach kannst du den Anfangssaldo neu nachtragen.'}
         </Text>
         <Textarea
           size="md"
@@ -110,6 +112,80 @@ function StornoDialog({
           </Button>
         </Group>
       </Stack>
+    </Modal>
+  );
+}
+
+/** Carries over the opening balance of a page from the paper book. */
+function AnfangssaldoDialog({
+  seite,
+  onClose,
+}: Readonly<{ seite: BuchSeiteDetailDto; onClose: () => void }>) {
+  const api = useApi();
+  const qc = useQueryClient();
+  const [saldo, setSaldo] = useState<{ cent: number | null; gueltig: boolean }>({
+    cent: null,
+    gueltig: true,
+  });
+  const schluessel = useRef<{ schluessel: string; inhalt: string } | null>(null);
+  const nachtragen = useMutation({
+    meta: { eigeneFehlermeldung: true },
+    mutationFn: async (cent: number) => {
+      schluessel.current = schluesselFuer(schluessel.current, String(cent), () =>
+        crypto.randomUUID(),
+      );
+      return jsonOderFehler<{ id: string }>(
+        await api.buch.seiten[':id'].anfangssaldo.$post({
+          param: { id: seite.id },
+          json: {
+            idempotenzSchluessel: schluessel.current.schluessel,
+            anfangssaldoCent: cent,
+          },
+        }),
+      );
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: buchKeys.alle });
+      notifications.show({ color: 'green', message: 'Der Anfangssaldo wurde nachgetragen.' });
+      onClose();
+    },
+  });
+  const laeuft = nachtragen.isPending;
+  return (
+    <Modal
+      opened
+      onClose={laeuft ? () => undefined : onClose}
+      closeOnClickOutside={!laeuft}
+      title="Anfangssaldo nachtragen"
+    >
+      <form
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (saldo.cent !== null && !laeuft) nachtragen.mutate(saldo.cent);
+        }}
+      >
+        <Stack>
+          <AnfangssaldoEingabe
+            label="Betrag aus dem Buch"
+            onWert={(cent, gueltig) => setSaldo({ cent, gueltig })}
+          />
+          {saldo.cent !== null && (
+            <Text>
+              Saldo: {saldoText(seite.saldoCent)} → <b>{saldoText(seite.saldoCent + saldo.cent)}</b>
+            </Text>
+          )}
+          {nachtragen.isError && <Alert color="red">{fehlerText(nachtragen.error)}</Alert>}
+          <Group grow preventGrowOverflow={false}>
+            <Button variant="default" onClick={onClose} disabled={laeuft}>
+              Abbrechen
+            </Button>
+            <Button type="submit" loading={laeuft} disabled={saldo.cent === null}>
+              Nachtragen
+            </Button>
+          </Group>
+        </Stack>
+      </form>
     </Modal>
   );
 }
@@ -269,13 +345,14 @@ export function FinanzenBuchSeitePage() {
   const [stornoZiel, setStornoZiel] = useState<BuchEintragDto | null>(null);
   const [archivieren, setArchivieren] = useState(false);
   const [nummerDialog, setNummerDialog] = useState(false);
+  const [anfangssaldoDialog, setAnfangssaldoDialog] = useState(false);
   const [saldoBestaetigt, setSaldoBestaetigt] = useState(false);
   const s = seite.data;
   const darfBuchen = can('finanzen:buchen');
 
   return (
     <Stack maw={900}>
-      <ZurueckLink to="/finanzen/buch">Buch</ZurueckLink>
+      <ZurueckLink to="/finanzen/buch">Buchseiten</ZurueckLink>
       {seite.isPending && <Loader m="md" aria-label="Seite wird geladen" />}
       {seite.isError && <Alert color="red">Die Seite konnte nicht geladen werden.</Alert>}
       {s && (
@@ -306,11 +383,20 @@ export function FinanzenBuchSeitePage() {
                 <Text size="sm" c="dimmed">
                   Tarif heute
                 </Text>
-                <Text>
-                  {s.tarif
-                    ? `Strich ${centAnzeigen(s.tarif.strichwertCent)} · Überzug bis ${centAnzeigen(s.tarif.maxUeberzugCent)}`
-                    : 'Kein Tarif hinterlegt'}
-                </Text>
+                {s.tarif ? (
+                  <Group gap="md">
+                    <Group gap={2}>
+                      <Text>Strich {centAnzeigen(s.tarif.strichwertCent)}</Text>
+                      <InfoHinweis feld="Strich" text={HILFE.buch.strich} />
+                    </Group>
+                    <Group gap={2}>
+                      <Text>Überzug bis {centAnzeigen(s.tarif.maxUeberzugCent)}</Text>
+                      <InfoHinweis feld="Überzug" text={HILFE.buch.ueberzug} />
+                    </Group>
+                  </Group>
+                ) : (
+                  <Text>Kein Tarif hinterlegt</Text>
+                )}
               </Stack>
             </Group>
           </Paper>
@@ -336,6 +422,14 @@ export function FinanzenBuchSeitePage() {
                 Seite archivieren
               </Button>
               <InfoHinweis feld="Archivieren" text={HILFE.buch.archivieren} />
+              {!s.verlauf.some((e) => e.art === 'uebertrag' && !e.stornoVon && !e.storniert) && (
+                <>
+                  <Button variant="default" onClick={() => setAnfangssaldoDialog(true)}>
+                    Anfangssaldo nachtragen
+                  </Button>
+                  <InfoHinweis feld="Anfangssaldo" text={HILFE.buch.anfangssaldo} />
+                </>
+              )}
             </Group>
           )}
           <NummernVerlauf ereignisse={s.nummernVerlauf} />
@@ -348,6 +442,9 @@ export function FinanzenBuchSeitePage() {
         </>
       )}
       {nummerDialog && s && <NummerDialog seite={s} onClose={() => setNummerDialog(false)} />}
+      {anfangssaldoDialog && s && (
+        <AnfangssaldoDialog seite={s} onClose={() => setAnfangssaldoDialog(false)} />
+      )}
       {stornoZiel && <StornoDialog eintrag={stornoZiel} onClose={() => setStornoZiel(null)} />}
       {archivieren && s && (
         <BestaetigenDialog

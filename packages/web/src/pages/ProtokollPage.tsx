@@ -23,7 +23,7 @@ import {
   IconPrinter,
   IconTrash,
 } from '@tabler/icons-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   anwesenheitsZeiten,
@@ -33,7 +33,7 @@ import {
   type ProtokollDto,
   type ProtokollKopf as KopfDaten,
 } from '@c4/shared';
-import { AktionsMenue } from '../AktionsMenue';
+import { DetailAktionen } from '../AktionsMenue';
 import { useAuth } from '../auth';
 import { BestaetigenDialog } from '../BestaetigenDialog';
 import { useTabDrawerPfad } from '../TabDrawer';
@@ -46,6 +46,7 @@ import { AktionenAuswahl, AktionenKarte } from '../protokoll/AktionenAnsicht';
 import {
   ergebnisZusammenfassung,
   gueltigeAuswahl,
+  offeneAktionenText,
   vorgewaehlteAktionen,
 } from '../protokoll/aktionenLogik';
 import { zuBausteinIdScrollen } from '../protokoll/GliederungBaum';
@@ -185,6 +186,9 @@ function ProtokollAnsicht({
   sperre,
   sperreVerloren,
   freiHinweisSchliessen,
+  vorLoesenRef,
+  aktionenOffen,
+  onAktionenOffen,
 }: Readonly<{
   dto: ProtokollDto;
   neuLaden: () => Promise<unknown>;
@@ -192,6 +196,11 @@ function ProtokollAnsicht({
   sperre: SperreZustand;
   sperreVerloren: ReturnType<typeof useProtokollSperre>['verloren'];
   freiHinweisSchliessen: () => void;
+  /** Filled with the final save, so the page can wait for it before releasing the lock. */
+  vorLoesenRef: RefObject<(() => Promise<void>) | null>;
+  /** The Aktionen card of a closed protocol is unfolded. */
+  aktionenOffen: boolean;
+  onAktionenOffen: (offen: boolean) => void;
 }>) {
   const { can } = useAuth();
   const mitgliederListe = useMitgliederListe().data;
@@ -298,14 +307,25 @@ function ProtokollAnsicht({
   // The Aktionen card of a closed protocol (writers only).
   const kartenAktionen = useProtokollAktionen(dto.id, darfSchreiben && !entwurf && !offiziell);
   const offiziellAnlegen = useOffiziellesProtokollAnlegen();
+  const aktionenRef = useRef<HTMLDivElement>(null);
+  const offenText =
+    darfSchreiben && !entwurf ? offeneAktionenText(kartenAktionen.data ?? []) : null;
+  // Unfolded while something is left to run, so it stays that way after the last one ran.
+  useEffect(() => {
+    if (offenText && !aktionenOffen) onAktionenOffen(true);
+  }, [offenText, aktionenOffen, onAktionenOffen]);
 
-  const { zustand, aendern, jetzt } = useProtokollAutosave({
+  const { zustand, aendern, jetzt, verlassen } = useProtokollAutosave({
     id: dto.id,
     version: dto.version,
     inhalt: dto.inhalt,
     kopf: dto.kopf,
     aktiv: editierbar,
   });
+  // Not reset on unmount: the parent's cleanup runs first and still needs it (see useProtokollSperre).
+  useEffect(() => {
+    vorLoesenRef.current = verlassen;
+  }, [vorLoesenRef, verlassen]);
 
   // The latest Kopf, also between renders (several changes in one tick must not overwrite each other).
   const kopfRef = useRef(kopf);
@@ -512,7 +532,7 @@ function ProtokollAnsicht({
           <Button variant="default" leftSection={<IconPrinter size={18} />} onClick={drucken}>
             Drucken
           </Button>
-          <AktionsMenue
+          <DetailAktionen
             label="Weitere Aktionen"
             aktionen={[
               {
@@ -557,9 +577,11 @@ function ProtokollAnsicht({
           </Text>
         </Stack>
       )}
-      {darfSchreiben && entwurf && nochNichtBegonnen && (
+      {darfSchreiben && entwurf && (nochNichtBegonnen || sperre.art === 'gesperrt') && (
         <Text size="sm" c="dimmed" data-druck="aus">
-          Abschließen geht ab Beginn der Sitzung.
+          {nochNichtBegonnen
+            ? 'Abschließen geht ab Beginn der Sitzung.'
+            : 'Abschließen geht erst, wenn das Protokoll wieder frei ist.'}
         </Text>
       )}
       {!darfSchreiben && (
@@ -648,22 +670,44 @@ function ProtokollAnsicht({
           />
         </Stack>
       )}
-      {darfSchreiben && !entwurf && kartenAktionen.data && kartenAktionen.data.length > 0 && (
-        <AktionenKarte
-          aktionen={kartenAktionen.data}
-          laeuftId={
-            aktionenAusfuehren.isPending
-              ? (aktionenAusfuehren.variables?.aktionen[0] ?? null)
-              : null
-          }
-          gesperrt={aktionenAusfuehren.isPending}
-          onAusfuehren={(aktionId) => void aktionenStarten(aktionId)}
-          zusaetzlich={zusaetzlich}
-          onZusaetzlich={setZusaetzlich}
-        />
+      {offenText && (
+        <div data-druck="aus">
+          <Button
+            variant="light"
+            onClick={() =>
+              aktionenRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+            }
+          >
+            {offenText}
+          </Button>
+        </div>
       )}
       {sperrePrueft && <Loader m="md" aria-label="Bearbeitung wird vorbereitet" />}
       {dokumentSichtbar && !sperrePrueft && <ProtokollDokumentAnsicht eingabe={dokumentEingabe} />}
+      {darfSchreiben && !entwurf && kartenAktionen.data && kartenAktionen.data.length > 0 && (
+        <div
+          ref={aktionenRef}
+          style={{
+            scrollMarginTop:
+              'calc(var(--app-shell-header-offset, 0px) + var(--mantine-spacing-md))',
+          }}
+        >
+          <AktionenKarte
+            offen={aktionenOffen}
+            onOffen={onAktionenOffen}
+            aktionen={kartenAktionen.data}
+            laeuftId={
+              aktionenAusfuehren.isPending
+                ? (aktionenAusfuehren.variables?.aktionen[0] ?? null)
+                : null
+            }
+            gesperrt={aktionenAusfuehren.isPending}
+            onAusfuehren={(aktionId) => void aktionenStarten(aktionId)}
+            zusaetzlich={zusaetzlich}
+            onZusaetzlich={setZusaetzlich}
+          />
+        </div>
+      )}
       {editierbar && !dokumentSichtbar && !sperrePrueft && (
         <>
           <Box
@@ -806,11 +850,19 @@ export function ProtokollPage() {
   const q = useProtokoll(id);
   const { can } = useAuth();
   const refetch = q.refetch;
+  const vorLoesenRef = useRef<(() => Promise<void>) | null>(null);
+  // Lives here for the same reason as the lock: the view is remounted after running an Aktion.
+  const [aktionenOffenFuer, setAktionenOffenFuer] = useState<string | null>(null);
+  const aktionenOffen = useCallback(
+    (offen: boolean) => setAktionenOffenFuer(offen ? (id ?? null) : null),
+    [id],
+  );
   // The edit lock lives here (not in the remounted view): it survives reloading the latest version.
   const sperre = useProtokollSperre({
     id: id ?? '',
     aktiv: !!id && can('protokolle:schreiben') && q.data?.status === 'entwurf',
     beiFrei: refetch,
+    vorLoesenRef,
   });
   return (
     <>
@@ -829,6 +881,9 @@ export function ProtokollPage() {
           sperre={sperre.zustand}
           sperreVerloren={sperre.verloren}
           freiHinweisSchliessen={sperre.hinweisSchliessen}
+          vorLoesenRef={vorLoesenRef}
+          aktionenOffen={aktionenOffenFuer === q.data.id}
+          onAktionenOffen={aktionenOffen}
         />
       )}
     </>

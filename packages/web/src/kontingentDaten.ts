@@ -11,6 +11,7 @@ import type {
 } from '@c4/shared';
 import { unwrap, useApi } from './api';
 import { ApiFehler } from './warenApi';
+import { abfrageMeta, type AbfrageOptionen } from './queryClient';
 
 export const kontingentKeys = {
   alle: ['kontingente'] as const,
@@ -69,6 +70,7 @@ export async function kontingentJson<T>(res: {
 export function useKontingente(eventId: string | undefined, enabled = true) {
   const api = useApi();
   return useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: kontingentKeys.liste(eventId),
     enabled: enabled && !!eventId,
     queryFn: async (): Promise<KontingentDto[]> =>
@@ -98,6 +100,7 @@ export function kontingentNeuladenIntervall(
 export function useKontingent(id: string | undefined, pausiert = false) {
   const api = useApi();
   return useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: kontingentKeys.detail(id),
     enabled: !!id,
     refetchInterval: (query) => kontingentNeuladenIntervall(query.state.data, pausiert),
@@ -108,9 +111,10 @@ export function useKontingent(id: string | undefined, pausiert = false) {
   });
 }
 
-export function useKontingentBetraege() {
+export function useKontingentBetraege(opts?: AbfrageOptionen) {
   const api = useApi();
   return useQuery({
+    meta: abfrageMeta(opts),
     queryKey: kontingentKeys.betraege,
     queryFn: async (): Promise<KontingentBetragDto[]> =>
       unwrap(await api['kontingent-betraege'].$get()),
@@ -121,6 +125,7 @@ export function useKontingentBetraege() {
 export function useKontingentUebersicht(status: KontingentUebersichtStatus) {
   const api = useApi();
   return useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: kontingentKeys.uebersicht(status),
     queryFn: async (): Promise<KontingentUebersichtDto[]> =>
       unwrap(await api.finanzen.kontingente.$get({ query: { status } })),

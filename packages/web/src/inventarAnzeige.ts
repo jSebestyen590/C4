@@ -116,23 +116,28 @@ export const anzahlText = (anzahl: number): string => (anzahl === 1 ? '' : `${an
 export const mengeName = (anzahl: number, name: string): string =>
   anzahl === 1 ? name : `${anzahl}× ${name}`;
 
-/** `3 verliehen`, or just `verliehen` when the Gegenstand exists once (`einzeln`). */
-export const verliehenText = (anzahl: number, einzeln = false): string =>
-  einzeln ? 'verliehen' : `${anzahl} verliehen`;
+/**
+ * `1 von 2 verliehen` for `gesamt` pieces, `1 verliehen` for a single one, or just `verliehen` when
+ * the Gegenstand exists once (`einzeln`).
+ */
+export const verliehenText = (anzahl: number, gesamt = 1, einzeln = false): string => {
+  if (einzeln) return 'verliehen';
+  return gesamt > 1 ? `${anzahl} von ${gesamt} verliehen` : `${anzahl} verliehen`;
+};
 
 /** `2 vorgemerkt`, or just `vorgemerkt` when the Gegenstand exists once (`einzeln`). */
 export const vorgemerktText = (anzahl: number, einzeln = false): string =>
   einzeln ? 'vorgemerkt' : `${anzahl} vorgemerkt`;
 
 /**
- * `6× · 3 verliehen · 2 vorgemerkt`; the count is left out when it is 1 (`3 verliehen`), so the
- * text is empty for a single piece that is neither lent nor reserved. With `einzeln` (the whole
- * Gegenstand exists once) the lent and reserved counts are left out too: `verliehen`.
+ * `6×`, `3 von 6 verliehen` (which names the count itself) and `2 vorgemerkt`, joined by `·`. A
+ * count of 1 is left out, so the text is empty for a single piece that is neither lent nor
+ * reserved. With `einzeln` (the whole Gegenstand exists once) the lent and reserved counts are
+ * left out too: `verliehen`.
  */
 export function mengeText(anzahl: number, verliehen = 0, vorgemerkt = 0, einzeln = false): string {
   return [
-    anzahlText(anzahl),
-    ...(verliehen > 0 ? [verliehenText(verliehen, einzeln)] : []),
+    verliehen > 0 ? verliehenText(verliehen, anzahl, einzeln) : anzahlText(anzahl),
     ...(vorgemerkt > 0 ? [vorgemerktText(vorgemerkt, einzeln)] : []),
   ]
     .filter(Boolean)

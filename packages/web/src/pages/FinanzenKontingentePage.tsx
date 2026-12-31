@@ -23,7 +23,7 @@ import { useApi } from '../api';
 import { formatDatumZeit } from '../datum';
 import { useAuth } from '../auth';
 import { BuchInhaber } from '../buchDaten';
-import { BETRAG_STIL, rechnungEntwurfPfad } from '../finanzenDaten';
+import { BETRAG_STIL, rechnungEntwurfPfad, rechnungPfad } from '../finanzenDaten';
 import { HILFE } from '../finanzenHilfe';
 import { InfoHinweis } from '../InfoHinweis';
 import { KartenOderTabelle } from '../KartenOderTabelle';
@@ -76,7 +76,7 @@ function StatusMarke({ k }: Readonly<{ k: KontingentUebersichtDto }>) {
   );
 }
 
-/** Button „Rechnungsentwurf anlegen“ or link „Zum Entwurf“ of a Per-Rechnung Kontingent. */
+/** Button „Rechnungsentwurf anlegen“, link „Zum Entwurf“ or link to the issued Rechnung of a Per-Rechnung Kontingent. */
 function EntwurfAktion({
   k,
   kompakt = false,
@@ -96,17 +96,32 @@ function EntwurfAktion({
         id?: string;
         error?: string;
         rechnungsentwurfId?: string;
+        rechnungId?: string;
       } | null;
-      if (res.ok && body?.id) return body.id;
-      if (res.status === 409 && body?.rechnungsentwurfId) return body.rechnungsentwurfId;
+      if (res.ok && body?.id) return rechnungEntwurfPfad(body.id);
+      if (res.status === 409 && body?.rechnungsentwurfId)
+        return rechnungEntwurfPfad(body.rechnungsentwurfId);
+      if (res.status === 409 && body?.rechnungId) return rechnungPfad(body.rechnungId);
       throw new Error(body?.error ?? 'Der Rechnungsentwurf konnte nicht angelegt werden.');
     },
-    onSuccess: async (id) => {
+    onSuccess: async (ziel) => {
       await qc.invalidateQueries({ queryKey: kontingentKeys.alle });
-      void navigate(rechnungEntwurfPfad(id));
+      void navigate(ziel);
     },
   });
   if (k.stand.abschluss?.art !== 'rechnung') return null;
+  if (k.rechnungId)
+    return (
+      <Button
+        component={Link}
+        to={rechnungPfad(k.rechnungId)}
+        variant="light"
+        size="md"
+        onClick={(e) => e.stopPropagation()}
+      >
+        Zur Rechnung Nr. {k.rechnungNummer}
+      </Button>
+    );
   if (k.rechnungsentwurfId)
     return (
       <Button

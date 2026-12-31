@@ -13,7 +13,7 @@ export const themaStatusSchema = z.enum(THEMA_STATI);
 export type ThemaStatus = z.infer<typeof themaStatusSchema>;
 export const THEMA_STATUS_LABELS: Record<ThemaStatus, string> = {
   offen: 'Offen',
-  geschlossen: 'Geschlossen',
+  geschlossen: 'Abgeschlossen',
 };
 
 export const THEMA_TITEL_MAX = 200;

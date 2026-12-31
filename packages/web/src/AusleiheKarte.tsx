@@ -58,14 +58,13 @@ export function RueckgabeGeplant({ a }: Readonly<{ a: AusleiheEintrag }>) {
   return (
     <Text size="sm" c={rot ? 'red' : 'dimmed'} fw={rot ? 600 : 400}>
       Zeitraum: {zeitraum}
-      {rot && ' (überfällig)'}
     </Text>
   );
 }
 
 /**
- * Compact period for cards: `25.10.2026 09:00 – 27.10.2026`, red with `· überfällig` when the open
- * Ausleihe is overdue; `Seit …` / `Ab …` for old Ausleihen without a planned return.
+ * Compact period for cards: `25.10.2026 09:00 – 27.10.2026`, red when the open Ausleihe is overdue
+ * (the status badge names it); `Seit …` / `Ab …` for old Ausleihen without a planned return.
  */
 export function ZeitraumKurz({
   a,
@@ -80,7 +79,6 @@ export function ZeitraumKurz({
   return (
     <Text size="sm" c={rot ? 'red' : 'dimmed'} fw={rot ? 600 : 400}>
       {zeitAnzeigen(a.ausgeliehenAm)} – {datumText(a.rueckgabeGeplant)}
-      {rot && ' · überfällig'}
     </Text>
   );
 }

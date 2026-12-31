@@ -1,4 +1,12 @@
-import { bestandAnzeigen, mhdAnzeigen, pfad, tiefensuche, type Gebinde } from '@c4/shared';
+import {
+  bestandAnzeigen,
+  mhdAnzeigen,
+  pfad,
+  teilbaumIds,
+  tiefensuche,
+  type BaumKnoten,
+  type Gebinde,
+} from '@c4/shared';
 import type { LagerKnoten } from './LagerBaum';
 import { gebindeVonWare, type WareInfo } from './inventurDaten';
 
@@ -211,4 +219,41 @@ export function positionenText(
   return [...jeWare].map(
     ([wareId, mengen]) => `${waren.get(wareId)?.name ?? '?'}: ${bestandAnzeigen(mengen, gebinde)}`,
   );
+}
+
+/** Stock of one Ware as delivered with it (per node, Gebinde and MHD). */
+type WarenPosten = readonly { lagerortId: string; gebindeId: string; menge: number }[];
+
+/**
+ * Stock hint under the Lagerort of a booking: `Hier vorhanden: 9 Kästen, 13 Flaschen`. An Entnahme
+ * takes from the whole subtree (`mitUnterebenen`), an Einlagerung concerns the node itself.
+ */
+export function vorhandenText(
+  posten: WarenPosten,
+  lagerorte: BaumKnoten[],
+  lagerortId: string,
+  gebinde: Gebinde[],
+  mitUnterebenen: boolean,
+): string {
+  const ids = new Set(mitUnterebenen ? teilbaumIds(lagerorte, lagerortId) : [lagerortId]);
+  const hier = posten.filter((p) => ids.has(p.lagerortId));
+  const text = bestandAnzeigen([...hier], gebinde);
+  return text === 'kein Bestand' ? 'Hier ist nichts vorhanden.' : `Hier vorhanden: ${text}`;
+}
+
+/**
+ * Lagerort to preselect in a booking: for an Entnahme the only node that has stock of the Ware, for
+ * an Einlagerung the only selectable node. Null when there is none or more than one.
+ */
+export function lagerortVorauswahl(
+  posten: WarenPosten,
+  waehlbar: string[],
+  entnahme: boolean,
+): string | null {
+  if (!entnahme) return waehlbar.length === 1 ? waehlbar[0]! : null;
+  const summen = new Map<string, number>();
+  for (const p of posten) summen.set(p.lagerortId, (summen.get(p.lagerortId) ?? 0) + p.menge);
+  const mitBestand = [...summen].filter(([, menge]) => menge > 0).map(([id]) => id);
+  const [einziger] = mitBestand;
+  return mitBestand.length === 1 && waehlbar.includes(einziger!) ? einziger! : null;
 }

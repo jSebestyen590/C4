@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { Anrede } from './anrede';
 import { beschreibung, eindeutig, idSchema, name } from './bausteine';
 import { monateVerschieben } from './datum';
-import type { ArchivObjekt } from './finanzen';
+import { archivVersionenVerschieden, type ArchivObjekt } from './finanzen';
 import { GENESIS_HASH, kanonischJson, sha256Hex } from './kette';
 import { datumSchema } from './schemas';
 import type { MitgliedStatus } from './status';
@@ -355,7 +355,8 @@ export const SCHULUNGS_KETTEN_FEHLER_LABELS: Record<SchulungsKettenFehlerArt, st
   archiv_abweichung: 'Der Eintrag im Archiv weicht von der Datenbank ab',
   archiv_fehlt_in_db: 'Der Eintrag steht im Archiv, aber nicht in der Datenbank',
   anker: 'Der Anker im Archiv passt nicht zur Kette in der Datenbank',
-  archiv_ueberschrieben: 'Die Datei im Archiv wurde überschrieben (mehrere Versionen)',
+  archiv_ueberschrieben:
+    'Die Datei im Archiv wurde überschrieben (Versionen mit unterschiedlichem Inhalt)',
 };
 
 /** Archive objects under `schulungen/export/` and `schulungen/anker/`. */
@@ -399,7 +400,8 @@ function istObjekt(w: unknown): w is Record<string, unknown> {
  * stored hash, so a wrong `prev_hash` is reported once). With `zaehler` the counter row must show
  * the last `seq` and hash (`zaehler`). With `archiv` every line of `export/*.jsonl` must equal the
  * stored entry (`archiv_abweichung`, `archiv_fehlt_in_db`), every anchor must match the chain hash at
- * `bis_seq` (`anker`) and more than one version of an object is `archiv_ueberschrieben`.
+ * `bis_seq` (`anker`). Several versions of an object are fine with the same content (ignoring
+ * `erstellt_am`); different content is `archiv_ueberschrieben`.
  */
 export async function pruefeSchulungsKette(
   eintraege: readonly KettenSchulungsEintrag[],
@@ -434,7 +436,8 @@ export async function pruefeSchulungsKette(
       const jsonl = o.schluessel.endsWith('.jsonl');
       if (jsonl) exporte++;
       else anker++;
-      if (o.versionen.length > 1) fehlerObjekt(o.schluessel, 'archiv_ueberschrieben');
+      if (archivVersionenVerschieden(o.schluessel, o.versionen))
+        fehlerObjekt(o.schluessel, 'archiv_ueberschrieben');
       for (const text of o.versionen) {
         if (jsonl) {
           for (const zeile of text.split('\n')) {

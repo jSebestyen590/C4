@@ -65,7 +65,7 @@ Statt im Chat auszumachen, wer einen Schlüssel bekommt, gibt es zwei Arten von 
 
 Der Ersteller wird nie selbst gefragt. **Zeitfenster**: Tag (heute, morgen oder anderer Tag; nicht in der Vergangenheit),
 optional `ab`/`bis` (`HH:MM`, beide leer = ganzer Tag) und eine Notiz; Anzeige mit `zeitfensterAnzeigen` („heute ab 18:00“,
-„morgen im Laufe des Tages“, „Fr, 13.11. 16:00–18:00“). Eine Anfrage ist `offen`, `vergeben` oder `zurueckgezogen`; „abgelaufen“
+„morgen im Laufe des Tages“, „Fr, 13.11. 16:00–18:00“; liegt der Tag nicht im laufenden Jahr, mit Jahr: „Di, 28.11.2028 16:00–18:00“). Eine Anfrage ist `offen`, `vergeben` oder `zurueckgezogen`; „abgelaufen“
 wird beim Lesen berechnet (Tag vorbei). Die Liste zeigt alle offenen, aktuellen Anfragen plus die eigenen der letzten 3 Tage; zurückgezogene
 Anfragen erscheinen nie in der Liste.
 
@@ -127,7 +127,7 @@ abgegeben hast.“ Code: `packages/api/src/schluesselBenachrichtigungen.ts`. Pus
 
 - `schluessel:lesen` (alle Status): Liste und Verlauf ansehen, Übergaben zwischen Haltern eintragen.
 - `schluessel:verwalten` (Gruppe `admin`, Vorstandsposten per Migration `0076`, wählbar in `POSTEN_RECHTE`): Schlüssel
-  anlegen, bearbeiten, archivieren/reaktivieren, Archiv ansehen, Halter „niemand“ setzen, ersten Halter eintragen.
+  anlegen, bearbeiten, archivieren/wiederherstellen, Archiv ansehen, Halter „niemand“ setzen, ersten Halter eintragen.
 
 ## Datenmodell
 
@@ -144,11 +144,11 @@ Migrationen `0073`–`0076` (Schlüssel, Übergaben, Rechte), `0130` (`mitgliede
 
 ## Seiten und API
 
-| Seite                      | Zweck                                                                                                                                                                  |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/schluessel`              | Handy: Karten; ab `sm` Tabelle (Name, bei, seit, Beschreibung, Aktionen; ganze Zeile klickbar). „Deine Schlüssel“ oben, dann alle anderen; Verwaltung: Anlegen, Archiv |
-| `/schluessel/anfragen/:id` | Anfrage mit allen Antworten; Ersteller: Vorschlag annehmen, zurückziehen. Die ganze Anfrage-Kachel führt hierher (Name darin nicht verlinkt)                           |
-| `/schluessel/:id`          | „Zurück zur Liste“, Halter, Aktionen, Verlauf der letzten 10 Übergaben; Verwaltung: Bearbeiten, Archivieren                                                            |
+| Seite                      | Zweck                                                                                                                                                                              |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/schluessel`              | Handy: Karten; ab `sm` Tabelle (Name, bei, seit, Beschreibung, Aktionen; ganze Zeile klickbar). „Deine Schlüssel“ oben, dann alle anderen; Verwaltung: „Schlüssel anlegen“, Archiv |
+| `/schluessel/anfragen/:id` | Anfrage mit allen Antworten; Ersteller: Vorschlag annehmen, zurückziehen. Die ganze Anfrage-Kachel führt hierher (Name darin nicht verlinkt)                                       |
+| `/schluessel/:id`          | „Zurück zur Liste“, Halter, Aktionen, Verlauf der letzten 10 Übergaben; Verwaltung: Bearbeiten, Archivieren                                                                        |
 
 Ein neuer Schlüssel ist zuerst bei niemandem; den ersten Halter trägt die Verwaltung über „Übergabe eintragen“ ein.
 

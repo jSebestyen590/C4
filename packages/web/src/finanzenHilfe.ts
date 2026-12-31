@@ -29,7 +29,7 @@ export const HILFE = {
     euerZeile:
       'Ordnet das Konto einer Zeile der Einnahmen-Überschuss-Rechnung (EÜR) zu. Nur Erlös-, Aufwands- und neutrale Konten. Konten ohne Zeile erscheinen in der EÜR als „Nicht zugeordnet“. Die Zeilen sind eine eigene kurze Liste, keine amtlichen Zeilennummern.',
     archivieren:
-      'Konten werden nie gelöscht, sondern archiviert. Ein archiviertes Konto nimmt keine neuen Buchungen mehr an, seine bisherigen Buchungszeilen bleiben erhalten. Du kannst es jederzeit wiederherstellen.',
+      'Konten werden nie gelöscht, sondern archiviert. Ein archiviertes Konto nimmt keine neuen Buchungen mehr an, seine bisherigen Buchungszeilen bleiben erhalten. Du kannst es jederzeit wiederherstellen. Archivieren geht nur, wenn der Saldo des Kontos 0 ist und keine Stückelung mehr übrig ist (buche den Rest vorher um); Systemkonten wie Safe, Bank oder Auslagen lassen sich nie archivieren.',
   },
   buchen: {
     modus:
@@ -146,10 +146,14 @@ export const HILFE = {
       'Das Archiv ist ein unveränderlicher Speicher außerhalb der Datenbank. „Nicht exportiert“ sind Buchungen, die noch nicht ins Archiv geschrieben wurden; das ist kein Fehler.',
   },
   buch: {
+    anfangssaldo:
+      'Der Saldo, der zu Beginn im Buch auf der Seite stand (Übertrag). „Schulden“ heißt, die Person schuldet dem Verein Geld. Er zählt zum Saldo, aber nicht als Umsatz in der Rangliste, und es geht keine Benachrichtigung raus. Je Seite gibt es einen; ist er falsch, storniere ihn im Verlauf und trag ihn neu nach.',
     nummer:
       'Die Nummer der Buchseite. Sie ist unter allen aktiven Seiten eindeutig; archivierst du eine Seite, wird ihre Nummer wieder frei.',
     inhaber:
       'Jedes Mitglied hat höchstens eine aktive Seite. Für Gäste legst du eine Seite mit externem Namen an; für sie gilt der Tarif „Extern“.',
+    strich:
+      'Ein Strich ist ein Eintrag auf der Strichliste. Sein Preis (Strichwert) richtet sich nach dem Status, dem die Seite zugeordnet ist, und wird beim Eintragen festgehalten: Ein neuer Tarif ändert alte Einträge nicht.',
     saldo:
       'Der Saldo ist die Summe aller Einträge einer Seite: Abzahlungen erhöhen ihn, Striche und Bar senken ihn. Ein negativer Saldo sind Schulden beim Verein.',
     striche:
@@ -200,7 +204,7 @@ export const HILFE = {
     preisRechnen:
       'Im Preisfeld darfst du rechnen mit + - * / und Klammern, z. B. (7,99 + 4,50)/12. Meist teilst du den Gesamtpreis durch die Anzahl. Am Handy erscheint dafür ein Tastenfeld mit den Rechenzeichen. Das Feld zeigt das Ergebnis auf Cent gerundet; der Betrag der Zeile wird mit dem exakten Preis gerechnet (Preis mal Anzahl, gerundet).',
     serienerfassung:
-      'Neuer Beleg: Nach dem Buchen öffnet sich gleich ein leerer Beleg. Eingereichter Beleg: Nach dem Buchen oder Verwerfen geht es mit der nächsten Einreichung weiter (älteste zuerst). Ausgeschaltet kommst du zur Beleg-Seite.',
+      'Beleg anlegen: Nach dem Buchen öffnet sich gleich ein leerer Beleg. Eingereichter Beleg: Nach dem Buchen oder Verwerfen geht es mit der nächsten Einreichung weiter (älteste zuerst). Ausgeschaltet kommst du zur Beleg-Seite.',
     modus:
       'Brutto: Die Preise auf dem Beleg enthalten die Steuer; sie wird je Steuersatz herausgerechnet. Netto: Die Preise sind ohne Steuer; die Steuer kommt je Steuersatz obendrauf. Pfandrückgaben erfasst du als Leergut-Posten (Betrag negativ).',
     belegsumme:

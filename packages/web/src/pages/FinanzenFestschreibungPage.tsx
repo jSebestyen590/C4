@@ -56,7 +56,7 @@ export function FinanzenFestschreibungPage() {
   const api = useApi();
   const qc = useQueryClient();
   const { can } = useAuth();
-  const uebersicht = useFestschreibungen();
+  const uebersicht = useFestschreibungen(true, { eigeneFehlermeldung: true });
   const [offen, setOffen] = useState(false);
   const schluessel = useRef<string | null>(null);
   const u = uebersicht.data;
@@ -214,16 +214,14 @@ export function FinanzenFestschreibungPage() {
                 {fehlerText(festschreiben.error, 'Das Festschreiben ist fehlgeschlagen.')}
               </Alert>
             )}
-            <Button
-              fullWidth
-              loading={festschreiben.isPending}
-              onClick={() => festschreiben.mutate(monat)}
-            >
-              Endgültig festschreiben
-            </Button>
-            <Button fullWidth variant="default" onClick={schliessen}>
-              Abbrechen
-            </Button>
+            <Group grow preventGrowOverflow={false}>
+              <Button variant="default" onClick={schliessen}>
+                Abbrechen
+              </Button>
+              <Button loading={festschreiben.isPending} onClick={() => festschreiben.mutate(monat)}>
+                Endgültig festschreiben
+              </Button>
+            </Group>
           </Stack>
         )}
       </Modal>

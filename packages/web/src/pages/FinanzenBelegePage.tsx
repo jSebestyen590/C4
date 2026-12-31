@@ -243,14 +243,17 @@ export function FinanzenBelegePage() {
   const [bis, setBis] = useState('');
   const [zahlweg, setZahlweg] = useState<string | null>(null);
   const [mitglied, setMitglied] = useState<string | null>(null);
-  const belege = useBelege({
-    status,
-    rechnungsstellerId: rs,
-    von,
-    bis,
-    zahlweg,
-    mitgliedId: mitglied,
-  });
+  const belege = useBelege(
+    {
+      status,
+      rechnungsstellerId: rs,
+      von,
+      bis,
+      zahlweg,
+      mitgliedId: mitglied,
+    },
+    { eigeneFehlermeldung: true },
+  );
   const rechnungssteller = useRechnungssteller(true);
   const mitglieder = useMitgliederListe();
   const liste = belege.data?.belege ?? [];
@@ -283,7 +286,7 @@ export function FinanzenBelegePage() {
           </Button>
           {can('finanzen:buchen') && (
             <Button component={Link} to="/finanzen/belege/neu" leftSection={<IconPlus size={18} />}>
-              Neuer Beleg
+              Beleg anlegen
             </Button>
           )}
         </Group>

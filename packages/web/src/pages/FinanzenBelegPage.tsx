@@ -130,7 +130,7 @@ import { StueckelungFeld } from '../StueckelungFeld';
 import { HINWEIS_DAUER_MS } from '../gebuchtHinweis';
 import { lokalIstNeuer, lokalLesen, lokalLoeschen, lokalSpeichern } from '../entwurfSpeicher';
 import { dropdownOffen, enterWeiter, useVerwerfenWarnung } from '../useVerwerfenWarnung';
-import { ApiFehler, fehlerText } from '../warenApi';
+import { ApiFehler, fehlerAnzeigen, fehlerText, pruefen } from '../warenApi';
 import { ZurueckLink } from '../ZurueckLink';
 
 type Speicherstand = 'gespeichert' | 'ungespeichert' | 'speichert' | 'fehler';
@@ -205,6 +205,7 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
     lg: { position: 'sticky' as const, top: 16 },
   });
   const entwurf = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: finanzenKeys.belegEntwurf(id),
     enabled: !!id && !erledigt,
     // Always load fresh when the page opens (a cached copy may predate the last save); changes made on
@@ -510,6 +511,7 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
       ? form.datei
       : null;
   const lesen = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: ['finanzen', 'e-rechnung-lesen', leseDatei?.sha256 ?? null],
     enabled: !!leseDatei,
     staleTime: 5 * 60_000,
@@ -543,19 +545,49 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
     if (gefuelltePosten(f.posten).length === 0) vorschlagAnwenden(eRechnung);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [eRechnung]);
+  // 409 of creating: the name belongs to an archived Rechnungssteller, offer to restore it.
+  const [archivierterId, setArchivierterId] = useState<string | null>(null);
   const rsAusRechnung = useMutation({
     meta: { eigeneFehlermeldung: true },
-    mutationFn: async (n: NeuerRechnungssteller) =>
-      jsonOderFehler<{ id: string }>(
-        await api.finanzen.rechnungssteller.$post({
-          json: { name: n.name, ustId: n.ustId, steuernummer: n.steuernummer },
-        }),
-      ),
+    mutationFn: async (n: NeuerRechnungssteller) => {
+      setArchivierterId(null);
+      const res = await api.finanzen.rechnungssteller.$post({
+        json: { name: n.name, ustId: n.ustId, steuernummer: n.steuernummer },
+      });
+      if (res.status === 409) {
+        const body = (await res.clone().json()) as {
+          archivierterRechnungssteller?: { id?: unknown };
+        } | null;
+        const id = body?.archivierterRechnungssteller?.id;
+        if (typeof id === 'string') setArchivierterId(id);
+      }
+      return jsonOderFehler<{ id: string }>(res);
+    },
     onSuccess: async ({ id: neu }) => {
       await qc.invalidateQueries({ queryKey: ['finanzen', 'rechnungssteller'] });
       void qc.invalidateQueries({ queryKey: ['finanzen', 'e-rechnung-lesen'] });
       aendern((f) => ({ ...f, rechnungsstellerId: neu }));
     },
+  });
+
+  const rsAktivieren = useMutation({
+    meta: { eigeneFehlermeldung: true },
+    mutationFn: async (id: string) => {
+      await pruefen(
+        await api.finanzen.rechnungssteller[':id'].$patch({
+          param: { id },
+          json: { archiviert: false },
+        }),
+      );
+      return id;
+    },
+    onSuccess: async (id) => {
+      await qc.invalidateQueries({ queryKey: ['finanzen', 'rechnungssteller'] });
+      void qc.invalidateQueries({ queryKey: ['finanzen', 'e-rechnung-lesen'] });
+      setArchivierterId(null);
+      aendern((f) => ({ ...f, rechnungsstellerId: id }));
+    },
+    onError: fehlerAnzeigen,
   });
 
   if (!form) {
@@ -747,7 +779,7 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
       <Stack>
         <ZurueckLink to="/finanzen/belege">Belege</ZurueckLink>
         <Group justify="space-between" align="flex-end" wrap="wrap">
-          <Title order={2}>{id ? 'Beleg-Entwurf' : 'Neuer Beleg'}</Title>
+          <Title order={2}>{id ? 'Beleg-Entwurf' : 'Beleg anlegen'}</Title>
           {(id || stand !== 'gespeichert') && (
             <Text size="sm" c={stand === 'fehler' ? 'red' : 'dimmed'} role="status">
               {SPEICHER_TEXT[stand]}
@@ -1010,6 +1042,9 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
                 }
                 anlegenLaeuft={rsAusRechnung.isPending}
                 anlegenFehler={rsAusRechnung.isError ? fehlerText(rsAusRechnung.error) : null}
+                archivierterId={archivierterId}
+                onArchivierungAufheben={(id) => rsAktivieren.mutate(id)}
+                aufhebenLaeuft={rsAktivieren.isPending}
               />
             )}
 
@@ -1308,7 +1343,7 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
                 {eingereicht ? (
                   <Button
                     type="button"
-                    variant="subtle"
+                    variant="light"
                     color="red"
                     onClick={() => setEinreichungVerwerfen(true)}
                   >
@@ -1318,7 +1353,7 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
                   <Button
                     component={Link}
                     to={posteingangPfad(entwurf.data.id)}
-                    variant="subtle"
+                    variant="light"
                     color="red"
                   >
                     Im Posteingang verwerfen
@@ -1326,7 +1361,7 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
                 ) : (
                   <Button
                     type="button"
-                    variant="subtle"
+                    variant="light"
                     color="red"
                     onClick={() => {
                       if (entwurfId.current) return setVerwerfen(true);

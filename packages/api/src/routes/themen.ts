@@ -241,7 +241,8 @@ export const themenRoutes = (ctx: RoutenKontext) => {
         }
         if (ergebnis === 'geschlossen') {
           throw new HTTPException(409, {
-            message: 'Ein geschlossenes Thema kannst du nicht bearbeiten. Öffne es zuerst wieder.',
+            message:
+              'Ein abgeschlossenes Thema kannst du nicht bearbeiten. Öffne es zuerst wieder.',
           });
         }
         return c.json(await detailFuer(await themaLaden(t.id), sub, c.get('permissions')));
@@ -256,7 +257,7 @@ export const themenRoutes = (ctx: RoutenKontext) => {
         throw new HTTPException(404, { message: 'Thema nicht gefunden' });
       }
       if (ergebnis === 'bereits_geschlossen') {
-        throw new HTTPException(409, { message: 'Das Thema ist schon geschlossen.' });
+        throw new HTTPException(409, { message: 'Das Thema ist schon abgeschlossen.' });
       }
       return c.json(await detailFuer(await themaLaden(t.id), sub, c.get('permissions')));
     })

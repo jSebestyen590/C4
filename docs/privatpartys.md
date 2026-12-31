@@ -32,13 +32,13 @@ Migrationen `0120`–`0129` (siehe [datenbank.md](./datenbank.md)); Text-IDs, ke
 
 ## Ablauf
 
-1. **Anlegen** (`/privatpartys/neu`, optional `?person=<id>`): Person wählen oder „Neue Person“, Anlass, Wunschtermine (Datum, Von, Bis,
+1. **Anlegen** (`/privatpartys/neu`, optional `?person=<id>`): Person wählen oder „Person anlegen“, Anlass, Wunschtermine (Datum, Von, Bis,
    Stufe), Notizen. Person und mindestens ein Termin sind Pflicht; die Store-Methode erlaubt auch leere Einträge (Grundlage für
-   Anfragen aus Mails).
-2. **Umfrage erstellen** („Umfrage erstellen“ auf der Detailseite, `POST /api/privatpartys/:id/umfrage { vorlageId, endetAm, pflicht }`):
+   Anfragen aus Mails). Der Personen-Dialog (auch beim Bearbeiten) fragt beim Schließen mit geänderten Eingaben nach; sie zählen auch für die Verlustwarnung der Seite.
+2. **Umfrage anlegen** („Umfrage anlegen“ auf der Detailseite, `POST /api/privatpartys/:id/umfrage { vorlageId, endetAm, pflicht }`):
    Die API legt eine Terminumfrage mit Vorlage an (Titel „Privatparty: Terminabstimmung“, ohne Anlass, da Titel und Push für alle Status sichtbar sind; eine Antwort je Wunschtermin,
    Name „19:00–02:00 · Bevorzugt“). Der Kreis sind alle Status, bei `pflicht` als Pflicht-, sonst als optionaler Kreis. Danach
-   kommt `umfrage.neu`. Geht nur, solange keine laufende verknüpfte Umfrage existiert (409). Siehe [umfragen.md](./umfragen.md).
+   kommt `umfrage.neu`. Geht nur, solange keine laufende verknüpfte Umfrage existiert (409). Zwei parallele Anfragen legen nicht zwei Umfragen an: `umfrageSetzen` ist ein bedingtes UPDATE (nur wenn `umfrage_id` noch der gelesene Wert ist), die Verliererin löscht ihre Umfrage wieder und antwortet 409 „Die Anfrage wurde gerade geändert. Bitte lade sie neu.“, ohne Push. Siehe [umfragen.md](./umfragen.md).
    Ändert `PUT /api/privatpartys/:id` die Wunschtermine, solange die Umfrage läuft, zieht die API die Antworten nach: neue Termine kommen hinzu,
    entfernte fallen weg (mit ihren Stimmen; wer dadurch keine gültige Stimme mehr hat, muss erneut abstimmen). Antworten werden über Datum und Name erkannt, ein geänderter Termin ist also
    eine neue Antwort ohne Stimmen. Wer dadurch erneut abstimmen muss, bekommt den Push „Bitte stimme erneut ab“, alle anderen im Kreis (und Abstimmende außerhalb) „Die Termine haben sich geändert.“ (Art `umfrage.erneut_abstimmen`, je Änderung einmal; ohne Änderung der Antworten nichts). Bestehende Umfragen behalten ihren Titel.
@@ -66,9 +66,9 @@ Detail `GET /api/kalender/events/:id` und nur mit dem Recht gefüllt).
 
 Mobile first; Karten auf dem Handy, ab `sm` eine Tabelle (ganze Karte bzw. Zeile klickbar).
 
-- `/privatpartys`: Filter Offen (Standard), Zugesagt, Abgesagt, Alle (`?status=`), „Neu“, „Personen“. Eintrag: Person (bzw. Antwortadresse),
+- `/privatpartys`: Filter Offen (Standard), Zugesagt, Abgesagt, Alle (`?status=`), „Privatparty anlegen“, „Personen“. Eintrag: Person (bzw. Antwortadresse),
   Anlass, Termine (bis 3), Status, Punkt „Unbeantwortet“. Sortiert nach letzter Nachricht bzw. Anlegedatum.
-- `/privatpartys/:id`: Status, Aktionen (Zusagen, Umfrage erstellen, Absagen, Wieder öffnen; Menü: Bearbeiten, Löschen), Links zu Umfrage
+- `/privatpartys/:id`: Status, Aktionen (Zusagen, Umfrage anlegen, Absagen, Wieder öffnen; Knopf „Bearbeiten“, im Menü daneben Löschen), Links zu Umfrage
   und Event, Person (mit E-Mail und Kontakt), Wunschtermine mit Stufe, Notizen. Löschen geht nur ohne Event und Nachrichten (409).
   Bearbeiten kann den zugesagten Termin nicht entfernen (409).
 - `/privatpartys/:id/bearbeiten`, `/privatpartys/neu`: `PrivatpartyFormularPage`.
@@ -127,7 +127,7 @@ Die Anfragen kommen per Mail an die Party-Mail. Die App ruft das Postfach per IM
   `mail_adresse` vom Absender) und hängt die Nachricht dorthin, z. B. wenn jemand auf eine alte Mail antwortet, um eine neue Party
   anzufragen. Keine Benachrichtigung. Ein Eintrag ohne Person, Termine, Nachrichten, Umfrage und Event wird gelöscht.
 - **Seite**: „Korrespondenz“ auf der Detailseite, chronologisch, eingehende links, eigene rechts mit „gesendet von“ (`StatusName`, Link
-  zum Mitglied); Zitate (`>`-Zeilen, „Am … schrieb …:“) hinter „Zitat anzeigen“ (`zitatTrennen`); Menü „Andere Anfrage zuordnen“ (Dialog ohne Tastatur: Liste antippbarer Karten, zuerst „Neue Anfrage“, danach die anderen offenen Anfragen; nach „Neue Anfrage“ öffnet sich der neue Eintrag);
+  zum Mitglied); Zitate (`>`-Zeilen, „Am … schrieb …:“) hinter „Zitat anzeigen“ (`zitatTrennen`); Icon-Knopf „Andere Anfrage zuordnen“ (Dialog ohne Tastatur: Liste antippbarer Karten, zuerst „Neue Anfrage“, danach die anderen offenen Anfragen; nach „Neue Anfrage“ öffnet sich der neue Eintrag);
   darunter Antwortfeld. Ein Eintrag ohne Person zeigt den Absender und „Person zuordnen“ (vorhandene Person, Vorschlag bei
   passender E-Mail, oder neue Person mit Name und Adresse vorbelegt) und öffnet danach das Formular für die Wunschtermine.
 - Module: `partymail.ts` (IMAP/SMTP mit `imapflow`, `nodemailer`; Secret), `partymailParsen.ts` (`mailparser`, `html-to-text`, Thread-Zuordnung),

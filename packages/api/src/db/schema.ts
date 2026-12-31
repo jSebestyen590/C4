@@ -800,7 +800,11 @@ export const benachrichtigungVerlauf = pgTable('benachrichtigung_verlauf', {
   url: text('url').notNull(),
   /** Dedupe key of the Sendung (unique per member); null without dedupe. */
   schluessel: text('schluessel'),
-  erstellt: timestamp('erstellt', { withTimezone: true }).notNull().defaultNow(),
+  /** JS default as well: DB now() has microseconds, the page cursor only milliseconds (entries at a page edge got lost). */
+  erstellt: timestamp('erstellt', { withTimezone: true })
+    .notNull()
+    .defaultNow()
+    .$defaultFn(() => new Date()),
   gelesen: timestamp('gelesen', { withTimezone: true }),
 });
 
@@ -1120,7 +1124,11 @@ export const umfragen = pgTable('umfragen', {
   erstellerSub: text('ersteller_sub')
     .notNull()
     .references(() => mitglieder.sub),
-  erstelltAm: timestamp('erstellt_am', { withTimezone: true }).notNull().defaultNow(),
+  /** JS default as well: DB now() has microseconds, the page cursor only milliseconds (entries at a page edge got lost). */
+  erstelltAm: timestamp('erstellt_am', { withTimezone: true })
+    .notNull()
+    .defaultNow()
+    .$defaultFn(() => new Date()),
   endetAm: date('endet_am', { mode: 'string' }).notNull(),
   beendetAm: timestamp('beendet_am', { withTimezone: true }),
   anonym: boolean('anonym').notNull(),
@@ -1493,9 +1501,9 @@ export const buchEintraege = pgTable('buch_eintraege', {
   abzahlungCent: bigint('abzahlung_cent', { mode: 'number' }).notNull(),
   betragCent: bigint('betrag_cent', { mode: 'number' }).notNull(),
   text: text('text'),
-  /** `'uebertrag'` = carried-over balance (Übernahme); null counts as `'eintrag'`. No check constraint (DSQL). */
+  /** `'uebertrag'` = carried-over balance (Anfangssaldo); null counts as `'eintrag'`. No check constraint (DSQL). */
   art: text('art').$type<'eintrag' | 'uebertrag'>(),
-  /** Unique index; set on reversals and Überträge. */
+  /** Unique index; set on reversals and Anfangssalden entered later. */
   idempotenzSchluessel: text('idempotenz_schluessel'),
   erstelltVon: text('erstellt_von').notNull(),
   erstelltAm: timestamp('erstellt_am', { withTimezone: true }).notNull(),
@@ -1606,6 +1614,18 @@ export const kontingentEntwurfVerworfen = pgTable('kontingent_entwurf_verworfen'
   verworfenAm: timestamp('verworfen_am', { withTimezone: true }).notNull(),
 });
 export type KontingentEntwurfVerworfenRow = typeof kontingentEntwurfVerworfen.$inferSelect;
+
+/** The Rechnung issued from a noted Rechnungsentwurf (insert-only, unique per Vermerk). */
+export const kontingentEntwurfGestellt = pgTable('kontingent_entwurf_gestellt', {
+  id: text('id').primaryKey(),
+  vermerkId: text('vermerk_id')
+    .notNull()
+    .references(() => kontingentRechnungsentwuerfe.id),
+  rechnungId: text('rechnung_id')
+    .notNull()
+    .references(() => finRechnungen.id),
+  gestelltAm: timestamp('gestellt_am', { withTimezone: true }).notNull(),
+});
 
 /** Protocol of a cash count of a Fach (insert-only). `buchungId`: the difference booking, if any. */
 export const finZaehlungen = pgTable('fin_zaehlungen', {
@@ -1859,6 +1879,8 @@ export const finBelegEntwuerfe = pgTable('fin_beleg_entwuerfe', {
   mail: text('mail'),
   /** Archive key of the raw mail (`belege/eingang/<sha256>.eml`). */
   mailSchluessel: text('mail_schluessel'),
+  /** Idempotency key of a member submission (unique, null = no submission); goes away with the draft. */
+  idempotenzSchluessel: text('idempotenz_schluessel'),
 });
 export type FinBelegEntwurfRow = typeof finBelegEntwuerfe.$inferSelect;
 

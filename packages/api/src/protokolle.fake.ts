@@ -35,6 +35,16 @@ export function createFakeProtokolleStore() {
       const p = liste.get(id);
       return p && { ...p };
     },
+    async abgeschlosseneMitMarker(marker) {
+      return [...liste.values()]
+        .filter(
+          (p) =>
+            p.status === 'abgeschlossen' &&
+            p.fassung === 'normal' &&
+            marker.some((m) => p.inhalt.includes(m)),
+        )
+        .map((p) => ({ ...p }));
+    },
     async nachEvent(eventId) {
       const p = [...liste.values()].find((x) => x.eventId === eventId && x.fassung === 'normal');
       return p && { ...p };

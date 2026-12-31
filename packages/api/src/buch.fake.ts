@@ -2,6 +2,10 @@ import { randomUUID } from 'node:crypto';
 import type { BuchEintragRow, BuchSeiteRow, BuchSeitenVerlaufRow, BuchTarifRow } from './db/schema';
 import {
   abrechnungsEintrag,
+  ANFANGSSALDO_VORHANDEN,
+  hatAnfangssaldo,
+  SEITE_ARCHIVIERT,
+  uebertragEintrag,
   BuchKonflikt,
   EINTRAG_SCHON_STORNIERT,
   nummerAendernPruefen,
@@ -12,7 +16,6 @@ import {
   SEITE_NUMMER_VERGEBEN,
   STORNO_NICHT_STORNIERBAR,
   stornoEintrag,
-  uebertragEintrag,
   type BuchAbrechnungErgebnis,
   type BuchSeiteMitSaldo,
   type BuchStore,
@@ -66,6 +69,11 @@ export function createFakeBuchStore() {
         archiviertAm: null,
       });
       seitenVerlauf.push(verlaufZeile(id, 'angelegt', daten.nummer, sub, jetzt));
+      if (daten.anfangssaldoCent) {
+        eintraege.push(
+          uebertragEintrag({ seiteId: id, betragCent: daten.anfangssaldoCent }, sub, jetzt),
+        );
+      }
       return id;
     },
     async seiteArchivieren(id, sub) {
@@ -157,7 +165,11 @@ export function createFakeBuchStore() {
     async uebertragAnlegen(daten, sub) {
       const schon = eintraege.find((e) => e.idempotenzSchluessel === daten.idempotenzSchluessel);
       if (schon) return { id: schon.id, neu: false };
-      if (!seiten.some((s) => s.id === daten.seiteId)) throw new BuchKonflikt(SEITE_NICHT_AKTIV);
+      const seite = seiten.find((s) => s.id === daten.seiteId);
+      if (!seite) throw new BuchKonflikt(SEITE_NICHT_AKTIV);
+      if (seite.archiviertAm !== null) throw new BuchKonflikt(SEITE_ARCHIVIERT);
+      if (hatAnfangssaldo(eintraege.filter((e) => e.seiteId === seite.id)))
+        throw new BuchKonflikt(ANFANGSSALDO_VORHANDEN);
       const neu = uebertragEintrag(daten, sub, new Date());
       eintraege.push(neu);
       return { id: neu.id, neu: true };

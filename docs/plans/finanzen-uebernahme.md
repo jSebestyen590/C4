@@ -87,14 +87,14 @@ Verwendung seit 2024 schlägt das Skript mit `nicht` vor.
 
 ## Stand der Umsetzung
 
-Branch `finanzen-uebernahme`, PR siehe unten. Kein dev-Deploy (Migration 0413 ist auf dev noch nicht eingespielt).
+Branch `finanzen-uebernahme`, PR siehe unten. Die Buch-Spalte `art` und `uebertragAnlegen` kamen mit PR #196 (Anfangssaldo) nach `main` (Migration `0417`); dieser Branch bringt dafür keine eigene Migration mehr mit.
 
-| Bereich       | Dateien                                                                                                                                                                                                                                                                      |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Buch-Übertrag | Migration `0413_buch_eintraege_art.sql`, `buch.ts` (`uebertragAnlegen`, Storno negiert `betragCent` und erbt `art`, `fuerRangliste` ohne Überträge), `buch.fake.ts`, `shared/src/buch.ts` (`BuchEintragArt`), `routes/buch.ts`, `web/src/BuchVerlauf.tsx` (Badge „Übertrag") |
-| `fin_artikel` | `finanzenBelege.ts` / `.fake.ts`: `artikelAnlegen` (idempotent über `name_norm`, Legacy-`steuersatz` aus der Art)                                                                                                                                                            |
-| Skript        | `packages/api/scripts/uebernahme/` (`main.ts` CLI, `access.ts` mdb-export, `umgebung.ts` Lambda-Env, `appdaten.ts`, `vorschlag.ts`, `pruefen.ts`, `importieren.ts`, `salden.ts`, `csv.ts`, `mapping.ts`), Script `pnpm uebernahme`                                           |
-| Docs          | `docs/finanzen.md` („Übernahme aus Access"), `docs/buch.md` (Übertrag), Stand-Tabelle `docs/plans/finanzen.md`                                                                                                                                                               |
+| Bereich       | Dateien                                                                                                                                                                                                                                                                                                                                                      |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Buch-Übertrag | seit PR #196 in `main`: Migration `0417_buch_eintraege_art.sql`, `buch.ts` (`uebertragAnlegen` lehnt archivierte Seiten und Seiten mit Anfangssaldo ab, Storno negiert `betragCent` und erbt `art`, `fuerRangliste` ohne Überträge), `buch.fake.ts`, `shared/src/buch.ts` (`BuchEintragArt`), `routes/buch.ts`, `web/src/BuchVerlauf.tsx` (Badge „Übertrag") |
+| `fin_artikel` | `finanzenBelege.ts` / `.fake.ts`: `artikelAnlegen` (idempotent über `name_norm`, Legacy-`steuersatz` aus der Art)                                                                                                                                                                                                                                            |
+| Skript        | `packages/api/scripts/uebernahme/` (`main.ts` CLI, `access.ts` mdb-export, `umgebung.ts` Lambda-Env, `appdaten.ts`, `vorschlag.ts`, `pruefen.ts`, `importieren.ts`, `salden.ts`, `csv.ts`, `mapping.ts`), Script `pnpm uebernahme`                                                                                                                           |
+| Docs          | `docs/finanzen.md` („Übernahme aus Access"), `docs/buch.md` (Übertrag), Stand-Tabelle `docs/plans/finanzen.md`                                                                                                                                                                                                                                               |
 
 Abweichungen vom Plan:
 
@@ -113,6 +113,6 @@ einer unabhängigen Rechnung aus Access.
 
 Offen:
 
-- Lauf 2 (`importieren --lauf 2`) und die Übertrag-Anzeige sind auf dev noch nicht getestet (brauchen Migration 0413, also dev-Deploy oder Merge).
+- Lauf 2 (`importieren --lauf 2`) und die Übertrag-Anzeige sind auf dev noch nicht getestet (Migration `0417` kommt mit `main`). Hat Jan einer Seite in der App schon einen Anfangssaldo gegeben, meldet Lauf 2 für sie einen Fehler.
 - Jan bearbeitet die CSVs in `~/C4-Uebernahme/dev/` (31 Empfänger ohne Anschrift, 4 Buchnummern auf dev schon vergeben, 21 Warengruppen ohne Kategorie, 1 Gebinde ohne Menge).
 - Die Probedaten von Lauf 1 liegen jetzt in der dev-DB.

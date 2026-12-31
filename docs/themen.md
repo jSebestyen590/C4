@@ -7,7 +7,7 @@ welchem Protokoll dazu notiert wurde. Plan: [plans/themen.md](./plans/themen.md)
 ## Überblick
 
 Themen sind Vorschläge für die Tagesordnung (Titel, Beschreibung). Die Seite `/themen`
-setzt das Recht `protokolle:lesen` voraus (wie die Protokolle), Einreichen und Kommentieren zusätzlich ein eigenes Profil. Ändern, Schließen und
+setzt das Recht `protokolle:lesen` voraus (wie die Protokolle), Einreichen und Kommentieren zusätzlich ein eigenes Profil. Ändern, Abschließen und
 Löschen dürfen die Einreicher:in und wer `themen:verwalten` hat. Notizen je Protokoll werden **nicht** am Thema gespeichert, sondern
 aus den abgeschlossenen Protokollen abgeleitet (Verlauf).
 
@@ -17,7 +17,7 @@ Abschnitte: Invarianten, Dateien, Datenmodell, Seiten, Rechte, API, Verlauf, Zus
 
 - Ein Thema hat einen Status (`offen` / `geschlossen`), aber keinen Abschnitt: Wo es im Protokoll steht, bestimmt, wer es dort einfügt.
 - Bearbeiten (Titel, Beschreibung) geht nur, solange das Thema offen ist (sonst 409).
-- Geschlossen wird ein Thema am Thema selbst (`geschlossen_durch = NULL`, „außerhalb geschlossen“) oder beim Abschließen eines
+- Abgeschlossen wird ein Thema am Thema selbst (`geschlossen_durch = NULL`, „außerhalb abgeschlossen“) oder beim Abschließen eines
   Protokolls (Aktion `thema.schliessen`, `geschlossen_durch` = Protokoll-Id). Wieder öffnen leert `geschlossen_*`.
 - Löschen (samt Kommentaren) geht nur, wenn kein abgeschlossenes normales Protokoll das Thema enthält (`verlauf` leer, sonst 409).
 - Kommentare sind eine flache Liste: keine Antworten, keine Reaktionen, keine Push-Benachrichtigungen.
@@ -28,7 +28,7 @@ Abschnitte: Invarianten, Dateien, Datenmodell, Seiten, Rechte, API, Verlauf, Zus
 
 | Bereich | Dateien                                                                                                                                                                                                                                                                                                     |
 | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| API     | `packages/api/src/themen.ts` (Store), `themen.fake.ts`, Routen in `routes/themen.ts`; Schließen aus Protokollen in `protokollAktionen.ts`; keine Vorbelegung neuer Protokolle                                                                                                                               |
+| API     | `packages/api/src/themen.ts` (Store), `themen.fake.ts`, Routen in `routes/themen.ts`; Abschließen aus Protokollen in `protokollAktionen.ts`; keine Vorbelegung neuer Protokolle                                                                                                                             |
 | Shared  | `packages/shared/src/themen.ts` (Schemas, DTOs, `themaVerlauf`), Baustein (`sitzungsthemaBaustein`) in `protokolle.ts`, Aktion in `protokollAktionen.ts`, Recht in `roles.ts`                                                                                                                               |
 | Web     | Seiten `pages/ThemenPage.tsx`, `ThemaDetailPage.tsx`, `ThemaFormularPages.tsx`, Routen `routes/themenRouten.tsx`; `themen/` (`ThemaFormular`, `ThemaAnzeige`, `KommentarListe`, `ThemaVerlauf`, `themenDaten.ts`); Protokoll: `protokoll/SitzungsthemaBaustein.tsx`, `ThemenDrawer.tsx`, `OffeneThemen.tsx` |
 | Tests   | `packages/shared/src/themen.test.ts`, `packages/api/src/routes/themen.test.ts`, `protokolle.test.ts` (Aktion, Vorschlag), `web/src/protokoll/bausteinLogik.test.ts`, `dokumentAnsicht.test.tsx`                                                                                                             |
@@ -51,25 +51,25 @@ Grenzen: Titel höchstens 200, Beschreibung 5000, Kommentar 2000 Zeichen (`THEMA
 
 Navigation: „Themen“ steht mit „Protokolle“ unter dem ausklappbaren Eintrag „Sitzungen“ (`AppLayout`, `navigation.ts`; die Gruppe nur mit `protokolle:lesen`, Klick auf „Sitzungen“ führt zu `/protokolle`), Routen `/themen…` mit `protokolle:lesen` geschützt, Routen in `routes/themenRouten.tsx`.
 
-- **`/themen`:** Umschalter „Offen“ / „Geschlossen“; Karten auf dem Handy, Tabelle ab `sm`, ganze Karte klickbar: Titel,
-  Einreicher:in (`StatusName`, ohne Link), Datum, Kommentar-Anzahl; geschlossene zusätzlich „durch Protokoll vom …“ bzw.
-  „außerhalb geschlossen“. Button „Thema einreichen“.
+- **`/themen`:** Umschalter „Offen“ / „Abgeschlossen“; Karten auf dem Handy, Tabelle ab `sm`, ganze Karte klickbar: Titel,
+  Einreicher:in (`StatusName`, ohne Link), Datum, Kommentar-Anzahl; abgeschlossene zusätzlich „durch Protokoll vom …“ bzw.
+  „außerhalb abgeschlossen“. Button „Thema einreichen“, darunter ein Satz zur Seite; ohne offene Themen lädt der Leertext zum Einreichen ein.
 - **`/themen/neu`, `/themen/:id/bearbeiten`:** Titel, Beschreibung (`Textarea`, wächst mit). Nach dem Speichern ersetzt (`replace`) die Detailseite das Formular.
-- **`/themen/:id`:** Kopf (Titel, Status, Einreicher:in ohne Link, Beschreibung), Aktionen je Recht (Bearbeiten, Schließen / Wieder
+- **`/themen/:id`:** Kopf (Titel, Status, Einreicher:in ohne Link, Beschreibung), Aktionen je Recht (Bearbeiten, Abschließen / Wieder
   öffnen, Löschen mit Bestätigung; die Flags `kannBearbeiten`, `kannStatusAendern`, `kannLoeschen` kommen vom Server), Abschnitt
   „In Protokollen“ (Verlauf, siehe unten), darunter die Kommentare (`KommentarListe`, siehe [ui-bausteine.md](./ui-bausteine.md)).
 
 ## Rechte
 
-| Aktion                                   | Wer                                                                            |
-| ---------------------------------------- | ------------------------------------------------------------------------------ |
-| Themen ansehen, einreichen, kommentieren | `protokolle:lesen` (Einreichen und Kommentieren zusätzlich eigenes Profil)     |
-| Thema bearbeiten (nur offen)             | Einreicher:in, `themen:verwalten`                                              |
-| Thema schließen / wieder öffnen          | Einreicher:in, `themen:verwalten`                                              |
-| Thema löschen                            | Einreicher:in, `themen:verwalten`; nur ohne abgeschlossenes Protokoll          |
-| Eigenen Kommentar bearbeiten / löschen   | Verfasser:in                                                                   |
-| Fremden Kommentar löschen                | `themen:verwalten`                                                             |
-| Thema im Protokoll abhaken / übernehmen  | `protokolle:schreiben` (wie jeder Baustein; Schließen ohne `themen:verwalten`) |
+| Aktion                                   | Wer                                                                              |
+| ---------------------------------------- | -------------------------------------------------------------------------------- |
+| Themen ansehen, einreichen, kommentieren | `protokolle:lesen` (Einreichen und Kommentieren zusätzlich eigenes Profil)       |
+| Thema bearbeiten (nur offen)             | Einreicher:in, `themen:verwalten`                                                |
+| Thema abschließen / wieder öffnen        | Einreicher:in, `themen:verwalten`                                                |
+| Thema löschen                            | Einreicher:in, `themen:verwalten`; nur ohne abgeschlossenes Protokoll            |
+| Eigenen Kommentar bearbeiten / löschen   | Verfasser:in                                                                     |
+| Fremden Kommentar löschen                | `themen:verwalten`                                                               |
+| Thema im Protokoll abhaken / übernehmen  | `protokolle:schreiben` (wie jeder Baustein; Abschließen ohne `themen:verwalten`) |
 
 `themen:verwalten` („Themen verwalten“) ist ein Posten-Recht ([posten.md](./posten.md)), Admins haben es immer.
 
@@ -84,14 +84,14 @@ brauchen zusätzlich ein eigenes Profil.
 | POST    | `/api/themen`                           | einreichen (`titel`, `beschreibung`)                                                                |
 | GET     | `/api/themen/:id`                       | Detail (`ThemaDetailDto`) mit Kommentaren und `verlauf`                                             |
 | PUT     | `/api/themen/:id`                       | bearbeiten (nur offen, sonst 409)                                                                   |
-| POST    | `/api/themen/:id/schliessen`            | außerhalb eines Protokolls schließen                                                                |
+| POST    | `/api/themen/:id/schliessen`            | außerhalb eines Protokolls abschließen                                                              |
 | POST    | `/api/themen/:id/oeffnen`               | wieder öffnen                                                                                       |
 | DELETE  | `/api/themen/:id`                       | löschen samt Kommentaren; 409, wenn der Verlauf nicht leer ist                                      |
 | POST    | `/api/themen/:id/kommentare`            | kommentieren                                                                                        |
 | PUT     | `/api/themen/:id/kommentare/:kid`       | eigenen Kommentar ändern                                                                            |
 | DELETE  | `/api/themen/:id/kommentare/:kid`       | eigenen oder (mit `themen:verwalten`) fremden Kommentar löschen                                     |
 
-Fremde Berechtigung ändern/schließen/löschen: 403.
+Fremde Berechtigung ändern/abschließen/löschen: 403.
 
 ## Verlauf
 
@@ -100,8 +100,8 @@ offizielle Kopien zählen nicht) nach dem Baustein `bausteinSitzungsthema` mit d
 liefert je Treffer `protokollId`, Sitzungsdatum und -titel, `erledigt` und die Notizen (TipTap-Knoten des Freitexts), ältestes zuerst.
 Die API lädt dafür alle Protokolle (`deps.protokolle.alle()`, dann nur die, deren Inhalt die Id enthält) und liefert es in
 `GET /api/themen/:id` mit. Die Detailseite zeigt „In Protokollen“: je Eintrag das Sitzungsdatum als Link aufs Protokoll, Badge
-„hier abgeschlossen“ und die Notizen (`ThemaVerlauf`, gerendert mit `ProtokollNotizenAnsicht`); geschlossene Themen nennen „Geschlossen
-durch Protokoll vom …“ bzw. „außerhalb geschlossen von … am …“.
+„hier abgeschlossen“ und die Notizen (`ThemaVerlauf`, gerendert mit `ProtokollNotizenAnsicht`); abgeschlossene Themen nennen „Abgeschlossen
+durch Protokoll vom …“ bzw. „außerhalb abgeschlossen von … am …“.
 
 ## Zusammenspiel mit Protokollen
 
@@ -117,8 +117,8 @@ durch Protokoll vom …“ bzw. „außerhalb geschlossen von … am …“.
   auch in einem Thema), nur nicht direkt in den Notizen eines anderen „Eingereichten Themas“; dann hinter den umschließenden Block. Danach
   steht der Cursor in den Notizen des neuen Bausteins, auf dem Handy schließt der Drawer. War der Editor nie fokussiert
   (`themaEinfuegePosition`): Ende des Abschnitts „Gegenwärtiges“. Kein Slash-Befehl.
-- **Namen ohne Link:** Einreicher:in, „geschlossen von …“ und Kommentar-Verfasser:innen sind in der Themen-UI (Liste, Detail, Drawer, Baustein-Karte)
+- **Namen ohne Link:** Einreicher:in, „abgeschlossen von …“ und Kommentar-Verfasser:innen sind in der Themen-UI (Liste, Detail, Drawer, Baustein-Karte)
   nur `StatusName` (fett, Statusfarbe), kein Link zur Mitgliederseite.
-- **Schließen** beim Abschließen (`thema.schliessen`): [protokolle/aktionen.md](./protokolle/aktionen.md).
+- **Thema abschließen** beim Abschließen des Protokolls (`thema.schliessen`): [protokolle/aktionen.md](./protokolle/aktionen.md).
 - **Dokumentansicht, PDF und Themen-Drawer:** [protokolle/ansicht-pdf.md](./protokolle/ansicht-pdf.md).
-- Themen ohne Haken bleiben offen und kommen ins nächste Protokoll. Wieder öffnen eines Protokolls öffnet geschlossene Themen nicht.
+- Themen ohne Haken bleiben offen und kommen ins nächste Protokoll. Wieder öffnen eines Protokolls öffnet abgeschlossene Themen nicht.

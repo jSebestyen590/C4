@@ -155,8 +155,8 @@ export function EventFormular({
   editierbar,
 }: Readonly<FormularProps<BausteinEventDaten>>) {
   const vorlagen = useVorlagen(true);
-  const kategorien = useEventKategorien();
-  const dienstformen = useDienstformen();
+  const kategorien = useEventKategorien({ eigeneFehlermeldung: false });
+  const dienstformen = useDienstformen({ eigeneFehlermeldung: false });
   const mitglieder = useMitgliederListe();
   const events = useProtokollEvents();
 
@@ -1463,7 +1463,8 @@ export function WahlFormular({
           <Stack gap="xs" align="flex-start">
             <Text size="sm">Gespeicherte Stichwahlen passen nicht mehr zu den Stimmen.</Text>
             <Button
-              variant="default"
+              color="red"
+              variant="light"
               size="md"
               leftSection={<IconTrash size={18} />}
               onClick={() => aendern((d) => ueberzaehligeStichwahlenEntfernen(d))}
@@ -1663,7 +1664,8 @@ export function AuswahlFormular({
           <Stack gap="xs" align="flex-start">
             <Text size="sm">Gespeicherte Stichwahlen passen nicht mehr zu den Stimmen.</Text>
             <Button
-              variant="default"
+              color="red"
+              variant="light"
               size="md"
               leftSection={<IconTrash size={18} />}
               onClick={() => aendern((d) => ueberzaehligeStichwahlenEntfernen(d))}

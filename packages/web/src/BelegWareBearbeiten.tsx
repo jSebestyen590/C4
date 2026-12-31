@@ -6,7 +6,7 @@ import { useWarenStammdaten, warenKeys } from './warenDaten';
 
 /**
  * "Ware bearbeiten" from a Beleg row or the "Ware zuordnen" dialog: the Ware form (modal) of an existing Ware,
- * mainly to add a Gebinde (button "Neues Gebinde" in the form). Mount it only while open and outside the Beleg
+ * mainly to add a Gebinde (button "Gebinde anlegen" in the form). Mount it only while open and outside the Beleg
  * `<form>` (events of a portal bubble through React parents).
  */
 export function BelegWareBearbeiten({
@@ -20,8 +20,9 @@ export function BelegWareBearbeiten({
   onClose: () => void;
 }>) {
   const api = useApi();
-  const stamm = useWarenStammdaten();
+  const stamm = useWarenStammdaten({ eigeneFehlermeldung: true });
   const ware = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: warenKeys.detail(wareId),
     queryFn: async () => unwrap(await api.waren[':id'].$get({ param: { id: wareId } })),
   });

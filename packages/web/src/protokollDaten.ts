@@ -26,7 +26,10 @@ import {
 import { unwrap, useApi } from './api';
 import { pruefen } from './warenApi';
 import { kalenderKeys } from './kalenderDaten';
+import { todosInvalidieren } from './todoDaten';
+import { themenInvalidieren } from './themen/themenDaten';
 import { mitgliederKeys, postenKeys } from './queryKeys';
+import { abfrageMeta, type AbfrageOptionen } from './queryClient';
 
 /** Every Protokolle query lives under this key, so one invalidation refreshes the whole area. */
 export const protokollKeys = {
@@ -57,9 +60,10 @@ export const protokollLink = (id: string, stelle?: string) =>
   `/protokolle/${encodeURIComponent(id)}${stelle ? `?stelle=${encodeURIComponent(stelle)}` : ''}`;
 
 /** App protocols (`protokolle`) and archived PDFs (`archiv`). */
-export function useProtokolle() {
+export function useProtokolle(opts?: AbfrageOptionen) {
   const api = useApi();
   return useQuery({
+    meta: abfrageMeta(opts),
     queryKey: protokollKeys.liste,
     queryFn: async () => (await unwrap(await api.protokolle.$get())) as ProtokollListeAntwort,
   });
@@ -90,6 +94,7 @@ export function useProtokollSuche(anfrage: ProtokollSucheParameter) {
   // The page start `ab` is the page param (`weiterAb` of the previous page), not part of the key.
   return useInfiniteQuery({
     queryKey: protokollKeys.suche(anfrage),
+    meta: { eigeneFehlermeldung: true },
     enabled: anfrage.q.trim().length >= SUCHE_MIN_ZEICHEN,
     initialPageParam: 0,
     queryFn: async ({ pageParam }) =>
@@ -107,6 +112,7 @@ export function useProtokollSuche(anfrage: ProtokollSucheParameter) {
 export function useProtokollArchiv(id: string | undefined) {
   const api = useApi();
   return useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: protokollKeys.archiv(id),
     enabled: !!id,
     queryFn: async () =>
@@ -151,6 +157,7 @@ export function useProtokollArchivLoeschen() {
 export function useProtokoll(id: string | undefined) {
   const api = useApi();
   return useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: protokollKeys.detail(id),
     enabled: !!id,
     gcTime: 0,
@@ -165,6 +172,7 @@ export function useProtokoll(id: string | undefined) {
 export function useProtokollSitzungen() {
   const api = useApi();
   return useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: protokollKeys.sitzungen,
     queryFn: async () =>
       (await unwrap(await api.protokolle.sitzungen.$get())) as ProtokollSitzungDto[],
@@ -278,10 +286,12 @@ export function useProtokollSpeichern() {
   };
 }
 
-/** Actions run on closing or retry change events, members and Posten: refresh those areas, too. */
-const aktionenFolgenInvalidieren = (qc: QueryClient) =>
+/** Actions run on closing or retry change events, members, Posten, Todos and Themen: refresh those areas, too. */
+export const aktionenFolgenInvalidieren = (qc: QueryClient) =>
   Promise.all([
     protokolleInvalidieren(qc),
+    todosInvalidieren(qc),
+    themenInvalidieren(qc),
     qc.invalidateQueries({ queryKey: kalenderKeys.alle }),
     qc.invalidateQueries({ queryKey: mitgliederKeys.alle }),
     qc.invalidateQueries({ queryKey: postenKeys.alle }),
@@ -380,6 +390,7 @@ export function useProtokollLoeschen() {
 export function useBeschluesse() {
   const api = useApi();
   return useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: protokollKeys.beschluesse,
     queryFn: async () =>
       ((await unwrap(await api.protokolle.beschluesse.$get())) as BeschlussListenAntwort)
@@ -391,6 +402,7 @@ export function useBeschluesse() {
 export function useWahlen() {
   const api = useApi();
   return useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: protokollKeys.wahlen,
     queryFn: async () =>
       ((await unwrap(await api.protokolle.wahlen.$get())) as WahlListenAntwort).wahlen,

@@ -82,7 +82,8 @@ export async function legeKontingentAn(
 /**
  * Räumt ein Event mit Kontingenten auf (best effort): Ein Event mit Kontingenten lässt sich nicht löschen (die
  * Buchungen bleiben stehen), deshalb werden offene Kontingente abgeschlossen (Rest ausgezahlt bzw. bar bezahlt) und
- * das Event wird abgesagt. Kontingente mit Abschluss bleiben, wie sie sind.
+ * das Event wird abgesagt. Kontingente mit Abschluss bleiben; ihr
+ * Rechnungsentwurf wird gelöscht, eine noch gültige Rechnung storniert.
  */
 export async function raeumeEventAuf(a: Api, eventId: string | undefined): Promise<void> {
   if (!eventId) return;
@@ -91,13 +92,23 @@ export async function raeumeEventAuf(a: Api, eventId: string | undefined): Promi
     .catch(() => []);
   for (const k of liste) {
     if (k.stand.abschluss) {
-      // Ein Rechnungsentwurf aus „Per Rechnung“ wird verworfen.
+      // Aus „Per Rechnung“: Ein Entwurf wird verworfen, eine gestellte Rechnung storniert.
       const detail = await a
-        .get<{ abschluesse: { rechnungsentwurfId: string | null }[] }>(`/api/kontingente/${k.id}`)
+        .get<{
+          abschluesse: { rechnungsentwurfId: string | null; rechnungId: string | null }[];
+        }>(`/api/kontingente/${k.id}`)
         .catch(() => null);
-      for (const abschluss of detail?.abschluesse ?? [])
+      for (const abschluss of detail?.abschluesse ?? []) {
         if (abschluss.rechnungsentwurfId)
           await a.loesche(`/api/finanzen/rechnung-entwuerfe/${abschluss.rechnungsentwurfId}`);
+        if (abschluss.rechnungId)
+          await a
+            .post(`/api/finanzen/rechnungen/${abschluss.rechnungId}/storno`, {
+              idempotenzSchluessel: crypto.randomUUID(),
+              begruendung: 'E2E Aufräumen',
+            })
+            .catch(() => undefined);
+      }
       continue;
     }
     await a
@@ -130,12 +141,11 @@ export function taste(page: Page, name: string | RegExp): Locator {
 }
 
 /**
- * Storniert den neuesten Eintrag, der sich stornieren lässt (erste Schaltfläche „Eintrag-Aktionen“ im Verlauf), mit
+ * Storniert den neuesten Eintrag, der sich stornieren lässt (erster Knopf „Stornieren“ im Verlauf), mit
  * der vorbelegten Begründung oder `begruendung`.
  */
 export async function storniereNeuestenEintrag(page: Page, begruendung?: string): Promise<void> {
-  await page.getByRole('button', { name: 'Eintrag-Aktionen' }).first().click();
-  await page.getByRole('menuitem', { name: 'Stornieren' }).click();
+  await page.getByRole('button', { name: 'Stornieren', exact: true }).first().click();
   const dialog = page.getByRole('dialog', { name: 'Eintrag stornieren' });
   await expect(dialog).toBeVisible();
   if (begruendung) await dialog.getByLabel('Begründung').fill(begruendung);

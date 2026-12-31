@@ -10,7 +10,6 @@ async function aufbau() {
 const daten = (seiteId: string, schluessel = 'k1') => ({
   seiteId,
   betragCent: -1250,
-  text: 'Übertrag aus Access',
   idempotenzSchluessel: schluessel,
 });
 
@@ -27,19 +26,21 @@ describe('uebertragAnlegen', () => {
     expect(e?.row).toMatchObject({ art: 'uebertrag', striche: 0, barCent: 0, abzahlungCent: 0 });
   });
 
-  it('wirft bei unbekannter Seite', async () => {
-    const { store } = await aufbau();
+  it('wirft bei unbekannter Seite und bei einem zweiten Anfangssaldo', async () => {
+    const { store, seiteId } = await aufbau();
     await expect(store.uebertragAnlegen(daten('x'), 'a')).rejects.toThrow();
+    await store.uebertragAnlegen(daten(seiteId), 'a');
+    await expect(store.uebertragAnlegen(daten(seiteId, 'k2'), 'a')).rejects.toThrow('Anfangssaldo');
   });
 
-  it('Storno setzt den Saldo zurück und erbt die Art', async () => {
+  it('Storno setzt den Saldo zurück, erbt die Art und erlaubt einen neuen', async () => {
     const { store, seiteId } = await aufbau();
     const a = await store.uebertragAnlegen(daten(seiteId), 'a');
-    const s = await store.stornieren(a.id, { idempotenzSchluessel: 's1', text: 'falsch' }, 'a');
-    expect(s).toBeDefined();
+    await store.stornieren(a.id, { idempotenzSchluessel: 's1', text: 'falsch' }, 'a');
     expect((await store.seite(seiteId))?.saldoCent).toBe(0);
     const verlauf = await store.verlauf(seiteId);
     expect(verlauf.find((v) => v.row.stornoVon === a.id)?.row.art).toBe('uebertrag');
+    expect((await store.uebertragAnlegen(daten(seiteId, 'k2'), 'a')).neu).toBe(true);
   });
 });
 

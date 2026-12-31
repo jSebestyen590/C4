@@ -103,6 +103,7 @@ export function LagerPage() {
 
   // Always load everything: reordering must name all siblings, archived ones included.
   const lagerorte = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: lagerortKeys.liste,
     queryFn: async () => unwrap(await api.lagerorte.$get({ query: { archiv: '1' } })),
   });

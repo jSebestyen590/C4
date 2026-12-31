@@ -24,6 +24,8 @@ test.describe.configure({ mode: 'serial' });
 test.use({ viewport: { width: 1440, height: 900 } });
 
 const k: Kennung = neueKennung(suffix());
+// Rechnungssteller des Ablaufs „archivierter Rechnungssteller“ (wird per API angelegt und archiviert).
+const kArchiv: Kennung = neueKennung(`${suffix()}A`);
 let buchungsNummer = '';
 
 test.afterAll(async ({ request }) => {
@@ -45,7 +47,9 @@ async function raeumeAuf(a: Api): Promise<void> {
   for (const b of belege.belege.filter((x) => x.status === 'entwurf'))
     await a.loesche(`/api/finanzen/beleg-entwuerfe/${b.id}`);
   const rs = await a.get<RechnungsstellerZeile[]>('/api/finanzen/rechnungssteller');
-  for (const r of rs.filter((x) => x.name === k.name || x.name === k.druckerei))
+  for (const r of rs.filter(
+    (x) => x.name === k.name || x.name === k.druckerei || x.name === kArchiv.name,
+  ))
     await a.patch(`/api/finanzen/rechnungssteller/${r.id}`, { archiviert: true });
 }
 
@@ -301,6 +305,28 @@ test('Rechnungssteller Steuernummer bearbeiten', async ({ page }) => {
   await page.getByRole('button', { name: 'Speichern' }).click();
   await expect(page.getByText(`USt-IdNr. ${k.ustId}`, { exact: true })).toBeVisible();
   await expect(page.getByText('Steuernr.')).toHaveCount(0);
+});
+
+test('E-Rechnung eines archivierten Rechnungsstellers: Archivierung aufheben', async ({
+  page,
+  request,
+}) => {
+  const a = api(request);
+  const { id } = await a.post<{ id: string }>('/api/finanzen/rechnungssteller', {
+    name: kArchiv.name,
+    ustId: kArchiv.ustId,
+  });
+  await a.patch(`/api/finanzen/rechnungssteller/${id}`, { archiviert: true });
+
+  await ladeHoch(page, grosshandelXml(kArchiv));
+  const block = page.getByTestId('erechnung-block');
+  await expect(block.getByText('Rechnungssteller archiviert')).toBeVisible();
+  await expect(block.getByText('Rechnungssteller nicht gefunden')).toBeHidden();
+
+  await block.getByRole('button', { name: 'Archivierung aufheben' }).click();
+  await expect(block.getByText('Rechnungssteller archiviert')).toBeHidden();
+  await expect(page.getByPlaceholder('Rechnungssteller suchen')).toHaveValue(kArchiv.name);
+  await verwirfEntwurf(page);
 });
 
 test('E-Rechnung mit Pfand und Leergut', async ({ page }) => {

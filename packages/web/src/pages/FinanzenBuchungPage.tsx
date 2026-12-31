@@ -105,6 +105,8 @@ function StornoDialog({
             json: { idempotenzSchluessel: schluessel, datum, text },
           }),
         );
+        // A reversed Kassenabrechnung also changes the amounts on its event page.
+        void qc.invalidateQueries({ queryKey: ['kassen'] });
         await qc.invalidateQueries({ queryKey: finanzenKeys.alle });
         void navigate(detailPfad(neu.id));
       }}
@@ -189,6 +191,7 @@ export function FinanzenBuchungPage() {
   const darfBuchen = useAuth().can('finanzen:buchen');
   const [storno, setStorno] = useState(false);
   const buchung = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: finanzenKeys.buchung(id),
     queryFn: async () => unwrap(await api.finanzen.buchungen[':id'].$get({ param: { id } })),
   });

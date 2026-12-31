@@ -48,20 +48,25 @@ export function ThemenPage() {
           Thema einreichen
         </Button>
       </Group>
+      <Text c="dimmed" size="sm">
+        Themen für die nächste Sitzung. Reich ein, was besprochen werden soll.
+      </Text>
       <SegmentedControl
         size="md"
         value={status}
         onChange={(v) => setParams(v === 'offen' ? {} : { status: v }, { replace: true })}
         data={[
           { value: 'offen', label: 'Offen' },
-          { value: 'geschlossen', label: 'Geschlossen' },
+          { value: 'geschlossen', label: 'Abgeschlossen' },
         ]}
       />
       {themen.isPending && <Loader m="md" aria-label="Themen werden geladen" />}
       {themen.isError && <Alert color="red">Die Themen konnten nicht geladen werden.</Alert>}
       {themen.data?.length === 0 && (
         <Text c="dimmed">
-          {status === 'offen' ? 'Keine offenen Themen.' : 'Keine geschlossenen Themen.'}
+          {status === 'offen'
+            ? 'Keine offenen Themen. Reich eins für die nächste Sitzung ein.'
+            : 'Keine abgeschlossenen Themen.'}
         </Text>
       )}
       <KartenOderTabelle
@@ -96,7 +101,7 @@ export function ThemenPage() {
             <Table.Th>Eingereicht von</Table.Th>
             <Table.Th>Datum</Table.Th>
             <Table.Th>Kommentare</Table.Th>
-            {status === 'geschlossen' && <Table.Th>Geschlossen</Table.Th>}
+            {status === 'geschlossen' && <Table.Th>Abgeschlossen</Table.Th>}
           </Table.Tr>
         }
         zeile={(t) => (

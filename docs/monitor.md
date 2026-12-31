@@ -29,7 +29,7 @@ Abschnitte: Ressourcen, QR-Layout, Typen, Pläne, Monitore, Kiosk-Seite, Raspber
 
 ## Typen
 
-Flache, verwaltbare Liste (Tab „Typen“): anlegen, umbenennen, archivieren/reaktivieren. Seed: „Eventwerbung“, „Externe Werbung“, „Vereinsinfo“. Archivierte Typen lassen sich nicht neu in Pläne aufnehmen und blenden in der Wiedergabe **alle** ihre Ressourcen aus, auch einzeln in einen Plan eingetragene.
+Flache, verwaltbare Liste (Tab „Typen“): anlegen, umbenennen, archivieren/wiederherstellen. Seed: „Eventwerbung“, „Externe Werbung“, „Vereinsinfo“. Archivierte Typen lassen sich nicht neu in Pläne aufnehmen und blenden in der Wiedergabe **alle** ihre Ressourcen aus, auch einzeln in einen Plan eingetragene.
 
 ## Pläne
 

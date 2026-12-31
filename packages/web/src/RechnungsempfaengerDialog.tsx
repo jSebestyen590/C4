@@ -79,7 +79,7 @@ export function RechnungsempfaengerDialog({
     <Modal
       opened
       onClose={speichern.isPending ? () => undefined : onClose}
-      title={empfaenger ? 'Empfänger bearbeiten' : 'Neuer Empfänger'}
+      title={empfaenger ? 'Empfänger bearbeiten' : 'Empfänger anlegen'}
       size="lg"
     >
       <form

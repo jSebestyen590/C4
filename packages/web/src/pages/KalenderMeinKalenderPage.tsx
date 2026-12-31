@@ -46,7 +46,7 @@ function KopierenButton({ wert, text }: Readonly<{ wert: string; text: string }>
 export function KalenderMeinKalenderPage() {
   const api = useApi();
   const qc = useQueryClient();
-  const vorhanden = useKalenderToken();
+  const vorhanden = useKalenderToken({ eigeneFehlermeldung: true });
   // The plain token only exists right after creation; the server keeps just its hash.
   const [token, setToken] = useState<string | null>(null);
   const [laeuft, setLaeuft] = useState(false);
@@ -72,7 +72,7 @@ export function KalenderMeinKalenderPage() {
   return (
     <Stack maw={700} gap="md">
       <ZurueckLink to="/kalender">Zurück zum Kalender</ZurueckLink>
-      <Title order={2}>Mein Kalender</Title>
+      <Title order={2}>Kalender abonnieren</Title>
       <Text>
         Abonniere deinen Kalender in deiner Kalender-App. Alles erscheint dort automatisch, auch
         wenn sich etwas ändert oder du dich austrägst. Im Abo stehen deine eigenen Dienste, Events,

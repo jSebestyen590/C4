@@ -120,7 +120,7 @@ test('E-Rechnung: Ware zuordnen, Zuordnung merken, Vorbelegung, private Position
 
   // 3: Ware wählen, Gebinde wird gesetzt.
   await waehle(page, 'Ware', ware!.name);
-  await expect(d.getByRole('button', { name: 'Ware bearbeiten (Gebinde)' })).toBeVisible();
+  await expect(d.getByRole('button', { name: 'Ware bearbeiten', exact: true })).toBeVisible();
   await expect(d.getByText('= 2,5 × 1l Flasche à 3,25 € (netto)')).toBeVisible();
 
   // 4: Zuordnen.
@@ -317,13 +317,13 @@ test('Ware von der Belegseite bearbeiten, neues Gebinde anlegen', async ({ page 
   await expect(zuordnen.getByText('= 24 × 1l Flasche à 0,42 € (netto)')).toBeVisible();
 
   // 7-8: Ware bearbeiten.
-  await zuordnen.getByRole('button', { name: 'Ware bearbeiten (Gebinde)' }).click();
+  await zuordnen.getByRole('button', { name: 'Ware bearbeiten', exact: true }).click();
   const bearbeiten = dialog(page, 'Ware bearbeiten');
   await expect(bearbeiten).toBeVisible();
   await expect(bearbeiten.getByText('Gebinde', { exact: true }).first()).toBeVisible();
 
-  // 9-13: Neues Gebinde mit Untergebinde anlegen.
-  await bearbeiten.getByRole('button', { name: 'Neues Gebinde' }).click();
+  // 9-13: Gebinde anlegen mit Untergebinde anlegen.
+  await bearbeiten.getByRole('button', { name: 'Gebinde anlegen' }).click();
   const gebinde = dialog(page, 'Gebinde anlegen');
   await expect(gebinde).toBeVisible();
   await gebinde.getByText('Mit Untergebinde', { exact: true }).click();

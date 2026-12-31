@@ -142,9 +142,9 @@ type Nachfrage = {
 export function SerienTab() {
   const api = useApi();
   const qc = useQueryClient();
-  const serien = useSerien();
+  const serien = useSerien({ eigeneFehlermeldung: true });
   const vorlagen = useVorlagen();
-  const kategorien = useEventKategorien();
+  const kategorien = useEventKategorien({ eigeneFehlermeldung: false });
   const [bearbeiten, setBearbeiten] = useState<{
     serie: SerieListeDto | null;
     werte: SerieWerte;
@@ -383,6 +383,7 @@ export function SerienTab() {
             laeuft={laeuft}
             onAbbrechen={() => setBearbeiten(null)}
             onSpeichern={() => void speichern(bearbeiten.serie, bearbeiten.werte)}
+            neu={!bearbeiten.serie}
           />
         )}
       </Modal>
@@ -437,6 +438,7 @@ function SerieFormular({
   laeuft,
   onAbbrechen,
   onSpeichern,
+  neu,
 }: Readonly<{
   werte: SerieWerte;
   onChange: (w: SerieWerte) => void;
@@ -445,6 +447,7 @@ function SerieFormular({
   laeuft: boolean;
   onAbbrechen: () => void;
   onSpeichern: () => void;
+  neu: boolean;
 }>) {
   return (
     <Stack>
@@ -502,7 +505,7 @@ function SerieFormular({
           Abbrechen
         </Button>
         <Button loading={laeuft} onClick={onSpeichern}>
-          Speichern
+          {neu ? 'Anlegen' : 'Speichern'}
         </Button>
       </Group>
     </Stack>

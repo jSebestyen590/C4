@@ -320,7 +320,7 @@ function PlanFormular({ id, plan }: Readonly<{ id?: string; plan?: MonitorPlanDt
           {speichern.isSuccess && id && <Alert color="green">Gespeichert.</Alert>}
           <Group grow preventGrowOverflow={false}>
             <Button type="submit" loading={speichern.isPending}>
-              Speichern
+              {id ? 'Speichern' : 'Anlegen'}
             </Button>
           </Group>
         </Stack>

@@ -269,8 +269,11 @@ export interface KontingentAbschlussDto {
   stornoBegruendung: string | null;
   /** True once a Storno row points at it. */
   storniert: boolean;
-  /** The Rechnungsentwurf created from this Abschluss (Art `rechnung`). */
+  /** The open Rechnungsentwurf of this Abschluss (Art `rechnung`); null once the Rechnung is issued. */
   rechnungsentwurfId: string | null;
+  /** The Rechnung issued from that draft. */
+  rechnungId: string | null;
+  rechnungNummer: string | null;
   erstelltAm: string;
   erstelltVon: FinanzMitgliedDto | null;
 }
@@ -340,8 +343,11 @@ export interface KontingentBetragDto {
 /** Row of the Finanzen list over all events. */
 export interface KontingentUebersichtDto extends KontingentDto {
   event: KontingentEventDto;
-  /** Rechnungsentwurf of the valid Abschluss, if one was created. */
+  /** Open Rechnungsentwurf of the valid Abschluss, if there is one. */
   rechnungsentwurfId: string | null;
+  /** The Rechnung issued from the draft of the valid Abschluss. */
+  rechnungId: string | null;
+  rechnungNummer: string | null;
 }
 
 /** 409 body of a Verbrauch beyond the Rest or an Abschluss on a changed state. */

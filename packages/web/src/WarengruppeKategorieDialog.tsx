@@ -1,4 +1,5 @@
 import { Alert, Button, Group, Modal, Select, Stack, Text } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { WarengruppeKategorieDto } from '@c4/shared';
@@ -54,6 +55,7 @@ export function WarengruppeKategorieDialog({
   warengruppeId,
   onClose,
 }: Readonly<{ warengruppeId: string; onClose: () => void }>) {
+  const touch = useMediaQuery('(pointer: coarse)') ?? false;
   const gruppen = useWarengruppenKategorien();
   const konten = useKonten(false);
   const speichern = useWarengruppeKategorieSpeichern();
@@ -74,7 +76,8 @@ export function WarengruppeKategorieDialog({
           placeholder="Keine Kategorie zugeordnet"
           description={geerbtVon && aktuell === null ? `Geerbt von ${geerbtVon}` : undefined}
           clearable
-          searchable
+          clearButtonProps={{ 'aria-label': 'Kategorie leeren', 'aria-hidden': false }}
+          searchable={!touch}
           disabled={!gruppe}
           data={kontoOptionen(aufwand)}
           value={aktuell}

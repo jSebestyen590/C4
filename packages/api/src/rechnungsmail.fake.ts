@@ -10,6 +10,10 @@ export function createFakeRechnungsMail(eingerichtet = true) {
     eingerichtet,
     eingang: [] as RechnungsMailEingang[],
     verschoben: [] as number[],
+    /** Mails lying in the folder "Fehlerhaft". */
+    fehlerhaft: 0,
+    /** Unreadable mails that could not be moved. */
+    uebersprungen: 0,
     /** Makes the next `abrufen` fail. */
     fehler: null as string | null,
     /** Makes `verschieben` fail. */
@@ -28,7 +32,9 @@ export function createFakeRechnungsMail(eingerichtet = true) {
       if (zustand.fehler) throw new Error(zustand.fehler);
       return {
         mails: [...zustand.eingang].sort((a, b) => a.uid - b.uid).slice(0, max),
-        uebersprungen: 0,
+        uebersprungen: zustand.uebersprungen,
+        fehlerhaft: zustand.fehlerhaft,
+        ordnerFehlerhaft: 'Fehlerhaft',
       };
     },
     async absenderAdresse() {

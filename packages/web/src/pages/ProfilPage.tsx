@@ -138,20 +138,23 @@ export function ProfilFormular({
   });
 
   // Unsaved changes: compare the current values with those last loaded or saved.
-  const werte = JSON.stringify([
-    username,
-    vorname,
-    nachname,
-    anrede,
-    kanaele,
-    discordName,
-    adresse,
-    telefon,
-    ueberMich,
-    bildKey,
-    geburtsdatum,
-    imKalender,
-  ]);
+  const werteMit = (name: string) =>
+    JSON.stringify([
+      name,
+      vorname,
+      nachname,
+      anrede,
+      kanaele,
+      discordName,
+      adresse,
+      telefon,
+      ueberMich,
+      bildKey,
+      geburtsdatum,
+      imKalender,
+      wohnheim,
+    ]);
+  const werte = werteMit(username);
   const [basis, setBasis] = useState(werte);
   const dirty = werte !== basis;
   // Set on a successful save so the navigation it triggers is let through (state isn't updated yet).
@@ -164,6 +167,13 @@ export function ProfilFormular({
     window.addEventListener('beforeunload', handler);
     return () => window.removeEventListener('beforeunload', handler);
   }, [dirty]);
+
+  const profilInvalidieren = () =>
+    Promise.all(
+      [mitgliederKeys.me, mitgliederKeys.mitglied, mitgliederKeys.alle].map((queryKey) =>
+        qc.invalidateQueries({ queryKey }),
+      ),
+    );
 
   const speichern = useMutation({
     meta: { eigeneFehlermeldung: true },
@@ -187,15 +197,14 @@ export function ProfilFormular({
       setBasis(werte);
       // Call before refetching so a page addressed by the old username is not reloaded.
       onGespeichert?.(eingabe.username);
-      await Promise.all(
-        [mitgliederKeys.me, mitgliederKeys.mitglied, mitgliederKeys.alle].map((queryKey) =>
-          qc.invalidateQueries({ queryKey }),
-        ),
-      );
+      await profilInvalidieren();
     },
-    onError: (err) => {
-      if (err instanceof UsernameVergeben)
-        setFehler({ username: 'Dieser Benutzername ist bereits vergeben.' });
+    onError: async (err) => {
+      if (!(err instanceof UsernameVergeben)) return;
+      setFehler({ username: 'Dieser Benutzername ist bereits vergeben.' });
+      // The profile was saved before the username failed: only the username stays unsaved.
+      setBasis(werteMit(aktuellerUsername ?? ''));
+      await profilInvalidieren();
     },
   });
 
@@ -280,7 +289,7 @@ export function ProfilFormular({
               />
               {bildKey && (
                 <Button
-                  variant="subtle"
+                  variant="light"
                   color="red"
                   size="sm"
                   onClick={() => {
@@ -394,7 +403,7 @@ export function ProfilFormular({
             onChange={(e) => setUeberMich(e.currentTarget.value)}
             error={fehler.ueberMich}
           />
-          {speichern.isError && (
+          {speichern.isError && !(speichern.error instanceof UsernameVergeben) && (
             <Alert color="red">Das Profil konnte nicht gespeichert werden.</Alert>
           )}
           <Button
@@ -425,12 +434,14 @@ export function ProfilFormular({
           <Text>
             Du hast ungespeicherte Änderungen. Wenn du die Seite verlässt, gehen sie verloren.
           </Text>
-          <Button fullWidth size="md" color="red" onClick={() => blocker.proceed?.()}>
-            Verwerfen
-          </Button>
-          <Button fullWidth size="md" variant="default" onClick={() => blocker.reset?.()}>
-            Weiter bearbeiten
-          </Button>
+          <Group grow preventGrowOverflow={false}>
+            <Button size="md" variant="default" onClick={() => blocker.reset?.()}>
+              Weiter bearbeiten
+            </Button>
+            <Button size="md" color="red" onClick={() => blocker.proceed?.()}>
+              Verwerfen
+            </Button>
+          </Group>
         </Stack>
       </Modal>
     </Stack>

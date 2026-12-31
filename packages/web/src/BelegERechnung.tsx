@@ -35,6 +35,9 @@ export function BelegERechnung({
   onRechnungsstellerAnlegen,
   anlegenLaeuft,
   anlegenFehler,
+  archivierterId,
+  onArchivierungAufheben,
+  aufhebenLaeuft,
 }: Readonly<{
   lesen: ERechnungErkannt;
   form: BelegFormular;
@@ -52,6 +55,10 @@ export function BelegERechnung({
   onRechnungsstellerAnlegen: () => void;
   anlegenLaeuft: boolean;
   anlegenFehler: string | null;
+  /** Archived Rechnungssteller named by the 409 of creating (same name as the invoice's seller). */
+  archivierterId: string | null;
+  onArchivierungAufheben: (id: string) => void;
+  aufhebenLaeuft: boolean;
 }>) {
   const [frage, setFrage] = useState(false);
   // Private positions are the exception: the switch shows the "privat" column only when needed.
@@ -64,6 +71,7 @@ export function BelegERechnung({
       : null;
   const hinweis = privatHinweis(form.zahlweg as Zahlweg | null, vereinsCent);
   const neu = lesen.neuerRechnungssteller;
+  const archiviert = lesen.archivierterRechnungssteller;
   return (
     <Paper withBorder p="sm" data-testid="erechnung-block">
       <Stack gap="md">
@@ -74,6 +82,26 @@ export function BelegERechnung({
               {lesen.dublette.nummer}
             </Anchor>{' '}
             vom selben Rechnungssteller. Prüfe, ob die Rechnung doppelt eingereicht wurde.
+          </Alert>
+        )}
+        {archiviert && !form.rechnungsstellerId && (
+          <Alert color="blue" title="Rechnungssteller archiviert" role="status">
+            <Stack gap="xs" align="flex-start" miw={0}>
+              <Text size="sm" style={{ overflowWrap: 'anywhere' }}>
+                „{archiviert.name}“ ist archiviert.
+              </Text>
+              <Button
+                onClick={() => onArchivierungAufheben(archiviert.id)}
+                loading={aufhebenLaeuft}
+                h="auto"
+                mih={42}
+                py={6}
+                maw="100%"
+                styles={{ label: { whiteSpace: 'normal', overflowWrap: 'anywhere' } }}
+              >
+                Archivierung aufheben
+              </Button>
+            </Stack>
           </Alert>
         )}
         {neu && !form.rechnungsstellerId && (
@@ -99,6 +127,19 @@ export function BelegERechnung({
                 <Text size="sm" c="red">
                   {anlegenFehler}
                 </Text>
+              )}
+              {archivierterId && (
+                <Button
+                  onClick={() => onArchivierungAufheben(archivierterId)}
+                  loading={aufhebenLaeuft}
+                  h="auto"
+                  mih={42}
+                  py={6}
+                  maw="100%"
+                  styles={{ label: { whiteSpace: 'normal', overflowWrap: 'anywhere' } }}
+                >
+                  Archivierung aufheben
+                </Button>
               )}
             </Stack>
           </Alert>

@@ -33,7 +33,7 @@ export function FinanzenRechnungsstellerPage() {
   const { can } = useAuth();
   const darf = can('finanzen:buchen');
   const [archiviert, setArchiviert] = useState(false);
-  const liste = useRechnungssteller(archiviert);
+  const liste = useRechnungssteller(archiviert, { eigeneFehlermeldung: true });
   const [neu, setNeu] = useState('');
   const [zuordnungenVon, setZuordnungenVon] = useState<RechnungsstellerDto | null>(null);
   const [bearbeiten, setBearbeiten] = useState<{
@@ -112,7 +112,14 @@ export function FinanzenRechnungsstellerPage() {
             onChange={(e) => setBearbeiten({ ...bearbeiten, steuernummer: e.currentTarget.value })}
           />
         </SimpleGrid>
-        <Group gap="xs">
+        <Group grow preventGrowOverflow={false}>
+          <Button
+            variant="default"
+            leftSection={<IconX size={18} />}
+            onClick={() => setBearbeiten(null)}
+          >
+            Abbrechen
+          </Button>
           <Button
             leftSection={<IconCheck size={18} />}
             onClick={() => sichern(bearbeiten)}
@@ -120,13 +127,6 @@ export function FinanzenRechnungsstellerPage() {
             disabled={bearbeiten.name.trim() === ''}
           >
             Speichern
-          </Button>
-          <Button
-            variant="default"
-            leftSection={<IconX size={18} />}
-            onClick={() => setBearbeiten(null)}
-          >
-            Abbrechen
           </Button>
         </Group>
       </Stack>
@@ -174,6 +174,7 @@ export function FinanzenRechnungsstellerPage() {
               </ActionIcon>
               <Button
                 variant="default"
+                loading={speichern.isPending && speichern.variables?.id === r.id}
                 onClick={() => speichern.mutate({ id: r.id, archiviert: !r.archiviert })}
               >
                 {r.archiviert ? 'Wiederherstellen' : 'Archivieren'}
@@ -195,7 +196,7 @@ export function FinanzenRechnungsstellerPage() {
         <Group align="flex-start" wrap="nowrap">
           <TextInput
             style={{ flex: 1 }}
-            aria-label="Neuer Rechnungssteller"
+            aria-label="Rechnungssteller anlegen"
             placeholder="Name des neuen Rechnungsstellers"
             value={neu}
             maxLength={120}

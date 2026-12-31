@@ -221,16 +221,18 @@ describe('inventarJeLagerort', () => {
 describe('mengeText', () => {
   it('shows verliehen and vorgemerkt separately', () => {
     expect(mengeText(10)).toBe('10×');
-    expect(mengeText(10, 3)).toBe('10× · 3 verliehen');
+    expect(mengeText(10, 3)).toBe('3 von 10 verliehen');
     expect(mengeText(10, 0, 2)).toBe('10× · 2 vorgemerkt');
-    expect(mengeText(10, 3, 2)).toBe('10× · 3 verliehen · 2 vorgemerkt');
+    expect(mengeText(10, 3, 2)).toBe('3 von 10 verliehen · 2 vorgemerkt');
+    expect(mengeText(2, 2)).toBe('2 von 2 verliehen');
   });
   it('drops the lent and reserved counts for a Gegenstand that exists once', () => {
     expect(mengeText(1, 1, 0, true)).toBe('verliehen');
     expect(mengeText(1, 0, 1, true)).toBe('vorgemerkt');
-    expect(mengeText(3, 1, 0, false)).toBe('3× · 1 verliehen');
+    expect(mengeText(3, 1, 0, false)).toBe('1 von 3 verliehen');
     expect(verliehenText(2)).toBe('2 verliehen');
-    expect(verliehenText(1, true)).toBe('verliehen');
+    expect(verliehenText(2, 5)).toBe('2 von 5 verliehen');
+    expect(verliehenText(1, 1, true)).toBe('verliehen');
     expect(vorgemerktText(1, true)).toBe('vorgemerkt');
   });
   it('hides the count when it is 1', () => {

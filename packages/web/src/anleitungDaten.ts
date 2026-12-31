@@ -24,6 +24,7 @@ export const anleitungLesenLink = (id: string, schritt?: number) =>
 export function useAnleitungen() {
   const api = useApi();
   return useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: anleitungKeys.liste,
     queryFn: async () => (await unwrap(await api.anleitungen.$get())) as AnleitungListeEintrag[],
   });
@@ -37,6 +38,7 @@ export function useAnleitungen() {
 export function useAnleitung(id: string | undefined) {
   const api = useApi();
   return useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: anleitungKeys.detail(id),
     enabled: !!id,
     gcTime: 0,

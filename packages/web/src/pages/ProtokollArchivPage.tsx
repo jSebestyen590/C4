@@ -10,11 +10,11 @@ import {
   TextInput,
   Title,
 } from '@mantine/core';
-import { IconDownload, IconExternalLink, IconPencil, IconTrash } from '@tabler/icons-react';
+import { IconDownload, IconExternalLink, IconTrash } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { PROTOKOLL_ARTEN, type ProtokollArchivDto } from '@c4/shared';
-import { type Aktion, AktionsMenue } from '../AktionsMenue';
+import { type Aktion, DetailAktionen, TitelZeile } from '../AktionsMenue';
 import { useAuth } from '../auth';
 import { BestaetigenDialog } from '../BestaetigenDialog';
 import { DatumFeld } from '../DatumFeld';
@@ -103,11 +103,6 @@ export function ProtokollArchivPage() {
   const a = archiv.data;
   const aktionen: Aktion[] = [
     {
-      text: 'Bearbeiten',
-      icon: <IconPencil size={16} />,
-      onClick: () => setDialog('bearbeiten'),
-    },
-    {
       text: 'Löschen',
       icon: <IconTrash size={16} />,
       color: 'red',
@@ -122,7 +117,17 @@ export function ProtokollArchivPage() {
       {archiv.isError && <Alert color="red">Das Protokoll konnte nicht geladen werden.</Alert>}
       {a && (
         <>
-          <Group justify="space-between" wrap="nowrap" align="flex-start" gap="xs">
+          <TitelZeile
+            aktionen={
+              can('protokolle:schreiben') && (
+                <DetailAktionen
+                  bearbeiten={{ onClick: () => setDialog('bearbeiten') }}
+                  aktionen={aktionen}
+                  label="Weitere Aktionen"
+                />
+              )
+            }
+          >
             <Stack gap={4}>
               <Title order={2} style={{ overflowWrap: 'anywhere' }}>
                 {a.titel}
@@ -139,10 +144,7 @@ export function ProtokollArchivPage() {
                 Datei: {a.dateiname}
               </Text>
             </Stack>
-            {can('protokolle:schreiben') && (
-              <AktionsMenue aktionen={aktionen} label="Weitere Aktionen" />
-            )}
-          </Group>
+          </TitelZeile>
           <Group gap="xs">
             <Button
               component="a"

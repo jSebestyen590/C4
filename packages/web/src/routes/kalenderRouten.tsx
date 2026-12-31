@@ -32,7 +32,9 @@ function NeuesEventGeschuetzt({ children }: Readonly<{ children: ReactNode }>) {
 function EventBearbeitenGeschuetzt({ children }: Readonly<{ children: ReactNode }>) {
   const { id } = useParams();
   const { can } = useAuth();
-  const event = useKalenderEvent(can('events:verwalten') ? undefined : id);
+  const event = useKalenderEvent(can('events:verwalten') ? undefined : id, {
+    eigeneFehlermeldung: false,
+  });
   if (can('events:verwalten'))
     return <Protected permission="events:verwalten">{children}</Protected>;
   if (event.isPending) return <Loader m="md" />;

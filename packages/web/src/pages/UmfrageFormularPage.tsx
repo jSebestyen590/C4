@@ -29,7 +29,7 @@ import {
   IconTrash,
 } from '@tabler/icons-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   heuteBerlin,
@@ -73,6 +73,8 @@ import { SchulungEinladungFelder } from '../SchulungEinladungFelder';
 import { useEinladungsvorschlag, useSchulung } from '../schulungDaten';
 import { ApiFehler, fehlerText } from '../warenApi';
 import { postenKeys } from '../queryKeys';
+import { istGeaendert } from '../startwerte';
+import { useVerwerfenWarnung } from '../useVerwerfenWarnung';
 import { ZurueckLink } from '../ZurueckLink';
 
 let zaehler = 0;
@@ -276,7 +278,7 @@ const eingabeAus = (w: Werte, kategorie?: EventKategorieDto) => ({
 function TypWahl({ onWahl }: Readonly<{ onWahl: (typ: UmfrageTyp) => void }>) {
   return (
     <Stack gap="sm">
-      <Text>Was möchtest du erstellen?</Text>
+      <Text>Was möchtest du anlegen?</Text>
       {UMFRAGE_TYPEN.map((t) => (
         <UnstyledButton key={t.typ} onClick={() => onWahl(t.typ)}>
           <Paper withBorder p="md" mih={42}>
@@ -564,7 +566,13 @@ function Formular({
   umfrage,
   typ,
   schulung,
-}: Readonly<{ umfrage?: UmfrageDetailDto; typ: UmfrageTyp; schulung?: SchulungVorgabe }>) {
+  onGeaendert,
+}: Readonly<{
+  umfrage?: UmfrageDetailDto;
+  typ: UmfrageTyp;
+  schulung?: SchulungVorgabe;
+  onGeaendert?: (geaendert: boolean) => void;
+}>) {
   const api = useApi();
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -580,6 +588,8 @@ function Formular({
     Math.min(4, schulung?.gueltigkeitMonate ?? 4),
   );
   const [einladenEm, setEinladenEm] = useState(false);
+  // Start state for the unsaved-input warning; the proposal below fills the circle without the user's doing.
+  const [start, setStart] = useState(() => ({ w, einladenMonate, einladenEm }));
   // Reference date of the proposal: the earliest date of the poll, else today.
   const fruehesterTermin =
     w.termin?.termine
@@ -596,18 +606,22 @@ function Formular({
   const [angewandt, setAngewandt] = useState<readonly string[] | undefined>(undefined);
   if (schulung && vorschlag.data && vorschlag.data !== angewandt) {
     setAngewandt(vorschlag.data);
-    setW({
-      ...w,
-      pflicht: { ...w.pflicht, status: [], posten: [], personen: [...vorschlag.data] },
-    });
+    const pflicht = { ...w.pflicht, status: [], posten: [], personen: [...vorschlag.data] };
+    setW({ ...w, pflicht });
+    setStart((alt) => ({ ...alt, w: { ...alt.w, pflicht } }));
   }
   const nurTeilnahme = !!schulung || !!umfrage?.schulung;
   const [fehler, setFehler] = useState<string | null>(null);
   const [laeuft, setLaeuft] = useState(false);
   const [betroffene, setBetroffene] = useState<number | null>(null);
+  const geaendert = istGeaendert({ w, einladenMonate, einladenEm }, start);
+  const warnung = useVerwerfenWarnung(geaendert);
+  useEffect(() => {
+    onGeaendert?.(geaendert);
+  }, [geaendert, onGeaendert]);
   const set = <K extends keyof Werte>(k: K, v: Werte[K]) => setW((alt) => ({ ...alt, [k]: v }));
 
-  const kategorien = useEventKategorien();
+  const kategorien = useEventKategorien({ eigeneFehlermeldung: false });
   const vorlagen = useVorlagen();
   const speichern = async (bestaetigt = false) => {
     const kategorie = w.termin
@@ -664,6 +678,7 @@ function Formular({
         id = ((await res.json()) as { id: string }).id;
       }
       await umfragenInvalidieren(qc);
+      warnung.abgeschlossen();
       navigate(umfrageLink(id!), { replace: true });
     } catch (e) {
       setFehler(fehlerText(e));
@@ -685,6 +700,7 @@ function Formular({
         void speichern();
       }}
     >
+      {warnung.dialog}
       <Stack>
         {/* The Kategorie or Vorlage decides what the rest of the form asks for. */}
         {umfrage?.schulung && (
@@ -886,7 +902,7 @@ function Formular({
             Abbrechen
           </Button>
           <Button type="submit" loading={laeuft}>
-            {umfrage ? 'Speichern' : 'Erstellen'}
+            {umfrage ? 'Speichern' : 'Anlegen'}
           </Button>
         </Group>
       </Stack>
@@ -921,6 +937,12 @@ export function UmfrageFormularPage() {
   // always a scheduling poll with a Kategorie.
   const [gewaehlt, setTyp] = useState<UmfrageTyp | null>(null);
   const typ = schulungId ? 'termin' : gewaehlt;
+  const [geaendert, setGeaendert] = useState(false);
+  const [typFrage, setTypFrage] = useState(false);
+  const typWechseln = () => {
+    setGeaendert(false);
+    setTyp(null);
+  };
   return (
     <Stack maw={720}>
       <ZurueckLink
@@ -929,11 +951,7 @@ export function UmfrageFormularPage() {
         Zurück
       </ZurueckLink>
       <Title order={2}>
-        {id
-          ? 'Umfrage bearbeiten'
-          : schulungId
-            ? 'Terminfindung für Schulung'
-            : 'Umfrage erstellen'}
+        {id ? 'Umfrage bearbeiten' : schulungId ? 'Terminfindung für Schulung' : 'Umfrage anlegen'}
       </Title>
       {!id && !typ && <TypWahl onWahl={setTyp} />}
       {!id && typ && !schulungId && (
@@ -941,7 +959,11 @@ export function UmfrageFormularPage() {
           <Text fw={600} style={{ flex: '1 1 auto', minWidth: 0 }}>
             {UMFRAGE_TYPEN.find((t) => t.typ === typ)?.titel}
           </Text>
-          <Button variant="subtle" style={{ flexShrink: 0 }} onClick={() => setTyp(null)}>
+          <Button
+            variant="subtle"
+            style={{ flexShrink: 0 }}
+            onClick={() => (geaendert ? setTypFrage(true) : typWechseln())}
+          >
             Anderen Typ wählen
           </Button>
         </Group>
@@ -971,7 +993,17 @@ export function UmfrageFormularPage() {
           }}
         />
       )}
-      {!id && typ && !schulungId && <Formular key={typ} typ={typ} />}
+      {!id && typ && !schulungId && <Formular key={typ} typ={typ} onGeaendert={setGeaendert} />}
+      {typFrage && (
+        <BestaetigenDialog
+          titel="Eingabe verwerfen?"
+          bestaetigenText="Verwerfen"
+          onClose={() => setTypFrage(false)}
+          onBestaetigt={async () => typWechseln()}
+        >
+          <Text>Beim Wechsel des Typs gehen deine Eingaben verloren.</Text>
+        </BestaetigenDialog>
+      )}
     </Stack>
   );
 }

@@ -160,9 +160,9 @@ export function createFakePrivatpartysStore() {
       });
       return true;
     },
-    async umfrageSetzen(id, umfrageId) {
+    async umfrageSetzen(id, umfrageId, bisher) {
       const e = liste.get(id);
-      if (!e) return false;
+      if (!e || (e.umfrageId ?? null) !== bisher) return false;
       liste.set(id, { ...e, umfrageId });
       return true;
     },

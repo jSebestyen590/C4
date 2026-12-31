@@ -2,7 +2,6 @@ import {
   Alert,
   Badge,
   Button,
-  Collapse,
   Grid,
   Group,
   Loader,
@@ -13,11 +12,11 @@ import {
   TextInput,
   Title,
 } from '@mantine/core';
-import { useMediaQuery } from '@mantine/hooks';
-import { IconAdjustmentsHorizontal, IconSearch } from '@tabler/icons-react';
+import { IconSearch } from '@tabler/icons-react';
 import { useEffect, useState, type FormEvent, type MouseEvent } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { markierBegriffe, SUCHE_MIN_ZEICHEN, type ProtokollSucheTrefferDto } from '@c4/shared';
+import { FilterBereich } from '../FilterBereich';
 import { Fundstelle } from '../Fundstelle';
 import { FeldLabel } from '../InfoHinweis';
 import { PROTOKOLL_ART_LABELS } from '../i18n';
@@ -120,8 +119,17 @@ export function ProtokollSuchePage() {
     sortierung: params.get('sortierung') === 'alt' ? 'alt' : 'neu',
   };
   const [eingabe, setEingabe] = useState(anfrage.q);
-  const breit = useMediaQuery('(min-width: 48em)') ?? false;
-  const [filterOffen, setFilterOffen] = useState(false);
+  // `q` last set by this page (typing, submit, clear) and the `q` of the previous render: a URL
+  // `q` that differs from both came from the browser history and is taken over into the field.
+  const [selbstQ, setSelbstQ] = useState(anfrage.q);
+  const [vorigesQ, setVorigesQ] = useState(anfrage.q);
+  if (anfrage.q !== vorigesQ) {
+    setVorigesQ(anfrage.q);
+    if (anfrage.q !== selbstQ) {
+      setSelbstQ(anfrage.q);
+      setEingabe(anfrage.q);
+    }
+  }
 
   const setzen = (aenderung: Partial<ProtokollSucheParameter>) => {
     const neu = new URLSearchParams(params);
@@ -132,6 +140,7 @@ export function ProtokollSuchePage() {
       if (v) neu.set(k, v);
       else neu.delete(k);
     }
+    if (aenderung.q !== undefined) setSelbstQ(aenderung.q);
     setParams(neu, { replace: true });
   };
 
@@ -268,7 +277,12 @@ export function ProtokollSuchePage() {
             label={<FeldLabel text="Suchbegriff" hilfe={SUCHHILFE} />}
             placeholder="z. B. Haushalt"
             value={eingabe}
-            onChange={(e) => setEingabe(e.currentTarget.value)}
+            onChange={(e) => {
+              const wert = e.currentTarget.value;
+              setEingabe(wert);
+              // Clearing the field drops the old hits at once (filters stay).
+              if (wert.trim() === '' && anfrage.q !== '') setzen({ q: '' });
+            }}
             data-autofocus
           />
           <Button type="submit" size="md" leftSection={<IconSearch size={18} />}>
@@ -276,19 +290,7 @@ export function ProtokollSuchePage() {
           </Button>
         </Group>
       </form>
-      {!breit && (
-        <Button
-          variant="default"
-          size="md"
-          leftSection={<IconAdjustmentsHorizontal size={18} />}
-          rightSection={aktiveFilter > 0 ? <Badge circle>{aktiveFilter}</Badge> : undefined}
-          onClick={() => setFilterOffen((o) => !o)}
-          aria-expanded={filterOffen}
-        >
-          Filter
-        </Button>
-      )}
-      {breit ? filter : <Collapse expanded={filterOffen}>{filter}</Collapse>}
+      <FilterBereich aktiv={aktiveFilter}>{filter}</FilterBereich>
       {zuKurz && <Text c="dimmed">Bitte gib mindestens {SUCHE_MIN_ZEICHEN} Zeichen ein.</Text>}
       {ladend && <Loader m="md" aria-label="Es wird gesucht" />}
       {suche.isError && (
