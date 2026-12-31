@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Stack, Textarea, TextInput } from '@mantine/core';
 import { DatumFeld } from './DatumFeld';
 import { zeitpunktIso } from './BuchungsFuss';
@@ -21,12 +22,15 @@ export function AusleiheKopfFelder({
   onChange,
   autofocus,
   rueckgabeFehler,
+  zeitraumHinweis,
 }: Readonly<{
   kopf: AusleiheKopf;
   onChange: (teil: Partial<AusleiheKopf>) => void;
   autofocus?: boolean;
   /** Validation message under the return date. */
   rueckgabeFehler?: string | null;
+  /** Shown right below the return date, e.g. what is not available in the period. */
+  zeitraumHinweis?: ReactNode;
 }>) {
   const mitglieder = useMitgliederListe({ eigeneFehlermeldung: true });
   return (
@@ -65,6 +69,7 @@ export function AusleiheKopfFelder({
         styles={{ input: { minWidth: 0 } }}
         onWert={(rueckgabe) => onChange({ rueckgabe })}
       />
+      {zeitraumHinweis}
       <Textarea
         label="Kommentar (optional)"
         autosize

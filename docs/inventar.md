@@ -296,8 +296,8 @@ jede Änderung macht `['inventar']` ungültig.
   (`inventar:umraeumen`). Daten über `useAusleihen(nurOffen)` / `useAusleihe(id)` (Keys `['inventar','ausleihen',…]`); jede Änderung macht
   `['inventar']` ungültig, damit auch `verliehen` an Gegenständen und IFCOs nachzieht.
 - `/inventar/ausleihen/neu` (`AusleihePage`, `inventar:umraeumen`): oben der Zurück-Link („Alle Ausleihen“, beim Bearbeiten
-  „Zur Ausleihe“), dann „Was wird verliehen?“ (Auswahl und Positionen), darunter „An wen und bis wann?“. Dort steht ein Hinweis,
-  wenn im gewählten Zeitraum zu viel eingetragen ist; fehlt beim Absenden die Rückgabe, springt die Seite zum Feld. Felder: An wen, „Organisiert von“ (durchsuchbare Mitgliederliste, vorbelegt mit dir selbst), Zeitpunkt (jetzt, änderbar), geplante Rückgabe (Pflicht, mit Sternchen),
+  „Zur Ausleihe“), dann „Was wird verliehen?“ (Auswahl und Positionen), darunter „An wen und bis wann?“. Unter der Rückgabe steht ein Hinweis,
+  wenn im gewählten Zeitraum zu viel eingetragen oder etwas Ausgewähltes gar nicht verfügbar ist (Letzteres wird nicht mitverliehen); fehlt beim Absenden die Rückgabe, springt die Seite zum Feld. Felder: An wen, „Organisiert von“ (durchsuchbare Mitgliederliste, vorbelegt mit dir selbst), Zeitpunkt (jetzt, änderbar), geplante Rückgabe (Pflicht, mit Sternchen),
   Kommentar; Gegenstand per Suche hinzufügen, je Platz das im gewählten Zeitraum Verfügbare (ändert sich mit Zeitpunkt und Rückgabe; solange das Rückgabedatum fehlt, zählt nur der Starttag) als Zahlenfeld
   – bei einem Platz mit zugeordneter Anzahl 1 stattdessen ein Schalter „Verleihen aus <Pfad>“ (≥ 42 px, `standardMenge`): hat der Gegenstand nur
   diesen einen Platz und ist er frei, ist er mit dem Hinzufügen schon gewählt; sonst gesperrt mit Hinweis, wer ihn hat. Ganze IFCOs übernehmen als

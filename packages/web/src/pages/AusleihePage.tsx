@@ -435,6 +435,11 @@ export function AusleihePage() {
     plaetze.some((p) => menge(g, p) > p.verfuegbar),
   );
 
+  /** Selected, but completely taken in the chosen period: left out when lending. */
+  const nichtVerfuegbar = sektionen.filter(({ plaetze }) =>
+    plaetze.every((p) => p.verfuegbar <= 0),
+  );
+
   const absenden = () => {
     const iso = zeitpunktIso(kopf.zeitpunkt);
     if (!iso) return setFehler('Ungültiger Zeitpunkt.');
@@ -833,14 +838,17 @@ export function AusleihePage() {
             setRueckgabeFehler(null);
           }}
           rueckgabeFehler={rueckgabeFehler}
+          zeitraumHinweis={
+            (zuViel || nichtVerfuegbar.length > 0) && (
+              <Text size="sm" c="orange.8" role="status">
+                {zuViel
+                  ? 'Im gewählten Zeitraum ist bei mindestens einem Platz zu viel eingetragen. Prüf die Mengen oben.'
+                  : `Im gewählten Zeitraum nicht verfügbar und deshalb nicht dabei: ${nichtVerfuegbar.map(({ g }) => g.name).join(', ')}.`}
+              </Text>
+            )
+          }
         />
       </div>
-      {zuViel && (
-        <Text size="sm" c="orange.8">
-          Im gewählten Zeitraum ist bei mindestens einem Platz zu viel eingetragen. Prüf die Mengen
-          oben.
-        </Text>
-      )}
 
       <Box style={{ flex: 1 }} />
       {fehler && (
