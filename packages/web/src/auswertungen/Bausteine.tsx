@@ -35,11 +35,24 @@ export const ERSTE_SPALTE_STIL: CSSProperties = {
   zIndex: 1,
 };
 
-/** An amount in Euro; negative values are red, optionally zero is shown as a dash. */
+/** Says above a table or chart whether its amounts are gross or net. */
+export function BetragHinweis({ children }: Readonly<{ children: ReactNode }>) {
+  return (
+    <Text size="sm" fw={600}>
+      {children}
+    </Text>
+  );
+}
+
+/**
+ * An amount in Euro; negative values are red (not with `neutral`, e.g. a tax refund), optionally
+ * zero is shown as a dash.
+ */
 export function Betrag({
   cent,
   nullAlsStrich = false,
-}: Readonly<{ cent: number; nullAlsStrich?: boolean }>) {
+  neutral = false,
+}: Readonly<{ cent: number; nullAlsStrich?: boolean; neutral?: boolean }>) {
   if (nullAlsStrich && cent === 0)
     return (
       <Text component="span" inherit c="dimmed">
@@ -47,7 +60,7 @@ export function Betrag({
       </Text>
     );
   return (
-    <Text component="span" inherit c={cent < 0 ? 'red' : undefined}>
+    <Text component="span" inherit c={cent < 0 && !neutral ? 'red' : undefined}>
       {centAnzeigen(cent)}
     </Text>
   );

@@ -91,7 +91,7 @@ export const HILFE = {
     eventZuordnung:
       'Die Einnahme wird auf die Events verteilt, an denen die Kasse seit der letzten Abrechnung gezählt wurde: Vorschlag ist die Differenz der Dienst-Zählungen. Die Beträge kannst du ändern. Das ist nur eine Zuordnung für Auswertungen, gebucht wird die gesamte Einnahme als ein Erlös.',
     fehler:
-      'Fehler ohne Event ist die Einnahme minus die Summe der Event-Einnahmen. Er steht nur in der Zuordnung und ändert die Buchung nicht. Beispiel: Du zählst 100 €, Event 1 hatte 50 € und Event 2 40 €, dann sind 10 € Fehler.',
+      'Keinem Event zugeordnet ist die Einnahme minus die Summe der Event-Einnahmen. Der Betrag steht nur in der Zuordnung und ändert die Buchung nicht. Beispiel: Du zählst 100 €, Event 1 hatte 50 € und Event 2 40 €, dann sind 10 € keinem Event zugeordnet.',
     storno:
       'Eine Abrechnung lässt sich nicht ändern. Zum Korrigieren stornierst du die Buchung im Journal; die Dienst-Zählungen erscheinen dann in der nächsten Abrechnung wieder.',
   },

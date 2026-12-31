@@ -11,9 +11,10 @@ import {
   Title,
   Tooltip,
   CopyButton,
+  UnstyledButton,
 } from '@mantine/core';
-import { IconCheck, IconCopy } from '@tabler/icons-react';
-import { Fragment, type ReactNode } from 'react';
+import { IconCheck, IconChevronDown, IconChevronRight, IconCopy } from '@tabler/icons-react';
+import { Fragment, useState, type ReactNode } from 'react';
 import {
   centZuEuroText,
   csvText,
@@ -33,11 +34,13 @@ import { InfoHinweis } from '../InfoHinweis';
 import {
   AuswertungTabelle,
   Betrag,
+  BetragHinweis,
   KOPF_STIL,
   SUMME_STIL,
   ZeitraumLeiste,
   useZeitraumFilter,
 } from './Bausteine';
+import { istLeererUstZeitraum, kz83Text } from './ustLogik';
 
 const ART_TEXT: Record<UstSatzArt, string> = {
   regel: 'Regelsatz',
@@ -111,7 +114,7 @@ function Kennzahlen({ z }: Readonly<{ z: UstZeitraumDto }>) {
           + <Betrag cent={w.sonstigeUstCent} /> (sonstige)
         </>
       )}{' '}
-      − <Betrag cent={w.vorsteuerCent} /> = <Betrag cent={w.ergebnisCent} />
+      − <Betrag cent={w.vorsteuerCent} /> = <Betrag cent={w.ergebnisCent} neutral />
     </>
   );
   const elster = (cent: number) => `in ELSTER: ${elsterEuro(cent).toLocaleString('de-DE')}`;
@@ -141,8 +144,8 @@ function Kennzahlen({ z }: Readonly<{ z: UstZeitraumDto }>) {
         />
         <KennzahlZeile
           kz="Kz 83"
-          text="Verbleibende Umsatzsteuer"
-          anzeige={<Betrag cent={k.kz83Cent} />}
+          text={kz83Text(k.kz83Cent)}
+          anzeige={<Betrag cent={k.kz83Cent} neutral />}
           wert={centZuEuroText(k.kz83Cent)}
           zusatz={
             <>
@@ -178,13 +181,47 @@ function Erklaerung({ z, e }: Readonly<{ z: UstZeitraumDto; e: UstErklaerungDto 
               key={key}
               kz={text}
               text=""
-              anzeige={<Betrag cent={e[key]} />}
+              anzeige={<Betrag cent={e[key]} neutral={key === 'abschlussCent'} />}
               wert={centZuEuroText(e[key])}
             />
           );
         })}
       </Stack>
     </Paper>
+  );
+}
+
+/** A period without any amount: one line that opens the tile. */
+function LeererZeitraum({ label, children }: Readonly<{ label: string; children: ReactNode }>) {
+  const [offen, setOffen] = useState(false);
+  return (
+    <Stack gap="xs">
+      <Paper withBorder px="sm">
+        <UnstyledButton mih={42} w="100%" aria-expanded={offen} onClick={() => setOffen(!offen)}>
+          <Group gap="xs" wrap="nowrap">
+            {offen ? <IconChevronDown size={16} /> : <IconChevronRight size={16} />}
+            <Text size="sm" c="dimmed">
+              {label}: keine Umsätze
+            </Text>
+          </Group>
+        </UnstyledButton>
+      </Paper>
+      {offen && children}
+    </Stack>
+  );
+}
+
+/** Zahllast cell: a negative amount is a refund, not an error. */
+function Zahllast({ cent }: Readonly<{ cent: number }>) {
+  return (
+    <>
+      <Betrag cent={cent} neutral />
+      {cent < 0 && (
+        <Text size="xs" c="dimmed">
+          Erstattung
+        </Text>
+      )}
+    </>
   );
 }
 
@@ -263,71 +300,85 @@ export function UstTab() {
             </Title>
             <InfoHinweis feld="Kennzahlen" text={HILFE.auswertungen.kennzahlen} />
           </Group>
-          <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }}>
-            {d.zeitraeume.map((z) =>
-              z.erklaerung ? (
-                <Erklaerung key={z.schluessel} z={z} e={z.erklaerung} />
+          <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} style={{ alignItems: 'start' }}>
+            {d.zeitraeume.map((z) => {
+              const kachel = z.erklaerung ? (
+                <Erklaerung z={z} e={z.erklaerung} />
               ) : (
-                <Kennzahlen key={z.schluessel} z={z} />
-              ),
-            )}
+                <Kennzahlen z={z} />
+              );
+              return istLeererUstZeitraum(z) ? (
+                <LeererZeitraum key={z.schluessel} label={z.label}>
+                  {kachel}
+                </LeererZeitraum>
+              ) : (
+                <Fragment key={z.schluessel}>{kachel}</Fragment>
+              );
+            })}
           </SimpleGrid>
           {hatZeilen ? (
-            <AuswertungTabelle minWidth={760}>
-              <Table.Thead style={KOPF_STIL}>
-                <Table.Tr>
-                  <Table.Th>Steuersatz</Table.Th>
-                  <Table.Th style={BETRAG_STIL}>Bemessung (netto)</Table.Th>
-                  <Table.Th style={BETRAG_STIL}>Umsatzsteuer</Table.Th>
-                  <Table.Th style={BETRAG_STIL}>Vorsteuer</Table.Th>
-                  <Table.Th style={BETRAG_STIL}>Zahllast</Table.Th>
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {d.zeitraeume
-                  .filter((z) => z.zeilen.length > 0)
-                  .map((z) => (
-                    <Fragment key={z.schluessel}>
-                      <Table.Tr style={{ background: 'var(--mantine-color-default-hover)' }}>
-                        <Table.Td colSpan={5}>
-                          <Text fw={700} size="sm">
-                            {z.label}
-                          </Text>
-                        </Table.Td>
-                      </Table.Tr>
-                      {z.zeilen.map((s) => (
-                        <Table.Tr key={`${z.schluessel}-${s.satz}`}>
-                          <Table.Td>
-                            {satzText(s.satz)}{' '}
-                            <Text component="span" size="xs" c="dimmed">
-                              {ART_TEXT[s.art]}
+            <Stack gap="xs">
+              <BetragHinweis>
+                Bemessung netto; Umsatzsteuer, Vorsteuer und Zahllast sind Steuerbeträge
+              </BetragHinweis>
+              <AuswertungTabelle minWidth={760}>
+                <Table.Thead style={KOPF_STIL}>
+                  <Table.Tr>
+                    <Table.Th>Steuersatz</Table.Th>
+                    <Table.Th style={BETRAG_STIL}>Bemessung (netto)</Table.Th>
+                    <Table.Th style={BETRAG_STIL}>Umsatzsteuer</Table.Th>
+                    <Table.Th style={BETRAG_STIL}>Vorsteuer</Table.Th>
+                    <Table.Th style={BETRAG_STIL}>Zahllast</Table.Th>
+                  </Table.Tr>
+                </Table.Thead>
+                <Table.Tbody>
+                  {d.zeitraeume
+                    .filter((z) => z.zeilen.length > 0)
+                    .map((z) => (
+                      <Fragment key={z.schluessel}>
+                        <Table.Tr style={{ background: 'var(--mantine-color-default-hover)' }}>
+                          <Table.Td colSpan={5}>
+                            <Text fw={700} size="sm">
+                              {z.label}
                             </Text>
                           </Table.Td>
-                          {[s.bemessungCent, s.ustCent, s.vorsteuerCent, s.zahllastCent].map(
-                            (c, i) => (
+                        </Table.Tr>
+                        {z.zeilen.map((s) => (
+                          <Table.Tr key={`${z.schluessel}-${s.satz}`}>
+                            <Table.Td>
+                              {satzText(s.satz)}{' '}
+                              <Text component="span" size="xs" c="dimmed">
+                                {ART_TEXT[s.art]}
+                              </Text>
+                            </Table.Td>
+                            {[s.bemessungCent, s.ustCent, s.vorsteuerCent].map((c, i) => (
                               <Table.Td key={i} style={BETRAG_STIL}>
                                 <Betrag cent={c} />
                               </Table.Td>
-                            ),
-                          )}
-                        </Table.Tr>
-                      ))}
-                    </Fragment>
-                  ))}
-              </Table.Tbody>
-              <Table.Tfoot>
-                <Table.Tr>
-                  <Table.Td style={SUMME_STIL}>Summe</Table.Td>
-                  {(['bemessungCent', 'ustCent', 'vorsteuerCent', 'zahllastCent'] as const).map(
-                    (feld) => (
+                            ))}
+                            <Table.Td style={BETRAG_STIL}>
+                              <Zahllast cent={s.zahllastCent} />
+                            </Table.Td>
+                          </Table.Tr>
+                        ))}
+                      </Fragment>
+                    ))}
+                </Table.Tbody>
+                <Table.Tfoot>
+                  <Table.Tr>
+                    <Table.Td style={SUMME_STIL}>Summe</Table.Td>
+                    {(['bemessungCent', 'ustCent', 'vorsteuerCent'] as const).map((feld) => (
                       <Table.Td key={feld} style={{ ...SUMME_STIL, ...BETRAG_STIL }}>
                         <Betrag cent={summe(feld)} />
                       </Table.Td>
-                    ),
-                  )}
-                </Table.Tr>
-              </Table.Tfoot>
-            </AuswertungTabelle>
+                    ))}
+                    <Table.Td style={{ ...SUMME_STIL, ...BETRAG_STIL }}>
+                      <Zahllast cent={summe('zahllastCent')} />
+                    </Table.Td>
+                  </Table.Tr>
+                </Table.Tfoot>
+              </AuswertungTabelle>
+            </Stack>
           ) : (
             <Text c="dimmed">Keine Umsatzsteuer-Buchungen in diesem Zeitraum.</Text>
           )}

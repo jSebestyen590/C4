@@ -52,6 +52,7 @@ import { useRechnungPdfErzeugen } from '../rechnung/useRechnungPdf';
 import { RECHNUNG_EINHEIT_LABELS } from '../i18n';
 import { RechnungStornoDialog } from '../RechnungStornoDialog';
 import { RechnungVersandDialog } from '../RechnungVersandDialog';
+import { useVerwerfenWarnung } from '../useVerwerfenWarnung';
 import { RechnungVersandListe, istVersendet } from '../RechnungVersandListe';
 import { RechnungVersandManuellDialog } from '../RechnungVersandManuellDialog';
 import { RechnungZahlungDialog } from '../RechnungZahlungDialog';
@@ -112,6 +113,8 @@ export function FinanzenRechnungDetailPage() {
   const [zahlung, setZahlung] = useState(false);
   const [storno, setStorno] = useState(false);
   const [versandOffen, setVersandOffen] = useState<'mail' | 'manuell' | null>(null);
+  const [mailGeaendert, setMailGeaendert] = useState(false);
+  const warnung = useVerwerfenWarnung(mailGeaendert);
 
   const pdf = useMutation({
     meta: { eigeneFehlermeldung: true },
@@ -441,8 +444,14 @@ export function FinanzenRechnungDetailPage() {
       )}
 
       {versandOffen === 'mail' && (
-        <RechnungVersandDialog rechnung={r} onClose={() => setVersandOffen(null)} />
+        <RechnungVersandDialog
+          rechnung={r}
+          onClose={() => setVersandOffen(null)}
+          onGeaendert={setMailGeaendert}
+          seitenwarnungOffen={warnung.offen}
+        />
       )}
+      {warnung.dialog}
       {versandOffen === 'manuell' && (
         <RechnungVersandManuellDialog rechnung={r} onClose={() => setVersandOffen(null)} />
       )}

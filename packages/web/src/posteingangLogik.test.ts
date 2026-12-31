@@ -11,6 +11,7 @@ import {
   kannVerwerfen,
   kannWiederOeffnen,
   pruefstufeAnzeige,
+  uebernehmenHinweise,
 } from './posteingangLogik';
 
 describe('posteingangLogik', () => {
@@ -68,5 +69,18 @@ describe('posteingangLogik', () => {
       'B-2026-0001',
     );
     expect(doppelteNummerText({ art: 'eingang', id: 'x' })).toContain('anderer Eingang');
+  });
+
+  it('asks before taking over only when there is something to see', () => {
+    expect(uebernehmenHinweise({ doppelteNummer: null, pruefstufe: null })).toEqual([]);
+    expect(uebernehmenHinweise({ doppelteNummer: null, pruefstufe: 'ok' })).toEqual([]);
+    expect(uebernehmenHinweise({ doppelteNummer: null, pruefstufe: 'warnung' })).toHaveLength(1);
+    expect(
+      uebernehmenHinweise({
+        doppelteNummer: { art: 'eingang', id: 'x' },
+        pruefstufe: 'formatfehler',
+      }),
+    ).toHaveLength(2);
+    expect(pruefstufeAnzeige('ok').label).toBe('E-Rechnung geprüft');
   });
 });

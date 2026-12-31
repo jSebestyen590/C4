@@ -9,6 +9,7 @@ import { InfoHinweis } from '../InfoHinweis';
 import {
   AuswertungTabelle,
   Betrag,
+  BetragHinweis,
   JahrLeiste,
   KOPF_STIL,
   SUMME_STIL,
@@ -77,6 +78,12 @@ export function EuerTab() {
             ))}
           </List>
         </Alert>
+      )}
+      {d && (
+        <BetragHinweis>
+          Beträge netto. Vereinnahmte Umsatzsteuer und gezahlte Vorsteuer stehen gesondert in
+          eigenen Zeilen, die Summen enthalten sie.
+        </BetragHinweis>
       )}
       {d && (
         <AuswertungTabelle minWidth={420}>

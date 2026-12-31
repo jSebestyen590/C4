@@ -108,7 +108,8 @@ Es gibt bewusst keine Update- oder Delete-Routen. Die Deaktivieren-Vorschau der 
   und der Fokus springt ins Striche-Feld der nächsten offenen Zeile. Leere Zeilen werden übersprungen. Oben steht „x von y
   Seiten abgeschlossen“ mit den Summen des Durchlaufs; ein Fehler beim Speichern erscheint in der Zeile, die Werte bleiben.
   Nur nicht abgeschlossene Zeilen mit Werten lösen die Warnung beim Verlassen aus. Auf dem Handy Karten mit denselben Feldern
-  und „Seite abschließen“. Storno gibt es hier nicht (Seitenansicht). Die API nimmt weiterhin mehrere Zeilen je Abrechnung an.
+  und „Seite abschließen“. Der Schalter „Nur Seiten mit Saldo“ (Standard aus) blendet nur in der Anzeige Seiten mit Saldo 0
+  aus, in denen nichts eingegeben wurde („Keine Seite mit Saldo.“, falls nichts übrig bleibt). Storno gibt es hier nicht (Seitenansicht). Die API nimmt weiterhin mehrere Zeilen je Abrechnung an.
 - `/finanzen/buch/seiten/:id`: Seite, Verlauf mit Storno (Begründung) und Archivieren (mit Bestätigung, bei Saldo ≠ 0 eigene
   Bestätigung). „Nummer ändern“ (aktive Seite) und „Reaktivieren“ (archivierte Seite, die letzte Nummer ist vorbelegt) öffnen
   einen Dialog mit Nummernfeld, Inline-Fehler bei vergebener Nummer und Bestätigungsschritt; darunter der „Nummern-Verlauf“.

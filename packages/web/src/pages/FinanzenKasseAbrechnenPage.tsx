@@ -18,6 +18,7 @@ import {
   Title,
 } from '@mantine/core';
 import { BereichLink } from '../BereichLink';
+import { BestaetigenDialog } from '../BestaetigenDialog';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -305,7 +306,7 @@ function Zusammenfassung({
               <Table.Td style={BETRAG_STIL}>{centAnzeigen(rechnung.eventSummeCent)}</Table.Td>
             </Table.Tr>
             <Table.Tr>
-              <Table.Td>Fehler ohne Event</Table.Td>
+              <Table.Td>Keinem Event zugeordnet</Table.Td>
               <Table.Td
                 style={BETRAG_STIL}
                 c={rechnung.fehlerCent === 0 ? undefined : 'orange.8'}
@@ -474,6 +475,8 @@ function AbrechnenFormular({
     e0?.eventEingabe ?? {},
   );
   const [pruefen, setPruefen] = useState(false);
+  const [leerFrage, setLeerFrage] = useState(false);
+  const leerBestaetigt = useRef(false);
   const [gespeichert, setGespeichert] = useState<KassenabrechnungErgebnisDto | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const schluessel = useRef<{ schluessel: string; inhalt: string } | null>(e0?.schluessel ?? null);
@@ -654,12 +657,17 @@ function AbrechnenFormular({
   const pruefenOeffnen = () => {
     if (!buchbar) return;
     buchen.reset();
-    setPruefen(true);
+    // A typed 0 counts as input; only untouched or emptied fields ask back.
+    if (NENNWERTE_CENT.every((n) => ist[n] == null)) {
+      leerBestaetigt.current = false;
+      setLeerFrage(true);
+    } else setPruefen(true);
   };
 
-  useStartFokus(true, () =>
-    formRef.current?.querySelector<HTMLElement>('input[aria-label^="Ist "]'),
-  );
+  const erstesIstFeld = () =>
+    formRef.current?.querySelector<HTMLElement>('input[aria-label^="Ist "]');
+
+  useStartFokus(true, erstesIstFeld);
 
   // The success message scrolls into view: the form above resets.
   useEffect(() => {
@@ -759,6 +767,41 @@ function AbrechnenFormular({
               data-nav=""
             />
           </SimpleGrid>
+
+          {vorschau.zaehlungen.length > 0 && (
+            <Paper withBorder p="sm">
+              <Stack gap={4}>
+                <Text fw={500} size="sm">
+                  Dienst-Zählung
+                </Text>
+                {vorschau.zaehlungen.map((z) => (
+                  <Group key={z.eventId} gap="xs" wrap="wrap">
+                    <BereichLink to={`/kalender/events/${encodeURIComponent(z.eventId)}`}>
+                      {z.eventTitel}
+                    </BereichLink>
+                    <Text size="sm" c="dimmed">
+                      {datumAnzeigen(z.eventBeginn.slice(0, 10))}
+                    </Text>
+                    <Text size="sm" fw={700} style={BETRAG_STIL}>
+                      {centAnzeigen(z.summeCent)}
+                    </Text>
+                    <Text size="sm">
+                      gezählt von{' '}
+                      {z.gezaehltVon ? (
+                        <BereichLink to={mitgliedLink(z.gezaehltVon)} underline="never">
+                          <StatusName status={z.gezaehltVon.status}>
+                            {mitgliedName(z.gezaehltVon)}
+                          </StatusName>
+                        </BereichLink>
+                      ) : (
+                        '–'
+                      )}
+                    </Text>
+                  </Group>
+                ))}
+              </Stack>
+            </Paper>
+          )}
 
           <Group gap={2}>
             <Text fw={500} size="sm">
@@ -936,13 +979,12 @@ function AbrechnenFormular({
                 ohne Event.
               </Text>
             ) : (
-              <Table.ScrollContainer minWidth={520}>
+              <Table.ScrollContainer minWidth={400}>
                 <Table verticalSpacing={4} tabularNums>
                   <Table.Thead>
                     <Table.Tr>
                       <Table.Th>Event</Table.Th>
                       <Table.Th style={BETRAG_STIL}>Dienst-Zählung</Table.Th>
-                      <Table.Th>Gezählt von</Table.Th>
                       <Table.Th>Einnahme</Table.Th>
                     </Table.Tr>
                   </Table.Thead>
@@ -960,17 +1002,6 @@ function AbrechnenFormular({
                             </Text>
                           </Table.Td>
                           <Table.Td style={BETRAG_STIL}>{centAnzeigen(z.summeCent)}</Table.Td>
-                          <Table.Td>
-                            {z.gezaehltVon ? (
-                              <BereichLink to={mitgliedLink(z.gezaehltVon)} underline="never">
-                                <StatusName status={z.gezaehltVon.status}>
-                                  {mitgliedName(z.gezaehltVon)}
-                                </StatusName>
-                              </BereichLink>
-                            ) : (
-                              '–'
-                            )}
-                          </Table.Td>
                           <Table.Td w={170}>
                             <BetragFeld
                               aria-label={`Einnahme ${z.eventTitel}`}
@@ -989,8 +1020,8 @@ function AbrechnenFormular({
             )}
             <Group justify="space-between" wrap="wrap">
               <Group gap={2}>
-                <Text fw={600}>Fehler ohne Event</Text>
-                <InfoHinweis feld="Fehler ohne Event" text={HILFE.kassen.fehler} />
+                <Text fw={600}>Keinem Event zugeordnet</Text>
+                <InfoHinweis feld="Keinem Event zugeordnet" text={HILFE.kassen.fehler} />
               </Group>
               <Badge
                 size="xl"
@@ -1033,6 +1064,23 @@ function AbrechnenFormular({
           </Group>
         </Stack>
       </form>
+      {leerFrage && (
+        <BestaetigenDialog
+          titel="Ist die Kasse wirklich leer?"
+          bestaetigenText="Ja, Kasse ist leer"
+          onClose={() => {
+            setLeerFrage(false);
+            // Cancelled: go back to counting.
+            if (!leerBestaetigt.current) requestAnimationFrame(() => erstesIstFeld()?.focus());
+          }}
+          onBestaetigt={async () => {
+            leerBestaetigt.current = true;
+            setPruefen(true);
+          }}
+        >
+          <Text>Du hast nichts gezählt. Die Kasse wird dann mit 0,00 € abgerechnet.</Text>
+        </BestaetigenDialog>
+      )}
       {pruefen && (
         <Zusammenfassung
           rechnung={rechnung}
