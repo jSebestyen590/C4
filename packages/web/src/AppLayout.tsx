@@ -190,14 +190,6 @@ function ProfilMenue() {
             Benachrichtigungsverlauf
           </Menu.Item>
         )}
-        <Menu.Item
-          component={Link}
-          to="/feedback"
-          leftSection={<IconMessageReport size={18} />}
-          py="sm"
-        >
-          Feedback
-        </Menu.Item>
         <Text size="xs" c="dimmed" px="sm" pt="xs" pb={4}>
           Darstellung
         </Text>
@@ -492,6 +484,12 @@ export function AppLayout({ children }: Readonly<{ children: ReactNode }>) {
       label: 'Trichter',
       icon: <IconBeer size={20} />,
       show: can('trichter:lesen'),
+    },
+    {
+      to: '/feedback',
+      label: 'Feedback',
+      icon: <IconMessageReport size={20} />,
+      show: !!user,
     },
   ]);
 
