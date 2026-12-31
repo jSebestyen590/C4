@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { aktivesKind, kindAktiv, navSichtbar, pfadAktiv, type NavDefinition } from './navigation';
+import { FINANZ_GRUPPEN, sichtbareGruppen } from './finanzenGruppen';
+import {
+  aktivesKind,
+  aktivesZiel,
+  kindAktiv,
+  navSichtbar,
+  pfadAktiv,
+  type NavDefinition,
+} from './navigation';
 
 const gruppe = (protokolle: boolean, themen: boolean): NavDefinition<string> => ({
   label: 'Sitzungen',
@@ -84,5 +92,42 @@ describe('aktivesKind', () => {
     expect(aktivesKind(kinder, '/inventar', '?ansicht=ifcos')).toBe('/inventar');
     expect(aktivesKind(kinder, '/inventar/gegenstaende/1', '')).toBe('/inventar');
     expect(aktivesKind(kinder, '/waren', '')).toBeUndefined();
+  });
+});
+
+describe('aktivesZiel with the Finanzen groups', () => {
+  const ziele = FINANZ_GRUPPEN.flatMap((g) => g.eintraege);
+  const aktiv = (pfad: string, search = '') => aktivesZiel(ziele, pfad, search);
+
+  it('lets the longest path win', () => {
+    expect(aktiv('/finanzen/bargeld/zaehlungen/1')).toBe('/finanzen/bargeld/zaehlungen');
+    expect(aktiv('/finanzen/bargeld/umbuchen')).toBe('/finanzen/bargeld');
+  });
+
+  it('tells Belege and Posteingang apart', () => {
+    expect(aktiv('/finanzen/belege')).toBe('/finanzen/belege');
+    expect(aktiv('/finanzen/belege/1')).toBe('/finanzen/belege');
+    expect(aktiv('/finanzen/belege', '?reiter=posteingang')).toBe(
+      '/finanzen/belege?reiter=posteingang',
+    );
+    expect(aktiv('/finanzen/posteingang/1')).toBe('/finanzen/belege?reiter=posteingang');
+  });
+
+  it('marks nothing on the entry page and outside', () => {
+    expect(aktiv('/finanzen')).toBeUndefined();
+    expect(aktiv('/buch')).toBeUndefined();
+  });
+});
+
+describe('sichtbareGruppen', () => {
+  it('drops entries without the right', () => {
+    const titel = sichtbareGruppen((r) => r === 'finanzen:lesen').flatMap((g) =>
+      g.eintraege.map((e) => e.titel),
+    );
+    expect(titel).toContain('Journal');
+    expect(titel).not.toContain('Buchen');
+    expect(titel).not.toContain('Kette prüfen');
+    expect(titel).not.toContain('Datenexport');
+    expect(sichtbareGruppen(() => false)).toEqual([]);
   });
 });

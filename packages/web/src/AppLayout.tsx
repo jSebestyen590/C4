@@ -67,6 +67,7 @@ import logo from './assets/favicon.png';
 import logoDunkel from './assets/logo-dunkel.png';
 import { usePushGelesenParam, useUngelesen } from './benachrichtigungVerlauf';
 import { useAuth } from './auth';
+import { FinanzenUntermenue } from './FinanzenUntermenue';
 import { aktivesKind, kindAktiv, navSichtbar, pfadAktiv, type NavEintrag } from './navigation';
 import { PullToRefresh } from './PullToRefresh';
 import { useOnline } from './useOnline';
@@ -221,11 +222,14 @@ function NavGruppe({
   pathname,
   search,
   onNavigiert,
+  zusatz,
 }: Readonly<{
   eintrag: NavEintrag<ReactNode>;
   pathname: string;
   search: string;
   onNavigiert: () => void;
+  /** Further entries below the children. */
+  zusatz?: ReactNode;
 }>) {
   const navigate = useNavigate();
   const aktivesKindTo = aktivesKind(eintrag.kinder, pathname, search);
@@ -303,6 +307,7 @@ function NavGruppe({
           py="sm"
         />
       ))}
+      {zusatz}
     </NavLink>
   );
 }
@@ -574,14 +579,20 @@ export function AppLayout({ children }: Readonly<{ children: ReactNode }>) {
             WebkitOverflowScrolling: 'touch',
           }}
         >
-          {links.map((l) =>
-            l.kinder ? (
+          {links.map((l) => {
+            // The Finanzen pages as a second level, desktop only (the burger menu stays short).
+            const zusatz =
+              l.to === '/finanzen' && mobil === false && can('finanzen:lesen') ? (
+                <FinanzenUntermenue pathname={pathname} search={location.search} />
+              ) : undefined;
+            return l.kinder || zusatz ? (
               <NavGruppe
                 key={l.label}
                 eintrag={l}
                 pathname={pathname}
                 search={location.search}
                 onNavigiert={close}
+                zusatz={zusatz}
               />
             ) : (
               <NavLink
@@ -594,8 +605,8 @@ export function AppLayout({ children }: Readonly<{ children: ReactNode }>) {
                 onClick={close}
                 py="sm"
               />
-            ),
-          )}
+            );
+          })}
         </AppShell.Section>
         <AppShell.Section>
           <NavLink

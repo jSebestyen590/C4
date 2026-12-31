@@ -74,12 +74,11 @@ export function useBuchTarife() {
 }
 
 /** Balance with a real minus sign: `−12,50 €`. */
-export const saldoText = (cent: number) =>
-  cent < 0 ? `−${centAnzeigen(-cent)}` : centAnzeigen(cent);
+export const saldoText = (cent: number) => centAnzeigen(cent);
 
 /** Effect of an entry with an explicit sign: `+3,00 €`, `−4,50 €`, `0,00 €`. */
 export const wirkungText = (cent: number) =>
-  cent > 0 ? `+${centAnzeigen(cent)}` : cent < 0 ? `−${centAnzeigen(-cent)}` : centAnzeigen(0);
+  cent > 0 ? `+${centAnzeigen(cent)}` : centAnzeigen(cent);
 
 const STUFEN_FARBE: Record<BuchSaldoStufe, string> = {
   gut: 'light-dark(var(--mantine-color-green-8), var(--mantine-color-green-4))',

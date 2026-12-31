@@ -83,7 +83,7 @@ export function FinanzenWarengruppenKategorienPage() {
 
   return (
     <Stack maw={900}>
-      <ZurueckLink to="/finanzen/belege">Belege</ZurueckLink>
+      <ZurueckLink to="/finanzen">Finanzen</ZurueckLink>
       <Group gap={2}>
         <Title order={2}>Warengruppen und Kategorien</Title>
         <InfoHinweis feld="Warengruppe und Kategorie" text={HILFE.belege.warengruppeKategorie} />

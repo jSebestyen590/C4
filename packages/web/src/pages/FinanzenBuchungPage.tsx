@@ -118,8 +118,8 @@ function StornoDialog({
         <InfoHinweis feld="Storno" text={HILFE.storno.einmal} />
       </Group>
       <Text size="sm">
-        Es wird diese Gegenbuchung angelegt: Zugang und Abgang sind vertauscht. Die ursprüngliche
-        Buchung bleibt unverändert bestehen.
+        Es wird diese Gegenbuchung angelegt: Von und Nach sind vertauscht. Die ursprüngliche Buchung
+        bleibt unverändert bestehen.
       </Text>
       <ZeilenUebersicht
         zeilen={buchung.zeilen.map((z) => ({
@@ -318,7 +318,7 @@ export function FinanzenBuchungPage() {
             kopf={
               <Table.Tr>
                 <Table.Th>Konto</Table.Th>
-                <Table.Th>Zugang/Abgang</Table.Th>
+                <Table.Th>Von/Nach</Table.Th>
                 <Table.Th style={BETRAG_STIL}>Betrag</Table.Th>
                 <Table.Th>Steuer</Table.Th>
                 <Table.Th>Stückelung</Table.Th>

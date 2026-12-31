@@ -1296,7 +1296,7 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
                     spalten={[
                       {
                         id: 'ab',
-                        label: berechnung.summe < 0 ? 'Abgang (zurückgegeben)' : 'Abgang (gegeben)',
+                        label: berechnung.summe < 0 ? 'Raus (zurückgegeben)' : 'Raus (gegeben)',
                         value: form.gegeben,
                         onChange: (m) => aendern((f) => ({ ...f, gegeben: m })),
                         richtung: 'ab',
@@ -1304,7 +1304,7 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
                       },
                       {
                         id: 'zu',
-                        label: berechnung.summe < 0 ? 'Eingang (erhalten)' : 'Wechselgeld',
+                        label: berechnung.summe < 0 ? 'Rein (erhalten)' : 'Wechselgeld',
                         value: form.wechselgeld,
                         onChange: (m) => aendern((f) => ({ ...f, wechselgeld: m })),
                         richtung: 'zu',

@@ -80,3 +80,31 @@ export const kindAktiv = (
   pathname: string,
   search = '',
 ): boolean => aktivesKind(eintrag.kinder, pathname, search) !== undefined;
+
+/**
+ * The one active entry of several whose paths may nest: a query entry wins on an exact match, else the
+ * longest matching path (of `to` or `auch`).
+ */
+export function aktivesZiel(
+  ziele: ReadonlyArray<{ to: string; auch?: readonly string[] }>,
+  pathname: string,
+  search: string,
+): string | undefined {
+  const mitQuery = aktivesKind(
+    ziele.filter((z) => z.to.includes('?')),
+    pathname,
+    search,
+  );
+  if (mitQuery) return mitQuery;
+  let treffer: string | undefined;
+  let laenge = 0;
+  for (const z of ziele) {
+    for (const pfad of [z.to, ...(z.auch ?? [])]) {
+      if (pfad.length > laenge && pfadAktiv(pathname, pfad)) {
+        treffer = z.to;
+        laenge = pfad.length;
+      }
+    }
+  }
+  return treffer;
+}

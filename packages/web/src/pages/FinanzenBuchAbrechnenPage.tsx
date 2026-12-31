@@ -33,6 +33,7 @@ import { jsonOderFehler } from '../finanzenDaten';
 import { FeldLabel, InfoHinweis } from '../InfoHinweis';
 import { enterWeiter, useVerwerfenWarnung } from '../useVerwerfenWarnung';
 import { fehlerText } from '../warenApi';
+import { useStartFokus } from '../useStartFokus';
 import { ZurueckLink } from '../ZurueckLink';
 
 const BETRAG = {
@@ -202,6 +203,9 @@ export function FinanzenBuchAbrechnenPage() {
       [id]: { striche: '', barCent: null, abzahlungCent: null, ...alt[id], ...teil },
     }));
 
+  useStartFokus(liste.length > 0, () =>
+    formRef.current?.querySelector<HTMLElement>('[data-striche]'),
+  );
   const fokusStriche = (id: string | null) =>
     setTimeout(
       () => formRef.current?.querySelector<HTMLElement>(`[data-striche="${id}"]`)?.focus(),

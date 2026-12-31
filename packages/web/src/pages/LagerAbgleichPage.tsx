@@ -117,7 +117,7 @@ export function LagerAbgleichPage() {
 
   return (
     <Stack maw={1100}>
-      <ZurueckLink to="/finanzen/belege">Belege</ZurueckLink>
+      <ZurueckLink to="/finanzen">Finanzen</ZurueckLink>
       <Group gap="xs">
         <Title order={2}>Lager-Beleg-Abgleich</Title>
         <InfoHinweis feld="Lager-Beleg-Abgleich" text={HILFE.lagerAbgleich.erklaerung} />

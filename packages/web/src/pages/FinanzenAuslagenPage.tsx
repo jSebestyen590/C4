@@ -44,7 +44,7 @@ export function FinanzenAuslagenPage() {
 
   return (
     <Stack maw={1000}>
-      <ZurueckLink to="/finanzen/belege">Belege</ZurueckLink>
+      <ZurueckLink to="/finanzen">Finanzen</ZurueckLink>
       <Group gap={4}>
         <Title order={2}>Offene Auslagen</Title>
         <InfoHinweis feld="Offene Auslagen" text={HILFE.belege.auslage} />

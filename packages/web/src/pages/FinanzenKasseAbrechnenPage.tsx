@@ -74,6 +74,7 @@ import { entwurfBasis, entwurfLesen, entwurfLoeschen, entwurfSchreiben } from '.
 import { mitgliedLink, mitgliedName } from '../mitglied';
 import { StatusName } from '../StatusAnzeige';
 import { enterWeiter, useVerwerfenWarnung } from '../useVerwerfenWarnung';
+import { useStartFokus } from '../useStartFokus';
 import { fehlerText } from '../warenApi';
 import { ZahlFeld } from '../ZahlFeld';
 import { ZurueckLink } from '../ZurueckLink';
@@ -655,6 +656,10 @@ function AbrechnenFormular({
     buchen.reset();
     setPruefen(true);
   };
+
+  useStartFokus(true, () =>
+    formRef.current?.querySelector<HTMLElement>('input[aria-label^="Ist "]'),
+  );
 
   // The success message scrolls into view: the form above resets.
   useEffect(() => {

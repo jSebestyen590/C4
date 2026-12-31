@@ -22,6 +22,7 @@ import {
   KONTO_ART_LABELS,
   KONTO_ARTEN,
   istSystemKonto,
+  saldoUngewoehnlich,
   type KontoDto,
 } from '@c4/shared';
 import { AktionsMenue } from '../AktionsMenue';
@@ -194,7 +195,7 @@ export function FinanzenKontenPage() {
                     fw={600}
                     component={Link}
                     to={`/finanzen/journal?konto=${encodeURIComponent(k.id)}`}
-                    c={k.saldoGesamtCent < 0 ? 'red' : undefined}
+                    c={saldoUngewoehnlich(k.art, k.saldoGesamtCent) ? 'red' : undefined}
                     style={{ textDecoration: 'none', whiteSpace: 'nowrap' }}
                     aria-label={`Buchungen von ${k.name}, Saldo ${centAnzeigen(k.saldoGesamtCent)}`}
                   >
@@ -265,7 +266,7 @@ export function FinanzenKontenPage() {
                         fw={600}
                         component={Link}
                         to={`/finanzen/journal?konto=${encodeURIComponent(k.id)}`}
-                        c={k.saldoGesamtCent < 0 ? 'red' : undefined}
+                        c={saldoUngewoehnlich(k.art, k.saldoGesamtCent) ? 'red' : undefined}
                         style={{ textDecoration: 'none', ...BETRAG_STIL }}
                         aria-label={`Buchungen von ${k.name}, Saldo ${centAnzeigen(k.saldoGesamtCent)}`}
                       >

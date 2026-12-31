@@ -33,9 +33,9 @@ export const HILFE = {
   },
   buchen: {
     modus:
-      'Umbuchung: Geld geht von einem Konto auf ein anderes, mit einem Betrag. Frei: beliebig viele Zeilen mit Zugang und Abgang, z. B. für mehrere Konten in einer Buchung. Alle Zugänge zusammen sind so hoch wie alle Abgänge. Konten mit Stückelung (Fächer des Safes) buchst du unter „Bargeld“ mit Münzen und Scheinen.',
-    zugangAbgang:
-      'Zugang erhöht den Kontostand, Abgang verringert ihn (statt „Soll“ und „Haben“). Die Buchung geht auf, wenn alle Zugänge zusammen so hoch sind wie alle Abgänge.',
+      'Umbuchung: Geld geht von einem Konto auf ein anderes, mit einem Betrag. Frei: beliebig viele Zeilen mit Von und Nach, z. B. für mehrere Konten in einer Buchung. Alle Von-Beträge zusammen sind so hoch wie alle Nach-Beträge. Konten mit Stückelung (Fächer des Safes) buchst du unter „Bargeld“ mit Münzen und Scheinen.',
+    vonNach:
+      '„Nach“ erhöht den Kontostand, „Von“ verringert ihn (statt „Soll“ und „Haben“). Die Buchung geht auf, wenn alle Von-Beträge zusammen so hoch sind wie alle Nach-Beträge.',
     text: 'Beschreibt, worum es geht. Der Text steht im Journal und lässt sich später nicht mehr ändern.',
     datum:
       'Das Buchungsdatum, nicht der Tag der Eingabe. Liegt es in der Zukunft, warnst du dich selbst: Du musst es dann bestätigen.',
@@ -60,9 +60,9 @@ export const HILFE = {
     bestand:
       'Der Bestand ergibt sich aus den Buchungen: wie viele Stück je Münze und Schein im Fach liegen. Er darf nie unter 0 fallen.',
     wechselnTabelle:
-      'Abgang ist, was du aus dem Fach nimmst (höchstens bis zum Bestand), Zugang, was du dafür hineinlegst. Beides muss zusammen gleich viel Geld ergeben, sonst zeigt die Seite den Unterschied. Der Betrag im Fach bleibt gleich, nur die Stückelung ändert sich; „Bestand danach“ zeigt das Ergebnis.',
+      '„Raus“ ist, was du aus dem Fach nimmst (höchstens bis zum Bestand), „Rein“, was du dafür hineinlegst. Beides muss zusammen gleich viel Geld ergeben, sonst zeigt die Seite den Unterschied. Der Betrag im Fach bleibt gleich, nur die Stückelung ändert sich; „Bestand danach“ zeigt das Ergebnis.',
     wechselnReihenfolge:
-      'Aus: Tab und Enter springen zeilenweise (Abgang 1 ct, Zugang 1 ct, Abgang 2 ct …). An: erst alle Abgang-Felder von 1 ct bis 100 €, dann alle Zugang-Felder. Die Wahl wird in diesem Browser gespeichert.',
+      'Aus: Tab und Enter springen zeilenweise (Raus 1 ct, Rein 1 ct, Raus 2 ct …). An: erst alle Raus-Felder von 1 ct bis 100 €, dann alle Rein-Felder. Die Wahl wird in diesem Browser gespeichert.',
     zaehlenSoll:
       'Soll ist der Bestand laut Buchungen, Ist das, was du tatsächlich gezählt hast. Die Differenz ist Ist minus Soll je Münze und Schein. Felder, die du leer lässt, zählen als 0.',
     zaehlenDifferenz:
@@ -221,7 +221,7 @@ export const HILFE = {
     bezahldatum:
       'Das Datum, an dem bezahlt wurde; bei Bar und Bank das Buchungsdatum. Bei einer Auslage buchst du zum Belegdatum, das Bezahldatum ist später das Datum der Erstattung und wird nicht eingegeben.',
     stueckelung:
-      'Abgang ist, was du aus dem Fach hergibst, Wechselgeld, was du zurückbekommst. Abgang minus Wechselgeld muss genau die Summe des Belegs ergeben. Der Abgang ist auf den Bestand des Fachs begrenzt.',
+      '„Raus“ ist, was du aus dem Fach hergibst, Wechselgeld, was du zurückbekommst. „Raus“ minus Wechselgeld muss genau die Summe des Belegs ergeben. „Raus“ ist auf den Bestand des Fachs begrenzt.',
     auslage:
       'Hat ein Mitglied etwas vorgestreckt, wird es als Auslage gebucht und steht auf „Offene Auslagen“, bis du es erstattest. Mehrere Belege eines Mitglieds erstattest du gemeinsam in einer Buchung, bar oder per Bank.',
     erstattung:
@@ -231,7 +231,7 @@ export const HILFE = {
     betragNegativ:
       'Ein negativer Betrag bedeutet, dass du Geld zurückbekommen hast (z. B. reine Pfandrückgabe). Die Finanzer:innen buchen das als Einlage, bis das Geld beim Verein ist.',
     leergutAnzahl:
-      'Eine positive Anzahl ist eine Rückgabe (negativer Betrag), eine negative Anzahl ist bezahltes Pfand (positiver Betrag, Zugang auf „Pfand/Leergut“).',
+      'Eine positive Anzahl ist eine Rückgabe (negativer Betrag), eine negative Anzahl ist bezahltes Pfand (positiver Betrag, geht nach „Pfand/Leergut“).',
     leergutMitglied:
       'Leergut ist eine Rückgabe: „Anzahl zurück“ mal Pfand je Stück ergibt einen negativen Betrag.',
     kopieren:

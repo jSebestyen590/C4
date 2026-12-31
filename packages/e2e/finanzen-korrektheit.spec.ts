@@ -184,8 +184,8 @@ test('Konto mit Saldo archivieren', async ({ page, request }) => {
 
     await page.goto('finanzen/buchen');
     await page.getByRole('textbox', { name: 'Buchungstext' }).fill(name);
-    await waehle(page, 'Von Konto', 'Bank (Fyrst)');
-    await waehle(page, 'Nach Konto', name);
+    await waehle(page, 'Von', 'Bank (Fyrst)');
+    await waehle(page, 'Nach', name);
     await page.getByRole('textbox', { name: 'Betrag' }).fill('1,00');
     await page.getByRole('button', { name: 'Prüfen und buchen', exact: true }).click();
     const pruefen = dialog(page, 'Buchung prüfen');

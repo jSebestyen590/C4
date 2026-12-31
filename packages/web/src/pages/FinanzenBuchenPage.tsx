@@ -46,9 +46,10 @@ import { FeldLabel, InfoHinweis } from '../InfoHinweis';
 import { HILFE } from '../finanzenHilfe';
 import { finanzenKeys, jsonOderFehler, kontoOptionen, useKonten } from '../finanzenDaten';
 import { fehlerText } from '../warenApi';
+import { erstesLeeres, useStartFokus } from '../useStartFokus';
 import { ZurueckLink } from '../ZurueckLink';
 
-const neueZeilen = (): FreieZeile[] => [leereZeile('zugang'), leereZeile('abgang')];
+const neueZeilen = (): FreieZeile[] => [leereZeile('abgang'), leereZeile('zugang')];
 
 /**
  * Create a booking: a simple Umbuchung (Von -> Nach) or a free booking with any number of lines.
@@ -95,6 +96,10 @@ export function FinanzenBuchenPage() {
     if (u.datum) setDatum(u.datum);
   }
   const optionen = kontoOptionen(wahl);
+  // The Buchungstext, or the first empty field when a link already filled it.
+  useStartFokus(!!konten.data, () =>
+    textRef.current?.value ? erstesLeeres(formRef.current) : textRef.current,
+  );
 
   const stand = { modus, von, nach, betrag, zeilen };
   const kopf = { datum, text };
@@ -276,8 +281,8 @@ export function FinanzenBuchenPage() {
               <SimpleGrid style={{ alignItems: 'end' }} cols={{ base: 1, md: 3 }} spacing="md">
                 <Select
                   selectFirstOptionOnChange
-                  label="Von Konto"
-                  description="Hier geht der Betrag ab (Abgang)."
+                  label="Von"
+                  description="Hier geht der Betrag ab."
                   placeholder="Konto suchen"
                   searchable
                   data={optionen}
@@ -290,8 +295,8 @@ export function FinanzenBuchenPage() {
                 />
                 <Select
                   selectFirstOptionOnChange
-                  label="Nach Konto"
-                  description="Hier kommt der Betrag an (Zugang)."
+                  label="Nach"
+                  description="Hier kommt der Betrag an."
                   placeholder="Konto suchen"
                   searchable
                   data={optionen}

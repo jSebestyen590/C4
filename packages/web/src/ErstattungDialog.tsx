@@ -192,7 +192,7 @@ export function ErstattungDialog({
               spalten={[
                 {
                   id: 'ab',
-                  label: summe < 0 ? 'Abgang (zurückgegeben)' : 'Abgang (gegeben)',
+                  label: summe < 0 ? 'Raus (zurückgegeben)' : 'Raus (gegeben)',
                   value: gegeben,
                   onChange: setGegeben,
                   richtung: 'ab',
@@ -200,7 +200,7 @@ export function ErstattungDialog({
                 },
                 {
                   id: 'zu',
-                  label: summe < 0 ? 'Eingang (erhalten)' : 'Wechselgeld',
+                  label: summe < 0 ? 'Rein (erhalten)' : 'Wechselgeld',
                   value: wechselgeld,
                   onChange: setWechselgeld,
                   richtung: 'zu',

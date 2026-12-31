@@ -150,7 +150,7 @@ export function abrechnungsMatrix(p: {
   }
   return [
     zeileAus('ist', 'Kasse – gezählt (Ist)', anzahlenAus(p.ist)),
-    zeileAus('delta', 'Kasse – Delta (Abgang −, Zugang +)', delta),
+    zeileAus('delta', 'Kasse – Delta (Raus −, Rein +)', delta),
     zeileAus('ziel-vorher', `${p.zielFach.name} (Ziel-Fach) vorher`, zielVorher),
     zeileAus('ziel-nachher', `${p.zielFach.name} (Ziel-Fach) nachher`, zielNachher),
     ...faecher,

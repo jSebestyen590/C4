@@ -6,11 +6,11 @@ import { BETRAG_STIL } from './finanzenDaten';
 export interface UebersichtZeile {
   key: string | number;
   konto: string;
-  /** Signed: positive = Zugang, negative = Abgang. */
+  /** Signed: positive = „Nach“, negative = „Von“. */
   betragCent: number;
 }
 
-/** Lines of a booking as words and amounts (Konto, Zugang/Abgang, Betrag), for summaries before booking. */
+/** Lines of a booking as words and amounts (Konto, Von/Nach, Betrag), for summaries before booking. */
 export function ZeilenUebersicht({ zeilen }: Readonly<{ zeilen: readonly UebersichtZeile[] }>) {
   const zugang = zeilen.filter((z) => z.betragCent > 0).reduce((s, z) => s + z.betragCent, 0);
   const abgang = -zeilen.filter((z) => z.betragCent < 0).reduce((s, z) => s + z.betragCent, 0);
@@ -19,7 +19,7 @@ export function ZeilenUebersicht({ zeilen }: Readonly<{ zeilen: readonly Uebersi
       <Table.Thead>
         <Table.Tr>
           <Table.Th>Konto</Table.Th>
-          <Table.Th>Zugang/Abgang</Table.Th>
+          <Table.Th>Von/Nach</Table.Th>
           <Table.Th style={BETRAG_STIL}>Betrag</Table.Th>
         </Table.Tr>
       </Table.Thead>
@@ -36,18 +36,18 @@ export function ZeilenUebersicht({ zeilen }: Readonly<{ zeilen: readonly Uebersi
         <Table.Tr>
           <Table.Td colSpan={2}>
             <Text fw={600} size="sm">
-              Summe Zugang
+              Summe Von
             </Text>
           </Table.Td>
-          <Table.Td style={{ ...BETRAG_STIL, fontWeight: 600 }}>{centAnzeigen(zugang)}</Table.Td>
+          <Table.Td style={{ ...BETRAG_STIL, fontWeight: 600 }}>{centAnzeigen(abgang)}</Table.Td>
         </Table.Tr>
         <Table.Tr>
           <Table.Td colSpan={2}>
             <Text fw={600} size="sm">
-              Summe Abgang
+              Summe Nach
             </Text>
           </Table.Td>
-          <Table.Td style={{ ...BETRAG_STIL, fontWeight: 600 }}>{centAnzeigen(abgang)}</Table.Td>
+          <Table.Td style={{ ...BETRAG_STIL, fontWeight: 600 }}>{centAnzeigen(zugang)}</Table.Td>
         </Table.Tr>
       </Table.Tfoot>
     </Table>

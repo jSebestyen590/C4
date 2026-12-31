@@ -33,8 +33,8 @@ describe('Journal-Richtung', () => {
   });
 
   it('labels movements with a word and the absolute amount', () => {
-    expect(bewegungText(2550)).toBe('Zugang 25,50 €');
-    expect(bewegungText(-2550)).toBe('Abgang 25,50 €');
+    expect(bewegungText(2550)).toBe('+25,50 €');
+    expect(bewegungText(-2550)).toBe('−25,50 €');
     expect(bewegungText(0)).toBe('0,00 €');
   });
 
@@ -127,7 +127,7 @@ describe('sortAusParams / sortLabel', () => {
   it('names the columns per view', () => {
     expect(sortLabel('betrag', true)).toBe('Bewegung');
     expect(sortLabel('von', false)).toBe('Von');
-    expect(sortLabel('von', true)).toBe('Gegenkonto');
+    expect(sortLabel('von', true)).toBe('Von / Nach');
     expect(sortAusParams('konten', 'asc', false)).toEqual({ spalte: 'nr', richtung: 'desc' });
     expect(sortAusParams('nach', 'asc', true)).toEqual({ spalte: 'nr', richtung: 'desc' });
   });

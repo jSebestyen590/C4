@@ -114,16 +114,14 @@ function StornoBadges({ b }: Readonly<{ b: BuchungListeDto }>) {
 
 const NEGATIV_FARBE = 'var(--mantine-color-red-7)';
 
-/** One side of a booking, truncated with ellipsis; a tooltip lists all accounts when shortened. */
-function Richtung({ konten }: Readonly<{ konten: BuchungRichtungDto[] }>) {
+/**
+ * One side of a booking, wrapping long account names; a tooltip lists all accounts when shortened.
+ * `wort` ("Von" / "Nach") leads the other side in an account statement.
+ */
+function Richtung({ konten, wort }: Readonly<{ konten: BuchungRichtungDto[]; wort?: string }>) {
   const { namen, weitere } = richtungKurz(konten);
   const text =
     namen.length === 0 ? '–' : namen.join(', ') + (weitere > 0 ? ` + ${weitere} weitere` : '');
-  const inhalt = (
-    <Text span inline style={{ display: 'block', minWidth: 0 }} truncate="end">
-      {text}
-    </Text>
-  );
   return (
     <Tooltip
       multiline
@@ -131,15 +129,16 @@ function Richtung({ konten }: Readonly<{ konten: BuchungRichtungDto[] }>) {
       label={richtungZeilen(konten).map((z) => (
         <div key={z}>{z}</div>
       ))}
-      disabled={weitere === 0 && text.length < 30}
+      disabled={weitere === 0}
       events={{ hover: true, focus: true, touch: true }}
     >
-      {inhalt}
+      <Text span inline miw={100} style={{ display: 'block', overflowWrap: 'anywhere' }}>
+        {wort ? `${wort} ${text}` : text}
+      </Text>
     </Tooltip>
   );
 }
 
-/** Account-statement amount: the word says the direction, red and bold only add to it. */
 /** The entry's amount, with the total of all lines below it when transit accounts differ. */
 function Betrag({ b }: Readonly<{ b: BuchungListeDto }>) {
   return (
@@ -154,6 +153,7 @@ function Betrag({ b }: Readonly<{ b: BuchungListeDto }>) {
   );
 }
 
+/** Account-statement amount: the sign says the direction, red and bold only add to it. */
 function Bewegung({ cent }: Readonly<{ cent: number }>) {
   return (
     <Text
@@ -436,11 +436,18 @@ export function FinanzenJournalPage() {
                         <StornoBadges b={b} />
                       </Group>
                     </Table.Td>
-                    <Table.Td style={{ maxWidth: 0, width: 160 }}>
-                      <Richtung konten={b.konto && b.konto.betragCent < 0 ? b.zugang : b.abgang} />
+                    <Table.Td w={160}>
+                      {b.konto ? (
+                        <Richtung
+                          konten={b.konto.betragCent < 0 ? b.zugang : b.abgang}
+                          wort={b.konto.betragCent < 0 ? 'Nach' : 'Von'}
+                        />
+                      ) : (
+                        <Richtung konten={b.abgang} />
+                      )}
                     </Table.Td>
                     {!b.konto && (
-                      <Table.Td style={{ maxWidth: 0, width: 160 }}>
+                      <Table.Td w={160}>
                         <Richtung konten={b.zugang} />
                       </Table.Td>
                     )}

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { Anrede } from './anrede';
+import { centAnzeigen } from './geld';
 import { GENESIS_HASH, kanonischJson, sha256Hex, type Kanonisch } from './kette';
 import { name } from './bausteine';
 import { euerZeileSchema, kontoHatEuerZeile, type EuerZeile } from './finanzenEuer';
@@ -240,11 +241,8 @@ export interface PruefKonto {
   hatUnterkonten?: boolean;
 }
 
-/** `1250` -> `12,50 €` (plain space), for error messages. */
-export const formatEuro = (c: number) =>
-  new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' })
-    .format(c / 100)
-    .replaceAll(String.fromCharCode(160), ' ');
+/** Same as `centAnzeigen`, for error messages and booking texts. */
+export const formatEuro = centAnzeigen;
 const eur = formatEuro;
 
 /**
@@ -381,6 +379,15 @@ export function pruefeBuchung(
 }
 
 // ----- Plausibility warnings per account kind
+
+/**
+ * Whether a balance has the unusual sign for its account kind (the same rules as `saldoWarnungen`):
+ * Bargeld, Bank and Aufwand below 0, Erlöse in the minus (positive). Durchlauf and Neutral never.
+ */
+export function saldoUngewoehnlich(art: KontoArt, saldoCent: number): boolean {
+  if (art === 'bargeld' || art === 'bank' || art === 'aufwand') return saldoCent < 0;
+  return art === 'erloes' && saldoCent > 0;
+}
 
 /** An account with its current balance, for `saldoWarnungen`. */
 export interface SaldoKonto {
@@ -777,7 +784,7 @@ export async function pruefeArchiv(
 
 /**
  * Parses an euro amount typed by a user into whole cent: `12,5` -> 1250, `1.234,56` -> 123456,
- * `-3` -> -300, `12.50` -> 1250; a plain number is rounded to cent. `null` when it is not a valid
+ * `-3` or `−3` -> -300, `12.50` -> 1250; a plain number is rounded to cent. `null` when it is not a valid
  * amount with at most two decimals. A dot without comma followed by exactly three digits counts as
  * thousands separator (`1.234` = 1234 EUR).
  */
@@ -785,7 +792,7 @@ export function euroZuCent(eingabe: string | number): number | null {
   if (typeof eingabe === 'number') {
     return Number.isFinite(eingabe) ? Math.round(eingabe * 100) : null;
   }
-  let t = eingabe.replaceAll('€', '').replace(/\s+/g, '');
+  let t = eingabe.replaceAll('€', '').replaceAll('−', '-').replace(/\s+/g, '');
   if (t.includes(',')) t = t.replaceAll('.', '').replace(',', '.');
   else if (/^[+-]?\d{1,3}(\.\d{3})+$/.test(t)) t = t.replaceAll('.', '');
   const m = /^([+-]?)(\d+)(?:\.(\d{1,2}))?$/.exec(t);

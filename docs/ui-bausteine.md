@@ -95,6 +95,11 @@ Dialoge und Hinweise, Wörter, Rich-Text und Vollbild-Overlays, Sortieren, Entw�
   rechts, tabular-nums) zur Auswahl aus einer Betragsliste. `<BetragAuswahl pool value onChange kannVerwalten laedt>`;
   Reihenfolge = Pool, Werte, die nicht mehr im Pool stehen, mit „nicht mehr in den Vorgaben“ (nur abwählbar); leerer Pool: Hinweis
   mit Link zur Pflege. Genutzt beim Anlegen und „Beträge anpassen“ eines Kontingents.
+- `centAnzeigen` (`@c4/shared`): Cent als `3,10 €`, negativ mit „−“ (U+2212); kein eigenes Vorzeichen davorbauen (nur „+“, wo
+  eines stehen soll). `formatEuro` ist dasselbe; `euroZuCent` liest „−“ wie „-“. CSV: `betragCsv`, Eingabefeld: `centZuEuroText`.
+- `useStartFokus(bereit, ziel)` (`useStartFokus.ts`): fokussiert beim Laden einmal ein Feld, nur am Desktop
+  (`(pointer: fine)` und ab 48em, `amDesktop`); `erstesLeeres(form)` liefert das erste leere `data-nav`-Feld.
+  Genutzt auf Buchen, den Bargeld-Formularen und den Abrechnungen.
 - `StueckelungFeld` (`StueckelungFeld.tsx`): Bargeld-Stückelung.
 
 ## Datum und Zeit
@@ -179,6 +184,9 @@ Dialoge und Hinweise, Wörter, Rich-Text und Vollbild-Overlays, Sortieren, Entw�
   (`protokoll/SitzungsthemaBaustein.tsx`, beide Buttons stehen auch auf dem Handy in einer Zeile) und über `OffeneThemen`
   (`protokoll/OffeneThemen.tsx`: Liste offener Themen unter der Gliederung mit „Einfügen“ bzw. Badge „Im Protokoll“). `MitgliedName`
   (`themen/ThemaAnzeige.tsx`): Name als `StatusName` ohne Link (Einreicher:in, Schließer:in). Siehe [themen.md](./themen.md).
+- Zweite Navigationsebene (Desktop): `NavGruppe` nimmt `zusatz` (weitere Einträge unter den Kindern); `FinanzenUntermenue.tsx`
+  zeigt damit die Gruppen aus `finanzenGruppen.ts`. Bei verschachtelten Pfaden bestimmt `aktivesZiel` (`navigation.ts`) den
+  einen aktiven Eintrag (längster Pfad, Query-Treffer zuerst, zusätzliche Pfade in `auch`).
 - Ausklappbarer Navigationseintrag (`NavGruppe` in `AppLayout.tsx`, Logik `navigation.ts`: `navSichtbar`, `pfadAktiv`, `aktivesKind`, `kindAktiv`): Eintrag mit
   `kinder` (z. B. „Sitzungen“ > Protokolle, Themen, Todos). Gruppe mit eigener Seite (`to`, z. B. „Kalender“ > Privatpartys,
   „Lager“ > Inventar, Verleih, Waren, „Finanzen“ > Mein Buch, Meine Belege): `show` gilt nur für diese Seite, Klick auf den Namen führt dorthin; ohne

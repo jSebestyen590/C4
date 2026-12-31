@@ -63,7 +63,7 @@ describe('archivierenFehler', () => {
     expect(archivierenFehler(konto({ saldoCent: 1250 }))).toBe(
       'Das Konto „Fach A“ hat noch einen Saldo von 12,50 €. Buche ihn zuerst um.',
     );
-    expect(archivierenFehler(konto({ saldoCent: -5 }))).toContain('-0,05 €');
+    expect(archivierenFehler(konto({ saldoCent: -5 }))).toContain('−0,05 €');
   });
 
   it('refuses a remaining Stückelung even at balance 0', () => {

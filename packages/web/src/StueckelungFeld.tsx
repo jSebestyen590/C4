@@ -39,7 +39,7 @@ const FUSS: CSSProperties = { ...ZELLE, borderBottom: 'none', fontWeight: 600 };
  * Typed counts per denomination (1 ct up to 100 EUR), one integer field per row and count column.
  * Single column (`value`/`onChange`): optional stock column (`bestand`, `bestandLabel`) and the
  * difference to it, `begrenzen` makes a count above the stock a field error. Several columns
- * (`spalten`, e.g. Abgang and Zugang when changing money): stock, one column each and the stock
+ * (`spalten`, e.g. Raus and Rein when changing money): stock, one column each and the stock
  * afterwards. It looks like a table (CSS grid with explicit cell positions), but the fields are
  * emitted in the walking order (`reihenfolge`: row by row or column by column), so Tab, the iOS
  * keyboard arrows, Enter (`data-nav`) and screen readers all follow it. The footer sums live.
@@ -211,7 +211,7 @@ export function StueckelungFeld({
         'f-diff',
         FUSS_ZEILE,
         diffSp,
-        diffSumme === 0 ? '–' : `${diffSumme > 0 ? '+' : '−'}${centAnzeigen(Math.abs(diffSumme))}`,
+        diffSumme === 0 ? '–' : `${diffSumme > 0 ? '+' : ''}${centAnzeigen(diffSumme)}`,
         FUSS,
         diffSumme === 0 ? undefined : diffSumme > 0 ? 'teal' : 'red',
       ),
