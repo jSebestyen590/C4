@@ -415,7 +415,7 @@ test.describe('Themen im Protokoll', () => {
     // 4: Entwurf löschen
     await page.keyboard.press('Escape');
     await expect(drawer).toBeHidden();
-    await menueAktion(page, 'Weitere Aktionen', 'Löschen');
+    await page.getByRole('button', { name: 'Löschen', exact: true }).click();
     await bestaetigen(page, 'Protokoll löschen', 'Löschen');
     await expect(page).toHaveURL(/\/protokolle$/);
   });

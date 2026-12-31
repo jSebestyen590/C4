@@ -29,7 +29,7 @@ import {
   IconTrash,
 } from '@tabler/icons-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   heuteBerlin,
@@ -566,7 +566,13 @@ function Formular({
   umfrage,
   typ,
   schulung,
-}: Readonly<{ umfrage?: UmfrageDetailDto; typ: UmfrageTyp; schulung?: SchulungVorgabe }>) {
+  onGeaendert,
+}: Readonly<{
+  umfrage?: UmfrageDetailDto;
+  typ: UmfrageTyp;
+  schulung?: SchulungVorgabe;
+  onGeaendert?: (geaendert: boolean) => void;
+}>) {
   const api = useApi();
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -608,7 +614,11 @@ function Formular({
   const [fehler, setFehler] = useState<string | null>(null);
   const [laeuft, setLaeuft] = useState(false);
   const [betroffene, setBetroffene] = useState<number | null>(null);
-  const warnung = useVerwerfenWarnung(istGeaendert({ w, einladenMonate, einladenEm }, start));
+  const geaendert = istGeaendert({ w, einladenMonate, einladenEm }, start);
+  const warnung = useVerwerfenWarnung(geaendert);
+  useEffect(() => {
+    onGeaendert?.(geaendert);
+  }, [geaendert, onGeaendert]);
   const set = <K extends keyof Werte>(k: K, v: Werte[K]) => setW((alt) => ({ ...alt, [k]: v }));
 
   const kategorien = useEventKategorien({ eigeneFehlermeldung: false });
@@ -927,6 +937,12 @@ export function UmfrageFormularPage() {
   // always a scheduling poll with a Kategorie.
   const [gewaehlt, setTyp] = useState<UmfrageTyp | null>(null);
   const typ = schulungId ? 'termin' : gewaehlt;
+  const [geaendert, setGeaendert] = useState(false);
+  const [typFrage, setTypFrage] = useState(false);
+  const typWechseln = () => {
+    setGeaendert(false);
+    setTyp(null);
+  };
   return (
     <Stack maw={720}>
       <ZurueckLink
@@ -943,7 +959,11 @@ export function UmfrageFormularPage() {
           <Text fw={600} style={{ flex: '1 1 auto', minWidth: 0 }}>
             {UMFRAGE_TYPEN.find((t) => t.typ === typ)?.titel}
           </Text>
-          <Button variant="subtle" style={{ flexShrink: 0 }} onClick={() => setTyp(null)}>
+          <Button
+            variant="subtle"
+            style={{ flexShrink: 0 }}
+            onClick={() => (geaendert ? setTypFrage(true) : typWechseln())}
+          >
             Anderen Typ wählen
           </Button>
         </Group>
@@ -973,7 +993,17 @@ export function UmfrageFormularPage() {
           }}
         />
       )}
-      {!id && typ && !schulungId && <Formular key={typ} typ={typ} />}
+      {!id && typ && !schulungId && <Formular key={typ} typ={typ} onGeaendert={setGeaendert} />}
+      {typFrage && (
+        <BestaetigenDialog
+          titel="Eingaben verwerfen?"
+          bestaetigenText="Verwerfen"
+          onClose={() => setTypFrage(false)}
+          onBestaetigt={async () => typWechseln()}
+        >
+          <Text>Beim Wechsel des Typs gehen deine Eingaben verloren.</Text>
+        </BestaetigenDialog>
+      )}
     </Stack>
   );
 }

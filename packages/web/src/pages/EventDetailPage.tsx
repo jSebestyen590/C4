@@ -17,7 +17,6 @@ import {
   IconBan,
   IconChevronDown,
   IconConfetti,
-  IconEdit,
   IconPhoto,
   IconPlayerPlay,
   IconShare,
@@ -38,7 +37,7 @@ import {
   type SchichtDto,
 } from '@c4/shared';
 import { useApi } from '../api';
-import { AktionsMenue } from '../AktionsMenue';
+import { DetailAktionen, TitelZeile } from '../AktionsMenue';
 import { useAuth } from '../auth';
 import { BestaetigenDialog } from '../BestaetigenDialog';
 import { DienstEintragenModal, type EintragModus } from '../DienstEintragenModal';
@@ -140,8 +139,37 @@ export function EventDetailPage() {
   return (
     <Stack maw={800} gap="md">
       {rueckweg}
-      <Group justify="space-between" align="flex-start" wrap="nowrap" gap="xs">
-        <Stack gap={4} w="100%" style={{ minWidth: 0 }}>
+      <TitelZeile
+        aktionen={
+          <DetailAktionen
+            bearbeiten={{ to: `/kalender/events/${e.id}/bearbeiten`, sichtbar: darfBearbeiten }}
+            label="Event-Aktionen"
+            aktionen={[
+              {
+                text: 'Absagen',
+                icon: <IconBan size={18} />,
+                onClick: () => setDialog({ art: 'absagen' }),
+                sichtbar: darfBearbeiten && !e.abgesagt && !schulungAbgeschlossen,
+              },
+              {
+                text: 'Wieder aufnehmen',
+                icon: <IconPlayerPlay size={18} />,
+                onClick: () => void absageSetzen(false),
+                sichtbar: darfBearbeiten && e.abgesagt,
+              },
+              {
+                text: 'Löschen',
+                icon: <IconTrash size={18} />,
+                color: 'red',
+                trenner: true,
+                onClick: () => setDialog({ art: 'loeschen' }),
+                sichtbar: darfBearbeiten && !hatDienste && !schulungAbgeschlossen,
+              },
+            ]}
+          />
+        }
+      >
+        <Stack gap={4} style={{ minWidth: 0 }}>
           <Title
             order={2}
             td={e.abgesagt ? 'line-through' : undefined}
@@ -162,38 +190,7 @@ export function EventDetailPage() {
             )}
           </Group>
         </Stack>
-        <AktionsMenue
-          label="Event-Aktionen"
-          aktionen={[
-            {
-              text: 'Bearbeiten',
-              icon: <IconEdit size={18} />,
-              onClick: () => void navigate(`/kalender/events/${e.id}/bearbeiten`),
-              sichtbar: darfBearbeiten,
-            },
-            {
-              text: 'Absagen',
-              icon: <IconBan size={18} />,
-              onClick: () => setDialog({ art: 'absagen' }),
-              sichtbar: darfBearbeiten && !e.abgesagt && !schulungAbgeschlossen,
-            },
-            {
-              text: 'Wieder aufnehmen',
-              icon: <IconPlayerPlay size={18} />,
-              onClick: () => void absageSetzen(false),
-              sichtbar: darfBearbeiten && e.abgesagt,
-            },
-            {
-              text: 'Löschen',
-              icon: <IconTrash size={18} />,
-              color: 'red',
-              trenner: true,
-              onClick: () => setDialog({ art: 'loeschen' }),
-              sichtbar: darfBearbeiten && !hatDienste && !schulungAbgeschlossen,
-            },
-          ]}
-        />
-      </Group>
+      </TitelZeile>
 
       {e.abgesagt && (
         <Alert color="gray" title="Abgesagt">

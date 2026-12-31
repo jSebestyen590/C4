@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import type { PrivatpartyDetailDto } from '@c4/shared';
 import { PrivatpartyPersonFormular } from './PrivatpartyPersonFormular';
 import { usePrivatpartyPersonen } from './privatpartyDaten';
+import { useVerwerfenWarnung } from './useVerwerfenWarnung';
 
 /**
  * Shown for an entry created from a mail that has no person yet: the sender, and picking or creating
@@ -15,6 +16,8 @@ export function PrivatpartyPersonZuordnen({ p }: Readonly<{ p: PrivatpartyDetail
   const absender = p.nachrichten.find((n) => n.richtung === 'ein');
   const [wahl, setWahl] = useState<string | null>(null);
   const [neu, setNeu] = useState(false);
+  const [personGeaendert, setPersonGeaendert] = useState(false);
+  const warnung = useVerwerfenWarnung(personGeaendert);
   const vorschlag = (personen.data ?? []).find(
     (x) => x.email && p.mailAdresse && x.email.toLowerCase() === p.mailAdresse.toLowerCase(),
   );
@@ -72,9 +75,11 @@ export function PrivatpartyPersonZuordnen({ p }: Readonly<{ p: PrivatpartyDetail
         <PrivatpartyPersonFormular
           vorgabe={{ name: absender?.vonName, email: p.mailAdresse }}
           onClose={() => setNeu(false)}
-          onGespeichert={weiter}
+          onGespeichert={(id) => warnung.ohneWarnung(() => weiter(id))}
+          onGeaendert={setPersonGeaendert}
         />
       )}
+      {warnung.dialog}
     </Stack>
   );
 }

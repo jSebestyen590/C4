@@ -415,7 +415,7 @@ export function BelegDateiFeld({
                 >
                   Andere Datei
                 </Button>
-                <Button variant="subtle" color="red" onClick={onEntfernen} disabled={gesperrt}>
+                <Button variant="light" color="red" onClick={onEntfernen} disabled={gesperrt}>
                   Entfernen
                 </Button>
               </Group>

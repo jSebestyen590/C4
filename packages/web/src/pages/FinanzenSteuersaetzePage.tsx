@@ -124,12 +124,12 @@ function ZeitraumFormular({ onFertig }: Readonly<{ onFertig: () => void }>) {
             {fehlerText(anlegen.error, 'Der Zeitraum konnte nicht angelegt werden.')}
           </Alert>
         )}
-        <Group>
-          <Button size="md" onClick={senden} loading={anlegen.isPending}>
-            Anlegen
-          </Button>
+        <Group grow preventGrowOverflow={false}>
           <Button size="md" variant="default" onClick={onFertig}>
             Abbrechen
+          </Button>
+          <Button size="md" onClick={senden} loading={anlegen.isPending}>
+            Anlegen
           </Button>
         </Group>
       </Stack>
@@ -162,7 +162,7 @@ export function FinanzenSteuersaetzePage() {
   const Loeschen = ({ z }: Readonly<{ z: SteuersatzZeitraumDto }>) =>
     darfVerwalten && z.loeschbar ? (
       <Button
-        variant="subtle"
+        variant="light"
         color="red"
         size="md"
         leftSection={<IconTrash size={18} />}

@@ -43,8 +43,7 @@ test('Inventur starten und verwerfen', async ({ page, request }) => {
       }
     });
 
-    await page.getByRole('button', { name: 'Inventur-Aktionen' }).click();
-    await page.getByRole('menuitem', { name: 'Inventur verwerfen' }).click();
+    await page.getByRole('button', { name: 'Inventur verwerfen' }).click();
     await dialog(page, 'Inventur verwerfen?').getByRole('button', { name: 'Verwerfen' }).click();
 
     await expect(page).toHaveURL(/\/lager$/);

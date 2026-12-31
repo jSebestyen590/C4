@@ -166,7 +166,7 @@ export function BilderEinrichtungPage() {
             Mit Microsoft verbinden
           </Button>
           {daten.verbunden && (
-            <Button color="red" variant="outline" onClick={() => setTrennen(true)}>
+            <Button color="red" variant="light" onClick={() => setTrennen(true)}>
               Trennen
             </Button>
           )}

@@ -87,8 +87,7 @@ test('Ausleihe: Beginn nach Rückgabe', async ({ page, request }) => {
     await expect(page.getByText(/^Zurück am /)).toHaveCount(1);
     await expect(haken).toHaveCount(1);
 
-    await page.getByRole('button', { name: /^Aktionen für die Ausleihe/ }).click();
-    await page.getByRole('menuitem', { name: 'Bearbeiten' }).click();
+    await page.getByRole('link', { name: 'Bearbeiten', exact: true }).click();
     // Solange etwas offen ist, öffnet „Bearbeiten“ die ganze Seite (mit Bestätigung).
     await expect(page.getByRole('heading', { name: 'Ausleihe bearbeiten' })).toBeVisible();
     await page.getByLabel('Zeitpunkt').fill(`${datumIso(1)}T10:00`);

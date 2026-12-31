@@ -73,6 +73,6 @@ Mobile first, kein Recht für die Routen (`RequireUsername`).
 
 - `/feedback`: Liste mit Umschalter Offen/Abgeschlossen, Karten mit Titel, Art, Ersteller:in, Datum, Anzahl Kommentare; Button „Feedback geben“. Erreichbar über den Eintrag „Feedback“ im Profilmenü (das Kopfleisten-Icon führt direkt zum Formular).
 - `/feedback/neu`: Formular (Art, Titel, Text, Bild); oben der Link „Alle Feedbacks“. Die Seite kommt aus dem Router-State des Kopfleisten-Links, das Gerät wird beim Absenden gelesen. Nach dem Speichern `replace` auf die Detailseite.
-- `/feedback/:id`: Kopf, Text, Bild (antippen = groß), Aktionsmenü (Bearbeiten/Löschen für Ersteller:in, Abschließen/Wieder öffnen für Verwalter:innen mit optionalem Kommentar), Verlauf, Kommentarfeld (nur offen).
+- `/feedback/:id`: Kopf, Text, Bild (antippen = groß), Aktionen (Bearbeiten als Knopf und Löschen im Menü für Ersteller:in, Abschließen/Wieder öffnen für Verwalter:innen mit optionalem Kommentar; ist das die einzige Aktion, als Knopf), Verlauf, Kommentarfeld (nur offen).
 - `/feedback/:id/bearbeiten`: Formular mit den Werten; bei fremdem oder abgeschlossenem Feedback nur ein Hinweis statt des Formulars.
 - Die Liste hat keinen eigenen Menüpunkt; man erreicht sie über „Alle Feedbacks“ im Formular und die Detailseiten.

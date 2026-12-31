@@ -1,4 +1,4 @@
-import { Alert, Button, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Alert, Button, Stack, Text, TextInput, Title, Group } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
@@ -98,18 +98,20 @@ export function EmailAendern({ email }: Readonly<{ email: string }>) {
               onChange={(e) => setNeu(e.currentTarget.value)}
             />
             {fehler && <Alert color="red">{fehler}</Alert>}
-            <Button type="submit" loading={anfordern.isPending} fullWidth>
-              Code senden
-            </Button>
-            <Button
-              variant="subtle"
-              onClick={() => {
-                setFehler(null);
-                setSchritt('anzeigen');
-              }}
-            >
-              Abbrechen
-            </Button>
+            <Group grow preventGrowOverflow={false}>
+              <Button
+                variant="default"
+                onClick={() => {
+                  setFehler(null);
+                  setSchritt('anzeigen');
+                }}
+              >
+                Abbrechen
+              </Button>
+              <Button type="submit" loading={anfordern.isPending}>
+                Code senden
+              </Button>
+            </Group>
           </Stack>
         </form>
       )}

@@ -1343,7 +1343,7 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
                 {eingereicht ? (
                   <Button
                     type="button"
-                    variant="subtle"
+                    variant="light"
                     color="red"
                     onClick={() => setEinreichungVerwerfen(true)}
                   >
@@ -1353,7 +1353,7 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
                   <Button
                     component={Link}
                     to={posteingangPfad(entwurf.data.id)}
-                    variant="subtle"
+                    variant="light"
                     color="red"
                   >
                     Im Posteingang verwerfen
@@ -1361,7 +1361,7 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
                 ) : (
                   <Button
                     type="button"
-                    variant="subtle"
+                    variant="light"
                     color="red"
                     onClick={() => {
                       if (entwurfId.current) return setVerwerfen(true);

@@ -122,7 +122,7 @@ test('Feedback mit Bild am Handy anlegen und bearbeiten', async ({ browser, requ
     await page.getByRole('link', { name: new RegExp(titel) }).click();
     await expect(page).toHaveURL(new RegExp(`/feedback/${id}$`));
 
-    await aktion(page, 'Bearbeiten');
+    await page.getByRole('link', { name: 'Bearbeiten', exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/feedback/${id}/bearbeiten$`));
     await expect(page.getByRole('heading', { name: 'Feedback bearbeiten' })).toBeVisible();
     await expect(page.getByLabel('Titel')).toHaveValue(titel);
@@ -231,8 +231,8 @@ test('Feedback abschließen und wieder öffnen', async ({ page, browser, request
     await p3.goto('todos');
     await meldungenSchliessen(p3);
     await feedbackOeffnen(p3, titel);
+    await expect(p3.getByRole('link', { name: 'Bearbeiten', exact: true })).toBeVisible();
     await p3.getByRole('button', { name: 'Feedback-Aktionen' }).click();
-    await expect(p3.getByRole('menuitem', { name: 'Bearbeiten' })).toBeVisible();
     await expect(p3.getByRole('menuitem', { name: 'Löschen' })).toBeVisible();
     await expect(p3.getByRole('menuitem', { name: 'Abschließen' })).toHaveCount(0);
     await p3.keyboard.press('Escape');
@@ -240,11 +240,10 @@ test('Feedback abschließen und wieder öffnen', async ({ page, browser, request
     await page.goto('todos');
     await meldungenSchliessen(page);
     await feedbackOeffnen(page, titel);
-    await page.getByRole('button', { name: 'Feedback-Aktionen' }).click();
-    await expect(page.getByRole('menuitem', { name: 'Abschließen' })).toBeVisible();
-    await expect(page.getByRole('menuitem', { name: 'Bearbeiten' })).toHaveCount(0);
-    await expect(page.getByRole('menuitem', { name: 'Löschen' })).toHaveCount(0);
-    await page.getByRole('menuitem', { name: 'Abschließen' }).click();
+    // Nur eine Aktion: Knopf statt Menü.
+    await expect(page.getByRole('link', { name: 'Bearbeiten', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Feedback-Aktionen' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Abschließen', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Feedback abschließen?' });
     await expect(dialog.getByLabel('Kommentar (optional)')).toBeVisible();
     await dialog.getByLabel('Kommentar (optional)').fill('E2E erledigt');
@@ -272,14 +271,14 @@ test('Feedback abschließen und wieder öffnen', async ({ page, browser, request
     await status.getByText('Abgeschlossen').click();
     await page.getByRole('link', { name: new RegExp(titel) }).click();
 
-    await aktion(page, 'Wieder öffnen');
+    await page.getByRole('button', { name: 'Wieder öffnen', exact: true }).click();
     await bestaetigen(page, 'Feedback wieder öffnen?', 'Wieder öffnen');
     await expect(page.getByText('Offen', { exact: true })).toBeVisible();
     await expect(page.getByText(/Testuser2 hat das Feedback wieder geöffnet/)).toBeVisible();
     await expect(page.getByLabel('Kommentar schreiben')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Kommentieren' })).toBeVisible();
 
-    await aktion(page, 'Abschließen');
+    await page.getByRole('button', { name: 'Abschließen', exact: true }).click();
     await bestaetigen(page, 'Feedback abschließen?', 'Abschließen');
     await expect(page.getByText('Abgeschlossen', { exact: true }).first()).toBeVisible();
     await expect(page.getByText(/Testuser2 hat das Feedback abgeschlossen/)).toHaveCount(2);
@@ -290,6 +289,7 @@ test('Feedback abschließen und wieder öffnen', async ({ page, browser, request
     await feedbackOeffnen(p3, titel, true);
     await expect(p3.getByText('Abgeschlossen', { exact: true }).first()).toBeVisible();
     await expect(p3.getByRole('button', { name: 'Feedback-Aktionen' })).toHaveCount(0);
+    await expect(p3.getByRole('link', { name: 'Bearbeiten', exact: true })).toHaveCount(0);
     await expect(p3.getByLabel('Kommentar schreiben')).toHaveCount(0);
     expect(konsole()).toEqual([]);
   } finally {

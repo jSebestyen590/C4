@@ -149,7 +149,14 @@ Dialoge und Hinweise, Wörter, Rich-Text und Vollbild-Overlays, Sortieren, Entw�
 - `ZurueckLink` (`ZurueckLink.tsx`): Zurück-Link am Seitenanfang; Rücksprung-Ziele über `ruecksprung.ts`.
 - `AktionsMenue` (`AktionsMenue.tsx`): „…“-Menü; Einträge vom Typ `Aktion` (`text`, `icon`, `onClick`, `color`,
   `disabled`, `sichtbar`, `primaer`, `trenner`, `beschreibung` = kleiner grauer Untertitel im Menüpunkt), rendert nichts ohne Einträge.
-  Genutzt auch als Kopf-Menü „Weitere Kalender-Seiten“ auf `/kalender`.
+  Genutzt auch als Kopf-Menü „Weitere Kalender-Seiten“ auf `/kalender`. Hätte eine Listenzeile immer nur einen
+  Eintrag, kommt stattdessen ein Knopf mit Text (ohne Platz: `ActionIcon size={42}` mit sprechendem `aria-label`);
+  haben nur manche Zeilen einen Eintrag, bleibt das Menü, damit die Zeilen gleich aussehen.
+- `DetailAktionen` / `TitelZeile` (`AktionsMenue.tsx`): Aktionen in der Titelzeile einer Detailseite. Props `bearbeiten`
+  (`{ to }` als Link oder `{ onClick }`, optional `sichtbar`), `aktionen` (`Aktion[]`), `label` (des Menüs). Mit
+  „Bearbeiten“ steht es als Knopf da und alle weiteren Aktionen (auch nur Löschen) im „…“-Menü daneben; ohne
+  „Bearbeiten“ wird eine einzige Aktion zum Knopf mit Text (rot `light`, sonst `default`), ab zwei ein Menü.
+  `TitelZeile` (`children`, `aktionen`) lässt die Aktionen unter einen langen Titel umbrechen.
 - `KommentarListe` (`themen/KommentarListe.tsx`): Kommentare unter einem Eintrag: Liste (Verfasser:in als `StatusName` ohne Link, Zeit,
   „bearbeitet“), Eingabe unten (`Textarea` + „Kommentieren“), eigene bearbeiten, eigene bzw. mit Recht löschen über `AktionsMenue`.
   Props `kommentare` (`ThemaKommentarDto[]`), `onKommentieren`, `onAendern`, `onLoeschen` (async, Fehler erscheinen am Feld bzw.
@@ -218,6 +225,17 @@ Dialoge und Hinweise, Wörter, Rich-Text und Vollbild-Overlays, Sortieren, Entw�
 - `AdressenFeld` (`AdressenFeld.tsx`): Liste von E-Mail-Adressen als Chips (An, CC). Komma, Semikolon, Leerzeichen, Zeilenumbruch und Enter machen den Text sofort zum Eintrag, auch mit Handytastatur und beim Einfügen; Duplikate fallen weg. Prüfung über `fehler`. Für Adresslisten statt `TagsInput` verwenden.
 - `RechnungVersandDialog` (`RechnungVersandDialog.tsx`): Dialog „Rechnung senden“ in zwei Schritten (Bearbeiten, dann Vorschau, dann „Senden“). Adressen (An, CC) als `TagsInput`, geprüft mit `rechnungVersandLogik.ts` (gültige E-Mail, Anzahl); „Vorschau“ ist erst mit Adresse, Betreff und Nachricht aktiv. Adressen werden sofort beim Tippen zum Eintrag (Komma, Semikolon, Leerzeichen, Enter, Einfügen mehrerer; `adressenUebernehmen`, weil Mantines `splitChars` nur im keydown wirkt, das Handytastaturen nicht melden); Buttons in der festen `ModalFussleiste`, Sendefehler stehen in der Leiste; beim Senden sind Eingaben und Knöpfe gesperrt. Dazu `RechnungVersandManuellDialog` („Als versendet markieren“ mit optionaler Notiz). Genutzt auf `FinanzenRechnungDetailPage`.
 - `RechnungVersandListe` (`RechnungVersandListe.tsx`): Verlauf der Versände einer Rechnung als Karten (in allen Breiten): Art, Zeit, `StatusName` der sendenden Person (bewusst ohne Link), An/CC, Betreff, Fehler als Badge, Text im `Spoiler`.
+
+- **Knopf-Reihenfolge:** Abbrechen bzw. die sichere Wahl („Weiter bearbeiten“, „Bleiben“, `variant="default"`) links,
+  die Hauptaktion rechts, in `<Group grow preventGrowOverflow={false}>` (rechtsbündige Zeilen ohne `grow` sind auch
+  in Ordnung). Zwei Knöpfe stehen nebeneinander. Ausnahme: Bei drei Wahlmöglichkeiten (Serien-Fragen) stehen sie
+  untereinander, Abbrechen zuletzt.
+- **Löschknöpfe:** Auslöser mit Text, die löschen, entfernen, verwerfen, stornieren, ablehnen oder absagen, sind
+  `color="red" variant="light"`; der Bestätigungsknopf im Dialog ist gefüllt rot, `ActionIcon`s bleiben `subtle`.
+  Kein Löschknopf in diesem Sinn: „Verwerfen“ der Angebote-Merkliste (setzt nur die ungespeicherten Änderungen zurück).
+- **Verlustwarnung in einem Dialog:** Schließen (X, Escape, daneben, Abbrechen) fragt bei Änderungen per
+  `BestaetigenDialog` als Geschwister nach; `PrivatpartyPersonFormular` meldet den Stand zusätzlich über `onGeaendert`
+  an die Seite, die damit ihr `useVerwerfenWarnung` füttert.
 
 ## Wörter
 

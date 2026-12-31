@@ -62,11 +62,11 @@ export function ProtokollNeuPage() {
         <Alert color="yellow">
           <Text>
             Es gibt keine Sitzung ohne Protokoll. Eine Sitzung ist ein Event, dessen Kategorie in
-            der Kalender-Einstellungen als „Sitzung mit Protokoll“ markiert ist.
+            den Kalender-Einstellungen als „Sitzung mit Protokoll“ markiert ist.
           </Text>
           {can('kalender:einrichten') && (
             <Anchor component={Link} to="/kalender/einrichtung">
-              Zur Kalender-Einstellungen
+              Zu den Kalender-Einstellungen
             </Anchor>
           )}
         </Alert>

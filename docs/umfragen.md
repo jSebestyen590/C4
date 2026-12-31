@@ -47,7 +47,7 @@ Abschnitte: Invarianten, Dateien, Formular, Regeln, Terminfindung, Bearbeiten, B
 ## Formular
 
 Das Formular „Umfrage anlegen“ ist zweistufig: zuerst wählt man den Typ, danach erscheint das passende Formular
-(„Anderen Typ wählen“ führt zurück). Beim Bearbeiten steht der Typ fest. Antworten lassen sich am Griff per Drag-and-drop
+(„Anderen Typ wählen“ führt zurück, bei geänderten Eingaben mit Rückfrage). Beim Bearbeiten steht der Typ fest. Antworten lassen sich am Griff per Drag-and-drop
 umsortieren (`SortierbareListe`); Termine sortiert die App selbst. Bei der Terminfindung mit Event
 steht die Kategorie bzw. Vorlage ganz oben im Formular (`TerminQuelleFelder`), weil sie die übrigen Felder bestimmt.
 

@@ -583,8 +583,7 @@ test.describe('Speichern und Löschen ohne Dialog, mit Erfolgsmeldung', () => {
       await erwarteGrueneMeldung(page, 'Das Feedback wurde gesendet.');
       await meldungenSchliessen(page);
 
-      await page.getByRole('button', { name: 'Feedback-Aktionen' }).first().click();
-      await page.getByRole('menuitem', { name: 'Bearbeiten' }).click();
+      await page.getByRole('link', { name: 'Bearbeiten', exact: true }).click();
       await page.getByLabel('Titel').fill(`${titel} geändert`);
       await page.getByRole('button', { name: 'Speichern' }).click();
       await expect(page).toHaveURL(new RegExp(`/feedback/${id}$`));

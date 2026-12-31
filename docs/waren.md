@@ -283,7 +283,7 @@ gespeicherte Zählwerte erzeugen Differenzen: ein Soll-Schlüssel (Platz, Ware, 
   Mit `finanzen:lesen` zeigt das Warengruppen-Feld hinter jedem Eintrag die wirksame Kategorie in Klammern (z. B. „Getränke › Saft (Getränke Einkauf)“, ohne Kategorie keine Klammer); mit `finanzen:buchen` und gewählter Warengruppe öffnet ein Icon daneben „Kategorie der Warengruppe bearbeiten“ (`WarengruppeKategorieDialog`, Geschwister-Modal des Formulars).
 - Tab „Waren“ von `/waren` (`waren:lesen`): Karten aller Waren mit Suche (Name, Aliase), Warengruppenfilter (inkl. Untergruppen), Archiv-Schalter,
   aktuellem Bestand und frühestem MHD. Mit `waren:verwalten` legt „Ware anlegen“ (`WareFormular.tsx`) neue Waren an. Neben der Gebinde-Auswahl des Formulars öffnet „Gebinde anlegen“ das `GebindeFormular` (gestapeltes Modal); das neue Gebinde ist danach an der Ware gewählt. Das Formular lädt auch `beleg-waren` neu.
-- `/waren/:id`: Stammdaten (Menü: Bearbeiten, Archivieren bzw. Wiederherstellen, Löschen), Schaltflächen „Einlagern“/„Entnehmen“ (`bestand:buchen`,
+- `/waren/:id`: Stammdaten (Knopf „Bearbeiten“, im Menü daneben Archivieren bzw. Wiederherstellen, Löschen), Schaltflächen „Einlagern“/„Entnehmen“ (`bestand:buchen`,
   `BuchungModal.tsx`; Entnahme zeigt danach die FIFO-Zeilen), Bestand je Lagerort (`WareBestand.tsx`), Bestandsverlauf als
   Stufendiagramm je Basisgebinde, umschaltbar Gesamt / Je Lager (`WareVerlauf.tsx`; `GET /waren/:id/verlauf` liefert dazu
   neben `zeilen` in Basiseinheiten auch `punkte` mit den Mengen je Lager und Gebinde für den Tooltip) sowie die Vorgänge,
@@ -302,5 +302,5 @@ gespeicherte Zählwerte erzeugen Differenzen: ein Soll-Schlüssel (Platz, Ware, 
 - Tastatur: numerisches Tastaturlayout, Eingaben nur Ziffern, Schriftgröße 16px. Enter springt zum nächsten Zahlen- oder
   MHD-Feld (über Plätze hinweg), im letzten Feld auf „Zur Zusammenfassung“.
 - Die Zusammenfassung (`InventurZusammenfassung.tsx`) speichert zuvor alles Ausstehende, zeigt Soll → Ist je Platz und Ware
-  (nur Abweichungen, optional alle) und bucht mit frei wählbarem Zeitpunkt nach Bestätigung. „Inventur verwerfen“ liegt im
-  Menü. Abgeschlossene Inventuren sind nur ein Hinweis.
+  (nur Abweichungen, optional alle) und bucht mit frei wählbarem Zeitpunkt nach Bestätigung. „Inventur verwerfen“ steht als
+  Knopf oben rechts. Abgeschlossene Inventuren sind nur ein Hinweis.

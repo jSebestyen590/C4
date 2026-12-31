@@ -723,7 +723,7 @@ export function FinanzenRechnungPage() {
               </Text>
               <Button
                 type="button"
-                variant="subtle"
+                variant="light"
                 color="red"
                 onClick={() => {
                   if (entwurfId.current) return setVerwerfen(true);

@@ -256,8 +256,7 @@ test('Kontingent Vorauszahlung: anlegen, abstreichen, stornieren, abschließen',
     await expect(page.getByText('Abschluss: Rest ausgezahlt')).toBeVisible();
 
     // Abschluss stornieren: Kontingent ist wieder offen.
-    await page.getByRole('button', { name: 'Abschluss-Aktionen' }).click();
-    await page.getByRole('menuitem', { name: 'Abschluss stornieren' }).click();
+    await page.getByRole('button', { name: 'Abschluss stornieren' }).click();
     const storno = page.getByRole('dialog', { name: 'Abschluss stornieren' });
     await expect(
       storno.getByText('Abschluss „Rest ausgezahlt“ über 6,00 € stornieren?'),
@@ -438,7 +437,7 @@ test('Kontingent nachträglich, per Rechnung abschließen und Rechnungsentwurf a
 
     await page.goto(kontingentUrl);
     await expect(page.getByText('Per Rechnung, 8,00 €')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Abschluss-Aktionen' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Abschluss stornieren' })).toHaveCount(0);
 
     await page.goto(`kalender/events/${eventId}`);
     await expect(page.getByText('Bar über die Kasse: +15,00 € / −6,00 €')).toBeVisible();
@@ -518,8 +517,7 @@ test('Rechnungsentwurf verwerfen', async ({ page, request, browser, baseURL }) =
     // Der Abschluss lässt sich stornieren.
     await page.goto(`kalender/events/${eventId}/kontingente/${kontingentId}`);
     await expect(page.getByText('Per Rechnung, 7,00 €')).toBeVisible();
-    await page.getByRole('button', { name: 'Abschluss-Aktionen' }).click();
-    await page.getByRole('menuitem', { name: 'Abschluss stornieren' }).click();
+    await page.getByRole('button', { name: 'Abschluss stornieren' }).click();
     const storno = page.getByRole('dialog', { name: 'Abschluss stornieren' });
     await storno.getByLabel('Begründung').fill('E2E Entwurf verworfen');
     await storno.getByRole('button', { name: 'Stornieren', exact: true }).click();
@@ -1124,7 +1122,7 @@ test('Kontingent per Rechnung: Entwurf, Stellen, Storno, neuer Entwurf', async (
       page.getByText('Die Rechnung ist gestellt, der Abschluss lässt sich nicht mehr stornieren.'),
     ).toBeVisible();
     await expect(page.getByRole('link', { name: `Zur Rechnung Nr. ${nummer}` })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Abschluss-Aktionen' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Abschluss stornieren' })).toHaveCount(0);
   };
 
   try {
@@ -1213,8 +1211,7 @@ test('Kontingent per Rechnung: Entwurf, Stellen, Storno, neuer Entwurf', async (
     await filter('Alle');
     await page.getByRole('link', { name: titel }).click();
     await page.setViewportSize(telefon);
-    await page.getByRole('button', { name: 'Abschluss-Aktionen' }).click();
-    await page.getByRole('menuitem', { name: 'Abschluss stornieren' }).click();
+    await page.getByRole('button', { name: 'Abschluss stornieren' }).click();
     const storno = page.getByRole('dialog', { name: 'Abschluss stornieren' });
     await storno.getByLabel('Begründung').fill('E2E Test');
     await storno.getByRole('button', { name: 'Stornieren', exact: true }).click();
@@ -1280,7 +1277,7 @@ test('Kontingent Verlauf: nur die letzten 10 Einträge, Diagramm', async ({ page
         betragCent: 100,
       });
     await page.goto(`kalender/events/${eventId}/kontingente/${id}`);
-    const eintraege = page.getByRole('button', { name: 'Eintrag-Aktionen' });
+    const eintraege = page.getByRole('button', { name: 'Stornieren', exact: true });
     await expect(eintraege).toHaveCount(10);
     await expect(page.getByRole('heading', { name: 'Abgestrichen über die Zeit' })).toBeVisible();
     await page.getByRole('button', { name: 'Alle 12 Einträge anzeigen' }).click();

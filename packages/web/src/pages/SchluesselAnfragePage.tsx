@@ -101,7 +101,7 @@ export function SchluesselAnfragePage() {
       </Title>
       <AnfrageKarte anfrage={a} eigeneSub={eigeneSub} meineSchluessel={meine} mitLink={false} />
       {istErsteller && a.status === 'offen' && (
-        <Button variant="default" color="red" loading={laeuft} onClick={() => void rueckzug()}>
+        <Button variant="light" color="red" loading={laeuft} onClick={() => void rueckzug()}>
           Anfrage zurückziehen
         </Button>
       )}

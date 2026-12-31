@@ -89,7 +89,7 @@ export function ThemaDetailPage() {
           {t.kannLoeschen && (
             <Button
               size="md"
-              variant="default"
+              variant="light"
               color="red"
               leftSection={<IconTrash size={18} />}
               onClick={() => setLoeschen(true)}

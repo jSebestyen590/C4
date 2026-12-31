@@ -27,7 +27,6 @@ import {
   type KontingentTasteDto,
   type KontingentEintragDto,
 } from '@c4/shared';
-import { AktionsMenue } from '../AktionsMenue';
 import { useApi } from '../api';
 import {
   AbstreichMeldung,
@@ -566,23 +565,24 @@ function VerlaufKarte({
               </Text>
             </Group>
           </Stack>
-          <AktionsMenue
-            label="Eintrag-Aktionen"
-            aktionen={[
-              {
-                text: 'Stornieren',
-                icon: <IconArrowBackUp size={18} />,
-                color: 'red',
-                onClick: () =>
-                  onStorno({
-                    art: 'eintrag',
-                    id: e.id,
-                    text: `${titel} über ${betrag} stornieren?`,
-                  }),
-                sichtbar: !istStorno && !e.storniert && !gesperrt,
-              },
-            ]}
-          />
+          {!istStorno && !e.storniert && !gesperrt && (
+            <Button
+              size="md"
+              variant="light"
+              color="red"
+              style={{ flexShrink: 0 }}
+              leftSection={<IconArrowBackUp size={18} />}
+              onClick={() =>
+                onStorno({
+                  art: 'eintrag',
+                  id: e.id,
+                  text: `${titel} über ${betrag} stornieren?`,
+                })
+              }
+            >
+              Stornieren
+            </Button>
+          )}
         </Group>
       </Paper>
     );
@@ -615,23 +615,25 @@ function VerlaufKarte({
             </Text>
           </Group>
         </Stack>
-        <AktionsMenue
-          label="Abschluss-Aktionen"
-          aktionen={[
-            {
-              text: 'Abschluss stornieren',
-              icon: <IconArrowBackUp size={18} />,
-              color: 'red',
-              onClick: () =>
-                onStorno({
-                  art: 'abschluss',
-                  id: a.id,
-                  text: `Abschluss „${KONTINGENT_ABSCHLUSS_LABEL[a.art]}“ über ${betrag} stornieren?`,
-                }),
-              sichtbar: !istStorno && !a.storniert && !rechnungsentwurf,
-            },
-          ]}
-        />
+        {!istStorno && !a.storniert && !rechnungsentwurf && (
+          <Button
+            size="md"
+            variant="light"
+            color="red"
+            style={{ flexShrink: 0 }}
+            leftSection={<IconArrowBackUp size={18} />}
+            aria-label="Abschluss stornieren"
+            onClick={() =>
+              onStorno({
+                art: 'abschluss',
+                id: a.id,
+                text: `Abschluss „${KONTINGENT_ABSCHLUSS_LABEL[a.art]}“ über ${betrag} stornieren?`,
+              })
+            }
+          >
+            Stornieren
+          </Button>
+        )}
       </Group>
     </Paper>
   );

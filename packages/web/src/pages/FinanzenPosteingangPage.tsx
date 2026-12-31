@@ -126,7 +126,7 @@ export function FinanzenPosteingangPage() {
               </Button>
             )}
             {kannVerwerfen(e) && (
-              <Button variant="default" color="red" onClick={() => setDialog('verwerfen')}>
+              <Button variant="light" color="red" onClick={() => setDialog('verwerfen')}>
                 Verwerfen
               </Button>
             )}

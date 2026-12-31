@@ -202,7 +202,7 @@ Protokoll bearbeitet (Sperre, Autosave, Version); Echtnamen und Farblosigkeit im
   Anwesenheit (siehe oben, mit den Live-Daten der Seite), listet der Dialog jede Stelle als Link, der zum Baustein scrollt, und
   „Abschließen“ ist gesperrt. Ein
   abgeschlossenes Protokoll ist schreibgeschützt (409 bei `PUT`/`DELETE`).
-- **Löschen** nur im Entwurf (Menü „Weitere Aktionen“ mit Bestätigung).
+- **Löschen** nur im Entwurf (Knopf „Löschen“ mit Bestätigung).
 - **Drucken und PDF:** siehe [protokolle/ansicht-pdf.md](./protokolle/ansicht-pdf.md#drucken).
 
 ## Bearbeitungssperre

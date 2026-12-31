@@ -86,6 +86,11 @@ function StichtagBereich({ stichtag }: Readonly<{ stichtag: string | null }>) {
                 value={wert}
                 onWert={setWert}
               />
+              {stichtag && (
+                <Button variant="default" size="md" onClick={() => setBearbeiten(false)}>
+                  Abbrechen
+                </Button>
+              )}
               <Button
                 size="md"
                 disabled={!wert}
@@ -94,11 +99,6 @@ function StichtagBereich({ stichtag }: Readonly<{ stichtag: string | null }>) {
               >
                 Stichtag speichern
               </Button>
-              {stichtag && (
-                <Button variant="default" size="md" onClick={() => setBearbeiten(false)}>
-                  Abbrechen
-                </Button>
-              )}
             </Group>
           ) : (
             <Text c="dimmed">Noch kein Stichtag festgelegt.</Text>

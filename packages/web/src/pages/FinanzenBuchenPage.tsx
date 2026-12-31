@@ -391,12 +391,14 @@ export function FinanzenBuchenPage() {
           <Text>
             Du hast noch nicht gebucht. Wenn du die Seite verlässt, gehen deine Eingaben verloren.
           </Text>
-          <Button fullWidth color="red" onClick={() => blocker.proceed?.()}>
-            Verwerfen
-          </Button>
-          <Button fullWidth variant="default" onClick={() => blocker.reset?.()}>
-            Weiter bearbeiten
-          </Button>
+          <Group grow preventGrowOverflow={false}>
+            <Button variant="default" onClick={() => blocker.reset?.()}>
+              Weiter bearbeiten
+            </Button>
+            <Button color="red" onClick={() => blocker.proceed?.()}>
+              Verwerfen
+            </Button>
+          </Group>
         </Stack>
       </Modal>
     </Stack>

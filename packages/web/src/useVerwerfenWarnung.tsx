@@ -1,4 +1,4 @@
-import { Button, Modal, Stack, Text } from '@mantine/core';
+import { Button, Modal, Stack, Text, Group } from '@mantine/core';
 import { useEffect, useRef, useState } from 'react';
 import { useBlocker } from 'react-router-dom';
 
@@ -58,12 +58,14 @@ export function useVerwerfenWarnung(ungespeichert: boolean, speichern?: () => Pr
           Speichern fehlgeschlagen – trotzdem verlassen? Deine Eingaben bleiben auf diesem Gerät
           gespeichert.
         </Text>
-        <Button fullWidth color="red" onClick={() => blocker.proceed?.()}>
-          Verlassen
-        </Button>
-        <Button fullWidth variant="default" onClick={() => blocker.reset?.()}>
-          Bleiben
-        </Button>
+        <Group grow preventGrowOverflow={false}>
+          <Button variant="default" onClick={() => blocker.reset?.()}>
+            Bleiben
+          </Button>
+          <Button color="red" onClick={() => blocker.proceed?.()}>
+            Verlassen
+          </Button>
+        </Group>
       </Stack>
     </Modal>
   ) : (
@@ -72,12 +74,14 @@ export function useVerwerfenWarnung(ungespeichert: boolean, speichern?: () => Pr
         <Text>
           Du hast noch nicht gespeichert. Wenn du die Seite verlässt, gehen deine Eingaben verloren.
         </Text>
-        <Button fullWidth color="red" onClick={() => blocker.proceed?.()}>
-          Verwerfen
-        </Button>
-        <Button fullWidth variant="default" onClick={() => blocker.reset?.()}>
-          Weiter bearbeiten
-        </Button>
+        <Group grow preventGrowOverflow={false}>
+          <Button variant="default" onClick={() => blocker.reset?.()}>
+            Weiter bearbeiten
+          </Button>
+          <Button color="red" onClick={() => blocker.proceed?.()}>
+            Verwerfen
+          </Button>
+        </Group>
       </Stack>
     </Modal>
   );
