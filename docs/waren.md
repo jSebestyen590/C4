@@ -167,6 +167,9 @@ Beispiel (Ware mit Monats-MHD, Gebinde „Flasche“ und „Kasten“ = 20 Flasc
 01.2027 öffnen (−1 Kasten, +20 Flaschen) und 3 Flaschen entnehmen; es bleiben 17 lose Flaschen und 1 Kasten (beide 01.2027).
 Entnahme von 50 Flaschen: 5 + 20 + 20 aus den Beständen (beide Kästen geöffnet) und 5 Flaschen ohne MHD im Minus (−5).
 
+Die Oberfläche nennt die Regel vor dem Buchen: im Dialog „Entnehmen“ oben („Entnommen wird das Älteste zuerst, auch aus
+Unterebenen des gewählten Orts.“), auf der Sammel-Entnahme im Hinweistext („das Älteste geht zuerst raus“).
+
 **MHD-Speicherung:** `mhdArt` der Ware (`keins`, `tag`, `monat`) bestimmt, was gespeichert wird (`mhdNormalisieren`): `keins` immer
 `null`, `tag` das Datum, `monat` den **Ersten des Monats** (`2027-03-01`). Angezeigt wird `dd.MM.yyyy` bzw. `MM.yyyy`
 (`mhdAnzeigen`). Da das MHD als ISO-Text sortiert wird, ordnet der Erste des Monats Monats-MHDs richtig ein. Beim Einlagern ist ein
@@ -263,17 +266,17 @@ gespeicherte Zählwerte erzeugen Differenzen: ein Soll-Schlüssel (Platz, Ware, 
   Teilbaum, Handy zuerst; die Bausteine teilt sich die Inventur (`BestandZeile`, `BestandAbschnitt`, `InventurLeiste`,
   `useEnterWeiter`). Je Platz (Tiefensuche, nicht archivierte) ein Abschnitt, Zahlenfelder mit Zahlentastatur, Enter springt zum
   nächsten Feld (auch über Plätze), unten Zeitpunkt (jetzt, änderbar), Kommentar und die Leiste mit dem Buchen-Button. Nach dem
-  Buchen: Hinweis, `['waren']` und `['lagerorte','bestand']` neu laden, zurück zu `/lager`.
+  Buchen: Hinweis, `['waren']` und `['lagerorte','bestand']` neu laden, zurück zu `/lager`. Gibt es für „Nachfüllen aus“ bzw. „Nach“ nur einen möglichen Platz, ist er vorausgewählt.
   - **Entnehmen** (`EntnahmePage.tsx`): nur Plätze und Waren mit Bestand, eine Zeile je Ware (Warenlisten-Reihenfolge, dann
     alphabetisch), kein MHD-Feld (FIFO nach MHD je Platz). Je Gebinde ein Feld, wenn es auf dem Platz Bestand hat oder sein
-    Obergebinde (Flaschen aus dem Kasten); Spaltenkopf in der Mehrzahl, grauer Platzhalter = Bestand des Gebindes auf dem Platz.
+    Obergebinde (Flaschen aus dem Kasten); Spaltenkopf in der Mehrzahl, grauer Platzhalter = Bestand des Gebindes auf dem Platz. Der Hinweis oben nennt „das Älteste geht zuerst raus“.
     Mehr als verfügbar (Untergebinde: lose + `unterAnzahl` × Obergebinde-Bestand, abzüglich der in der Zeile entnommenen
     Obergebinde) färbt das Feld orange mit „mehr als Bestand“; Buchen geht trotzdem. **Nachfüllen:** je Platz ein Schalter
     „Nachfüllen aus“ mit einem beliebigen anderen nicht archivierten Platz; beim Buchen entsteht per `nachfuellen` eine
     Umlagerung derselben Mengen aus der Quelle (Plätze ohne Menge werden ignoriert). Vor dem Buchen listet ein Dialog die
     Mengen je Platz und das Nachfüllen. `POST /bestand/entnahmen`.
   - **Einlagern** (`EinlagerungPage.tsx`): Abschnitte für alle nicht archivierten Plätze, Zeilen je Ware der Warenliste, ohne
-    Platzhalter. MHD-Waren: MHD Pflicht, sobald eine Menge steht (Fehlermeldung vor dem Absenden, Feld rot); „+ MHD“ und
+    Platzhalter; hat die Ware am Platz Bestand, steht unter dem Namen „vorhanden: 9 Kästen, 13 Flaschen“. MHD-Waren: MHD Pflicht, sobald eine Menge steht (Fehlermeldung vor dem Absenden, Feld rot); „+ MHD“ und
     „+ Ware“ (ohne „dauerhaft in die Liste“, das braucht `waren:verwalten`). `POST /bestand/einlagerungen`.
   - **Umlagern** (`UmlagerungPage.tsx`): wie Entnehmen, dazu je Abschnitt ein Pflichtfeld „Nach“ (anderer nicht archivierter
     Platz). `POST /bestand/umlagerungen`.
@@ -284,7 +287,11 @@ gespeicherte Zählwerte erzeugen Differenzen: ein Soll-Schlüssel (Platz, Ware, 
 - Tab „Waren“ von `/waren` (`waren:lesen`): Karten aller Waren mit Suche (Name, Aliase), Warengruppenfilter (inkl. Untergruppen), Archiv-Schalter,
   aktuellem Bestand und frühestem MHD. Mit `waren:verwalten` legt „Ware anlegen“ (`WareFormular.tsx`) neue Waren an. Neben der Gebinde-Auswahl des Formulars öffnet „Gebinde anlegen“ das `GebindeFormular` (gestapeltes Modal); das neue Gebinde ist danach an der Ware gewählt. Das Formular lädt auch `beleg-waren` neu.
 - `/waren/:id`: Stammdaten (Knopf „Bearbeiten“, im Menü daneben Archivieren bzw. Wiederherstellen, Löschen), Schaltflächen „Einlagern“/„Entnehmen“ (`bestand:buchen`,
-  `BuchungModal.tsx`; Entnahme zeigt danach die FIFO-Zeilen), Bestand je Lagerort (`WareBestand.tsx`), Bestandsverlauf als
+  `BuchungModal.tsx`; vorausgewählt ist bei der Entnahme der einzige Ort mit Bestand, bei der Einlagerung der einzige wählbare
+  Lagerort, darunter steht „Hier vorhanden: …“ bzw. „Hier ist nichts vorhanden.“ (Entnahme mit Unterebenen, Einlagerung nur der
+  Ort selbst; `lagerortVorauswahl`, `vorhandenText` in `lagerBestand.ts`); Entnahme zeigt danach die FIFO-Zeilen), Bestand je
+  Lagerort (`WareBestand.tsx`, Mengen immer mit Einheit; die Meldung „Diskrepanz zwischen Lager und Belegen“ sehen nur
+  `finanzen:buchen` und `waren:verwalten`), Bestandsverlauf als
   Stufendiagramm je Basisgebinde, umschaltbar Gesamt / Je Lager (`WareVerlauf.tsx`; `GET /waren/:id/verlauf` liefert dazu
   neben `zeilen` in Basiseinheiten auch `punkte` mit den Mengen je Lager und Gebinde für den Tooltip) sowie die Vorgänge,
   neueste zuerst, mit Löschen (`WareHistorie.tsx`); der Ersteller steht als Username (ohne Username „Vorname Nachname“), fett in der Statusfarbe und verlinkt zum Mitglied. `ersteller` in `GET /waren/:id/vorgaenge` und `/inventuren[/:id]` trägt dazu `sub`, `username` und `status`. Beim Löschen eines Vorgangs werden spätere FIFO-Aufteilungen nicht neu berechnet; enthält er Zeilen anderer Waren (`weitereZeilen`, Sammelbuchung), nennt die Bestätigung deren Anzahl, denn sie werden mitgelöscht.

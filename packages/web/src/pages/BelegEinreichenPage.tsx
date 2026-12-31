@@ -446,7 +446,7 @@ export function BelegEinreichenPage() {
         </Alert>
       )}
       <Autocomplete
-        label="Rechnungssteller"
+        label="Geschäft"
         description="Wähle aus der Liste oder tippe einen anderen Namen, zum Beispiel „Metro“."
         size="md"
         maxLength={120}

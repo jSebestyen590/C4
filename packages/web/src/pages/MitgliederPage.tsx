@@ -1,12 +1,12 @@
 import {
-  ActionIcon,
   Alert,
   Avatar,
   Badge,
-  CopyButton,
+  Button,
   Flex,
   Group,
   Loader,
+  Menu,
   Paper,
   Select,
   SimpleGrid,
@@ -18,13 +18,8 @@ import {
   Title,
   UnstyledButton,
 } from '@mantine/core';
-import {
-  IconCheck,
-  IconChevronDown,
-  IconCopy,
-  IconChevronUp,
-  IconSelector,
-} from '@tabler/icons-react';
+import { IconChevronDown, IconCopy, IconChevronUp, IconSelector } from '@tabler/icons-react';
+import { notifications } from '@mantine/notifications';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -34,7 +29,14 @@ import { useVcardToken } from '../vcard';
 import { MitgliedEinladen } from '../MitgliedEinladen';
 import { KontaktkanalIcons } from '../KontaktkanalIcons';
 import { PostenLinks } from '../PostenAnzeige';
-import { anzeigename, kontaktangaben, mitgliedLink, nebenname } from '../mitglied';
+import {
+  anzeigename,
+  kontaktangaben,
+  mitgliedLink,
+  mitgliedName,
+  nebenname,
+  OHNE_NAMEN,
+} from '../mitglied';
 import { BADGE_FARBE, StatusBadge, StatusName } from '../StatusAnzeige';
 import { MITGLIED_STATUS_MEHRZAHL } from '../i18n';
 import { MITGLIED_STATI, type Mitglied } from '@c4/shared';
@@ -51,6 +53,12 @@ const SORTIERUNGEN: { value: Sortierung; label: string }[] = [
 /** Empty values sort last so members without a username do not lead the list. */
 const vergleichen = (a: string, b: string) =>
   a === b ? 0 : a === '' ? 1 : b === '' ? -1 : a.localeCompare(b, 'de', { sensitivity: 'base' });
+
+/** Tie-breaker of the list: nameless members stay at the end. */
+const sortName = (m: Mitglied) => {
+  const name = anzeigename(m);
+  return name === OHNE_NAMEN ? '' : name;
+};
 
 /** Column header that sorts the table; the phone layout uses the select instead. */
 function SortKopf({
@@ -80,51 +88,73 @@ function SortKopf({
   );
 }
 
+const emailsVon = (mitglieder: readonly Mitglied[]) =>
+  mitglieder
+    .map((m) => m.email)
+    .filter((e): e is string => !!e)
+    .sort((a, b) => a.localeCompare(b, 'de', { sensitivity: 'base' }));
+
+async function emailsKopieren(emails: readonly string[]) {
+  try {
+    await navigator.clipboard.writeText(emails.join('\n'));
+    notifications.show({
+      color: 'green',
+      message: `${emails.length} ${emails.length === 1 ? 'E-Mail-Adresse' : 'E-Mail-Adressen'} kopiert.`,
+    });
+  } catch {
+    notifications.show({
+      color: 'red',
+      message: 'Die E-Mail-Adressen konnten nicht kopiert werden.',
+    });
+  }
+}
+
 /** How many active accounts each status has; deactivated accounts are not counted. */
 function StatusUebersicht({
   mitglieder,
   kopieren,
 }: Readonly<{ mitglieder: readonly Mitglied[]; kopieren: boolean }>) {
   const aktive = mitglieder.filter((m) => !m.deaktiviert);
+  const jeStatus = MITGLIED_STATI.map((status) => {
+    const inStatus = aktive.filter((m) => m.status === status);
+    return { status, anzahl: inStatus.length, emails: emailsVon(inStatus) };
+  });
   return (
-    <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="xs" aria-label="Anzahl je Status">
-      {MITGLIED_STATI.map((status) => {
-        const inStatus = aktive.filter((m) => m.status === status);
-        const emails = inStatus
-          .map((m) => m.email)
-          .filter((e): e is string => !!e)
-          .sort((a, b) => a.localeCompare(b, 'de', { sensitivity: 'base' }))
-          .join('\n');
-        return (
+    <Stack gap="xs" align="flex-start">
+      <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="xs" w="100%" aria-label="Anzahl je Status">
+        {jeStatus.map(({ status, anzahl }) => (
           <Paper key={status} withBorder radius="md" p="sm">
-            <Group justify="space-between" wrap="nowrap" align="flex-start">
-              <Text fz="xl" fw={700} c={BADGE_FARBE[status]} lh={1.2}>
-                {inStatus.length}
-              </Text>
-              {kopieren && (
-                <CopyButton value={emails} timeout={1500}>
-                  {({ copied, copy }) => (
-                    <ActionIcon
-                      variant="subtle"
-                      color={copied ? 'teal' : 'gray'}
-                      size={42}
-                      onClick={copy}
-                      disabled={emails === ''}
-                      aria-label={`E-Mail-Adressen der ${MITGLIED_STATUS_MEHRZAHL[status]} kopieren`}
-                    >
-                      {copied ? <IconCheck size={20} /> : <IconCopy size={20} />}
-                    </ActionIcon>
-                  )}
-                </CopyButton>
-              )}
-            </Group>
+            <Text fz="xl" fw={700} c={BADGE_FARBE[status]} lh={1.2}>
+              {anzahl}
+            </Text>
             <Text size="sm" c="dimmed">
               {MITGLIED_STATUS_MEHRZAHL[status]}
             </Text>
           </Paper>
-        );
-      })}
-    </SimpleGrid>
+        ))}
+      </SimpleGrid>
+      {kopieren && (
+        <Menu position="bottom-start">
+          <Menu.Target>
+            <Button variant="default" leftSection={<IconCopy size={20} />}>
+              E-Mail-Adressen kopieren
+            </Button>
+          </Menu.Target>
+          <Menu.Dropdown>
+            {jeStatus.map(({ status, emails }) => (
+              <Menu.Item
+                key={status}
+                mih={42}
+                disabled={emails.length === 0}
+                onClick={() => void emailsKopieren(emails)}
+              >
+                {MITGLIED_STATUS_MEHRZAHL[status]} ({emails.length})
+              </Menu.Item>
+            ))}
+          </Menu.Dropdown>
+        </Menu>
+      )}
+    </Stack>
   );
 }
 
@@ -172,7 +202,7 @@ export function MitgliederPage() {
     .sort((a, b) => {
       const [x, y] = [a[sortierung] ?? '', b[sortierung] ?? ''];
       const richtung = x === '' || y === '' ? 1 : aufsteigend ? 1 : -1;
-      return richtung * vergleichen(x, y) || vergleichen(anzeigename(a), anzeigename(b));
+      return richtung * vergleichen(x, y) || vergleichen(sortName(a), sortName(b));
     });
 
   return (
@@ -326,7 +356,7 @@ export function MitgliederPage() {
                     to={mitgliedLink(m)}
                     style={{ textDecoration: 'none', whiteSpace: 'nowrap' }}
                   >
-                    <StatusName status={m.status}>{m.username ?? '–'}</StatusName>
+                    <StatusName status={m.status}>{mitgliedName(m)}</StatusName>
                   </Link>
                   <Group gap={4}>
                     {m.deaktiviert && (

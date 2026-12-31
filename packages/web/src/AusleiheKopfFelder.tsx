@@ -58,6 +58,7 @@ export function AusleiheKopfFelder({
       />
       <DatumFeld
         label="Geplante Rückgabe"
+        data-rueckgabe
         withAsterisk
         error={rueckgabeFehler ?? undefined}
         value={kopf.rueckgabe}

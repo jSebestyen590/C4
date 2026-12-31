@@ -1101,7 +1101,7 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
           if (eingabe.rechnungsstellerId) {
             const steller = await deps.finanzen.rechnungssteller(false);
             if (!steller.some((r) => r.id === eingabe.rechnungsstellerId))
-              throw new HTTPException(400, { message: 'Den Rechnungssteller gibt es nicht.' });
+              throw new HTTPException(400, { message: 'Das Geschäft gibt es nicht.' });
           }
           // The rate of every item must be valid on the Belegdatum.
           const zeitraeume = await deps.finanzen.steuersatzZeitraeume();

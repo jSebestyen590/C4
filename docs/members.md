@@ -229,8 +229,8 @@ sowie den Server Members Intent.
 
 Die Profilseite enthält keine Benachrichtigungs-Einstellungen mehr. Sie liegen auf der eigenen Seite
 `/benachrichtigungen` (Profilmenü, Eintrag „Benachrichtigungen“); siehe [benachrichtigungen.md](./benachrichtigungen.md).
-Admins sehen in der Mitgliederliste (Badge „Keine Benachrichtigungen“, Filter „Benachrichtigungen“) und auf der Mitgliedsseite,
-ob Push auf mindestens einem Gerät aktiv ist.
+Nur Admins (`users:manage`; die API liefert `pushGeraete` sonst nicht) sehen in der Mitgliederliste (Badge „Keine
+Benachrichtigungen“, Filter „Benachrichtigungen“) und auf der Mitgliedsseite, ob Push auf mindestens einem Gerät aktiv ist.
 
 ## Ungespeicherte Änderungen
 
@@ -256,7 +256,7 @@ oder Entfernen werden beide Dateien gelöscht. Keys müssen unter `profilbilder/
 
 Der Username wird auf der Profilseite gewählt (Cognito-Alias, eindeutig, 3–64 Zeichen aus
 `A-Za-z0-9._-`, darf nicht wie eine UUID aussehen). Die Detailseite liegt unter
-`/mitglieder/<username>`. Wo ein Mitglied in anderen Seiten (Posten, Verlauf, Ausleihen) erwähnt wird, steht sein Username, fett in der Statusfarbe (`StatusName`) und möglichst verlinkt (`mitgliedLink`); nur ohne Username erscheint „Vorname Nachname“. Mitglieder ohne Username sind über ihre `sub` erreichbar. Ändert man auf der
+`/mitglieder/<username>`. Wo ein Mitglied in anderen Seiten (Posten, Verlauf, Ausleihen) erwähnt wird, steht sein Username, fett in der Statusfarbe (`StatusName`) und möglichst verlinkt (`mitgliedLink`); nur ohne Username erscheint „Vorname Nachname“, ohne beides „Ohne Namen“ (in der Liste davor die E-Mail-Adresse). Mitglieder ohne Username sind über ihre `sub` erreichbar. Ändert man auf der
 eigenen Detailseite den Username, zieht die URL mit.
 
 ## E-Mail ändern
@@ -284,12 +284,12 @@ Access-Token) liefert `{ anzahl }` (nur die erste Seite). Hat ein Mitglied keine
 
 ## Seiten und API
 
-| Seite                | Wer                | Zweck                                                                                                                                                                                                                                                                                                                                          |
-| -------------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/profil`            | jedes Mitglied     | Eigenes Profil bearbeiten (auch Gate beim ersten Login)                                                                                                                                                                                                                                                                                        |
-| `/mitglieder`        | `mitglieder:lesen` | Übersicht „Anzahl je Status“ (ohne Deaktivierte), Liste (Kacheln auf dem Handy, sortierbare Tabelle ab `sm`) mit den aktuellen Posten als Links, ohne Berechtigungen; Admins laden ein und kopieren je Status-Kachel die E-Mail-Adressen der aktiven Mitglieder, eine pro Zeile (für den Mailverteiler bei netcup; netcup hat dafür keine API) |
-| `/mitglieder/<name>` | `mitglieder:lesen` | Detail; die eigene Seite ist bearbeitbar; Admins ändern Status, Rollen, Account und die Status-Historie                                                                                                                                                                                                                                        |
-| `/historie`          | `mitglieder:lesen` | Zeitstrahl von Status und Posten, siehe [historie.md](./historie.md)                                                                                                                                                                                                                                                                           |
+| Seite                | Wer                | Zweck                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| -------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/profil`            | jedes Mitglied     | Eigenes Profil bearbeiten (auch Gate beim ersten Login)                                                                                                                                                                                                                                                                                                                                                                   |
+| `/mitglieder`        | `mitglieder:lesen` | Übersicht „Anzahl je Status“ (ohne Deaktivierte), Liste (Kacheln auf dem Handy, sortierbare Tabelle ab `sm`) mit den aktuellen Posten als Links, ohne Berechtigungen; Admins laden ein und kopieren über „E-Mail-Adressen kopieren“ (Menü mit einem Eintrag je Status samt Anzahl der Adressen) die E-Mail-Adressen der aktiven Mitglieder, eine pro Zeile (für den Mailverteiler bei netcup; netcup hat dafür keine API) |
+| `/mitglieder/<name>` | `mitglieder:lesen` | Detail; die eigene Seite ist bearbeitbar; Admins ändern Status, Rollen, Account und die Status-Historie                                                                                                                                                                                                                                                                                                                   |
+| `/historie`          | `mitglieder:lesen` | Zeitstrahl von Status und Posten, siehe [historie.md](./historie.md)                                                                                                                                                                                                                                                                                                                                                      |
 
 | Route                                                                         | Hinweise                                                                                                                             |
 | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |

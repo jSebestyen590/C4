@@ -15,7 +15,7 @@ import {
 import { notifications } from '@mantine/notifications';
 import { IconTrash } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { NeuerTabLink } from '../NeuerTabLink';
 import {
@@ -62,6 +62,7 @@ import { zielWert } from '../inventarAnzeige';
 import { fehlerText, pruefen } from '../warenApi';
 import { zeitAnzeigen } from '../warenAnzeige';
 import { ZahlFeld } from '../ZahlFeld';
+import { ZurueckLink } from '../ZurueckLink';
 
 const mengeKey = (
   gegenstandId: string,
@@ -165,6 +166,7 @@ export function AusleihePage() {
     istGeaendert({ kopf, gegenstandIds, ifcoIds, gruppen, saetze, mengen }, start),
   );
   const [fehler, setFehler] = useState<string | null>(null);
+  const kopfRef = useRef<HTMLDivElement>(null);
   const [bestaetigung, setBestaetigung] = useState<{
     daten: ReturnType<typeof ausleiheAendernSchema.parse>;
     gruppen: BestaetigungsGruppe[];
@@ -175,10 +177,15 @@ export function AusleihePage() {
     [inv.gegenstaende],
   );
 
-  /** The days of the chosen period; open-ended while no return day is entered. */
+  /**
+   * The days of the chosen period. The return day (required) is entered after the Gegenstände, so
+   * until then only the start day counts: a later reservation must not lock the selection.
+   */
   const zeitraum = useMemo(() => {
     const iso = zeitpunktIso(kopf.zeitpunkt);
-    return iso ? ausleiheTage(iso, kopf.rueckgabe || null) : { von: heuteLokal(), bis: null };
+    return iso
+      ? ausleiheTage(iso, kopf.rueckgabe || kopf.zeitpunkt.slice(0, 10))
+      : { von: heuteLokal(), bis: null };
   }, [kopf.zeitpunkt, kopf.rueckgabe]);
 
   /** Free amount of a place in the chosen period. */
@@ -423,6 +430,11 @@ export function AusleihePage() {
     },
   });
 
+  /** Some entered amount exceeds what is free in the chosen period. */
+  const zuViel = sektionen.some(({ g, plaetze }) =>
+    plaetze.some((p) => menge(g, p) > p.verfuegbar),
+  );
+
   const absenden = () => {
     const iso = zeitpunktIso(kopf.zeitpunkt);
     if (!iso) return setFehler('Ungültiger Zeitpunkt.');
@@ -442,9 +454,6 @@ export function AusleihePage() {
         ];
       }),
     );
-    const zuViel = sektionen.some(({ g, plaetze }) =>
-      plaetze.some((p) => menge(g, p) > p.verfuegbar),
-    );
     if (zuViel) return setFehler('Bei mindestens einem Platz sind nicht so viele verfügbar.');
     if (bearbeiten && positionen.length === 0 && bereitsZurueck.length === 0)
       return setFehler('Bitte wähle mindestens einen Gegenstand.');
@@ -458,7 +467,14 @@ export function AusleihePage() {
     });
     if (!geprueft.success) {
       const issues = geprueft.error.issues;
-      setRueckgabeFehler(issues.find((i) => i.path[0] === 'rueckgabeGeplant')?.message ?? null);
+      const rueckgabe = issues.find((i) => i.path[0] === 'rueckgabeGeplant')?.message ?? null;
+      setRueckgabeFehler(rueckgabe);
+      // The return date sits far below the selection, so bring it into view.
+      if (rueckgabe) {
+        const feld = kopfRef.current?.querySelector<HTMLElement>('[data-rueckgabe]');
+        feld?.scrollIntoView({ block: 'center' });
+        feld?.focus({ preventScroll: true });
+      }
       const anderes = issues.find((i) => i.path[0] !== 'rueckgabeGeplant');
       return setFehler(anderes ? anderes.message : null);
     }
@@ -660,36 +676,37 @@ export function AusleihePage() {
     </Paper>
   );
 
-  if (inv.laedt || (bearbeiten && bearbeiteteLaedt))
-    return <Loader m="md" aria-label="Inventar wird geladen" />;
-  if (inv.fehler)
-    return (
-      <Alert m="md" color="red">
-        Das Inventar konnte nicht geladen werden.
-      </Alert>
-    );
-
-  if (bearbeiten && (bearbeiteteFehler || !bearbeitete))
-    return (
-      <Alert m="md" color="red">
-        {bearbeiteteFehler
-          ? 'Die Ausleihe konnte nicht geladen werden.'
-          : 'Die Ausleihe wurde nicht gefunden.'}
-      </Alert>
-    );
-  if (bearbeiten && bearbeitete?.erledigt)
-    return (
-      <Alert m="md" color="yellow">
-        Die Ausleihe ist beendet. Leg eine neue Ausleihe an.
-      </Alert>
-    );
   const zurueckLink = bearbeiten
     ? `/inventar/ausleihen/${encodeURIComponent(bearbeitenId)}`
     : '/inventar?ansicht=verliehen';
+  const zurueck = (
+    <ZurueckLink to={zurueckLink}>{bearbeiten ? 'Zur Ausleihe' : 'Alle Ausleihen'}</ZurueckLink>
+  );
+  const hinweisSeite = (color: string, text: string) => (
+    <Stack>
+      {zurueck}
+      <Alert color={color}>{text}</Alert>
+    </Stack>
+  );
+
+  if (inv.laedt || (bearbeiten && bearbeiteteLaedt))
+    return <Loader m="md" aria-label="Inventar wird geladen" />;
+  if (inv.fehler) return hinweisSeite('red', 'Das Inventar konnte nicht geladen werden.');
+
+  if (bearbeiten && (bearbeiteteFehler || !bearbeitete))
+    return hinweisSeite(
+      'red',
+      bearbeiteteFehler
+        ? 'Die Ausleihe konnte nicht geladen werden.'
+        : 'Die Ausleihe wurde nicht gefunden.',
+    );
+  if (bearbeiten && bearbeitete?.erledigt)
+    return hinweisSeite('yellow', 'Die Ausleihe ist beendet. Leg eine neue Ausleihe an.');
 
   return (
     <Stack maw={900} mih="calc(100dvh - 60px)" gap="md">
       {warnung.dialog}
+      {zurueck}
       <Stack gap={2}>
         <Title order={2}>{bearbeiten ? 'Ausleihe bearbeiten' : 'Verleihen'}</Title>
         <Text size="sm" c="dimmed">
@@ -698,15 +715,6 @@ export function AusleihePage() {
             : 'Wähle aus, was du verleihst, und trag je Platz die Anzahl ein.'}
         </Text>
       </Stack>
-      <AusleiheKopfFelder
-        kopf={kopf}
-        onChange={(t) => {
-          setKopf((k) => ({ ...k, ...t }));
-          setRueckgabeFehler(null);
-        }}
-        rueckgabeFehler={rueckgabeFehler}
-      />
-
       <Title order={3}>Was wird verliehen?</Title>
       <Select
         label="Gegenstand hinzufügen"
@@ -814,6 +822,24 @@ export function AusleihePage() {
             </Text>
           ))}
         </Stack>
+      )}
+
+      <Title order={3}>An wen und bis wann?</Title>
+      <div ref={kopfRef}>
+        <AusleiheKopfFelder
+          kopf={kopf}
+          onChange={(t) => {
+            setKopf((k) => ({ ...k, ...t }));
+            setRueckgabeFehler(null);
+          }}
+          rueckgabeFehler={rueckgabeFehler}
+        />
+      </div>
+      {zuViel && (
+        <Text size="sm" c="orange.8">
+          Im gewählten Zeitraum ist bei mindestens einem Platz zu viel eingetragen. Prüf die Mengen
+          oben.
+        </Text>
       )}
 
       <Box style={{ flex: 1 }} />

@@ -199,7 +199,8 @@ const wochentagFormat = new Intl.DateTimeFormat('de-DE', { timeZone: 'UTC', week
 
 /**
  * "heute ab 18:00", "morgen im Laufe des Tages", "Fr, 13.11. 16:00–18:00" (the note is not part
- * of it). `heute` is injectable for tests.
+ * of it); a day in another year than `heute` carries it ("Di, 28.11.2028 …"). `heute` is
+ * injectable for tests.
  */
 export function zeitfensterAnzeigen(
   f: Pick<ZeitfensterDto, 'datum' | 'ab' | 'bis'>,
@@ -209,9 +210,9 @@ export function zeitfensterAnzeigen(
   if (f.datum === heute) tag = 'heute';
   else if (f.datum === tagNachher(heute, 1)) tag = 'morgen';
   else {
-    const [, monat, t] = f.datum.split('-');
+    const [jahr, monat, t] = f.datum.split('-');
     const wochentag = wochentagFormat.format(new Date(`${f.datum}T12:00:00Z`)).replace('.', '');
-    tag = `${wochentag}, ${t}.${monat}.`;
+    tag = `${wochentag}, ${t}.${monat}.${heute.startsWith(`${jahr}-`) ? '' : jahr}`;
   }
   const zeit =
     f.ab && f.bis

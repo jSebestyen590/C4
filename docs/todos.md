@@ -49,12 +49,12 @@ Abschnitte: Invarianten, Dateien, Datenmodell, Modi, Seite „Todos“, API, Eri
 
 ## Seite „Todos“
 
-Mobile first, eine Liste aus Karten (auch am Desktop, ab `md` höchstens 720 px breit). Oben der Titel und „Todo anlegen“.
+Mobile first, eine Liste aus Karten (auch am Desktop, ab `md` höchstens 720 px breit). Oben der Titel, „Todo anlegen“ und ein Satz zur Seite („Todos, für die du zuständig bist, auch aus Protokollen.“).
 
 - **Offen:** nach Deadline sortiert. Jede Karte hat eine große Checkbox (42 px Tippfläche), Titel, Deadline („Fällig Sa, 14.11.“, rot
   und „überfällig“ nach Ablauf, orange ab zwei Tage davor), Notizen (Zeilenumbrüche bleiben), bei Todos aus einem Protokoll „Aus
   Protokoll: Sitzung 04.11.2026“ (verlinkt, wenn du `protokolle:lesen` hast) und bei mehreren Zuständigen den Fortschritt (Gemeinsam:
-  „Erledigt von <Name>“, Einzeln: „3 von 12 erledigt“). Ohne offene Todos steht dort „Keine offenen Todos.“
+  „Erledigt von <Name>“, Einzeln: „3 von 12 erledigt“). Ohne offene Todos steht dort „Du hast keine offenen Todos.“
 - **Erledigt:** eingeklappt hinter „Erledigte anzeigen“; dort lässt sich das Häkchen wieder entfernen.
 - **Eigene Todos** (`bearbeitbar`: selbst angelegt, ohne Protokoll) haben ein Menü mit „Bearbeiten“ und „Löschen“. Todos aus einem
   Protokoll lassen sich nicht von Hand ändern oder löschen; sie folgen dem Protokoll.

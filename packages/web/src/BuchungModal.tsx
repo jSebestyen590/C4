@@ -16,12 +16,12 @@ import {
 import { unwrap, useApi } from './api';
 import { useOrteMitIfcos } from './inventarDaten';
 import { buchungsZeitpunktFehler } from './BuchungsFuss';
+import { lagerortVorauswahl, vorhandenText } from './lagerBestand';
 import { DatumFeld } from './DatumFeld';
 import { fehlerText, pruefen } from './warenApi';
 import { zeileText } from './warenAnzeige';
-import type { WareEintrag } from './warenDaten';
+import { warenKeys, type WareEintrag } from './warenDaten';
 import { ZahlFeld } from './ZahlFeld';
-import { warenKeys } from './warenDaten';
 
 export type BuchungsModus = 'einlagerung' | 'entnahme';
 
@@ -69,7 +69,16 @@ export function BuchungModal({
     [lagerorte, mitIfcos],
   );
 
-  const [lagerortId, setLagerortId] = useState<string | null>(null);
+  // `undefined` = not touched yet: the preselection applies (also once the data has loaded).
+  const [lagerortWahl, setLagerortWahl] = useState<string | null | undefined>(undefined);
+  const lagerortId =
+    lagerortWahl === undefined
+      ? lagerortVorauswahl(
+          ware.bestand,
+          lagerDaten.map((l) => l.value),
+          !ein,
+        )
+      : lagerortWahl;
   const [gebindeId, setGebindeId] = useState<string | null>(
     gebindeDaten.length === 1 ? gebindeDaten[0]!.value : null,
   );
@@ -157,6 +166,12 @@ export function BuchungModal({
     >
       <form onSubmit={onSubmit}>
         <Stack>
+          {!ein && (
+            <Text size="sm" c="dimmed">
+              Entnommen wird das Älteste zuerst, auch aus Unterebenen des gewählten Orts. Ganze
+              Gebinde werden bei Bedarf angebrochen.
+            </Text>
+          )}
           <Select
             label="Lagerort"
             placeholder="Lagerort wählen"
@@ -164,7 +179,13 @@ export function BuchungModal({
             nothingFoundMessage="Kein Lagerort gefunden"
             data={lagerDaten}
             value={lagerortId}
-            onChange={setLagerortId}
+            onChange={setLagerortWahl}
+            description={
+              lagerortId
+                ? vorhandenText(ware.bestand, lagerorte, lagerortId, gebinde, !ein)
+                : undefined
+            }
+            inputWrapperOrder={['label', 'input', 'description', 'error']}
           />
           <Select
             label="Gebinde"
@@ -206,12 +227,6 @@ export function BuchungModal({
             value={kommentar}
             onChange={(e) => setKommentar(e.currentTarget.value)}
           />
-          {!ein && (
-            <Alert color="blue">
-              Entnommen wird nach MHD (älteste zuerst) aus dem gewählten Lager inklusive aller
-              Unterebenen; ganze Gebinde werden bei Bedarf angebrochen.
-            </Alert>
-          )}
           {fehler && <Alert color="red">{fehler}</Alert>}
           {buchen.isError && (
             <Alert color="red">{fehlerText(buchen.error, 'Buchen fehlgeschlagen.')}</Alert>
