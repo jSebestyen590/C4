@@ -81,6 +81,9 @@ export const theme = createTheme({
       defaultProps: TOUCH
         ? {
             preventPositionChangeWhenVisible: false,
+            // Mantine hides the list while the field counts as covered. iOS reports the field as covered
+            // by the keyboard and may send no event after panning to it, so the list never came back.
+            hideDetached: false,
             middlewares: {
               size: {
                 padding: 10,
