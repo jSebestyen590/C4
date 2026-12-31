@@ -16,6 +16,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { BuchSeiteDto } from '@c4/shared';
+import { AnfangssaldoEingabe } from '../AnfangssaldoEingabe';
 import { useApi } from '../api';
 import { useAuth } from '../auth';
 import { buchKeys, BuchInhaber, Betrag, BuchSaldo, seitePfad, useBuchSeiten } from '../buchDaten';
@@ -50,13 +51,17 @@ function SeiteAnlegenModal({
   const [art, setArt] = useState<'mitglied' | 'extern'>('mitglied');
   const [sub, setSub] = useState<string | null>(null);
   const [externName, setExternName] = useState('');
+  const [saldo, setSaldo] = useState<{ cent: number | null; gueltig: boolean }>({
+    cent: null,
+    gueltig: true,
+  });
 
   const vergeben = new Set(seiten.flatMap((s) => (s.mitglied ? [s.mitglied.sub] : [])));
   const kandidaten = (mitglieder.data ?? []).filter((m) => !m.deaktiviert && !vergeben.has(m.sub));
   const nummerOk = typeof nummer === 'number' && Number.isInteger(nummer) && nummer >= 1;
   const nummerBelegt = nummerOk && seiten.some((s) => s.nummer === nummer);
   const inhaberOk = art === 'mitglied' ? sub !== null : externName.trim() !== '';
-  const gueltig = nummerOk && !nummerBelegt && inhaberOk;
+  const gueltig = nummerOk && !nummerBelegt && inhaberOk && saldo.gueltig;
 
   const anlegen = useMutation({
     meta: { eigeneFehlermeldung: true },
@@ -66,6 +71,7 @@ function SeiteAnlegenModal({
           json: {
             nummer: Number(nummer),
             ...(art === 'mitglied' ? { mitgliedSub: sub } : { externName: externName.trim() }),
+            ...(saldo.cent !== null && { anfangssaldoCent: saldo.cent }),
           },
         }),
       ),
@@ -78,7 +84,7 @@ function SeiteAnlegenModal({
   });
 
   return (
-    <Modal opened onClose={onClose} title="Seite anlegen">
+    <Modal opened onClose={anlegen.isPending ? () => undefined : onClose} title="Seite anlegen">
       <form
         noValidate
         onSubmit={(e) => {
@@ -128,6 +134,10 @@ function SeiteAnlegenModal({
               maxLength={100}
             />
           )}
+          <AnfangssaldoEingabe
+            label="Anfangssaldo aus dem Buch (optional)"
+            onWert={(cent, gueltig) => setSaldo({ cent, gueltig })}
+          />
           {anlegen.isError && <Alert color="red">{fehlerText(anlegen.error)}</Alert>}
           <Group grow preventGrowOverflow={false}>
             <Button variant="default" onClick={onClose}>

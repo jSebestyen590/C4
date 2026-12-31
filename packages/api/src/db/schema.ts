@@ -1501,7 +1501,9 @@ export const buchEintraege = pgTable('buch_eintraege', {
   abzahlungCent: bigint('abzahlung_cent', { mode: 'number' }).notNull(),
   betragCent: bigint('betrag_cent', { mode: 'number' }).notNull(),
   text: text('text'),
-  /** Unique index; only set on reversals. */
+  /** `'uebertrag'` = carried-over balance (Anfangssaldo); null counts as `'eintrag'`. No check constraint (DSQL). */
+  art: text('art').$type<'eintrag' | 'uebertrag'>(),
+  /** Unique index; set on reversals and Anfangssalden entered later. */
   idempotenzSchluessel: text('idempotenz_schluessel'),
   erstelltVon: text('erstellt_von').notNull(),
   erstelltAm: timestamp('erstellt_am', { withTimezone: true }).notNull(),
