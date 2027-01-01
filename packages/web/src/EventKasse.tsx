@@ -22,6 +22,8 @@ import {
   type EventDto,
   type EventKasseDto,
   type EventKassenDto,
+  KASSENZAEHLUNG_FRIST_FEHLER,
+  kassenzaehlungOffen,
   type KassenzaehlungEingabeInput,
 } from '@c4/shared';
 import { unwrap, useApi } from './api';
@@ -280,7 +282,11 @@ function KassenFestlegen({
   );
 }
 
-function KasseZeile({ k, wartet }: Readonly<{ k: EventKasseDto; wartet: boolean }>) {
+function KasseZeile({
+  k,
+  wartet,
+  abgelaufen,
+}: Readonly<{ k: EventKasseDto; wartet: boolean; abgelaufen: boolean }>) {
   return (
     <Paper withBorder p="sm">
       <Group justify="space-between" wrap="nowrap" align="flex-start">
@@ -302,8 +308,8 @@ function KasseZeile({ k, wartet }: Readonly<{ k: EventKasseDto; wartet: boolean 
             </Badge>
           </Stack>
         ) : (
-          <Badge color={wartet ? 'yellow' : 'gray'} variant="light">
-            {wartet ? 'noch nicht gezählt' : 'wartet auf Zählung'}
+          <Badge color={wartet && !abgelaufen ? 'yellow' : 'gray'} variant="light">
+            {abgelaufen ? 'nicht gezählt' : wartet ? 'noch nicht gezählt' : 'wartet auf Zählung'}
           </Badge>
         )}
       </Group>
@@ -316,6 +322,7 @@ function KasseZeile({ k, wartet }: Readonly<{ k: EventKasseDto; wartet: boolean 
  * the Kategorie default or set by the Finanzer:in) with their income (preliminary, or booked once settled),
  * the sum, the counts so far (the newest per Kasse counts, older ones are „ersetzt“) and the buttons to
  * count and, with `finanzen:buchen`, to set the Kassen. Shown only when there are active Kassen.
+ * Counting closes a week after the event (`kassenzaehlungOffen`).
  */
 export function EventKasse({ event }: Readonly<{ event: EventDto }>) {
   const api = useApi();
@@ -339,6 +346,7 @@ export function EventKasse({ event }: Readonly<{ event: EventDto }>) {
   if (!kassen.data || (!zaehlbar && sumupCent === null)) return null;
   const begonnen = new Date(event.beginn).getTime() <= jetzt;
   const wartet = begonnen && !event.abgesagt;
+  const abgelaufen = !kassenzaehlungOffen(event.ende, jetzt);
   return (
     <Stack gap="sm">
       <Group justify="space-between" wrap="wrap">
@@ -357,21 +365,27 @@ export function EventKasse({ event }: Readonly<{ event: EventDto }>) {
               leftSection={<IconCash size={18} />}
               onClick={() => setOffen(true)}
               size="md"
-              disabled={daten.isPending}
+              disabled={daten.isPending || abgelaufen}
             >
               Kasse zählen
             </Button>
           )}
         </Group>
       </Group>
+      {zaehlbar && !event.abgesagt && abgelaufen && (
+        <Text size="sm" c="dimmed">
+          {KASSENZAEHLUNG_FRIST_FEHLER}
+        </Text>
+      )}
       {daten.isError && <Alert color="red">Die Kassen konnten nicht geladen werden.</Alert>}
       {zaehlbar && d && d.kassen.length === 0 && (
         <Text size="sm" c="dimmed">
-          Für dieses Event ist keine Kasse vorgesehen. Du kannst trotzdem eine Kasse zählen.
+          Für dieses Event ist keine Kasse vorgesehen.
+          {!abgelaufen && !event.abgesagt && ' Du kannst trotzdem eine Kasse zählen.'}
         </Text>
       )}
       {d?.kassen.map((k) => (
-        <KasseZeile key={k.kontoId} k={k} wartet={wartet} />
+        <KasseZeile key={k.kontoId} k={k} wartet={wartet} abgelaufen={abgelaufen} />
       ))}
       {d && d.kassen.length > 0 && (
         <Paper p="sm" bg="var(--mantine-color-default-hover)">
@@ -380,7 +394,9 @@ export function EventKasse({ event }: Readonly<{ event: EventDto }>) {
               <Text fw={700}>Summe Bar-Einnahmen</Text>
               {d.unvollstaendig && (
                 <Text size="xs" c="orange.8">
-                  Unvollständig: Mindestens eine Kasse fehlt noch.
+                  {abgelaufen
+                    ? 'Unvollständig: Mindestens eine Kasse wurde nicht gezählt.'
+                    : 'Unvollständig: Mindestens eine Kasse fehlt noch.'}
                 </Text>
               )}
             </Stack>

@@ -85,6 +85,10 @@ describe('abrechnungsMatrix', () => {
     expect(w('ziel-nachher').werte).toEqual({ 100: 15 });
     expect(w('tresor-vorher').werte).toEqual({ 100: 100 });
     expect(w('tresor-nachher').werte).toEqual({ 100: 75 });
+    expect([...w('tresor-vorher').geaendert!.nennwerte]).toEqual([100]);
+    expect(w('ziel-nachher').geaendert!.summe).toBe(true);
+    expect(w('ist').geaendert).toBeUndefined();
+    expect(w('delta').geaendert).toBeUndefined();
     expect(w('delta').summeCent).toBe(2000);
   });
   it('Überschuss geht als negatives Delta aus der Kasse', () => {
@@ -96,6 +100,25 @@ describe('abrechnungsMatrix', () => {
     });
     expect(m.find((z) => z.key === 'delta')!.werte).toEqual({ 5000: -1 });
     expect(m).toHaveLength(4);
+  });
+});
+
+describe('abrechnungsMatrix: Änderungen', () => {
+  it('markiert auch auf 0 geänderte Werte und lässt unveränderte aus', () => {
+    const m = abrechnungsMatrix({
+      ist: [],
+      transfers: [
+        { fachId: 'zb', nennwertCent: 100, anzahl: -2 },
+        { fachId: 'zb', nennwertCent: 200, anzahl: 1 },
+      ],
+      zielFach: { id: 'zb', name: 'Zählbrett', bestand: st([100, 2], [500, 3]) },
+      quellen: [],
+    });
+    const nachher = m.find((z) => z.key === 'ziel-nachher')!;
+    expect(nachher.werte).toEqual({ 200: 1, 500: 3 });
+    expect([...nachher.geaendert!.nennwerte].sort((a, b) => a - b)).toEqual([100, 200]);
+    // 2 x 1 EUR out, 1 x 2 EUR in: same value, different denominations.
+    expect(nachher.geaendert!.summe).toBe(false);
   });
 });
 

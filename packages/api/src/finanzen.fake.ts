@@ -13,6 +13,8 @@ import {
   GENESIS_HASH,
   kassenabrechnungBuchungstext,
   kasseKontenFehler,
+  KASSENZAEHLUNG_FRIST_FEHLER,
+  kassenzaehlungOffen,
   stueckelungSumme,
   type KassenabrechnungDetailEintrag,
   type KassenabrechnungListeEintrag,
@@ -964,6 +966,13 @@ export function createFakeFinanzenStore() {
       const event = events.get(eingabe.eventId);
       if (!event) fehler.push('Das Event gibt es nicht.');
       else if (event.abgesagt) fehler.push('Das Event ist abgesagt.');
+      else if (
+        !kassenzaehlungOffen(
+          event.ende ?? new Date(Date.parse(event.beginn) + 4 * 3_600_000),
+          Date.now(),
+        )
+      )
+        fehler.push(KASSENZAEHLUNG_FRIST_FEHLER);
       if (fehler.length > 0 || !kasse) throw new BuchungUngueltig(fehler);
       const id = randomUUID();
       const summeCent = stueckelungSumme(eingabe.ist);

@@ -278,7 +278,8 @@ test('SumUp-Tag buchen und stornieren', async ({ page, request }) => {
 async function kassenEvent(a: Api): Promise<string> {
   const events = await a.get<{ id: string; titel: string | null; abgesagt: boolean }[]>(
     '/api/kalender/events',
-    { von: datumIso(-180), bis: datumIso(30) },
+    // A Kasse can only be counted until a week after the event.
+    { von: datumIso(-6), bis: datumIso(30) },
   );
   const da = events.find((e) => e.titel === KASSEN_EVENT && !e.abgesagt);
   if (da) return da.id;

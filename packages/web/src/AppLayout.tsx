@@ -546,10 +546,14 @@ export function AppLayout({ children }: Readonly<{ children: ReactNode }>) {
           }}
         >
           {links.map((l) => {
-            // The Finanzen pages as a second level, desktop only (the burger menu stays short).
+            // The Finanzen pages as a second level, in the sidebar and in the burger menu.
             const zusatz =
-              l.to === '/finanzen' && mobil === false && can('finanzen:lesen') ? (
-                <FinanzenUntermenue pathname={pathname} search={location.search} />
+              l.to === '/finanzen' && can('finanzen:lesen') ? (
+                <FinanzenUntermenue
+                  pathname={pathname}
+                  search={location.search}
+                  onNavigiert={close}
+                />
               ) : undefined;
             return l.kinder || zusatz ? (
               <NavGruppe

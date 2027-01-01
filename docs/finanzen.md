@@ -401,7 +401,9 @@ erscheint wie jedes Fach unter „Bargeld“ und wird mit Umbuchen gefüllt. Rei
 
 - **Dienst-Zählung** (jede:r mit `kasse:zaehlen`, alle Status): am Event zählt man die Kasse (`StueckelungFeld`). Sie ist
   **unverbindlich**: keine Buchung, nur Übersicht und Zuordnung der Einnahmen zu Events (`fin_kassenzaehlungen`, nur INSERT,
-  Event Pflicht, nicht abgesagt). Mehrere Zählungen je Event und Kasse sind erlaubt, **die neueste gilt** (ältere zeigt die
+  Event Pflicht, nicht abgesagt). **Frist:** zählbar bis einschließlich 7 Tage nach dem Ende des Events
+  (`kassenzaehlungOffen` in `shared/kassen.ts`, der Server erzwingt es); danach ist „Kasse zählen“ mit dauerhaftem Hinweis
+  deaktiviert und eine fehlende Zählung heißt „nicht gezählt“ („Kassen festlegen“ geht weiter). Mehrere Zählungen je Event und Kasse sind erlaubt, **die neueste gilt** (ältere zeigt die
   Event-Seite als „ersetzt“). Vorausgewählt ist die erste zugeordnete Kasse ohne Zählung (sonst die einzige aktive);
   eine am Event schon gezählte Kasse ist mit den Werten der geltenden Zählung vorausgefüllt. Ein Event mit Zählung lässt sich nicht löschen. Es gibt keinen Push, nur den Hinweis
   „Kasse noch nicht gezählt“ auf der Event-Seite.
@@ -431,8 +433,7 @@ erscheint wie jedes Fach unter „Bargeld“ und wird mit Umbuchen gefüllt. Rei
 - **Seite „Abrechnen“:** Die Dienst-Zählungen (Event, Datum, Summe, gezählt von) stehen kompakt über der Zähltabelle.
   Deren Spalten: Wert (bleibt beim seitlichen Scrollen stehen), Bestand (rot und fett, wo er vom Grundbestand abweicht),
   Grundbestand, Soll (Stückelung der neuesten Dienst-Zählung seit der letzten Abrechnung, sonst der Bestand), Ist,
-  Transfer, Kasse danach (unter `sm` steht „Ist“ direkt neben „Wert“: Wert, Ist, Bestand, Grundbestand, Soll, Transfer,
-  Kasse danach); ein Info-Icon erklärt alle in der angezeigten Reihenfolge. Nur „Ist“ ist eingebbar (Tab und Enter: Ist → Ist); solange kein
+  Transfer, Kasse danach (am Telefon dieselbe Reihenfolge, die Tabelle scrollt seitlich); ein Info-Icon erklärt alle. Nur „Ist“ ist eingebbar (Tab und Enter: Ist → Ist); solange kein
   Ist-Feld ausgefüllt ist, zeigen Transfer und „Kasse danach“ „–“. Die Zuordnung steht darunter (Event, Dienst-Zählung, Einnahme). Ist beim „Prüfen und abrechnen“ (auch Strg+Enter) kein
   Ist-Feld ausgefüllt (eine getippte 0 zählt), fragt sie erst „Ist die Kasse wirklich leer?“.
 - **Rückführung:** Der Transfer je Nennwert wird aus `Ist − Grundbestand` berechnet (positiv: Kasse → Ziel-Fach, negativ:
@@ -447,6 +448,8 @@ erscheint wie jedes Fach unter „Bargeld“ und wird mit Umbuchen gefüllt. Rei
 - **Prüfdialog:** Zusammenfassung mit Einnahme, Erlöskonto (mit Umsatzsteuer, falls das Konto einen Satz hat), Event-Zuordnung
   und Fehler sowie einer Matrix: Zeilen Kasse (Ist), Kasse (Delta, Raus −), Ziel-Fach vorher/nachher und je Nachschub-Fach
   vorher/nachher, Spalten immer alle Nennwerte (leere grau) plus Summe (Tabelle ab `md`, gestapelte Karten auf dem Handy).
+  In den Fach-Zeilen sind die Werte fett, die sich zwischen „vorher“ und „nachher“ ändern (auch eine „0“, in den Karten „0 × …“),
+  ebenso eine geänderte Summe; die Zeilen der Kasse bleiben unverändert.
 - **Entwurf:** Eingaben (Ist, Münzrollen, Erlöskonto, Ziel-Fach, Event-Beträge, Idempotenz-Schlüssel) bleiben je Kasse
   im `localStorage` und überstehen ein Neuladen; nach erfolgreichem Buchen werden sie gelöscht. Passt der Stand der Kasse nicht
   mehr (neue Abrechnung, neue Zählung, anderer Bestand), wird der Entwurf mit Hinweis verworfen. „Eingaben verwerfen“ leert ihn.
@@ -887,8 +890,9 @@ Kartenzahlungen (Scheibe 7, Plan [plans/finanzen-sumup.md](./plans/finanzen-sumu
 Navigation: Menüpunkt „Finanzen“ (`/finanzen`) im `AppLayout`. Die Seiten sind in Gruppen geordnet (Täglich, Bargeld und
 Kassen, Buch und Kontingente, Rechnungen, Abschluss, Auswertungen, Stammdaten; eine Definition für alles:
 `finanzenGruppen.ts`, je Eintrag Titel, Pfad, Icon, Kurztext, Recht). `/finanzen` zeigt Kacheln je Gruppe (leere Gruppen
-entfallen). Am Desktop (ab `md`) stehen die Gruppen zusätzlich unter „Finanzen“ als zweite Ebene (`FinanzenUntermenue`, nur
-mit `finanzen:lesen`), nicht im Burger-Menü: „Bargeld und Kassen“ (→ `/finanzen/kassen`), „Buch und Kontingente“ (→ `/finanzen/buch`) und
+entfallen). In der Seitenleiste und im Burger-Menü stehen die Gruppen zusätzlich unter „Finanzen“ als zweite Ebene
+(`FinanzenUntermenue`, nur mit `finanzen:lesen`; ein Klick auf einen Eintrag oder einen Gruppennamen mit Ziel schließt das
+Menü, Auf- und Zuklappen nicht): „Bargeld und Kassen“ (→ `/finanzen/kassen`), „Buch und Kontingente“ (→ `/finanzen/buch`) und
 „Rechnungen“ (→ `/finanzen/rechnungen`) führen beim Klick auf den Namen zu ihrer Seite und klappen auf, nur der Pfeil
 klappt auf/zu; bei den übrigen klappt der Gruppenname auf/zu. Offen ist die Gruppe der aktuellen Seite, eine
 Gruppe mit einem sichtbaren Eintrag ist direkt ein Link; aktiv ist genau ein Eintrag (`aktivesZiel`, längster Pfad).

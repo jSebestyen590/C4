@@ -21,7 +21,7 @@ import { ERSTE_SPALTE_STIL } from '../auswertungen/Bausteine';
 import { BereichLink } from '../BereichLink';
 import { BestaetigenDialog } from '../BestaetigenDialog';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   berechneKassenabrechnung,
@@ -77,7 +77,6 @@ import { entwurfBasis, entwurfLesen, entwurfLoeschen, entwurfSchreiben } from '.
 import { mitgliedName } from '../mitglied';
 import { StatusName } from '../StatusAnzeige';
 import { enterWeiter, useVerwerfenWarnung } from '../useVerwerfenWarnung';
-import { useBreit } from '../useBreit';
 import { useStartFokus } from '../useStartFokus';
 import { fehlerText } from '../warenApi';
 import { ZahlFeld } from '../ZahlFeld';
@@ -87,29 +86,6 @@ const ZAHL = new Intl.NumberFormat('de-DE');
 
 /** The Wert column stays visible when the table scrolls sideways. */
 const WERT_STIL = { ...BETRAG_STIL, ...ERSTE_SPALTE_STIL };
-
-type Spalte = 'wert' | 'bestand' | 'grundbestand' | 'soll' | 'ist' | 'transfer' | 'danach';
-const SPALTEN: Spalte[] = ['wert', 'bestand', 'grundbestand', 'soll', 'ist', 'transfer', 'danach'];
-// On phones „Ist“ (the only input) is right next to „Wert“, visible without swiping.
-const SPALTEN_SCHMAL: Spalte[] = [
-  'wert',
-  'ist',
-  'bestand',
-  'grundbestand',
-  'soll',
-  'transfer',
-  'danach',
-];
-
-const SPALTEN_TITEL: Record<Spalte, string> = {
-  wert: 'Wert',
-  bestand: 'Bestand',
-  grundbestand: 'Grundbestand',
-  soll: 'Soll',
-  ist: 'Ist',
-  transfer: 'Transfer',
-  danach: 'Kasse danach',
-};
 
 const ANZAHL = (n: number) => (n < 0 ? `−${ZAHL.format(-n)}` : ZAHL.format(n));
 
@@ -258,6 +234,30 @@ function NachschubZeile({
   );
 }
 
+/** The denominations of a matrix row as one line (phone cards), changed ones bold. */
+function MatrixStueckelung({ zeile }: Readonly<{ zeile: MatrixZeile }>) {
+  const nennwerte = NENNWERTE_CENT.filter(
+    (n) => zeile.werte[n] || zeile.geaendert?.nennwerte.has(n),
+  );
+  if (nennwerte.length === 0) return 'leer';
+  return nennwerte.map((n, i) => {
+    const geaendert = !!zeile.geaendert?.nennwerte.has(n);
+    return (
+      <Fragment key={n}>
+        {i > 0 && ' · '}
+        <Text
+          span
+          inherit
+          fw={geaendert ? 700 : 400}
+          c={geaendert ? 'var(--mantine-color-text)' : undefined}
+        >
+          {ZAHL.format(zeile.werte[n] ?? 0)} × {centAnzeigen(n)}
+        </Text>
+      </Fragment>
+    );
+  });
+}
+
 /** Summary before booking: the booking lines, the figures and the warnings to confirm. */
 function Zusammenfassung({
   rechnung,
@@ -372,22 +372,26 @@ function Zusammenfassung({
                     {matrix.map((z) => (
                       <Table.Tr key={z.key}>
                         <Table.Td>{z.label}</Table.Td>
-                        {NENNWERTE_CENT.map((n) => (
-                          <Table.Td
-                            key={n}
-                            style={BETRAG_STIL}
-                            c={
-                              (z.werte[n] ?? 0) < 0
-                                ? 'red'
-                                : (z.werte[n] ?? 0) === 0
-                                  ? 'dimmed'
-                                  : undefined
-                            }
-                          >
-                            {z.werte[n] ? ZAHL.format(z.werte[n]!) : '–'}
-                          </Table.Td>
-                        ))}
-                        <Table.Td style={{ ...BETRAG_STIL, fontWeight: 600 }}>
+                        {NENNWERTE_CENT.map((n) => {
+                          const wert = z.werte[n] ?? 0;
+                          // A changed value stands out, also when it is 0.
+                          const geaendert = !!z.geaendert?.nennwerte.has(n);
+                          return (
+                            <Table.Td
+                              key={n}
+                              style={{ ...BETRAG_STIL, fontWeight: geaendert ? 700 : 400 }}
+                              c={wert < 0 ? 'red' : wert === 0 && !geaendert ? 'dimmed' : undefined}
+                            >
+                              {wert !== 0 || geaendert ? ZAHL.format(wert) : '–'}
+                            </Table.Td>
+                          );
+                        })}
+                        <Table.Td
+                          style={{
+                            ...BETRAG_STIL,
+                            fontWeight: z.geaendert ? (z.geaendert.summe ? 700 : 400) : 600,
+                          }}
+                        >
                           {centAnzeigen(z.summeCent)}
                         </Table.Td>
                       </Table.Tr>
@@ -403,14 +407,16 @@ function Zusammenfassung({
                     <Text fw={600} size="sm">
                       {z.label}
                     </Text>
-                    <Text fw={600} size="sm" style={BETRAG_STIL}>
+                    <Text
+                      fw={z.geaendert ? (z.geaendert.summe ? 700 : 400) : 600}
+                      size="sm"
+                      style={BETRAG_STIL}
+                    >
                       {centAnzeigen(z.summeCent)}
                     </Text>
                   </Group>
                   <Text size="sm" c="dimmed">
-                    {NENNWERTE_CENT.filter((n) => z.werte[n])
-                      .map((n) => `${ZAHL.format(z.werte[n]!)} × ${centAnzeigen(n)}`)
-                      .join(' · ') || 'leer'}
+                    <MatrixStueckelung zeile={z} />
                   </Text>
                 </Paper>
               ))}
@@ -473,7 +479,6 @@ function AbrechnenFormular({
   steuersaetze: ReadonlyMap<string, SteuersatzArt | null>;
   zeitraeume: readonly SteuersatzZeitraum[];
 }>) {
-  const breit = useBreit();
   const api = useApi();
   const qc = useQueryClient();
   const { kasse } = vorschau;
@@ -690,35 +695,6 @@ function AbrechnenFormular({
   const grundCent = rechnung.posten.reduce((s, p) => s + p.nennwertCent * p.grundbestand, 0);
   const eventsOffen = vorschau.zaehlungen.length === 0;
 
-  const spalten = breit ? SPALTEN : SPALTEN_SCHMAL;
-  const summenZelle = (text: ReactNode, c?: string) => (
-    <Table.Td style={{ ...BETRAG_STIL, fontWeight: 700 }} c={c}>
-      {text}
-    </Table.Td>
-  );
-  const summen: Record<Spalte, ReactNode> = {
-    wert: (
-      <Table.Td style={WERT_STIL} fw={700}>
-        Summe
-      </Table.Td>
-    ),
-    bestand: summenZelle(
-      centAnzeigen(rechnung.sollCent),
-      rechnung.sollCent !== grundCent ? 'red' : undefined,
-    ),
-    grundbestand: summenZelle(centAnzeigen(grundCent)),
-    soll: summenZelle(
-      centAnzeigen(NENNWERTE_CENT.reduce((s, n) => s + n * (erwartet.get(n) ?? 0), 0)),
-    ),
-    ist: summenZelle(centAnzeigen(rechnung.istCent)),
-    transfer: summenZelle(gezaehlt ? centAnzeigen(rechnung.transferCent) : '–'),
-    danach: summenZelle(
-      gezaehlt
-        ? centAnzeigen(rechnung.posten.reduce((s, p) => s + p.nennwertCent * p.danach, 0))
-        : '–',
-    ),
-  };
-
   return (
     <Stack maw={1100}>
       <ZurueckLink to="/finanzen/kassen">Kassen</ZurueckLink>
@@ -842,10 +818,7 @@ function AbrechnenFormular({
             <Text fw={500} size="sm">
               Zählen und auffüllen
             </Text>
-            <InfoHinweis
-              feld="Spalten"
-              text={breit ? HILFE.kassen.spalten : HILFE.kassen.spaltenSchmal}
-            />
+            <InfoHinweis feld="Spalten" text={HILFE.kassen.spalten} />
           </Group>
           <Box style={{ overflowX: 'auto' }}>
             <Table
@@ -858,11 +831,13 @@ function AbrechnenFormular({
             >
               <Table.Thead>
                 <Table.Tr>
-                  {spalten.map((s) => (
-                    <Table.Th key={s} style={s === 'wert' ? WERT_STIL : BETRAG_STIL}>
-                      {SPALTEN_TITEL[s]}
-                    </Table.Th>
-                  ))}
+                  <Table.Th style={WERT_STIL}>Wert</Table.Th>
+                  <Table.Th style={BETRAG_STIL}>Bestand</Table.Th>
+                  <Table.Th style={BETRAG_STIL}>Grundbestand</Table.Th>
+                  <Table.Th style={BETRAG_STIL}>Soll</Table.Th>
+                  <Table.Th style={BETRAG_STIL}>Ist</Table.Th>
+                  <Table.Th style={BETRAG_STIL}>Transfer</Table.Th>
+                  <Table.Th style={BETRAG_STIL}>Kasse danach</Table.Th>
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>
@@ -870,9 +845,9 @@ function AbrechnenFormular({
                   const posten = rechnung.posten[i]!;
                   const bestandAbweichend = posten.soll !== posten.grundbestand;
                   const abweichend = gezaehlt && posten.danach !== posten.grundbestand;
-                  const zellen: Record<Spalte, ReactNode> = {
-                    wert: <Table.Td style={WERT_STIL}>{centAnzeigen(n)}</Table.Td>,
-                    bestand: (
+                  return (
+                    <Table.Tr key={n}>
+                      <Table.Td style={WERT_STIL}>{centAnzeigen(n)}</Table.Td>
                       <Table.Td
                         style={BETRAG_STIL}
                         c={bestandAbweichend ? 'red' : 'dimmed'}
@@ -880,18 +855,12 @@ function AbrechnenFormular({
                       >
                         {ZAHL.format(posten.soll)}
                       </Table.Td>
-                    ),
-                    grundbestand: (
                       <Table.Td style={BETRAG_STIL} c="dimmed">
                         {ZAHL.format(posten.grundbestand)}
                       </Table.Td>
-                    ),
-                    soll: (
                       <Table.Td style={BETRAG_STIL} c="dimmed">
                         {ZAHL.format(erwartet.get(n) ?? 0)}
                       </Table.Td>
-                    ),
-                    ist: (
                       <Table.Td>
                         <AnzahlFeld
                           label={`Ist ${centAnzeigen(n)}`}
@@ -899,35 +868,51 @@ function AbrechnenFormular({
                           onWert={(w) => setIst((alt) => ({ ...alt, [n]: w }))}
                         />
                       </Table.Td>
-                    ),
-                    transfer: (
                       <Table.Td style={BETRAG_STIL}>
                         {gezaehlt ? ANZAHL(transfer[n] ?? 0) : '–'}
                       </Table.Td>
-                    ),
-                    danach: (
                       <Table.Td
                         style={{ ...BETRAG_STIL, fontWeight: abweichend ? 700 : 400 }}
                         c={abweichend ? 'orange.8' : 'dimmed'}
                       >
                         {gezaehlt ? ZAHL.format(posten.danach) : '–'}
                       </Table.Td>
-                    ),
-                  };
-                  return (
-                    <Table.Tr key={n}>
-                      {spalten.map((s) => (
-                        <Fragment key={s}>{zellen[s]}</Fragment>
-                      ))}
                     </Table.Tr>
                   );
                 })}
               </Table.Tbody>
               <Table.Tfoot>
                 <Table.Tr>
-                  {spalten.map((s) => (
-                    <Fragment key={s}>{summen[s]}</Fragment>
-                  ))}
+                  <Table.Td style={WERT_STIL} fw={700}>
+                    Summe
+                  </Table.Td>
+                  <Table.Td
+                    style={{ ...BETRAG_STIL, fontWeight: 700 }}
+                    c={rechnung.sollCent !== grundCent ? 'red' : undefined}
+                  >
+                    {centAnzeigen(rechnung.sollCent)}
+                  </Table.Td>
+                  <Table.Td style={{ ...BETRAG_STIL, fontWeight: 700 }}>
+                    {centAnzeigen(grundCent)}
+                  </Table.Td>
+                  <Table.Td style={{ ...BETRAG_STIL, fontWeight: 700 }}>
+                    {centAnzeigen(
+                      NENNWERTE_CENT.reduce((s, n) => s + n * (erwartet.get(n) ?? 0), 0),
+                    )}
+                  </Table.Td>
+                  <Table.Td style={{ ...BETRAG_STIL, fontWeight: 700 }}>
+                    {centAnzeigen(rechnung.istCent)}
+                  </Table.Td>
+                  <Table.Td style={{ ...BETRAG_STIL, fontWeight: 700 }}>
+                    {gezaehlt ? centAnzeigen(rechnung.transferCent) : '–'}
+                  </Table.Td>
+                  <Table.Td style={{ ...BETRAG_STIL, fontWeight: 700 }}>
+                    {gezaehlt
+                      ? centAnzeigen(
+                          rechnung.posten.reduce((s, p) => s + p.nennwertCent * p.danach, 0),
+                        )
+                      : '–'}
+                  </Table.Td>
                 </Table.Tr>
               </Table.Tfoot>
             </Table>

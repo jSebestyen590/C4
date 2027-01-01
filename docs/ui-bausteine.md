@@ -191,7 +191,7 @@ Dialoge und Hinweise, Wörter, Rich-Text und Vollbild-Overlays, Sortieren, Entw�
   (`protokoll/SitzungsthemaBaustein.tsx`, beide Buttons stehen auch auf dem Handy in einer Zeile) und über `OffeneThemen`
   (`protokoll/OffeneThemen.tsx`: Liste offener Themen unter der Gliederung mit „Einfügen“ bzw. Badge „Im Protokoll“). `MitgliedName`
   (`themen/ThemaAnzeige.tsx`): Name als `StatusName` ohne Link (Einreicher:in, Schließer:in). Siehe [themen.md](./themen.md).
-- Zweite Navigationsebene (Desktop): `NavGruppe` nimmt `zusatz` (weitere Einträge unter den Kindern); `FinanzenUntermenue.tsx`
+- Zweite Navigationsebene (Seitenleiste und Burger-Menü, `onNavigiert` schließt das Menü): `NavGruppe` nimmt `zusatz` (weitere Einträge unter den Kindern); `FinanzenUntermenue.tsx`
   zeigt damit die Gruppen aus `finanzenGruppen.ts` (Gruppen mit `ziel` verhalten sich wie `NavGruppe`: Name navigiert und
   klappt auf, `NavChevron` klappt auf/zu). Bei verschachtelten Pfaden bestimmt `aktivesZiel` (`navigation.ts`) den
   einen aktiven Eintrag (längster Pfad, Query-Treffer zuerst, zusätzliche Pfade in `auch`).

@@ -1,18 +1,3 @@
-const KASSEN_SPALTEN = {
-  wert: 'Wert: die Münze oder der Schein.',
-  bestand:
-    'Bestand: so viel müsste laut Buchhaltung in der Kasse sein. Rot und fett heißt: weicht vom Grundbestand ab.',
-  grundbestand: 'Grundbestand: so viel soll in der Kasse sein, wenn sie rausgeht.',
-  soll: 'Soll: was bei der letzten Dienst-Zählung in der Kasse war. Ohne Zählung seit der letzten Abrechnung ist es der Bestand.',
-  ist: 'Ist: zähle die Kasse durch und trage ein, was wirklich drin ist. Leere Felder zählen als 0.',
-  transfer:
-    'Transfer: was ins Ziel-Fach geht (positiv) oder von dort kommt (negativ). Wird automatisch berechnet.',
-  danach: 'Kasse danach: was nach dem Transfer in der Kasse bleibt.',
-};
-
-const spaltenText = (spalten: readonly (keyof typeof KASSEN_SPALTEN)[]): string =>
-  spalten.map((s) => KASSEN_SPALTEN[s]).join('\n');
-
 /**
  * Explanations for Finanzen fields (shown by `InfoHinweis`). Central on purpose: the Finanzer:in
  * changes often and the knowledge must stay in the app. Every slice adds its texts here. Based on
@@ -97,18 +82,16 @@ export const HILFE = {
     standardKategorien:
       'Bei Events dieser Kategorien ist die Kasse automatisch vorgesehen und wartet am Event auf ihre Zählung. Das gilt für alle Events, auch für schon angelegte, solange die Finanzer:in die Kassen eines Events nicht selbst festlegt.',
     dienstZaehlung:
-      'Wer Dienst hat, kann die Kasse am Event zählen. Das ist unverbindlich: Es dient nur der Übersicht und der Zuordnung der Einnahmen zu Events und löst keine Buchung aus. Zählst du eine Kasse mehrfach, zählt die neueste Zählung.',
-    spalten: spaltenText(['wert', 'bestand', 'grundbestand', 'soll', 'ist', 'transfer', 'danach']),
-    // Phone order of the table: „Ist“ right next to „Wert“.
-    spaltenSchmal: spaltenText([
-      'wert',
-      'ist',
-      'bestand',
-      'grundbestand',
-      'soll',
-      'transfer',
-      'danach',
-    ]),
+      'Wer Dienst hat, kann die Kasse am Event zählen. Das ist unverbindlich: Es dient nur der Übersicht und der Zuordnung der Einnahmen zu Events und löst keine Buchung aus. Zählst du eine Kasse mehrfach, zählt die neueste Zählung. Zählen kannst du bis eine Woche nach dem Ende des Events.',
+    spalten: [
+      'Wert: die Münze oder der Schein.',
+      'Bestand: so viel müsste laut Buchhaltung in der Kasse sein. Rot und fett heißt: weicht vom Grundbestand ab.',
+      'Grundbestand: so viel soll in der Kasse sein, wenn sie rausgeht.',
+      'Soll: was bei der letzten Dienst-Zählung in der Kasse war. Ohne Zählung seit der letzten Abrechnung ist es der Bestand.',
+      'Ist: zähle die Kasse durch und trage ein, was wirklich drin ist. Leere Felder zählen als 0.',
+      'Transfer: was ins Ziel-Fach geht (positiv) oder von dort kommt (negativ). Wird automatisch berechnet.',
+      'Kasse danach: was nach dem Transfer in der Kasse bleibt.',
+    ].join('\n'),
     einnahme:
       'Die Einnahme ist Ist minus Bestand laut Buchhaltung. Sie darf auch negativ sein und wird als ein Erlös gebucht.',
     fehlbestand:

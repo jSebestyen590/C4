@@ -7,7 +7,7 @@ import { NavChevron } from './NavChevron';
 import { aktivesZiel } from './navigation';
 
 /**
- * Second level of the Finanzen navigation (desktop only): the groups of the Finanzen pages. A group with a
+ * Second level of the Finanzen navigation (sidebar and burger menu): the groups of the Finanzen pages. A group with a
  * `ziel` navigates there and opens on a click on its name (only the chevron toggles it); the others only open
  * and close. A group is open while it holds the current page (until toggled by hand, the next navigation
  * resets that). A group with a single visible entry is that link.
@@ -15,7 +15,13 @@ import { aktivesZiel } from './navigation';
 export function FinanzenUntermenue({
   pathname,
   search,
-}: Readonly<{ pathname: string; search: string }>) {
+  onNavigiert,
+}: Readonly<{
+  pathname: string;
+  search: string;
+  /** Called on every navigating click (closes the mobile menu), not when a group only toggles. */
+  onNavigiert: () => void;
+}>) {
   const { can } = useAuth();
   const navigate = useNavigate();
   const gruppen = sichtbareGruppen(can);
@@ -39,6 +45,7 @@ export function FinanzenUntermenue({
       label={titel}
       leftSection={<Icon size={18} />}
       active={to === aktiv}
+      onClick={onNavigiert}
       py="sm"
     />
   );
@@ -63,6 +70,7 @@ export function FinanzenUntermenue({
             // Not the default toggle: the name navigates and opens, the chevron only toggles.
             navigate(ziel);
             setOffen(true);
+            onNavigiert();
           }}
           rightSection={
             <NavChevron label={g.label} offen={offen} onToggle={() => setOffen(!offen)} />

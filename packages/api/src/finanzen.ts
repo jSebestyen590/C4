@@ -30,6 +30,8 @@ import {
   type FestschreibungHinweisDto,
   kassenabrechnungBuchungstext,
   kasseKontenFehler,
+  KASSENZAEHLUNG_FRIST_FEHLER,
+  kassenzaehlungOffen,
   stueckelungSumme,
   type KasseAendern,
   type KasseDto,
@@ -1507,11 +1509,13 @@ export function createFinanzenStore(db: Db): FinanzenStore {
             .where(eq(finKassen.kontoId, eingabe.kontoId));
           const fehler = kasseNutzbarFehler(kasse, kasse?.konto);
           const [event] = await tx
-            .select({ id: events.id, abgesagt: events.abgesagt })
+            .select({ id: events.id, abgesagt: events.abgesagt, ende: events.ende })
             .from(events)
             .where(eq(events.id, eingabe.eventId));
           if (!event) fehler.push('Das Event gibt es nicht.');
           else if (event.abgesagt) fehler.push('Das Event ist abgesagt.');
+          else if (!kassenzaehlungOffen(event.ende, Date.now()))
+            fehler.push(KASSENZAEHLUNG_FRIST_FEHLER);
           if (fehler.length > 0) throw new BuchungUngueltig(fehler);
           const id = randomUUID();
           const summeCent = stueckelungSumme(eingabe.ist);
