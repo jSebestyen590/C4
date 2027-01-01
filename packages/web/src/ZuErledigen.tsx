@@ -58,7 +58,8 @@ export function ZuErledigen() {
   });
 
   return (
-    <Paper withBorder p="md" maw={600}>
+    // As wide as two tiles of the grid below (FinanzenPage): 2 columns from sm, 4 from lg.
+    <Paper withBorder p="md" maw={{ lg: 'calc(50% - var(--mantine-spacing-md) / 2)' }}>
       <Stack gap="xs">
         <Title order={3}>Zu erledigen</Title>
         {liste.map((a) => (

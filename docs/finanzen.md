@@ -884,7 +884,8 @@ Gruppe mit einem sichtbaren Eintrag ist direkt ein Link; aktiv ist genau ein Ein
 **Zu erledigen** (oben auf `/finanzen`, `ZuErledigen.tsx`, Logik `finanzenZuErledigen.ts`): nur Einträge ungleich 0, je mit
 Link: offene Posteingang-Einträge, eingereichte Belege, Belege mit offenen Auslagen (mit Summe), ungebuchte SumUp-Tage, offene
 Zählungen der Kassen, überfällige Rechnungen (alle Jahre) und mit `finanzen:verwalten` der nächste festzuschreibende Monat
-(hervorgehoben, sobald fällig). Die Zeilen erscheinen, sobald sie geladen sind; „Nichts offen.“ nur, wenn alles geladen wurde.
+(hervorgehoben, sobald fällig). Die Zeilen erscheinen, sobald sie geladen sind; „Nichts offen.“ nur, wenn alles geladen wurde. Der Kasten ist
+so breit wie zwei Kacheln darunter.
 
 Diese Seiten sind **desktop first** (Regeln in [plans/finanzen.md](./plans/finanzen.md), „Bedienung“),
 funktionieren aber auch auf dem Handy ohne horizontales Scrollen der Seite: dichte Tabellen mit

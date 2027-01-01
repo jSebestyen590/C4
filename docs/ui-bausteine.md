@@ -19,6 +19,8 @@ Dialoge und Hinweise, Wörter, Rich-Text und Vollbild-Overlays, Sortieren, Entw�
 
 - Eingaben und Buttons (`Button`, `TextInput`, `Textarea`, `Select`, `MultiSelect`, `NumberInput`, `Autocomplete`,
   `TagsInput`, `FileInput`, `PasswordInput`, `Checkbox`, `Chip`): `size: 'md'` (42px hoch, 16px Schrift, kein iOS-Zoom).
+- `cursorType: 'pointer'`: Links (`Anchor`), Schalter und Checkboxen zeigen den Klick-Cursor (Mantine-Standard ist `default`).
+  `Badge` erbt den Cursor, damit er in klickbaren Zeilen und Tabs nicht zum Pfeil wird.
 - `TextInput` und `Textarea`: `autoComplete: 'off'`, damit iOS im Feld „Name“ einer Schulung, eines Events usw. nicht den
   eigenen Namen vorschlägt. Felder für echte Personendaten setzen explizite Tokens (`username`, `given-name`, `family-name`,
   `tel`, `street-address`, `bday`, `email` wie in `ProfilPage`/`EmailAendern`); kein `name="name"` an Sachformularen.
