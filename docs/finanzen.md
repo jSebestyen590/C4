@@ -402,8 +402,8 @@ erscheint wie jedes Fach unter „Bargeld“ und wird mit Umbuchen gefüllt. Rei
 - **Dienst-Zählung** (jede:r mit `kasse:zaehlen`, alle Status): am Event zählt man die Kasse (`StueckelungFeld`). Sie ist
   **unverbindlich**: keine Buchung, nur Übersicht und Zuordnung der Einnahmen zu Events (`fin_kassenzaehlungen`, nur INSERT,
   Event Pflicht, nicht abgesagt). **Frist:** zählbar bis einschließlich 7 Tage nach dem Ende des Events
-  (`kassenzaehlungOffen` in `shared/kassen.ts`, der Server erzwingt es); danach ist „Kasse zählen“ mit dauerhaftem Hinweis
-  deaktiviert und eine fehlende Zählung heißt „nicht gezählt“ („Kassen festlegen“ geht weiter). Mehrere Zählungen je Event und Kasse sind erlaubt, **die neueste gilt** (ältere zeigt die
+  (`kassenzaehlungOffen` in `shared/kassen.ts`, der Server erzwingt es); danach sind „Kasse zählen“ und „Kassen festlegen“ mit dauerhaftem
+  Hinweis deaktiviert und eine fehlende Zählung heißt „nicht gezählt“. Dieselbe Frist gilt für neue Kontingente ([kontingente.md](./kontingente.md)). Mehrere Zählungen je Event und Kasse sind erlaubt, **die neueste gilt** (ältere zeigt die
   Event-Seite als „ersetzt“). Vorausgewählt ist die erste zugeordnete Kasse ohne Zählung (sonst die einzige aktive);
   eine am Event schon gezählte Kasse ist mit den Werten der geltenden Zählung vorausgefüllt. Ein Event mit Zählung lässt sich nicht löschen. Es gibt keinen Push, nur den Hinweis
   „Kasse noch nicht gezählt“ auf der Event-Seite.

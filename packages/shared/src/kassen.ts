@@ -48,13 +48,16 @@ export function rollenText(nennwertCent: number, anzahl: number): string {
 /** The Kassenzählungen list at an event returns at most this many entries. */
 export const KASSENABRECHNUNGEN_MAX = 2000;
 
-/** A Kasse can be counted at an event until this many days after the event's end. */
+/** At an event, Kassen can be set and counted and Kontingente created until this many days after its end. */
 export const KASSENZAEHLUNG_FRIST_TAGE = 7;
 
 export const KASSENZAEHLUNG_FRIST_FEHLER =
-  'Die Kasse lässt sich nur bis eine Woche nach dem Event zählen.';
+  'Kassen lassen sich nur bis eine Woche nach dem Event festlegen und zählen.';
 
-/** True while a Dienst-Zählung for an event ending at `ende` is still allowed (inclusive). */
+export const KONTINGENT_FRIST_FEHLER =
+  'Kontingente lassen sich nur bis eine Woche nach dem Event anlegen.';
+
+/** True while the Kassen and new Kontingente of an event ending at `ende` are still open (inclusive). */
 export const kassenzaehlungOffen = (ende: Date | string, jetzt: number): boolean =>
   jetzt <= new Date(ende).getTime() + KASSENZAEHLUNG_FRIST_TAGE * 86_400_000;
 

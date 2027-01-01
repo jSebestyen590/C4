@@ -322,7 +322,7 @@ function KasseZeile({
  * the Kategorie default or set by the Finanzer:in) with their income (preliminary, or booked once settled),
  * the sum, the counts so far (the newest per Kasse counts, older ones are „ersetzt“) and the buttons to
  * count and, with `finanzen:buchen`, to set the Kassen. Shown only when there are active Kassen.
- * Counting closes a week after the event (`kassenzaehlungOffen`).
+ * Setting and counting the Kassen closes a week after the event (`kassenzaehlungOffen`).
  */
 export function EventKasse({ event }: Readonly<{ event: EventDto }>) {
   const api = useApi();
@@ -356,7 +356,12 @@ export function EventKasse({ event }: Readonly<{ event: EventDto }>) {
         </Group>
         <Group gap="xs" wrap="wrap">
           {zaehlbar && can('finanzen:buchen') && (
-            <Button variant="default" size="md" onClick={() => setFestlegen(true)} disabled={!d}>
+            <Button
+              variant="default"
+              size="md"
+              onClick={() => setFestlegen(true)}
+              disabled={!d || abgelaufen}
+            >
               Kassen festlegen
             </Button>
           )}
@@ -372,7 +377,7 @@ export function EventKasse({ event }: Readonly<{ event: EventDto }>) {
           )}
         </Group>
       </Group>
-      {zaehlbar && !event.abgesagt && abgelaufen && (
+      {zaehlbar && abgelaufen && (!event.abgesagt || can('finanzen:buchen')) && (
         <Text size="sm" c="dimmed">
           {KASSENZAEHLUNG_FRIST_FEHLER}
         </Text>

@@ -11,6 +11,8 @@ describe('kontingente', () => {
 
   /** a = admin, m2 may count (kasse:zaehlen), v may read the Finanzen, r has no right. */
   async function setup() {
+    vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2027-01-06T12:00:00Z'));
     const t = makeApp();
     t.userAdmin.konten.mockResolvedValue(
       new Map(
@@ -166,6 +168,17 @@ describe('kontingente', () => {
     expect((await t.anlegen({ eventId: 'nix' })).status).toBe(400);
     const abgesagt = await t.anlegen({ eventId: 'weg' });
     expect(abgesagt.status).toBe(409);
+  });
+
+  it('allows new Kontingente only until one week after the end of the event', async () => {
+    const t = await setup();
+    // e1 has no end in the fake: it ends at its beginning.
+    vi.setSystemTime(new Date('2027-01-12T18:00:00Z'));
+    expect((await t.anlegen()).status).toBe(201);
+    vi.setSystemTime(new Date('2027-01-12T18:01:00Z'));
+    const spaet = await t.anlegen();
+    expect(spaet.status).toBe(409);
+    expect(JSON.stringify(await spaet.json())).toContain('bis eine Woche nach dem Event');
   });
 
   it('is idempotent when creating', async () => {
@@ -629,8 +642,6 @@ describe('kontingente', () => {
   });
 
   it('keeps the issued Rechnung and takes the Steuersatz of today', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date('2027-03-01T10:00:00Z'));
     const t = await setup();
     const senden = async (method: string, pfad: string, body: unknown) => {
       const res = await t.anfrage('admin-token', method, `/finanzen${pfad}`, body);
@@ -644,6 +655,7 @@ describe('kontingente', () => {
       ermaessigt: 500,
     });
     const rechnung = await t.kontingent({ art: 'nachtraeglich', einzahlungCent: undefined });
+    vi.setSystemTime(new Date('2027-03-01T10:00:00Z'));
     await t.abstreichen(rechnung, 700);
     await t.abschliessen(rechnung, 'rechnung', 700);
     const { id: entwurfId } = await senden('POST', `/kontingente/${rechnung}/rechnungsentwurf`, {});

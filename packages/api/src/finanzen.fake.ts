@@ -166,6 +166,9 @@ export function createFakeFinanzenStore() {
   const kassen = new Map<string, FakeKasse>();
   /** Event id -> explicitly set Kassen (absent = the Kategorie default applies). */
   const eventKassenListe = new Map<string, Set<string>>();
+  /** An event without end lasts 4 hours here. */
+  const eventFristOffen = (e: { beginn: string; ende?: string }) =>
+    kassenzaehlungOffen(e.ende ?? new Date(Date.parse(e.beginn) + 4 * 3_600_000), Date.now());
   /** Known event Kategorien. */
   const kategorien = new Set<string>(['kat']);
   const kategorienPruefen = (ids: readonly string[]) => {
@@ -948,7 +951,9 @@ export function createFakeFinanzenStore() {
       };
     },
     async eventKassenFestlegen(eventId, kontoIds) {
-      if (!events.has(eventId)) return false;
+      const event = events.get(eventId);
+      if (!event) return false;
+      if (!eventFristOffen(event)) throw new BuchungUngueltig([KASSENZAEHLUNG_FRIST_FEHLER]);
       const ids = [...new Set(kontoIds ?? [])];
       if (ids.some((id) => !kassen.has(id) || konten.get(id)?.archiviert))
         throw new BuchungUngueltig(['Eine Kasse gibt es nicht oder sie ist archiviert.']);
@@ -966,13 +971,7 @@ export function createFakeFinanzenStore() {
       const event = events.get(eingabe.eventId);
       if (!event) fehler.push('Das Event gibt es nicht.');
       else if (event.abgesagt) fehler.push('Das Event ist abgesagt.');
-      else if (
-        !kassenzaehlungOffen(
-          event.ende ?? new Date(Date.parse(event.beginn) + 4 * 3_600_000),
-          Date.now(),
-        )
-      )
-        fehler.push(KASSENZAEHLUNG_FRIST_FEHLER);
+      else if (!eventFristOffen(event)) fehler.push(KASSENZAEHLUNG_FRIST_FEHLER);
       if (fehler.length > 0 || !kasse) throw new BuchungUngueltig(fehler);
       const id = randomUUID();
       const summeCent = stueckelungSumme(eingabe.ist);

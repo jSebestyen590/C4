@@ -82,7 +82,7 @@ export const HILFE = {
     standardKategorien:
       'Bei Events dieser Kategorien ist die Kasse automatisch vorgesehen und wartet am Event auf ihre Zählung. Das gilt für alle Events, auch für schon angelegte, solange die Finanzer:in die Kassen eines Events nicht selbst festlegt.',
     dienstZaehlung:
-      'Wer Dienst hat, kann die Kasse am Event zählen. Das ist unverbindlich: Es dient nur der Übersicht und der Zuordnung der Einnahmen zu Events und löst keine Buchung aus. Zählst du eine Kasse mehrfach, zählt die neueste Zählung. Zählen kannst du bis eine Woche nach dem Ende des Events.',
+      'Wer Dienst hat, kann die Kasse am Event zählen. Das ist unverbindlich: Es dient nur der Übersicht und der Zuordnung der Einnahmen zu Events und löst keine Buchung aus. Zählst du eine Kasse mehrfach, zählt die neueste Zählung. Kassen festlegen und zählen geht bis eine Woche nach dem Ende des Events.',
     spalten: [
       'Wert: die Münze oder der Schein.',
       'Bestand: so viel müsste laut Buchhaltung in der Kasse sein. Rot und fett heißt: weicht vom Grundbestand ab.',

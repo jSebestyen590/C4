@@ -2216,10 +2216,12 @@ export function createFinanzenStore(db: Db): FinanzenStore {
       return mitWiederholung(() =>
         db.transaction(async (tx) => {
           const [ev] = await tx
-            .select({ id: events.id })
+            .select({ ende: events.ende })
             .from(events)
             .where(eq(events.id, eventId));
           if (!ev) return false;
+          if (!kassenzaehlungOffen(ev.ende, Date.now()))
+            throw new BuchungUngueltig([KASSENZAEHLUNG_FRIST_FEHLER]);
           const ids = [...new Set(kontoIds ?? [])];
           if (ids.length > 0) {
             const aktiv = await tx

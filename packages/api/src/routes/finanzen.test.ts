@@ -1991,6 +1991,19 @@ describe('finanzen', () => {
       expect((await festlegen(t, 'e1', ['bank'])).status).toBe(400);
     });
 
+    it('allows setting the Kassen only until one week after the end of the event', async () => {
+      const { t, k } = await kasseSetup();
+      vi.setSystemTime(new Date('2027-01-12T21:59:00Z'));
+      expect((await festlegen(t, 'e1', [k.kasse])).status).toBe(200);
+      vi.setSystemTime(new Date('2027-01-12T22:01:00Z'));
+      const spaet = await festlegen(t, 'e1', []);
+      expect(spaet.status).toBe(400);
+      expect(await meldung(spaet)).toContain('bis eine Woche nach dem Event');
+      expect((await roh(t, 'admin-token', 'DELETE', '/api/finanzen/events/e1/kassen')).status).toBe(
+        400,
+      );
+    });
+
     it('allows counting only until one week after the end of the event', async () => {
       const { t, k } = await kasseSetup();
       // e1 has no end in the fake: begin 2027-01-05T18:00Z + 4 h.
