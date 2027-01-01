@@ -7,6 +7,7 @@ import type {
   KontingentRow,
   KontingentTasteRow,
 } from './db/schema';
+import { KONTINGENT_FRIST_FEHLER, kassenzaehlungOffen } from '@c4/shared';
 import {
   abschlussPruefen,
   abschlussStornoPruefen,
@@ -163,6 +164,8 @@ export function createFakeKontingentStore() {
       const event = eventInfo(eingabe.eventId);
       if (!event) throw new KontingentUngueltig(KONTINGENT_EVENT_FEHLT);
       if (event.abgesagt) throw new KontingentKonflikt(KONTINGENT_EVENT_ABGESAGT);
+      if (!kassenzaehlungOffen(event.ende, Date.now()))
+        throw new KontingentKonflikt(KONTINGENT_FRIST_FEHLER);
       tastenPruefen(betraege, [], eingabe.tasten);
       const jetzt = new Date();
       const row = kontingentZeile(eingabe, sub, jetzt);

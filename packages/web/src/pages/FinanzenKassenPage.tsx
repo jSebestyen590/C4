@@ -23,7 +23,7 @@ import { ZurueckLink } from '../ZurueckLink';
 
 const abweichung = (k: KasseDto) => k.saldoCent - stueckelungSumme(k.grundbestand);
 const abweichungText = (cent: number) =>
-  cent === 0 ? '–' : `${cent > 0 ? '+' : '−'}${centAnzeigen(Math.abs(cent))}`;
+  cent === 0 ? '–' : `${cent > 0 ? '+' : ''}${centAnzeigen(cent)}`;
 const abweichungFarbe = (cent: number) => (cent === 0 ? 'dimmed' : cent > 0 ? 'teal' : 'red');
 
 function LetzteAbrechnung({ k }: Readonly<{ k: KasseDto }>) {

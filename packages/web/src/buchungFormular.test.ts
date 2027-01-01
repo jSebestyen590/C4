@@ -60,7 +60,7 @@ const umbuchung = (
 });
 
 describe('umbuchungZeilen', () => {
-  it('books the amount out of Von (Abgang) and into Nach (Zugang)', () => {
+  it('books the amount out of Von and into Nach', () => {
     const z = umbuchungZeilen('a', 'b', 1250);
     expect(z.map((x) => [x.kontoId, x.betragCent])).toEqual([
       ['a', -1250],
@@ -97,8 +97,8 @@ describe('summen and differenzText', () => {
     });
   });
   it('says what is open', () => {
-    expect(differenzText(500)).toBe('Noch 5,00 € Abgang offen');
-    expect(differenzText(-500)).toBe('Noch 5,00 € Zugang offen');
+    expect(differenzText(500)).toBe('Noch 5,00 € bei „Von“ offen');
+    expect(differenzText(-500)).toBe('Noch 5,00 € bei „Nach“ offen');
     expect(differenzText(0)).toBe('Ausgeglichen');
     expect(differenzText(0, false)).toContain('Noch keine');
   });
@@ -230,10 +230,10 @@ describe('buchbareKonten', () => {
 });
 
 describe('Zeilen mit Betrag 0 (Tausch)', () => {
-  it('nennt kein Zugang/Abgang', () => {
+  it('nennt kein Von/Nach', () => {
     expect(richtungWort(0)).toBe('–');
     expect(zeilenBetragText(0)).toBe('±0,00 € (Tausch)');
-    expect(richtungWort(-5)).toBe('Abgang');
+    expect(richtungWort(-5)).toBe('Von');
     expect(zeilenBetragText(-500)).toBe('5,00 €');
   });
 });

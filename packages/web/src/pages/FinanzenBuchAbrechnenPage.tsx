@@ -33,6 +33,7 @@ import { jsonOderFehler } from '../finanzenDaten';
 import { FeldLabel, InfoHinweis } from '../InfoHinweis';
 import { enterWeiter, useVerwerfenWarnung } from '../useVerwerfenWarnung';
 import { fehlerText } from '../warenApi';
+import { useStartFokus } from '../useStartFokus';
 import { ZurueckLink } from '../ZurueckLink';
 
 const BETRAG = {
@@ -202,6 +203,9 @@ export function FinanzenBuchAbrechnenPage() {
       [id]: { striche: '', barCent: null, abzahlungCent: null, ...alt[id], ...teil },
     }));
 
+  useStartFokus(liste.length > 0, () =>
+    formRef.current?.querySelector<HTMLElement>('[data-striche]'),
+  );
   const fokusStriche = (id: string | null) =>
     setTimeout(
       () => formRef.current?.querySelector<HTMLElement>(`[data-striche="${id}"]`)?.focus(),
@@ -391,7 +395,7 @@ export function FinanzenBuchAbrechnenPage() {
                 <Table.Thead>
                   <Table.Tr>
                     <Table.Th w={70}>Nr.</Table.Th>
-                    <Table.Th>Mitglied / Extern</Table.Th>
+                    <Table.Th miw={150}>Mitglied / Extern</Table.Th>
                     <Table.Th style={BETRAG}>Saldo jetzt</Table.Th>
                     <Table.Th w={110}>
                       <FeldLabel text="Striche" hilfe={HILFE.buch.striche} />
@@ -416,7 +420,7 @@ export function FinanzenBuchAbrechnenPage() {
                         <Table.Tr key={z.seite.id} bg="var(--mantine-color-green-light)">
                           <Table.Td>{z.seite.nummer}</Table.Td>
                           <Table.Td>
-                            <BuchInhaber seite={z.seite} />
+                            <BuchInhaber seite={z.seite} verlinken={false} />
                           </Table.Td>
                           <Table.Td />
                           <Table.Td style={BETRAG}>{a.striche || ''}</Table.Td>
@@ -440,7 +444,7 @@ export function FinanzenBuchAbrechnenPage() {
                       >
                         <Table.Td>{z.seite.nummer}</Table.Td>
                         <Table.Td>
-                          <BuchInhaber seite={z.seite} />
+                          <BuchInhaber seite={z.seite} verlinken={false} />
                           {zeilenFehler(z.seite.id)}
                         </Table.Td>
                         <Table.Td style={BETRAG}>

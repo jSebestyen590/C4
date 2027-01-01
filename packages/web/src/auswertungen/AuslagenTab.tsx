@@ -32,6 +32,7 @@ import { StatusName } from '../StatusAnzeige';
 import {
   AuswertungTabelle,
   Betrag,
+  BetragHinweis,
   CsvKnopf,
   KOPF_STIL,
   SUMME_STIL,
@@ -185,7 +186,7 @@ function Verlauf({ verlauf }: Readonly<{ verlauf: AuslagenAuswertungDto['verlauf
   }));
   return (
     <Stack gap="xs">
-      <Title order={4}>Auslagen je Zeitraum</Title>
+      <Title order={4}>Auslagen je Zeitraum (brutto)</Title>
       <BarChart
         h={240}
         data={daten}
@@ -270,6 +271,7 @@ function BelegeDrilldown({
           Schließen
         </Button>
       </Group>
+      <BetragHinweis>Beträge brutto</BetragHinweis>
       <AuswertungTabelle minWidth={820}>
         <Table.Thead style={KOPF_STIL}>
           <Table.Tr>
@@ -380,6 +382,7 @@ export function AuslagenTab() {
           <>
             <Kacheln g={d.gesamt} />
             <Verlauf verlauf={d.verlauf} />
+            <BetragHinweis>Beträge brutto</BetragHinweis>
             <AuswertungTabelle minWidth={1240}>
               <Table.Thead style={KOPF_STIL}>
                 <Table.Tr>

@@ -1,5 +1,6 @@
 import {
   Alert,
+  Anchor,
   Button,
   Group,
   List,
@@ -15,17 +16,22 @@ import { BereichLink } from '../BereichLink';
 import { IconLock } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   datumAnzeigen,
+  heuteBerlin,
   monatAnzeigen,
   monatsEnde,
   type FestschreibungDto,
   type FestschreibungErgebnisDto,
+  type FestschreibungHinweisArt,
+  type FestschreibungHinweisDto,
 } from '@c4/shared';
 import { useApi } from '../api';
 import { useAuth } from '../auth';
 import { formatDatumZeit } from '../datum';
-import { finanzenKeys, jsonOderFehler, useFestschreibungen } from '../finanzenDaten';
+import { monatName, nichtsFestzuschreibenText } from '../FestschreibungHinweise';
+import { finanzenKeys, jsonOderFehler, useFestschreibungen, useSumup } from '../finanzenDaten';
 import { HILFE } from '../finanzenHilfe';
 import { HashAnzeige } from '../HashAnzeige';
 import { FeldLabel, InfoHinweis } from '../InfoHinweis';
@@ -35,11 +41,60 @@ import { StatusName } from '../StatusAnzeige';
 import { fehlerText } from '../warenApi';
 import { ZurueckLink } from '../ZurueckLink';
 
-const monatName = (monat: string) =>
-  new Date(`${monat.slice(0, 7)}-01T12:00:00`).toLocaleDateString('de-DE', {
-    month: 'long',
-    year: 'numeric',
-  });
+const HINWEIS_ZIEL: Record<FestschreibungHinweisArt, string> = {
+  beleg_entwurf: '/finanzen/belege',
+  kassenzaehlung: '/finanzen/kassen',
+  posteingang_offen: '/finanzen/belege?reiter=posteingang',
+};
+
+/** What is still open in the month, with links; nothing of it blocks the Festschreibung. */
+function OffenePunkte({
+  titel,
+  monat,
+  hinweise,
+}: Readonly<{ titel: string; monat: string; hinweise: FestschreibungHinweisDto[] }>) {
+  const sumup = useSumup();
+  const tage = new Set(
+    (sumup.data?.gruppen ?? [])
+      .map((g) => g.geschaeftstag)
+      .filter((t) => t.slice(0, 7) === monat.slice(0, 7)),
+  ).size;
+  const punkte: { key: string; to: string; text: string }[] = hinweise.map((h) => ({
+    key: h.art,
+    to: HINWEIS_ZIEL[h.art],
+    text: h.text,
+  }));
+  if (tage > 0) {
+    punkte.push({
+      key: 'sumup',
+      to: '/finanzen/sumup',
+      text:
+        tage === 1
+          ? `Ein Tag mit SumUp-Zahlungen im Monat ${monatAnzeigen(monat)} ist noch nicht gebucht.`
+          : `${tage} Tage mit SumUp-Zahlungen im Monat ${monatAnzeigen(monat)} sind noch nicht gebucht.`,
+    });
+  }
+  if (punkte.length === 0 && sumup.isSuccess) return null;
+  return (
+    <Alert color="orange" title={titel}>
+      <Stack gap={4}>
+        {punkte.length > 0 && (
+          <List size="sm" spacing={4}>
+            {punkte.map((p) => (
+              <List.Item key={p.key}>
+                <Anchor component={Link} to={p.to} inherit>
+                  {p.text}
+                </Anchor>
+              </List.Item>
+            ))}
+          </List>
+        )}
+        {sumup.isPending && <Text size="sm">SumUp-Tage werden geprüft …</Text>}
+        {sumup.isError && <Text size="sm">Die SumUp-Tage konnten nicht geprüft werden.</Text>}
+      </Stack>
+    </Alert>
+  );
+}
 
 function Von({ f }: Readonly<{ f: FestschreibungDto }>) {
   const m = f.festgeschriebenVon;
@@ -110,15 +165,11 @@ export function FinanzenFestschreibungPage() {
             {monat ? (
               <Stack>
                 <Text fw={600}>{monatName(monat)}</Text>
-                {u.hinweise.length > 0 && (
-                  <Alert color="orange" title="Noch offen in diesem Monat">
-                    <List size="sm" spacing={4}>
-                      {u.hinweise.map((h) => (
-                        <List.Item key={h.art}>{h.text}</List.Item>
-                      ))}
-                    </List>
-                  </Alert>
-                )}
+                <OffenePunkte
+                  titel="Noch offen in diesem Monat"
+                  monat={monat}
+                  hinweise={u.hinweise}
+                />
                 {can('finanzen:verwalten') ? (
                   <Button
                     leftSection={<IconLock size={18} />}
@@ -134,7 +185,9 @@ export function FinanzenFestschreibungPage() {
                 )}
               </Stack>
             ) : (
-              <Text c="dimmed">Es gibt keinen Monat, der festgeschrieben werden kann.</Text>
+              <Text c="dimmed">
+                {nichtsFestzuschreibenText(u.festgeschriebenBis, heuteBerlin())}
+              </Text>
             )}
           </Paper>
           <Title order={3}>Festgeschriebene Monate</Title>
@@ -200,15 +253,7 @@ export function FinanzenFestschreibungPage() {
               Danach kannst du keine Buchung mit Datum im {monatName(monat)} mehr anlegen (bis{' '}
               {datumAnzeigen(monatsEnde(monat))}). Das lässt sich nicht rückgängig machen.
             </Text>
-            {(u?.hinweise ?? []).length > 0 && (
-              <Alert color="orange" title="Noch offen">
-                <List size="sm" spacing={4}>
-                  {(u?.hinweise ?? []).map((h) => (
-                    <List.Item key={h.art}>{h.text}</List.Item>
-                  ))}
-                </List>
-              </Alert>
-            )}
+            <OffenePunkte titel="Noch offen" monat={monat} hinweise={u?.hinweise ?? []} />
             {festschreiben.isError && (
               <Alert color="red">
                 {fehlerText(festschreiben.error, 'Das Festschreiben ist fehlgeschlagen.')}

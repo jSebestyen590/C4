@@ -48,6 +48,19 @@ export function rollenText(nennwertCent: number, anzahl: number): string {
 /** The Kassenzählungen list at an event returns at most this many entries. */
 export const KASSENABRECHNUNGEN_MAX = 2000;
 
+/** At an event, Kassen can be set and counted and Kontingente created until this many days after its end. */
+export const KASSENZAEHLUNG_FRIST_TAGE = 7;
+
+export const KASSENZAEHLUNG_FRIST_FEHLER =
+  'Kassen lassen sich nur bis eine Woche nach dem Event festlegen und zählen.';
+
+export const KONTINGENT_FRIST_FEHLER =
+  'Kontingente lassen sich nur bis eine Woche nach dem Event anlegen.';
+
+/** True while the Kassen and new Kontingente of an event ending at `ende` are still open (inclusive). */
+export const kassenzaehlungOffen = (ende: Date | string, jetzt: number): boolean =>
+  jetzt <= new Date(ende).getTime() + KASSENZAEHLUNG_FRIST_TAGE * 86_400_000;
+
 // ----- Schemas
 
 const nennwertFeld = z
@@ -673,6 +686,8 @@ export interface KassenAbrechnungZaehlungEintrag {
   /** ISO timestamp. */
   eventBeginn: string;
   summeCent: number;
+  /** Counted pieces per denomination. */
+  posten: StueckelungDto[];
   gezaehltVon: string;
   gezaehltAm: string;
 }
@@ -793,6 +808,8 @@ export interface EventKassenEintrag {
   summeCent: number;
   /** An assigned Kasse is not counted yet. */
   unvollstaendig: boolean;
+  /** Card turnover (SumUp) booked on this event, null = nothing booked. */
+  sumupCent: number | null;
   zaehlungen: KassenzaehlungEintrag[];
 }
 

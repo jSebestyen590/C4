@@ -187,7 +187,7 @@ export function FinanzenRechnungsstellerPage() {
 
   return (
     <Stack maw={700}>
-      <ZurueckLink to="/finanzen/belege">Belege</ZurueckLink>
+      <ZurueckLink to="/finanzen">Finanzen</ZurueckLink>
       <Group gap={4}>
         <Title order={2}>Rechnungssteller</Title>
         <InfoHinweis feld="Rechnungssteller" text={HILFE.belege.rechnungssteller} />

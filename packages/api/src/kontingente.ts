@@ -3,6 +3,8 @@ import { asc, eq, inArray } from 'drizzle-orm';
 import {
   formatEuro,
   kontingentAbschlussBetragCent,
+  KONTINGENT_FRIST_FEHLER,
+  kassenzaehlungOffen,
   kontingentStand,
   type KontingentAbschlussEingabe,
   type KontingentArt,
@@ -702,6 +704,8 @@ export function createKontingentStore(db: Db): KontingentStore {
             const event = (await eventInfo(tx, [eingabe.eventId])).get(eingabe.eventId);
             if (!event) throw new KontingentUngueltig(KONTINGENT_EVENT_FEHLT);
             if (event.abgesagt) throw new KontingentKonflikt(KONTINGENT_EVENT_ABGESAGT);
+            if (!kassenzaehlungOffen(event.ende, Date.now()))
+              throw new KontingentKonflikt(KONTINGENT_FRIST_FEHLER);
             const pool = await tx.select().from(kontingentBetraege);
             tastenPruefen(pool, [], eingabe.tasten);
             const jetzt = new Date();

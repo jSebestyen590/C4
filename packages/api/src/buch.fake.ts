@@ -129,6 +129,12 @@ export function createFakeBuchStore() {
       tarife.push({ id, ...daten, erstelltVon: sub, erstelltAm: new Date() });
       return id;
     },
+    async letzteAbrechnung() {
+      const zeiten = [...abrechnungen.values()].flatMap((a) =>
+        a.eintraege.map((e) => e.erstelltAm.getTime()),
+      );
+      return zeiten.length ? new Date(Math.max(...zeiten)) : null;
+    },
     async abrechnen(eingabe, sub) {
       const schon = abrechnungen.get(eingabe.idempotenzSchluessel);
       if (schon) {

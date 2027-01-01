@@ -12,6 +12,8 @@ type Eigenschaften = Omit<
   onChange: (adressen: string[]) => void;
   /** Error text for the list; gets the text still being typed. */
   fehler: (suche: string) => string | null | undefined;
+  /** Reports the text that is typed but not an entry yet. */
+  onRest?: (text: string) => void;
 };
 
 /**
@@ -24,9 +26,14 @@ export function AdressenFeld({
   onChange,
   fehler,
   onKeyDown,
+  onRest,
   ...rest
 }: Readonly<Eigenschaften>) {
-  const [suche, setSuche] = useState('');
+  const [suche, setSucheText] = useState('');
+  const setSuche = (text: string) => {
+    setSucheText(text);
+    onRest?.(text);
+  };
 
   return (
     <TagsInput

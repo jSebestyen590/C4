@@ -186,13 +186,13 @@ export function ErstattungDialog({
               label={
                 summe < 0
                   ? 'Münzen und Scheine, die du erhältst'
-                  : 'Münzen und Scheine, die du gibst, und Wechselgeld'
+                  : 'Münzen und Scheine, die du gibst und bekommst'
               }
               bestand={fach?.bestand}
               spalten={[
                 {
                   id: 'ab',
-                  label: summe < 0 ? 'Abgang (zurückgegeben)' : 'Abgang (gegeben)',
+                  label: summe < 0 ? 'Raus (zurückgegeben)' : 'Raus (gegeben)',
                   value: gegeben,
                   onChange: setGegeben,
                   richtung: 'ab',
@@ -200,7 +200,7 @@ export function ErstattungDialog({
                 },
                 {
                   id: 'zu',
-                  label: summe < 0 ? 'Eingang (erhalten)' : 'Wechselgeld',
+                  label: 'Rein (bekommen)',
                   value: wechselgeld,
                   onChange: setWechselgeld,
                   richtung: 'zu',

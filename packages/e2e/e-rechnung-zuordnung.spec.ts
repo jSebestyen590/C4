@@ -2,7 +2,13 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { api, suffix, type Api } from './helfer/api';
 import { legeWareAn, raeumeWareAuf, type E2eWare } from './helfer/angebote';
 import { dialog, waehle, zahlFeld } from './helfer/bedienung';
-import { grosshandelXml, ladeHoch, neueKennung, type Kennung } from './helfer/eRechnung';
+import {
+  grosshandelXml,
+  ladeHoch,
+  neueKennung,
+  raeumeHochgeladeneAuf,
+  type Kennung,
+} from './helfer/eRechnung';
 
 /**
  * E-Rechnung: Ware zuordnen, Zuordnung merken, Zuordnungen verwalten und Ware von der Belegseite bearbeiten
@@ -64,9 +70,7 @@ async function raeumeGebindeAuf(a: Api): Promise<void> {
 
 /** Verwirft übrig gebliebene Entwürfe, löscht die Zuordnungen und archiviert den Rechnungssteller. */
 async function raeumeAuf(a: Api): Promise<void> {
-  const belege = await a.get<{ belege: { id: string; status: string }[] }>('/api/finanzen/belege');
-  for (const b of belege.belege.filter((x) => x.status === 'entwurf'))
-    await a.loesche(`/api/finanzen/beleg-entwuerfe/${b.id}`);
+  await raeumeHochgeladeneAuf(a);
   if (!rechnungsstellerId) return;
   const zuordnungen = await a
     .get<{ id: string }[]>(`/api/finanzen/rechnungssteller/${rechnungsstellerId}/zuordnungen`)

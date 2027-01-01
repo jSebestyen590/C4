@@ -1,5 +1,6 @@
 import {
   Autocomplete,
+  Badge,
   Button,
   Checkbox,
   Chip,
@@ -35,6 +36,8 @@ const LISTEN_HOEHE = 'min(220px, var(--liste-platz, 220px))';
 export const theme = createTheme({
   primaryColor: 'indigo',
   defaultRadius: 'md',
+  // Mantine's default is `default`, which takes the pointer away from links (Anchor), switches and checkboxes.
+  cursorType: 'pointer',
   components: {
     Button: Button.extend({ defaultProps: { size: 'md' } }),
     // Free text fields describe things (Schulung, Event, Beleg ...), not the signed-in person: stop iOS
@@ -69,6 +72,8 @@ export const theme = createTheme({
         },
       },
     }),
+    // Mantine fixes `default`, so a badge in a clickable row or tab lost the pointer.
+    Badge: Badge.extend({ styles: { root: { cursor: 'inherit' } } }),
     // Tab rows and switch rows: 42px touch target.
     // Dropdowns (Select, MultiSelect, Menu, ...) use `position: fixed` instead of Mantine's default `absolute`.
     // Modal and Drawer are fixed and lock the body scroll. On iOS focusing a field there scrolls the visual

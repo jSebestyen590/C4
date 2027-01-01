@@ -30,6 +30,8 @@ import {
   type FestschreibungHinweisDto,
   kassenabrechnungBuchungstext,
   kasseKontenFehler,
+  KASSENZAEHLUNG_FRIST_FEHLER,
+  kassenzaehlungOffen,
   stueckelungSumme,
   type KasseAendern,
   type KasseDto,
@@ -78,6 +80,7 @@ import {
   type KontoDto,
   type SteuersatzArt,
   type StornoEingabe,
+  SUMUP_ERLOES_KONTO_ID,
 } from '@c4/shared';
 import type { Db } from './db/client';
 import {
@@ -1196,6 +1199,36 @@ export function createFinanzenStore(db: Db): FinanzenStore {
     });
   };
 
+  /** Card turnover of an event: Erlös lines of its SumUp Buchungen that are not reversed. */
+  const sumupUmsatzVonEvent = async (eventId: string): Promise<number | null> => {
+    const zeilen = await db
+      .select({ buchungId: finBuchungen.id, betragCent: finBuchungszeilen.betragCent })
+      .from(finBuchungen)
+      .innerJoin(finBuchungszeilen, eq(finBuchungszeilen.buchungId, finBuchungen.id))
+      .where(
+        and(
+          eq(finBuchungen.eventId, eventId),
+          eq(finBuchungen.quelleTyp, 'sumup'),
+          isNull(finBuchungen.stornoVon),
+          eq(finBuchungszeilen.kontoId, SUMUP_ERLOES_KONTO_ID),
+        ),
+      );
+    if (zeilen.length === 0) return null;
+    const stornos = await db
+      .select({ von: finBuchungen.stornoVon })
+      .from(finBuchungen)
+      .where(
+        inArray(
+          finBuchungen.stornoVon,
+          zeilen.map((z) => z.buchungId),
+        ),
+      );
+    const storniert = new Set(stornos.map((s) => s.von));
+    const gueltig = zeilen.filter((z) => !storniert.has(z.buchungId));
+    // The Erlös line is a credit, so negative.
+    return gueltig.length === 0 ? null : -gueltig.reduce((s, z) => s + z.betragCent, 0);
+  };
+
   const zaehlungenVonEvent = async (eventId: string): Promise<KassenzaehlungEintrag[]> => {
     const rows = await db
       .select({ z: finKassenzaehlungen, kontoName: finKonten.name })
@@ -1476,11 +1509,13 @@ export function createFinanzenStore(db: Db): FinanzenStore {
             .where(eq(finKassen.kontoId, eingabe.kontoId));
           const fehler = kasseNutzbarFehler(kasse, kasse?.konto);
           const [event] = await tx
-            .select({ id: events.id, abgesagt: events.abgesagt })
+            .select({ id: events.id, abgesagt: events.abgesagt, ende: events.ende })
             .from(events)
             .where(eq(events.id, eingabe.eventId));
           if (!event) fehler.push('Das Event gibt es nicht.');
           else if (event.abgesagt) fehler.push('Das Event ist abgesagt.');
+          else if (!kassenzaehlungOffen(event.ende, Date.now()))
+            fehler.push(KASSENZAEHLUNG_FRIST_FEHLER);
           if (fehler.length > 0) throw new BuchungUngueltig(fehler);
           const id = randomUUID();
           const summeCent = stueckelungSumme(eingabe.ist);
@@ -1751,8 +1786,22 @@ export function createFinanzenStore(db: Db): FinanzenStore {
       if (!row) return undefined;
       const [eintrag] = await listeAnreichern(db, [row]);
       const zeilen = await zeilenLaden(db, [id]);
+      const belege =
+        row.quelleTyp === 'erstattung'
+          ? await db
+              .select({ id: finBelege.id, nummer: finBelege.nummer })
+              .from(finErstattungen)
+              .innerJoin(
+                finErstattungBelege,
+                eq(finErstattungBelege.erstattungId, finErstattungen.id),
+              )
+              .innerJoin(finBelege, eq(finBelege.id, finErstattungBelege.belegId))
+              .where(eq(finErstattungen.buchungId, id))
+              .orderBy(asc(finBelege.nummer))
+          : [];
       return {
         ...eintrag!,
+        belege,
         quelleId: row.quelleId,
         prevHash: row.prevHash,
         hash: row.hash,
@@ -1916,6 +1965,17 @@ export function createFinanzenStore(db: Db): FinanzenStore {
             kasse.seit ? gt(finKassenzaehlungen.gezaehltAm, new Date(kasse.seit)) : undefined,
           ),
         );
+      const posten = rows.length
+        ? await db
+            .select()
+            .from(finKassenzaehlungPosten)
+            .where(
+              inArray(
+                finKassenzaehlungPosten.zaehlungId,
+                rows.map((r) => r.z.id),
+              ),
+            )
+        : [];
       const neueste = neuesteJeEvent(
         rows.map((r) => ({
           id: r.z.id,
@@ -1927,6 +1987,13 @@ export function createFinanzenStore(db: Db): FinanzenStore {
             eventTitel: eventTitelAnzeige(r.eventTitel, r.kategorie),
             eventBeginn: r.eventBeginn.toISOString(),
             summeCent: r.z.summeCent,
+            posten: stueckelungVollstaendig(
+              new Map(
+                posten
+                  .filter((p) => p.zaehlungId === r.z.id)
+                  .map((p) => [p.nennwertCent, p.anzahl] as [number, number]),
+              ),
+            ),
             gezaehltVon: r.z.gezaehltVon,
             gezaehltAm: r.z.gezaehltAm.toISOString(),
           },
@@ -2075,8 +2142,16 @@ export function createFinanzenStore(db: Db): FinanzenStore {
               .where(eq(finKassenKategorien.kategorieId, ev.kategorieId))
       ).map((r) => r.k);
       const ids = aktive.map((k) => k.dto.kontoId);
+      const sumupCent = await sumupUmsatzVonEvent(eventId);
       if (ids.length === 0)
-        return { angepasst, kassen: [], summeCent: 0, unvollstaendig: false, zaehlungen: [] };
+        return {
+          angepasst,
+          kassen: [],
+          summeCent: 0,
+          unvollstaendig: false,
+          sumupCent,
+          zaehlungen: [],
+        };
       const [alle, abgerechnet, { storniert }] = await Promise.all([
         db
           .select({
@@ -2132,6 +2207,7 @@ export function createFinanzenStore(db: Db): FinanzenStore {
       return {
         angepasst,
         ...dto,
+        sumupCent,
         zaehlungen: zaehlungen.filter((z) => ids.includes(z.kontoId)),
       };
     },
@@ -2140,10 +2216,12 @@ export function createFinanzenStore(db: Db): FinanzenStore {
       return mitWiederholung(() =>
         db.transaction(async (tx) => {
           const [ev] = await tx
-            .select({ id: events.id })
+            .select({ ende: events.ende })
             .from(events)
             .where(eq(events.id, eventId));
           if (!ev) return false;
+          if (!kassenzaehlungOffen(ev.ende, Date.now()))
+            throw new BuchungUngueltig([KASSENZAEHLUNG_FRIST_FEHLER]);
           const ids = [...new Set(kontoIds ?? [])];
           if (ids.length > 0) {
             const aktiv = await tx

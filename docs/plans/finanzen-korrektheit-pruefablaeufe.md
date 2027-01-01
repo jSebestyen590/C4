@@ -69,7 +69,8 @@ Route: /finanzen/sumup · Breite: Desktop · Spec: finanzen-korrektheit.spec.ts
 Vorbedingung: offener, buchbarer Tag
 
 1. „Buchen“ in der Zeile, im Dialog „SumUp-Zahlungen buchen“ Button „Jetzt buchen“. Erwartet: Tag verschwindet, Saldo steigt
-2. Buchung im Journal stornieren
+2. Am Event des Tages ansehen. Erwartet: Zeile „SumUp (Karte)“ mit dem Betrag
+3. Buchung im Journal stornieren
 
 Erwartet: Der Tag ist wieder buchbar, Saldo wie vorher.
 
@@ -77,10 +78,10 @@ Erwartet: Der Tag ist wieder buchbar, Saldo wie vorher.
 
 Route: /finanzen/kassen · Breite: Desktop · Spec: finanzen-korrektheit.spec.ts
 
-1. „Kasse anlegen“: „Name“ = „E2E Kasse“, Standard-Erlöskonto und Standard-Ziel-Fach wählen
+1. „Kasse anlegen“: „Name“ = „E2E Kasse“, Standard-Erlöskonto und Standard-Ziel-Fach wählen, Grundbestand 1 x 5,00 €
 2. Event anlegen (Sonderevent), dort „Kasse zählen“: E2E Kasse, 5,00 € einmal, „Weiter“, „Speichern“
-3. Kasse „Abrechnen“: „Ist 5,00 €“ = 1, „Transfer 5,00 €“ = 0, „Prüfen und abrechnen“, Warnung anhaken, „Abrechnen und buchen“
-4. Am Event erneut zählen (8,00 €) und erneut abrechnen (Transfer 0). Erwartet: Event zeigt „8,00 €“ und „abgerechnet“ (Summe 5 + 3)
+3. Kasse „Abrechnen“: „Ist 5,00 €“ = 1 (Transfer wird berechnet), „Prüfen und abrechnen“, Warnung anhaken, „Abrechnen und buchen“
+4. Am Event erneut zählen (die alten Werte sind vorausgefüllt; 8,00 €) und erneut abrechnen (3,00 € gehen ins Ziel-Fach). Erwartet: Event zeigt „8,00 €“ und „abgerechnet“ (Summe 5 + 3)
 5. Zweite Abrechnung im Journal stornieren und in der App zum Event zurück, ohne neu zu laden. Erwartet: „5,00 €“
 6. Erste stornieren
 

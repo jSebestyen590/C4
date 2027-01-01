@@ -5,6 +5,7 @@ import {
   sumupAbrufText,
   sumupAuswahl,
   sumupEventOptionen,
+  sumupOffenText,
   sumupTypText,
 } from './sumupAnzeige';
 
@@ -41,6 +42,16 @@ describe('sumupAnzeige', () => {
     );
     expect(o.map((x) => x.value)).toEqual([OHNE_EVENT, 'e1', 'e3']);
     expect(o[1]?.label).toBe('Party – 31.10. 20:00');
+  });
+
+  it('sums up the open days', () => {
+    const g = (geschaeftstag: string, summeCent: number) => ({ geschaeftstag, summeCent });
+    expect(sumupOffenText([g('2026-10-31', 100000), g('2026-10-31', 23456)])).toMatch(
+      /^1 Tag offen, zusammen 1\.234,56\s€$/,
+    );
+    expect(sumupOffenText([g('2026-10-30', 500), g('2026-10-31', 500)])).toMatch(
+      /^2 Tage offen, zusammen 10,00\s€$/,
+    );
   });
 
   it('describes fetch results', () => {

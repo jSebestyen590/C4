@@ -4,8 +4,7 @@ import { centAnzeigen, type KontingentDetailDto } from '@c4/shared';
 import { formatDatum, formatDatumZeit, formatZeit } from './datum';
 import { achsenZeiten, kontingentVerlauf } from './kontingentVerlauf';
 
-const aenderungAnzeigen = (cent: number) =>
-  `${cent < 0 ? '−' : '+'}${centAnzeigen(Math.abs(cent))}`;
+const aenderungAnzeigen = (cent: number) => `${cent < 0 ? '' : '+'}${centAnzeigen(cent)}`;
 
 /** The consumed amount over time as a small step chart; nothing below two changes. */
 export function KontingentVerlaufDiagramm({ k }: Readonly<{ k: KontingentDetailDto }>) {

@@ -11,7 +11,7 @@ Abschnitte: Arten und Ablauf, Bargeld, Rechte, Abstreichen, Storno und Abschluss
 - **Vorauszahlung** (`vorauszahlung`): Anlegen mit Empfänger und erster Einzahlung (Pflicht, > 0). Abstreichen verbraucht den Rest (Σ Einzahlungen − Σ Verbrauch, nie < 0). Aufstocken ist eine weitere Einzahlung. Abschluss „Rest auszahlen“ (Betrag = Rest, auch 0).
 - **Nachträglich** (`nachtraeglich`): Anlegen nur mit Empfänger. Abstreichen ohne Grenze, die Summe ist Σ Verbrauch. Abschluss „Bar bezahlt“ oder „Per Rechnung“ (optional Notiz für weitere Posten).
 - Empfänger ist ein Mitglied (`StatusName`) oder ein externer Name, genau eins. Je Event gibt es mehrere Kontingente; der Empfänger wird nicht auf Eindeutigkeit geprüft.
-- Abgesagte Events: keine neuen Kontingente, vorhandene bleiben bedienbar.
+- Abgesagte Events und Events, die länger als 7 Tage vorbei sind (`kassenzaehlungOffen` wie beim Kassenzählen, der Server erzwingt es): keine neuen Kontingente, vorhandene bleiben bedienbar.
 
 ## Bargeld
 

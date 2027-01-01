@@ -169,6 +169,103 @@ test('Posteingang: Eingang übernehmen und buchen', async ({ page, request }) =>
   await expect(zeile(page, belegNummer)).toBeVisible();
 });
 
+const GROESSEN = {
+  Desktop: { width: 1440, height: 900 },
+  Telefon: { width: 375, height: 812 },
+};
+
+// Setzt den gebuchten Beleg aus „Eingang übernehmen und buchen“ voraus (Rechnungsnummer doppelt, Ansicht „Gebucht“).
+for (const [geraet, viewport] of Object.entries(GROESSEN)) {
+  const handy = geraet === 'Telefon';
+  test.describe(() => {
+    test.use({ viewport, isMobile: handy, hasTouch: handy });
+
+    test(`Posteingang in der Liste (${geraet})`, async ({ page, request }) => {
+      const a = api(request);
+      const kennung = `liste-${geraet}-${lauf}`;
+      const offenName = `liste-${kennung}.pdf`;
+      const doppeltListe = `nochmal-${kennung}.xml`;
+      const [offen] = await mailEinlegenUndAbrufen(
+        a,
+        request,
+        mailMitPdf(`E2E Liste ${geraet} ${lauf}`, kennung, 'liste'),
+      );
+      const [doppelt] = await mailEinlegenUndAbrufen(
+        a,
+        request,
+        mailMitDoppelterNummer(`E2E Liste doppelt ${geraet} ${lauf}`, k, kennung),
+      );
+
+      const ansicht = async (name: string) => {
+        if (handy) await waehle(page, 'Ansicht', name);
+        else
+          await page
+            .getByRole('radiogroup', { name: 'Ansicht' })
+            .getByText(name, { exact: true })
+            .click();
+      };
+      const knopf = (art: string, datei: string) =>
+        page.getByRole('button', { name: new RegExp(`^${art}: .*\\(${datei}\\)$`) });
+      // Karte bzw. Zeile einer Datei, außerhalb der Knöpfe.
+      const eintrag = (datei: string) =>
+        handy
+          ? page.getByRole('link').filter({ hasText: datei })
+          : page.getByRole('cell').filter({ hasText: datei });
+      const alleKnoepfe = page.getByRole('button', { name: /^(Übernehmen|Verwerfen): / });
+      const liste = /\/finanzen\/belege\?reiter=posteingang$/;
+
+      await page.goto('finanzen/belege?reiter=posteingang');
+      await knopf('Verwerfen', offenName).click();
+      const verwerfen = dialog(page, 'Eingang verwerfen?');
+      await expect(verwerfen).toBeVisible();
+      await expect(page).toHaveURL(liste);
+      await verwerfen.getByRole('button', { name: 'Abbrechen' }).click();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+
+      await knopf('Übernehmen', doppeltListe).click();
+      const trotzdem = dialog(page, 'Trotzdem übernehmen?');
+      await expect(trotzdem).toBeVisible();
+      await trotzdem.getByRole('button', { name: 'Abbrechen' }).click();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await expect(page).toHaveURL(liste);
+
+      await eintrag(offenName).click();
+      await expect(page).toHaveURL(new RegExp(`/finanzen/posteingang/${offen!.id}$`));
+      await page.goto('finanzen/belege?reiter=posteingang');
+
+      for (const name of ['Übernommen', 'Gebucht', 'Verworfen']) {
+        const geladen = page.waitForResponse(
+          (r) => r.request().method() === 'GET' && r.url().includes('/posteingang?ansicht='),
+        );
+        await ansicht(name);
+        await geladen;
+        await expect(page.getByLabel('Posteingang wird geladen')).toHaveCount(0);
+        if (name === 'Gebucht')
+          await expect(page.getByText(belegNummer).filter({ visible: true })).not.toHaveCount(0);
+        await expect(alleKnoepfe).toHaveCount(0);
+      }
+
+      await ansicht('Offen');
+      await knopf('Verwerfen', offenName).click();
+      await verwerfen.getByLabel('Begründung').fill('E2E Aufräumen');
+      await verwerfen.getByRole('button', { name: 'Verwerfen', exact: true }).click();
+      await expect(verwerfen).toBeHidden();
+      await expect(knopf('Verwerfen', offenName)).toHaveCount(0);
+      await ansicht('Verworfen');
+      await expect(eintrag(offenName)).toBeVisible();
+
+      await ansicht('Offen');
+      await knopf('Übernehmen', doppeltListe).click();
+      await trotzdem.getByRole('button', { name: 'Trotzdem übernehmen' }).click();
+      await expect(page).toHaveURL(/\/finanzen\/belege\/entwurf\/[^/]+$/);
+      await expect(page.getByRole('link', { name: 'Zum Posteingang-Eintrag' })).toHaveAttribute(
+        'href',
+        new RegExp(`/finanzen/posteingang/${doppelt!.id}$`),
+      );
+    });
+  });
+}
+
 test('Posteingang: Eingang verwerfen (Privateinkauf) und wieder öffnen', async ({
   page,
   request,

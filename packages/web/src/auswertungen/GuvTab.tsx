@@ -9,6 +9,7 @@ import { InfoHinweis } from '../InfoHinweis';
 import {
   AuswertungTabelle,
   Betrag,
+  BetragHinweis,
   BetragSchalter,
   ERSTE_SPALTE_STIL,
   KOPF_STIL,
@@ -112,7 +113,8 @@ export function GuvTab() {
       />
       <Text size="sm" c="dimmed">
         Erlöse und Aufwand {brutto ? 'brutto (inkl. Umsatzsteuer)' : 'netto (ohne Umsatzsteuer)'}{' '}
-        nach Buchungsdatum.
+        nach Buchungsdatum. Auslagen zählen mit dem Datum der Erstattung, noch nicht erstattete
+        fehlen.
         <InfoHinweis feld="G+V" text={HILFE.auswertungen.guv} />
       </Text>
       {q.isPending && f.filter && <Loader m="md" aria-label="Auswertung wird geladen" />}
@@ -121,40 +123,47 @@ export function GuvTab() {
         (d.erloese.length === 0 && d.aufwand.length === 0 ? (
           <Text c="dimmed">Keine Erlöse oder Aufwände in diesem Zeitraum.</Text>
         ) : (
-          <AuswertungTabelle minWidth={320 + d.zeitraeume.length * 110}>
-            <Table.Thead style={KOPF_STIL}>
-              <Table.Tr>
-                <Table.Th style={{ ...ERSTE_SPALTE_STIL, background: 'var(--mantine-color-body)' }}>
-                  Konto
-                </Table.Th>
-                {d.zeitraeume.map((z) => (
-                  <Table.Th key={z.schluessel} style={BETRAG_STIL}>
-                    {z.label}
+          <Stack gap="xs">
+            <BetragHinweis>
+              {brutto ? 'Beträge brutto (inkl. Umsatzsteuer)' : 'Beträge netto'}
+            </BetragHinweis>
+            <AuswertungTabelle minWidth={320 + d.zeitraeume.length * 110}>
+              <Table.Thead style={KOPF_STIL}>
+                <Table.Tr>
+                  <Table.Th
+                    style={{ ...ERSTE_SPALTE_STIL, background: 'var(--mantine-color-body)' }}
+                  >
+                    Konto
                   </Table.Th>
-                ))}
-                <Table.Th style={BETRAG_STIL}>Summe</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {abschnitt('Erlöse', d.erloese, d.summen.erloeseCent, d.gesamt.erloeseCent)}
-              {abschnitt('Aufwand', d.aufwand, d.summen.aufwandCent, d.gesamt.aufwandCent)}
-            </Table.Tbody>
-            <Table.Tfoot>
-              <Table.Tr>
-                <Table.Td style={{ ...SUMME_STIL, left: 0, zIndex: 1 }}>
-                  Ergebnis (Überschuss / Fehlbetrag)
-                </Table.Td>
-                {d.summen.ergebnisCent.map((c, i) => (
-                  <Table.Td key={i} style={{ ...SUMME_STIL, ...BETRAG_STIL }}>
-                    <Betrag cent={c} />
+                  {d.zeitraeume.map((z) => (
+                    <Table.Th key={z.schluessel} style={BETRAG_STIL}>
+                      {z.label}
+                    </Table.Th>
+                  ))}
+                  <Table.Th style={BETRAG_STIL}>Summe</Table.Th>
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {abschnitt('Erlöse', d.erloese, d.summen.erloeseCent, d.gesamt.erloeseCent)}
+                {abschnitt('Aufwand', d.aufwand, d.summen.aufwandCent, d.gesamt.aufwandCent)}
+              </Table.Tbody>
+              <Table.Tfoot>
+                <Table.Tr>
+                  <Table.Td style={{ ...SUMME_STIL, left: 0, zIndex: 1 }}>
+                    Ergebnis (Überschuss / Fehlbetrag)
                   </Table.Td>
-                ))}
-                <Table.Td style={{ ...SUMME_STIL, ...BETRAG_STIL }}>
-                  <Betrag cent={d.gesamt.ergebnisCent} />
-                </Table.Td>
-              </Table.Tr>
-            </Table.Tfoot>
-          </AuswertungTabelle>
+                  {d.summen.ergebnisCent.map((c, i) => (
+                    <Table.Td key={i} style={{ ...SUMME_STIL, ...BETRAG_STIL }}>
+                      <Betrag cent={c} />
+                    </Table.Td>
+                  ))}
+                  <Table.Td style={{ ...SUMME_STIL, ...BETRAG_STIL }}>
+                    <Betrag cent={d.gesamt.ergebnisCent} />
+                  </Table.Td>
+                </Table.Tr>
+              </Table.Tfoot>
+            </AuswertungTabelle>
+          </Stack>
         ))}
     </Stack>
   );

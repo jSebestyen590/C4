@@ -286,7 +286,7 @@ export const zaehlungPfad = (id: string) =>
 
 /** Difference of a Zählung with sign, e.g. `−2,00 €`; `keine` when it is 0. */
 export const differenzText = (cent: number) =>
-  cent === 0 ? 'keine' : `${cent > 0 ? '+' : '−'}${centAnzeigen(Math.abs(cent))}`;
+  cent === 0 ? 'keine' : `${cent > 0 ? '+' : ''}${centAnzeigen(cent)}`;
 
 export const belegPfad = (id: string) => `/finanzen/belege/${encodeURIComponent(id)}`;
 export const belegEntwurfPfad = (id: string) =>

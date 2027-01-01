@@ -839,7 +839,7 @@ export function belegPruefen(
     else if (rechnung.fehler.length === 0 && wert !== -bezahlt)
       f(
         'stueckelung',
-        `Die Stückelung (${wert > 0 ? `${formatEuro(wert)} Eingang` : `${formatEuro(-wert)} Abgang`}) passt nicht zur Summe (${formatEuro(bezahlt)}).`,
+        `Die Stückelung (${wert > 0 ? `${formatEuro(wert)} rein` : `${formatEuro(-wert)} raus`}) passt nicht zur Summe (${formatEuro(bezahlt)}).`,
       );
   }
   return fehler;

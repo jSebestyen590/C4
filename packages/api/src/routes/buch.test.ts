@@ -241,6 +241,17 @@ describe('buch', () => {
     expect(eigene.seiten[0]?.tarif).toEqual({ strichwertCent: 150, maxUeberzugCent: 3000 });
   });
 
+  it('tells the time of the latest Abrechnung to readers of the Finanzen', async () => {
+    const { anfrage, lesen, seite, abrechnen } = await setup();
+    expect(await lesen('admin-token', '/abrechnungen/letzte')).toEqual({ erstelltAm: null });
+    const id = await seite({ nummer: 1, externName: 'Gast' });
+    const zeile = { seiteId: id, striche: 0, barCent: 100, abzahlungCent: 0 };
+    expect((await abrechnen([zeile])).status).toBe(201);
+    const dto = await lesen<{ erstelltAm: string }>('admin-token', '/abrechnungen/letzte');
+    expect(Date.now() - new Date(dto.erstelltAm).getTime()).toBeLessThan(60_000);
+    expect((await anfrage('member-token', 'GET', '/abrechnungen/letzte')).status).toBe(403);
+  });
+
   it('rejects an all-empty Abrechnung and pages that are unknown or archived', async () => {
     const t = await setup();
     const id = await t.seite({ nummer: 1, externName: 'Gast' });

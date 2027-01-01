@@ -13,6 +13,7 @@ import {
   pruefeBuchung,
   pruefeKette,
   pruefeArchiv,
+  saldoUngewoehnlich,
   saldoWarnungen,
   stornoEingabeSchema,
   stornoZeilen,
@@ -500,6 +501,7 @@ describe('euroZuCent und centZuEuroText', () => {
     expect(euroZuCent('1.234,56')).toBe(123456);
     expect(euroZuCent('12.50')).toBe(1250);
     expect(euroZuCent('-3')).toBe(-300);
+    expect(euroZuCent('−3,10 €')).toBe(-310);
     expect(euroZuCent('+0,05')).toBe(5);
     expect(euroZuCent('1.234')).toBe(123400);
     expect(euroZuCent('0')).toBe(0);
@@ -522,6 +524,21 @@ describe('euroZuCent und centZuEuroText', () => {
   });
 });
 
+describe('saldoUngewoehnlich', () => {
+  it('flags only the unusual sign of an account kind', () => {
+    for (const art of ['bargeld', 'bank', 'aufwand'] as const) {
+      expect(saldoUngewoehnlich(art, -1)).toBe(true);
+      expect(saldoUngewoehnlich(art, 1)).toBe(false);
+    }
+    expect(saldoUngewoehnlich('erloes', 1)).toBe(true);
+    expect(saldoUngewoehnlich('erloes', -1)).toBe(false);
+    for (const art of ['durchlauf', 'neutral'] as const) {
+      expect(saldoUngewoehnlich(art, -1)).toBe(false);
+      expect(saldoUngewoehnlich(art, 1)).toBe(false);
+    }
+  });
+});
+
 describe('saldoWarnungen', () => {
   const k = (
     id: string,
@@ -536,7 +553,7 @@ describe('saldoWarnungen', () => {
   it('warnt bei negativer Bank', () => {
     expect(
       saldoWarnungen([{ kontoId: 'bank', betragCent: -1200 }], [k('bank', 'bank', 0)]),
-    ).toEqual(['Der Kontostand von „bank“ wäre danach negativ (-12,00 €).']);
+    ).toEqual(['Der Kontostand von „bank“ wäre danach negativ (−12,00 €).']);
     expect(
       saldoWarnungen([{ kontoId: 'bank', betragCent: -100 }], [k('bank', 'bank', 500)]),
     ).toEqual([]);

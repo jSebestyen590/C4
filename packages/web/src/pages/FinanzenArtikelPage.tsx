@@ -70,7 +70,7 @@ export function FinanzenArtikelPage() {
 
   return (
     <Stack>
-      <ZurueckLink to="/finanzen/belege">Belege</ZurueckLink>
+      <ZurueckLink to="/finanzen">Finanzen</ZurueckLink>
       <Group gap={4}>
         <Title order={2}>Artikel</Title>
         <InfoHinweis feld="Artikel" text={HILFE.artikel.erklaerung} />

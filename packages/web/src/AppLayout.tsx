@@ -2,7 +2,6 @@ import {
   Alert,
   AppShell,
   Avatar,
-  Box,
   Badge,
   ActionIcon,
   Burger,
@@ -24,7 +23,6 @@ import {
   IconBook,
   IconReceipt,
   IconBell,
-  IconChevronDown,
   IconGavel,
   IconBriefcase,
   IconChecklist,
@@ -60,13 +58,15 @@ import {
   IconWifiOff,
 } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { unwrap, useApi } from './api';
 import logo from './assets/favicon.png';
 import logoDunkel from './assets/logo-dunkel.png';
 import { usePushGelesenParam, useUngelesen } from './benachrichtigungVerlauf';
 import { useAuth } from './auth';
+import { FinanzenUntermenue } from './FinanzenUntermenue';
+import { NavChevron } from './NavChevron';
 import { aktivesKind, kindAktiv, navSichtbar, pfadAktiv, type NavEintrag } from './navigation';
 import { PullToRefresh } from './PullToRefresh';
 import { useOnline } from './useOnline';
@@ -221,11 +221,14 @@ function NavGruppe({
   pathname,
   search,
   onNavigiert,
+  zusatz,
 }: Readonly<{
   eintrag: NavEintrag<ReactNode>;
   pathname: string;
   search: string;
   onNavigiert: () => void;
+  /** Further entries below the children. */
+  zusatz?: ReactNode;
 }>) {
   const navigate = useNavigate();
   const aktivesKindTo = aktivesKind(eintrag.kinder, pathname, search);
@@ -253,40 +256,7 @@ function NavGruppe({
         onNavigiert();
       }}
       rightSection={
-        <Box
-          component="span"
-          role="button"
-          tabIndex={0}
-          aria-label={`${eintrag.label} ${offen ? 'zuklappen' : 'aufklappen'}`}
-          aria-expanded={offen}
-          onClick={(e: MouseEvent) => {
-            e.preventDefault();
-            e.stopPropagation();
-            setManuell(!offen);
-          }}
-          onKeyDown={(e: KeyboardEvent) => {
-            if (e.key !== 'Enter' && e.key !== ' ') return;
-            e.preventDefault();
-            e.stopPropagation();
-            setManuell(!offen);
-          }}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            width: 42,
-            height: 42,
-            margin: '-12px -12px -12px 0',
-          }}
-        >
-          <IconChevronDown
-            size={18}
-            style={{
-              transform: offen ? 'rotate(180deg)' : undefined,
-              transition: 'transform 150ms ease',
-            }}
-          />
-        </Box>
+        <NavChevron label={eintrag.label} offen={offen} onToggle={() => setManuell(!offen)} />
       }
       // The built-in chevron would rotate on top of ours.
       disableRightSectionRotation
@@ -303,6 +273,7 @@ function NavGruppe({
           py="sm"
         />
       ))}
+      {zusatz}
     </NavLink>
   );
 }
@@ -574,14 +545,24 @@ export function AppLayout({ children }: Readonly<{ children: ReactNode }>) {
             WebkitOverflowScrolling: 'touch',
           }}
         >
-          {links.map((l) =>
-            l.kinder ? (
+          {links.map((l) => {
+            // The Finanzen pages as a second level, in the sidebar and in the burger menu.
+            const zusatz =
+              l.to === '/finanzen' && can('finanzen:lesen') ? (
+                <FinanzenUntermenue
+                  pathname={pathname}
+                  search={location.search}
+                  onNavigiert={close}
+                />
+              ) : undefined;
+            return l.kinder || zusatz ? (
               <NavGruppe
                 key={l.label}
                 eintrag={l}
                 pathname={pathname}
                 search={location.search}
                 onNavigiert={close}
+                zusatz={zusatz}
               />
             ) : (
               <NavLink
@@ -594,8 +575,8 @@ export function AppLayout({ children }: Readonly<{ children: ReactNode }>) {
                 onClick={close}
                 py="sm"
               />
-            ),
-          )}
+            );
+          })}
         </AppShell.Section>
         <AppShell.Section>
           <NavLink

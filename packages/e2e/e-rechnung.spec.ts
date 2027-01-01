@@ -6,6 +6,7 @@ import {
   falscheSummeXml,
   grosshandelXml,
   ladeHoch,
+  raeumeHochgeladeneAuf,
   neueKennung,
   ohneUstIdXml,
   pfandLeergutXml,
@@ -36,16 +37,10 @@ interface RechnungsstellerZeile {
   id: string;
   name: string;
 }
-interface BelegZeile {
-  id: string;
-  status: string;
-}
 
 /** Verwirft übrig gebliebene Entwürfe und archiviert die Rechnungssteller dieses Laufs. */
 async function raeumeAuf(a: Api): Promise<void> {
-  const belege = await a.get<{ belege: BelegZeile[] }>('/api/finanzen/belege');
-  for (const b of belege.belege.filter((x) => x.status === 'entwurf'))
-    await a.loesche(`/api/finanzen/beleg-entwuerfe/${b.id}`);
+  await raeumeHochgeladeneAuf(a);
   const rs = await a.get<RechnungsstellerZeile[]>('/api/finanzen/rechnungssteller');
   for (const r of rs.filter(
     (x) => x.name === k.name || x.name === k.druckerei || x.name === kArchiv.name,

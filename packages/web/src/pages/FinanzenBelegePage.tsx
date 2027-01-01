@@ -266,24 +266,6 @@ export function FinanzenBelegePage() {
       <Group justify="space-between" align="center">
         <Title order={2}>Belege</Title>
         <Group wrap="wrap">
-          <Button component={Link} to="/finanzen/auslagen" variant="default">
-            Offene Auslagen
-          </Button>
-          <Button component={Link} to="/finanzen/artikel" variant="default">
-            Artikel
-          </Button>
-          <Button component={Link} to="/finanzen/steuersaetze" variant="default">
-            Steuersätze
-          </Button>
-          <Button component={Link} to="/finanzen/rechnungssteller" variant="default">
-            Rechnungssteller
-          </Button>
-          <Button component={Link} to="/finanzen/warengruppen-kategorien" variant="default">
-            Warengruppen und Kategorien
-          </Button>
-          <Button component={Link} to="/finanzen/lager-abgleich" variant="default">
-            Lager-Beleg-Abgleich
-          </Button>
           {can('finanzen:buchen') && (
             <Button component={Link} to="/finanzen/belege/neu" leftSection={<IconPlus size={18} />}>
               Beleg anlegen

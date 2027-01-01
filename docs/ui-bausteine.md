@@ -19,6 +19,8 @@ Dialoge und Hinweise, Wörter, Rich-Text und Vollbild-Overlays, Sortieren, Entw�
 
 - Eingaben und Buttons (`Button`, `TextInput`, `Textarea`, `Select`, `MultiSelect`, `NumberInput`, `Autocomplete`,
   `TagsInput`, `FileInput`, `PasswordInput`, `Checkbox`, `Chip`): `size: 'md'` (42px hoch, 16px Schrift, kein iOS-Zoom).
+- `cursorType: 'pointer'`: Links (`Anchor`), Schalter und Checkboxen zeigen den Klick-Cursor (Mantine-Standard ist `default`).
+  `Badge` erbt den Cursor, damit er in klickbaren Zeilen und Tabs nicht zum Pfeil wird.
 - `TextInput` und `Textarea`: `autoComplete: 'off'`, damit iOS im Feld „Name“ einer Schulung, eines Events usw. nicht den
   eigenen Namen vorschlägt. Felder für echte Personendaten setzen explizite Tokens (`username`, `given-name`, `family-name`,
   `tel`, `street-address`, `bday`, `email` wie in `ProfilPage`/`EmailAendern`); kein `name="name"` an Sachformularen.
@@ -95,7 +97,14 @@ Dialoge und Hinweise, Wörter, Rich-Text und Vollbild-Overlays, Sortieren, Entw�
   rechts, tabular-nums) zur Auswahl aus einer Betragsliste. `<BetragAuswahl pool value onChange kannVerwalten laedt>`;
   Reihenfolge = Pool, Werte, die nicht mehr im Pool stehen, mit „nicht mehr in den Vorgaben“ (nur abwählbar); leerer Pool: Hinweis
   mit Link zur Pflege. Genutzt beim Anlegen und „Beträge anpassen“ eines Kontingents.
-- `StueckelungFeld` (`StueckelungFeld.tsx`): Bargeld-Stückelung.
+- `centAnzeigen` (`@c4/shared`): Cent als `3,10 €`, negativ mit „−“ (U+2212); kein eigenes Vorzeichen davorbauen (nur „+“, wo
+  eines stehen soll). `formatEuro` ist dasselbe; `euroZuCent` liest „−“ wie „-“. CSV: `betragCsv`, Eingabefeld: `centZuEuroText`.
+- `useStartFokus(bereit, ziel)` (`useStartFokus.ts`): fokussiert beim Laden einmal ein Feld, nur am Desktop
+  (`(pointer: fine)` und ab 48em, `amDesktop`); `erstesLeeres(form)` liefert das erste leere `data-nav`-Feld.
+  Genutzt auf Buchen, den Bargeld-Formularen und den Abrechnungen.
+- `StueckelungFeld` (`StueckelungFeld.tsx`): Bargeld-Stückelung. Pfeil hoch/runter springt in derselben Spalte zur
+  vorigen/nächsten Stückelung, Pfeil links/rechts zur Nachbarspalte (nur bei markiertem Inhalt oder Cursor am
+  jeweiligen Rand, ohne Shift/Alt/Strg/Meta); die Zielzelle berechnet `zielZelle` (`zielZelle.ts`).
 
 ## Datum und Zeit
 
@@ -137,7 +146,10 @@ Dialoge und Hinweise, Wörter, Rich-Text und Vollbild-Overlays, Sortieren, Entw�
   (`BelegERechnung.tsx`: Block im Beleg-Entwurf mit Dublettenwarnung, „Rechnungssteller anlegen“, „Aus E-Rechnung übernehmen“, Ansicht
   und Privatanteil). `BelegVorschau` zeigt für XML nur den Hinweis „E-Rechnung (XML)“ mit Download.
 - `PruefstufeBadge` (in `PosteingangReiter.tsx`, Farben/Texte aus `pruefstufeAnzeige` in `posteingangLogik.ts`): kleines Badge für das Prüfergebnis einer
-  E-Rechnung (Geprüft grün, Hinweise gelb, Formatfehler rot; ohne E-Rechnung nichts). Prop `stufe`; in Posteingang-Liste und -Detailseite, überall nutzbar, wo ein Eintrag eine E-Rechnung trägt.
+  E-Rechnung („E-Rechnung geprüft“ grün, Hinweise gelb, Formatfehler rot; ohne E-Rechnung nichts). Prop `stufe`; in Posteingang-Liste und -Detailseite, überall nutzbar, wo ein Eintrag eine E-Rechnung trägt.
+- `usePosteingangEntscheidung` und `PosteingangVerwerfenDialog` (`PosteingangAktionen.tsx`): Übernehmen, Verwerfen, Wieder öffnen; Posteingang-Liste und -Detailseite.
+- `ERSTE_SPALTE_STIL` (`auswertungen/Bausteine.tsx`): erste Spalte einer seitlich scrollenden Tabelle bleibt stehen (`sticky`, deckender Hintergrund), auf `Th`, `Td` und Fußzeile setzen. Auswertungen und Zähltabelle der Kassenabrechnung.
+- `BetragHinweis` (`auswertungen/Bausteine.tsx`): Zeile „Beträge brutto/netto“ über Tabellen der Auswertungen; `Betrag` mit `neutral` färbt Negatives nicht rot.
 - `PosteingangMailKopf` (`PosteingangMailKopf.tsx`, Props `eintrag` (`PosteingangDetailDto`), `zumEintrag`): Block „Mail“ eines Posteingang-Eintrags
   (Von, Eingang, Betreff, Rechnungszusammenfassung, Original-Mail herunterladen); mit `zumEintrag` zusätzlich „Zum Posteingang-Eintrag“. Auf
   der Posteingang-Detailseite und auf der Entwurf-Seite eines Mail-Eingangs. Dazu in `posteingangLogik.ts`: `STATUS_BADGE`, `eintragZiel`
@@ -179,13 +191,17 @@ Dialoge und Hinweise, Wörter, Rich-Text und Vollbild-Overlays, Sortieren, Entw�
   (`protokoll/SitzungsthemaBaustein.tsx`, beide Buttons stehen auch auf dem Handy in einer Zeile) und über `OffeneThemen`
   (`protokoll/OffeneThemen.tsx`: Liste offener Themen unter der Gliederung mit „Einfügen“ bzw. Badge „Im Protokoll“). `MitgliedName`
   (`themen/ThemaAnzeige.tsx`): Name als `StatusName` ohne Link (Einreicher:in, Schließer:in). Siehe [themen.md](./themen.md).
+- Zweite Navigationsebene (Seitenleiste und Burger-Menü, `onNavigiert` schließt das Menü): `NavGruppe` nimmt `zusatz` (weitere Einträge unter den Kindern); `FinanzenUntermenue.tsx`
+  zeigt damit die Gruppen aus `finanzenGruppen.ts` (Gruppen mit `ziel` verhalten sich wie `NavGruppe`: Name navigiert und
+  klappt auf, `NavChevron` klappt auf/zu). Bei verschachtelten Pfaden bestimmt `aktivesZiel` (`navigation.ts`) den
+  einen aktiven Eintrag (längster Pfad, Query-Treffer zuerst, zusätzliche Pfade in `auch`).
 - Ausklappbarer Navigationseintrag (`NavGruppe` in `AppLayout.tsx`, Logik `navigation.ts`: `navSichtbar`, `pfadAktiv`, `aktivesKind`, `kindAktiv`): Eintrag mit
   `kinder` (z. B. „Sitzungen“ > Protokolle, Themen, Todos). Gruppe mit eigener Seite (`to`, z. B. „Kalender“ > Privatpartys,
   „Lager“ > Inventar, Verleih, Waren, „Finanzen“ > Mein Buch, Meine Belege): `show` gilt nur für diese Seite, Klick auf den Namen führt dorthin; ohne
   Das `to` eines Kindes darf eine Query tragen (z. B. „Lager“ > Verleih → `/inventar?ansicht=verliehen`); `aktivesKind(kinder, pathname, search)`
   liefert höchstens ein aktives Kind, ein Query-Treffer gewinnt vor Pfad-Treffern. Ohne
   sichtbare Kinder ist sie ein normaler Link ohne Pfeil. Gruppe ohne eigene Seite: Klick navigiert zum ersten sichtbaren Kind, ohne sichtbare
-  Kinder verschwindet sie. Klick auf den Namen klappt auf, der Pfeil klappt nur auf/zu (42px Touch-Ziel); offen und aktiv, solange die eigene
+  Kinder verschwindet sie. Klick auf den Namen klappt auf, der Pfeil (`NavChevron.tsx`) klappt nur auf/zu (42px Touch-Ziel); offen und aktiv, solange die eigene
   Seite oder ein Kind die aktuelle Seite ist.
 - `PullToRefresh` (nur in `AppLayout`), `WischZumGelesen` (Wischgeste „gelesen“).
 
@@ -232,8 +248,8 @@ Dialoge und Hinweise, Wörter, Rich-Text und Vollbild-Overlays, Sortieren, Entw�
 - **Modals nie in Modals verschachteln:** Ein Modal als Kind eines anderen Modals lässt sich auf dem iPhone nicht scrollen (Scroll-Sperre des äußeren). Zustand nach oben heben und das innere Modal als Geschwister im Fragment rendern (so `WareFormular` mit `GebindeFormular`/`WarengruppeKategorieDialog`, `WareZuordnenDialog` mit `BelegWareBearbeiten`).
 - **Vollbild-Modal am Telefon:** Hook `useVollbildModal(mobil, offen)` (`modalProps.ts`) gibt `vollbildModalProps(mobil)` zurück und ruft `useSeitenScrollSperre` (`seitenScrollSperre.ts`) auf: Die Seite dahinter wird per `position: fixed` am `body` (mit `top: -scrollY`, Wiederherstellung der Scroll-Position, Referenzzählung für mehrere offene Modals) gesperrt, weil `overflow: hidden` auf iOS Safari nicht reicht. `vollbildModalProps` liefert `fullScreen`, `lockScroll: false` und `overscrollBehavior: contain` am Content (am Telefon auch `inner` bis unten, damit die Seite über der Tastatur nicht durchscheint). Grund für `lockScroll: false`: Auf iOS Safari blockiert die Scroll-Sperre (react-remove-scroll) das Touch-Scrollen im Vollbild-Modal. Genutzt in `WareFormular`, `WarenlisteModal`, `MonitorVorschauModal`.
 - **Escape bei Geschwister-Modals:** Das untere Modal bekommt `closeOnEscape={!kindOffen}`, sonst schließt Escape im oberen auch das untere (`WareFormular`, `WareZuordnenDialog`).
-- `AdressenFeld` (`AdressenFeld.tsx`): Liste von E-Mail-Adressen als Chips (An, CC). Komma, Semikolon, Leerzeichen, Zeilenumbruch und Enter machen den Text sofort zum Eintrag, auch mit Handytastatur und beim Einfügen; Duplikate fallen weg. Prüfung über `fehler`. Für Adresslisten statt `TagsInput` verwenden.
-- `RechnungVersandDialog` (`RechnungVersandDialog.tsx`): Dialog „Rechnung senden“ in zwei Schritten (Bearbeiten, dann Vorschau, dann „Senden“). Adressen (An, CC) als `TagsInput`, geprüft mit `rechnungVersandLogik.ts` (gültige E-Mail, Anzahl); „Vorschau“ ist erst mit Adresse, Betreff und Nachricht aktiv. Adressen werden sofort beim Tippen zum Eintrag (Komma, Semikolon, Leerzeichen, Enter, Einfügen mehrerer; `adressenUebernehmen`, weil Mantines `splitChars` nur im keydown wirkt, das Handytastaturen nicht melden); Buttons in der festen `ModalFussleiste`, Sendefehler stehen in der Leiste; beim Senden sind Eingaben und Knöpfe gesperrt. Dazu `RechnungVersandManuellDialog` („Als versendet markieren“ mit optionaler Notiz). Genutzt auf `FinanzenRechnungDetailPage`.
+- `AdressenFeld` (`AdressenFeld.tsx`): Liste von E-Mail-Adressen als Chips (An, CC). Komma, Semikolon, Leerzeichen, Zeilenumbruch und Enter machen den Text sofort zum Eintrag, auch mit Handytastatur und beim Einfügen; Duplikate fallen weg. Prüfung über `fehler`. Für Adresslisten statt `TagsInput` verwenden. `onRest` meldet getippten Text, der noch kein Eintrag ist (für Verlustwarnungen).
+- `RechnungVersandDialog` (`RechnungVersandDialog.tsx`): Dialog „Rechnung senden“ in zwei Schritten (Bearbeiten, dann Vorschau, dann „Senden“). Adressen (An, CC) als `TagsInput`, geprüft mit `rechnungVersandLogik.ts` (gültige E-Mail, Anzahl); „Vorschau“ ist erst mit Adresse, Betreff und Nachricht aktiv. Adressen werden sofort beim Tippen zum Eintrag (Komma, Semikolon, Leerzeichen, Enter, Einfügen mehrerer; `adressenUebernehmen`, weil Mantines `splitChars` nur im keydown wirkt, das Handytastaturen nicht melden); Buttons in der festen `ModalFussleiste`, Sendefehler stehen in der Leiste; beim Senden sind Eingaben und Knöpfe gesperrt. Dazu `RechnungVersandManuellDialog` („Als versendet markieren“ mit optionaler Notiz). Geänderte Eingaben fragen beim Schließen nach; über `onGeaendert`/`seitenwarnungOffen` füttert die Seite ihr `useVerwerfenWarnung`. Genutzt auf `FinanzenRechnungDetailPage`.
 - `RechnungVersandListe` (`RechnungVersandListe.tsx`): Verlauf der Versände einer Rechnung als Karten (in allen Breiten): Art, Zeit, `StatusName` der sendenden Person (bewusst ohne Link), An/CC, Betreff, Fehler als Badge, Text im `Spoiler`.
 
 - **Knopf-Reihenfolge:** Abbrechen bzw. die sichere Wahl („Weiter bearbeiten“, „Bleiben“, `variant="default"`) links,

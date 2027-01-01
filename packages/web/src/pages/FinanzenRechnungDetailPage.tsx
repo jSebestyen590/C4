@@ -2,6 +2,7 @@ import {
   Alert,
   Anchor,
   Badge,
+  Box,
   Button,
   Group,
   Loader,
@@ -52,6 +53,7 @@ import { useRechnungPdfErzeugen } from '../rechnung/useRechnungPdf';
 import { RECHNUNG_EINHEIT_LABELS } from '../i18n';
 import { RechnungStornoDialog } from '../RechnungStornoDialog';
 import { RechnungVersandDialog } from '../RechnungVersandDialog';
+import { useVerwerfenWarnung } from '../useVerwerfenWarnung';
 import { RechnungVersandListe, istVersendet } from '../RechnungVersandListe';
 import { RechnungVersandManuellDialog } from '../RechnungVersandManuellDialog';
 import { RechnungZahlungDialog } from '../RechnungZahlungDialog';
@@ -112,6 +114,8 @@ export function FinanzenRechnungDetailPage() {
   const [zahlung, setZahlung] = useState(false);
   const [storno, setStorno] = useState(false);
   const [versandOffen, setVersandOffen] = useState<'mail' | 'manuell' | null>(null);
+  const [mailGeaendert, setMailGeaendert] = useState(false);
+  const warnung = useVerwerfenWarnung(mailGeaendert);
 
   const pdf = useMutation({
     meta: { eigeneFehlermeldung: true },
@@ -379,7 +383,10 @@ export function FinanzenRechnungDetailPage() {
                 </Button>
               )}
             </Group>
-            <BelegVorschau url={r.datei.url} typ="application/pdf" name={rechnungDateiname(r)} />
+            {/* About the width of DIN A4 (210 mm at 96 dpi), so the PDF does not fill large screens. */}
+            <Box maw={794}>
+              <BelegVorschau url={r.datei.url} typ="application/pdf" name={rechnungDateiname(r)} />
+            </Box>
           </>
         ) : (
           <Stack gap="xs" align="flex-start">
@@ -441,8 +448,14 @@ export function FinanzenRechnungDetailPage() {
       )}
 
       {versandOffen === 'mail' && (
-        <RechnungVersandDialog rechnung={r} onClose={() => setVersandOffen(null)} />
+        <RechnungVersandDialog
+          rechnung={r}
+          onClose={() => setVersandOffen(null)}
+          onGeaendert={setMailGeaendert}
+          seitenwarnungOffen={warnung.offen}
+        />
       )}
+      {warnung.dialog}
       {versandOffen === 'manuell' && (
         <RechnungVersandManuellDialog rechnung={r} onClose={() => setVersandOffen(null)} />
       )}

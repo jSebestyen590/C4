@@ -175,7 +175,7 @@ export function FinanzenSteuersaetzePage() {
 
   return (
     <Stack maw={900}>
-      <ZurueckLink to="/finanzen/belege">Belege</ZurueckLink>
+      <ZurueckLink to="/finanzen">Finanzen</ZurueckLink>
       <Group justify="space-between" wrap="wrap">
         <Group gap={2}>
           <Title order={2}>Steuersätze</Title>

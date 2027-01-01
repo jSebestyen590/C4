@@ -431,6 +431,10 @@ describe('Gebinde helpers', () => {
     expect(centAnzeigen(310)).toBe('3,10 €');
     expect(centAnzeigen(0)).toBe('0,00 €');
     expect(centAnzeigen(123456)).toBe('1.234,56 €');
+    // Negative amounts carry a real minus sign (U+2212).
+    expect(centAnzeigen(-310)).toBe('−3,10 €');
+    expect(centAnzeigen(-123456)).toBe('−1.234,56 €');
+    expect(centAnzeigen(-0)).toBe('0,00 €');
   });
   it('converts to base units', () => {
     expect(basisGebinde(K)).toBe('F');

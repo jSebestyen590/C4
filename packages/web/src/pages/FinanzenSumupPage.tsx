@@ -11,6 +11,7 @@ import {
   Select,
   Stack,
   Table,
+  Tabs,
   Text,
   Title,
 } from '@mantine/core';
@@ -19,6 +20,7 @@ import { notifications } from '@mantine/notifications';
 import { IconChevronDown, IconChevronRight } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Fragment, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   SUMUP_ERLOES_SATZ_BP,
   centAnzeigen,
@@ -34,7 +36,13 @@ import {
 import { useApi } from '../api';
 import { useAuth } from '../auth';
 import { schluesselFuer } from '../buchungFormular';
-import { BETRAG_STIL, finanzenKeys, jsonOderFehler, useSumup } from '../finanzenDaten';
+import {
+  BETRAG_STIL,
+  finanzenKeys,
+  jsonOderFehler,
+  useSumup,
+  kassenzaehlungenKey,
+} from '../finanzenDaten';
 import { HILFE } from '../finanzenHilfe';
 import { HINWEIS_DAUER_MS } from '../gebuchtHinweis';
 import { VerschiebHinweis } from '../FestschreibungHinweise';
@@ -46,6 +54,7 @@ import {
   sumupAuswahl,
   sumupEventOptionen,
   sumupHinweisText,
+  sumupOffenText,
   sumupTypText,
 } from '../sumupAnzeige';
 import { fehlerAnzeigen, fehlerText } from '../warenApi';
@@ -71,6 +80,10 @@ export function FinanzenSumupPage() {
   const { can } = useAuth();
   const darfBuchen = can('finanzen:buchen');
   const telefon = useMediaQuery('(max-width: 48em)');
+  const [params, setParams] = useSearchParams();
+  const reiter = params.get('reiter') === 'auszahlungen' ? 'auszahlungen' : 'zahlungen';
+  const reiterWaehlen = (wert: string | null) =>
+    setParams(wert === 'auszahlungen' ? { reiter: 'auszahlungen' } : {}, { replace: true });
   const uebersicht = useSumup();
   const daten = uebersicht.data;
   const [eventWahl, setEventWahl] = useState<Record<string, string>>({});
@@ -122,6 +135,8 @@ export function FinanzenSumupPage() {
         autoClose: HINWEIS_DAUER_MS,
         message: wiederholt ? `Schon gebucht (Nr. ${seq})` : `Gebucht (Nr. ${seq})`,
       });
+      // The event page shows the card turnover of the booking.
+      if (b.eventId) void qc.invalidateQueries({ queryKey: kassenzaehlungenKey(b.eventId) });
       await qc.invalidateQueries({ queryKey: finanzenKeys.sumup });
       // After the modal closed (it returns the focus to its opener), continue at the next group.
       setTimeout(() => {
@@ -211,7 +226,11 @@ export function FinanzenSumupPage() {
     g.hinweise.length > 0 && (
       <Group gap={4}>
         {g.hinweise.map((h) => (
-          <Badge key={h} color={h === 'trinkgeld' ? 'blue' : 'orange'} variant="light">
+          <Badge
+            key={h}
+            color={h === 'trinkgeld' ? 'blue' : h === 'ohne_event' ? 'gray' : 'orange'}
+            variant="light"
+          >
             {sumupHinweisText(h)}
           </Badge>
         ))}
@@ -267,6 +286,7 @@ export function FinanzenSumupPage() {
               {daten ? centAnzeigen(daten.saldoCent) : '–'}
             </Text>
           </Text>
+          {gruppen.length > 0 && <Text>{sumupOffenText(gruppen)}</Text>}
         </Stack>
         {darfBuchen && (
           <Button
@@ -286,192 +306,206 @@ export function FinanzenSumupPage() {
       )}
 
       {daten && (
-        <>
-          <Group gap={4}>
-            <Title order={3}>Zahlungen prüfen</Title>
-            <InfoHinweis feld="Zahlungen prüfen" text={HILFE.sumup.event} />
-          </Group>
-          {gruppen.length === 0 && <Text c="dimmed">Keine offenen SumUp-Zahlungen.</Text>}
-
-          {telefon ? (
+        <Tabs value={reiter} onChange={reiterWaehlen} keepMounted={false}>
+          <Tabs.List>
+            <Tabs.Tab value="zahlungen">Zahlungen</Tabs.Tab>
+            <Tabs.Tab value="auszahlungen">Auszahlungen</Tabs.Tab>
+          </Tabs.List>
+          <Tabs.Panel value="zahlungen" pt="md">
             <Stack>
-              {gruppen.map((g) => {
-                const a = sumupAuswahl(g.transaktionen, abgewaehlt);
-                return (
-                  <Paper key={g.key} withBorder p="md">
-                    <Stack gap="sm">
-                      <Group justify="space-between" wrap="nowrap">
-                        <Text fw={600}>{tagText(g.geschaeftstag)}</Text>
-                        <Text fw={600} style={BETRAG_STIL}>
-                          {centAnzeigen(a.summeCent)}
-                        </Text>
-                      </Group>
-                      {eventSelect(g)}
-                      <Group justify="space-between">
-                        <Text size="sm" c="dimmed">
-                          {a.anzahl} von {g.anzahl} Zahlungen
-                        </Text>
-                        {hinweise(g)}
-                      </Group>
-                      <Button
-                        variant="subtle"
-                        size="md"
-                        onClick={() => umschalten(setOffen, g.key, !offen.has(g.key))}
-                        aria-expanded={offen.has(g.key)}
-                      >
-                        {offen.has(g.key) ? 'Zahlungen ausblenden' : 'Zahlungen anzeigen'}
-                      </Button>
-                      {offen.has(g.key) && zahlungen(g)}
-                      {darfBuchen && buchenKnopf(g, true)}
-                    </Stack>
-                  </Paper>
-                );
-              })}
-            </Stack>
-          ) : (
-            gruppen.length > 0 && (
-              <Table verticalSpacing="xs">
-                <Table.Thead>
-                  <Table.Tr>
-                    <Table.Th w={40} />
-                    <Table.Th>Tag</Table.Th>
-                    <Table.Th w={320}>Event</Table.Th>
-                    <Table.Th style={{ textAlign: 'right' }}>Anzahl</Table.Th>
-                    <Table.Th style={{ textAlign: 'right' }}>Summe</Table.Th>
-                    <Table.Th>Hinweise</Table.Th>
-                    <Table.Th w={110} />
-                  </Table.Tr>
-                </Table.Thead>
-                <Table.Tbody>
+              <Group gap={4}>
+                <Title order={3}>Zahlungen prüfen</Title>
+                <InfoHinweis feld="Zahlungen prüfen" text={HILFE.sumup.event} />
+              </Group>
+              {gruppen.length === 0 && <Text c="dimmed">Keine offenen SumUp-Zahlungen.</Text>}
+
+              {telefon ? (
+                <Stack>
                   {gruppen.map((g) => {
                     const a = sumupAuswahl(g.transaktionen, abgewaehlt);
-                    const aufgeklappt = offen.has(g.key);
                     return (
-                      <Fragment key={g.key}>
-                        <Table.Tr>
-                          <Table.Td>
-                            <ActionIcon
-                              variant="subtle"
-                              color="gray"
-                              aria-label={
-                                aufgeklappt
-                                  ? 'Einzelzahlungen ausblenden'
-                                  : 'Einzelzahlungen anzeigen'
-                              }
-                              aria-expanded={aufgeklappt}
-                              onClick={() => umschalten(setOffen, g.key, !aufgeklappt)}
-                            >
-                              {aufgeklappt ? (
-                                <IconChevronDown size={18} />
-                              ) : (
-                                <IconChevronRight size={18} />
-                              )}
-                            </ActionIcon>
-                          </Table.Td>
-                          <Table.Td style={{ whiteSpace: 'nowrap' }}>
-                            {tagText(g.geschaeftstag)}
-                          </Table.Td>
-                          <Table.Td>{eventSelect(g)}</Table.Td>
-                          <Table.Td style={BETRAG_STIL}>
-                            {a.anzahl === g.anzahl ? g.anzahl : `${a.anzahl} von ${g.anzahl}`}
-                          </Table.Td>
-                          <Table.Td style={BETRAG_STIL}>{centAnzeigen(a.summeCent)}</Table.Td>
-                          <Table.Td>{hinweise(g)}</Table.Td>
-                          <Table.Td>{darfBuchen && buchenKnopf(g, false)}</Table.Td>
-                        </Table.Tr>
-                        {aufgeklappt && (
-                          <Table.Tr>
-                            <Table.Td />
-                            <Table.Td colSpan={6}>{zahlungen(g)}</Table.Td>
-                          </Table.Tr>
-                        )}
-                      </Fragment>
+                      <Paper key={g.key} withBorder p="md">
+                        <Stack gap="sm">
+                          <Group justify="space-between" wrap="nowrap">
+                            <Text fw={600}>{tagText(g.geschaeftstag)}</Text>
+                            <Text fw={600} style={BETRAG_STIL}>
+                              {centAnzeigen(a.summeCent)}
+                            </Text>
+                          </Group>
+                          {eventSelect(g)}
+                          <Group justify="space-between">
+                            <Text size="sm" c="dimmed">
+                              {a.anzahl} von {g.anzahl} Zahlungen
+                            </Text>
+                            {hinweise(g)}
+                          </Group>
+                          <Button
+                            variant="subtle"
+                            size="md"
+                            onClick={() => umschalten(setOffen, g.key, !offen.has(g.key))}
+                            aria-expanded={offen.has(g.key)}
+                          >
+                            {offen.has(g.key) ? 'Zahlungen ausblenden' : 'Zahlungen anzeigen'}
+                          </Button>
+                          {offen.has(g.key) && zahlungen(g)}
+                          {darfBuchen && buchenKnopf(g, true)}
+                        </Stack>
+                      </Paper>
                     );
                   })}
-                </Table.Tbody>
-              </Table>
-            )
-          )}
-          {gruppen.length > 0 && (
-            <Group gap={4}>
-              <Text size="sm" c="dimmed">
-                Abgewählte Zahlungen bleiben offen.
-              </Text>
-              <InfoHinweis feld="Abgewählte Zahlungen" text={HILFE.sumup.auswahl} />
-            </Group>
-          )}
-
-          <Group gap={4} mt="md">
-            <Title order={3}>Auszahlungen</Title>
-            <InfoHinweis feld="Auszahlungen" text={HILFE.sumup.auszahlungen} />
-          </Group>
-          {daten.auszahlungen.length === 0 && (
-            <Text c="dimmed">Keine SumUp-Auszahlungen vorhanden.</Text>
-          )}
-          {telefon ? (
-            <Stack>
-              {daten.auszahlungen.map((p) => (
-                <Paper key={p.datum} withBorder p="md">
-                  <Group justify="space-between" mb={4}>
-                    <Text fw={600}>{datumAnzeigen(p.datum)}</Text>
-                    <Badge color={p.status === 'zugeordnet' ? 'green' : 'gray'} variant="light">
-                      {p.status}
-                    </Badge>
-                  </Group>
-                  <Group justify="space-between">
-                    <Text size="sm">Brutto</Text>
-                    <Text size="sm" style={BETRAG_STIL}>
-                      {centAnzeigen(p.bruttoCent)}
-                    </Text>
-                  </Group>
-                  <Group justify="space-between">
-                    <Text size="sm">Gebühr</Text>
-                    <Text size="sm" style={BETRAG_STIL}>
-                      {centAnzeigen(p.gebuehrCent)}
-                    </Text>
-                  </Group>
-                  <Group justify="space-between">
-                    <Text size="sm" fw={600}>
-                      Netto
-                    </Text>
-                    <Text size="sm" fw={600} style={BETRAG_STIL}>
-                      {centAnzeigen(p.nettoCent)}
-                    </Text>
-                  </Group>
-                </Paper>
-              ))}
+                </Stack>
+              ) : (
+                gruppen.length > 0 && (
+                  <Table verticalSpacing="xs">
+                    <Table.Thead>
+                      <Table.Tr>
+                        <Table.Th w={40} />
+                        <Table.Th>Tag</Table.Th>
+                        <Table.Th w={320}>Event</Table.Th>
+                        <Table.Th style={{ textAlign: 'right' }}>Anzahl</Table.Th>
+                        <Table.Th style={{ textAlign: 'right' }}>Summe</Table.Th>
+                        <Table.Th>Hinweise</Table.Th>
+                        <Table.Th w={110} />
+                      </Table.Tr>
+                    </Table.Thead>
+                    <Table.Tbody>
+                      {gruppen.map((g) => {
+                        const a = sumupAuswahl(g.transaktionen, abgewaehlt);
+                        const aufgeklappt = offen.has(g.key);
+                        return (
+                          <Fragment key={g.key}>
+                            <Table.Tr>
+                              <Table.Td>
+                                <ActionIcon
+                                  variant="subtle"
+                                  color="gray"
+                                  aria-label={
+                                    aufgeklappt
+                                      ? 'Einzelzahlungen ausblenden'
+                                      : 'Einzelzahlungen anzeigen'
+                                  }
+                                  aria-expanded={aufgeklappt}
+                                  onClick={() => umschalten(setOffen, g.key, !aufgeklappt)}
+                                >
+                                  {aufgeklappt ? (
+                                    <IconChevronDown size={18} />
+                                  ) : (
+                                    <IconChevronRight size={18} />
+                                  )}
+                                </ActionIcon>
+                              </Table.Td>
+                              <Table.Td style={{ whiteSpace: 'nowrap' }}>
+                                {tagText(g.geschaeftstag)}
+                              </Table.Td>
+                              <Table.Td>{eventSelect(g)}</Table.Td>
+                              <Table.Td style={BETRAG_STIL}>
+                                {a.anzahl === g.anzahl ? g.anzahl : `${a.anzahl} von ${g.anzahl}`}
+                              </Table.Td>
+                              <Table.Td style={BETRAG_STIL}>{centAnzeigen(a.summeCent)}</Table.Td>
+                              <Table.Td>{hinweise(g)}</Table.Td>
+                              <Table.Td>{darfBuchen && buchenKnopf(g, false)}</Table.Td>
+                            </Table.Tr>
+                            {aufgeklappt && (
+                              <Table.Tr>
+                                <Table.Td />
+                                <Table.Td colSpan={6}>{zahlungen(g)}</Table.Td>
+                              </Table.Tr>
+                            )}
+                          </Fragment>
+                        );
+                      })}
+                    </Table.Tbody>
+                  </Table>
+                )
+              )}
+              {gruppen.length > 0 && (
+                <Group gap={4}>
+                  <Text size="sm" c="dimmed">
+                    Abgewählte Zahlungen bleiben offen.
+                  </Text>
+                  <InfoHinweis feld="Abgewählte Zahlungen" text={HILFE.sumup.auswahl} />
+                </Group>
+              )}
             </Stack>
-          ) : (
-            daten.auszahlungen.length > 0 && (
-              <Table verticalSpacing="xs">
-                <Table.Thead>
-                  <Table.Tr>
-                    <Table.Th>Datum</Table.Th>
-                    <Table.Th style={{ textAlign: 'right' }}>Brutto</Table.Th>
-                    <Table.Th style={{ textAlign: 'right' }}>Gebühr</Table.Th>
-                    <Table.Th style={{ textAlign: 'right' }}>Netto</Table.Th>
-                    <Table.Th>Status</Table.Th>
-                  </Table.Tr>
-                </Table.Thead>
-                <Table.Tbody>
+          </Tabs.Panel>
+          <Tabs.Panel value="auszahlungen" pt="md">
+            <Stack>
+              <Group gap={4}>
+                <Title order={3}>Auszahlungen</Title>
+                <InfoHinweis feld="Auszahlungen" text={HILFE.sumup.auszahlungen} />
+              </Group>
+              {daten.auszahlungen.length === 0 && (
+                <Text c="dimmed">Keine SumUp-Auszahlungen vorhanden.</Text>
+              )}
+              {telefon ? (
+                <Stack>
                   {daten.auszahlungen.map((p) => (
-                    <Table.Tr key={p.datum}>
-                      <Table.Td>{datumAnzeigen(p.datum)}</Table.Td>
-                      <Table.Td style={BETRAG_STIL}>{centAnzeigen(p.bruttoCent)}</Table.Td>
-                      <Table.Td style={BETRAG_STIL}>{centAnzeigen(p.gebuehrCent)}</Table.Td>
-                      <Table.Td style={BETRAG_STIL}>{centAnzeigen(p.nettoCent)}</Table.Td>
-                      <Table.Td>
+                    <Paper key={p.datum} withBorder p="md">
+                      <Group justify="space-between" mb={4}>
+                        <Text fw={600}>{datumAnzeigen(p.datum)}</Text>
                         <Badge color={p.status === 'zugeordnet' ? 'green' : 'gray'} variant="light">
                           {p.status}
                         </Badge>
-                      </Table.Td>
-                    </Table.Tr>
+                      </Group>
+                      <Group justify="space-between">
+                        <Text size="sm">Brutto</Text>
+                        <Text size="sm" style={BETRAG_STIL}>
+                          {centAnzeigen(p.bruttoCent)}
+                        </Text>
+                      </Group>
+                      <Group justify="space-between">
+                        <Text size="sm">Gebühr</Text>
+                        <Text size="sm" style={BETRAG_STIL}>
+                          {centAnzeigen(p.gebuehrCent)}
+                        </Text>
+                      </Group>
+                      <Group justify="space-between">
+                        <Text size="sm" fw={600}>
+                          Netto
+                        </Text>
+                        <Text size="sm" fw={600} style={BETRAG_STIL}>
+                          {centAnzeigen(p.nettoCent)}
+                        </Text>
+                      </Group>
+                    </Paper>
                   ))}
-                </Table.Tbody>
-              </Table>
-            )
-          )}
-        </>
+                </Stack>
+              ) : (
+                daten.auszahlungen.length > 0 && (
+                  <Table verticalSpacing="xs">
+                    <Table.Thead>
+                      <Table.Tr>
+                        <Table.Th>Datum</Table.Th>
+                        <Table.Th style={{ textAlign: 'right' }}>Brutto</Table.Th>
+                        <Table.Th style={{ textAlign: 'right' }}>Gebühr</Table.Th>
+                        <Table.Th style={{ textAlign: 'right' }}>Netto</Table.Th>
+                        <Table.Th>Status</Table.Th>
+                      </Table.Tr>
+                    </Table.Thead>
+                    <Table.Tbody>
+                      {daten.auszahlungen.map((p) => (
+                        <Table.Tr key={p.datum}>
+                          <Table.Td>{datumAnzeigen(p.datum)}</Table.Td>
+                          <Table.Td style={BETRAG_STIL}>{centAnzeigen(p.bruttoCent)}</Table.Td>
+                          <Table.Td style={BETRAG_STIL}>{centAnzeigen(p.gebuehrCent)}</Table.Td>
+                          <Table.Td style={BETRAG_STIL}>{centAnzeigen(p.nettoCent)}</Table.Td>
+                          <Table.Td>
+                            <Badge
+                              color={p.status === 'zugeordnet' ? 'green' : 'gray'}
+                              variant="light"
+                            >
+                              {p.status}
+                            </Badge>
+                          </Table.Td>
+                        </Table.Tr>
+                      ))}
+                    </Table.Tbody>
+                  </Table>
+                )
+              )}
+            </Stack>
+          </Tabs.Panel>
+        </Tabs>
       )}
 
       <Modal
@@ -490,7 +524,7 @@ export function FinanzenSumupPage() {
                 </Table.Tr>
                 <Table.Tr>
                   <Table.Th>Event</Table.Th>
-                  <Table.Td>{pruefen.eventText ?? 'ohne Event'}</Table.Td>
+                  <Table.Td>{pruefen.eventText ?? 'Ohne Event'}</Table.Td>
                 </Table.Tr>
                 <Table.Tr>
                   <Table.Th>Zahlungen</Table.Th>

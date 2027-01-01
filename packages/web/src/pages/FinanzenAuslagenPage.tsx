@@ -31,6 +31,9 @@ export function FinanzenAuslagenPage() {
   const [auswahl, setAuswahl] = useState<ReadonlySet<string>>(new Set());
   const [erstatten, setErstatten] = useState<AuslageMitgliedDto | null>(null);
   const mitglieder = auslagen.data?.mitglieder ?? [];
+  // Same totals as the "Zu erledigen" block.
+  const anzahlGesamt = mitglieder.reduce((s, m) => s + m.belege.length, 0);
+  const summeGesamt = mitglieder.reduce((s, m) => s + m.summeCent, 0);
 
   const umschalten = (ids: readonly string[], an: boolean) =>
     setAuswahl((alt) => {
@@ -44,7 +47,7 @@ export function FinanzenAuslagenPage() {
 
   return (
     <Stack maw={1000}>
-      <ZurueckLink to="/finanzen/belege">Belege</ZurueckLink>
+      <ZurueckLink to="/finanzen">Finanzen</ZurueckLink>
       <Group gap={4}>
         <Title order={2}>Offene Auslagen</Title>
         <InfoHinweis feld="Offene Auslagen" text={HILFE.belege.auslage} />
@@ -53,6 +56,14 @@ export function FinanzenAuslagenPage() {
       {auslagen.isError && <Alert color="red">Die Auslagen konnten nicht geladen werden.</Alert>}
       {auslagen.data && mitglieder.length === 0 && (
         <Text c="dimmed">Es gibt keine offenen Auslagen.</Text>
+      )}
+      {mitglieder.length > 0 && (
+        <Text>
+          {anzahlGesamt} {anzahlGesamt === 1 ? 'Beleg' : 'Belege'}, zusammen{' '}
+          <Text span fw={700} c={summeGesamt < 0 ? 'red.8' : undefined}>
+            {centAnzeigen(summeGesamt)}
+          </Text>
+        </Text>
       )}
       {mitglieder.map((m) => {
         const ids = m.belege.map((b) => b.id);
@@ -92,7 +103,7 @@ export function FinanzenAuslagenPage() {
                 {can('finanzen:buchen') && (
                   <Button disabled={gewaehlt.length === 0} onClick={() => setErstatten(m)}>
                     {gewaehlt.length === 0
-                      ? 'Belege wählen'
+                      ? 'Erstatten'
                       : gewaehlt.reduce((s, b) => s + b.summeCent, 0) < 0
                         ? `${gewaehlt.length} als Einlage buchen (${centAnzeigen(-gewaehlt.reduce((s, b) => s + b.summeCent, 0))})`
                         : `${gewaehlt.length} erstatten (${centAnzeigen(gewaehlt.reduce((s, b) => s + b.summeCent, 0))})`}

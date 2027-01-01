@@ -3,10 +3,11 @@ import {
   NENNWERTE_CENT,
   type BestandKonto,
   type EventEinnahme,
+  type EventKasseDto,
   type KassenTransfer,
   type StueckelungDto,
 } from '@c4/shared';
-import { mengeVon, mengenStueckelung, type Mengen } from './bargeldFormular';
+import { mengeVon, mengenStueckelung, stueckelungMengen, type Mengen } from './bargeldFormular';
 
 // Pure logic of the Kassen pages (Abrechnung): Fehlbestand, Nachschub (coin rolls), the transfers of
 // the request body and the event allocation as typed.
@@ -107,6 +108,11 @@ export interface MatrixZeile {
   label: string;
   werte: Record<number, number>;
   summeCent: number;
+  /**
+   * Only for Fach rows: what differs between „vorher“ and „nachher“ (the same on both rows).
+   * A changed denomination may have the value 0, then it is missing in `werte`.
+   */
+  geaendert?: { nennwerte: ReadonlySet<number>; summe: boolean };
 }
 
 const zeileAus = (key: string, label: string, m: ReadonlyMap<number, number>): MatrixZeile => ({
@@ -115,6 +121,27 @@ const zeileAus = (key: string, label: string, m: ReadonlyMap<number, number>): M
   werte: Object.fromEntries([...m].filter(([, a]) => a !== 0)),
   summeCent: [...m].reduce((s, [n, a]) => s + n * a, 0),
 });
+
+/** The „vorher“ and „nachher“ row of a Fach, both marked with what changes. */
+function fachZeilen(
+  key: string,
+  name: string,
+  vorher: ReadonlyMap<number, number>,
+  nachher: ReadonlyMap<number, number>,
+): MatrixZeile[] {
+  const a = zeileAus(`${key}-vorher`, `${name} vorher`, vorher);
+  const b = zeileAus(`${key}-nachher`, `${name} nachher`, nachher);
+  const geaendert = {
+    nennwerte: new Set(
+      NENNWERTE_CENT.filter((n) => (vorher.get(n) ?? 0) !== (nachher.get(n) ?? 0)),
+    ),
+    summe: a.summeCent !== b.summeCent,
+  };
+  return [
+    { ...a, geaendert },
+    { ...b, geaendert },
+  ];
+}
 
 /**
  * Rows of the review matrix of a Kassenabrechnung: the counted Kasse, its delta (negative = goes
@@ -145,14 +172,46 @@ export function abrechnungsMatrix(p: {
       zielNachher.set(n, (zielNachher.get(n) ?? 0) - a);
     }
     const name = quelle?.name ?? id;
-    faecher.push(zeileAus(`${id}-vorher`, `${name} vorher`, vorher));
-    faecher.push(zeileAus(`${id}-nachher`, `${name} nachher`, nachher));
+    faecher.push(...fachZeilen(id, name, vorher, nachher));
   }
   return [
     zeileAus('ist', 'Kasse – gezählt (Ist)', anzahlenAus(p.ist)),
-    zeileAus('delta', 'Kasse – Delta (Abgang −, Zugang +)', delta),
-    zeileAus('ziel-vorher', `${p.zielFach.name} (Ziel-Fach) vorher`, zielVorher),
-    zeileAus('ziel-nachher', `${p.zielFach.name} (Ziel-Fach) nachher`, zielNachher),
+    zeileAus('delta', 'Kasse – Delta (Raus −, Rein +)', delta),
+    ...fachZeilen('ziel', `${p.zielFach.name} (Ziel-Fach)`, zielVorher, zielNachher),
     ...faecher,
   ];
+}
+
+/** The Kasse preselected when counting at an event: the first assigned, uncounted one. */
+export function zaehlVorauswahl(
+  eventKassen: readonly Pick<EventKasseDto, 'kontoId' | 'zugewiesen' | 'gezaehlt'>[],
+  aktive: readonly { kontoId: string }[],
+): string | null {
+  const offen = eventKassen.find((k) => k.zugewiesen && !k.gezaehlt);
+  if (offen) return offen.kontoId;
+  return aktive.length === 1 ? aktive[0]!.kontoId : null;
+}
+
+/** Start values of a re-count: the counts of the valid Zählung of this Kasse, without zeros. */
+export function zaehlungVorbelegung<
+  Z extends { kontoId: string; ersetzt: boolean; posten: readonly StueckelungDto[] },
+>(zaehlungen: readonly Z[], kontoId: string | null): { zaehlung: Z | null; ist: Mengen } {
+  const zaehlung = zaehlungen.find((z) => z.kontoId === kontoId && !z.ersetzt) ?? null;
+  const ist = stueckelungMengen((zaehlung?.posten ?? []).filter((p) => p.anzahl !== 0));
+  return { zaehlung, ist };
+}
+
+/**
+ * Expected content of a Kasse per denomination: the newest Dienst-Zählung since the last
+ * Abrechnung, without one the stock of the books (the state after that Abrechnung).
+ */
+export function erwarteterBestand(
+  zaehlungen: readonly { gezaehltAm: string; posten: readonly StueckelungDto[] }[],
+  bestand: readonly StueckelungDto[],
+): Map<number, number> {
+  const neueste = zaehlungen.reduce<(typeof zaehlungen)[number] | null>(
+    (a, z) => (a && a.gezaehltAm >= z.gezaehltAm ? a : z),
+    null,
+  );
+  return anzahlenAus(neueste ? neueste.posten : bestand);
 }

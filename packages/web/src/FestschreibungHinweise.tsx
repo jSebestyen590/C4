@@ -51,3 +51,26 @@ export function festschreibungFaellig(naechsterMonat: string | null, heute: stri
   if (!naechsterMonat) return false;
   return heute >= `${monateVerschieben(naechsterMonat, 1).slice(0, 8)}10`;
 }
+
+/** "Dezember 2026" for any day of the month. */
+export const monatName = (monat: string): string =>
+  new Date(`${monat.slice(0, 7)}-01T12:00:00`).toLocaleDateString('de-DE', {
+    month: 'long',
+    year: 'numeric',
+  });
+
+/**
+ * Why there is no month to close. Without a closed month the data cannot tell "no booking yet" from
+ * "bookings in the running month only", so that text covers both.
+ */
+export function nichtsFestzuschreibenText(festBis: string | null, heute: string): string {
+  if (!festBis) {
+    const laufend = `${heute.slice(0, 7)}-01`;
+    return `In abgelaufenen Monaten gibt es noch keine Buchung. ${monatName(laufend)} läuft noch, festschreiben geht ab dem ${datumAnzeigen(monateVerschieben(laufend, 1))}.`;
+  }
+  const naechster = monateVerschieben(`${festBis.slice(0, 7)}-01`, 1);
+  const ab = monateVerschieben(naechster, 1);
+  const stand =
+    naechster.slice(0, 7) === heute.slice(0, 7) ? 'läuft noch' : 'ist noch nicht vorbei';
+  return `${monatName(naechster)} ${stand}. Festschreiben kannst du ihn ab dem ${datumAnzeigen(ab)}.`;
+}

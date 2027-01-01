@@ -15,6 +15,7 @@ import {
   rollenText,
   transferVorschlag,
   type KassenRechnungEingabe,
+  kassenzaehlungOffen,
 } from './kassen';
 
 const st = (...p: [number, number][]) =>
@@ -451,5 +452,20 @@ describe('Einnahme eines Events je Kasse', () => {
       unvollstaendig: false,
     });
     expect(eventKassenSumme([])).toEqual({ summeCent: 0, unvollstaendig: false });
+  });
+});
+
+describe('kassenzaehlungOffen', () => {
+  const ende = '2027-01-05T22:00:00.000Z';
+  const grenze = Date.parse('2027-01-12T22:00:00.000Z');
+
+  it('erlaubt das Zählen bis einschließlich sieben Tage nach dem Ende', () => {
+    expect(kassenzaehlungOffen(ende, Date.parse(ende))).toBe(true);
+    expect(kassenzaehlungOffen(ende, grenze)).toBe(true);
+    expect(kassenzaehlungOffen(ende, grenze + 1)).toBe(false);
+  });
+
+  it('erlaubt das Zählen vor dem Event', () => {
+    expect(kassenzaehlungOffen(new Date(ende), 0)).toBe(true);
   });
 });

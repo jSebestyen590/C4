@@ -145,11 +145,11 @@ export function BelegBuchenDialog({
             <Text size="sm">
               {[
                 [
-                  'Abgang',
+                  'Raus',
                   stueckelung.filter((x) => x.anzahl < 0).map((x) => ({ ...x, anzahl: -x.anzahl })),
                 ],
                 [
-                  berechnung.summe < 0 ? 'Eingang' : 'Wechselgeld',
+                  berechnung.summe < 0 ? 'Rein' : 'Wechselgeld',
                   stueckelung.filter((x) => x.anzahl > 0),
                 ],
               ]

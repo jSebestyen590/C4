@@ -13,6 +13,8 @@ import {
   GENESIS_HASH,
   kassenabrechnungBuchungstext,
   kasseKontenFehler,
+  KASSENZAEHLUNG_FRIST_FEHLER,
+  kassenzaehlungOffen,
   stueckelungSumme,
   type KassenabrechnungDetailEintrag,
   type KassenabrechnungListeEintrag,
@@ -37,6 +39,7 @@ import {
   type KettenBuchung,
   type KontoDto,
   STEUERSATZ_ZEITRAEUME_SEED,
+  SUMUP_ERLOES_KONTO_ID,
 } from '@c4/shared';
 import {
   abgerechneteBetraege,
@@ -163,6 +166,9 @@ export function createFakeFinanzenStore() {
   const kassen = new Map<string, FakeKasse>();
   /** Event id -> explicitly set Kassen (absent = the Kategorie default applies). */
   const eventKassenListe = new Map<string, Set<string>>();
+  /** An event without end lasts 4 hours here. */
+  const eventFristOffen = (e: { beginn: string; ende?: string }) =>
+    kassenzaehlungOffen(e.ende ?? new Date(Date.parse(e.beginn) + 4 * 3_600_000), Date.now());
   /** Known event Kategorien. */
   const kategorien = new Set<string>(['kat']);
   const kategorienPruefen = (ids: readonly string[]) => {
@@ -543,6 +549,7 @@ export function createFakeFinanzenStore() {
         quelleId: b.quelleId,
         prevHash: b.prevHash,
         hash: b.hash,
+        belege: belege.erstattungBelege(b.id),
         zeilen: [...structuredClone(b.zeilen)]
           .sort((x, y) => x.pos - y.pos)
           .map((z) => ({
@@ -712,6 +719,7 @@ export function createFakeFinanzenStore() {
           eventTitel: eventTitelAnzeige(z.e.titel, z.e.kategorie),
           eventBeginn: z.e.beginn,
           summeCent: z.summeCent,
+          posten: structuredClone(z.posten),
           gezaehltVon: z.gezaehltVon,
           gezaehltAm: z.gezaehltAm,
         }))
@@ -918,9 +926,19 @@ export function createFakeFinanzenStore() {
           }),
         abgerechnet,
       });
+      const karte = buchungen
+        .filter(
+          (b) =>
+            b.quelleTyp === 'sumup' &&
+            b.eventId === eventId &&
+            b.stornoVon === null &&
+            !storniert.has(b.id),
+        )
+        .flatMap((b) => b.zeilen.filter((z) => z.kontoId === SUMUP_ERLOES_KONTO_ID));
       return {
         angepasst: explizit !== undefined,
         ...dto,
+        sumupCent: karte.length === 0 ? null : -karte.reduce((s, z) => s + z.betragCent, 0),
         zaehlungen: liste
           .filter((z) => ids.has(z.kontoId))
           .map((z) => {
@@ -933,7 +951,9 @@ export function createFakeFinanzenStore() {
       };
     },
     async eventKassenFestlegen(eventId, kontoIds) {
-      if (!events.has(eventId)) return false;
+      const event = events.get(eventId);
+      if (!event) return false;
+      if (!eventFristOffen(event)) throw new BuchungUngueltig([KASSENZAEHLUNG_FRIST_FEHLER]);
       const ids = [...new Set(kontoIds ?? [])];
       if (ids.some((id) => !kassen.has(id) || konten.get(id)?.archiviert))
         throw new BuchungUngueltig(['Eine Kasse gibt es nicht oder sie ist archiviert.']);
@@ -951,6 +971,7 @@ export function createFakeFinanzenStore() {
       const event = events.get(eingabe.eventId);
       if (!event) fehler.push('Das Event gibt es nicht.');
       else if (event.abgesagt) fehler.push('Das Event ist abgesagt.');
+      else if (!eventFristOffen(event)) fehler.push(KASSENZAEHLUNG_FRIST_FEHLER);
       if (fehler.length > 0 || !kasse) throw new BuchungUngueltig(fehler);
       const id = randomUUID();
       const summeCent = stueckelungSumme(eingabe.ist);

@@ -9,6 +9,7 @@ import { InfoHinweis } from '../InfoHinweis';
 import {
   AuswertungTabelle,
   Betrag,
+  BetragHinweis,
   JahrLeiste,
   KOPF_STIL,
   SUMME_STIL,
@@ -53,7 +54,8 @@ export function EuerTab() {
     <Stack gap="md">
       <JahrLeiste f={f} csv={d ? () => csvHerunterladen('euer', f.jahr, csvDaten(d)) : null} />
       <Text size="sm" c="dimmed">
-        Einnahmen und Ausgaben nach Buchungsdatum.
+        Einnahmen und Ausgaben nach Buchungsdatum. Auslagen zählen mit dem Datum der Erstattung,
+        noch nicht erstattete fehlen.
         <InfoHinweis feld="EÜR" text={HILFE.auswertungen.euer} />
       </Text>
       {q.isPending && f.zahl !== null && <Loader m="md" aria-label="Auswertung wird geladen" />}
@@ -77,6 +79,12 @@ export function EuerTab() {
             ))}
           </List>
         </Alert>
+      )}
+      {d && (
+        <BetragHinweis>
+          Beträge netto. Vereinnahmte Umsatzsteuer und gezahlte Vorsteuer stehen gesondert in
+          eigenen Zeilen, die Summen enthalten sie.
+        </BetragHinweis>
       )}
       {d && (
         <AuswertungTabelle minWidth={420}>

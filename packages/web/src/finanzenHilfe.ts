@@ -33,9 +33,9 @@ export const HILFE = {
   },
   buchen: {
     modus:
-      'Umbuchung: Geld geht von einem Konto auf ein anderes, mit einem Betrag. Frei: beliebig viele Zeilen mit Zugang und Abgang, z. B. für mehrere Konten in einer Buchung. Alle Zugänge zusammen sind so hoch wie alle Abgänge. Konten mit Stückelung (Fächer des Safes) buchst du unter „Bargeld“ mit Münzen und Scheinen.',
-    zugangAbgang:
-      'Zugang erhöht den Kontostand, Abgang verringert ihn (statt „Soll“ und „Haben“). Die Buchung geht auf, wenn alle Zugänge zusammen so hoch sind wie alle Abgänge.',
+      'Umbuchung: Geld geht von einem Konto auf ein anderes, mit einem Betrag. Frei: beliebig viele Zeilen mit Von und Nach, z. B. für mehrere Konten in einer Buchung. Alle Von-Beträge zusammen sind so hoch wie alle Nach-Beträge. Konten mit Stückelung (Fächer des Safes) buchst du unter „Bargeld“ mit Münzen und Scheinen.',
+    vonNach:
+      '„Nach“ erhöht den Kontostand, „Von“ verringert ihn (statt „Soll“ und „Haben“). Die Buchung geht auf, wenn alle Von-Beträge zusammen so hoch sind wie alle Nach-Beträge.',
     text: 'Beschreibt, worum es geht. Der Text steht im Journal und lässt sich später nicht mehr ändern.',
     datum:
       'Das Buchungsdatum, nicht der Tag der Eingabe. Liegt es in der Zukunft, warnst du dich selbst: Du musst es dann bestätigen.',
@@ -60,9 +60,9 @@ export const HILFE = {
     bestand:
       'Der Bestand ergibt sich aus den Buchungen: wie viele Stück je Münze und Schein im Fach liegen. Er darf nie unter 0 fallen.',
     wechselnTabelle:
-      'Abgang ist, was du aus dem Fach nimmst (höchstens bis zum Bestand), Zugang, was du dafür hineinlegst. Beides muss zusammen gleich viel Geld ergeben, sonst zeigt die Seite den Unterschied. Der Betrag im Fach bleibt gleich, nur die Stückelung ändert sich; „Bestand danach“ zeigt das Ergebnis.',
+      '„Raus“ ist, was du aus dem Fach nimmst (höchstens bis zum Bestand), „Rein“, was du dafür hineinlegst. Beides muss zusammen gleich viel Geld ergeben, sonst zeigt die Seite den Unterschied. Der Betrag im Fach bleibt gleich, nur die Stückelung ändert sich; „Bestand danach“ zeigt das Ergebnis.',
     wechselnReihenfolge:
-      'Aus: Tab und Enter springen zeilenweise (Abgang 1 ct, Zugang 1 ct, Abgang 2 ct …). An: erst alle Abgang-Felder von 1 ct bis 100 €, dann alle Zugang-Felder. Die Wahl wird in diesem Browser gespeichert.',
+      'Aus: Tab und Enter springen zeilenweise (Raus 1 ct, Rein 1 ct, Raus 2 ct …). An: erst alle Raus-Felder von 1 ct bis 100 €, dann alle Rein-Felder. Die Wahl wird in diesem Browser gespeichert.',
     zaehlenSoll:
       'Soll ist der Bestand laut Buchungen, Ist das, was du tatsächlich gezählt hast. Die Differenz ist Ist minus Soll je Münze und Schein. Felder, die du leer lässt, zählen als 0.',
     zaehlenDifferenz:
@@ -82,16 +82,24 @@ export const HILFE = {
     standardKategorien:
       'Bei Events dieser Kategorien ist die Kasse automatisch vorgesehen und wartet am Event auf ihre Zählung. Das gilt für alle Events, auch für schon angelegte, solange die Finanzer:in die Kassen eines Events nicht selbst festlegt.',
     dienstZaehlung:
-      'Wer Dienst hat, kann die Kasse am Event zählen. Das ist unverbindlich: Es dient nur der Übersicht und der Zuordnung der Einnahmen zu Events und löst keine Buchung aus. Zählst du eine Kasse mehrfach, zählt die neueste Zählung.',
-    ist: 'Zähle die Kasse durch und trage ein, was wirklich drin ist. Felder, die du leer lässt, zählen als 0. Bestand ist, was laut Buchhaltung in der Kasse sein müsste. Einnahme ist Ist minus Bestand und darf auch negativ sein.',
-    transfer:
-      'Transfer ist, was zwischen Kasse und Ziel-Fach wandert: positiv = aus der Kasse ins Ziel-Fach (Überschuss), negativ = aus dem Ziel-Fach in die Kasse (Auffüllen). Vorgeschlagen wird, was die Kasse auf den Grundbestand bringt, du kannst es ändern. „Kasse danach“ zeigt, was in der Kasse bleibt.',
+      'Wer Dienst hat, kann die Kasse am Event zählen. Das ist unverbindlich: Es dient nur der Übersicht und der Zuordnung der Einnahmen zu Events und löst keine Buchung aus. Zählst du eine Kasse mehrfach, zählt die neueste Zählung. Kassen festlegen und zählen geht bis eine Woche nach dem Ende des Events.',
+    spalten: [
+      'Wert: die Münze oder der Schein.',
+      'Bestand: so viel müsste laut Buchhaltung in der Kasse sein. Rot und fett heißt: weicht vom Grundbestand ab.',
+      'Grundbestand: so viel soll in der Kasse sein, wenn sie rausgeht.',
+      'Soll: was bei der letzten Dienst-Zählung in der Kasse war. Ohne Zählung seit der letzten Abrechnung ist es der Bestand.',
+      'Ist: zähle die Kasse durch und trage ein, was wirklich drin ist. Leere Felder zählen als 0.',
+      'Transfer: was ins Ziel-Fach geht (positiv) oder von dort kommt (negativ). Wird automatisch berechnet.',
+      'Kasse danach: was nach dem Transfer in der Kasse bleibt.',
+    ].join('\n'),
+    einnahme:
+      'Die Einnahme ist Ist minus Bestand laut Buchhaltung. Sie darf auch negativ sein und wird als ein Erlös gebucht.',
     fehlbestand:
       'Reichen die Münzen im Ziel-Fach nicht, um die Kasse aufzufüllen, fehlen sie. Du kannst Münzrollen aus einem anderen Fach ins Ziel-Fach holen (die Rolle wird dort geöffnet, der Rest bleibt im Ziel-Fach) oder die Kasse diesmal mit weniger Münzen rausgehen lassen. Der Grundbestand bleibt in beiden Fällen unverändert.',
     eventZuordnung:
       'Die Einnahme wird auf die Events verteilt, an denen die Kasse seit der letzten Abrechnung gezählt wurde: Vorschlag ist die Differenz der Dienst-Zählungen. Die Beträge kannst du ändern. Das ist nur eine Zuordnung für Auswertungen, gebucht wird die gesamte Einnahme als ein Erlös.',
     fehler:
-      'Fehler ohne Event ist die Einnahme minus die Summe der Event-Einnahmen. Er steht nur in der Zuordnung und ändert die Buchung nicht. Beispiel: Du zählst 100 €, Event 1 hatte 50 € und Event 2 40 €, dann sind 10 € Fehler.',
+      'Keinem Event zugeordnet ist die Einnahme minus die Summe der Event-Einnahmen. Der Betrag steht nur in der Zuordnung und ändert die Buchung nicht. Beispiel: Du zählst 100 €, Event 1 hatte 50 € und Event 2 40 €, dann sind 10 € keinem Event zugeordnet.',
     storno:
       'Eine Abrechnung lässt sich nicht ändern. Zum Korrigieren stornierst du die Buchung im Journal; die Dienst-Zählungen erscheinen dann in der nächsten Abrechnung wieder.',
   },
@@ -112,7 +120,7 @@ export const HILFE = {
   },
   auswertungen: {
     istPrinzip:
-      'Alle Auswertungen rechnen nach dem Buchungsdatum (Ist-Prinzip): Ein Betrag zählt in dem Zeitraum, in dem er gebucht wurde. Stornos zählen mit ihrem eigenen Datum und heben die ursprüngliche Buchung auf. Events werden nach dem Beginn des Events zugeordnet, der Einkauf nach dem Belegdatum.',
+      'Alle Auswertungen rechnen nach dem Buchungsdatum (Ist-Prinzip): Ein Betrag zählt in dem Zeitraum, in dem er gebucht wurde (Ausnahme: In USt, G+V und EÜR zählen Auslagen mit dem Datum der Erstattung, noch nicht erstattete fehlen). Stornos zählen mit ihrem eigenen Datum und heben die ursprüngliche Buchung auf. Events werden nach dem Beginn des Events zugeordnet, der Einkauf nach dem Belegdatum.',
     zeitraum:
       'Von- und Bis-Tag (Buchungsdatum, beide einschließlich), höchstens 10 Jahre. Das Intervall bestimmt, ob die Zeiträume als Monate, Quartale oder Jahre getrennt werden.',
     events:
@@ -132,8 +140,8 @@ export const HILFE = {
       'Die Umsatzsteuererklärung für das Jahr zeigt in ELSTER keine Kennzahlen: Wähle dafür den Intervall „Jahr“.',
     erklaerung:
       'Die Feldnamen der Umsatzsteuererklärung für das Jahr in ELSTER, mit den Werten des Jahres. Das Vorauszahlungssoll ist, was du im Jahr ans Finanzamt gezahlt hast (abzüglich Erstattungen). Der Abschluss ist Umsatzsteuer minus Vorsteuer minus Vorauszahlungen: positiv eine Abschlusszahlung, negativ eine Erstattung.',
-    guv: 'Erlöse und Aufwand je Konto und Zeitraum, nach dem Buchungsdatum. Brutto ist der Betrag inklusive Umsatzsteuer, netto ohne Umsatzsteuer. Oberkonten enthalten ihre Unterkonten. Das Ergebnis ist Erlöse minus Aufwand: positiv ein Gewinn (Überschuss), negativ ein Verlust (Fehlbetrag).',
-    euer: 'Die Einnahmen-Überschuss-Rechnung eines Jahres nach Ist-Prinzip. Die Konten werden im Kontenplan den Zeilen zugeordnet. Konten ohne Zeile stehen unter „Nicht zugeordnet“ und fehlen in den Summen. Vereinnahmte Umsatzsteuer und gezahlte Vorsteuer werden aus den Steuerangaben der Buchungen berechnet.',
+    guv: 'Erlöse und Aufwand je Konto und Zeitraum, nach dem Buchungsdatum. Auslagen zählen mit dem Datum der Erstattung, noch nicht erstattete fehlen. Brutto ist der Betrag inklusive Umsatzsteuer, netto ohne Umsatzsteuer. Oberkonten enthalten ihre Unterkonten. Das Ergebnis ist Erlöse minus Aufwand: positiv ein Gewinn (Überschuss), negativ ein Verlust (Fehlbetrag).',
+    euer: 'Die Einnahmen-Überschuss-Rechnung eines Jahres nach Ist-Prinzip. Die Konten werden im Kontenplan den Zeilen zugeordnet. Konten ohne Zeile stehen unter „Nicht zugeordnet“ und fehlen in den Summen. Vereinnahmte Umsatzsteuer und gezahlte Vorsteuer werden aus den Steuerangaben der Buchungen berechnet.\n\nAuslagen zählen im Jahr der Erstattung, nicht des Belegs, auch ihre Vorsteuer. Noch nicht erstattete Auslagen fehlen hier; wird eine Erstattung storniert, zählt das als Minus im Jahr des Stornos.',
     durchschnittspreis:
       'Der Durchschnittspreis ist der Betrag aller Einkäufe der Ware im gewählten Zeitraum (Von Jahr bis Bis Jahr; je nach Auswahl brutto inklusive Umsatzsteuer oder netto) geteilt durch die eingekaufte Menge (ohne Pfand). Eine Ware, die in verschiedenen Einheiten gekauft wurde, steht je Einheit in einer eigenen Zeile.',
     pfandsaldo:
@@ -221,7 +229,7 @@ export const HILFE = {
     bezahldatum:
       'Das Datum, an dem bezahlt wurde; bei Bar und Bank das Buchungsdatum. Bei einer Auslage buchst du zum Belegdatum, das Bezahldatum ist später das Datum der Erstattung und wird nicht eingegeben.',
     stueckelung:
-      'Abgang ist, was du aus dem Fach hergibst, Wechselgeld, was du zurückbekommst. Abgang minus Wechselgeld muss genau die Summe des Belegs ergeben. Der Abgang ist auf den Bestand des Fachs begrenzt.',
+      '„Raus“ ist, was du aus dem Fach hergibst, Wechselgeld, was du zurückbekommst. „Raus“ minus Wechselgeld muss genau die Summe des Belegs ergeben. „Raus“ ist auf den Bestand des Fachs begrenzt.',
     auslage:
       'Hat ein Mitglied etwas vorgestreckt, wird es als Auslage gebucht und steht auf „Offene Auslagen“, bis du es erstattest. Mehrere Belege eines Mitglieds erstattest du gemeinsam in einer Buchung, bar oder per Bank.',
     erstattung:
@@ -231,7 +239,7 @@ export const HILFE = {
     betragNegativ:
       'Ein negativer Betrag bedeutet, dass du Geld zurückbekommen hast (z. B. reine Pfandrückgabe). Die Finanzer:innen buchen das als Einlage, bis das Geld beim Verein ist.',
     leergutAnzahl:
-      'Eine positive Anzahl ist eine Rückgabe (negativer Betrag), eine negative Anzahl ist bezahltes Pfand (positiver Betrag, Zugang auf „Pfand/Leergut“).',
+      'Eine positive Anzahl ist eine Rückgabe (negativer Betrag), eine negative Anzahl ist bezahltes Pfand (positiver Betrag, geht nach „Pfand/Leergut“).',
     leergutMitglied:
       'Leergut ist eine Rückgabe: „Anzahl zurück“ mal Pfand je Stück ergibt einen negativen Betrag.',
     kopieren:

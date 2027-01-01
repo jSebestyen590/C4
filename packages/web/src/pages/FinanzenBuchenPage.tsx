@@ -46,9 +46,10 @@ import { FeldLabel, InfoHinweis } from '../InfoHinweis';
 import { HILFE } from '../finanzenHilfe';
 import { finanzenKeys, jsonOderFehler, kontoOptionen, useKonten } from '../finanzenDaten';
 import { fehlerText } from '../warenApi';
+import { erstesLeeres, useStartFokus } from '../useStartFokus';
 import { ZurueckLink } from '../ZurueckLink';
 
-const neueZeilen = (): FreieZeile[] => [leereZeile('zugang'), leereZeile('abgang')];
+const neueZeilen = (): FreieZeile[] => [leereZeile('abgang'), leereZeile('zugang')];
 
 /**
  * Create a booking: a simple Umbuchung (Von -> Nach) or a free booking with any number of lines.
@@ -95,6 +96,10 @@ export function FinanzenBuchenPage() {
     if (u.datum) setDatum(u.datum);
   }
   const optionen = kontoOptionen(wahl);
+  // The Buchungstext, or the first empty field when a link already filled it.
+  useStartFokus(!!konten.data, () =>
+    textRef.current?.value ? erstesLeeres(formRef.current) : textRef.current,
+  );
 
   const stand = { modus, von, nach, betrag, zeilen };
   const kopf = { datum, text };
@@ -236,7 +241,8 @@ export function FinanzenBuchenPage() {
               ]}
               w={{ base: '100%', sm: 320 }}
             />
-            <Grid align="flex-end" gap="md">
+            {/* Both labels are one line, so the inputs align at the top; an error below must not move one. */}
+            <Grid align="flex-start" gap="md">
               <Grid.Col span={{ base: 12, sm: 4 }}>
                 <DatumFeld
                   label={<FeldLabel text="Datum" hilfe={HILFE.buchen.datum} />}
@@ -276,8 +282,8 @@ export function FinanzenBuchenPage() {
               <SimpleGrid style={{ alignItems: 'end' }} cols={{ base: 1, md: 3 }} spacing="md">
                 <Select
                   selectFirstOptionOnChange
-                  label="Von Konto"
-                  description="Hier geht der Betrag ab (Abgang)."
+                  label="Von"
+                  description="Hier geht der Betrag ab."
                   placeholder="Konto suchen"
                   searchable
                   data={optionen}
@@ -290,8 +296,8 @@ export function FinanzenBuchenPage() {
                 />
                 <Select
                   selectFirstOptionOnChange
-                  label="Nach Konto"
-                  description="Hier kommt der Betrag an (Zugang)."
+                  label="Nach"
+                  description="Hier kommt der Betrag an."
                   placeholder="Konto suchen"
                   searchable
                   data={optionen}
@@ -357,7 +363,8 @@ export function FinanzenBuchenPage() {
               ) : (
                 <Text size="sm" c="dimmed" style={{ flex: 1, minWidth: 200 }}>
                   Noch nicht möglich: {gruende[0]}
-                  {gruende.length > 1 && ` (und ${gruende.length - 1} weitere Hinweise)`}
+                  {gruende.length > 1 &&
+                    ` (und ${gruende.length === 2 ? '1 weiterer Hinweis' : `${gruende.length - 1} weitere Hinweise`})`}
                 </Text>
               )}
             </Group>

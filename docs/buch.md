@@ -84,6 +84,7 @@ Abschnitte: Konzept, Rechte, Routen (`routes/buch.ts`), Oberfläche, Tabellen
 | `POST /api/buch/seiten/:id/nummer`       | `finanzen:buchen`                       | Nummer ändern (`nummer`)                                                                                             |
 | `POST /api/buch/seiten/:id/reaktivieren` | `finanzen:buchen`                       | archivierte Seite mit neuer Nummer reaktivieren (`nummer`)                                                           |
 | `GET/POST /api/buch/tarife`              | `finanzen:lesen` / `finanzen:verwalten` | Tarife lesen / anlegen                                                                                               |
+| `GET /api/buch/abrechnungen/letzte`      | `finanzen:lesen`                        | Zeitpunkt der neuesten Abrechnung (`erstelltAm`, sonst `null`)                                                       |
 | `POST /api/buch/abrechnungen`            | `finanzen:buchen`                       | Abrechnung (`idempotenzSchluessel`, `zeilen`)                                                                        |
 | `POST /api/buch/eintraege/:id/storno`    | `finanzen:buchen`                       | Storno (`text`, `idempotenzSchluessel`)                                                                              |
 
@@ -108,7 +109,8 @@ Es gibt bewusst keine Update- oder Delete-Routen. Die Deaktivieren-Vorschau der 
   und der Fokus springt ins Striche-Feld der nächsten offenen Zeile. Leere Zeilen werden übersprungen. Oben steht „x von y
   Seiten abgeschlossen“ mit den Summen des Durchlaufs; ein Fehler beim Speichern erscheint in der Zeile, die Werte bleiben.
   Nur nicht abgeschlossene Zeilen mit Werten lösen die Warnung beim Verlassen aus. Auf dem Handy Karten mit denselben Feldern
-  und „Seite abschließen“. Storno gibt es hier nicht (Seitenansicht). Die API nimmt weiterhin mehrere Zeilen je Abrechnung an.
+  und „Seite abschließen“.
+  Die Namen sind hier keine Links, damit Tab nur durch die Eingabefelder und Knöpfe geht. Storno gibt es hier nicht (Seitenansicht). Die API nimmt weiterhin mehrere Zeilen je Abrechnung an.
 - `/finanzen/buch/seiten/:id`: Seite, Verlauf mit Storno (Begründung) und Archivieren (mit Bestätigung, bei Saldo ≠ 0 eigene
   Bestätigung). „Nummer ändern“ (aktive Seite) und „Reaktivieren“ (archivierte Seite, die letzte Nummer ist vorbelegt) öffnen
   einen Dialog mit Nummernfeld, Inline-Fehler bei vergebener Nummer und Bestätigungsschritt; darunter der „Nummern-Verlauf“.

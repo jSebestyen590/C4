@@ -32,7 +32,7 @@ const RICHTUNG_DATEN = (Object.keys(RICHTUNG_LABELS) as Richtung[]).map((value) 
   label: RICHTUNG_LABELS[value],
 }));
 
-const HILFE_ZUGANG = HILFE.buchen.zugangAbgang;
+const HILFE_RICHTUNG = HILFE.buchen.vonNach;
 
 const FUSS_STIL = {
   position: 'sticky',
@@ -42,7 +42,7 @@ const FUSS_STIL = {
 } as const;
 
 /**
- * Lines of a free booking (Konto, Zugang/Abgang, Betrag) as a dense table with sticky header and
+ * Lines of a free booking (Konto, Von/Nach, Betrag) as a dense table with sticky header and
  * footer (sum and difference); below `sm` the same rows are stacked as cards. Keyboard handling
  * (Enter moves on) lives in the form that contains it, which looks for `data-nav` fields.
  * `fokusKey` focuses the account field of that row (after a row was added).
@@ -132,7 +132,7 @@ export function BuchungszeilenTabelle({
   };
   const richtungFeld = (z: FreieZeile, i: number) => (
     <NativeSelect
-      aria-label={`Zugang oder Abgang der Zeile ${i + 1}`}
+      aria-label={`Von oder Nach der Zeile ${i + 1}`}
       data={RICHTUNG_DATEN}
       value={z.richtung}
       onChange={(e) => aendere(z.key, { richtung: e.currentTarget.value as Richtung })}
@@ -197,7 +197,7 @@ export function BuchungszeilenTabelle({
     return (
       <Stack ref={wurzel} gap="sm">
         <Text size="sm" c="dimmed">
-          {HILFE_ZUGANG}
+          {HILFE_RICHTUNG}
         </Text>
         {zeilen.map((z, i) => (
           <Paper key={z.key} withBorder p="sm">
@@ -216,15 +216,15 @@ export function BuchungszeilenTabelle({
         <Paper withBorder p="sm">
           <Stack gap={2}>
             <Group justify="space-between">
-              <Text size="sm">Summe Zugang</Text>
+              <Text size="sm">Summe Von</Text>
               <Text size="sm" style={BETRAG_STIL}>
-                {centAnzeigen(s.zugang)}
+                {centAnzeigen(s.abgang)}
               </Text>
             </Group>
             <Group justify="space-between">
-              <Text size="sm">Summe Abgang</Text>
+              <Text size="sm">Summe Nach</Text>
               <Text size="sm" style={BETRAG_STIL}>
-                {centAnzeigen(s.abgang)}
+                {centAnzeigen(s.zugang)}
               </Text>
             </Group>
             {differenz}
@@ -248,8 +248,8 @@ export function BuchungszeilenTabelle({
               <Table.Th>Konto</Table.Th>
               <Table.Th w={180}>
                 <Group gap={4} wrap="nowrap">
-                  Zugang/Abgang
-                  <InfoHinweis feld="Zugang/Abgang" text={HILFE_ZUGANG} />
+                  Von/Nach
+                  <InfoHinweis feld="Von/Nach" text={HILFE_RICHTUNG} />
                 </Group>
               </Table.Th>
               <Table.Th w={190} style={BETRAG_STIL}>
@@ -272,16 +272,16 @@ export function BuchungszeilenTabelle({
           <Table.Tfoot style={FUSS_STIL}>
             <Table.Tr style={{ background: 'var(--mantine-color-body)' }}>
               <Table.Td colSpan={3}>
-                <Text size="sm">Summe Zugang</Text>
+                <Text size="sm">Summe Von</Text>
               </Table.Td>
-              <Table.Td style={BETRAG_STIL}>{centAnzeigen(s.zugang)}</Table.Td>
+              <Table.Td style={BETRAG_STIL}>{centAnzeigen(s.abgang)}</Table.Td>
               <Table.Td />
             </Table.Tr>
             <Table.Tr style={{ background: 'var(--mantine-color-body)' }}>
               <Table.Td colSpan={3}>
-                <Text size="sm">Summe Abgang</Text>
+                <Text size="sm">Summe Nach</Text>
               </Table.Td>
-              <Table.Td style={BETRAG_STIL}>{centAnzeigen(s.abgang)}</Table.Td>
+              <Table.Td style={BETRAG_STIL}>{centAnzeigen(s.zugang)}</Table.Td>
               <Table.Td />
             </Table.Tr>
             <Table.Tr style={{ background: 'var(--mantine-color-body)' }}>

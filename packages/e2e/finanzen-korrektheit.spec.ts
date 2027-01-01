@@ -184,8 +184,8 @@ test('Konto mit Saldo archivieren', async ({ page, request }) => {
 
     await page.goto('finanzen/buchen');
     await page.getByRole('textbox', { name: 'Buchungstext' }).fill(name);
-    await waehle(page, 'Von Konto', 'Bank (Fyrst)');
-    await waehle(page, 'Nach Konto', name);
+    await waehle(page, 'Von', 'Bank (Fyrst)');
+    await waehle(page, 'Nach', name);
     await page.getByRole('textbox', { name: 'Betrag' }).fill('1,00');
     await page.getByRole('button', { name: 'Prüfen und buchen', exact: true }).click();
     const pruefen = dialog(page, 'Buchung prüfen');
@@ -223,6 +223,7 @@ test('SumUp-Tag buchen und stornieren', async ({ page, request }) => {
     key: string;
     anzahl: number;
     summeCent: number;
+    eventId: string | null;
     eventTitel: string | null;
   }
   const uebersicht = () => a.get<{ gruppen: Gruppe[]; saldoCent: number }>('/api/finanzen/sumup');
@@ -231,7 +232,11 @@ test('SumUp-Tag buchen und stornieren', async ({ page, request }) => {
     .filter((g) => g.eventTitel === 'E2E Nachweis' && g.summeCent > 0)
     .at(-1);
   test.skip(!gruppe, 'Auf dev gibt es keinen offenen, buchbaren SumUp-Tag eines E2E-Events.');
-  const { key, summeCent } = gruppe!;
+  const { key, summeCent, eventId } = gruppe!;
+  const { sumupCent: amEventVorher } = await a.get<{ sumupCent: number | null }>(
+    '/api/kassen/zaehlungen',
+    { eventId: eventId! },
+  );
   const euro = (cent: number) =>
     new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(cent / 100);
   let buchungId = '';
@@ -255,6 +260,11 @@ test('SumUp-Tag buchen und stornieren', async ({ page, request }) => {
     await expect(knopf).toHaveCount(0);
     await expect(saldo).toContainText(euro(vorher.saldoCent + summeCent));
 
+    await page.goto(`kalender/events/${eventId}`);
+    await expect(
+      page.locator('.mantine-Paper-root').filter({ hasText: 'SumUp (Karte)' }),
+    ).toContainText(euro((amEventVorher ?? 0) + summeCent));
+
     await storniereImJournal(page, buchungId);
     await page.goto('finanzen/sumup');
     await expect(knopf).toBeEnabled();
@@ -265,16 +275,17 @@ test('SumUp-Tag buchen und stornieren', async ({ page, request }) => {
 });
 
 /** Das Event der Kassen-Spec (ein Sonderevent), bei Bedarf neu angelegt. */
-async function kassenEvent(a: Api): Promise<string> {
+async function kassenEvent(a: Api, titel = KASSEN_EVENT): Promise<string> {
   const events = await a.get<{ id: string; titel: string | null; abgesagt: boolean }[]>(
     '/api/kalender/events',
-    { von: datumIso(-180), bis: datumIso(30) },
+    // A Kasse can only be counted until a week after the event.
+    { von: datumIso(-6), bis: datumIso(30) },
   );
-  const da = events.find((e) => e.titel === KASSEN_EVENT && !e.abgesagt);
+  const da = events.find((e) => e.titel === titel && !e.abgesagt);
   if (da) return da.id;
   const kategorien = await a.get<{ id: string; name: string }[]>('/api/kalender/kategorien');
   const { id } = await a.post<{ id: string }>('/api/kalender/events', {
-    titel: KASSEN_EVENT,
+    titel,
     beschreibung: '',
     kategorieId: kategorien.find((k) => k.name === 'Sonderevent')!.id,
     beginn: new Date(Date.now() - 3_600_000).toISOString(),
@@ -301,6 +312,8 @@ test('Zwei Kassenabrechnungen für ein Event', async ({ page, request }) => {
     await page.getByRole('option', { name: 'Erlöse Test' }).click();
     await anlegen.getByPlaceholder('Fach suchen').click();
     await page.getByRole('option', { name: 'Safeinhalt' }).click();
+    // The Kasse goes out with one 5 € note, so the first settling moves nothing.
+    await anlegen.getByRole('textbox', { name: 'Anzahl 5,00 €' }).fill('1');
     await anlegen.getByRole('button', { name: 'Anlegen' }).click();
     await expect(anlegen).toBeHidden();
     const kontoId = (await konto(a, name))!.id;
@@ -329,7 +342,6 @@ test('Zwei Kassenabrechnungen für ein Event', async ({ page, request }) => {
       await page.goto(`finanzen/kassen/${kontoId}/abrechnen`);
       for (const n of istWerte) {
         await page.getByRole('textbox', { name: `Ist ${n}` }).fill('1');
-        await page.getByRole('textbox', { name: `Transfer ${n}` }).fill('0');
       }
       await page.getByRole('button', { name: 'Prüfen und abrechnen' }).click();
       const d = dialog(page, 'Abrechnung prüfen');
@@ -387,4 +399,143 @@ test('Zwei Kassenabrechnungen für ein Event', async ({ page, request }) => {
   } finally {
     await raeumeKontoAuf(a, name);
   }
+});
+
+/** Legt per API eine Kasse mit leerem Grundbestand an (Bestand 0, nichts gebucht). */
+async function legeKasseAn(a: Api, name: string): Promise<string> {
+  const konten = await a.get<Konto[]>('/api/finanzen/konten');
+  const id = (konto: string) => konten.find((k) => k.name === konto && !k.archiviert)!.id;
+  const { kontoId } = await a.post<{ kontoId: string }>('/api/finanzen/kassen', {
+    name,
+    grundbestand: [],
+    standardErloesKontoId: id('Erlöse Test'),
+    standardZielFachId: id('Safeinhalt'),
+  });
+  return kontoId;
+}
+
+const archiviere = (a: Api, kontoId: string) =>
+  a.put(`/api/finanzen/konten/${kontoId}/archiv`, { archiviert: true });
+
+test('Rückfrage bei leerer Kasse', async ({ page, request }) => {
+  const a = api(request);
+  const name = `E2E Kasse leer ${suffix()}`;
+  const eventId = await kassenEvent(a);
+  let kontoId = '';
+  try {
+    kontoId = await legeKasseAn(a, name);
+    await a.post('/api/kassen/zaehlungen', {
+      idempotenzSchluessel: crypto.randomUUID(),
+      kontoId,
+      eventId,
+      ist: [],
+    });
+
+    await page.goto('finanzen/kassen');
+    await page
+      .getByRole('row')
+      .filter({ hasText: name })
+      .getByRole('link', { name: 'Abrechnen' })
+      .click();
+    const erstesFeld = page.getByRole('textbox', { name: 'Ist 0,01 €' });
+    await expect(erstesFeld).toBeFocused();
+
+    const pruefen = page.getByRole('button', { name: 'Prüfen und abrechnen' });
+    const leer = dialog(page, 'Ist die Kasse wirklich leer?');
+    const zusammenfassung = dialog(page, 'Abrechnung prüfen');
+    await pruefen.click();
+    await expect(leer).toBeVisible();
+    await leer.getByRole('button', { name: 'Abbrechen' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+
+    await pruefen.click();
+    await expect(leer).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+
+    await expect(erstesFeld).toBeFocused();
+    await page.keyboard.press('Control+Enter');
+    await leer.getByRole('button', { name: 'Ja, Kasse ist leer' }).click();
+    await expect(zusammenfassung).toBeVisible();
+    await zusammenfassung.getByRole('button', { name: 'Zurück zur Eingabe' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+
+    await erstesFeld.fill('0');
+    await pruefen.click();
+    await expect(zusammenfassung).toBeVisible();
+    await expect(leer).toHaveCount(0);
+  } finally {
+    if (kontoId) await archiviere(a, kontoId);
+  }
+});
+
+test.describe('am Telefon', () => {
+  test.use({
+    viewport: { width: 375, height: 812 },
+    isMobile: true,
+    hasTouch: true,
+    deviceScaleFactor: 2,
+  });
+
+  test('Kasse am Event erneut zählen', async ({ page, request }, testInfo) => {
+    const a = api(request);
+    const lauf = suffix();
+    const namen = { a: `E2E Kasse A ${lauf}`, b: `E2E Kasse B ${lauf}` };
+    // Die Kassen-Festlegung gehört dem ganzen Event: parallele Läufe brauchen je ein eigenes.
+    const eventId = await kassenEvent(a, `E2E Kassenzählung ${testInfo.parallelIndex}`);
+    const konten: string[] = [];
+    try {
+      konten.push(await legeKasseAn(a, namen.a));
+      konten.push(await legeKasseAn(a, namen.b));
+      await a.put(`/api/finanzen/events/${eventId}/kassen`, { kontoIds: konten });
+
+      const d = dialog(page, /Kasse zählen|Zählung speichern\?/);
+      const kasse = d.getByRole('combobox', { name: 'Kasse', exact: true });
+      const felder = d.getByRole('textbox', { name: /^Anzahl / });
+      const einEuro = d.getByRole('textbox', { name: 'Anzahl 1,00 €' });
+      const hinweis = d.getByText(/Die Werte der letzten Zählung von .* sind vorausgefüllt\./);
+      const oeffnen = () => page.getByRole('button', { name: 'Kasse zählen', exact: true }).click();
+      const erwarteLeer = async () => {
+        await expect(einEuro).toHaveValue('');
+        for (const f of await felder.all()) await expect(f).toHaveValue('');
+        await expect(hinweis).toHaveCount(0);
+      };
+      const waehleKasse = async (name: string) => {
+        await kasse.click();
+        await page.getByRole('option', { name, exact: true }).click();
+        await expect(kasse).toHaveValue(name);
+      };
+
+      await page.goto(`kalender/events/${eventId}`);
+      await oeffnen();
+      await expect(kasse).toHaveValue(namen.a);
+      await erwarteLeer();
+
+      await einEuro.fill('4');
+      await d.getByRole('button', { name: 'Weiter' }).click();
+      await expect(d).toContainText('Zählung über 4,00 €');
+      await d.getByRole('button', { name: 'Speichern' }).click();
+      await expect(d).toBeHidden();
+
+      await oeffnen();
+      await expect(kasse).toHaveValue(namen.b);
+      await erwarteLeer();
+
+      await waehleKasse(namen.a);
+      await expect(hinweis).toBeVisible();
+      await expect(einEuro).toHaveValue('4');
+      // Nur das eine Feld ist gefüllt.
+      expect(
+        (await felder.evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value))).filter(
+          Boolean,
+        ),
+      ).toEqual(['4']);
+
+      await waehleKasse(namen.b);
+      await erwarteLeer();
+    } finally {
+      await a.loesche(`/api/finanzen/events/${eventId}/kassen`);
+      for (const id of konten) await archiviere(a, id);
+    }
+  });
 });

@@ -8,6 +8,7 @@ import {
   Select,
   SimpleGrid,
   Stack,
+  Switch,
   Table,
   Text,
   TextInput,
@@ -15,7 +16,7 @@ import {
 } from '@mantine/core';
 import { IconPlus } from '@tabler/icons-react';
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   RECHNUNG_STATUS,
   RECHNUNG_STATUS_LABELS,
@@ -89,11 +90,15 @@ export function FinanzenRechnungenPage() {
   const [status, setStatus] = useState<string | null>(null);
   const [jahr, setJahr] = useState<string | null>(null);
   const [suche, setSuche] = useState('');
+  const [params, setParams] = useSearchParams();
+  // Overdue ones can be from any year, so this filter replaces status and year.
+  const nurUeberfaellig = params.get('ueberfaellig') === '1';
   const rechnungen = useRechnungen(
-    { status, jahr, q: suche.trim() },
+    nurUeberfaellig ? { status: 'gestellt', q: suche.trim() } : { status, jahr, q: suche.trim() },
     { eigeneFehlermeldung: true },
   );
-  const liste = rechnungen.data?.rechnungen ?? [];
+  const alle = rechnungen.data?.rechnungen ?? [];
+  const liste = nurUeberfaellig ? alle.filter((r) => r.ueberfaellig) : alle;
   const aktuellesJahr = Number(heuteBerlin().slice(0, 4));
   const jahre = Array.from({ length: 6 }, (_, i) => String(aktuellesJahr + 1 - i));
 
@@ -147,6 +152,7 @@ export function FinanzenRechnungenPage() {
           data={RECHNUNG_STATUS.map((s) => ({ value: s, label: RECHNUNG_STATUS_LABELS[s] }))}
           value={status}
           onChange={setStatus}
+          disabled={nurUeberfaellig}
         />
         <Select
           label="Jahr"
@@ -155,8 +161,18 @@ export function FinanzenRechnungenPage() {
           data={jahre}
           value={jahr}
           onChange={setJahr}
+          disabled={nurUeberfaellig}
         />
       </SimpleGrid>
+      <Switch
+        label="Nur überfällige (alle Jahre)"
+        size="md"
+        checked={nurUeberfaellig}
+        onChange={(e) =>
+          setParams(e.currentTarget.checked ? { ueberfaellig: '1' } : {}, { replace: true })
+        }
+        styles={{ body: { alignItems: 'center', minHeight: 42 } }}
+      />
       {rechnungen.isPending && <Loader m="md" aria-label="Rechnungen werden geladen" />}
       {rechnungen.isError && (
         <Alert color="red">Die Rechnungen konnten nicht geladen werden.</Alert>
