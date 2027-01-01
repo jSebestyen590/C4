@@ -117,7 +117,6 @@ import {
 } from './db/schema';
 import { mitWiederholung } from './db/wiederholung';
 import {
-  abgerechneteBetraege,
   baueEventKassen,
   baueKasseDto,
   eventTitelAnzeige,
@@ -2152,7 +2151,7 @@ export function createFinanzenStore(db: Db): FinanzenStore {
           sumupCent,
           zaehlungen: [],
         };
-      const [alle, abgerechnet, { storniert }] = await Promise.all([
+      const [alle, mitEvent, { storniert }] = await Promise.all([
         db
           .select({
             id: finKassenzaehlungen.id,
@@ -2166,11 +2165,7 @@ export function createFinanzenStore(db: Db): FinanzenStore {
           .innerJoin(events, eq(events.id, finKassenzaehlungen.eventId))
           .where(inArray(finKassenzaehlungen.kontoId, ids)),
         db
-          .select({
-            kontoId: finKassenabrechnungen.kontoId,
-            buchungId: finKassenabrechnungen.buchungId,
-            betragCent: finKassenabrechnungEvents.betragCent,
-          })
+          .select({ a: finKassenabrechnungen })
           .from(finKassenabrechnungEvents)
           .innerJoin(
             finKassenabrechnungen,
@@ -2184,7 +2179,14 @@ export function createFinanzenStore(db: Db): FinanzenStore {
           ),
         abrechnungenKurz(db, ids),
       ]);
-      const gueltig = abgerechneteBetraege(abgerechnet, storniert);
+      const abrechnungIds = mitEvent.map((r) => r.a.id);
+      const abrechnungZeilen =
+        abrechnungIds.length === 0
+          ? []
+          : await db
+              .select()
+              .from(finKassenabrechnungEvents)
+              .where(inArray(finKassenabrechnungEvents.abrechnungId, abrechnungIds));
       const dto = baueEventKassen({
         eventId,
         kassen: aktive.map((k) => ({
@@ -2202,7 +2204,17 @@ export function createFinanzenStore(db: Db): FinanzenStore {
           gezaehltAm: z.gezaehltAm.toISOString(),
           eventBeginn: z.eventBeginn.toISOString(),
         })),
-        abgerechnet: gueltig,
+        abrechnungen: mitEvent.map(({ a }) => ({
+          id: a.id,
+          kontoId: a.kontoId,
+          buchungId: a.buchungId,
+          datum: a.datum,
+          sollCent: a.sollCent,
+          istCent: a.istCent,
+          erstelltAm: a.erstelltAm.toISOString(),
+          events: abrechnungZeilen.filter((z) => z.abrechnungId === a.id),
+        })),
+        storniert,
       });
       return {
         angepasst,

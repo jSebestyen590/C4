@@ -323,6 +323,7 @@ test('Zwei Kassenabrechnungen für ein Event', async ({ page, request }) => {
       .locator('.mantine-Paper-root')
       .filter({ has: page.getByText(name, { exact: true }) })
       .filter({ hasText: /vorläufig|abgerechnet/ });
+    const abgerechnet = zeile.getByRole('row').filter({ hasText: 'Finanzer:in' });
 
     /** Zählt am Event: je ein Stück der Nennwerte. */
     const zaehle = async (nennwerte: string[], summe: string) => {
@@ -354,14 +355,14 @@ test('Zwei Kassenabrechnungen für ein Event', async ({ page, request }) => {
     };
 
     await zaehle(['5,00 €'], '5,00 €');
-    await expect(zeile).toContainText('vorläufig');
+    await expect(zeile.getByText('vorläufig', { exact: true })).toBeVisible();
     await rechneAb(['5,00 €']);
     await zaehle(['5,00 €', '2,00 €', '1,00 €'], '8,00 €');
     await rechneAb(['5,00 €', '2,00 €', '1,00 €']);
 
     await page.goto(`kalender/events/${eventId}`);
-    await expect(zeile).toContainText('8,00 €');
-    await expect(zeile).toContainText('abgerechnet');
+    await expect(abgerechnet).toContainText('8,00 €');
+    await expect(zeile.getByText('abgerechnet', { exact: true })).toBeVisible();
 
     // Zweite Abrechnung stornieren, alles innerhalb der App: ein Neuladen würde den Cache verwerfen,
     // um dessen Aktualisierung es hier geht.
@@ -384,13 +385,13 @@ test('Zwei Kassenabrechnungen für ein Event', async ({ page, request }) => {
       await page.goBack();
       await expect(page).toHaveURL(new RegExp(`/kalender/events/${eventId}$`), { timeout: 1_000 });
     }).toPass();
-    await expect(zeile).toContainText('5,00 €');
+    await expect(abgerechnet).toContainText('5,00 €');
     expect(await page.evaluate(() => 'e2eOhneNeuladen' in window)).toBe(true);
     expect(Date.now() - gesehen, 'zurück am Event innerhalb von 30 s').toBeLessThan(30_000);
 
     await storniereImJournal(page, buchungen[0]!);
     await page.goto(`kalender/events/${eventId}`);
-    await expect(zeile).toContainText('vorläufig');
+    await expect(zeile.getByText('vorläufig', { exact: true })).toBeVisible();
 
     await page.goto('finanzen/konten');
     await page.getByRole('button', { name: `Aktionen für ${name}` }).click();

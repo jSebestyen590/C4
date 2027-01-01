@@ -1,5 +1,6 @@
 import {
   berechneKassenabrechnung,
+  eventEinnahmenVorschlag,
   eventKassenEinnahme,
   eventKassenSumme,
   type EventKasseDto,
@@ -123,11 +124,106 @@ export function abgerechneteBetraege(
   return summe;
 }
 
+/** An Abrechnung with all its events, as the Kassen section of an event needs it. */
+export interface EventAbrechnung {
+  id: string;
+  kontoId: string;
+  buchungId: string | null;
+  datum: string;
+  sollCent: number;
+  istCent: number;
+  /** ISO timestamp. */
+  erstelltAm: string;
+  events: readonly { eventId: string; zaehlungId: string | null; betragCent: number }[];
+}
+
+interface EventZaehlung {
+  id: string;
+  kontoId: string;
+  eventId: string;
+  summeCent: number;
+  gezaehltAm: string;
+  eventBeginn: string;
+}
+
+const alsVorschlag = (z: EventZaehlung) => ({
+  eventId: z.eventId,
+  zaehlungId: z.id,
+  summeCent: z.summeCent,
+  gezaehltAm: z.gezaehltAm,
+  eventBeginn: z.eventBeginn,
+});
+
+const neuesteZuerst = <T extends { id: string; erstelltAm: string }>(a: T, b: T): number =>
+  b.erstelltAm.localeCompare(a.erstelltAm) || b.id.localeCompare(a.id);
+
+const neuesteZaehlungAmEvent = (
+  eventId: string,
+  zaehlungen: readonly EventZaehlung[],
+): EventZaehlung | undefined =>
+  zaehlungen
+    .filter((z) => z.eventId === eventId)
+    .sort((a, b) => b.gezaehltAm.localeCompare(a.gezaehltAm) || b.id.localeCompare(a.id))[0];
+
+/** What the Finanzer:in settled for the event: `abrechnungen` are the active ones with it, newest first. */
+export function eventKasseAbrechnung(
+  eventId: string,
+  abrechnungen: readonly EventAbrechnung[],
+): EventKasseDto['abrechnung'] {
+  const neueste = abrechnungen[0];
+  if (!neueste) return null;
+  return {
+    datum: neueste.datum,
+    gezaehltCent: neueste.istCent,
+    umsatzCent: abrechnungen
+      .flatMap((a) => a.events)
+      .filter((e) => e.eventId === eventId)
+      .reduce((s, e) => s + e.betragCent, 0),
+    weitereEvents: new Set(neueste.events.map((e) => e.eventId).filter((id) => id !== eventId))
+      .size,
+    anzahl: abrechnungen.length,
+  };
+}
+
+/**
+ * The Dienst-Zählung of a Kasse at an event. Unsettled: the newest count with the current proposal
+ * (`vorschlagCent`). Settled: the count linked to the newest Abrechnung, its turnover proposed from the
+ * stock and the linked counts of each Abrechnung (not from today's stock), summed. Without a linked
+ * count: the newest count without turnover. `zaehlungen` are all counts of the Kasse.
+ */
+export function eventKasseDienst(p: {
+  eventId: string;
+  zaehlungen: readonly EventZaehlung[];
+  /** Active Abrechnungen with the event, newest first. */
+  abrechnungen: readonly EventAbrechnung[];
+  vorschlagCent: number | null;
+}): EventKasseDto['dienst'] {
+  const verknuepft = (a: EventAbrechnung | undefined) => {
+    const id = a?.events.find((e) => e.eventId === p.eventId)?.zaehlungId;
+    return id ? p.zaehlungen.find((z) => z.id === id) : undefined;
+  };
+  const neueste = p.abrechnungen[0];
+  const gezaehlt = neueste ? verknuepft(neueste) : neuesteZaehlungAmEvent(p.eventId, p.zaehlungen);
+  if (!gezaehlt) {
+    const z = neueste && neuesteZaehlungAmEvent(p.eventId, p.zaehlungen);
+    return z ? { zaehlungId: z.id, gezaehltCent: z.summeCent, umsatzCent: null } : null;
+  }
+  const umsatzCent = neueste
+    ? p.abrechnungen.reduce((summe, a) => {
+        const ids = new Set(a.events.map((e) => e.zaehlungId));
+        const vorschlag = eventEinnahmenVorschlag(
+          a.sollCent,
+          p.zaehlungen.filter((z) => ids.has(z.id)).map(alsVorschlag),
+        ).find((e) => e.eventId === p.eventId);
+        return summe + (vorschlag?.betragCent ?? 0);
+      }, 0)
+    : p.vorschlagCent;
+  return { zaehlungId: gezaehlt.id, gezaehltCent: gezaehlt.summeCent, umsatzCent };
+}
+
 /** The newest Abrechnung that is not reversed. */
 export const letzteAbrechnung = (liste: readonly AbrechnungKurz[]): AbrechnungKurz | undefined =>
-  [...liste]
-    .filter((a) => !a.storniert)
-    .sort((a, b) => b.erstelltAm.localeCompare(a.erstelltAm) || b.id.localeCompare(a.id))[0];
+  [...liste].filter((a) => !a.storniert).sort(neuesteZuerst)[0];
 
 /** Dienst-Zählungen made after `seit` (an ISO timestamp, null = all), the newest per event. */
 export const offeneZaehlungen = <T extends { id: string; eventId: string; gezaehltAm: string }>(
@@ -183,38 +279,44 @@ export const eventTitelAnzeige = (titel: string | null, kategorie: string): stri
 /**
  * The Kassen of an event with their income and the sum. Rows: the assigned Kassen and every other
  * Kasse that was counted at the event (assigned first, then by name); archived Kassen are not passed in.
- * `zaehlungen` are all counts of those Kassen (any event), `abgerechnet` the booked event amounts.
+ * `zaehlungen` are all counts of those Kassen (any event), `abrechnungen` all Abrechnungen with the
+ * event, `storniert` the ids of the reversed Buchungen.
  */
 export function baueEventKassen(p: {
   eventId: string;
   kassen: readonly { kontoId: string; name: string; saldoCent: number; seit: string | null }[];
   zugewiesen: ReadonlySet<string>;
-  zaehlungen: readonly {
-    id: string;
-    kontoId: string;
-    eventId: string;
-    summeCent: number;
-    gezaehltAm: string;
-    eventBeginn: string;
-  }[];
-  abgerechnet: ReadonlyMap<string, number>;
+  zaehlungen: readonly EventZaehlung[];
+  abrechnungen: readonly EventAbrechnung[];
+  storniert: ReadonlySet<string | null>;
 }): { kassen: EventKasseDto[]; summeCent: number; unvollstaendig: boolean } {
+  const abgerechnet = abgerechneteBetraege(
+    p.abrechnungen.flatMap((a) =>
+      a.events
+        .filter((e) => e.eventId === p.eventId)
+        .map((e) => ({ kontoId: a.kontoId, buchungId: a.buchungId, betragCent: e.betragCent })),
+    ),
+    p.storniert,
+  );
   const zeilen = p.kassen
     .map((k): EventKasseDto => {
-      const gezaehlt = p.zaehlungen.some((z) => z.kontoId === k.kontoId && z.eventId === p.eventId);
+      const eigene = p.zaehlungen.filter((z) => z.kontoId === k.kontoId);
+      const gezaehlt = eigene.some((z) => z.eventId === p.eventId);
+      const aktive = p.abrechnungen
+        .filter(
+          (a) =>
+            a.kontoId === k.kontoId &&
+            (a.buchungId === null || !p.storniert.has(a.buchungId)) &&
+            a.events.some((e) => e.eventId === p.eventId),
+        )
+        .sort(neuesteZuerst);
       const e = eventKassenEinnahme({
         eventId: p.eventId,
         sollCent: k.saldoCent,
-        zaehlungen: p.zaehlungen
-          .filter((z) => z.kontoId === k.kontoId && (k.seit === null || z.gezaehltAm > k.seit))
-          .map((z) => ({
-            eventId: z.eventId,
-            zaehlungId: z.id,
-            summeCent: z.summeCent,
-            gezaehltAm: z.gezaehltAm,
-            eventBeginn: z.eventBeginn,
-          })),
-        abgerechnetCent: p.abgerechnet.get(k.kontoId) ?? null,
+        zaehlungen: eigene
+          .filter((z) => k.seit === null || z.gezaehltAm > k.seit)
+          .map(alsVorschlag),
+        abgerechnetCent: abgerechnet.get(k.kontoId) ?? null,
       });
       return {
         kontoId: k.kontoId,
@@ -223,6 +325,13 @@ export function baueEventKassen(p: {
         gezaehlt,
         einnahmeCent: e.einnahmeCent,
         status: e.status,
+        dienst: eventKasseDienst({
+          eventId: p.eventId,
+          zaehlungen: eigene,
+          abrechnungen: aktive,
+          vorschlagCent: e.einnahmeCent,
+        }),
+        abrechnung: eventKasseAbrechnung(p.eventId, aktive),
       };
     })
     .filter((k) => k.zugewiesen || k.gezaehlt || k.status === 'abgerechnet')

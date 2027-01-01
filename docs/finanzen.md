@@ -418,9 +418,18 @@ erscheint wie jedes Fach unter „Bargeld“ und wird mit Umbuchen gefüllt. Rei
   Vorschlag der Abrechnung (`eventKassenEinnahme`, „vorläufig“: neueste Zählung des Events minus die des vorigen Events seit der letzten nicht
   stornierten Abrechnung, bzw. minus den Bestand), danach der gebuchte Betrag aus `fin_kassenabrechnung_events` („abgerechnet“; haben mehrere nicht stornierte
   Abrechnungen derselben Kasse das Event gebucht, zählt die **Summe** ihrer Beträge; nach Storno
-  wieder der Vorschlag). Die Summe („Summe Bar-Einnahmen“) zählt alle Kassen des Events; eine zugewiesene, noch nicht gezählte Kasse macht sie „unvollständig“.
+  wieder der Vorschlag). Je Kasse eine Karte mit den Spalten „Gezählt“ und „Umsatz“ und den Zeilen „Dienst“ und „Finanzer:in“:
+  - Nicht abgerechnet: Dienst = neueste Zählung am Event mit dem Vorschlag als Umsatz, Finanzer:in „noch nicht abgerechnet“.
+  - Abgerechnet: Dienst = die mit der neuesten Abrechnung verknüpfte Zählung. Ihr Umsatz wird nicht über den heutigen Bestand
+    gerechnet, sondern je Abrechnung über deren Bestand und verknüpfte Zählungen (`eventKasseDienst`), bei mehreren summiert. Ohne
+    verknüpfte Zählung zeigt sie die neueste Zählung ohne Umsatz. Finanzer:in = Datum und Ist der neuesten Abrechnung, Umsatz =
+    Summe der gebuchten Beträge; Hinweise bei weiteren Events („gemeinsam mit …“) und mehreren Abrechnungen.
+  - Alle anderen Zählungen der Kasse am Event stehen eingeklappt unter „Weitere Zählungen (n)“.
+
+  Die Summe („Summe Bar-Einnahmen“) zählt alle Kassen des Events; eine zugewiesene, noch nicht gezählte Kasse macht sie „unvollständig“.
   Darunter steht „SumUp (Karte)“: der Erlös der nicht stornierten SumUp-Buchungen des Events (`sumupCent`, ohne Buchung keine Zeile,
   auch ohne aktive Kasse), nicht in der Bar-Summe enthalten.
+
 - **Abrechnung** (`finanzen:buchen`): Die Finanzer:in zählt die Kasse (Ist). `Bestand` ist der Bestand laut Buchhaltung
   (im Code `soll`), **Einnahme = Ist − Bestand** (darf negativ sein). Die **gesamte** Einnahme geht auf **ein** Erlöskonto (Standard der Kasse,
   änderbar), Steuer = Satz der `steuersatz_art` des Kontos am Abrechnungsdatum (`ust`, netto/steuer aus dem Brutto); keine Aufteilung 19/7 in einer

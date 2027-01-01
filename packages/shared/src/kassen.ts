@@ -798,6 +798,29 @@ export interface EventKasseDto {
   /** Null without a count and without an Abrechnung. */
   einnahmeCent: number | null;
   status: EventEinnahmeStatus | null;
+  /** The Dienst-Zählung shown for the Kasse, null without a count. */
+  dienst: EventKasseDienstDto | null;
+  /** Null while no (not reversed) Abrechnung booked the event. */
+  abrechnung: EventKasseAbrechnungDto | null;
+}
+
+export interface EventKasseDienstDto {
+  zaehlungId: string;
+  gezaehltCent: number;
+  /** Proposed from the count (after a settlement: from the stock of that time), null if unknown. */
+  umsatzCent: number | null;
+}
+
+export interface EventKasseAbrechnungDto {
+  /** Date, counted amount and `weitereEvents` are those of the newest Abrechnung of the event. */
+  datum: string;
+  gezaehltCent: number;
+  /** Booked for this event by all Abrechnungen. */
+  umsatzCent: number;
+  /** Other events settled together with this one. */
+  weitereEvents: number;
+  /** Number of Abrechnungen that booked the event. */
+  anzahl: number;
 }
 
 /** What the Kassen section of an event shows (store: counter still a Cognito sub). */

@@ -1965,6 +1965,8 @@ describe('finanzen', () => {
           gezaehlt: false,
           einnahmeCent: null,
           status: null,
+          dienst: null,
+          abrechnung: null,
         },
       ]);
       // Adjusted: the own list applies, the default no longer does.
@@ -2053,6 +2055,8 @@ describe('finanzen', () => {
           gezaehlt: true,
           einnahmeCent: 5000,
           status: 'vorlaeufig',
+          dienst: { zaehlungId: e.zaehlungen[0].id, gezaehltCent: 9000, umsatzCent: 5000 },
+          abrechnung: null,
         },
       ]);
       expect(e).toMatchObject({ summeCent: 5000, unvollstaendig: false });
@@ -2140,9 +2144,16 @@ describe('finanzen', () => {
         },
       );
       const ergebnis = (await res.json()) as Dto;
+      // The Dienst turnover stays proposed from the stock of that time, not from today's.
       expect((await eventKassen(t, 'e1')).kassen[0]).toMatchObject({
         einnahmeCent: 4500,
         status: 'abgerechnet',
+        dienst: { gezaehltCent: 9000, umsatzCent: 5000 },
+        abrechnung: { gezaehltCent: 13000, umsatzCent: 4500, weitereEvents: 1, anzahl: 1 },
+      });
+      expect((await eventKassen(t, 'e2')).kassen[0]).toMatchObject({
+        dienst: { gezaehltCent: 13000, umsatzCent: 4000 },
+        abrechnung: { gezaehltCent: 13000, umsatzCent: 4000, weitereEvents: 1, anzahl: 1 },
       });
       // Storno: back to the proposal.
       await t.anfrage('admin-token', 'POST', `/buchungen/${ergebnis.buchungId}/storno`, {
@@ -2152,6 +2163,80 @@ describe('finanzen', () => {
       expect((await eventKassen(t, 'e1')).kassen[0]).toMatchObject({
         einnahmeCent: 5000,
         status: 'vorlaeufig',
+      });
+    });
+
+    /** Settles the Kasse (stock 20 EUR) for e1 and moves the surplus to the Ziel-Fach. */
+    const rechneE1Ab = async (
+      t: Awaited<ReturnType<typeof setup>>,
+      k: { kasse: string; erloes: string; ziel: string },
+      ist: number,
+      betragCent: number,
+      zaehlungId: string | null,
+    ) => {
+      await new Promise((r) => setTimeout(r, 5));
+      const res = await abrechnen(t, k, [[100, ist]], {
+        transfers: [{ fachId: k.ziel, nennwertCent: 100, anzahl: ist - 20 }],
+        events: [{ eventId: 'e1', zaehlungId, betragCent }],
+      });
+      expect(res.status).toBe(201);
+      return (await res.json()) as Dto;
+    };
+
+    it('keeps Dienst-Zählung and Abrechnung side by side, later counts apart', async () => {
+      const { t, k } = await kasseSetup([[100, 20]]);
+      await kassenzaehlung(t, k.kasse, 'e1', [[100, 30]]);
+      const dienstId = (await eventKassen(t)).zaehlungen[0].id;
+      const ergebnis = await rechneE1Ab(t, k, 29, 900, dienstId);
+      await new Promise((r) => setTimeout(r, 5));
+      await kassenzaehlung(t, k.kasse, 'e1', [[100, 25]]);
+      let e = await eventKassen(t);
+      expect(e.kassen[0]).toMatchObject({
+        einnahmeCent: 900,
+        dienst: { zaehlungId: dienstId, gezaehltCent: 3000, umsatzCent: 1000 },
+        abrechnung: {
+          datum: '2027-01-12',
+          gezaehltCent: 2900,
+          umsatzCent: 900,
+          weitereEvents: 0,
+          anzahl: 1,
+        },
+      });
+      expect(e.zaehlungen).toHaveLength(2);
+      await t.anfrage('admin-token', 'POST', `/buchungen/${ergebnis.buchungId}/storno`, {
+        datum: '2027-01-13',
+        text: 'Falsch',
+      });
+      e = await eventKassen(t);
+      expect(e.kassen[0].abrechnung).toBeNull();
+      expect(e.kassen[0].dienst).toMatchObject({ gezaehltCent: 2500, umsatzCent: 500 });
+    });
+
+    it('sums the turnover of several Abrechnungen of one event', async () => {
+      const { t, k } = await kasseSetup([[100, 20]]);
+      await kassenzaehlung(t, k.kasse, 'e1', [[100, 30]]);
+      await rechneE1Ab(t, k, 30, 1000, (await eventKassen(t)).zaehlungen[0].id);
+      await new Promise((r) => setTimeout(r, 5));
+      await kassenzaehlung(t, k.kasse, 'e1', [[100, 25]]);
+      await rechneE1Ab(t, k, 25, 500, (await eventKassen(t)).zaehlungen[0].id);
+      expect((await eventKassen(t)).kassen[0]).toMatchObject({
+        dienst: { gezaehltCent: 2500, umsatzCent: 1500 },
+        abrechnung: { gezaehltCent: 2500, umsatzCent: 1500, anzahl: 2 },
+      });
+    });
+
+    it('shows an event settled without a Dienst-Zählung, also with a later count', async () => {
+      const { t, k } = await kasseSetup([[100, 20]]);
+      await rechneE1Ab(t, k, 29, 900, null);
+      expect((await eventKassen(t)).kassen[0]).toMatchObject({
+        dienst: null,
+        abrechnung: { gezaehltCent: 2900, umsatzCent: 900 },
+      });
+      await new Promise((r) => setTimeout(r, 5));
+      await kassenzaehlung(t, k.kasse, 'e1', [[100, 25]]);
+      expect((await eventKassen(t)).kassen[0].dienst).toMatchObject({
+        gezaehltCent: 2500,
+        umsatzCent: null,
       });
     });
 

@@ -4,16 +4,18 @@ import {
   Badge,
   Button,
   Checkbox,
+  Collapse,
   Group,
   Modal,
   Paper,
   Select,
   Stack,
+  Table,
   Text,
   Title,
 } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
-import { IconCash } from '@tabler/icons-react';
+import { IconCash, IconChevronDown, IconChevronUp } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -24,12 +26,13 @@ import {
   type EventKassenDto,
   KASSENZAEHLUNG_FRIST_FEHLER,
   kassenzaehlungOffen,
+  type KassenzaehlungDto,
   type KassenzaehlungEingabeInput,
 } from '@c4/shared';
 import { unwrap, useApi } from './api';
 import { mengenStueckelung, mengenSumme, type Mengen } from './bargeldFormular';
 import { schluesselFuer } from './buchungFormular';
-import { formatDatumZeit } from './datum';
+import { formatDatum, formatDatumZeit } from './datum';
 import { useAuth } from './auth';
 import {
   finanzenKeys,
@@ -282,46 +285,187 @@ function KassenFestlegen({
   );
 }
 
-function KasseZeile({
+const ZAHL = { whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' } as const;
+
+function GezaehltVon({ z }: Readonly<{ z: KassenzaehlungDto }>) {
+  return (
+    <>
+      {z.gezaehltVon ? (
+        <Anchor component={Link} to={mitgliedLink(z.gezaehltVon)} underline="never" inherit>
+          <StatusName status={z.gezaehltVon.status}>{mitgliedName(z.gezaehltVon)}</StatusName>
+        </Anchor>
+      ) : (
+        '–'
+      )}{' '}
+      · {formatDatumZeit(z.gezaehltAm, 'mittel')}
+    </>
+  );
+}
+
+function BetragZellen({
+  gezaehltCent,
+  umsatzCent,
+}: Readonly<{ gezaehltCent: number; umsatzCent: number | null }>) {
+  return (
+    <>
+      <Table.Td ta="right" style={ZAHL}>
+        {centAnzeigen(gezaehltCent)}
+      </Table.Td>
+      <Table.Td ta="right" fw={600} style={ZAHL}>
+        {umsatzCent === null ? '–' : centAnzeigen(umsatzCent)}
+      </Table.Td>
+    </>
+  );
+}
+
+/** One Kasse of the event: the Dienst-Zählung and the Abrechnung of the Finanzer:in below each other. */
+function KasseKarte({
   k,
+  zaehlungen,
   wartet,
   abgelaufen,
-}: Readonly<{ k: EventKasseDto; wartet: boolean; abgelaufen: boolean }>) {
+}: Readonly<{
+  k: EventKasseDto;
+  /** The counts of this Kasse at the event, newest first. */
+  zaehlungen: readonly KassenzaehlungDto[];
+  wartet: boolean;
+  abgelaufen: boolean;
+}>) {
+  const [offen, setOffen] = useState(false);
+  const { dienst, abrechnung } = k;
+  const dienstZaehlung = zaehlungen.find((z) => z.id === dienst?.zaehlungId);
+  const weitere = zaehlungen.filter((z) => z.id !== dienst?.zaehlungId);
   return (
     <Paper withBorder p="sm">
-      <Group justify="space-between" wrap="nowrap" align="flex-start">
-        <Stack gap={2}>
-          <Text fw={600}>{k.name}</Text>
-          {!k.zugewiesen && (
-            <Text size="xs" c="dimmed">
-              zusätzlich gezählt
-            </Text>
-          )}
-        </Stack>
-        {k.einnahmeCent !== null ? (
-          <Stack gap={2} align="flex-end">
-            <Text fw={600} style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
-              {centAnzeigen(k.einnahmeCent)}
-            </Text>
+      <Stack gap="xs">
+        <Group justify="space-between" wrap="nowrap" align="flex-start">
+          <Stack gap={2}>
+            <Text fw={600}>{k.name}</Text>
+            {!k.zugewiesen && (
+              <Text size="xs" c="dimmed">
+                zusätzlich gezählt
+              </Text>
+            )}
+          </Stack>
+          {k.status && (
             <Badge color={k.status === 'abgerechnet' ? 'green' : 'yellow'} variant="light">
               {k.status === 'abgerechnet' ? 'abgerechnet' : 'vorläufig'}
             </Badge>
-          </Stack>
-        ) : (
-          <Badge color={wartet && !abgelaufen ? 'yellow' : 'gray'} variant="light">
-            {abgelaufen ? 'nicht gezählt' : wartet ? 'noch nicht gezählt' : 'wartet auf Zählung'}
-          </Badge>
+          )}
+        </Group>
+        <Table layout="fixed" horizontalSpacing={4} verticalSpacing={6} withRowBorders={false}>
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th aria-label="Zählung" />
+              <Table.Th ta="right" w={88}>
+                Gezählt
+              </Table.Th>
+              <Table.Th ta="right" w={88}>
+                Umsatz
+              </Table.Th>
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            <Table.Tr>
+              <Table.Td>
+                <Text size="sm" fw={600}>
+                  Dienst
+                </Text>
+                {dienstZaehlung && (
+                  <Text size="xs" c="dimmed">
+                    <GezaehltVon z={dienstZaehlung} />
+                  </Text>
+                )}
+              </Table.Td>
+              {dienst ? (
+                <BetragZellen {...dienst} />
+              ) : (
+                <Table.Td colSpan={2} ta="right">
+                  <Badge color={wartet && !abgelaufen ? 'yellow' : 'gray'} variant="light">
+                    {abgelaufen
+                      ? 'nicht gezählt'
+                      : wartet
+                        ? 'noch nicht gezählt'
+                        : 'wartet auf Zählung'}
+                  </Badge>
+                </Table.Td>
+              )}
+            </Table.Tr>
+            <Table.Tr>
+              <Table.Td>
+                <Text size="sm" fw={600}>
+                  Finanzer:in
+                </Text>
+                {abrechnung && (
+                  <Text size="xs" c="dimmed">
+                    abgerechnet am {formatDatum(abrechnung.datum)}
+                  </Text>
+                )}
+              </Table.Td>
+              {abrechnung ? (
+                <BetragZellen {...abrechnung} />
+              ) : (
+                <Table.Td colSpan={2} ta="right">
+                  <Text size="sm" c="dimmed">
+                    noch nicht abgerechnet
+                  </Text>
+                </Table.Td>
+              )}
+            </Table.Tr>
+          </Table.Tbody>
+        </Table>
+        {abrechnung && abrechnung.weitereEvents > 0 && (
+          <Text size="xs" c="dimmed">
+            gemeinsam mit{' '}
+            {abrechnung.weitereEvents === 1
+              ? 'einem weiteren Event'
+              : `${abrechnung.weitereEvents} weiteren Events`}{' '}
+            abgerechnet
+          </Text>
         )}
-      </Group>
+        {abrechnung && abrechnung.anzahl > 1 && (
+          <Text size="xs" c="dimmed">
+            Umsatz aus {abrechnung.anzahl} Abrechnungen
+          </Text>
+        )}
+        {weitere.length > 0 && (
+          <>
+            <Button
+              variant="subtle"
+              size="md"
+              fullWidth
+              justify="space-between"
+              rightSection={offen ? <IconChevronUp size={18} /> : <IconChevronDown size={18} />}
+              onClick={() => setOffen(!offen)}
+              aria-expanded={offen}
+            >
+              Weitere Zählungen ({weitere.length})
+            </Button>
+            <Collapse expanded={offen}>
+              <Stack gap="xs">
+                {weitere.map((z) => (
+                  <Group key={z.id} justify="space-between" wrap="nowrap" align="flex-start">
+                    <Text size="sm" c="dimmed">
+                      <GezaehltVon z={z} />
+                    </Text>
+                    <Text size="sm" style={ZAHL}>
+                      {centAnzeigen(z.summeCent)}
+                    </Text>
+                  </Group>
+                ))}
+              </Stack>
+            </Collapse>
+          </>
+        )}
+      </Stack>
     </Paper>
   );
 }
 
 /**
  * Section „Kasse“ of the event page for everyone who may count: the Kassen of the event (assigned by
- * the Kategorie default or set by the Finanzer:in) with their income (preliminary, or booked once settled),
- * the sum, the counts so far (the newest per Kasse counts, older ones are „ersetzt“) and the buttons to
- * count and, with `finanzen:buchen`, to set the Kassen. Shown only when there are active Kassen.
+ * the Kategorie default or set by the Finanzer:in) as one card each (Dienst-Zählung and Abrechnung, the
+ * other counts collapsed), the sum and the buttons to count and, with `finanzen:buchen`, to set the Kassen. Shown only when there are active Kassen.
  * Setting and counting the Kassen closes a week after the event (`kassenzaehlungOffen`).
  */
 export function EventKasse({ event }: Readonly<{ event: EventDto }>) {
@@ -390,7 +534,13 @@ export function EventKasse({ event }: Readonly<{ event: EventDto }>) {
         </Text>
       )}
       {d?.kassen.map((k) => (
-        <KasseZeile key={k.kontoId} k={k} wartet={wartet} abgelaufen={abgelaufen} />
+        <KasseKarte
+          key={k.kontoId}
+          k={k}
+          zaehlungen={d.zaehlungen.filter((z) => z.kontoId === k.kontoId)}
+          wartet={wartet}
+          abgelaufen={abgelaufen}
+        />
       ))}
       {d && d.kassen.length > 0 && (
         <Paper p="sm" bg="var(--mantine-color-default-hover)">
@@ -419,37 +569,6 @@ export function EventKasse({ event }: Readonly<{ event: EventDto }>) {
           Einnahmen „vorläufig“ sind ein Vorschlag aus den Zählungen, „abgerechnet“ sind gebucht.
         </Text>
       )}
-      {d?.zaehlungen.map((z) => (
-        <Paper key={z.id} withBorder p="sm" opacity={z.ersetzt ? 0.55 : 1}>
-          <Group justify="space-between" wrap="nowrap" align="flex-start">
-            <Stack gap={0}>
-              <Group gap="xs">
-                <Text fw={600}>{z.kontoName}</Text>
-                {z.ersetzt && (
-                  <Badge color="gray" variant="light">
-                    ersetzt
-                  </Badge>
-                )}
-              </Group>
-              <Text size="sm" c="dimmed">
-                {z.gezaehltVon ? (
-                  <Anchor component={Link} to={mitgliedLink(z.gezaehltVon)} underline="never">
-                    <StatusName status={z.gezaehltVon.status}>
-                      {mitgliedName(z.gezaehltVon)}
-                    </StatusName>
-                  </Anchor>
-                ) : (
-                  '–'
-                )}{' '}
-                · {formatDatumZeit(z.gezaehltAm, 'mittel')}
-              </Text>
-            </Stack>
-            <Text fw={600} style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
-              {centAnzeigen(z.summeCent)}
-            </Text>
-          </Group>
-        </Paper>
-      ))}
       {sumupCent !== null && (
         <Paper withBorder p="sm">
           <Group justify="space-between" wrap="nowrap" align="flex-start">

@@ -42,7 +42,6 @@ import {
   SUMUP_ERLOES_KONTO_ID,
 } from '@c4/shared';
 import {
-  abgerechneteBetraege,
   baueEventKassen,
   baueKasseDto,
   eventTitelAnzeige,
@@ -886,18 +885,6 @@ export function createFakeFinanzenStore() {
               .map(([id]) => id),
       );
       const storniert = storniertIds();
-      const abgerechnet = abgerechneteBetraege(
-        abrechnungenListe.flatMap((a) =>
-          a.events
-            .filter((x) => x.eventId === eventId)
-            .map((x) => ({
-              kontoId: a.kontoId,
-              buchungId: a.buchung?.id ?? null,
-              betragCent: x.betragCent,
-            })),
-        ),
-        storniert,
-      );
       const dto = baueEventKassen({
         eventId,
         kassen: aktive.map((k) => ({
@@ -924,7 +911,17 @@ export function createFakeFinanzenStore() {
                 ]
               : [];
           }),
-        abgerechnet,
+        abrechnungen: abrechnungenListe.map((a) => ({
+          id: a.id,
+          kontoId: a.kontoId,
+          buchungId: a.buchung?.id ?? null,
+          datum: a.datum,
+          sollCent: a.sollCent,
+          istCent: a.istCent,
+          erstelltAm: a.erstelltAm,
+          events: a.events,
+        })),
+        storniert,
       });
       const karte = buchungen
         .filter(
