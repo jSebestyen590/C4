@@ -167,7 +167,7 @@ describe('trichter', () => {
       (
         await t.eintragen('member-token', {
           teilnehmende: ['a'],
-          zeitpunkt: new Date(Date.UTC(jahr, 0, 1, 12)).toISOString(),
+          zeitpunkt: new Date().toISOString(),
         })
       ).status,
     ).toBe(201);
@@ -189,8 +189,10 @@ describe('trichter', () => {
 
   it('lists Durchgänge page by page with darfLoeschen', async () => {
     const t = await setup();
+    // Seconds apart, so on January 1st the entries don't fall into the closed previous year.
+    const jetzt = Date.now();
     for (let i = 0; i < 22; i++) {
-      const zeitpunkt = new Date(Date.now() - (i + 1) * 3_600_000).toISOString();
+      const zeitpunkt = new Date(jetzt - (i + 1) * 1000).toISOString();
       await t.eintragen('member-token', { teilnehmende: ['a', 'r'], volumenL: 1, zeitpunkt });
     }
     const erste = (await (
