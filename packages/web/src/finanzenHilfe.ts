@@ -120,7 +120,7 @@ export const HILFE = {
   },
   auswertungen: {
     istPrinzip:
-      'Alle Auswertungen rechnen nach dem Buchungsdatum (Ist-Prinzip): Ein Betrag zählt in dem Zeitraum, in dem er gebucht wurde. Stornos zählen mit ihrem eigenen Datum und heben die ursprüngliche Buchung auf. Events werden nach dem Beginn des Events zugeordnet, der Einkauf nach dem Belegdatum.',
+      'Alle Auswertungen rechnen nach dem Buchungsdatum (Ist-Prinzip): Ein Betrag zählt in dem Zeitraum, in dem er gebucht wurde (Ausnahme: In der EÜR zählen Auslagen erst mit der Erstattung). Stornos zählen mit ihrem eigenen Datum und heben die ursprüngliche Buchung auf. Events werden nach dem Beginn des Events zugeordnet, der Einkauf nach dem Belegdatum.',
     zeitraum:
       'Von- und Bis-Tag (Buchungsdatum, beide einschließlich), höchstens 10 Jahre. Das Intervall bestimmt, ob die Zeiträume als Monate, Quartale oder Jahre getrennt werden.',
     events:
@@ -141,7 +141,7 @@ export const HILFE = {
     erklaerung:
       'Die Feldnamen der Umsatzsteuererklärung für das Jahr in ELSTER, mit den Werten des Jahres. Das Vorauszahlungssoll ist, was du im Jahr ans Finanzamt gezahlt hast (abzüglich Erstattungen). Der Abschluss ist Umsatzsteuer minus Vorsteuer minus Vorauszahlungen: positiv eine Abschlusszahlung, negativ eine Erstattung.',
     guv: 'Erlöse und Aufwand je Konto und Zeitraum, nach dem Buchungsdatum. Brutto ist der Betrag inklusive Umsatzsteuer, netto ohne Umsatzsteuer. Oberkonten enthalten ihre Unterkonten. Das Ergebnis ist Erlöse minus Aufwand: positiv ein Gewinn (Überschuss), negativ ein Verlust (Fehlbetrag).',
-    euer: 'Die Einnahmen-Überschuss-Rechnung eines Jahres nach Ist-Prinzip. Die Konten werden im Kontenplan den Zeilen zugeordnet. Konten ohne Zeile stehen unter „Nicht zugeordnet“ und fehlen in den Summen. Vereinnahmte Umsatzsteuer und gezahlte Vorsteuer werden aus den Steuerangaben der Buchungen berechnet.',
+    euer: 'Die Einnahmen-Überschuss-Rechnung eines Jahres nach Ist-Prinzip. Die Konten werden im Kontenplan den Zeilen zugeordnet. Konten ohne Zeile stehen unter „Nicht zugeordnet“ und fehlen in den Summen. Vereinnahmte Umsatzsteuer und gezahlte Vorsteuer werden aus den Steuerangaben der Buchungen berechnet.\n\nAuslagen zählen im Jahr der Erstattung, nicht des Belegs, auch ihre Vorsteuer. Noch nicht erstattete Auslagen fehlen hier; wird eine Erstattung storniert, zählt das als Minus im Jahr des Stornos. Deshalb kann das Ergebnis von der G+V abweichen.',
     durchschnittspreis:
       'Der Durchschnittspreis ist der Betrag aller Einkäufe der Ware im gewählten Zeitraum (Von Jahr bis Bis Jahr; je nach Auswahl brutto inklusive Umsatzsteuer oder netto) geteilt durch die eingekaufte Menge (ohne Pfand). Eine Ware, die in verschiedenen Einheiten gekauft wurde, steht je Einheit in einer eigenen Zeile.',
     pfandsaldo:

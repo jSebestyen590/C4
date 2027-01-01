@@ -27,6 +27,7 @@ import {
 // The API store delivers raw rows, all calculation is done here (pure functions, shared by the real
 // store, the fake and the CSV export in the browser). Money is whole cents. The date basis is the
 // Buchungsdatum (Ist-Prinzip); Stornos are plain bookings with their own date and cancel out.
+// Exception: in the EÜR an Auslage counts when it is reimbursed (see `euerZeilen`).
 
 // ----- Zeiträume
 
@@ -561,6 +562,61 @@ export interface EuerAuswertungDto {
   summeEinnahmenCent: number;
   summeAusgabenCent: number;
   ueberschussCent: number;
+}
+
+/** What the EÜR needs to move Auslagen from the Beleg date to the Erstattung date. */
+export interface EuerAuslagenRoh {
+  /** Buchung ids of all Auslage-Belege with sum <> 0 (reimbursed or not). */
+  belegBuchungIds: readonly string[];
+  /** Erstattungen booked (+1) or reversed (-1) in the year, dated by that Buchung. */
+  erstattungen: readonly {
+    datum: string;
+    vorzeichen: 1 | -1;
+    belegBuchungIds: readonly string[];
+  }[];
+  /** Journal lines of the Beleg-Buchungen named in `erstattungen`. */
+  belegZeilen: readonly AuswertungZeile[];
+}
+
+const negiert = (cent: number | null): number | null => (cent === null ? null : 0 - cent);
+
+/**
+ * The lines the EÜR counts (Abfluss-Prinzip for Auslagen): the Buchungen of Auslage-Belege and their
+ * Stornos are left out; instead the Beleg lines count with the date of the Erstattung, and with the
+ * opposite sign with the date of its Storno (so earlier years never change).
+ */
+export function euerZeilen(
+  zeilen: readonly AuswertungZeile[],
+  auslagen: EuerAuslagenRoh,
+): AuswertungZeile[] {
+  const belege = new Set(auslagen.belegBuchungIds);
+  const jeBuchung = new Map<string, AuswertungZeile[]>();
+  for (const z of auslagen.belegZeilen) {
+    const liste = jeBuchung.get(z.buchungId);
+    if (liste) liste.push(z);
+    else jeBuchung.set(z.buchungId, [z]);
+  }
+  const verschoben = auslagen.erstattungen.flatMap((e) =>
+    e.belegBuchungIds.flatMap((id) =>
+      (jeBuchung.get(id) ?? []).map((z) =>
+        e.vorzeichen === 1
+          ? { ...z, datum: e.datum }
+          : {
+              ...z,
+              datum: e.datum,
+              betragCent: 0 - z.betragCent,
+              nettoCent: negiert(z.nettoCent),
+              steuerCent: negiert(z.steuerCent),
+            },
+      ),
+    ),
+  );
+  return [
+    ...zeilen.filter(
+      (z) => !belege.has(z.buchungId) && !(z.stornoVon !== null && belege.has(z.stornoVon)),
+    ),
+    ...verschoben,
+  ];
 }
 
 /**

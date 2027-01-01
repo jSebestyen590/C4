@@ -72,6 +72,7 @@ import {
 import { rechnungsnummerNormalisieren, verkaeuferGleich } from './eRechnung/rechnungssteller';
 import { BuchungUngueltig, RechnungsstellerArchiviert, type BuchungsEntwurf } from './finanzen';
 import type { AuswertungenStore } from './finanzenAuswertungen';
+import { auswertungZeilenVon } from './finanzenAuswertungen.fake';
 
 /** Minimal Waren/Lager state for the Belege fake (Ware items); tests seed it directly. */
 export interface FakeLager {
@@ -158,7 +159,7 @@ interface FakeErstattung {
 
 /** Map-backed Belege store for tests; mirrors `createBelegeStore`. */
 export function createFakeBelegeStore(k: BelegeFakeKern): BelegeStore &
-  Pick<AuswertungenStore, 'auswertungAuslagen'> & {
+  Pick<AuswertungenStore, 'auswertungAuslagen' | 'auswertungEuerAuslagen'> & {
     /** Seq of the active Erstattung covering the Auslage Beleg booked as `buchungId`, if any. */
     aktiveErstattungSeq(buchungId: string): number | null;
   } {
@@ -460,7 +461,7 @@ export function createFakeBelegeStore(k: BelegeFakeKern): BelegeStore &
   };
 
   const store: BelegeStore &
-    Pick<AuswertungenStore, 'auswertungAuslagen'> & {
+    Pick<AuswertungenStore, 'auswertungAuslagen' | 'auswertungEuerAuslagen'> & {
       aktiveErstattungSeq(buchungId: string): number | null;
     } = {
     aktiveErstattungSeq(buchungId) {
@@ -495,6 +496,30 @@ export function createFakeBelegeStore(k: BelegeFakeKern): BelegeStore &
             erstattung: e ? { id: e.id, datum: e.datum, zahlweg: e.zahlweg } : null,
           };
         });
+    },
+    async auswertungEuerAuslagen(von, bis) {
+      const auslagen = new Map(
+        belege
+          .filter((b) => b.zahlweg === 'auslage' && b.summeCent !== 0)
+          .map((b) => [b.id, b.buchungId]),
+      );
+      const imJahr = (datum: string) => datum >= von && datum <= bis;
+      const ereignisse = erstattungen.flatMap((e) => {
+        const belegBuchungIds = e.belegIds.flatMap((id) => auslagen.get(id) ?? []);
+        return k.buchungen
+          .filter((b) => (b.id === e.buchungId || b.stornoVon === e.buchungId) && imJahr(b.datum))
+          .map((b) => ({
+            datum: b.datum,
+            vorzeichen: b.id === e.buchungId ? (1 as const) : (-1 as const),
+            belegBuchungIds,
+          }));
+      });
+      const noetig = new Set(ereignisse.flatMap((e) => e.belegBuchungIds));
+      return {
+        belegBuchungIds: [...auslagen.values()],
+        erstattungen: ereignisse,
+        belegZeilen: auswertungZeilenVon(k.buchungen.filter((b) => noetig.has(b.id))),
+      };
     },
     async datenexportBelege(von, bis) {
       const belegEingaenge = entscheidungen

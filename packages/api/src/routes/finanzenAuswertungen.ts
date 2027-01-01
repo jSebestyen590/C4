@@ -7,6 +7,7 @@ import {
   auswertungZeitraumSchema,
   einkaufAuswertung,
   euerAuswertung,
+  euerZeilen,
   eventEinnahmen,
   eventVerlauf,
   guvAuswertung,
@@ -75,11 +76,12 @@ export const finanzenAuswertungenRoutes = (ctx: RoutenKontext) => {
       async (c) => {
         const { jahr } = c.req.valid('query');
         const { von, bis } = jahrGrenzen(jahr);
-        const [zeilen, konten] = await Promise.all([
+        const [zeilen, auslagen, konten] = await Promise.all([
           deps.finanzen.auswertungZeilen(von, bis),
+          deps.finanzen.auswertungEuerAuslagen(von, bis),
           deps.finanzen.auswertungKonten(),
         ]);
-        const dto: EuerAuswertungDto = euerAuswertung(zeilen, konten, jahr);
+        const dto: EuerAuswertungDto = euerAuswertung(euerZeilen(zeilen, auslagen), konten, jahr);
         return c.json(dto);
       },
     )

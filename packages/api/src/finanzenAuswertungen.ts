@@ -4,6 +4,7 @@ import {
   type AuslageAuswertungRoh,
   type AuswertungKonto,
   type AuswertungZeile,
+  type EuerAuslagenRoh,
   type EinkaufAliasRoh,
   type EinkaufPostenRoh,
   type EventEinnahmeRoh,
@@ -35,6 +36,8 @@ import {
 export interface AuswertungenStore {
   /** Journal lines of the Buchungen with `von <= datum <= bis`, including Stornos. */
   auswertungZeilen(von: string, bis: string): Promise<AuswertungZeile[]>;
+  /** Auslage-Belege and the Erstattungen booked or reversed in `von..bis`, for the EÜR. */
+  auswertungEuerAuslagen(von: string, bis: string): Promise<EuerAuslagenRoh>;
   auswertungKonten(): Promise<AuswertungKonto[]>;
   auswertungSteuersaetze(): Promise<Pick<SteuersatzZeitraum, 'ab' | 'regel' | 'ermaessigt'>[]>;
   /** Event revenue (bar, karte) of events starting in `von..bis` (Berlin date); cancelled sources left out. */
@@ -79,6 +82,25 @@ export function createAuswertungenStore(db: Db): AuswertungenStore {
     }
     return ergebnis;
   };
+
+  /** Journal lines joined with their Buchung, as the Auswertungen read them. */
+  const zeilenAbfrage = () =>
+    db
+      .select({
+        buchungId: finBuchungen.id,
+        datum: finBuchungen.datum,
+        quelleTyp: finBuchungen.quelleTyp,
+        eventId: finBuchungen.eventId,
+        stornoVon: finBuchungen.stornoVon,
+        kontoId: finBuchungszeilen.kontoId,
+        betragCent: finBuchungszeilen.betragCent,
+        nettoCent: finBuchungszeilen.nettoCent,
+        steuerCent: finBuchungszeilen.steuerCent,
+        steuersatz: finBuchungszeilen.steuersatz,
+        steuerArt: finBuchungszeilen.steuerArt,
+      })
+      .from(finBuchungszeilen)
+      .innerJoin(finBuchungen, eq(finBuchungen.id, finBuchungszeilen.buchungId));
 
   return {
     async auswertungAuslagen({ von, bis, mitgliedId }) {
@@ -143,23 +165,48 @@ export function createAuswertungenStore(db: Db): AuswertungenStore {
       }));
     },
     async auswertungZeilen(von, bis) {
-      return db
-        .select({
-          buchungId: finBuchungen.id,
-          datum: finBuchungen.datum,
-          quelleTyp: finBuchungen.quelleTyp,
-          eventId: finBuchungen.eventId,
-          stornoVon: finBuchungen.stornoVon,
-          kontoId: finBuchungszeilen.kontoId,
-          betragCent: finBuchungszeilen.betragCent,
-          nettoCent: finBuchungszeilen.nettoCent,
-          steuerCent: finBuchungszeilen.steuerCent,
-          steuersatz: finBuchungszeilen.steuersatz,
-          steuerArt: finBuchungszeilen.steuerArt,
-        })
-        .from(finBuchungszeilen)
-        .innerJoin(finBuchungen, eq(finBuchungen.id, finBuchungszeilen.buchungId))
-        .where(between(finBuchungen.datum, von, bis));
+      return zeilenAbfrage().where(between(finBuchungen.datum, von, bis));
+    },
+
+    async auswertungEuerAuslagen(von, bis) {
+      const auslage = and(eq(finBelege.zahlweg, 'auslage'), sql`${finBelege.summeCent} <> 0`);
+      const [belege, gebucht, storniert] = await Promise.all([
+        db.select({ buchungId: finBelege.buchungId }).from(finBelege).where(auslage),
+        db
+          .select({ id: finErstattungen.id, datum: finBuchungen.datum })
+          .from(finErstattungen)
+          .innerJoin(finBuchungen, eq(finBuchungen.id, finErstattungen.buchungId))
+          .where(between(finBuchungen.datum, von, bis)),
+        // Storno Buchungen of the year that reverse an Erstattung.
+        db
+          .select({ id: finErstattungen.id, datum: finBuchungen.datum })
+          .from(finBuchungen)
+          .innerJoin(finErstattungen, eq(finErstattungen.buchungId, finBuchungen.stornoVon))
+          .where(between(finBuchungen.datum, von, bis)),
+      ]);
+      const jeErstattung = new Map<string, string[]>();
+      for (const teil of stuecke([...new Set([...gebucht, ...storniert].map((e) => e.id))])) {
+        const links = await db
+          .select({ id: finErstattungBelege.erstattungId, buchungId: finBelege.buchungId })
+          .from(finErstattungBelege)
+          .innerJoin(finBelege, eq(finBelege.id, finErstattungBelege.belegId))
+          .where(and(inArray(finErstattungBelege.erstattungId, teil), auslage));
+        for (const l of links)
+          jeErstattung.set(l.id, [...(jeErstattung.get(l.id) ?? []), l.buchungId]);
+      }
+      const belegZeilen: AuswertungZeile[] = [];
+      for (const teil of stuecke([...new Set([...jeErstattung.values()].flat())]))
+        belegZeilen.push(...(await zeilenAbfrage().where(inArray(finBuchungen.id, teil))));
+      const ereignis = (vorzeichen: 1 | -1) => (e: { id: string; datum: string }) => ({
+        datum: e.datum,
+        vorzeichen,
+        belegBuchungIds: jeErstattung.get(e.id) ?? [],
+      });
+      return {
+        belegBuchungIds: belege.map((b) => b.buchungId),
+        erstattungen: [...gebucht.map(ereignis(1)), ...storniert.map(ereignis(-1))],
+        belegZeilen,
+      };
     },
 
     async auswertungKonten() {

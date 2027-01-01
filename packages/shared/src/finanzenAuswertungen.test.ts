@@ -7,6 +7,7 @@ import {
   ustAbschlussLabel,
   einkaufAuswertung,
   euerAuswertung,
+  euerZeilen,
   eventEinnahmen,
   eventVerlauf,
   guvAuswertung,
@@ -383,6 +384,53 @@ describe('euerAuswertung', () => {
     );
     expect(konto(fehlbetrag, 'sonstige_ausgaben')[0]!.betragCent).toBe(400);
     expect(fehlbetrag.ueberschussCent).toBe(-400);
+  });
+});
+
+describe('euerZeilen', () => {
+  const beleg = (buchungId: string, cent: number, p: Partial<AuswertungZeile> = {}) =>
+    zeile({
+      buchungId,
+      datum: '2026-12-20',
+      kontoId: 'aufwand',
+      betragCent: cent,
+      nettoCent: cent - cent / 10,
+      steuerCent: cent / 10,
+      steuerArt: 'vorsteuer',
+      ...p,
+    });
+  const a = beleg('a', 1_100);
+  const negativ = beleg('n', -550);
+  const bank = beleg('k', 200);
+
+  it('moves the Beleg lines to the Erstattung date and negates them for its Storno', () => {
+    const storno = beleg('s', -1_100, { stornoVon: 'a', datum: '2027-01-05' });
+    const ergebnis = euerZeilen([a, negativ, bank, storno], {
+      belegBuchungIds: ['a', 'n'],
+      erstattungen: [
+        { datum: '2027-02-01', vorzeichen: 1, belegBuchungIds: ['a', 'n'] },
+        { datum: '2027-03-01', vorzeichen: -1, belegBuchungIds: ['a'] },
+      ],
+      belegZeilen: [a, negativ],
+    });
+    expect(
+      ergebnis.map((z) => [z.buchungId, z.datum, z.betragCent, z.nettoCent, z.steuerCent]),
+    ).toEqual([
+      ['k', '2026-12-20', 200, 180, 20],
+      ['a', '2027-02-01', 1_100, 990, 110],
+      ['n', '2027-02-01', -550, -495, -55],
+      ['a', '2027-03-01', -1_100, -990, -110],
+    ]);
+  });
+
+  it('keeps lines without tax without tax when negating', () => {
+    const ohne = zeile({ buchungId: 'o', betragCent: 500 });
+    const [z] = euerZeilen([], {
+      belegBuchungIds: ['o'],
+      erstattungen: [{ datum: '2027-03-01', vorzeichen: -1, belegBuchungIds: ['o'] }],
+      belegZeilen: [ohne],
+    });
+    expect(z).toMatchObject({ betragCent: -500, nettoCent: null, steuerCent: null });
   });
 });
 
