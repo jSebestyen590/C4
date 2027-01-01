@@ -254,10 +254,22 @@ export function FinanzenBuchungPage() {
                   Zur Rechnung
                 </Anchor>
               )}
-              {b.quelleTyp === 'erstattung' && (
-                <Anchor component={Link} to="/finanzen/auslagen">
-                  Zu den Auslagen
-                </Anchor>
+              {b.belege.length > 0 && (
+                <Group gap="md" wrap="wrap">
+                  <Text>Beglichene Belege:</Text>
+                  {b.belege.map((beleg) => (
+                    <Anchor
+                      key={beleg.id}
+                      component={Link}
+                      to={belegPfad(beleg.id)}
+                      mih={42}
+                      miw={42}
+                      style={{ display: 'inline-flex', alignItems: 'center' }}
+                    >
+                      {beleg.nummer}
+                    </Anchor>
+                  ))}
+                </Group>
               )}
               <Text>
                 Volumen: <span style={BETRAG_STIL}>{centAnzeigen(b.betragCent)}</span>

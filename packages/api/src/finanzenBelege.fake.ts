@@ -162,6 +162,7 @@ export function createFakeBelegeStore(k: BelegeFakeKern): BelegeStore &
   Pick<AuswertungenStore, 'auswertungAuslagen' | 'auswertungAuslagenVerschiebung'> & {
     /** Seq of the active Erstattung covering the Auslage Beleg booked as `buchungId`, if any. */
     aktiveErstattungSeq(buchungId: string): number | null;
+    erstattungBelege(buchungId: string): { id: string; nummer: string }[];
   } {
   const steller = new Map<
     string,
@@ -463,6 +464,7 @@ export function createFakeBelegeStore(k: BelegeFakeKern): BelegeStore &
   const store: BelegeStore &
     Pick<AuswertungenStore, 'auswertungAuslagen' | 'auswertungAuslagenVerschiebung'> & {
       aktiveErstattungSeq(buchungId: string): number | null;
+      erstattungBelege(buchungId: string): { id: string; nummer: string }[];
     } = {
     aktiveErstattungSeq(buchungId) {
       const b = belege.find((x) => x.buchungId === buchungId);
@@ -520,6 +522,14 @@ export function createFakeBelegeStore(k: BelegeFakeKern): BelegeStore &
         erstattungen: ereignisse,
         belegZeilen: auswertungZeilenVon(k.buchungen.filter((b) => noetig.has(b.id))),
       };
+    },
+    /** Belege settled by the Erstattung that created this booking. */
+    erstattungBelege(buchungId: string) {
+      const ids = erstattungen.find((e) => e.buchungId === buchungId)?.belegIds ?? [];
+      return belege
+        .filter((b) => ids.includes(b.id))
+        .map((b) => ({ id: b.id, nummer: b.nummer }))
+        .sort((a, b) => a.nummer.localeCompare(b.nummer));
     },
     async datenexportBelege(von, bis) {
       const belegEingaenge = entscheidungen

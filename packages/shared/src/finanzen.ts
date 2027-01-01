@@ -905,6 +905,8 @@ export interface BuchungDetailEintrag extends BuchungListeEintrag {
   prevHash: string;
   hash: string;
   zeilen: BuchungZeileDto[];
+  /** Belege settled by an Erstattung (sorted by nummer), empty for all other sources. */
+  belege: { id: string; nummer: string }[];
 }
 
 /** One side of a booking: the lines of one account on that side, as positive amounts. */

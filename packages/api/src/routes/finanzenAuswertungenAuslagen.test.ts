@@ -118,6 +118,20 @@ describe('USt, G+V and EÜR: Auslagen count with the date of the Erstattung', ()
     return { ok, kat, beleg, erstatten, storno, euer };
   }
 
+  it('links every settled Beleg in the booking of an Erstattung, also after a storno', async () => {
+    const t = await setup();
+    const b1 = await t.beleg();
+    const b2 = await t.beleg();
+    const erstattung = await t.erstatten('2029-05-01', b2, b1);
+    const belege = async (id: string) => (await t.ok('GET', `/buchungen/${id}`)).belege;
+    const beide = [b1, b2].map((b) => ({ id: b.id, nummer: b.nummer }));
+    expect(await belege(erstattung.buchungId)).toEqual(beide);
+    expect(await belege(b1.buchungId)).toEqual([]);
+
+    await t.storno(erstattung.buchungId, '2029-05-02');
+    expect(await belege(erstattung.buchungId)).toEqual(beide);
+  });
+
   it('is empty until reimbursed, then counts in the year of the Erstattung', async () => {
     const t = await setup();
     const b1 = await t.beleg();

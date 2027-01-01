@@ -1782,8 +1782,22 @@ export function createFinanzenStore(db: Db): FinanzenStore {
       if (!row) return undefined;
       const [eintrag] = await listeAnreichern(db, [row]);
       const zeilen = await zeilenLaden(db, [id]);
+      const belege =
+        row.quelleTyp === 'erstattung'
+          ? await db
+              .select({ id: finBelege.id, nummer: finBelege.nummer })
+              .from(finErstattungen)
+              .innerJoin(
+                finErstattungBelege,
+                eq(finErstattungBelege.erstattungId, finErstattungen.id),
+              )
+              .innerJoin(finBelege, eq(finBelege.id, finErstattungBelege.belegId))
+              .where(eq(finErstattungen.buchungId, id))
+              .orderBy(asc(finBelege.nummer))
+          : [];
       return {
         ...eintrag!,
+        belege,
         quelleId: row.quelleId,
         prevHash: row.prevHash,
         hash: row.hash,

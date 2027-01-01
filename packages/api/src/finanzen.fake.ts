@@ -544,6 +544,7 @@ export function createFakeFinanzenStore() {
         quelleId: b.quelleId,
         prevHash: b.prevHash,
         hash: b.hash,
+        belege: belege.erstattungBelege(b.id),
         zeilen: [...structuredClone(b.zeilen)]
           .sort((x, y) => x.pos - y.pos)
           .map((z) => ({

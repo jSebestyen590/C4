@@ -102,7 +102,9 @@ Dialoge und Hinweise, Wörter, Rich-Text und Vollbild-Overlays, Sortieren, Entw�
 - `useStartFokus(bereit, ziel)` (`useStartFokus.ts`): fokussiert beim Laden einmal ein Feld, nur am Desktop
   (`(pointer: fine)` und ab 48em, `amDesktop`); `erstesLeeres(form)` liefert das erste leere `data-nav`-Feld.
   Genutzt auf Buchen, den Bargeld-Formularen und den Abrechnungen.
-- `StueckelungFeld` (`StueckelungFeld.tsx`): Bargeld-Stückelung.
+- `StueckelungFeld` (`StueckelungFeld.tsx`): Bargeld-Stückelung. Pfeil hoch/runter springt in derselben Spalte zur
+  vorigen/nächsten Stückelung, Pfeil links/rechts zur Nachbarspalte (nur bei markiertem Inhalt oder Cursor am
+  jeweiligen Rand, ohne Shift/Alt/Strg/Meta); die Zielzelle berechnet `zielZelle` (`zielZelle.ts`).
 
 ## Datum und Zeit
 
