@@ -4,6 +4,7 @@ import ciiGrosshandel from '../../shared/src/eRechnung/fixtures/cii-en16931-gros
 import ciiFalscheSumme from '../../shared/src/eRechnung/fixtures/cii-falsche-summe';
 import ciiPfandLeergut from '../../shared/src/eRechnung/fixtures/cii-pfand-leergut';
 import ublRechnung from '../../shared/src/eRechnung/fixtures/ubl-xrechnung-rechnung';
+import type { Api } from './api';
 
 /** Datei für `setInputFiles`. */
 export interface TestDatei {
@@ -97,9 +98,22 @@ export async function zugferdPdf(k: Kennung): Promise<TestDatei> {
   };
 }
 
+/** Entwürfe aus `ladeHoch` in diesem Worker. */
+const hochgeladen = new Set<string>();
+
 /** Öffnet /finanzen/belege/neu, lädt die Datei in „Datei wählen“ und wartet auf den Entwurf. */
 export async function ladeHoch(page: Page, datei: TestDatei): Promise<void> {
   await page.goto('finanzen/belege/neu');
   await page.getByLabel('Datei wählen', { exact: true }).setInputFiles(datei);
   await page.waitForURL(/\/finanzen\/belege\/entwurf\/[^/]+$/);
+  hochgeladen.add(new URL(page.url()).pathname.split('/').at(-1)!);
+}
+
+/**
+ * Löscht übrig gebliebene Entwürfe aus `ladeHoch` (schon verworfene oder gebuchte lehnt die API ab). Nie alle
+ * Entwürfe löschen: Parallel laufende Specs und echte Nutzer:innen auf dev haben eigene.
+ */
+export async function raeumeHochgeladeneAuf(a: Api): Promise<void> {
+  for (const id of hochgeladen) await a.loesche(`/api/finanzen/beleg-entwuerfe/${id}`);
+  hochgeladen.clear();
 }
