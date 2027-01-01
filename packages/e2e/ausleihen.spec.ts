@@ -184,6 +184,8 @@ async function raeumeBestandAuf(a: Api, b: Bestand | undefined, an: string): Pro
 const rueckgabeFeld = (page: Page) => page.getByLabel(/^Geplante Rückgabe/);
 
 async function verleihenBestaetigen(page: Page): Promise<void> {
+  // Prefilled once the Mitglieder are loaded; submitting earlier fails the validation.
+  await expect(page.getByRole('combobox', { name: 'Organisiert von' })).toHaveValue(/\S/);
   await page.getByRole('button', { name: 'Verleihen', exact: true }).click();
   await bestaetigen(page, 'Verleihen bestätigen', 'Verleihen');
 }
