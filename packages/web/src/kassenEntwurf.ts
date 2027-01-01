@@ -12,7 +12,6 @@ export interface KassenEntwurf {
   ist: Mengen;
   erloesWahl: string | null;
   zielWahl: string | null;
-  transferEingabe: Mengen | null;
   nachschub: NachschubMap;
   eventEingabe: Record<string, number | null>;
   schluessel: { schluessel: string; inhalt: string } | null;

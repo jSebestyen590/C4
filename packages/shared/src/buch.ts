@@ -317,6 +317,11 @@ export interface BuchRanglisteDto {
   jahre: number[];
 }
 
+export interface BuchLetzteAbrechnungDto {
+  /** ISO timestamp of the latest Abrechnung; null when there is none yet. */
+  erstelltAm: string | null;
+}
+
 export interface BuchAbrechnungErgebnisDto {
   id: string;
   eintraege: number;

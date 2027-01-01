@@ -130,4 +130,14 @@ describe('sichtbareGruppen', () => {
     expect(titel).not.toContain('Datenexport');
     expect(sichtbareGruppen(() => false)).toEqual([]);
   });
+
+  it('keeps the target of a group, which is one of its entries', () => {
+    const mitZiel = sichtbareGruppen(() => true).filter((g) => g.ziel);
+    expect(mitZiel.map((g) => [g.label, g.ziel])).toEqual([
+      ['Bargeld und Kassen', '/finanzen/kassen'],
+      ['Buch und Kontingente', '/finanzen/buch'],
+      ['Rechnungen', '/finanzen/rechnungen'],
+    ]);
+    for (const g of mitZiel) expect(g.eintraege.map((e) => e.to)).toContain(g.ziel);
+  });
 });

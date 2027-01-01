@@ -1,13 +1,15 @@
 import { NavLink } from '@mantine/core';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from './auth';
 import { sichtbareGruppen, type FinanzEintrag } from './finanzenGruppen';
+import { NavChevron } from './NavChevron';
 import { aktivesZiel } from './navigation';
 
 /**
- * Second level of the Finanzen navigation (desktop only): the groups of the Finanzen pages. A group only
- * opens and closes; it is open while it holds the current page (until toggled by hand, the next navigation
+ * Second level of the Finanzen navigation (desktop only): the groups of the Finanzen pages. A group with a
+ * `ziel` navigates there and opens on a click on its name (only the chevron toggles it); the others only open
+ * and close. A group is open while it holds the current page (until toggled by hand, the next navigation
  * resets that). A group with a single visible entry is that link.
  */
 export function FinanzenUntermenue({
@@ -15,6 +17,7 @@ export function FinanzenUntermenue({
   search,
 }: Readonly<{ pathname: string; search: string }>) {
   const { can } = useAuth();
+  const navigate = useNavigate();
   const gruppen = sichtbareGruppen(can);
   const aktiv = aktivesZiel(
     gruppen.flatMap((g) => g.eintraege),
@@ -44,6 +47,34 @@ export function FinanzenUntermenue({
     const [erster, ...weitere] = g.eintraege;
     if (erster && weitere.length === 0) return eintrag(erster);
     const offen = vonHand[g.label] ?? g.eintraege.some((e) => e.to === aktiv);
+    const setOffen = (neu: boolean) =>
+      setManuell({ pfad: pathname, offen: { ...vonHand, [g.label]: neu } });
+    // Only if the user may see the target page.
+    const ziel = g.eintraege.find((e) => e.to === g.ziel)?.to;
+    if (ziel) {
+      return (
+        <NavLink
+          key={g.label}
+          component={Link}
+          to={ziel}
+          label={g.label}
+          opened={offen}
+          onClick={() => {
+            // Not the default toggle: the name navigates and opens, the chevron only toggles.
+            navigate(ziel);
+            setOffen(true);
+          }}
+          rightSection={
+            <NavChevron label={g.label} offen={offen} onToggle={() => setOffen(!offen)} />
+          }
+          disableRightSectionRotation
+          childrenOffset={4}
+          py="sm"
+        >
+          {g.eintraege.map(eintrag)}
+        </NavLink>
+      );
+    }
     return (
       <NavLink
         key={g.label}
@@ -51,7 +82,7 @@ export function FinanzenUntermenue({
         type="button"
         label={g.label}
         opened={offen}
-        onChange={(neu) => setManuell({ pfad: pathname, offen: { ...vonHand, [g.label]: neu } })}
+        onChange={setOffen}
         aria-expanded={offen}
         childrenOffset={4}
         py="sm"

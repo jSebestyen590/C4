@@ -146,6 +146,7 @@ Dialoge und Hinweise, Wörter, Rich-Text und Vollbild-Overlays, Sortieren, Entw�
 - `PruefstufeBadge` (in `PosteingangReiter.tsx`, Farben/Texte aus `pruefstufeAnzeige` in `posteingangLogik.ts`): kleines Badge für das Prüfergebnis einer
   E-Rechnung („E-Rechnung geprüft“ grün, Hinweise gelb, Formatfehler rot; ohne E-Rechnung nichts). Prop `stufe`; in Posteingang-Liste und -Detailseite, überall nutzbar, wo ein Eintrag eine E-Rechnung trägt.
 - `usePosteingangEntscheidung` und `PosteingangVerwerfenDialog` (`PosteingangAktionen.tsx`): Übernehmen, Verwerfen, Wieder öffnen; Posteingang-Liste und -Detailseite.
+- `ERSTE_SPALTE_STIL` (`auswertungen/Bausteine.tsx`): erste Spalte einer seitlich scrollenden Tabelle bleibt stehen (`sticky`, deckender Hintergrund), auf `Th`, `Td` und Fußzeile setzen. Auswertungen und Zähltabelle der Kassenabrechnung.
 - `BetragHinweis` (`auswertungen/Bausteine.tsx`): Zeile „Beträge brutto/netto“ über Tabellen der Auswertungen; `Betrag` mit `neutral` färbt Negatives nicht rot.
 - `PosteingangMailKopf` (`PosteingangMailKopf.tsx`, Props `eintrag` (`PosteingangDetailDto`), `zumEintrag`): Block „Mail“ eines Posteingang-Eintrags
   (Von, Eingang, Betreff, Rechnungszusammenfassung, Original-Mail herunterladen); mit `zumEintrag` zusätzlich „Zum Posteingang-Eintrag“. Auf
@@ -189,7 +190,8 @@ Dialoge und Hinweise, Wörter, Rich-Text und Vollbild-Overlays, Sortieren, Entw�
   (`protokoll/OffeneThemen.tsx`: Liste offener Themen unter der Gliederung mit „Einfügen“ bzw. Badge „Im Protokoll“). `MitgliedName`
   (`themen/ThemaAnzeige.tsx`): Name als `StatusName` ohne Link (Einreicher:in, Schließer:in). Siehe [themen.md](./themen.md).
 - Zweite Navigationsebene (Desktop): `NavGruppe` nimmt `zusatz` (weitere Einträge unter den Kindern); `FinanzenUntermenue.tsx`
-  zeigt damit die Gruppen aus `finanzenGruppen.ts`. Bei verschachtelten Pfaden bestimmt `aktivesZiel` (`navigation.ts`) den
+  zeigt damit die Gruppen aus `finanzenGruppen.ts` (Gruppen mit `ziel` verhalten sich wie `NavGruppe`: Name navigiert und
+  klappt auf, `NavChevron` klappt auf/zu). Bei verschachtelten Pfaden bestimmt `aktivesZiel` (`navigation.ts`) den
   einen aktiven Eintrag (längster Pfad, Query-Treffer zuerst, zusätzliche Pfade in `auch`).
 - Ausklappbarer Navigationseintrag (`NavGruppe` in `AppLayout.tsx`, Logik `navigation.ts`: `navSichtbar`, `pfadAktiv`, `aktivesKind`, `kindAktiv`): Eintrag mit
   `kinder` (z. B. „Sitzungen“ > Protokolle, Themen, Todos). Gruppe mit eigener Seite (`to`, z. B. „Kalender“ > Privatpartys,
@@ -197,7 +199,7 @@ Dialoge und Hinweise, Wörter, Rich-Text und Vollbild-Overlays, Sortieren, Entw�
   Das `to` eines Kindes darf eine Query tragen (z. B. „Lager“ > Verleih → `/inventar?ansicht=verliehen`); `aktivesKind(kinder, pathname, search)`
   liefert höchstens ein aktives Kind, ein Query-Treffer gewinnt vor Pfad-Treffern. Ohne
   sichtbare Kinder ist sie ein normaler Link ohne Pfeil. Gruppe ohne eigene Seite: Klick navigiert zum ersten sichtbaren Kind, ohne sichtbare
-  Kinder verschwindet sie. Klick auf den Namen klappt auf, der Pfeil klappt nur auf/zu (42px Touch-Ziel); offen und aktiv, solange die eigene
+  Kinder verschwindet sie. Klick auf den Namen klappt auf, der Pfeil (`NavChevron.tsx`) klappt nur auf/zu (42px Touch-Ziel); offen und aktiv, solange die eigene
   Seite oder ein Kind die aktuelle Seite ist.
 - `PullToRefresh` (nur in `AppLayout`), `WischZumGelesen` (Wischgeste „gelesen“).
 

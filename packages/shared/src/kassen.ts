@@ -673,6 +673,8 @@ export interface KassenAbrechnungZaehlungEintrag {
   /** ISO timestamp. */
   eventBeginn: string;
   summeCent: number;
+  /** Counted pieces per denomination. */
+  posten: StueckelungDto[];
   gezaehltVon: string;
   gezaehltAm: string;
 }
@@ -793,6 +795,8 @@ export interface EventKassenEintrag {
   summeCent: number;
   /** An assigned Kasse is not counted yet. */
   unvollstaendig: boolean;
+  /** Card turnover (SumUp) booked on this event, null = nothing booked. */
+  sumupCent: number | null;
   zaehlungen: KassenzaehlungEintrag[];
 }
 

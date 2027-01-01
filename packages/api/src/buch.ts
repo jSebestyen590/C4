@@ -117,6 +117,8 @@ export interface BuchStore {
   /** All tarife, newest `gueltigAb` first. */
   tarife(): Promise<BuchTarifRow[]>;
   tarifAnlegen(daten: BuchTarifEingabe, sub: string): Promise<string>;
+  /** Time of the latest Abrechnung; null when there is none yet. */
+  letzteAbrechnung(): Promise<Date | null>;
   /** Throws BuchKonflikt for an unknown or archived page. Rows must not be empty. */
   abrechnen(
     eingabe: { idempotenzSchluessel: string; zeilen: BuchAbrechnungZeile[] },
@@ -499,6 +501,14 @@ export function createBuchStore(db: Db): BuchStore {
         .orderBy(desc(buchTarife.gueltigAb), desc(buchTarife.erstelltAm));
     },
 
+    async letzteAbrechnung() {
+      const [a] = await db
+        .select({ erstelltAm: buchAbrechnungen.erstelltAm })
+        .from(buchAbrechnungen)
+        .orderBy(desc(buchAbrechnungen.erstelltAm))
+        .limit(1);
+      return a?.erstelltAm ?? null;
+    },
     async tarifAnlegen(daten, sub) {
       const id = randomUUID();
       await db.insert(buchTarife).values({

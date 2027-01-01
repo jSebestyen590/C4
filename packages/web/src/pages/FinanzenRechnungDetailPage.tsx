@@ -2,6 +2,7 @@ import {
   Alert,
   Anchor,
   Badge,
+  Box,
   Button,
   Group,
   Loader,
@@ -382,7 +383,10 @@ export function FinanzenRechnungDetailPage() {
                 </Button>
               )}
             </Group>
-            <BelegVorschau url={r.datei.url} typ="application/pdf" name={rechnungDateiname(r)} />
+            {/* About the width of DIN A4 (210 mm at 96 dpi), so the PDF does not fill large screens. */}
+            <Box maw={794}>
+              <BelegVorschau url={r.datei.url} typ="application/pdf" name={rechnungDateiname(r)} />
+            </Box>
           </>
         ) : (
           <Stack gap="xs" align="flex-start">

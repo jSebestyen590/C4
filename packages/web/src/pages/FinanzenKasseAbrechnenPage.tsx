@@ -17,10 +17,11 @@ import {
   TextInput,
   Title,
 } from '@mantine/core';
+import { ERSTE_SPALTE_STIL } from '../auswertungen/Bausteine';
 import { BereichLink } from '../BereichLink';
 import { BestaetigenDialog } from '../BestaetigenDialog';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   berechneKassenabrechnung,
@@ -63,6 +64,7 @@ import { HILFE } from '../finanzenHilfe';
 import { FeldLabel, InfoHinweis } from '../InfoHinweis';
 import {
   abrechnungsMatrix,
+  erwarteterBestand,
   eventBetraegeMit,
   type MatrixZeile,
   faecherAlsBestand,
@@ -72,7 +74,7 @@ import {
   type NachschubMap,
 } from '../kassenFormular';
 import { entwurfBasis, entwurfLesen, entwurfLoeschen, entwurfSchreiben } from '../kassenEntwurf';
-import { mitgliedLink, mitgliedName } from '../mitglied';
+import { mitgliedName } from '../mitglied';
 import { StatusName } from '../StatusAnzeige';
 import { enterWeiter, useVerwerfenWarnung } from '../useVerwerfenWarnung';
 import { useStartFokus } from '../useStartFokus';
@@ -82,45 +84,42 @@ import { ZurueckLink } from '../ZurueckLink';
 
 const ZAHL = new Intl.NumberFormat('de-DE');
 
-/** A count field of the table: digits only (a leading minus where the count may be negative). */
+/** The Wert column stays visible when the table scrolls sideways. */
+const WERT_STIL = { ...BETRAG_STIL, ...ERSTE_SPALTE_STIL };
+
+const ANZAHL = (n: number) => (n < 0 ? `−${ZAHL.format(-n)}` : ZAHL.format(n));
+
+/** A count field of the table: digits only. */
 function AnzahlFeld({
   label,
   wert,
   onWert,
-  vorzeichen = false,
-  fehler,
 }: Readonly<{
   label: string;
   wert: number | null | undefined;
   onWert: (w: number | null) => void;
-  vorzeichen?: boolean;
-  fehler?: boolean;
 }>) {
-  const anzeige =
-    wert === null || wert === undefined ? '' : Object.is(wert, -0) ? '-' : String(wert);
+  const anzeige = wert === null || wert === undefined ? '' : String(wert);
   return (
     <TextInput
       aria-label={label}
       value={anzeige}
-      inputMode={vorzeichen ? 'text' : 'numeric'}
+      inputMode="numeric"
       autoComplete="off"
       maxLength={9}
       placeholder="0"
       data-nav=""
-      error={fehler}
       onFocus={(e) => e.currentTarget.select()}
       onChange={(e) => {
-        const roh = e.currentTarget.value;
-        const ziffern = roh.replace(/\D/g, '');
-        const minus = vorzeichen && /^\s*[-−]/.test(roh);
-        onWert(ziffern === '' ? (minus ? -0 : null) : (minus ? -1 : 1) * Number(ziffern));
+        const ziffern = e.currentTarget.value.replace(/\D/g, '');
+        onWert(ziffern === '' ? null : Number(ziffern));
       }}
       styles={{
         input: {
           textAlign: 'right',
           fontVariantNumeric: 'tabular-nums',
           fontSize: 'max(16px, 1rem)',
-          minWidth: 88,
+          minWidth: 72,
         },
       }}
     />
@@ -467,9 +466,6 @@ function AbrechnenFormular({
   const [ist, setIst] = useState<Mengen>(e0?.ist ?? {});
   const [erloesWahl, setErloesWahl] = useState<string | null>(e0?.erloesWahl ?? null);
   const [zielWahl, setZielWahl] = useState<string | null>(e0?.zielWahl ?? null);
-  const [transferEingabe, setTransferEingabe] = useState<Mengen | null>(
-    e0?.transferEingabe ?? null,
-  );
   const [nachschub, setNachschub] = useState<NachschubMap>(e0?.nachschub ?? {});
   const [eventEingabe, setEventEingabe] = useState<Record<string, number | null>>(
     e0?.eventEingabe ?? {},
@@ -489,7 +485,6 @@ function AbrechnenFormular({
     setIst({});
     setErloesWahl(null);
     setZielWahl(null);
-    setTransferEingabe(null);
     setNachschub({});
     setEventEingabe({});
     setEntwurfVerworfen(false);
@@ -503,7 +498,7 @@ function AbrechnenFormular({
   const istListe = useMemo(() => mengenStueckelung(ist), [ist]);
   const zielMitNachschub = zielBestandMitNachschub(zielFach?.bestand ?? [], nachschub);
   const vorschlag = transferVorschlag(istListe, kasse.grundbestand, zielMitNachschub);
-  const transfer: Mengen = transferEingabe ?? stueckelungMengen(vorschlag.transfer);
+  const transfer: Mengen = stueckelungMengen(vorschlag.transfer);
   const fehlt = fehlbestandJe(ist, kasse.grundbestand, transfer);
   const transfers = transfersBody(zielId, transfer, nachschub);
 
@@ -539,7 +534,6 @@ function AbrechnenFormular({
     [
       kasse,
       istListe,
-      transferEingabe,
       nachschub,
       zielId,
       erloesId,
@@ -575,7 +569,6 @@ function AbrechnenFormular({
     if (verlassen.current) return;
     if (
       mengenLeer(ist) &&
-      !transferEingabe &&
       Object.keys(nachschub).length === 0 &&
       Object.keys(eventEingabe).length === 0
     ) {
@@ -589,22 +582,11 @@ function AbrechnenFormular({
       ist,
       erloesWahl,
       zielWahl,
-      transferEingabe,
       nachschub,
       eventEingabe,
       schluessel: schluessel.current,
     });
-  }, [
-    basis,
-    datum,
-    ist,
-    erloesWahl,
-    zielWahl,
-    transferEingabe,
-    nachschub,
-    eventEingabe,
-    kasse.kontoId,
-  ]);
+  }, [basis, datum, ist, erloesWahl, zielWahl, nachschub, eventEingabe, kasse.kontoId]);
 
   const body = (key: string): KassenabrechnungEingabeInput => ({
     idempotenzSchluessel: key,
@@ -647,7 +629,6 @@ function AbrechnenFormular({
       setGespeichert(ergebnis);
       void navigate(kassenabrechnungPfad(ergebnis.id));
       setIst({});
-      setTransferEingabe(null);
       setNachschub({});
       setEventEingabe({});
       setPruefen(false);
@@ -678,7 +659,10 @@ function AbrechnenFormular({
   const zielOptionen = faecher
     .filter((f) => f.id !== kasse.kontoId)
     .map((f) => ({ value: f.id, label: f.name }));
-  const transferSumme = rechnung.transferCent;
+  // Until something is counted, the computed columns stay empty.
+  const gezaehlt = NENNWERTE_CENT.some((n) => ist[n] != null);
+  const erwartet = erwarteterBestand(vorschau.zaehlungen, kasse.bestand);
+  const grundCent = rechnung.posten.reduce((s, p) => s + p.nennwertCent * p.grundbestand, 0);
   const eventsOffen = vorschau.zaehlungen.length === 0;
 
   return (
@@ -758,7 +742,6 @@ function AbrechnenFormular({
               value={zielId}
               onChange={(v) => {
                 setZielWahl(v);
-                setTransferEingabe(null);
                 setNachschub({});
               }}
               allowDeselect={false}
@@ -788,11 +771,9 @@ function AbrechnenFormular({
                     <Text size="sm">
                       gezählt von{' '}
                       {z.gezaehltVon ? (
-                        <BereichLink to={mitgliedLink(z.gezaehltVon)} underline="never">
-                          <StatusName status={z.gezaehltVon.status}>
-                            {mitgliedName(z.gezaehltVon)}
-                          </StatusName>
-                        </BereichLink>
+                        <StatusName status={z.gezaehltVon.status}>
+                          {mitgliedName(z.gezaehltVon)}
+                        </StatusName>
                       ) : (
                         '–'
                       )}
@@ -805,94 +786,102 @@ function AbrechnenFormular({
 
           <Group gap={2}>
             <Text fw={500} size="sm">
-              Bestand, Ist, Grundbestand und Transfer
+              Zählen und auffüllen
             </Text>
-            <InfoHinweis feld="Ist" text={HILFE.kassen.ist} />
-            <InfoHinweis feld="Transfer" text={HILFE.kassen.transfer} />
+            <InfoHinweis feld="Spalten" text={HILFE.kassen.spalten} />
           </Group>
           <Box style={{ overflowX: 'auto' }}>
             <Table
               role="group"
               aria-label="Kasse zählen und auffüllen"
               verticalSpacing={4}
+              horizontalSpacing={6}
               tabularNums
               withRowBorders
             >
               <Table.Thead>
                 <Table.Tr>
-                  <Table.Th style={BETRAG_STIL}>Wert</Table.Th>
+                  <Table.Th style={WERT_STIL}>Wert</Table.Th>
                   <Table.Th style={BETRAG_STIL}>Bestand</Table.Th>
-                  <Table.Th style={BETRAG_STIL}>Ist</Table.Th>
                   <Table.Th style={BETRAG_STIL}>Grundbestand</Table.Th>
-                  <Table.Th style={BETRAG_STIL}>
-                    Transfer{zielFach ? ` (${zielFach.name})` : ''}
-                  </Table.Th>
+                  <Table.Th style={BETRAG_STIL}>Soll</Table.Th>
+                  <Table.Th style={BETRAG_STIL}>Ist</Table.Th>
+                  <Table.Th style={BETRAG_STIL}>Transfer</Table.Th>
                   <Table.Th style={BETRAG_STIL}>Kasse danach</Table.Th>
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>
                 {NENNWERTE_CENT.map((n, i) => {
                   const posten = rechnung.posten[i]!;
-                  const abweichend = posten.danach !== posten.grundbestand;
+                  const bestandAbweichend = posten.soll !== posten.grundbestand;
+                  const abweichend = gezaehlt && posten.danach !== posten.grundbestand;
                   return (
-                    <Fragment key={n}>
-                      <Table.Tr>
-                        <Table.Td style={BETRAG_STIL}>{centAnzeigen(n)}</Table.Td>
-                        <Table.Td style={BETRAG_STIL} c="dimmed">
-                          {ZAHL.format(posten.soll)}
-                        </Table.Td>
-                        <Table.Td>
-                          <AnzahlFeld
-                            label={`Ist ${centAnzeigen(n)}`}
-                            wert={ist[n]}
-                            onWert={(w) => setIst((alt) => ({ ...alt, [n]: w }))}
-                          />
-                        </Table.Td>
-                        <Table.Td style={BETRAG_STIL} c="dimmed">
-                          {ZAHL.format(posten.grundbestand)}
-                        </Table.Td>
-                        <Table.Td>
-                          <AnzahlFeld
-                            label={`Transfer ${centAnzeigen(n)}`}
-                            wert={transfer[n]}
-                            vorzeichen
-                            onWert={(w) => setTransferEingabe({ ...transfer, [n]: w })}
-                          />
-                        </Table.Td>
-                        <Table.Td
-                          style={{ ...BETRAG_STIL, fontWeight: abweichend ? 700 : 400 }}
-                          c={abweichend ? 'orange.8' : 'dimmed'}
-                        >
-                          {ZAHL.format(posten.danach)}
-                        </Table.Td>
-                      </Table.Tr>
-                    </Fragment>
+                    <Table.Tr key={n}>
+                      <Table.Td style={WERT_STIL}>{centAnzeigen(n)}</Table.Td>
+                      <Table.Td
+                        style={BETRAG_STIL}
+                        c={bestandAbweichend ? 'red' : 'dimmed'}
+                        fw={bestandAbweichend ? 700 : 400}
+                      >
+                        {ZAHL.format(posten.soll)}
+                      </Table.Td>
+                      <Table.Td style={BETRAG_STIL} c="dimmed">
+                        {ZAHL.format(posten.grundbestand)}
+                      </Table.Td>
+                      <Table.Td style={BETRAG_STIL} c="dimmed">
+                        {ZAHL.format(erwartet.get(n) ?? 0)}
+                      </Table.Td>
+                      <Table.Td>
+                        <AnzahlFeld
+                          label={`Ist ${centAnzeigen(n)}`}
+                          wert={ist[n]}
+                          onWert={(w) => setIst((alt) => ({ ...alt, [n]: w }))}
+                        />
+                      </Table.Td>
+                      <Table.Td style={BETRAG_STIL}>
+                        {gezaehlt ? ANZAHL(transfer[n] ?? 0) : '–'}
+                      </Table.Td>
+                      <Table.Td
+                        style={{ ...BETRAG_STIL, fontWeight: abweichend ? 700 : 400 }}
+                        c={abweichend ? 'orange.8' : 'dimmed'}
+                      >
+                        {gezaehlt ? ZAHL.format(posten.danach) : '–'}
+                      </Table.Td>
+                    </Table.Tr>
                   );
                 })}
               </Table.Tbody>
               <Table.Tfoot>
                 <Table.Tr>
-                  <Table.Td style={BETRAG_STIL} fw={700}>
+                  <Table.Td style={WERT_STIL} fw={700}>
                     Summe
                   </Table.Td>
-                  <Table.Td style={{ ...BETRAG_STIL, fontWeight: 700 }}>
+                  <Table.Td
+                    style={{ ...BETRAG_STIL, fontWeight: 700 }}
+                    c={rechnung.sollCent !== grundCent ? 'red' : undefined}
+                  >
                     {centAnzeigen(rechnung.sollCent)}
+                  </Table.Td>
+                  <Table.Td style={{ ...BETRAG_STIL, fontWeight: 700 }}>
+                    {centAnzeigen(grundCent)}
+                  </Table.Td>
+                  <Table.Td style={{ ...BETRAG_STIL, fontWeight: 700 }}>
+                    {centAnzeigen(
+                      NENNWERTE_CENT.reduce((s, n) => s + n * (erwartet.get(n) ?? 0), 0),
+                    )}
                   </Table.Td>
                   <Table.Td style={{ ...BETRAG_STIL, fontWeight: 700 }}>
                     {centAnzeigen(rechnung.istCent)}
                   </Table.Td>
                   <Table.Td style={{ ...BETRAG_STIL, fontWeight: 700 }}>
-                    {centAnzeigen(
-                      rechnung.posten.reduce((s, p) => s + p.nennwertCent * p.grundbestand, 0),
-                    )}
+                    {gezaehlt ? centAnzeigen(rechnung.transferCent) : '–'}
                   </Table.Td>
                   <Table.Td style={{ ...BETRAG_STIL, fontWeight: 700 }}>
-                    {centAnzeigen(transferSumme)}
-                  </Table.Td>
-                  <Table.Td style={{ ...BETRAG_STIL, fontWeight: 700 }}>
-                    {centAnzeigen(
-                      rechnung.posten.reduce((s, p) => s + p.nennwertCent * p.danach, 0),
-                    )}
+                    {gezaehlt
+                      ? centAnzeigen(
+                          rechnung.posten.reduce((s, p) => s + p.nennwertCent * p.danach, 0),
+                        )
+                      : '–'}
                   </Table.Td>
                 </Table.Tr>
               </Table.Tfoot>
@@ -932,31 +921,17 @@ function AbrechnenFormular({
                           ? { fachId: v.fachId, stueck: v.anzahl }
                           : { fachId: irgendeins?.id ?? null, stueck: rolle ?? fehltN },
                       }));
-                      setTransferEingabe(null);
                     }}
                   />
                 </Paper>
               );
             })}
           </Stack>
-          {transferEingabe && (
-            <Group>
-              <Button
-                type="button"
-                variant="subtle"
-                size="sm"
-                onClick={() => setTransferEingabe(null)}
-              >
-                Transfer-Vorschlag wiederherstellen
-              </Button>
-            </Group>
-          )}
-
           <Paper withBorder p="md">
             <Stack gap="xs">
               <Group gap={2}>
                 <Text fw={600}>Einnahme</Text>
-                <InfoHinweis feld="Einnahme" text={HILFE.kassen.ist} />
+                <InfoHinweis feld="Einnahme" text={HILFE.kassen.einnahme} />
               </Group>
               <Text fw={700} size="xl" style={BETRAG_STIL} ta="left">
                 {centAnzeigen(rechnung.einnahmeCent)}

@@ -21,6 +21,7 @@ import {
   centAnzeigen,
   type EventDto,
   type EventKasseDto,
+  type EventKassenDto,
   type KassenzaehlungEingabeInput,
 } from '@c4/shared';
 import { unwrap, useApi } from './api';
@@ -36,6 +37,7 @@ import {
   useKassen,
 } from './finanzenDaten';
 import { HILFE } from './finanzenHilfe';
+import { zaehlungVorbelegung, zaehlVorauswahl } from './kassenFormular';
 import { InfoHinweis } from './InfoHinweis';
 import { mitgliedLink, mitgliedName } from './mitglied';
 import { StatusName } from './StatusAnzeige';
@@ -46,19 +48,24 @@ import { fehlerText, pruefen } from './warenApi';
 function ZaehlFormular({
   eventId,
   kassen,
+  daten,
   onClose,
 }: Readonly<{
   eventId: string;
   kassen: readonly { kontoId: string; name: string }[];
+  /** Loaded before the form opens; missing only when loading failed. */
+  daten: EventKassenDto | undefined;
   onClose: () => void;
 }>) {
   const api = useApi();
   const qc = useQueryClient();
   const handy = useMediaQuery('(max-width: 48em)');
-  const [kasse, setKasse] = useState<string | null>(
-    kassen.length === 1 ? kassen[0]!.kontoId : null,
+  const [kasse, setKasse] = useState<string | null>(() =>
+    zaehlVorauswahl(daten?.kassen ?? [], kassen),
   );
-  const [ist, setIst] = useState<Mengen>({});
+  const zaehlungen = daten?.zaehlungen ?? [];
+  const [ist, setIst] = useState<Mengen>(() => zaehlungVorbelegung(zaehlungen, kasse).ist);
+  const vorherige = zaehlungVorbelegung(zaehlungen, kasse).zaehlung;
   const [versucht, setVersucht] = useState(false);
   const [bestaetigen, setBestaetigen] = useState(false);
   const schluessel = useRef<{ schluessel: string; inhalt: string } | null>(null);
@@ -134,11 +141,31 @@ function ZaehlFormular({
             placeholder="Kasse wählen"
             data={kassen.map((k) => ({ value: k.kontoId, label: k.name }))}
             value={kasse}
-            onChange={setKasse}
+            allowDeselect={false}
+            onChange={(v) => {
+              setKasse(v);
+              setIst(zaehlungVorbelegung(zaehlungen, v).ist);
+            }}
             size="md"
             error={versucht && !kasse ? 'Bitte wähle eine Kasse.' : undefined}
           />
+          {vorherige && (
+            <Text size="sm" c="dimmed">
+              Die Werte der letzten Zählung
+              {vorherige.gezaehltVon && (
+                <>
+                  {' '}
+                  von{' '}
+                  <StatusName status={vorherige.gezaehltVon.status}>
+                    {mitgliedName(vorherige.gezaehltVon)}
+                  </StatusName>
+                </>
+              )}{' '}
+              ({formatDatumZeit(vorherige.gezaehltAm, 'mittel')}) sind vorausgefüllt.
+            </Text>
+          )}
           <StueckelungFeld
+            key={kasse}
             label={`Gezählte Münzen und Scheine${kassenName ? ` in ${kassenName}` : ''}`}
             value={ist}
             onChange={setIst}
@@ -305,8 +332,11 @@ export function EventKasse({ event }: Readonly<{ event: EventDto }>) {
     queryKey: kassenzaehlungenKey(event.id),
     queryFn: async () => unwrap(await api.kassen.zaehlungen.$get({ query: { eventId: event.id } })),
   });
-  if (!kassen.data || kassen.data.length === 0) return null;
   const d = daten.data;
+  const sumupCent = d?.sumupCent ?? null;
+  const zaehlbar = !!kassen.data && kassen.data.length > 0;
+  // Without an active Kasse the section only shows the card turnover.
+  if (!kassen.data || (!zaehlbar && sumupCent === null)) return null;
   const begonnen = new Date(event.beginn).getTime() <= jetzt;
   const wartet = begonnen && !event.abgesagt;
   return (
@@ -314,23 +344,28 @@ export function EventKasse({ event }: Readonly<{ event: EventDto }>) {
       <Group justify="space-between" wrap="wrap">
         <Group gap={2}>
           <Title order={3}>Kasse</Title>
-          <InfoHinweis feld="Kasse zählen" text={HILFE.kassen.dienstZaehlung} />
+          {zaehlbar && <InfoHinweis feld="Kasse zählen" text={HILFE.kassen.dienstZaehlung} />}
         </Group>
         <Group gap="xs" wrap="wrap">
-          {can('finanzen:buchen') && (
+          {zaehlbar && can('finanzen:buchen') && (
             <Button variant="default" size="md" onClick={() => setFestlegen(true)} disabled={!d}>
               Kassen festlegen
             </Button>
           )}
-          {!event.abgesagt && (
-            <Button leftSection={<IconCash size={18} />} onClick={() => setOffen(true)} size="md">
+          {zaehlbar && !event.abgesagt && (
+            <Button
+              leftSection={<IconCash size={18} />}
+              onClick={() => setOffen(true)}
+              size="md"
+              disabled={daten.isPending}
+            >
               Kasse zählen
             </Button>
           )}
         </Group>
       </Group>
       {daten.isError && <Alert color="red">Die Kassen konnten nicht geladen werden.</Alert>}
-      {d && d.kassen.length === 0 && (
+      {zaehlbar && d && d.kassen.length === 0 && (
         <Text size="sm" c="dimmed">
           Für dieses Event ist keine Kasse vorgesehen. Du kannst trotzdem eine Kasse zählen.
         </Text>
@@ -342,7 +377,7 @@ export function EventKasse({ event }: Readonly<{ event: EventDto }>) {
         <Paper p="sm" bg="var(--mantine-color-default-hover)">
           <Group justify="space-between" wrap="nowrap" align="flex-start">
             <Stack gap={0}>
-              <Text fw={700}>Summe aller Einnahmen</Text>
+              <Text fw={700}>Summe Bar-Einnahmen</Text>
               {d.unvollstaendig && (
                 <Text size="xs" c="orange.8">
                   Unvollständig: Mindestens eine Kasse fehlt noch.
@@ -355,7 +390,7 @@ export function EventKasse({ event }: Readonly<{ event: EventDto }>) {
           </Group>
         </Paper>
       )}
-      {d && (
+      {zaehlbar && d && (
         <Text size="xs" c="dimmed">
           {d.angepasst
             ? 'Die Kassen dieses Events wurden festgelegt.'
@@ -394,9 +429,20 @@ export function EventKasse({ event }: Readonly<{ event: EventDto }>) {
           </Group>
         </Paper>
       ))}
+      {sumupCent !== null && (
+        <Paper withBorder p="sm">
+          <Group justify="space-between" wrap="nowrap" align="flex-start">
+            <Text fw={600}>SumUp (Karte)</Text>
+            <Text fw={600} style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+              {centAnzeigen(sumupCent)}
+            </Text>
+          </Group>
+        </Paper>
+      )}
       {offen && (
         <ZaehlFormular
           eventId={event.id}
+          daten={d}
           kassen={[...kassen.data].sort(
             (a, b) =>
               Number(!!d?.kassen.find((k) => k.kontoId === b.kontoId)?.zugewiesen) -

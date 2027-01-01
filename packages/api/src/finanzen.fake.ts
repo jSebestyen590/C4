@@ -37,6 +37,7 @@ import {
   type KettenBuchung,
   type KontoDto,
   STEUERSATZ_ZEITRAEUME_SEED,
+  SUMUP_ERLOES_KONTO_ID,
 } from '@c4/shared';
 import {
   abgerechneteBetraege,
@@ -712,6 +713,7 @@ export function createFakeFinanzenStore() {
           eventTitel: eventTitelAnzeige(z.e.titel, z.e.kategorie),
           eventBeginn: z.e.beginn,
           summeCent: z.summeCent,
+          posten: structuredClone(z.posten),
           gezaehltVon: z.gezaehltVon,
           gezaehltAm: z.gezaehltAm,
         }))
@@ -918,9 +920,19 @@ export function createFakeFinanzenStore() {
           }),
         abgerechnet,
       });
+      const karte = buchungen
+        .filter(
+          (b) =>
+            b.quelleTyp === 'sumup' &&
+            b.eventId === eventId &&
+            b.stornoVon === null &&
+            !storniert.has(b.id),
+        )
+        .flatMap((b) => b.zeilen.filter((z) => z.kontoId === SUMUP_ERLOES_KONTO_ID));
       return {
         angepasst: explizit !== undefined,
         ...dto,
+        sumupCent: karte.length === 0 ? null : -karte.reduce((s, z) => s + z.betragCent, 0),
         zaehlungen: liste
           .filter((z) => ids.has(z.kontoId))
           .map((z) => {

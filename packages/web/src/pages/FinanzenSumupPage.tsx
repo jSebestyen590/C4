@@ -36,7 +36,13 @@ import {
 import { useApi } from '../api';
 import { useAuth } from '../auth';
 import { schluesselFuer } from '../buchungFormular';
-import { BETRAG_STIL, finanzenKeys, jsonOderFehler, useSumup } from '../finanzenDaten';
+import {
+  BETRAG_STIL,
+  finanzenKeys,
+  jsonOderFehler,
+  useSumup,
+  kassenzaehlungenKey,
+} from '../finanzenDaten';
 import { HILFE } from '../finanzenHilfe';
 import { HINWEIS_DAUER_MS } from '../gebuchtHinweis';
 import { VerschiebHinweis } from '../FestschreibungHinweise';
@@ -129,6 +135,8 @@ export function FinanzenSumupPage() {
         autoClose: HINWEIS_DAUER_MS,
         message: wiederholt ? `Schon gebucht (Nr. ${seq})` : `Gebucht (Nr. ${seq})`,
       });
+      // The event page shows the card turnover of the booking.
+      if (b.eventId) void qc.invalidateQueries({ queryKey: kassenzaehlungenKey(b.eventId) });
       await qc.invalidateQueries({ queryKey: finanzenKeys.sumup });
       // After the modal closed (it returns the focus to its opener), continue at the next group.
       setTimeout(() => {

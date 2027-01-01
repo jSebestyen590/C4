@@ -1,4 +1,5 @@
-import { centAnzeigen, monatAnzeigen } from '@c4/shared';
+import { centAnzeigen, heuteBerlin, monatAnzeigen, tagNachher } from '@c4/shared';
+import { formatDatum } from './datum';
 
 /** Counts of the "Zu erledigen" block; undefined: not loaded (yet). */
 export interface ZuErledigenZahlen {
@@ -7,6 +8,8 @@ export interface ZuErledigenZahlen {
   auslagen?: { anzahl: number; summeCent: number };
   sumupTage?: number;
   zaehlungen?: number;
+  /** Time of the latest Abrechnung of the Buch (null: none yet), if the user may settle. */
+  buchAbrechnung?: { erstelltAm: string | null; heute: string };
   ueberfaellig?: number;
   /** The month to close next, if the user may close it. */
   festschreiben?: { monat: string; faellig: boolean } | null;
@@ -43,6 +46,20 @@ export function aufgaben(z: ZuErledigenZahlen): Aufgabe[] {
   }
   zeile(z.sumupTage, '/finanzen/sumup', 'ungebuchter SumUp-Tag', 'ungebuchte SumUp-Tage');
   zeile(z.zaehlungen, '/finanzen/kassen', 'offene Zählung', 'offene Zählungen');
+  if (z.buchAbrechnung) {
+    const { erstelltAm, heute } = z.buchAbrechnung;
+    // Calendar days in Berlin: due from the eighth day after the last Abrechnung.
+    const tag = erstelltAm && heuteBerlin(new Date(erstelltAm));
+    if (!tag || tagNachher(tag, 7) < heute) {
+      ergebnis.push({
+        to: '/finanzen/buch/abrechnen',
+        anzahl: 1,
+        text: tag
+          ? `Buch abrechnen (zuletzt am ${formatDatum(tag)})`
+          : 'Buch abrechnen (noch keine Abrechnung)',
+      });
+    }
+  }
   zeile(
     z.ueberfaellig,
     '/finanzen/rechnungen?ueberfaellig=1',

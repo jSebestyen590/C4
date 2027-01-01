@@ -17,6 +17,7 @@ import {
   istUeberzug,
   type BuchAbrechnungErgebnisDto,
   type BuchEintragDto,
+  type BuchLetzteAbrechnungDto,
   type BuchMeineDto,
   type BuchRanglisteDto,
   type BuchSeiteDetailDto,
@@ -289,6 +290,13 @@ export const buchRoutes = (ctx: RoutenKontext) => {
           return c.json({ id }, 201);
         },
       )
+      // For the reminder in "Zu erledigen" on the Finanzen entry page.
+      .get('/buch/abrechnungen/letzte', auth, finanzenLesen, async (c) => {
+        const dto: BuchLetzteAbrechnungDto = {
+          erstelltAm: (await deps.buch.letzteAbrechnung())?.toISOString() ?? null,
+        };
+        return c.json(dto);
+      })
       // One Abrechnung over many pages: empty rows are ignored, everything is saved or nothing.
       .post(
         '/buch/abrechnungen',

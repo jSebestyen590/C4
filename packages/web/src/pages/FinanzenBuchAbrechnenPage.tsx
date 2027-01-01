@@ -8,7 +8,6 @@ import {
   Paper,
   SimpleGrid,
   Stack,
-  Switch,
   Table,
   Text,
   TextInput,
@@ -184,7 +183,6 @@ export function FinanzenBuchAbrechnenPage() {
   const [versucht, setVersucht] = useState<Record<string, boolean>>({});
   const [dialogId, setDialogId] = useState<string | null>(null);
   const [laeuft, setLaeuft] = useState(false);
-  const [nurMitSaldo, setNurMitSaldo] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const schluessel = useRef<Record<string, { schluessel: string; inhalt: string }>>({});
 
@@ -194,10 +192,6 @@ export function FinanzenBuchAbrechnenPage() {
     rechnung: rechneZeile(seite, eingaben[seite.id]),
   }));
   const geschlossen = new Set(Object.keys(abgeschlossen));
-  // Display filter only; a row stays once something was typed into it, so it never vanishes mid-entry.
-  const sichtbar = nurMitSaldo
-    ? zeilen.filter((z) => z.seite.saldoCent !== 0 || eingaben[z.seite.id] !== undefined)
-    : zeilen;
   const offeneMitWerten = zeilen.filter((z) => !geschlossen.has(z.seite.id) && !z.rechnung.leer);
   const warnungDialog = useVerwerfenWarnung(offeneMitWerten.length > 0);
   const summe = (f: (a: Abgeschlossen) => number) =>
@@ -221,7 +215,7 @@ export function FinanzenBuchAbrechnenPage() {
     const zu = new Set(geschlossen);
     if (zusaetzlichGeschlossen) zu.add(zusaetzlichGeschlossen);
     const n = naechsteOffene(
-      sichtbar.map((z) => z.seite.id),
+      liste.map((s) => s.id),
       zu,
       id,
     );
@@ -380,18 +374,6 @@ export function FinanzenBuchAbrechnenPage() {
         </Paper>
       )}
       {seiten.data && liste.length > 0 && (
-        <Switch
-          size="md"
-          label="Nur Seiten mit Saldo"
-          checked={nurMitSaldo}
-          onChange={(e) => setNurMitSaldo(e.currentTarget.checked)}
-          styles={{ body: { minHeight: 42, alignItems: 'center' } }}
-        />
-      )}
-      {seiten.data && liste.length > 0 && sichtbar.length === 0 && (
-        <Text c="dimmed">Keine Seite mit Saldo.</Text>
-      )}
-      {seiten.data && sichtbar.length > 0 && (
         <form
           ref={formRef}
           noValidate
@@ -431,14 +413,14 @@ export function FinanzenBuchAbrechnenPage() {
                   </Table.Tr>
                 </Table.Thead>
                 <Table.Tbody>
-                  {sichtbar.map((z) => {
+                  {zeilen.map((z) => {
                     const a = abgeschlossen[z.seite.id];
                     if (a) {
                       return (
                         <Table.Tr key={z.seite.id} bg="var(--mantine-color-green-light)">
                           <Table.Td>{z.seite.nummer}</Table.Td>
                           <Table.Td>
-                            <BuchInhaber seite={z.seite} />
+                            <BuchInhaber seite={z.seite} verlinken={false} />
                           </Table.Td>
                           <Table.Td />
                           <Table.Td style={BETRAG}>{a.striche || ''}</Table.Td>
@@ -462,7 +444,7 @@ export function FinanzenBuchAbrechnenPage() {
                       >
                         <Table.Td>{z.seite.nummer}</Table.Td>
                         <Table.Td>
-                          <BuchInhaber seite={z.seite} />
+                          <BuchInhaber seite={z.seite} verlinken={false} />
                           {zeilenFehler(z.seite.id)}
                         </Table.Td>
                         <Table.Td style={BETRAG}>
@@ -496,7 +478,7 @@ export function FinanzenBuchAbrechnenPage() {
             </Table.ScrollContainer>
           ) : (
             <Stack gap="sm">
-              {sichtbar.map((z) => {
+              {zeilen.map((z) => {
                 const a = abgeschlossen[z.seite.id];
                 const f = felder(z);
                 return (

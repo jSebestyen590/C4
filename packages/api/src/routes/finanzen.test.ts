@@ -1626,6 +1626,9 @@ describe('finanzen', () => {
         ['e2', 4000 + 5000 + 4000, 'Abend'],
       ]);
       expect(vorschau.zaehlungen[0].gezaehltVon).toMatchObject({ username: 'user-m2' });
+      expect(vorschau.zaehlungen[0].posten.filter((p: Dto) => p.anzahl > 0)).toEqual(
+        st([100, 30], [500, 2], [5000, 1]),
+      );
 
       // Finanzer:in counts 100 EUR more (1 x 50 + 2 x 20 + 1 x 10); events explain 50 + 30; the Zählbrett gets the surplus.
       const res = await abrechnen(

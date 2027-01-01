@@ -3,10 +3,11 @@ import {
   NENNWERTE_CENT,
   type BestandKonto,
   type EventEinnahme,
+  type EventKasseDto,
   type KassenTransfer,
   type StueckelungDto,
 } from '@c4/shared';
-import { mengeVon, mengenStueckelung, type Mengen } from './bargeldFormular';
+import { mengeVon, mengenStueckelung, stueckelungMengen, type Mengen } from './bargeldFormular';
 
 // Pure logic of the Kassen pages (Abrechnung): Fehlbestand, Nachschub (coin rolls), the transfers of
 // the request body and the event allocation as typed.
@@ -155,4 +156,38 @@ export function abrechnungsMatrix(p: {
     zeileAus('ziel-nachher', `${p.zielFach.name} (Ziel-Fach) nachher`, zielNachher),
     ...faecher,
   ];
+}
+
+/** The Kasse preselected when counting at an event: the first assigned, uncounted one. */
+export function zaehlVorauswahl(
+  eventKassen: readonly Pick<EventKasseDto, 'kontoId' | 'zugewiesen' | 'gezaehlt'>[],
+  aktive: readonly { kontoId: string }[],
+): string | null {
+  const offen = eventKassen.find((k) => k.zugewiesen && !k.gezaehlt);
+  if (offen) return offen.kontoId;
+  return aktive.length === 1 ? aktive[0]!.kontoId : null;
+}
+
+/** Start values of a re-count: the counts of the valid Zählung of this Kasse, without zeros. */
+export function zaehlungVorbelegung<
+  Z extends { kontoId: string; ersetzt: boolean; posten: readonly StueckelungDto[] },
+>(zaehlungen: readonly Z[], kontoId: string | null): { zaehlung: Z | null; ist: Mengen } {
+  const zaehlung = zaehlungen.find((z) => z.kontoId === kontoId && !z.ersetzt) ?? null;
+  const ist = stueckelungMengen((zaehlung?.posten ?? []).filter((p) => p.anzahl !== 0));
+  return { zaehlung, ist };
+}
+
+/**
+ * Expected content of a Kasse per denomination: the newest Dienst-Zählung since the last
+ * Abrechnung, without one the stock of the books (the state after that Abrechnung).
+ */
+export function erwarteterBestand(
+  zaehlungen: readonly { gezaehltAm: string; posten: readonly StueckelungDto[] }[],
+  bestand: readonly StueckelungDto[],
+): Map<number, number> {
+  const neueste = zaehlungen.reduce<(typeof zaehlungen)[number] | null>(
+    (a, z) => (a && a.gezaehltAm >= z.gezaehltAm ? a : z),
+    null,
+  );
+  return anzahlenAus(neueste ? neueste.posten : bestand);
 }

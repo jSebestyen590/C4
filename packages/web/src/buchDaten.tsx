@@ -22,6 +22,7 @@ export const buchKeys = {
   seiten: (archiviert: boolean) => ['buch', 'seiten', { archiviert }] as const,
   seite: (id: string) => ['buch', 'seite', id] as const,
   tarife: ['buch', 'tarife'] as const,
+  letzteAbrechnung: ['buch', 'abrechnungen', 'letzte'] as const,
 };
 
 /** The caller's own active page(s) with the Verlauf. */
@@ -52,6 +53,17 @@ export function useBuchSeiten(archiviert: boolean, opts?: AbfrageOptionen) {
     queryKey: buchKeys.seiten(archiviert),
     queryFn: async () =>
       unwrap(await api.buch.seiten.$get({ query: archiviert ? { archiviert: 'true' } : {} })),
+  });
+}
+
+/** Time of the latest Abrechnung; only with `finanzen:buchen` there is something to do with it. */
+export function useBuchLetzteAbrechnung(aktiv: boolean, opts?: AbfrageOptionen) {
+  const api = useApi();
+  return useQuery({
+    meta: abfrageMeta(opts),
+    queryKey: buchKeys.letzteAbrechnung,
+    queryFn: async () => unwrap(await api.buch.abrechnungen.letzte.$get()),
+    enabled: aktiv,
   });
 }
 

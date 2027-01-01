@@ -40,6 +40,8 @@ export interface FinanzEintrag {
 
 export interface FinanzGruppe {
   label: string;
+  /** Page a click on the group name leads to; without it the name only opens and closes the group. */
+  ziel?: string;
   eintraege: readonly FinanzEintrag[];
 }
 
@@ -96,6 +98,7 @@ export const FINANZ_GRUPPEN: readonly FinanzGruppe[] = [
   },
   {
     label: 'Bargeld und Kassen',
+    ziel: '/finanzen/kassen',
     eintraege: [
       {
         titel: 'Bargeld',
@@ -119,6 +122,7 @@ export const FINANZ_GRUPPEN: readonly FinanzGruppe[] = [
   },
   {
     label: 'Buch und Kontingente',
+    ziel: '/finanzen/buch',
     eintraege: [
       {
         titel: 'Buchseiten',
@@ -136,6 +140,7 @@ export const FINANZ_GRUPPEN: readonly FinanzGruppe[] = [
   },
   {
     label: 'Rechnungen',
+    ziel: '/finanzen/rechnungen',
     eintraege: [
       {
         titel: 'Rechnungen',
@@ -227,6 +232,6 @@ export const FINANZ_GRUPPEN: readonly FinanzGruppe[] = [
 /** The groups with the entries the user may open; empty groups are dropped. */
 export const sichtbareGruppen = (can: (recht: Permission) => boolean): FinanzGruppe[] =>
   FINANZ_GRUPPEN.map((g) => ({
-    label: g.label,
+    ...g,
     eintraege: g.eintraege.filter((e) => (e.recht ?? ['finanzen:lesen' as const]).some(can)),
   })).filter((g) => g.eintraege.length > 0);

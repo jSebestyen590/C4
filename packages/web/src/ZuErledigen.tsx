@@ -3,6 +3,7 @@ import { IconChevronRight } from '@tabler/icons-react';
 import { Link } from 'react-router-dom';
 import { heuteBerlin } from '@c4/shared';
 import { useAuth } from './auth';
+import { useBuchLetzteAbrechnung } from './buchDaten';
 import { festschreibungFaellig } from './FestschreibungHinweise';
 import {
   useAuslagen,
@@ -21,6 +22,7 @@ const EIGEN = { eigeneFehlermeldung: true };
 export function ZuErledigen() {
   const { can } = useAuth();
   const darfFestschreiben = can('finanzen:verwalten');
+  const darfBuchen = can('finanzen:buchen');
   const posteingang = usePosteingangStatus(EIGEN);
   const belege = useBelege({ status: 'entwurf' }, EIGEN);
   const auslagen = useAuslagen();
@@ -28,6 +30,7 @@ export function ZuErledigen() {
   const kassen = useKassen(false, EIGEN);
   const rechnungen = useRechnungen({ jahr: heuteBerlin().slice(0, 4) }, EIGEN);
   const festschreibung = useFestschreibungen(darfFestschreiben, EIGEN);
+  const abrechnung = useBuchLetzteAbrechnung(darfBuchen, EIGEN);
 
   const abfragen: { isPending: boolean; isError: boolean }[] = [
     posteingang,
@@ -37,8 +40,9 @@ export function ZuErledigen() {
     kassen,
     rechnungen,
   ];
-  // Disabled queries stay pending, so this one only counts when it runs.
+  // Disabled queries stay pending, so these only count when they run.
   if (darfFestschreiben) abfragen.push(festschreibung);
+  if (darfBuchen) abfragen.push(abrechnung);
   const laedt = abfragen.some((q) => q.isPending);
   const fehler = abfragen.some((q) => q.isError);
 
@@ -54,6 +58,10 @@ export function ZuErledigen() {
     sumupTage: sumup.data && new Set(sumup.data.gruppen.map((g) => g.geschaeftstag)).size,
     zaehlungen: kassen.data?.reduce((s, k) => s + k.offeneZaehlungen, 0),
     ueberfaellig: rechnungen.data?.ueberfaelligAnzahl,
+    buchAbrechnung:
+      darfBuchen && abrechnung.data
+        ? { erstelltAm: abrechnung.data.erstelltAm, heute: heuteBerlin() }
+        : undefined,
     festschreiben: monat ? { monat, faellig: festschreibungFaellig(monat, heuteBerlin()) } : null,
   });
 

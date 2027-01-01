@@ -223,6 +223,7 @@ test('SumUp-Tag buchen und stornieren', async ({ page, request }) => {
     key: string;
     anzahl: number;
     summeCent: number;
+    eventId: string | null;
     eventTitel: string | null;
   }
   const uebersicht = () => a.get<{ gruppen: Gruppe[]; saldoCent: number }>('/api/finanzen/sumup');
@@ -231,7 +232,11 @@ test('SumUp-Tag buchen und stornieren', async ({ page, request }) => {
     .filter((g) => g.eventTitel === 'E2E Nachweis' && g.summeCent > 0)
     .at(-1);
   test.skip(!gruppe, 'Auf dev gibt es keinen offenen, buchbaren SumUp-Tag eines E2E-Events.');
-  const { key, summeCent } = gruppe!;
+  const { key, summeCent, eventId } = gruppe!;
+  const { sumupCent: amEventVorher } = await a.get<{ sumupCent: number | null }>(
+    '/api/kassen/zaehlungen',
+    { eventId: eventId! },
+  );
   const euro = (cent: number) =>
     new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(cent / 100);
   let buchungId = '';
@@ -254,6 +259,11 @@ test('SumUp-Tag buchen und stornieren', async ({ page, request }) => {
     await expect(d).toBeHidden();
     await expect(knopf).toHaveCount(0);
     await expect(saldo).toContainText(euro(vorher.saldoCent + summeCent));
+
+    await page.goto(`kalender/events/${eventId}`);
+    await expect(
+      page.locator('.mantine-Paper-root').filter({ hasText: 'SumUp (Karte)' }),
+    ).toContainText(euro((amEventVorher ?? 0) + summeCent));
 
     await storniereImJournal(page, buchungId);
     await page.goto('finanzen/sumup');
@@ -301,6 +311,8 @@ test('Zwei Kassenabrechnungen für ein Event', async ({ page, request }) => {
     await page.getByRole('option', { name: 'Erlöse Test' }).click();
     await anlegen.getByPlaceholder('Fach suchen').click();
     await page.getByRole('option', { name: 'Safeinhalt' }).click();
+    // The Kasse goes out with one 5 € note, so the first settling moves nothing.
+    await anlegen.getByRole('textbox', { name: 'Anzahl 5,00 €' }).fill('1');
     await anlegen.getByRole('button', { name: 'Anlegen' }).click();
     await expect(anlegen).toBeHidden();
     const kontoId = (await konto(a, name))!.id;
@@ -329,7 +341,6 @@ test('Zwei Kassenabrechnungen für ein Event', async ({ page, request }) => {
       await page.goto(`finanzen/kassen/${kontoId}/abrechnen`);
       for (const n of istWerte) {
         await page.getByRole('textbox', { name: `Ist ${n}` }).fill('1');
-        await page.getByRole('textbox', { name: `Transfer ${n}` }).fill('0');
       }
       await page.getByRole('button', { name: 'Prüfen und abrechnen' }).click();
       const d = dialog(page, 'Abrechnung prüfen');

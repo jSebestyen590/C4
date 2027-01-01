@@ -83,9 +83,17 @@ export const HILFE = {
       'Bei Events dieser Kategorien ist die Kasse automatisch vorgesehen und wartet am Event auf ihre Zählung. Das gilt für alle Events, auch für schon angelegte, solange die Finanzer:in die Kassen eines Events nicht selbst festlegt.',
     dienstZaehlung:
       'Wer Dienst hat, kann die Kasse am Event zählen. Das ist unverbindlich: Es dient nur der Übersicht und der Zuordnung der Einnahmen zu Events und löst keine Buchung aus. Zählst du eine Kasse mehrfach, zählt die neueste Zählung.',
-    ist: 'Zähle die Kasse durch und trage ein, was wirklich drin ist. Felder, die du leer lässt, zählen als 0. Bestand ist, was laut Buchhaltung in der Kasse sein müsste. Einnahme ist Ist minus Bestand und darf auch negativ sein.',
-    transfer:
-      'Transfer ist, was zwischen Kasse und Ziel-Fach wandert: positiv = aus der Kasse ins Ziel-Fach (Überschuss), negativ = aus dem Ziel-Fach in die Kasse (Auffüllen). Vorgeschlagen wird, was die Kasse auf den Grundbestand bringt, du kannst es ändern. „Kasse danach“ zeigt, was in der Kasse bleibt.',
+    spalten: [
+      'Wert: die Münze oder der Schein.',
+      'Bestand: so viel müsste laut Buchhaltung in der Kasse sein. Rot und fett heißt: weicht vom Grundbestand ab.',
+      'Grundbestand: so viel soll in der Kasse sein, wenn sie rausgeht.',
+      'Soll: was bei der letzten Dienst-Zählung in der Kasse war. Ohne Zählung seit der letzten Abrechnung ist es der Bestand.',
+      'Ist: zähle die Kasse durch und trage ein, was wirklich drin ist. Leere Felder zählen als 0.',
+      'Transfer: was ins Ziel-Fach geht (positiv) oder von dort kommt (negativ). Wird automatisch berechnet.',
+      'Kasse danach: was nach dem Transfer in der Kasse bleibt.',
+    ].join('\n'),
+    einnahme:
+      'Die Einnahme ist Ist minus Bestand laut Buchhaltung. Sie darf auch negativ sein und wird als ein Erlös gebucht.',
     fehlbestand:
       'Reichen die Münzen im Ziel-Fach nicht, um die Kasse aufzufüllen, fehlen sie. Du kannst Münzrollen aus einem anderen Fach ins Ziel-Fach holen (die Rolle wird dort geöffnet, der Rest bleibt im Ziel-Fach) oder die Kasse diesmal mit weniger Münzen rausgehen lassen. Der Grundbestand bleibt in beiden Fällen unverändert.',
     eventZuordnung:
