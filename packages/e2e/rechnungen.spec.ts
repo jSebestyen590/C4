@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { api, datumDe, datumIso, suffix } from './helfer/api';
-import { dialog, erwarteMeldung, waehle } from './helfer/bedienung';
+import { api, datumDe, datumIso, suffix, type Api } from './helfer/api';
+import { dialog, erwarteMeldung, schliessenKreuz, waehle } from './helfer/bedienung';
 import {
   archiviereEmpfaenger,
   E2E_MAILADRESSE,
@@ -517,6 +517,107 @@ test('Rechnung per Mail senden', async ({ page, request }) => {
   expect(kopf).toMatch(new RegExp(`^To: ${E2E_MAILADRESSE}$`, 'm'));
   expect(kopf).not.toMatch(/^Cc:/im);
   expect(kopf).toMatch(new RegExp(`^Subject: Rechnung ${nr}$`, 'm'));
+});
+
+/**
+ * Eine gestellte E2E-Rechnung mit PDF. Gestellte Rechnungen bleiben (GoBD), deshalb wird eine vorhandene
+ * wiederverwendet; nur ohne eine legt die Spec eine an.
+ */
+async function rechnungMitPdf(page: Page, a: Api): Promise<{ id: string; nummer: string }> {
+  const { rechnungen } = await a.get<{
+    rechnungen: {
+      id: string;
+      nummer: string;
+      status: string;
+      istStorno: boolean;
+      empfaengerName: string | null;
+    }[];
+  }>('/api/finanzen/rechnungen');
+  for (const r of rechnungen.filter(
+    (x) => x.status === 'gestellt' && !x.istStorno && x.empfaengerName?.startsWith('E2E '),
+  )) {
+    const detail = await a.get<{ datei: unknown }>(`/api/finanzen/rechnungen/${r.id}`);
+    if (detail.datei) return r;
+  }
+  const empfaengerId = await legeEmpfaengerAn(a, { name: `E2E Empfänger A1 Dialog ${s}` });
+  const neu = await stelleRechnung(a, empfaengerId, `E2E Dialog ${s}`);
+  await page.goto(`finanzen/rechnungen/${neu.id}`);
+  await page.getByRole('button', { name: 'PDF erzeugen' }).click();
+  await expect(page.getByRole('button', { name: 'PDF herunterladen' })).toBeVisible({
+    timeout: 30_000,
+  });
+  return neu;
+}
+
+test('Mail-Dialog Rückfrage', async ({ page, request }) => {
+  const rechnung = await rechnungMitPdf(page, api(request));
+  // Es wird nie gesendet: ein Versand wird abgefangen und lässt den Test scheitern.
+  let gesendet = 0;
+  await page.route('**/api/finanzen/rechnungen/*/versand', async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    gesendet++;
+    await route.abort();
+  });
+
+  await page.goto('finanzen/rechnungen');
+  // Die Liste kann mehrere Layouts tragen; geöffnet wird per Link (für „Zurück“ im Browser).
+  await page
+    .locator(`a[href$="/finanzen/rechnungen/${rechnung.id}"]`)
+    .filter({ visible: true })
+    .first()
+    .click();
+  const url = new RegExp(`/finanzen/rechnungen/${rechnung.id}$`);
+  await expect(page).toHaveURL(url);
+
+  const oeffnen = () => page.getByRole('button', { name: 'Per Mail senden' }).click();
+  const d = dialog(page, `Rechnung ${rechnung.nummer} per Mail senden`);
+  const frage = dialog(page, 'Eingabe verwerfen?');
+  const nachricht = d.getByLabel('Nachricht', { exact: true });
+
+  await oeffnen();
+  await expect(nachricht).not.toHaveValue('');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  await oeffnen();
+  await expect(nachricht).not.toHaveValue('');
+  const text = `${await nachricht.inputValue()}\nE2E Ergänzung`;
+  await nachricht.fill(text);
+
+  const wege: [string, () => Promise<void>][] = [
+    ['X', () => schliessenKreuz(d).click()],
+    ['Escape', () => page.keyboard.press('Escape')],
+    ['Abbrechen', () => d.getByRole('button', { name: 'Abbrechen' }).click()],
+    ['Klick daneben', () => page.mouse.click(5, 450)],
+  ];
+  for (const [weg, schliesse] of wege) {
+    await schliesse();
+    await expect(frage, weg).toBeVisible();
+    await frage.getByRole('button', { name: 'Abbrechen' }).click();
+    await expect(frage, weg).toHaveCount(0);
+    await expect(nachricht, weg).toHaveValue(text);
+  }
+  await page.keyboard.press('Escape');
+  await expect(frage).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(frage).toHaveCount(0);
+  await expect(d).toBeVisible();
+  await expect(nachricht).toHaveValue(text);
+
+  await page.goBack();
+  await expect(frage).toBeVisible();
+  await frage.getByRole('button', { name: 'Weiter bearbeiten' }).click();
+  await expect(frage).toHaveCount(0);
+  await expect(page).toHaveURL(url);
+  await expect(nachricht).toHaveValue(text);
+
+  await d.getByRole('button', { name: 'Abbrechen' }).click();
+  await frage.getByRole('button', { name: 'Verwerfen', exact: true }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/finanzen\/rechnungen$/);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(gesendet).toBe(0);
 });
 
 test('Rechnung als versendet markieren', async ({ page, request }) => {

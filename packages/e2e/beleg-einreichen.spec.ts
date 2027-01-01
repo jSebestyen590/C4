@@ -170,3 +170,77 @@ test('Eingereichten Beleg mit Grund verwerfen', async ({ page, request }) => {
     await zieheZurueck(a, notiz);
   }
 });
+
+const ENTWUERFE = '/api/finanzen/beleg-entwuerfe';
+
+test('Beleg-Entwurf verwerfen', async ({ page, request }) => {
+  const a = api(request);
+  const lauf = suffix();
+  const angelegt = new Set<string>();
+  const neue: string[] = [];
+  const fehlgeschlagen: string[] = [];
+  const istEntwurf = (url: string) => new URL(url).pathname.startsWith(ENTWUERFE);
+  page.on('request', (r) => {
+    if (r.method() === 'POST' && new URL(r.url()).pathname === ENTWUERFE) neue.push(r.url());
+  });
+  page.on('response', (r) => {
+    if (r.request().method() === 'PUT' && istEntwurf(r.url()) && !r.ok())
+      fehlgeschlagen.push(`${r.status()} ${r.url()}`);
+  });
+  page.on('requestfailed', (r) => {
+    if (r.method() === 'PUT' && istEntwurf(r.url())) fehlgeschlagen.push(r.url());
+  });
+
+  const nummer = page.getByRole('textbox', { name: 'Rechnungsnummer' });
+  const knopf = page.getByRole('button', { name: 'Entwurf verwerfen' });
+  const rueckfrage = dialog(page, 'Entwurf verwerfen?');
+  const anlegen = () => page.getByRole('link', { name: 'Beleg anlegen' }).click();
+  const erwarteListe = async () => {
+    await expect(page).toHaveURL(/\/finanzen\/belege$/);
+    await expect(page.getByRole('heading', { name: 'Belege', exact: true })).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByText(/fehlgeschlagen|konnte nicht/)).toHaveCount(0);
+  };
+  const entwurfId = async () => {
+    await expect(page).toHaveURL(/\/finanzen\/belege\/entwurf\/[^/]+$/);
+    const id = page.url().split('/').pop()!;
+    angelegt.add(id);
+    return id;
+  };
+  const verwerfen = async (id: string) => {
+    await knopf.click();
+    await rueckfrage.getByRole('button', { name: 'Verwerfen', exact: true }).click();
+    await erwarteListe();
+    const antwort = await request.get(`${ENTWUERFE}/${id}`, {
+      headers: { authorization: `Bearer ${zugangstoken()}` },
+    });
+    expect(antwort.status()).toBe(404);
+    angelegt.delete(id);
+  };
+
+  try {
+    await page.goto('finanzen/belege');
+    // Sofort verwerfen: noch nichts gespeichert, also keine Rückfrage und kein Entwurf.
+    await anlegen();
+    await nummer.fill(`E2E sofort ${lauf}`);
+    await knopf.click();
+    await erwarteListe();
+    expect(neue).toHaveLength(0);
+
+    await anlegen();
+    await nummer.fill(`E2E auto ${lauf}`);
+    const erster = await entwurfId();
+    await nummer.pressSequentially(' weiter');
+    await verwerfen(erster);
+    expect(fehlgeschlagen).toEqual([]);
+
+    await anlegen();
+    await nummer.fill(`E2E neu ${lauf}`);
+    await verwerfen(await entwurfId());
+    expect(fehlgeschlagen).toEqual([]);
+    // Je ein Entwurf für „auto“ und „neu“, keiner für „sofort“.
+    expect(neue).toHaveLength(2);
+  } finally {
+    for (const id of angelegt) await a.loesche(`${ENTWUERFE}/${id}`);
+  }
+});
