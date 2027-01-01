@@ -259,6 +259,8 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
   const { can } = useAuth();
   const timer = useRef<number | undefined>(undefined);
   const kette = useRef<Promise<unknown>>(Promise.resolve());
+  // Set while (and after) the draft is discarded: no save may start then.
+  const verwirft = useRef(false);
   const wurzel = useRef<HTMLDivElement>(null);
   const theme = useMantineTheme();
   // From md: three item tables; below: item cards.
@@ -292,6 +294,7 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
 
   const speichernJetzt = (): Promise<boolean> => {
     window.clearTimeout(timer.current);
+    if (verwirft.current) return Promise.resolve(false);
     const lauf = kette.current.then(async () => {
       const f = formRef.current;
       if (!f) return true;
@@ -325,7 +328,7 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
           entwurfId.current = neu.id;
           lokalLoeschen(NEU);
           if (formRef.current !== f) lokalSpeichern(lokalSchluessel(neu.id), formRef.current);
-          if (!verlassen.current)
+          if (!verlassen.current && !verwirft.current)
             warnung.ohneWarnung(() => void navigate(belegEntwurfPfad(neu.id), { replace: true }));
         }
         setSpeicherFehler(null);
@@ -388,6 +391,62 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
     timer.current = window.setTimeout(() => void speichernJetzt(), AUTOSPEICHERN_MS);
   };
   useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  /**
+   * Discards the draft without racing the autosave: a running save finishes first, no new one starts.
+   * If the request fails, autosave resumes and what is not saved yet is saved again.
+   */
+  const ohneAutospeichern = async (verwerfenAnfrage: (id: string) => Promise<unknown>) => {
+    verwirft.current = true;
+    window.clearTimeout(timer.current);
+    try {
+      await kette.current;
+      // Read the id only now: the save just awaited may have set it. Without one there is nothing
+      // to discard on the server.
+      if (entwurfId.current) await verwerfenAnfrage(entwurfId.current);
+    } catch (e) {
+      verwirft.current = false;
+      void speichernJetzt();
+      throw e;
+    }
+  };
+
+  /** Cleans up after the draft was discarded; the next navigation is not blocked. */
+  const verworfen = () => {
+    lokalLoeschen(NEU, lokalSchluessel(entwurfId.current ?? ''));
+    warnung.abgeschlossen();
+    void qc.invalidateQueries({
+      queryKey: finanzenKeys.alle,
+      predicate: (q) => q.queryKey[1] !== 'belegEntwurf',
+    });
+    setErledigt(true);
+    qc.removeQueries({ queryKey: ['finanzen', 'belegEntwurf'] });
+  };
+
+  const entwurfLoeschen = () =>
+    ohneAutospeichern(async (entwurfsId) =>
+      unwrap(await api.finanzen['beleg-entwuerfe'][':id'].$delete({ param: { id: entwurfsId } })),
+    );
+
+  /** „Entwurf verwerfen“ before the draft is known: a running first save may still create it. */
+  const neuenEntwurfVerwerfen = async () => {
+    if (verwirft.current) return;
+    try {
+      await entwurfLoeschen();
+    } catch (e) {
+      notifications.show({
+        color: 'red',
+        message: fehlerText(e, 'Der Entwurf konnte nicht verworfen werden.'),
+      });
+      // The save created the draft but its navigation was held back: catch up.
+      const angelegt = entwurfId.current;
+      if (angelegt)
+        warnung.ohneWarnung(() => void navigate(belegEntwurfPfad(angelegt), { replace: true }));
+      return;
+    }
+    verworfen();
+    void navigate('/finanzen/belege', { replace: true });
+  };
 
   const buchen = useMutation({
     meta: { eigeneFehlermeldung: true },
@@ -1365,8 +1424,7 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
                     color="red"
                     onClick={() => {
                       if (entwurfId.current) return setVerwerfen(true);
-                      lokalLoeschen(NEU);
-                      void navigate('/finanzen/belege');
+                      void neuenEntwurfVerwerfen();
                     }}
                   >
                     Entwurf verwerfen
@@ -1463,20 +1521,8 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
             bestaetigenText="Verwerfen"
             onClose={() => setVerwerfen(false)}
             onBestaetigt={async () => {
-              await unwrap(
-                await api.finanzen['beleg-entwuerfe'][':id'].$delete({
-                  param: { id: entwurfId.current! },
-                }),
-              );
-              window.clearTimeout(timer.current);
-              lokalLoeschen(NEU, lokalSchluessel(entwurfId.current ?? ''));
-              warnung.abgeschlossen();
-              void qc.invalidateQueries({
-                queryKey: finanzenKeys.alle,
-                predicate: (q) => q.queryKey[1] !== 'belegEntwurf',
-              });
-              setErledigt(true);
-              qc.removeQueries({ queryKey: ['finanzen', 'belegEntwurf'] });
+              await entwurfLoeschen();
+              verworfen();
               void navigate('/finanzen/belege', { replace: true });
             }}
           >
@@ -1490,21 +1536,15 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
           <BelegVerwerfenDialog
             onClose={() => setEinreichungVerwerfen(false)}
             onVerwerfen={async (grund) => {
-              await unwrap(
-                await api.finanzen['beleg-entwuerfe'][':id'].verwerfen.$post({
-                  param: { id: entwurfId.current! },
-                  json: { grund },
-                }),
+              await ohneAutospeichern(async (entwurfsId) =>
+                unwrap(
+                  await api.finanzen['beleg-entwuerfe'][':id'].verwerfen.$post({
+                    param: { id: entwurfsId },
+                    json: { grund },
+                  }),
+                ),
               );
-              window.clearTimeout(timer.current);
-              lokalLoeschen(NEU, lokalSchluessel(entwurfId.current ?? ''));
-              warnung.abgeschlossen();
-              void qc.invalidateQueries({
-                queryKey: finanzenKeys.alle,
-                predicate: (q) => q.queryKey[1] !== 'belegEntwurf',
-              });
-              setErledigt(true);
-              qc.removeQueries({ queryKey: ['finanzen', 'belegEntwurf'] });
+              verworfen();
               notifications.show({ color: 'green', message: 'Der Beleg wurde verworfen.' });
               const weiter = await weiterZu(entwurfId.current);
               if (weiter !== null) neuerDurchlauf();

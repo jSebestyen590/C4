@@ -113,7 +113,8 @@ export function GuvTab() {
       />
       <Text size="sm" c="dimmed">
         Erlöse und Aufwand {brutto ? 'brutto (inkl. Umsatzsteuer)' : 'netto (ohne Umsatzsteuer)'}{' '}
-        nach Buchungsdatum.
+        nach Buchungsdatum. Auslagen zählen mit dem Datum der Erstattung, noch nicht erstattete
+        fehlen.
         <InfoHinweis feld="G+V" text={HILFE.auswertungen.guv} />
       </Text>
       {q.isPending && f.filter && <Loader m="md" aria-label="Auswertung wird geladen" />}

@@ -159,7 +159,7 @@ interface FakeErstattung {
 
 /** Map-backed Belege store for tests; mirrors `createBelegeStore`. */
 export function createFakeBelegeStore(k: BelegeFakeKern): BelegeStore &
-  Pick<AuswertungenStore, 'auswertungAuslagen' | 'auswertungEuerAuslagen'> & {
+  Pick<AuswertungenStore, 'auswertungAuslagen' | 'auswertungAuslagenVerschiebung'> & {
     /** Seq of the active Erstattung covering the Auslage Beleg booked as `buchungId`, if any. */
     aktiveErstattungSeq(buchungId: string): number | null;
   } {
@@ -461,7 +461,7 @@ export function createFakeBelegeStore(k: BelegeFakeKern): BelegeStore &
   };
 
   const store: BelegeStore &
-    Pick<AuswertungenStore, 'auswertungAuslagen' | 'auswertungEuerAuslagen'> & {
+    Pick<AuswertungenStore, 'auswertungAuslagen' | 'auswertungAuslagenVerschiebung'> & {
       aktiveErstattungSeq(buchungId: string): number | null;
     } = {
     aktiveErstattungSeq(buchungId) {
@@ -497,7 +497,7 @@ export function createFakeBelegeStore(k: BelegeFakeKern): BelegeStore &
           };
         });
     },
-    async auswertungEuerAuslagen(von, bis) {
+    async auswertungAuslagenVerschiebung(von, bis) {
       const auslagen = new Map(
         belege
           .filter((b) => b.zahlweg === 'auslage' && b.summeCent !== 0)

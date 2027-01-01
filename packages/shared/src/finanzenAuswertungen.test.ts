@@ -7,7 +7,7 @@ import {
   ustAbschlussLabel,
   einkaufAuswertung,
   euerAuswertung,
-  euerZeilen,
+  auswertungsZeilen,
   eventEinnahmen,
   eventVerlauf,
   guvAuswertung,
@@ -387,7 +387,7 @@ describe('euerAuswertung', () => {
   });
 });
 
-describe('euerZeilen', () => {
+describe('auswertungsZeilen', () => {
   const beleg = (buchungId: string, cent: number, p: Partial<AuswertungZeile> = {}) =>
     zeile({
       buchungId,
@@ -405,7 +405,7 @@ describe('euerZeilen', () => {
 
   it('moves the Beleg lines to the Erstattung date and negates them for its Storno', () => {
     const storno = beleg('s', -1_100, { stornoVon: 'a', datum: '2027-01-05' });
-    const ergebnis = euerZeilen([a, negativ, bank, storno], {
+    const ergebnis = auswertungsZeilen([a, negativ, bank, storno], {
       belegBuchungIds: ['a', 'n'],
       erstattungen: [
         { datum: '2027-02-01', vorzeichen: 1, belegBuchungIds: ['a', 'n'] },
@@ -425,7 +425,7 @@ describe('euerZeilen', () => {
 
   it('keeps lines without tax without tax when negating', () => {
     const ohne = zeile({ buchungId: 'o', betragCent: 500 });
-    const [z] = euerZeilen([], {
+    const [z] = auswertungsZeilen([], {
       belegBuchungIds: ['o'],
       erstattungen: [{ datum: '2027-03-01', vorzeichen: -1, belegBuchungIds: ['o'] }],
       belegZeilen: [ohne],

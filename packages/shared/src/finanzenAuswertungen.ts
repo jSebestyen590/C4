@@ -27,7 +27,7 @@ import {
 // The API store delivers raw rows, all calculation is done here (pure functions, shared by the real
 // store, the fake and the CSV export in the browser). Money is whole cents. The date basis is the
 // Buchungsdatum (Ist-Prinzip); Stornos are plain bookings with their own date and cancel out.
-// Exception: in the EÜR an Auslage counts when it is reimbursed (see `euerZeilen`).
+// Exception: in USt, G+V and EÜR an Auslage counts when it is reimbursed (see `auswertungsZeilen`).
 
 // ----- Zeiträume
 
@@ -172,6 +172,8 @@ export interface AuswertungZeile {
   steuerCent: number | null;
   steuersatz: number | null;
   steuerArt: SteuerArt;
+  /** Date that decides Regel/ermäßigt where it differs from `datum` (moved Auslagen). */
+  steuersatzDatum?: string;
 }
 
 /** The accounts the G+V and EÜR need. */
@@ -315,7 +317,7 @@ export function ustAuswertung(
     if (z.kontoId === UST_FINANZAMT_KONTO_ID) ziel.voraus += z.betragCent;
     if (z.steuerArt === 'keine') continue;
     const satz = z.steuersatz ?? 0;
-    const am = steuersaetzeAm(saetze, z.datum);
+    const am = steuersaetzeAm(saetze, z.steuersatzDatum ?? z.datum);
     const art: UstSatzArt =
       satz === am.regel ? 'regel' : satz === am.ermaessigt ? 'ermaessigt' : 'sonstige';
     let zeile = ziel.zeilen.get(satz);
@@ -341,7 +343,7 @@ export function ustAuswertung(
     if (z.steuerArt !== 'ust') continue;
     const schluessel = zeitraumSchluessel(z.datum, intervall);
     if (!jeZeitraum.has(schluessel)) continue;
-    const am = steuersaetzeAm(saetze, z.datum);
+    const am = steuersaetzeAm(saetze, z.steuersatzDatum ?? z.datum);
     const satz = z.steuersatz ?? 0;
     const k = kz.get(schluessel) ?? { kz81: 0, kz81Ust: 0, kz86: 0, kz86Ust: 0 };
     if (satz === am.regel) {
@@ -564,11 +566,11 @@ export interface EuerAuswertungDto {
   ueberschussCent: number;
 }
 
-/** What the EÜR needs to move Auslagen from the Beleg date to the Erstattung date. */
-export interface EuerAuslagenRoh {
+/** What USt, G+V and EÜR need to move Auslagen from the Beleg date to the Erstattung date. */
+export interface AuslagenVerschiebungRoh {
   /** Buchung ids of all Auslage-Belege with sum <> 0 (reimbursed or not). */
   belegBuchungIds: readonly string[];
-  /** Erstattungen booked (+1) or reversed (-1) in the year, dated by that Buchung. */
+  /** Erstattungen booked (+1) or reversed (-1) in the range, dated by that Buchung. */
   erstattungen: readonly {
     datum: string;
     vorzeichen: 1 | -1;
@@ -581,13 +583,14 @@ export interface EuerAuslagenRoh {
 const negiert = (cent: number | null): number | null => (cent === null ? null : 0 - cent);
 
 /**
- * The lines the EÜR counts (Abfluss-Prinzip for Auslagen): the Buchungen of Auslage-Belege and their
- * Stornos are left out; instead the Beleg lines count with the date of the Erstattung, and with the
- * opposite sign with the date of its Storno (so earlier years never change).
+ * The lines USt, G+V and EÜR count (Abfluss-Prinzip for Auslagen): the Buchungen of Auslage-Belege
+ * and their Stornos are left out; instead the Beleg lines count with the date of the Erstattung, and
+ * with the opposite sign with the date of its Storno (so earlier periods never change). The tax rate
+ * stays the one of the Beleg date (`steuersatzDatum`).
  */
-export function euerZeilen(
+export function auswertungsZeilen(
   zeilen: readonly AuswertungZeile[],
-  auslagen: EuerAuslagenRoh,
+  auslagen: AuslagenVerschiebungRoh,
 ): AuswertungZeile[] {
   const belege = new Set(auslagen.belegBuchungIds);
   const jeBuchung = new Map<string, AuswertungZeile[]>();
@@ -598,17 +601,17 @@ export function euerZeilen(
   }
   const verschoben = auslagen.erstattungen.flatMap((e) =>
     e.belegBuchungIds.flatMap((id) =>
-      (jeBuchung.get(id) ?? []).map((z) =>
-        e.vorzeichen === 1
-          ? { ...z, datum: e.datum }
+      (jeBuchung.get(id) ?? []).map((z) => {
+        const umdatiert = { ...z, datum: e.datum, steuersatzDatum: z.datum };
+        return e.vorzeichen === 1
+          ? umdatiert
           : {
-              ...z,
-              datum: e.datum,
+              ...umdatiert,
               betragCent: 0 - z.betragCent,
               nettoCent: negiert(z.nettoCent),
               steuerCent: negiert(z.steuerCent),
-            },
-      ),
+            };
+      }),
     ),
   );
   return [

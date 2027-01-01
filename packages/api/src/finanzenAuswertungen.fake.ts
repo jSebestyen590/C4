@@ -39,11 +39,11 @@ export const auswertungZeilenVon = (buchungen: readonly KettenBuchung[]): Auswer
 
 /**
  * Map-backed Auswertungen store for tests: the raw rows come from the journal fake. The Belege fake
- * delivers `auswertungAuslagen` and `auswertungEuerAuslagen` (it holds the Belege and Erstattungen).
+ * delivers `auswertungAuslagen` and `auswertungAuslagenVerschiebung` (it holds the Belege and Erstattungen).
  */
 export function createFakeAuswertungenStore(
   k: AuswertungenFakeKern,
-): Omit<AuswertungenStore, 'auswertungAuslagen' | 'auswertungEuerAuslagen'> {
+): Omit<AuswertungenStore, 'auswertungAuslagen' | 'auswertungAuslagenVerschiebung'> {
   const zeilen = (von: string, bis: string): AuswertungZeile[] =>
     auswertungZeilenVon(k.buchungen.filter((b) => b.datum >= von && b.datum <= bis));
 

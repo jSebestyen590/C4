@@ -54,9 +54,8 @@ export function EuerTab() {
     <Stack gap="md">
       <JahrLeiste f={f} csv={d ? () => csvHerunterladen('euer', f.jahr, csvDaten(d)) : null} />
       <Text size="sm" c="dimmed">
-        Einnahmen und Ausgaben nach Buchungsdatum. Auslagen zählen im Jahr der Erstattung, nicht des
-        Belegs. Noch nicht erstattete Auslagen fehlen hier, die EÜR kann deshalb von der G+V
-        abweichen.
+        Einnahmen und Ausgaben nach Buchungsdatum. Auslagen zählen mit dem Datum der Erstattung,
+        noch nicht erstattete fehlen.
         <InfoHinweis feld="EÜR" text={HILFE.auswertungen.euer} />
       </Text>
       {q.isPending && f.zahl !== null && <Loader m="md" aria-label="Auswertung wird geladen" />}

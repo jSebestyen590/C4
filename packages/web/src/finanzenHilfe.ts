@@ -1,3 +1,18 @@
+const KASSEN_SPALTEN = {
+  wert: 'Wert: die Münze oder der Schein.',
+  bestand:
+    'Bestand: so viel müsste laut Buchhaltung in der Kasse sein. Rot und fett heißt: weicht vom Grundbestand ab.',
+  grundbestand: 'Grundbestand: so viel soll in der Kasse sein, wenn sie rausgeht.',
+  soll: 'Soll: was bei der letzten Dienst-Zählung in der Kasse war. Ohne Zählung seit der letzten Abrechnung ist es der Bestand.',
+  ist: 'Ist: zähle die Kasse durch und trage ein, was wirklich drin ist. Leere Felder zählen als 0.',
+  transfer:
+    'Transfer: was ins Ziel-Fach geht (positiv) oder von dort kommt (negativ). Wird automatisch berechnet.',
+  danach: 'Kasse danach: was nach dem Transfer in der Kasse bleibt.',
+};
+
+const spaltenText = (spalten: readonly (keyof typeof KASSEN_SPALTEN)[]): string =>
+  spalten.map((s) => KASSEN_SPALTEN[s]).join('\n');
+
 /**
  * Explanations for Finanzen fields (shown by `InfoHinweis`). Central on purpose: the Finanzer:in
  * changes often and the knowledge must stay in the app. Every slice adds its texts here. Based on
@@ -83,15 +98,17 @@ export const HILFE = {
       'Bei Events dieser Kategorien ist die Kasse automatisch vorgesehen und wartet am Event auf ihre Zählung. Das gilt für alle Events, auch für schon angelegte, solange die Finanzer:in die Kassen eines Events nicht selbst festlegt.',
     dienstZaehlung:
       'Wer Dienst hat, kann die Kasse am Event zählen. Das ist unverbindlich: Es dient nur der Übersicht und der Zuordnung der Einnahmen zu Events und löst keine Buchung aus. Zählst du eine Kasse mehrfach, zählt die neueste Zählung.',
-    spalten: [
-      'Wert: die Münze oder der Schein.',
-      'Bestand: so viel müsste laut Buchhaltung in der Kasse sein. Rot und fett heißt: weicht vom Grundbestand ab.',
-      'Grundbestand: so viel soll in der Kasse sein, wenn sie rausgeht.',
-      'Soll: was bei der letzten Dienst-Zählung in der Kasse war. Ohne Zählung seit der letzten Abrechnung ist es der Bestand.',
-      'Ist: zähle die Kasse durch und trage ein, was wirklich drin ist. Leere Felder zählen als 0.',
-      'Transfer: was ins Ziel-Fach geht (positiv) oder von dort kommt (negativ). Wird automatisch berechnet.',
-      'Kasse danach: was nach dem Transfer in der Kasse bleibt.',
-    ].join('\n'),
+    spalten: spaltenText(['wert', 'bestand', 'grundbestand', 'soll', 'ist', 'transfer', 'danach']),
+    // Phone order of the table: „Ist“ right next to „Wert“.
+    spaltenSchmal: spaltenText([
+      'wert',
+      'ist',
+      'bestand',
+      'grundbestand',
+      'soll',
+      'transfer',
+      'danach',
+    ]),
     einnahme:
       'Die Einnahme ist Ist minus Bestand laut Buchhaltung. Sie darf auch negativ sein und wird als ein Erlös gebucht.',
     fehlbestand:
@@ -120,7 +137,7 @@ export const HILFE = {
   },
   auswertungen: {
     istPrinzip:
-      'Alle Auswertungen rechnen nach dem Buchungsdatum (Ist-Prinzip): Ein Betrag zählt in dem Zeitraum, in dem er gebucht wurde (Ausnahme: In der EÜR zählen Auslagen erst mit der Erstattung). Stornos zählen mit ihrem eigenen Datum und heben die ursprüngliche Buchung auf. Events werden nach dem Beginn des Events zugeordnet, der Einkauf nach dem Belegdatum.',
+      'Alle Auswertungen rechnen nach dem Buchungsdatum (Ist-Prinzip): Ein Betrag zählt in dem Zeitraum, in dem er gebucht wurde (Ausnahme: In USt, G+V und EÜR zählen Auslagen mit dem Datum der Erstattung, noch nicht erstattete fehlen). Stornos zählen mit ihrem eigenen Datum und heben die ursprüngliche Buchung auf. Events werden nach dem Beginn des Events zugeordnet, der Einkauf nach dem Belegdatum.',
     zeitraum:
       'Von- und Bis-Tag (Buchungsdatum, beide einschließlich), höchstens 10 Jahre. Das Intervall bestimmt, ob die Zeiträume als Monate, Quartale oder Jahre getrennt werden.',
     events:
@@ -140,8 +157,8 @@ export const HILFE = {
       'Die Umsatzsteuererklärung für das Jahr zeigt in ELSTER keine Kennzahlen: Wähle dafür den Intervall „Jahr“.',
     erklaerung:
       'Die Feldnamen der Umsatzsteuererklärung für das Jahr in ELSTER, mit den Werten des Jahres. Das Vorauszahlungssoll ist, was du im Jahr ans Finanzamt gezahlt hast (abzüglich Erstattungen). Der Abschluss ist Umsatzsteuer minus Vorsteuer minus Vorauszahlungen: positiv eine Abschlusszahlung, negativ eine Erstattung.',
-    guv: 'Erlöse und Aufwand je Konto und Zeitraum, nach dem Buchungsdatum. Brutto ist der Betrag inklusive Umsatzsteuer, netto ohne Umsatzsteuer. Oberkonten enthalten ihre Unterkonten. Das Ergebnis ist Erlöse minus Aufwand: positiv ein Gewinn (Überschuss), negativ ein Verlust (Fehlbetrag).',
-    euer: 'Die Einnahmen-Überschuss-Rechnung eines Jahres nach Ist-Prinzip. Die Konten werden im Kontenplan den Zeilen zugeordnet. Konten ohne Zeile stehen unter „Nicht zugeordnet“ und fehlen in den Summen. Vereinnahmte Umsatzsteuer und gezahlte Vorsteuer werden aus den Steuerangaben der Buchungen berechnet.\n\nAuslagen zählen im Jahr der Erstattung, nicht des Belegs, auch ihre Vorsteuer. Noch nicht erstattete Auslagen fehlen hier; wird eine Erstattung storniert, zählt das als Minus im Jahr des Stornos. Deshalb kann das Ergebnis von der G+V abweichen.',
+    guv: 'Erlöse und Aufwand je Konto und Zeitraum, nach dem Buchungsdatum. Auslagen zählen mit dem Datum der Erstattung, noch nicht erstattete fehlen. Brutto ist der Betrag inklusive Umsatzsteuer, netto ohne Umsatzsteuer. Oberkonten enthalten ihre Unterkonten. Das Ergebnis ist Erlöse minus Aufwand: positiv ein Gewinn (Überschuss), negativ ein Verlust (Fehlbetrag).',
+    euer: 'Die Einnahmen-Überschuss-Rechnung eines Jahres nach Ist-Prinzip. Die Konten werden im Kontenplan den Zeilen zugeordnet. Konten ohne Zeile stehen unter „Nicht zugeordnet“ und fehlen in den Summen. Vereinnahmte Umsatzsteuer und gezahlte Vorsteuer werden aus den Steuerangaben der Buchungen berechnet.\n\nAuslagen zählen im Jahr der Erstattung, nicht des Belegs, auch ihre Vorsteuer. Noch nicht erstattete Auslagen fehlen hier; wird eine Erstattung storniert, zählt das als Minus im Jahr des Stornos.',
     durchschnittspreis:
       'Der Durchschnittspreis ist der Betrag aller Einkäufe der Ware im gewählten Zeitraum (Von Jahr bis Bis Jahr; je nach Auswahl brutto inklusive Umsatzsteuer oder netto) geteilt durch die eingekaufte Menge (ohne Pfand). Eine Ware, die in verschiedenen Einheiten gekauft wurde, steht je Einheit in einer eigenen Zeile.',
     pfandsaldo:

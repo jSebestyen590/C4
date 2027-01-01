@@ -4,7 +4,7 @@ import {
   type AuslageAuswertungRoh,
   type AuswertungKonto,
   type AuswertungZeile,
-  type EuerAuslagenRoh,
+  type AuslagenVerschiebungRoh,
   type EinkaufAliasRoh,
   type EinkaufPostenRoh,
   type EventEinnahmeRoh,
@@ -36,8 +36,8 @@ import {
 export interface AuswertungenStore {
   /** Journal lines of the Buchungen with `von <= datum <= bis`, including Stornos. */
   auswertungZeilen(von: string, bis: string): Promise<AuswertungZeile[]>;
-  /** Auslage-Belege and the Erstattungen booked or reversed in `von..bis`, for the EÜR. */
-  auswertungEuerAuslagen(von: string, bis: string): Promise<EuerAuslagenRoh>;
+  /** Auslage-Belege and the Erstattungen booked or reversed in `von..bis`, for USt, G+V and EÜR. */
+  auswertungAuslagenVerschiebung(von: string, bis: string): Promise<AuslagenVerschiebungRoh>;
   auswertungKonten(): Promise<AuswertungKonto[]>;
   auswertungSteuersaetze(): Promise<Pick<SteuersatzZeitraum, 'ab' | 'regel' | 'ermaessigt'>[]>;
   /** Event revenue (bar, karte) of events starting in `von..bis` (Berlin date); cancelled sources left out. */
@@ -168,7 +168,7 @@ export function createAuswertungenStore(db: Db): AuswertungenStore {
       return zeilenAbfrage().where(between(finBuchungen.datum, von, bis));
     },
 
-    async auswertungEuerAuslagen(von, bis) {
+    async auswertungAuslagenVerschiebung(von, bis) {
       const auslage = and(eq(finBelege.zahlweg, 'auslage'), sql`${finBelege.summeCent} <> 0`);
       const [belege, gebucht, storniert] = await Promise.all([
         db.select({ buchungId: finBelege.buchungId }).from(finBelege).where(auslage),
@@ -177,7 +177,7 @@ export function createAuswertungenStore(db: Db): AuswertungenStore {
           .from(finErstattungen)
           .innerJoin(finBuchungen, eq(finBuchungen.id, finErstattungen.buchungId))
           .where(between(finBuchungen.datum, von, bis)),
-        // Storno Buchungen of the year that reverse an Erstattung.
+        // Storno Buchungen of the range that reverse an Erstattung.
         db
           .select({ id: finErstattungen.id, datum: finBuchungen.datum })
           .from(finBuchungen)

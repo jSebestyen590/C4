@@ -287,7 +287,8 @@ export function UstTab() {
         csv={d ? () => csvHerunterladen('ust', `${f.von}_${f.bis}`, csvDaten(d)) : null}
       />
       <Text size="sm" c="dimmed">
-        Nach Buchungsdatum (Ist-Prinzip).
+        Nach Buchungsdatum (Ist-Prinzip). Auslagen zählen mit dem Datum der Erstattung, noch nicht
+        erstattete fehlen.
         <InfoHinweis feld="Ist-Prinzip" text={HILFE.auswertungen.istPrinzip} />
       </Text>
       {q.isPending && f.filter && <Loader m="md" aria-label="Auswertung wird geladen" />}

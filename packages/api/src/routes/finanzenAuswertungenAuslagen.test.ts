@@ -4,7 +4,7 @@ import { makeApp, bearer } from '../test/appTestHelfer';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Dto = Record<string, any>;
 
-describe('EÜR: Auslagen count in the year of the Erstattung', () => {
+describe('USt, G+V and EÜR: Auslagen count with the date of the Erstattung', () => {
   afterEach(() => vi.useRealTimers());
 
   async function setup() {
@@ -149,17 +149,84 @@ describe('EÜR: Auslagen count in the year of the Erstattung', () => {
     expect(await t.euer(2028)).toEqual([0, 0]);
   });
 
-  it('leaves Belege paid by bank, G+V and USt on the Beleg date', async () => {
+  /** G+V Aufwand and USt Vorsteuer (Kz 66) per month of a year. */
+  const monate = async (t: Awaited<ReturnType<typeof setup>>, jahr: number) => {
+    const zeitraum = `?von=${jahr}-01-01&bis=${jahr}-12-31&intervall=monat`;
+    const guv = await t.ok('GET', `/auswertungen/guv${zeitraum}`);
+    const ust = await t.ok('GET', `/auswertungen/ust${zeitraum}`);
+    return {
+      aufwand: guv.summen.aufwandCent as number[],
+      vorsteuer: ust.zeitraeume.map((z: Dto) => z.kennzahlen.kz66Cent) as number[],
+    };
+  };
+  const leer = () => Array<number>(12).fill(0);
+  const imMonat = (monat: number, cent: number) => leer().map((_, i) => (i === monat ? cent : 0));
+
+  it('leaves Belege paid by bank on the Beleg date', async () => {
     const t = await setup();
     await t.beleg({ zahlweg: 'bank', mitgliedId: null, bezahldatum: '2027-01-06' });
-    const b = await t.beleg();
-    await t.erstatten('2028-01-10', b);
     expect(await t.euer(2027)).toEqual([1000, 190]);
-    expect(await t.euer(2028)).toEqual([1000, 190]);
-    const zeitraum = '?von=2027-01-01&bis=2028-12-31&intervall=jahr';
-    const guv = await t.ok('GET', `/auswertungen/guv${zeitraum}`);
-    expect(guv.aufwand).toMatchObject([{ kontoId: t.kat, werteCent: [2000, 0] }]);
-    const ust = await t.ok('GET', `/auswertungen/ust${zeitraum}`);
-    expect(ust.zeitraeume.map((z: Dto) => z.kennzahlen.kz66Cent)).toEqual([380, 0]);
+    expect(await monate(t, 2027)).toEqual({
+      aufwand: imMonat(0, 1000),
+      vorsteuer: imMonat(0, 190),
+    });
+  });
+
+  it('counts in G+V and USt in the month of the Erstattung, not of the Beleg', async () => {
+    const t = await setup();
+    const b = await t.beleg();
+    await t.erstatten('2028-03-10', b);
+    expect(await monate(t, 2027)).toEqual({ aufwand: leer(), vorsteuer: leer() });
+    expect(await monate(t, 2028)).toEqual({
+      aufwand: imMonat(2, 1000),
+      vorsteuer: imMonat(2, 190),
+    });
+  });
+
+  it('leaves an open Auslage out of G+V and USt', async () => {
+    const t = await setup();
+    await t.beleg();
+    for (const jahr of [2027, 2028])
+      expect(await monate(t, jahr)).toEqual({ aufwand: leer(), vorsteuer: leer() });
+  });
+
+  it('counts the Storno of an Erstattung negatively in its month', async () => {
+    const t = await setup();
+    const b = await t.beleg();
+    const erstattung = await t.erstatten('2028-01-10', b);
+    await t.storno(erstattung.buchungId, '2028-05-10');
+    expect(await monate(t, 2028)).toEqual({
+      aufwand: imMonat(0, 1000).map((w, i) => (i === 4 ? -1000 : w)),
+      vorsteuer: imMonat(0, 190).map((w, i) => (i === 4 ? -190 : w)),
+    });
+  });
+
+  it('gives the same Aufwand, Vorsteuer and Umsatzsteuer in G+V, USt and EÜR', async () => {
+    const t = await setup();
+    await t.beleg({ zahlweg: 'bank', mitgliedId: null, bezahldatum: '2027-01-06' });
+    const [b1, b2, b3] = [await t.beleg(), await t.beleg(), await t.beleg()];
+    await t.beleg(); // stays open
+    await t.erstatten('2027-02-10', b1);
+    await t.erstatten('2028-02-10', b2);
+    const erstattung = await t.erstatten('2028-03-10', b3);
+    await t.storno(erstattung.buchungId, '2028-04-10');
+    for (const jahr of [2027, 2028]) {
+      const zeitraum = `?von=${jahr}-01-01&bis=${jahr}-12-31&intervall=jahr`;
+      const euer = await t.ok('GET', `/auswertungen/euer?jahr=${jahr}`);
+      const netto = await t.ok('GET', `/auswertungen/guv${zeitraum}&betrag=netto`);
+      const brutto = await t.ok('GET', `/auswertungen/guv${zeitraum}&betrag=brutto`);
+      const ust = await t.ok('GET', `/auswertungen/ust${zeitraum}`);
+      const zeile = (name: string) =>
+        euer.zeilen.find((z: Dto) => z.zeile === name)?.betragCent ?? 0;
+      const vorsteuer = zeile('vorsteuer_gezahlt') as number;
+      const umsatzsteuer = zeile('umsatzsteuer_vereinnahmt') as number;
+      const ustZeilen = ust.zeitraeume[0].zeilen as Dto[];
+      expect(ustZeilen.reduce((s, z) => s + z.vorsteuerCent, 0)).toBe(vorsteuer);
+      expect(ustZeilen.reduce((s, z) => s + z.ustCent, 0)).toBe(umsatzsteuer);
+      expect(netto.gesamt.aufwandCent).toBe(euer.summeAusgabenCent - vorsteuer);
+      expect(netto.gesamt.erloeseCent).toBe(euer.summeEinnahmenCent - umsatzsteuer);
+      expect(netto.gesamt.ergebnisCent).toBe(euer.ueberschussCent - umsatzsteuer + vorsteuer);
+      expect(brutto.gesamt.aufwandCent).toBe(netto.gesamt.aufwandCent + vorsteuer);
+    }
   });
 });
