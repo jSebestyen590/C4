@@ -1,8 +1,8 @@
 import { Extension, mergeAttributes, Node } from '@tiptap/react';
 import { ListItem } from '@tiptap/extension-list';
-import { Plugin, PluginKey, Selection, type Transaction } from '@tiptap/pm/state';
+import { Plugin, PluginKey, Selection, TextSelection, type Transaction } from '@tiptap/pm/state';
 import type { Node as PmNode } from '@tiptap/pm/model';
-import { Decoration, DecorationSet } from '@tiptap/pm/view';
+import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import {
   BAUSTEIN_TYPEN,
   BILD_TYP,
@@ -102,6 +102,36 @@ export const ProtokollDokumentKnoten = Node.create({
 });
 
 /**
+ * The cursor for a click on the heading of the section at `pos`: its first own line of text, so that what is
+ * inserted there belongs to the section and not to the notes of a Baustein. Without one: the nearest place.
+ */
+export function abschnittCursor(doc: PmNode, pos: number): Selection {
+  const abschnitt = doc.nodeAt(pos);
+  let kind = pos + 1;
+  for (let i = 0; abschnitt && i < abschnitt.childCount; i++) {
+    if (abschnitt.child(i).isTextblock) return TextSelection.create(doc, kind + 1);
+    kind += abschnitt.child(i).nodeSize;
+  }
+  return Selection.near(doc.resolve(pos + 1));
+}
+
+/**
+ * A click on a section heading. The heading is not part of the text, so the browser would only focus the
+ * editor and leave the cursor where it was (at first: the document start, i.e. "Vergangenes").
+ */
+function titelKlick(view: EditorView, event: MouseEvent): boolean {
+  if (!view.editable || event.button !== 0 || !(event.target instanceof Element)) return false;
+  const titel = event.target.closest('.protokoll-abschnitt-titel');
+  const inhalt = titel?.parentElement?.querySelector(':scope > .protokoll-abschnitt-inhalt');
+  if (!inhalt || !view.dom.contains(inhalt)) return false;
+  event.preventDefault();
+  const pos = view.state.doc.resolve(view.posAtDOM(inhalt, 0)).before(1);
+  view.dispatch(view.state.tr.setSelection(abschnittCursor(view.state.doc, pos)));
+  view.focus();
+  return true;
+}
+
+/**
  * One fixed section. Its heading is rendered by `renderHTML` outside of the content hole, so it is not
  * part of the text. `isolating` keeps joins (Backspace/Delete at a boundary) and lifts from crossing it.
  */
@@ -112,6 +142,10 @@ export const AbschnittKnoten = Node.create({
   selectable: false,
   draggable: false,
   defining: true,
+
+  addProseMirrorPlugins() {
+    return [new Plugin({ props: { handleDOMEvents: { mousedown: titelKlick } } })];
+  },
 
   addAttributes() {
     return {

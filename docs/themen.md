@@ -116,7 +116,8 @@ durch Protokoll vom …“ bzw. „außerhalb abgeschlossen von … am …“.
   (`einfuegeStelle`, `sitzungsthemaEinfuegen` in `protokoll/einfuegen.ts`): auch verschachtelt (in den Notizen jedes Bausteins mit Freitext,
   auch in einem Thema), nur nicht direkt in den Notizen eines anderen „Eingereichten Themas“; dann hinter den umschließenden Block. Danach
   steht der Cursor in den Notizen des neuen Bausteins, auf dem Handy schließt der Drawer. War der Editor nie fokussiert
-  (`themaEinfuegePosition`): Ende des Abschnitts „Gegenwärtiges“. Kein Slash-Befehl.
+  (`themaEinfuegePosition`): Ende des Abschnitts „Gegenwärtiges“. Ein Klick auf eine
+  Abschnittsüberschrift setzt den Cursor in die erste eigene Textzeile dieses Abschnitts (`titelKlick` in `protokoll/schema.ts`). Kein Slash-Befehl.
 - **Namen ohne Link:** Einreicher:in, „abgeschlossen von …“ und Kommentar-Verfasser:innen sind in der Themen-UI (Liste, Detail, Drawer, Baustein-Karte)
   nur `StatusName` (fett, Statusfarbe), kein Link zur Mitgliederseite.
 - **Thema abschließen** beim Abschließen des Protokolls (`thema.schliessen`): [protokolle/aktionen.md](./protokolle/aktionen.md).
