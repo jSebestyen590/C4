@@ -66,7 +66,7 @@ function ZaehlFormular({
   const qc = useQueryClient();
   const handy = useMediaQuery('(max-width: 48em)');
   const [kasse, setKasse] = useState<string | null>(() =>
-    zaehlVorauswahl(daten?.kassen ?? [], kassen),
+    zaehlVorauswahl(daten?.kassen ?? [], kassen, daten?.gesperrteKontoIds),
   );
   const zaehlungen = daten?.zaehlungen ?? [];
   const [ist, setIst] = useState<Mengen>(() => zaehlungVorbelegung(zaehlungen, kasse).ist);
@@ -146,7 +146,14 @@ function ZaehlFormular({
             label="Kasse"
             data={[
               { value: '', label: 'Kasse wählen', disabled: true },
-              ...kassen.map((k) => ({ value: k.kontoId, label: k.name })),
+              ...kassen.map((k) => {
+                const gesperrt = !!daten?.gesperrteKontoIds.includes(k.kontoId);
+                return {
+                  value: k.kontoId,
+                  label: gesperrt ? `${k.name} – später gezählt` : k.name,
+                  disabled: gesperrt,
+                };
+              }),
             ]}
             value={kasse ?? ''}
             onChange={(e) => {
@@ -327,17 +334,21 @@ function KasseKarte({
   zaehlungen,
   wartet,
   abgelaufen,
+  gesperrt,
 }: Readonly<{
   k: EventKasseDto;
   /** The counts of this Kasse at the event, newest first. */
   zaehlungen: readonly KassenzaehlungDto[];
   wartet: boolean;
   abgelaufen: boolean;
+  /** The Kasse was counted at a later event: it cannot be counted here any more. */
+  gesperrt: boolean;
 }>) {
   const [offen, setOffen] = useState(false);
   const { dienst, abrechnung } = k;
   const dienstZaehlung = zaehlungen.find((z) => z.id === dienst?.zaehlungId);
   const weitere = zaehlungen.filter((z) => z.id !== dienst?.zaehlungId);
+  const zu = abgelaufen || gesperrt;
   return (
     <Paper withBorder p="sm">
       <Stack gap="xs">
@@ -384,12 +395,8 @@ function KasseKarte({
                 <BetragZellen {...dienst} />
               ) : (
                 <Table.Td colSpan={2} ta="right">
-                  <Badge color={wartet && !abgelaufen ? 'yellow' : 'gray'} variant="light">
-                    {abgelaufen
-                      ? 'nicht gezählt'
-                      : wartet
-                        ? 'noch nicht gezählt'
-                        : 'wartet auf Zählung'}
+                  <Badge color={wartet && !zu ? 'yellow' : 'gray'} variant="light">
+                    {zu ? 'nicht gezählt' : wartet ? 'noch nicht gezählt' : 'wartet auf Zählung'}
                   </Badge>
                 </Table.Td>
               )}
@@ -421,6 +428,11 @@ function KasseKarte({
             </Table.Tr>
           </Table.Tbody>
         </Table>
+        {gesperrt && !abgelaufen && !abrechnung && (
+          <Text size="xs" c="dimmed">
+            Schon bei einem späteren Event gezählt, hier nicht mehr zählbar.
+          </Text>
+        )}
         {abrechnung && abrechnung.weitereEvents > 0 && (
           <Text size="xs" c="dimmed">
             *gemeinsam mit{' '}
@@ -498,6 +510,10 @@ export function EventKasse({ event }: Readonly<{ event: EventDto }>) {
   const begonnen = new Date(event.beginn).getTime() <= jetzt;
   const wartet = begonnen && !event.abgesagt;
   const abgelaufen = !kassenzaehlungOffen(event.ende, jetzt);
+  const nurGesperrteFehlen = !!d?.kassen
+    .filter((k) => k.zugewiesen && k.einnahmeCent === null)
+    .every((k) => d.gesperrteKontoIds.includes(k.kontoId));
+  const alleGesperrt = !!d && kassen.data.every((k) => d.gesperrteKontoIds.includes(k.kontoId));
   return (
     <Stack gap="sm">
       <Group justify="space-between" wrap="wrap">
@@ -521,7 +537,7 @@ export function EventKasse({ event }: Readonly<{ event: EventDto }>) {
               leftSection={<IconCash size={18} />}
               onClick={() => setOffen(true)}
               size="md"
-              disabled={daten.isPending || abgelaufen}
+              disabled={daten.isPending || abgelaufen || alleGesperrt}
             >
               Kasse zählen
             </Button>
@@ -537,7 +553,10 @@ export function EventKasse({ event }: Readonly<{ event: EventDto }>) {
       {zaehlbar && d && d.kassen.length === 0 && (
         <Text size="sm" c="dimmed">
           Für dieses Event ist keine Kasse vorgesehen.
-          {!abgelaufen && !event.abgesagt && ' Du kannst trotzdem eine Kasse zählen.'}
+          {!abgelaufen &&
+            !alleGesperrt &&
+            !event.abgesagt &&
+            ' Du kannst trotzdem eine Kasse zählen.'}
         </Text>
       )}
       {d?.kassen.map((k) => (
@@ -547,6 +566,7 @@ export function EventKasse({ event }: Readonly<{ event: EventDto }>) {
           zaehlungen={d.zaehlungen.filter((z) => z.kontoId === k.kontoId)}
           wartet={wartet}
           abgelaufen={abgelaufen}
+          gesperrt={d.gesperrteKontoIds.includes(k.kontoId)}
         />
       ))}
       {d && d.kassen.length > 0 && (
@@ -556,7 +576,7 @@ export function EventKasse({ event }: Readonly<{ event: EventDto }>) {
               <Text fw={700}>Summe Bar-Einnahmen</Text>
               {d.unvollstaendig && (
                 <Text size="xs" c="orange.8">
-                  {abgelaufen
+                  {abgelaufen || nurGesperrteFehlen
                     ? 'Unvollständig: Mindestens eine Kasse wurde nicht gezählt.'
                     : 'Unvollständig: Mindestens eine Kasse fehlt noch.'}
                 </Text>

@@ -15,6 +15,7 @@ import {
   rollenText,
   transferVorschlag,
   type KassenRechnungEingabe,
+  gesperrteKassen,
   kassenzaehlungOffen,
 } from './kassen';
 
@@ -452,6 +453,20 @@ describe('Einnahme eines Events je Kasse', () => {
       unvollstaendig: false,
     });
     expect(eventKassenSumme([])).toEqual({ summeCent: 0, unvollstaendig: false });
+  });
+});
+
+describe('gesperrteKassen', () => {
+  const z = (kontoId: string, tag: number) => ({
+    kontoId,
+    eventBeginn: `2027-01-0${tag}T18:00:00.000Z`,
+  });
+
+  it('sperrt nur Kassen, die bei einem strikt späteren Event gezählt wurden', () => {
+    const zaehlungen = [z('a', 4), z('a', 6), z('a', 7), z('b', 5), z('c', 4)];
+    expect(gesperrteKassen('2027-01-05T18:00:00.000Z', zaehlungen)).toEqual(['a']);
+    expect(gesperrteKassen(new Date('2027-01-07T18:00:00.000Z'), zaehlungen)).toEqual([]);
+    expect(gesperrteKassen('2027-01-01T18:00:00.000Z', [])).toEqual([]);
   });
 });
 

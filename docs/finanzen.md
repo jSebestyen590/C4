@@ -403,8 +403,12 @@ erscheint wie jedes Fach unter „Bargeld“ und wird mit Umbuchen gefüllt. Rei
   **unverbindlich**: keine Buchung, nur Übersicht und Zuordnung der Einnahmen zu Events (`fin_kassenzaehlungen`, nur INSERT,
   Event Pflicht, nicht abgesagt). **Frist:** zählbar bis einschließlich 7 Tage nach dem Ende des Events
   (`kassenzaehlungOffen` in `shared/kassen.ts`, der Server erzwingt es); danach sind „Kasse zählen“ und „Kassen festlegen“ mit dauerhaftem
-  Hinweis deaktiviert und eine fehlende Zählung heißt „nicht gezählt“. Dieselbe Frist gilt für neue Kontingente ([kontingente.md](./kontingente.md)). Mehrere Zählungen je Event und Kasse sind erlaubt, **die neueste gilt** (ältere zeigt die
-  Event-Seite als „ersetzt“). Vorausgewählt ist die erste zugeordnete Kasse ohne Zählung (sonst die einzige aktive);
+  Hinweis deaktiviert und eine fehlende Zählung heißt „nicht gezählt“. Dieselbe Frist gilt für neue Kontingente ([kontingente.md](./kontingente.md)). Mehrere Zählungen je Event und Kasse sind erlaubt, **die neueste gilt** (ältere stehen auf der
+  Event-Seite unter „Weitere Zählungen“). **Sperre:** Wurde eine Kasse bei einem Event mit späterem Beginn gezählt (auch schon
+  abgerechnet), lässt sie sich an früheren Events nicht mehr zählen (`gesperrteKassen` in `shared/kassen.ts`, der Server erzwingt
+  es; `gesperrteKontoIds` in der Antwort). Das späteste gezählte Event, spätere und Events mit gleichem Beginn bleiben zählbar,
+  andere Kassen ebenso. In der Auswahl ist die Kasse deaktiviert („später gezählt“), ihre Karte zeigt den Hinweis und ohne
+  Zählung „nicht gezählt“; sind alle aktiven Kassen gesperrt, ist „Kasse zählen“ deaktiviert. Vorausgewählt ist die erste zugeordnete Kasse ohne Zählung (sonst die einzige aktive, nie eine gesperrte);
   eine am Event schon gezählte Kasse ist mit den Werten der geltenden Zählung vorausgefüllt. Ein Event mit Zählung lässt sich nicht löschen. Es gibt keinen Push, nur den Hinweis
   „Kasse noch nicht gezählt“ auf der Event-Seite.
 - **Kassen eines Events:** Jede Kasse kann **Standard für mehrere Event-Kategorien** sein (Formular „Bearbeiten“ auf `/finanzen/kassen`,
@@ -442,7 +446,7 @@ erscheint wie jedes Fach unter „Bargeld“ und wird mit Umbuchen gefüllt. Rei
   (`fin_kassenabrechnung_events`, `fehler_cent`). Der Server rechnet alles neu und ignoriert Einnahme und Fehler vom Client.
 - **Seite „Abrechnen“:** Die Dienst-Zählungen (Event, Datum, Summe, gezählt von) stehen kompakt über der Zähltabelle.
   Deren Spalten: Wert (bleibt beim seitlichen Scrollen stehen), Bestand (rot und fett, wo er vom Grundbestand abweicht),
-  Grundbestand, Soll (Stückelung der neuesten Dienst-Zählung seit der letzten Abrechnung, sonst der Bestand), Ist,
+  Grundbestand, Soll (Stückelung der Dienst-Zählung des spätesten Events seit der letzten Abrechnung nach Event-Beginn, nicht nach Zählzeit, sonst der Bestand), Ist,
   Transfer, Kasse danach (am Telefon dieselbe Reihenfolge, die Tabelle scrollt seitlich); ein Info-Icon erklärt alle. Nur „Ist“ ist eingebbar (Tab und Enter: Ist → Ist); solange kein
   Ist-Feld ausgefüllt ist, zeigen Transfer und „Kasse danach“ „–“. Die Zuordnung steht darunter (Event, Dienst-Zählung, Einnahme). Ist beim „Prüfen und abrechnen“ (auch Strg+Enter) kein
   Ist-Feld ausgefüllt (eine getippte 0 zählt), fragt sie erst „Ist die Kasse wirklich leer?“.
@@ -1004,7 +1008,7 @@ eine geglückte Buchung erzeugt einen neuen.
 | `GET /api/finanzen/kassenabrechnungen/:id`                                        | `finanzen:lesen`                         | Posten, Transfers, Events, Fehler, Verweis auf die Buchung                                                                                                                                                                                                       |
 | `PUT /api/finanzen/events/:eventId/kassen`                                        | `finanzen:buchen`                        | `{ kontoIds }`: Kassen des Events festlegen (aktive Kassen, sonst 400); `DELETE` setzt auf den Standard der Kategorie zurück                                                                                                                                     |
 | `GET /api/kassen`                                                                 | `kasse:zaehlen`                          | aktive Kassen nur mit `kontoId` und `name` (keine Bestände)                                                                                                                                                                                                      |
-| `GET /api/kassen/zaehlungen?eventId=`                                             | `kasse:zaehlen`                          | Kassen des Events (`kassen` mit Einnahme und Status, `summeCent`, `sumupCent`, `unvollstaendig`, `angepasst`) und Dienst-Zählungen (Kasse, Summe, wer, wann, `ersetzt`); 404 bei unbekanntem Event                                                               |
+| `GET /api/kassen/zaehlungen?eventId=`                                             | `kasse:zaehlen`                          | Kassen des Events (`kassen` mit Einnahme und Status, `summeCent`, `sumupCent`, `unvollstaendig`, `angepasst`, `gesperrteKontoIds`) und Dienst-Zählungen (Kasse, Summe, wer, wann, `ersetzt`); 404 bei unbekanntem Event                                          |
 | `POST /api/kassen/zaehlungen`                                                     | `kasse:zaehlen`                          | `idempotenzSchluessel`, `kontoId`, `eventId`, `ist`; 400 bei fehlendem oder abgesagtem Event; 201 `{ id, summeCent }`, bei bekanntem Schlüssel 200                                                                                                               |
 | `GET`/`POST`/`PATCH /api/finanzen/rechnungssteller`                               | `finanzen:lesen`/`buchen`                | Liste (mit `zuletztAm` und `zuordnungAnzahl`), Anlegen, Ändern (Name, `archiviert`); Name eindeutig, sonst 409 (beim Anlegen mit archiviertem Namensgleichen zusätzlich `archivierterRechnungssteller { id, name }`)                                             |
 | `GET`/`POST /api/finanzen/rechnung-einstellungen`                                 | `finanzen:lesen`/`verwalten`             | aktuelle Vereinsdaten für Rechnungen lesen, neuen Stand speichern                                                                                                                                                                                                |

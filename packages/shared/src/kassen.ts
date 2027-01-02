@@ -54,6 +54,25 @@ export const KASSENZAEHLUNG_FRIST_TAGE = 7;
 export const KASSENZAEHLUNG_FRIST_FEHLER =
   'Kassen lassen sich nur bis eine Woche nach dem Event festlegen und zählen.';
 
+export const KASSENZAEHLUNG_SPAETER_FEHLER =
+  'Diese Kasse wurde schon bei einem späteren Event gezählt und lässt sich hier nicht mehr zählen.';
+
+/**
+ * The Kassen that can no longer be counted at an event starting at `eventBeginn`: those counted at
+ * an event with a strictly later start. `zaehlungen` are counts of any event.
+ */
+export const gesperrteKassen = (
+  eventBeginn: Date | string,
+  zaehlungen: readonly { kontoId: string; eventBeginn: Date | string }[],
+): string[] => {
+  const beginn = new Date(eventBeginn).getTime();
+  return [
+    ...new Set(
+      zaehlungen.filter((z) => new Date(z.eventBeginn).getTime() > beginn).map((z) => z.kontoId),
+    ),
+  ];
+};
+
 export const KONTINGENT_FRIST_FEHLER =
   'Kontingente lassen sich nur bis eine Woche nach dem Event anlegen.';
 
@@ -833,6 +852,8 @@ export interface EventKassenEintrag {
   unvollstaendig: boolean;
   /** Card turnover (SumUp) booked on this event, null = nothing booked. */
   sumupCent: number | null;
+  /** Active Kassen (assigned or not) already counted at a later event: not countable here. */
+  gesperrteKontoIds: string[];
   zaehlungen: KassenzaehlungEintrag[];
 }
 

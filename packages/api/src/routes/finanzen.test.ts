@@ -5,6 +5,7 @@ import ciiGrosshandel from '../../../shared/src/eRechnung/fixtures/cii-en16931-g
 import ciiFalscheSumme from '../../../shared/src/eRechnung/fixtures/cii-falsche-summe';
 import { strFromU8, unzipSync } from 'fflate';
 import {
+  KASSENZAEHLUNG_SPAETER_FEHLER,
   eRechnungSchreiben,
   kanonisch,
   kanonischJson,
@@ -1546,6 +1547,43 @@ describe('finanzen', () => {
       expect(bar.grundbestand.find((g: Dto) => g.nennwertCent === 500).anzahl).toBe(0);
     });
 
+    it('locks a Kasse at earlier events once it was counted at a later one', async () => {
+      const { t, k } = await kasseSetup();
+      const zweite = (await (
+        await roh(t, 'admin-token', 'POST', '/api/finanzen/kassen', {
+          name: 'Zweite',
+          grundbestand: [],
+          standardErloesKontoId: k.erloes,
+          standardZielFachId: k.ziel,
+        })
+      ).json()) as { kontoId: string };
+      // Same start as e2.
+      t.finanzenFake.events.set('e2b', ereignis('2027-01-08T18:00:00.000Z'));
+      const key = crypto.randomUUID();
+      const frueh = () =>
+        kassenzaehlung(t, k.kasse, 'e1', [[100, 1]], { idempotenzSchluessel: key });
+      expect((await frueh()).status).toBe(201);
+      expect((await kassenzaehlung(t, k.kasse, 'e2', [[100, 2]])).status).toBe(201);
+      const gesperrt = await kassenzaehlung(t, k.kasse, 'e1', [[100, 3]]);
+      expect(gesperrt.status).toBe(400);
+      expect(await meldung(gesperrt)).toBe(KASSENZAEHLUNG_SPAETER_FEHLER);
+      // The retry of a saved count still succeeds.
+      expect(await (await frueh()).json()).toMatchObject({ summeCent: 100, wiederholt: true });
+      expect((await kassenzaehlung(t, k.kasse, 'e2', [[100, 4]])).status).toBe(201);
+      expect((await kassenzaehlung(t, k.kasse, 'e2b', [[100, 5]])).status).toBe(201);
+      expect((await kassenzaehlung(t, k.kasse, 'e2', [[100, 6]])).status).toBe(201);
+      expect((await kassenzaehlung(t, zweite.kontoId, 'e1', [[100, 7]])).status).toBe(201);
+      const gesperrteAm = async (id: string) =>
+        (
+          (await (
+            await roh(t, 'member-token', 'GET', `/api/kassen/zaehlungen?eventId=${id}`)
+          ).json()) as Dto
+        ).gesperrteKontoIds;
+      expect(await gesperrteAm('e1')).toEqual([k.kasse]);
+      expect(await gesperrteAm('e2')).toEqual([]);
+      expect(await gesperrteAm('e2b')).toEqual([]);
+    });
+
     it('lets members with kasse:zaehlen count at an event without seeing stock', async () => {
       const { t, k } = await kasseSetup();
       const kurz = await roh(t, 'member-token', 'GET', '/api/kassen');
@@ -2188,7 +2226,8 @@ describe('finanzen', () => {
       await kassenzaehlung(t, k.kasse, 'e1', [[100, 30]]);
       const dienstId = (await eventKassen(t)).zaehlungen[0].id;
       const ergebnis = await rechneE1Ab(t, k, 29, 900, dienstId);
-      await new Promise((r) => setTimeout(r, 5));
+      // The later count needs a later timestamp: the faked Date only moves in steps.
+      vi.setSystemTime(Date.now() + 1000);
       await kassenzaehlung(t, k.kasse, 'e1', [[100, 25]]);
       let e = await eventKassen(t);
       expect(e.kassen[0]).toMatchObject({

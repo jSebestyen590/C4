@@ -14,6 +14,8 @@ import {
   kassenabrechnungBuchungstext,
   kasseKontenFehler,
   KASSENZAEHLUNG_FRIST_FEHLER,
+  KASSENZAEHLUNG_SPAETER_FEHLER,
+  gesperrteKassen,
   kassenzaehlungOffen,
   stueckelungSumme,
   type KassenabrechnungDetailEintrag,
@@ -935,6 +937,13 @@ export function createFakeFinanzenStore() {
       return {
         angepasst: explizit !== undefined,
         ...dto,
+        gesperrteKontoIds: gesperrteKassen(
+          ev.beginn,
+          kassenzaehlungenListe.flatMap((z) => {
+            const e = events.get(z.eventId);
+            return e && ids.has(z.kontoId) ? [{ kontoId: z.kontoId, eventBeginn: e.beginn }] : [];
+          }),
+        ),
         sumupCent: karte.length === 0 ? null : -karte.reduce((s, z) => s + z.betragCent, 0),
         zaehlungen: liste
           .filter((z) => ids.has(z.kontoId))
@@ -969,6 +978,13 @@ export function createFakeFinanzenStore() {
       if (!event) fehler.push('Das Event gibt es nicht.');
       else if (event.abgesagt) fehler.push('Das Event ist abgesagt.');
       else if (!eventFristOffen(event)) fehler.push(KASSENZAEHLUNG_FRIST_FEHLER);
+      else if (
+        kassenzaehlungenListe.some((z) => {
+          const e = z.kontoId === eingabe.kontoId ? events.get(z.eventId) : undefined;
+          return !!e && Date.parse(e.beginn) > Date.parse(event.beginn);
+        })
+      )
+        fehler.push(KASSENZAEHLUNG_SPAETER_FEHLER);
       if (fehler.length > 0 || !kasse) throw new BuchungUngueltig(fehler);
       const id = randomUUID();
       const summeCent = stueckelungSumme(eingabe.ist);

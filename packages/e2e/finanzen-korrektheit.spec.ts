@@ -275,7 +275,7 @@ test('SumUp-Tag buchen und stornieren', async ({ page, request }) => {
 });
 
 /** Das Event der Kassen-Spec (ein Sonderevent), bei Bedarf neu angelegt. */
-async function kassenEvent(a: Api, titel = KASSEN_EVENT): Promise<string> {
+async function kassenEvent(a: Api, titel = KASSEN_EVENT, stundenHer = 1): Promise<string> {
   const events = await a.get<{ id: string; titel: string | null; abgesagt: boolean }[]>(
     '/api/kalender/events',
     // A Kasse can only be counted until a week after the event.
@@ -288,7 +288,7 @@ async function kassenEvent(a: Api, titel = KASSEN_EVENT): Promise<string> {
     titel,
     beschreibung: '',
     kategorieId: kategorien.find((k) => k.name === 'Sonderevent')!.id,
-    beginn: new Date(Date.now() - 3_600_000).toISOString(),
+    beginn: new Date(Date.now() - stundenHer * 3_600_000).toISOString(),
     ende: new Date(Date.now() + 3_600_000).toISOString(),
     schichten: [],
     teilnahmeStatus: null,
@@ -535,6 +535,57 @@ test.describe('am Telefon', () => {
       await erwarteLeer();
     } finally {
       await a.loesche(`/api/finanzen/events/${eventId}/kassen`);
+      for (const id of konten) await archiviere(a, id);
+    }
+  });
+
+  test('Kasse nur am spätesten Event zählbar', async ({ page, request }, testInfo) => {
+    const a = api(request);
+    const lauf = suffix();
+    const namen = { a: `E2E Kasse A ${lauf}`, b: `E2E Kasse B ${lauf}` };
+    const ids = [
+      await kassenEvent(a, `E2E Kassensperre A ${testInfo.parallelIndex}`, 3),
+      await kassenEvent(a, `E2E Kassensperre B ${testInfo.parallelIndex}`, 2),
+    ];
+    // Wiederverwendete Events: Die Reihenfolge ergibt sich aus dem Beginn, nicht aus dem Titel.
+    const alle = await a.get<{ id: string; beginn: string }[]>('/api/kalender/events', {
+      von: datumIso(-7),
+      bis: datumIso(30),
+    });
+    const [frueh, spaet] = alle
+      .filter((e) => ids.includes(e.id))
+      .sort((x, y) => Date.parse(x.beginn) - Date.parse(y.beginn))
+      .map((e) => e.id);
+    const zaehle = (eventId: string, kontoId: string, anzahl: number) =>
+      a.post('/api/kassen/zaehlungen', {
+        idempotenzSchluessel: crypto.randomUUID(),
+        kontoId,
+        eventId,
+        ist: [{ nennwertCent: 1000, anzahl }],
+      });
+    const konten: string[] = [];
+    try {
+      konten.push(await legeKasseAn(a, namen.a));
+      konten.push(await legeKasseAn(a, namen.b));
+      await a.put(`/api/finanzen/events/${frueh}/kassen`, { kontoIds: konten });
+
+      await zaehle(frueh!, konten[0]!, 9);
+      await zaehle(spaet!, konten[0]!, 11);
+      // Der Server lehnt das frühere Event ab, das späteste bleibt zählbar.
+      await expect(zaehle(frueh!, konten[0]!, 8)).rejects.toThrow(/400/);
+      await zaehle(spaet!, konten[0]!, 12);
+
+      await page.goto(`kalender/events/${frueh}`);
+      await expect(page.getByText(/^Schon bei einem späteren Event gezählt/)).toHaveCount(1);
+      await page.getByRole('button', { name: 'Kasse zählen', exact: true }).click();
+      const kasse = dialog(page, 'Kasse zählen').getByRole('combobox', {
+        name: 'Kasse',
+        exact: true,
+      });
+      await expect(kasse.locator('option:checked')).toHaveText(namen.b);
+      await expect(kasse.locator('option', { hasText: namen.a })).toBeDisabled();
+    } finally {
+      await a.loesche(`/api/finanzen/events/${frueh}/kassen`);
       for (const id of konten) await archiviere(a, id);
     }
   });

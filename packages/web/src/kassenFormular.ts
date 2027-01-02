@@ -182,14 +182,21 @@ export function abrechnungsMatrix(p: {
   ];
 }
 
-/** The Kasse preselected when counting at an event: the first assigned, uncounted one. */
+/**
+ * The Kasse preselected when counting at an event: the first assigned, uncounted one, without one
+ * the only active Kasse. Locked Kassen (`gesperrt`) are never preselected.
+ */
 export function zaehlVorauswahl(
   eventKassen: readonly Pick<EventKasseDto, 'kontoId' | 'zugewiesen' | 'gezaehlt'>[],
   aktive: readonly { kontoId: string }[],
+  gesperrt: readonly string[] = [],
 ): string | null {
-  const offen = eventKassen.find((k) => k.zugewiesen && !k.gezaehlt);
+  const offen = eventKassen.find(
+    (k) => k.zugewiesen && !k.gezaehlt && !gesperrt.includes(k.kontoId),
+  );
   if (offen) return offen.kontoId;
-  return aktive.length === 1 ? aktive[0]!.kontoId : null;
+  const einzige = aktive.length === 1 ? aktive[0]!.kontoId : null;
+  return einzige && !gesperrt.includes(einzige) ? einzige : null;
 }
 
 /** Start values of a re-count: the counts of the valid Zählung of this Kasse, without zeros. */
@@ -202,16 +209,24 @@ export function zaehlungVorbelegung<
 }
 
 /**
- * Expected content of a Kasse per denomination: the newest Dienst-Zählung since the last
- * Abrechnung, without one the stock of the books (the state after that Abrechnung).
+ * Expected content of a Kasse per denomination: the Dienst-Zählung of the latest event since the
+ * last Abrechnung (ordered like `eventEinnahmenVorschlag`, of one event the newest count), without
+ * one the stock of the books (the state after that Abrechnung).
  */
 export function erwarteterBestand(
-  zaehlungen: readonly { gezaehltAm: string; posten: readonly StueckelungDto[] }[],
+  zaehlungen: readonly {
+    eventId: string;
+    eventBeginn: string;
+    gezaehltAm: string;
+    posten: readonly StueckelungDto[];
+  }[],
   bestand: readonly StueckelungDto[],
 ): Map<number, number> {
-  const neueste = zaehlungen.reduce<(typeof zaehlungen)[number] | null>(
-    (a, z) => (a && a.gezaehltAm >= z.gezaehltAm ? a : z),
-    null,
+  const letzte = [...zaehlungen].sort(
+    (a, b) =>
+      a.eventBeginn.localeCompare(b.eventBeginn) ||
+      a.eventId.localeCompare(b.eventId) ||
+      a.gezaehltAm.localeCompare(b.gezaehltAm),
   );
-  return anzahlenAus(neueste ? neueste.posten : bestand);
+  return anzahlenAus(letzte.at(-1)?.posten ?? bestand);
 }
