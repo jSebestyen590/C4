@@ -339,7 +339,7 @@ export function AnfrageKarte({
             <Button variant="default" onClick={() => setDialog('gegenvorschlag')}>
               Anderer Zeitpunkt
             </Button>
-            <Button variant="default" color="red" onClick={() => void direkt('ablehnung')}>
+            <Button variant="light" color="red" onClick={() => void direkt('ablehnung')}>
               Ablehnen
             </Button>
           </Group>

@@ -59,7 +59,7 @@ export function BoedenModal({
   };
 
   return (
-    <Modal opened onClose={onClose} title="Böden hinzufügen">
+    <Modal opened onClose={onClose} title="Böden anlegen">
       <form onSubmit={onSubmit}>
         <Stack>
           <Text size="sm" c="dimmed">
@@ -78,7 +78,7 @@ export function BoedenModal({
             <Alert color="red">{fehlerText(speichern.error, 'Speichern fehlgeschlagen.')}</Alert>
           )}
           <Button type="submit" loading={speichern.isPending}>
-            Hinzufügen
+            Anlegen
           </Button>
         </Stack>
       </form>

@@ -5,6 +5,7 @@ import {
   Button,
   Group,
   Loader,
+  Menu,
   Paper,
   Stack,
   Text,
@@ -14,8 +15,8 @@ import {
 import { notifications } from '@mantine/notifications';
 import {
   IconBan,
+  IconChevronDown,
   IconConfetti,
-  IconEdit,
   IconPhoto,
   IconPlayerPlay,
   IconShare,
@@ -29,7 +30,6 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   datumBerlin,
-  schichtDetails,
   schichtBezeichnung,
   ueberlappendeSchichten,
   type DienstDto,
@@ -37,12 +37,11 @@ import {
   type SchichtDto,
 } from '@c4/shared';
 import { useApi } from '../api';
-import { AktionsMenue } from '../AktionsMenue';
+import { DetailAktionen, TitelZeile } from '../AktionsMenue';
 import { useAuth } from '../auth';
 import { BestaetigenDialog } from '../BestaetigenDialog';
 import { DienstEintragenModal, type EintragModus } from '../DienstEintragenModal';
 import {
-  AmpelBadge,
   dienstName,
   EventStatusBadge,
   FehltInfo,
@@ -58,7 +57,6 @@ import { EventKasse } from '../EventKasse';
 import { EventKontingente } from '../EventKontingente';
 import { EventSchulung } from '../EventSchulung';
 import { EventAboButton, EventTeilnahme, EventVerfuegbarkeit } from '../EventTeilnahme';
-import { SCHICHT_ART_LABELS } from '../i18n';
 import { fehlerAnzeigen, pruefen } from '../warenApi';
 import { ZurueckLink } from '../ZurueckLink';
 
@@ -141,12 +139,41 @@ export function EventDetailPage() {
   return (
     <Stack maw={800} gap="md">
       {rueckweg}
-      <Group justify="space-between" align="flex-start" wrap="nowrap" gap="xs">
-        <Stack gap={4}>
+      <TitelZeile
+        aktionen={
+          <DetailAktionen
+            bearbeiten={{ to: `/kalender/events/${e.id}/bearbeiten`, sichtbar: darfBearbeiten }}
+            label="Event-Aktionen"
+            aktionen={[
+              {
+                text: 'Absagen',
+                icon: <IconBan size={18} />,
+                onClick: () => setDialog({ art: 'absagen' }),
+                sichtbar: darfBearbeiten && !e.abgesagt && !schulungAbgeschlossen,
+              },
+              {
+                text: 'Wieder aufnehmen',
+                icon: <IconPlayerPlay size={18} />,
+                onClick: () => void absageSetzen(false),
+                sichtbar: darfBearbeiten && e.abgesagt,
+              },
+              {
+                text: 'Löschen',
+                icon: <IconTrash size={18} />,
+                color: 'red',
+                trenner: true,
+                onClick: () => setDialog({ art: 'loeschen' }),
+                sichtbar: darfBearbeiten && !hatDienste && !schulungAbgeschlossen,
+              },
+            ]}
+          />
+        }
+      >
+        <Stack gap={4} style={{ minWidth: 0 }}>
           <Title
             order={2}
             td={e.abgesagt ? 'line-through' : undefined}
-            style={{ overflowWrap: 'anywhere' }}
+            style={{ overflowWrap: 'break-word', hyphens: 'auto', minWidth: 0 }}
           >
             {e.anzeigeTitel}
           </Title>
@@ -163,38 +190,7 @@ export function EventDetailPage() {
             )}
           </Group>
         </Stack>
-        <AktionsMenue
-          label="Event-Aktionen"
-          aktionen={[
-            {
-              text: 'Bearbeiten',
-              icon: <IconEdit size={18} />,
-              onClick: () => void navigate(`/kalender/events/${e.id}/bearbeiten`),
-              sichtbar: darfBearbeiten,
-            },
-            {
-              text: 'Absagen',
-              icon: <IconBan size={18} />,
-              onClick: () => setDialog({ art: 'absagen' }),
-              sichtbar: darfBearbeiten && !e.abgesagt && !schulungAbgeschlossen,
-            },
-            {
-              text: 'Wieder aufnehmen',
-              icon: <IconPlayerPlay size={18} />,
-              onClick: () => void absageSetzen(false),
-              sichtbar: darfBearbeiten && e.abgesagt,
-            },
-            {
-              text: 'Löschen',
-              icon: <IconTrash size={18} />,
-              color: 'red',
-              trenner: true,
-              onClick: () => setDialog({ art: 'loeschen' }),
-              sichtbar: darfBearbeiten && !hatDienste && !schulungAbgeschlossen,
-            },
-          ]}
-        />
-      </Group>
+      </TitelZeile>
 
       {e.abgesagt && (
         <Alert color="gray" title="Abgesagt">
@@ -279,7 +275,6 @@ export function EventDetailPage() {
         <Text c="dimmed">Dieses Event hat keine Schichten.</Text>
       )}
       {(e.art === 'dienste' ? e.schichten : []).map((s) => {
-        const details = schichtDetails(s);
         const ich = s.dienste.some(
           (d) => d.person.art === 'mitglied' && d.person.sub === eigeneSub,
         );
@@ -288,48 +283,13 @@ export function EventDetailPage() {
         return (
           <Paper key={s.id} withBorder p="sm" radius="md">
             <Stack gap="sm">
-              <Group justify="space-between" align="flex-start" wrap="nowrap" gap="xs">
-                <Stack gap={2} style={{ minWidth: 0 }}>
-                  <Text fw={700} size="lg" style={{ overflowWrap: 'anywhere' }}>
-                    {schichtBezeichnung(s, e.beginn)}
-                  </Text>
-                </Stack>
-                {!e.abgesagt && <AmpelBadge bewertung={details.bewertung} size="sm" />}
-              </Group>
-
-              {(details.dienstformen.length > 0 || details.anzahl) && (
-                <Group gap="xs">
-                  {details.anzahl && (
-                    <Badge
-                      variant="light"
-                      color={
-                        details.anzahl.bisMinimum > 0
-                          ? 'red'
-                          : details.anzahl.bisWunsch > 0
-                            ? 'yellow'
-                            : 'green'
-                      }
-                      size="lg"
-                      tt="none"
-                    >
-                      {SCHICHT_ART_LABELS[s.art]} {details.anzahl.vorhanden}/{details.anzahl.wunsch}{' '}
-                      (min. {details.anzahl.minimum})
-                    </Badge>
-                  )}
-                  {details.dienstformen.map((d) => (
-                    <Badge
-                      key={d.dienstformId}
-                      variant="light"
-                      color={d.bisMinimum > 0 ? 'red' : d.bisWunsch > 0 ? 'yellow' : 'green'}
-                      size="lg"
-                      tt="none"
-                    >
-                      {dienstformen.nachId.get(d.dienstformId)?.name ?? 'Dienst'} {d.vorhanden}/
-                      {d.wunsch} (min. {d.minimum})
-                    </Badge>
-                  ))}
-                </Group>
-              )}
+              <Text
+                fw={700}
+                size="lg"
+                style={{ overflowWrap: 'break-word', hyphens: 'auto', minWidth: 0 }}
+              >
+                {schichtBezeichnung(s, e.beginn)}
+              </Text>
               {!e.abgesagt && <FehltInfo schicht={s} dienstformen={dienstformen.nachId} />}
 
               {s.dienste.length === 0 ? (
@@ -405,23 +365,40 @@ export function EventDetailPage() {
                 >
                   Eintragen
                 </Button>
-                <Button
-                  variant="default"
-                  leftSection={<IconUsersPlus size={18} />}
-                  disabled={gesperrt}
-                  onClick={() => setDialog({ art: 'eintragen', schicht: s, modus: 'extern' })}
-                >
-                  Externe eintragen
-                </Button>
-                <Button
-                  variant="default"
-                  leftSection={<IconUserPlus size={18} />}
-                  disabled={gesperrt}
-                  onClick={() => setDialog({ art: 'eintragen', schicht: s, modus: 'mitglied' })}
-                >
-                  Mitglied eintragen
-                </Button>
+                <Menu position="bottom-start" withinPortal>
+                  <Menu.Target>
+                    <Button
+                      variant="default"
+                      leftSection={<IconUsersPlus size={18} />}
+                      rightSection={<IconChevronDown size={16} />}
+                      disabled={gesperrt}
+                    >
+                      Andere eintragen
+                    </Button>
+                  </Menu.Target>
+                  <Menu.Dropdown>
+                    <Menu.Item
+                      mih={42}
+                      leftSection={<IconUserPlus size={18} />}
+                      onClick={() => setDialog({ art: 'eintragen', schicht: s, modus: 'mitglied' })}
+                    >
+                      Mitglied eintragen
+                    </Menu.Item>
+                    <Menu.Item
+                      mih={42}
+                      leftSection={<IconUsersPlus size={18} />}
+                      onClick={() => setDialog({ art: 'eintragen', schicht: s, modus: 'extern' })}
+                    >
+                      Externe eintragen
+                    </Menu.Item>
+                  </Menu.Dropdown>
+                </Menu>
               </Group>
+              {e.abgesagt && (
+                <Text size="sm" c="dimmed">
+                  Das Event ist abgesagt, daher kann man sich nicht eintragen.
+                </Text>
+              )}
               {ich && !e.abgesagt && (
                 <Text size="sm" c="dimmed">
                   Du bist in dieser Schicht schon eingetragen.

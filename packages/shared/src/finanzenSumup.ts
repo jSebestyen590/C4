@@ -336,8 +336,22 @@ export interface SumupAbrufErgebnis {
   vollstaendig: boolean;
 }
 
+/**
+ * Most payments in one booking. Aurora DSQL allows 3000 changed rows per transaction (AWS quotas).
+ * Each payment writes two rows (its lock row in `sperren` and its `fin_sumup_zuordnungen` link), plus
+ * a fixed handful for the booking itself (the booking, its 2 lines, the journal counter updated twice):
+ * 1000 payments are about 2006 rows, 2000 would be about 4006 and fail.
+ */
+export const SUMUP_BUCHEN_MAX = 1000;
+
 export const sumupBuchenSchema = z.object({
-  transaktionIds: z.array(z.string().min(1)).min(1, 'Wähle mindestens eine Zahlung aus.').max(2000),
+  transaktionIds: z
+    .array(z.string().min(1))
+    .min(1, 'Wähle mindestens eine Zahlung aus.')
+    .max(
+      SUMUP_BUCHEN_MAX,
+      `Höchstens ${SUMUP_BUCHEN_MAX} Zahlungen auf einmal buchen. Buche den Rest danach in einem zweiten Schritt.`,
+    ),
   /** The event the group belongs to; null = booked per business day without an event. */
   eventId: z.string().min(1).nullable(),
   idempotenzSchluessel,

@@ -142,7 +142,7 @@ export function BilderEinrichtungPage() {
   return (
     <Stack maw={600}>
       <ZurueckLink to="/bilder">Zurück zu den Bildern</ZurueckLink>
-      <Title order={2}>Bilder einrichten</Title>
+      <Title order={2}>Bilder-Einstellungen</Title>
       {status.isPending && <Loader m="md" aria-label="Status wird geladen" />}
       {status.isError && <Alert color="red">Der Status konnte nicht geladen werden.</Alert>}
       {daten && (
@@ -166,7 +166,7 @@ export function BilderEinrichtungPage() {
             Mit Microsoft verbinden
           </Button>
           {daten.verbunden && (
-            <Button color="red" variant="outline" onClick={() => setTrennen(true)}>
+            <Button color="red" variant="light" onClick={() => setTrennen(true)}>
               Trennen
             </Button>
           )}

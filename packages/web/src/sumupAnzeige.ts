@@ -1,4 +1,5 @@
 import {
+  centAnzeigen,
   datumAnzeigen,
   datumBerlin,
   zeitBerlin,
@@ -28,6 +29,15 @@ export function sumupTypText(typ: string): string {
 
 export function sumupHinweisText(h: SumupHinweis): string {
   return h === 'trinkgeld' ? 'Trinkgeld erfasst' : 'Ohne Event';
+}
+
+/** "55 Tage offen, zusammen 1.234,56 €" for the open groups (days = distinct business days). */
+export function sumupOffenText(
+  gruppen: readonly Pick<SumupGruppeDto, 'geschaeftstag' | 'summeCent'>[],
+): string {
+  const tage = new Set(gruppen.map((g) => g.geschaeftstag)).size;
+  const summe = gruppen.reduce((s, g) => s + g.summeCent, 0);
+  return `${tage === 1 ? '1 Tag' : `${tage} Tage`} offen, zusammen ${centAnzeigen(summe)}`;
 }
 
 /** "Titel – 31.10. 20:00" */

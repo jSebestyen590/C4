@@ -21,6 +21,9 @@ import {
   dienstEintragenSchema,
   verfuegbarkeitSchema,
   eventBewertung,
+  eventBeendet,
+  offeneBewertung,
+  besetzungsText,
   dienstTermine,
   eventDauerFehler,
   eventEingabeSchema,
@@ -1278,5 +1281,89 @@ describe('schichtenAusEvent', () => {
     const schichten = [...e.schichten.map((s) => ({ ...s, bedarfe: [] as never[] })).reverse()];
     const ergebnis = schichtenAusEvent(e.beginn, schichten);
     expect(ergebnis.map((s) => s.art)).toEqual(['aufbau', 'putzen']);
+  });
+});
+
+describe('offeneBewertung', () => {
+  const rot = schicht([['bar', 1, 1]], []);
+  const gruen = schicht([['bar', 0, 0]], []);
+  const mit = (b: BewertbareSchicht, ende: string) => ({ ...b, ende });
+  const event = (
+    ende: string,
+    schichten: ReturnType<typeof mit>[],
+    extra: { art?: 'dienste' | 'teilnahme'; abgesagt?: boolean } = {},
+  ) => ({ ende, schichten, ...extra });
+  // Event 20:00-04:00 on the next day (Berlin winter time = UTC+1).
+  const e = event('2026-12-12T03:00:00Z', [mit(rot, '2026-12-12T03:00:00Z')]);
+  it('is open at 01:00 and over at 05:00 across midnight', () => {
+    expect(offeneBewertung(e, new Date('2026-12-12T00:00:00Z'))).toBe('rot');
+    expect(eventBeendet(e, new Date('2026-12-12T00:00:00Z'))).toBe(false);
+    expect(offeneBewertung(e, new Date('2026-12-12T04:00:00Z'))).toBeNull();
+    expect(eventBeendet(e, new Date('2026-12-12T04:00:00Z'))).toBe(true);
+  });
+  it('keeps an open Putzen Schicht after the event end and ignores ended ones', () => {
+    const x = event('2026-12-12T03:00:00Z', [
+      mit(gruen, '2026-12-12T03:00:00Z'),
+      mit(rot, '2026-12-12T12:00:00Z'),
+    ]);
+    expect(eventBeendet(x, new Date('2026-12-12T05:00:00Z'))).toBe(false);
+    expect(offeneBewertung(x, new Date('2026-12-12T05:00:00Z'))).toBe('rot');
+    const y = event('2026-12-12T03:00:00Z', [
+      mit(rot, '2026-12-12T02:00:00Z'),
+      mit(gruen, '2026-12-12T12:00:00Z'),
+    ]);
+    expect(offeneBewertung(y, new Date('2026-12-12T05:00:00Z'))).toBe('gruen');
+  });
+  it('is abgesagt for cancelled, null for participation, green without Schichten', () => {
+    const jetzt = new Date('2026-12-12T00:00:00Z');
+    expect(offeneBewertung({ ...e, abgesagt: true }, new Date('2027-01-01T00:00:00Z'))).toBe(
+      'abgesagt',
+    );
+    expect(offeneBewertung({ ...e, art: 'teilnahme' }, jetzt)).toBeNull();
+    expect(offeneBewertung(event('2026-12-12T03:00:00Z', []), jetzt)).toBe('gruen');
+  });
+});
+
+describe('besetzungsText', () => {
+  const namen = (id: string) => (id === 'bar' ? 'Bar' : 'Einlass');
+  const d = (bedarfe: [string, number, number][], dienste: ReturnType<typeof dienst>[]) =>
+    schichtDetails(schicht(bedarfe, dienste));
+  it('uses singular and plural for missing and wished people', () => {
+    expect(besetzungsText([d([['bar', 1, 1]], [])]).text).toBe('Es fehlt noch 1 Person');
+    expect(besetzungsText([d([['bar', 3, 3]], [])]).text).toBe('Es fehlen noch 3 Personen');
+    expect(besetzungsText([d([['bar', 0, 1]], [])])).toEqual({
+      bewertung: 'gelb',
+      text: '1 weitere Person wäre gut',
+    });
+    expect(besetzungsText([d([['bar', 0, 2]], [])]).text).toBe('2 weitere Personen wären gut');
+    expect(besetzungsText([d([['bar', 0, 0]], [])])).toEqual({
+      bewertung: 'gruen',
+      text: 'Voll besetzt',
+    });
+  });
+  it('lists the Dienstformen and adds up over Schichten', () => {
+    const a = d([['bar', 1, 1]], []);
+    const b = d([['bar', 1, 1]], []);
+    expect(besetzungsText([a, b], namen).text).toBe('Es fehlen noch 2 Personen (Bar)');
+    const c = d([['einlass', 1, 1]], []);
+    expect(besetzungsText([a, b, c], namen).text).toBe(
+      'Es fehlen noch 3 Personen (2× Bar, 1× Einlass)',
+    );
+    expect(besetzungsText([d([['bar', 0, 1]], [])], namen).text).toBe(
+      '1 weitere Person wäre gut (Bar)',
+    );
+  });
+  it('is red when the Begleitung is missing', () => {
+    const ohne = d([['bar', 1, 1]], [dienst('bar', mitglied('a', 'anwaerter'))]);
+    expect(besetzungsText([ohne])).toEqual({
+      bewertung: 'rot',
+      text: 'Anwärter:in braucht Begleitung (Mitglied oder EM)',
+    });
+    const beides = d([['bar', 3, 3]], [dienst('bar', mitglied('a', 'anwaerter'))]);
+    expect(besetzungsText([beides], undefined, 'Begleitung fehlt').text).toBe(
+      'Es fehlen noch 2 Personen · Begleitung fehlt',
+    );
+    const gelbPlus = d([['bar', 1, 3]], [dienst('bar', mitglied('a', 'anwaerter'))]);
+    expect(besetzungsText([gelbPlus], undefined, 'X').text).toBe('X');
   });
 });

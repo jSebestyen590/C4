@@ -17,6 +17,7 @@ import {
 } from 'drizzle-orm';
 import {
   anzahlenAus,
+  archivierenFehler,
   berechneZaehlung,
   buchungsBetragCent,
   buchungsdatumFuer,
@@ -29,6 +30,10 @@ import {
   type FestschreibungHinweisDto,
   kassenabrechnungBuchungstext,
   kasseKontenFehler,
+  KASSENZAEHLUNG_FRIST_FEHLER,
+  KASSENZAEHLUNG_SPAETER_FEHLER,
+  gesperrteKassen,
+  kassenzaehlungOffen,
   stueckelungSumme,
   type KasseAendern,
   type KasseDto,
@@ -77,6 +82,7 @@ import {
   type KontoDto,
   type SteuersatzArt,
   type StornoEingabe,
+  SUMUP_ERLOES_KONTO_ID,
 } from '@c4/shared';
 import type { Db } from './db/client';
 import {
@@ -85,6 +91,8 @@ import {
   finBelege,
   finBelegEntwuerfe,
   finDatenexporte,
+  finErstattungBelege,
+  finErstattungen,
   finExporte,
   finFestschreibungen,
   finBuchungen,
@@ -120,7 +128,13 @@ import {
   planeKassenabrechnung,
   type AbrechnungKurz,
 } from './finanzenKassen';
-import { createBelegeStore, datumBerlin, type BelegeStore } from './finanzenBelege';
+import {
+  createBelegeStore,
+  datumBerlin,
+  erstattungStornoMeldung,
+  type BelegeStore,
+} from './finanzenBelege';
+import { sperreBeruehren } from './db/sperren';
 import { createRechnungenStore, type RechnungenStore } from './finanzenRechnungen';
 import { createAuswertungenStore, type AuswertungenStore } from './finanzenAuswertungen';
 import { createSumupStore, type SumupStore } from './finanzenSumup';
@@ -135,6 +149,15 @@ import type { Tx } from './waren';
 export class BuchungUngueltig extends Error {
   constructor(readonly fehler: string[]) {
     super(fehler.join(' '));
+  }
+}
+/** A Rechnungssteller with this name exists but is archived (restoring it is the way forward). */
+export class RechnungsstellerArchiviert extends Error {
+  constructor(
+    readonly id: string,
+    readonly name: string,
+  ) {
+    super(`Den Rechnungssteller „${name}“ gibt es schon, er ist archiviert.`);
   }
 }
 /** The booking is already reversed, or it is itself a reversal. */
@@ -244,7 +267,10 @@ export interface FinanzenStore extends BelegeStore, RechnungenStore, SumupStore,
    * unknown parent, itself as parent or a cycle.
    */
   kontoAendern(id: string, daten: Partial<KontoNeu>): Promise<boolean>;
-  /** Accounts are archived, never deleted; false when it does not exist. */
+  /**
+   * Accounts are archived, never deleted; false when it does not exist. Archiving (not restoring)
+   * throws KontoKonflikt for a system account or one with a balance or Stückelung (`archivierenFehler`).
+   */
   kontoArchivieren(id: string, archiviert: boolean): Promise<boolean>;
   /** Throws BuchungUngueltig. */
   buchen(eingabe: BuchungEingabe, sub: string): Promise<GebuchtErgebnis>;
@@ -467,25 +493,6 @@ const zaehlungEintrag = (
   differenzCent: z.differenzCent,
   buchung: z.buchungId && seq !== null ? { id: z.buchungId, seq } : null,
 });
-
-/** Per Kasse the amount of the newest Abrechnung (not reversed) that booked the event. */
-function abgerechneteBetraege(
-  zeilen: readonly {
-    kontoId: string;
-    buchungId: string | null;
-    erstelltAm: Date;
-    betragCent: number;
-  }[],
-  storniert: ReadonlySet<string | null>,
-): Map<string, number> {
-  const neueste = new Map<string, { erstelltAm: Date; betragCent: number }>();
-  for (const z of zeilen) {
-    if (z.buchungId !== null && storniert.has(z.buchungId)) continue;
-    const alt = neueste.get(z.kontoId);
-    if (!alt || z.erstelltAm > alt.erstelltAm) neueste.set(z.kontoId, z);
-  }
-  return new Map([...neueste].map(([k, v]) => [k, v.betragCent]));
-}
 
 const abrechnungEintrag = (
   a: {
@@ -876,6 +883,39 @@ export function createFinanzenStore(db: Db): FinanzenStore {
       );
     if (original.stornoVon !== null)
       throw new StornoKonflikt('Ein Storno kann nicht storniert werden.');
+    if (original.quelleTyp === 'beleg' && original.quelleId) {
+      const [beleg] = await tx
+        .select({ zahlweg: finBelege.zahlweg, mitgliedId: finBelege.mitgliedId })
+        .from(finBelege)
+        .where(eq(finBelege.id, original.quelleId));
+      if (beleg?.zahlweg === 'auslage' && beleg.mitgliedId) {
+        // Same lock as the Erstattung, so a concurrent Erstattung cannot slip in.
+        await sperreBeruehren(tx, `erstattung:${beleg.mitgliedId}`);
+        const erstattet = await tx
+          .select({ buchungId: finErstattungen.buchungId, seq: finBuchungen.seq })
+          .from(finErstattungBelege)
+          .innerJoin(finErstattungen, eq(finErstattungen.id, finErstattungBelege.erstattungId))
+          .innerJoin(finBuchungen, eq(finBuchungen.id, finErstattungen.buchungId))
+          .where(eq(finErstattungBelege.belegId, original.quelleId));
+        const gestrichen = new Set(
+          erstattet.length === 0
+            ? []
+            : (
+                await tx
+                  .select({ stornoVon: finBuchungen.stornoVon })
+                  .from(finBuchungen)
+                  .where(
+                    inArray(
+                      finBuchungen.stornoVon,
+                      erstattet.map((x) => x.buchungId),
+                    ),
+                  )
+              ).map((x) => x.stornoVon),
+        );
+        const aktiv = erstattet.find((x) => !gestrichen.has(x.buchungId));
+        if (aktiv) throw new StornoKonflikt(erstattungStornoMeldung(aktiv.seq));
+      }
+    }
     const [doppelt] = await tx
       .select({ id: finBuchungen.id })
       .from(finBuchungen)
@@ -1160,6 +1200,36 @@ export function createFinanzenStore(db: Db): FinanzenStore {
     });
   };
 
+  /** Card turnover of an event: Erlös lines of its SumUp Buchungen that are not reversed. */
+  const sumupUmsatzVonEvent = async (eventId: string): Promise<number | null> => {
+    const zeilen = await db
+      .select({ buchungId: finBuchungen.id, betragCent: finBuchungszeilen.betragCent })
+      .from(finBuchungen)
+      .innerJoin(finBuchungszeilen, eq(finBuchungszeilen.buchungId, finBuchungen.id))
+      .where(
+        and(
+          eq(finBuchungen.eventId, eventId),
+          eq(finBuchungen.quelleTyp, 'sumup'),
+          isNull(finBuchungen.stornoVon),
+          eq(finBuchungszeilen.kontoId, SUMUP_ERLOES_KONTO_ID),
+        ),
+      );
+    if (zeilen.length === 0) return null;
+    const stornos = await db
+      .select({ von: finBuchungen.stornoVon })
+      .from(finBuchungen)
+      .where(
+        inArray(
+          finBuchungen.stornoVon,
+          zeilen.map((z) => z.buchungId),
+        ),
+      );
+    const storniert = new Set(stornos.map((s) => s.von));
+    const gueltig = zeilen.filter((z) => !storniert.has(z.buchungId));
+    // The Erlös line is a credit, so negative.
+    return gueltig.length === 0 ? null : -gueltig.reduce((s, z) => s + z.betragCent, 0);
+  };
+
   const zaehlungenVonEvent = async (eventId: string): Promise<KassenzaehlungEintrag[]> => {
     const rows = await db
       .select({ z: finKassenzaehlungen, kontoName: finKonten.name })
@@ -1440,11 +1510,32 @@ export function createFinanzenStore(db: Db): FinanzenStore {
             .where(eq(finKassen.kontoId, eingabe.kontoId));
           const fehler = kasseNutzbarFehler(kasse, kasse?.konto);
           const [event] = await tx
-            .select({ id: events.id, abgesagt: events.abgesagt })
+            .select({
+              id: events.id,
+              abgesagt: events.abgesagt,
+              beginn: events.beginn,
+              ende: events.ende,
+            })
             .from(events)
             .where(eq(events.id, eingabe.eventId));
           if (!event) fehler.push('Das Event gibt es nicht.');
           else if (event.abgesagt) fehler.push('Das Event ist abgesagt.');
+          else if (!kassenzaehlungOffen(event.ende, Date.now()))
+            fehler.push(KASSENZAEHLUNG_FRIST_FEHLER);
+          else {
+            const [spaeter] = await tx
+              .select({ id: finKassenzaehlungen.id })
+              .from(finKassenzaehlungen)
+              .innerJoin(events, eq(events.id, finKassenzaehlungen.eventId))
+              .where(
+                and(
+                  eq(finKassenzaehlungen.kontoId, eingabe.kontoId),
+                  gt(events.beginn, event.beginn),
+                ),
+              )
+              .limit(1);
+            if (spaeter) fehler.push(KASSENZAEHLUNG_SPAETER_FEHLER);
+          }
           if (fehler.length > 0) throw new BuchungUngueltig(fehler);
           const id = randomUUID();
           const summeCent = stueckelungSumme(eingabe.ist);
@@ -1620,12 +1711,30 @@ export function createFinanzenStore(db: Db): FinanzenStore {
     },
 
     async kontoArchivieren(id, archiviert) {
-      const rows = await db
-        .update(finKonten)
-        .set({ archiviert })
-        .where(eq(finKonten.id, id))
-        .returning({ id: finKonten.id });
-      return rows.length > 0;
+      return mitWiederholung(
+        () =>
+          db.transaction(async (tx) => {
+            const [konto] = await tx.select().from(finKonten).where(eq(finKonten.id, id));
+            if (!konto) return false;
+            if (archiviert && !konto.archiviert) {
+              // Every booking changes this row, so a booking running at the same time conflicts with
+              // this transaction (DSQL: Repeatable Read; without it a booking could slip in after
+              // the balance check, write skew).
+              await tx
+                .update(finZaehler)
+                .set({ wert: sql`${finZaehler.wert}` })
+                .where(eq(finZaehler.name, 'journal'));
+              const [bestand] = await bestandLaden(tx, [konto]);
+              const fehler = archivierenFehler(bestand!);
+              if (fehler) throw new KontoKonflikt(fehler);
+            }
+            await tx.update(finKonten).set({ archiviert }).where(eq(finKonten.id, id));
+            return true;
+          }),
+        BUCHEN_VERSUCHE,
+        undefined,
+        BUCHEN_WARTEN_MS,
+      );
     },
 
     async buchen(eingabe, sub) {
@@ -1697,8 +1806,22 @@ export function createFinanzenStore(db: Db): FinanzenStore {
       if (!row) return undefined;
       const [eintrag] = await listeAnreichern(db, [row]);
       const zeilen = await zeilenLaden(db, [id]);
+      const belege =
+        row.quelleTyp === 'erstattung'
+          ? await db
+              .select({ id: finBelege.id, nummer: finBelege.nummer })
+              .from(finErstattungen)
+              .innerJoin(
+                finErstattungBelege,
+                eq(finErstattungBelege.erstattungId, finErstattungen.id),
+              )
+              .innerJoin(finBelege, eq(finBelege.id, finErstattungBelege.belegId))
+              .where(eq(finErstattungen.buchungId, id))
+              .orderBy(asc(finBelege.nummer))
+          : [];
       return {
         ...eintrag!,
+        belege,
         quelleId: row.quelleId,
         prevHash: row.prevHash,
         hash: row.hash,
@@ -1862,6 +1985,17 @@ export function createFinanzenStore(db: Db): FinanzenStore {
             kasse.seit ? gt(finKassenzaehlungen.gezaehltAm, new Date(kasse.seit)) : undefined,
           ),
         );
+      const posten = rows.length
+        ? await db
+            .select()
+            .from(finKassenzaehlungPosten)
+            .where(
+              inArray(
+                finKassenzaehlungPosten.zaehlungId,
+                rows.map((r) => r.z.id),
+              ),
+            )
+        : [];
       const neueste = neuesteJeEvent(
         rows.map((r) => ({
           id: r.z.id,
@@ -1873,6 +2007,13 @@ export function createFinanzenStore(db: Db): FinanzenStore {
             eventTitel: eventTitelAnzeige(r.eventTitel, r.kategorie),
             eventBeginn: r.eventBeginn.toISOString(),
             summeCent: r.z.summeCent,
+            posten: stueckelungVollstaendig(
+              new Map(
+                posten
+                  .filter((p) => p.zaehlungId === r.z.id)
+                  .map((p) => [p.nennwertCent, p.anzahl] as [number, number]),
+              ),
+            ),
             gezaehltVon: r.z.gezaehltVon,
             gezaehltAm: r.z.gezaehltAm.toISOString(),
           },
@@ -1996,7 +2137,7 @@ export function createFinanzenStore(db: Db): FinanzenStore {
 
     async eventKassen(eventId) {
       const [ev] = await db
-        .select({ kategorieId: events.kategorieId })
+        .select({ kategorieId: events.kategorieId, beginn: events.beginn })
         .from(events)
         .where(eq(events.id, eventId));
       if (!ev) return undefined;
@@ -2021,9 +2162,18 @@ export function createFinanzenStore(db: Db): FinanzenStore {
               .where(eq(finKassenKategorien.kategorieId, ev.kategorieId))
       ).map((r) => r.k);
       const ids = aktive.map((k) => k.dto.kontoId);
+      const sumupCent = await sumupUmsatzVonEvent(eventId);
       if (ids.length === 0)
-        return { angepasst, kassen: [], summeCent: 0, unvollstaendig: false, zaehlungen: [] };
-      const [alle, abgerechnet, { storniert }] = await Promise.all([
+        return {
+          angepasst,
+          kassen: [],
+          summeCent: 0,
+          unvollstaendig: false,
+          sumupCent,
+          gesperrteKontoIds: [],
+          zaehlungen: [],
+        };
+      const [alle, mitEvent, { storniert }] = await Promise.all([
         db
           .select({
             id: finKassenzaehlungen.id,
@@ -2037,12 +2187,7 @@ export function createFinanzenStore(db: Db): FinanzenStore {
           .innerJoin(events, eq(events.id, finKassenzaehlungen.eventId))
           .where(inArray(finKassenzaehlungen.kontoId, ids)),
         db
-          .select({
-            kontoId: finKassenabrechnungen.kontoId,
-            buchungId: finKassenabrechnungen.buchungId,
-            erstelltAm: finKassenabrechnungen.erstelltAm,
-            betragCent: finKassenabrechnungEvents.betragCent,
-          })
+          .select({ a: finKassenabrechnungen })
           .from(finKassenabrechnungEvents)
           .innerJoin(
             finKassenabrechnungen,
@@ -2056,7 +2201,14 @@ export function createFinanzenStore(db: Db): FinanzenStore {
           ),
         abrechnungenKurz(db, ids),
       ]);
-      const gueltig = abgerechneteBetraege(abgerechnet, storniert);
+      const abrechnungIds = mitEvent.map((r) => r.a.id);
+      const abrechnungZeilen =
+        abrechnungIds.length === 0
+          ? []
+          : await db
+              .select()
+              .from(finKassenabrechnungEvents)
+              .where(inArray(finKassenabrechnungEvents.abrechnungId, abrechnungIds));
       const dto = baueEventKassen({
         eventId,
         kassen: aktive.map((k) => ({
@@ -2074,11 +2226,23 @@ export function createFinanzenStore(db: Db): FinanzenStore {
           gezaehltAm: z.gezaehltAm.toISOString(),
           eventBeginn: z.eventBeginn.toISOString(),
         })),
-        abgerechnet: gueltig,
+        abrechnungen: mitEvent.map(({ a }) => ({
+          id: a.id,
+          kontoId: a.kontoId,
+          buchungId: a.buchungId,
+          datum: a.datum,
+          sollCent: a.sollCent,
+          istCent: a.istCent,
+          erstelltAm: a.erstelltAm.toISOString(),
+          events: abrechnungZeilen.filter((z) => z.abrechnungId === a.id),
+        })),
+        storniert,
       });
       return {
         angepasst,
         ...dto,
+        sumupCent,
+        gesperrteKontoIds: gesperrteKassen(ev.beginn, alle),
         zaehlungen: zaehlungen.filter((z) => ids.includes(z.kontoId)),
       };
     },
@@ -2087,10 +2251,12 @@ export function createFinanzenStore(db: Db): FinanzenStore {
       return mitWiederholung(() =>
         db.transaction(async (tx) => {
           const [ev] = await tx
-            .select({ id: events.id })
+            .select({ ende: events.ende })
             .from(events)
             .where(eq(events.id, eventId));
           if (!ev) return false;
+          if (!kassenzaehlungOffen(ev.ende, Date.now()))
+            throw new BuchungUngueltig([KASSENZAEHLUNG_FRIST_FEHLER]);
           const ids = [...new Set(kontoIds ?? [])];
           if (ids.length > 0) {
             const aktiv = await tx

@@ -42,7 +42,12 @@ export function BuchVerlauf({
               <Text size="sm" c="dimmed">
                 {formatDatumZeit(e.erstelltAm)}
               </Text>
-              <Group gap="xs" wrap="nowrap">
+              <Group gap="xs" justify="flex-end">
+                {e.art === 'uebertrag' && (
+                  <Badge color="blue" variant="light">
+                    Anfangssaldo
+                  </Badge>
+                )}
                 {e.stornoVon && (
                   <Badge color="gray" variant="light">
                     Storno
@@ -58,10 +63,13 @@ export function BuchVerlauf({
                 </Text>
               </Group>
             </Group>
-            <Text style={{ overflowWrap: 'anywhere' }}>{eintragTeile(e).join(' · ') || '–'}</Text>
+            {e.art !== 'uebertrag' && (
+              <Text style={{ overflowWrap: 'anywhere' }}>{eintragTeile(e).join(' · ') || '–'}</Text>
+            )}
             {e.text && (
               <Text size="sm" c="dimmed" style={{ overflowWrap: 'anywhere' }}>
-                Begründung: {e.text}
+                {/* The text of an Anfangssaldo itself is a note, only a Storno has a reason. */}
+                {e.art === 'uebertrag' && !e.stornoVon ? e.text : `Begründung: ${e.text}`}
               </Text>
             )}
             {mitAutor && e.erstelltVon && (
@@ -72,7 +80,7 @@ export function BuchVerlauf({
             )}
             {onStorno && !e.storniert && !e.stornoVon && (
               <Group>
-                <Button variant="subtle" color="red" size="md" onClick={() => onStorno(e)}>
+                <Button variant="light" color="red" size="md" onClick={() => onStorno(e)}>
                   Stornieren
                 </Button>
               </Group>

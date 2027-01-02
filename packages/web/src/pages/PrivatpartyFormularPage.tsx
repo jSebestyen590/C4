@@ -14,6 +14,7 @@ import {
   TextInput,
   Title,
 } from '@mantine/core';
+import { notifications } from '@mantine/notifications';
 import { IconPlus, IconTrash } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
@@ -35,6 +36,8 @@ import {
   usePrivatparty,
   usePrivatpartyPersonen,
 } from '../privatpartyDaten';
+import { useGeaendert } from '../startwerte';
+import { useVerwerfenWarnung } from '../useVerwerfenWarnung';
 import { fehlerText, pruefen } from '../warenApi';
 import { ZurueckLink } from '../ZurueckLink';
 
@@ -77,8 +80,22 @@ function Formular({
   const [notizen, setNotizen] = useState(start.notizen);
   const [termine, setTermine] = useState<TerminFeld[]>(start.termine);
   const [neuePerson, setNeuePerson] = useState(false);
+  const [personGeaendert, setPersonGeaendert] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
   const [laeuft, setLaeuft] = useState(false);
+  const geaendert = useGeaendert({
+    personId: personId ?? '',
+    anlass,
+    notizen,
+    termine: termine.map(({ id, datum, beginn, ende, stufe }) => ({
+      id,
+      datum,
+      beginn,
+      ende,
+      stufe,
+    })),
+  });
+  const warnung = useVerwerfenWarnung(geaendert || personGeaendert);
 
   const aendern = (key: number, werte: Partial<TerminFeld>) =>
     setTermine((liste) => liste.map((t) => (t.key === key ? { ...t, ...werte } : t)));
@@ -113,6 +130,13 @@ function Formular({
         id = ((await res.json()) as { id: string }).id;
       }
       await privatpartysInvalidieren(qc);
+      warnung.abgeschlossen();
+      notifications.show({
+        color: 'green',
+        message: bearbeiten
+          ? 'Die Privatparty wurde gespeichert.'
+          : 'Die Privatparty wurde angelegt.',
+      });
       void navigate(privatpartyLink(id), { replace: true });
     } catch (err) {
       setFehler(fehlerText(err));
@@ -123,6 +147,7 @@ function Formular({
 
   return (
     <form onSubmit={(e) => void onSubmit(e)}>
+      {warnung.dialog}
       <Stack maw="40rem">
         <Group align="flex-end" wrap="nowrap" gap="xs">
           <Select
@@ -141,7 +166,7 @@ function Formular({
             onChange={setPersonId}
           />
           <Button size="md" mih={42} variant="default" onClick={() => setNeuePerson(true)}>
-            Neue Person
+            Person anlegen
           </Button>
         </Group>
         <TextInput
@@ -246,6 +271,8 @@ function Formular({
         <PrivatpartyPersonFormular
           onClose={() => setNeuePerson(false)}
           onGespeichert={(id) => setPersonId(id)}
+          onGeaendert={setPersonGeaendert}
+          seitenwarnungOffen={warnung.offen}
         />
       )}
     </form>
@@ -290,7 +317,7 @@ export function PrivatpartyFormularPage() {
       <ZurueckLink to={p ? privatpartyLink(p.id) : '/privatpartys'}>
         {p ? 'Privatparty' : 'Privatpartys'}
       </ZurueckLink>
-      <Title order={2}>{p ? 'Privatparty bearbeiten' : 'Neue Privatparty'}</Title>
+      <Title order={2}>{p ? 'Privatparty bearbeiten' : 'Privatparty anlegen'}</Title>
       <Formular key={p?.id ?? 'neu'} start={start} bearbeiten={p} />
     </Stack>
   );

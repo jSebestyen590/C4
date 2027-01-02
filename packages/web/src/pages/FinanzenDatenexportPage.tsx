@@ -78,6 +78,7 @@ export function FinanzenDatenexportPage() {
   const [gestartet, setGestartet] = useState<string | null>(null);
 
   const liste = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: finanzenKeys.datenexporte,
     queryFn: async () => unwrap(await api.finanzen.datenexporte.$get()),
   });

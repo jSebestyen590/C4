@@ -218,6 +218,7 @@ export function BedarfeEditor({
             <Group gap="xs" align="flex-end" wrap="nowrap">
               <ZahlFeld
                 label="Minimum"
+                description="so viele braucht es mindestens"
                 min={1}
                 allowDecimal={false}
                 allowNegative={false}
@@ -231,6 +232,7 @@ export function BedarfeEditor({
               />
               <ZahlFeld
                 label="Wunsch"
+                description="so viele wären gut"
                 min={b.minimum}
                 allowDecimal={false}
                 allowNegative={false}
@@ -299,6 +301,7 @@ function AnzahlEditor({
       <Group gap="xs" align="flex-end" wrap="nowrap">
         <ZahlFeld
           label="Minimum"
+          description="so viele braucht es mindestens"
           min={0}
           allowDecimal={false}
           allowNegative={false}
@@ -315,6 +318,7 @@ function AnzahlEditor({
         />
         <ZahlFeld
           label="Wunsch"
+          description="so viele wären gut"
           min={1}
           allowDecimal={false}
           allowNegative={false}

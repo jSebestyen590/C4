@@ -11,7 +11,6 @@ import {
   Text,
   Title,
 } from '@mantine/core';
-import { notifications } from '@mantine/notifications';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { BelegVorschau } from '../BelegDatei';
@@ -19,13 +18,9 @@ import { BereichLink } from '../BereichLink';
 import { useAuth } from '../auth';
 import { formatDatumZeit } from '../datum';
 import { ERechnungAnsicht } from '../ERechnungAnsicht';
-import {
-  belegEntwurfPfad,
-  belegPfad,
-  usePosteingangAktion,
-  usePosteingangEintrag,
-} from '../finanzenDaten';
+import { belegEntwurfPfad, belegPfad, usePosteingangEintrag } from '../finanzenDaten';
 import { mitgliedLink, mitgliedName } from '../mitglied';
+import { PosteingangVerwerfenDialog, usePosteingangEntscheidung } from '../PosteingangAktionen';
 import { PosteingangGrundDialog } from '../PosteingangGrundDialog';
 import {
   anhangText,
@@ -42,7 +37,6 @@ import {
 import { PosteingangMailKopf } from '../PosteingangMailKopf';
 import { PruefstufeBadge } from '../PosteingangReiter';
 import { StatusName } from '../StatusAnzeige';
-import { fehlerAnzeigen } from '../warenApi';
 import { ZurueckLink } from '../ZurueckLink';
 
 /** One mail of the Rechnungs-Postfach: mail, file, e-invoice, decision history and the actions. */
@@ -50,8 +44,8 @@ export function FinanzenPosteingangPage() {
   const { id } = useParams<{ id: string }>();
   const { can } = useAuth();
   const navigate = useNavigate();
-  const eintrag = usePosteingangEintrag(id);
-  const aktion = usePosteingangAktion();
+  const eintrag = usePosteingangEintrag(id, { eigeneFehlermeldung: true });
+  const entscheidung = usePosteingangEntscheidung();
   const [dialog, setDialog] = useState<'verwerfen' | 'wieder-oeffnen' | null>(null);
   const kopf = <ZurueckLink to={POSTEINGANG_LISTE_PFAD}>Posteingang</ZurueckLink>;
 
@@ -75,24 +69,6 @@ export function FinanzenPosteingangPage() {
   const darfBuchen = can('finanzen:buchen');
   const status = STATUS_BADGE[e.status];
   const doppelt = e.doppelteNummer;
-  const uebernehmen = () =>
-    aktion.mutate(
-      { art: 'uebernehmen', id: e.id },
-      {
-        onSuccess: (r) => void navigate(belegEntwurfPfad((r as { id: string }).id)),
-        onError: (err) => fehlerAnzeigen(err, 'Das Übernehmen ist fehlgeschlagen.'),
-      },
-    );
-  const entscheiden = async (art: 'verwerfen' | 'wieder-oeffnen', grund: string) => {
-    await aktion.mutateAsync({ art, id: e.id, grund });
-    notifications.show({
-      color: 'green',
-      message:
-        art === 'verwerfen' ? 'Der Eingang wurde verworfen.' : 'Der Eingang ist wieder offen.',
-    });
-    if (art === 'verwerfen') void navigate(POSTEINGANG_LISTE_PFAD, { replace: true });
-  };
-
   return (
     <Stack maw={1400}>
       {kopf}
@@ -116,7 +92,10 @@ export function FinanzenPosteingangPage() {
         {darfBuchen && (
           <Group>
             {kannUebernehmen(e) && (
-              <Button loading={aktion.isPending} onClick={uebernehmen}>
+              <Button
+                loading={!!entscheidung.laufend}
+                onClick={() => entscheidung.uebernehmen(e.id)}
+              >
                 Übernehmen
               </Button>
             )}
@@ -126,7 +105,7 @@ export function FinanzenPosteingangPage() {
               </Button>
             )}
             {kannVerwerfen(e) && (
-              <Button variant="default" color="red" onClick={() => setDialog('verwerfen')}>
+              <Button variant="light" color="red" onClick={() => setDialog('verwerfen')}>
                 Verwerfen
               </Button>
             )}
@@ -224,7 +203,7 @@ export function FinanzenPosteingangPage() {
                     wrap="nowrap"
                     align="flex-start"
                   >
-                    <Text size="sm" style={{ overflowWrap: 'anywhere' }}>
+                    <Text component="div" size="sm" style={{ overflowWrap: 'anywhere' }}>
                       {a.name}{' '}
                       <Text span c="dimmed">
                         ({groesseText(a.groesse)})
@@ -325,17 +304,13 @@ export function FinanzenPosteingangPage() {
         </Paper>
       </SimpleGrid>
       {dialog === 'verwerfen' && (
-        <PosteingangGrundDialog
-          titel="Eingang verwerfen?"
-          bestaetigenText="Verwerfen"
-          schnellwahl
-          hinweis={
-            e.status === 'entwurf'
-              ? 'Der übernommene Beleg-Entwurf wird verworfen. Mail und Datei bleiben im Archiv, du kannst den Eingang später wieder öffnen.'
-              : 'Mail und Datei bleiben im Archiv, du kannst den Eingang später wieder öffnen.'
-          }
+        <PosteingangVerwerfenDialog
+          status={e.status}
           onClose={() => setDialog(null)}
-          onBestaetigt={(grund) => entscheiden('verwerfen', grund)}
+          onBestaetigt={async (grund) => {
+            await entscheidung.entscheiden(e.id, 'verwerfen', grund);
+            void navigate(POSTEINGANG_LISTE_PFAD, { replace: true });
+          }}
         />
       )}
       {dialog === 'wieder-oeffnen' && (
@@ -344,7 +319,7 @@ export function FinanzenPosteingangPage() {
           bestaetigenText="Wieder öffnen"
           hinweis="Der Eingang erscheint wieder in der Liste „Offen“."
           onClose={() => setDialog(null)}
-          onBestaetigt={(grund) => entscheiden('wieder-oeffnen', grund)}
+          onBestaetigt={(grund) => entscheidung.entscheiden(e.id, 'wieder-oeffnen', grund)}
         />
       )}
     </Stack>

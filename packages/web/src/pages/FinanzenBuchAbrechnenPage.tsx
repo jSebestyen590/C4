@@ -33,6 +33,7 @@ import { jsonOderFehler } from '../finanzenDaten';
 import { FeldLabel, InfoHinweis } from '../InfoHinweis';
 import { enterWeiter, useVerwerfenWarnung } from '../useVerwerfenWarnung';
 import { fehlerText } from '../warenApi';
+import { useStartFokus } from '../useStartFokus';
 import { ZurueckLink } from '../ZurueckLink';
 
 const BETRAG = {
@@ -174,7 +175,7 @@ function EintragenHinweis({ a, max }: Readonly<{ a: Abgeschlossen; max: number |
 export function FinanzenBuchAbrechnenPage() {
   const api = useApi();
   const qc = useQueryClient();
-  const seiten = useBuchSeiten(false);
+  const seiten = useBuchSeiten(false, { eigeneFehlermeldung: true });
   const breit = useMediaQuery('(min-width: 48em)', undefined, { getInitialValueInEffect: false });
   const [eingaben, setEingaben] = useState<Eingaben>({});
   const [abgeschlossen, setAbgeschlossen] = useState<Record<string, Abgeschlossen>>({});
@@ -202,6 +203,9 @@ export function FinanzenBuchAbrechnenPage() {
       [id]: { striche: '', barCent: null, abzahlungCent: null, ...alt[id], ...teil },
     }));
 
+  useStartFokus(liste.length > 0, () =>
+    formRef.current?.querySelector<HTMLElement>('[data-striche]'),
+  );
   const fokusStriche = (id: string | null) =>
     setTimeout(
       () => formRef.current?.querySelector<HTMLElement>(`[data-striche="${id}"]`)?.focus(),
@@ -340,7 +344,7 @@ export function FinanzenBuchAbrechnenPage() {
 
   return (
     <Stack maw={1200}>
-      <ZurueckLink to="/finanzen/buch">Buch</ZurueckLink>
+      <ZurueckLink to="/finanzen/buch">Buchseiten</ZurueckLink>
       <Title order={2}>Abrechnen</Title>
       <Group gap={2}>
         <Text c="dimmed" size="sm">
@@ -391,7 +395,7 @@ export function FinanzenBuchAbrechnenPage() {
                 <Table.Thead>
                   <Table.Tr>
                     <Table.Th w={70}>Nr.</Table.Th>
-                    <Table.Th>Mitglied / Extern</Table.Th>
+                    <Table.Th miw={150}>Mitglied / Extern</Table.Th>
                     <Table.Th style={BETRAG}>Saldo jetzt</Table.Th>
                     <Table.Th w={110}>
                       <FeldLabel text="Striche" hilfe={HILFE.buch.striche} />
@@ -416,7 +420,7 @@ export function FinanzenBuchAbrechnenPage() {
                         <Table.Tr key={z.seite.id} bg="var(--mantine-color-green-light)">
                           <Table.Td>{z.seite.nummer}</Table.Td>
                           <Table.Td>
-                            <BuchInhaber seite={z.seite} />
+                            <BuchInhaber seite={z.seite} verlinken={false} />
                           </Table.Td>
                           <Table.Td />
                           <Table.Td style={BETRAG}>{a.striche || ''}</Table.Td>
@@ -440,7 +444,7 @@ export function FinanzenBuchAbrechnenPage() {
                       >
                         <Table.Td>{z.seite.nummer}</Table.Td>
                         <Table.Td>
-                          <BuchInhaber seite={z.seite} />
+                          <BuchInhaber seite={z.seite} verlinken={false} />
                           {zeilenFehler(z.seite.id)}
                         </Table.Td>
                         <Table.Td style={BETRAG}>

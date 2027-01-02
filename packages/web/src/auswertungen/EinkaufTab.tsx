@@ -33,6 +33,7 @@ import { useWarenStammdaten } from '../warenDaten';
 import {
   AuswertungTabelle,
   Betrag,
+  BetragHinweis,
   BetragSchalter,
   JahreLeiste,
   KOPF_STIL,
@@ -183,7 +184,7 @@ export function EinkaufTab() {
         }
       />
       <Text size="sm" c="dimmed">
-        Einkauf nach Belegdatum, {brutto ? 'brutto' : 'netto'} ohne Pfand.
+        Einkauf nach Belegdatum.
         <InfoHinweis feld="Durchschnittspreis" text={HILFE.auswertungen.durchschnittspreis} />
       </Text>
       {q.isPending && f.von !== null && <Loader m="md" aria-label="Auswertung wird geladen" />}
@@ -192,135 +193,138 @@ export function EinkaufTab() {
         (d.waren.length === 0 ? (
           <Text c="dimmed">Keine Einkäufe in diesem Zeitraum.</Text>
         ) : (
-          <AuswertungTabelle minWidth={860}>
-            <Table.Thead style={KOPF_STIL}>
-              <Table.Tr>
-                <Table.Th>Ware</Table.Th>
-                <Table.Th style={BETRAG_STIL}>Menge</Table.Th>
-                <Table.Th>Gebinde</Table.Th>
-                <Table.Th style={BETRAG_STIL}>{art}</Table.Th>
-                <Table.Th style={BETRAG_STIL}>Ø Preis je Einheit</Table.Th>
-                <Table.Th style={BETRAG_STIL}>Ø Preis je Standard-Gebinde</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {treffer.length === 0 && (
+          <Stack gap="xs">
+            <BetragHinweis>Beträge {brutto ? 'brutto' : 'netto'}, ohne Pfand</BetragHinweis>
+            <AuswertungTabelle minWidth={860}>
+              <Table.Thead style={KOPF_STIL}>
                 <Table.Tr>
-                  <Table.Td colSpan={6}>
-                    <Text c="dimmed">Keine Ware gefunden.</Text>
-                  </Table.Td>
+                  <Table.Th>Ware</Table.Th>
+                  <Table.Th style={BETRAG_STIL}>Menge</Table.Th>
+                  <Table.Th>Gebinde</Table.Th>
+                  <Table.Th style={BETRAG_STIL}>{art}</Table.Th>
+                  <Table.Th style={BETRAG_STIL}>Ø Preis je Einheit</Table.Th>
+                  <Table.Th style={BETRAG_STIL}>Ø Preis je Standard-Gebinde</Table.Th>
                 </Table.Tr>
-              )}
-              {treffer.map(({ ware: w, alias }) => {
-                const schluessel = `${w.wareId}-${w.einheit}`;
-                const aufgeklappt = offen === schluessel;
-                const preis = brutto ? w.preisJeEinheitBruttoCent : w.preisJeEinheitCent;
-                const gebindePreis = brutto
-                  ? w.preisJeStandardGebindeBruttoCent
-                  : w.preisJeStandardGebindeCent;
-                return (
-                  <Fragment key={schluessel}>
-                    <Table.Tr
-                      style={{ cursor: 'pointer' }}
-                      onClick={() => setOffen(aufgeklappt ? null : schluessel)}
-                    >
-                      <Table.Td fw={600}>
-                        <Group gap={4} wrap="nowrap" align="flex-start">
-                          <ActionIcon
-                            variant="subtle"
-                            color="gray"
-                            size={42}
-                            aria-expanded={aufgeklappt}
-                            aria-label={`Einzelkäufe von ${w.name} ${aufgeklappt ? 'ausblenden' : 'anzeigen'}`}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setOffen(aufgeklappt ? null : schluessel);
-                            }}
-                          >
-                            {aufgeklappt ? <IconChevronDown /> : <IconChevronRight />}
-                          </ActionIcon>
-                          <div style={{ alignSelf: 'center' }}>
-                            <span
-                              role="presentation"
-                              onClick={(e) => e.stopPropagation()}
-                              onKeyDown={(e) => e.stopPropagation()}
+              </Table.Thead>
+              <Table.Tbody>
+                {treffer.length === 0 && (
+                  <Table.Tr>
+                    <Table.Td colSpan={6}>
+                      <Text c="dimmed">Keine Ware gefunden.</Text>
+                    </Table.Td>
+                  </Table.Tr>
+                )}
+                {treffer.map(({ ware: w, alias }) => {
+                  const schluessel = `${w.wareId}-${w.einheit}`;
+                  const aufgeklappt = offen === schluessel;
+                  const preis = brutto ? w.preisJeEinheitBruttoCent : w.preisJeEinheitCent;
+                  const gebindePreis = brutto
+                    ? w.preisJeStandardGebindeBruttoCent
+                    : w.preisJeStandardGebindeCent;
+                  return (
+                    <Fragment key={schluessel}>
+                      <Table.Tr
+                        style={{ cursor: 'pointer' }}
+                        onClick={() => setOffen(aufgeklappt ? null : schluessel)}
+                      >
+                        <Table.Td fw={600}>
+                          <Group gap={4} wrap="nowrap" align="flex-start">
+                            <ActionIcon
+                              variant="subtle"
+                              color="gray"
+                              size={42}
+                              aria-expanded={aufgeklappt}
+                              aria-label={`Einzelkäufe von ${w.name} ${aufgeklappt ? 'ausblenden' : 'anzeigen'}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setOffen(aufgeklappt ? null : schluessel);
+                              }}
                             >
-                              <BereichLink to={`/waren/${w.wareId}`}>{w.name}</BereichLink>
-                            </span>
-                            {alias !== null && (
-                              <Text size="xs" c="dimmed" fw={400}>
-                                Alias: {alias}
-                              </Text>
-                            )}
-                          </div>
-                        </Group>
-                      </Table.Td>
-                      <Table.Td style={BETRAG_STIL}>
-                        {mengeAnzeigen(w.mengeMilli / 1000)} {w.einheitLabel}
-                      </Table.Td>
-                      <Table.Td>{w.gebindeText}</Table.Td>
-                      <Table.Td style={BETRAG_STIL}>
-                        <Betrag cent={brutto ? w.bruttoCent : w.nettoCent} />
-                      </Table.Td>
-                      <Table.Td style={BETRAG_STIL}>
-                        {preis === null ? (
-                          '–'
-                        ) : (
-                          <>
-                            <Betrag cent={preis} /> / {w.einheitLabel}
-                          </>
-                        )}
-                      </Table.Td>
-                      <Table.Td style={BETRAG_STIL}>
-                        {gebindePreis === null ? (
-                          '–'
-                        ) : (
-                          <>
-                            <Betrag cent={gebindePreis} />
-                            {w.standardGebinde && (
-                              <GebindeZusatz
-                                name={w.standardGebinde}
-                                pfandCent={w.standardGebindePfandCent}
-                              />
-                            )}
-                          </>
-                        )}
-                      </Table.Td>
-                    </Table.Tr>
-                    {aufgeklappt && (
-                      <Table.Tr>
-                        <Table.Td colSpan={6}>
-                          <div
-                            style={{
-                              position: 'sticky',
-                              left: 0,
-                              // 100cqw = visible width of the scroll container (container query in AuswertungTabelle)
-                              width:
-                                'calc(100cqw - 2 * var(--table-horizontal-spacing, var(--mantine-spacing-xs)))',
-                              maxWidth: '100%',
-                            }}
-                          >
-                            <EinkaufKaufDiagramm ware={w} brutto={brutto} />
-                          </div>
+                              {aufgeklappt ? <IconChevronDown /> : <IconChevronRight />}
+                            </ActionIcon>
+                            <div style={{ alignSelf: 'center' }}>
+                              <span
+                                role="presentation"
+                                onClick={(e) => e.stopPropagation()}
+                                onKeyDown={(e) => e.stopPropagation()}
+                              >
+                                <BereichLink to={`/waren/${w.wareId}`}>{w.name}</BereichLink>
+                              </span>
+                              {alias !== null && (
+                                <Text size="xs" c="dimmed" fw={400}>
+                                  Alias: {alias}
+                                </Text>
+                              )}
+                            </div>
+                          </Group>
+                        </Table.Td>
+                        <Table.Td style={BETRAG_STIL}>
+                          {mengeAnzeigen(w.mengeMilli / 1000)} {w.einheitLabel}
+                        </Table.Td>
+                        <Table.Td>{w.gebindeText}</Table.Td>
+                        <Table.Td style={BETRAG_STIL}>
+                          <Betrag cent={brutto ? w.bruttoCent : w.nettoCent} />
+                        </Table.Td>
+                        <Table.Td style={BETRAG_STIL}>
+                          {preis === null ? (
+                            '–'
+                          ) : (
+                            <>
+                              <Betrag cent={preis} /> / {w.einheitLabel}
+                            </>
+                          )}
+                        </Table.Td>
+                        <Table.Td style={BETRAG_STIL}>
+                          {gebindePreis === null ? (
+                            '–'
+                          ) : (
+                            <>
+                              <Betrag cent={gebindePreis} />
+                              {w.standardGebinde && (
+                                <GebindeZusatz
+                                  name={w.standardGebinde}
+                                  pfandCent={w.standardGebindePfandCent}
+                                />
+                              )}
+                            </>
+                          )}
                         </Table.Td>
                       </Table.Tr>
-                    )}
-                  </Fragment>
-                );
-              })}
-            </Table.Tbody>
-            <Table.Tfoot>
-              <Table.Tr>
-                <Table.Td style={SUMME_STIL} colSpan={3}>
-                  {gefiltert ? 'Summe (gefiltert)' : 'Summe aller Waren'}
-                </Table.Td>
-                <Table.Td style={{ ...SUMME_STIL, ...BETRAG_STIL }}>
-                  <Betrag cent={summeCent} />
-                </Table.Td>
-                <Table.Td style={SUMME_STIL} colSpan={2} />
-              </Table.Tr>
-            </Table.Tfoot>
-          </AuswertungTabelle>
+                      {aufgeklappt && (
+                        <Table.Tr>
+                          <Table.Td colSpan={6}>
+                            <div
+                              style={{
+                                position: 'sticky',
+                                left: 0,
+                                // 100cqw = visible width of the scroll container (container query in AuswertungTabelle)
+                                width:
+                                  'calc(100cqw - 2 * var(--table-horizontal-spacing, var(--mantine-spacing-xs)))',
+                                maxWidth: '100%',
+                              }}
+                            >
+                              <EinkaufKaufDiagramm ware={w} brutto={brutto} />
+                            </div>
+                          </Table.Td>
+                        </Table.Tr>
+                      )}
+                    </Fragment>
+                  );
+                })}
+              </Table.Tbody>
+              <Table.Tfoot>
+                <Table.Tr>
+                  <Table.Td style={SUMME_STIL} colSpan={3}>
+                    {gefiltert ? 'Summe (gefiltert)' : 'Summe aller Waren'}
+                  </Table.Td>
+                  <Table.Td style={{ ...SUMME_STIL, ...BETRAG_STIL }}>
+                    <Betrag cent={summeCent} />
+                  </Table.Td>
+                  <Table.Td style={SUMME_STIL} colSpan={2} />
+                </Table.Tr>
+              </Table.Tfoot>
+            </AuswertungTabelle>
+          </Stack>
         ))}
       {d && (
         <Stack gap="xs">
@@ -330,6 +334,7 @@ export function EinkaufTab() {
             </Title>
             <InfoHinweis feld="Pfandsaldo" text={HILFE.auswertungen.pfandsaldo} />
           </Group>
+          <BetragHinweis>Beträge immer brutto</BetragHinweis>
           <SimpleGrid cols={{ base: 2, sm: 4 }}>
             {(
               [

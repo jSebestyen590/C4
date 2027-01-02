@@ -87,12 +87,26 @@ export const kannVerwerfen = (e: Pick<PosteingangEintragDto, 'status'>): boolean
 export const kannWiederOeffnen = (e: Pick<PosteingangEintragDto, 'status'>): boolean =>
   e.status === 'verworfen';
 
+/**
+ * What the detail page warns about before an entry is taken over. The list shows no detail page first, so it asks
+ * for confirmation when this is not empty.
+ */
+export function uebernehmenHinweise(
+  e: Pick<PosteingangEintragDto, 'doppelteNummer' | 'pruefstufe'>,
+): string[] {
+  const hinweise: string[] = [];
+  if (e.doppelteNummer) hinweise.push(doppelteNummerText(e.doppelteNummer));
+  if (e.pruefstufe === 'formatfehler') hinweise.push('Die E-Rechnung hat Formatfehler.');
+  if (e.pruefstufe === 'warnung') hinweise.push('Die Prüfung der E-Rechnung hat Hinweise.');
+  return hinweise;
+}
+
 /** Badge text and color for the result of the e-invoice check. */
 export function pruefstufeAnzeige(stufe: ERechnungPruefung['stufe']): {
   label: string;
   color: string;
 } {
-  if (stufe === 'ok') return { label: 'Geprüft', color: 'green' };
+  if (stufe === 'ok') return { label: 'E-Rechnung geprüft', color: 'green' };
   if (stufe === 'warnung') return { label: 'Hinweise', color: 'yellow' };
   return { label: 'Formatfehler', color: 'red' };
 }

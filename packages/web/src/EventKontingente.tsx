@@ -17,6 +17,8 @@ import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   centAnzeigen,
+  KONTINGENT_FRIST_FEHLER,
+  kassenzaehlungOffen,
   type EventDto,
   type KontingentArt,
   type KontingentDto,
@@ -308,11 +310,13 @@ function KontingentKarte({ eventId, k }: Readonly<{ eventId: string; k: Kontinge
 
 /**
  * Section „Kontingente“ of the event page (for everyone with `kasse:zaehlen`): the Getränke-Kontingente
- * of the event as cards, „Kontingent anlegen“ (not on a cancelled event) and the cash that went through
+ * of the event as cards, „Kontingent anlegen“ (not on a cancelled event, disabled a week after the end) and the cash that went through
  * the Eventkasse because of them.
  */
 export function EventKontingente({ event }: Readonly<{ event: EventDto }>) {
   const [offen, setOffen] = useState(false);
+  const [jetzt] = useState(() => Date.now());
+  const abgelaufen = !kassenzaehlungOffen(event.ende, jetzt);
   const daten = useKontingente(event.id);
   const liste = daten.data ?? [];
   const bar = kontingentBargeld(liste);
@@ -323,11 +327,16 @@ export function EventKontingente({ event }: Readonly<{ event: EventDto }>) {
       <Group justify="space-between" wrap="wrap">
         <Title order={3}>Kontingente</Title>
         {!event.abgesagt && (
-          <Button size="md" variant="light" onClick={() => setOffen(true)}>
+          <Button size="md" variant="light" onClick={() => setOffen(true)} disabled={abgelaufen}>
             Kontingent anlegen
           </Button>
         )}
       </Group>
+      {!event.abgesagt && abgelaufen && (
+        <Text size="sm" c="dimmed">
+          {KONTINGENT_FRIST_FEHLER}
+        </Text>
+      )}
       {daten.isError && <Alert color="red">Die Kontingente konnten nicht geladen werden.</Alert>}
       {daten.data && liste.length === 0 && (
         <Text size="sm" c="dimmed">

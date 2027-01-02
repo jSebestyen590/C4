@@ -15,6 +15,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth';
 import { tagAnzeigen } from '../kalenderZeit';
 import { protokollLink, useProtokollAnlegen, useProtokollSitzungen } from '../protokollDaten';
+import { useVerwerfenWarnung } from '../useVerwerfenWarnung';
 import { fehlerText } from '../warenApi';
 import { ZurueckLink } from '../ZurueckLink';
 
@@ -36,11 +37,14 @@ export function ProtokollNeuPage() {
     null,
   );
   const aktiv = gewaehlt ?? naechste?.id ?? null;
+  // Only an actively picked Sitzung other than the preselected one counts as input.
+  const warnung = useVerwerfenWarnung(gewaehlt !== null && gewaehlt !== (naechste?.id ?? null));
 
   const absenden = async () => {
     if (!aktiv) return;
     try {
       const id = await anlegen.mutateAsync(aktiv);
+      warnung.abgeschlossen();
       void navigate(protokollLink(id), { replace: true });
     } catch {
       // Shown below via anlegen.error.
@@ -49,19 +53,20 @@ export function ProtokollNeuPage() {
 
   return (
     <Stack maw="40rem">
+      {warnung.dialog}
       <ZurueckLink to="/protokolle">Protokolle</ZurueckLink>
-      <Title order={2}>Neues Protokoll</Title>
+      <Title order={2}>Protokoll anlegen</Title>
       {sitzungen.isPending && <Loader m="md" aria-label="Sitzungen werden geladen" />}
       {sitzungen.isError && <Alert color="red">Die Sitzungen konnten nicht geladen werden.</Alert>}
       {sitzungen.data && sitzungen.data.length === 0 && (
         <Alert color="yellow">
           <Text>
             Es gibt keine Sitzung ohne Protokoll. Eine Sitzung ist ein Event, dessen Kategorie in
-            der Kalender-Einrichtung als „Sitzung mit Protokoll“ markiert ist.
+            den Kalender-Einstellungen als „Sitzung mit Protokoll“ markiert ist.
           </Text>
           {can('kalender:einrichten') && (
             <Anchor component={Link} to="/kalender/einrichtung">
-              Zur Kalender-Einrichtung
+              Zu den Kalender-Einstellungen
             </Anchor>
           )}
         </Alert>

@@ -9,13 +9,13 @@ import {
 
 // Pure logic of the booking form (`/finanzen/buchen`) and of `BuchungszeilenTabelle`: rows -> entry,
 // live sum, field errors, plausibility warnings. Amounts are whole cent, positive; the direction is
-// a separate choice (Zugang = +, Abgang = -).
+// a separate choice (`zugang` = „Nach“ = +, `abgang` = „Von“ = -).
 
 export type Richtung = 'zugang' | 'abgang';
 
-export const RICHTUNG_LABELS: Record<Richtung, string> = { zugang: 'Zugang', abgang: 'Abgang' };
+export const RICHTUNG_LABELS: Record<Richtung, string> = { abgang: 'Von', zugang: 'Nach' };
 
-/** Word for a signed line amount: positive = Zugang, negative = Abgang. */
+/** Direction of a signed line amount: positive = „Nach“, negative = „Von“. */
 export const richtungVon = (cent: number): Richtung => (cent < 0 ? 'abgang' : 'zugang');
 
 /** Direction word of a line; a line of 0 (pure exchange of coins) has none. */
@@ -67,7 +67,7 @@ export const einfacheZeile = (kontoId: string, cent: number): BuchungZeileEingab
   steuerArt: 'keine',
 });
 
-/** Signed lines of the free booking (Abgang = negative). Rows without an account keep an empty id. */
+/** Signed lines of the free booking („Von“ = negative). Rows without an account keep an empty id. */
 export function freieZeilen(zeilen: readonly FreieZeile[]): BuchungZeileEingabe[] {
   return zeilen.map((z) => {
     const cent = z.betrag ?? 0;
@@ -75,7 +75,7 @@ export function freieZeilen(zeilen: readonly FreieZeile[]): BuchungZeileEingabe[
   });
 }
 
-/** Two lines moving `cent` from one account (Abgang) to another (Zugang). */
+/** Two lines moving `cent` from one account (Von) to another (Nach). */
 export function umbuchungZeilen(
   von: string | null,
   nach: string | null,
@@ -105,10 +105,10 @@ export function summen(zeilen: readonly FreieZeile[]): Summen {
   return { zugang, abgang, differenz: zugang - abgang };
 }
 
-/** "Noch 5,00 € Abgang offen" / "Ausgeglichen"; `hatBetraege` false: nothing typed yet. */
+/** "Noch 5,00 € bei „Von“ offen" / "Ausgeglichen"; `hatBetraege` false: nothing typed yet. */
 export function differenzText(differenz: number, hatBetraege = true): string {
   if (differenz === 0) return hatBetraege ? 'Ausgeglichen' : 'Noch keine Beträge erfasst';
-  return `Noch ${centAnzeigen(Math.abs(differenz))} ${differenz > 0 ? 'Abgang' : 'Zugang'} offen`;
+  return `Noch ${centAnzeigen(Math.abs(differenz))} bei „${differenz > 0 ? 'Von' : 'Nach'}“ offen`;
 }
 
 /** The direction a new row needs to move the sum toward 0. */

@@ -37,12 +37,12 @@ Abschnitte: Invarianten, Dateien, Rechte, Datenmodell, IFCO-Lagerplätze, Regale
 
 ## Dateien
 
-| Bereich | Dateien                                                                                                                                                                                                                                                                                                                                                                                       |
-| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| API     | `packages/api/src/waren.ts` (Stores, Planung der Sammelbuchungen, Inventur), `ifcoPlatz.ts` (IFCO-Kapazitätsprüfung), Routen in `routes/waren.ts`                                                                                                                                                                                                                                             |
-| Shared  | `packages/shared/src/waren.ts` (Schemas, Gebinde, Bestand, FIFO, Verlauf, Inventurabgleich, Regale)                                                                                                                                                                                                                                                                                           |
-| Web     | Seiten `pages/LagerPage.tsx`, `EntnahmePage.tsx`, `EinlagerungPage.tsx`, `UmlagerungPage.tsx`, `InventurPage.tsx`, `StammdatenPage.tsx`, `WarenPage.tsx`, `WareDetailPage.tsx`; Komponenten `LagerBaum.tsx`, `LagerKachel.tsx`, `BestandAbschnitt.tsx`, `BestandZeile.tsx`, `BuchungModal.tsx`, `InventurZusammenfassung.tsx`; Logik `lagerAnsicht.ts`, `lagerBestand.ts`, `inventurDaten.ts` |
-| Tests   | `packages/shared/src/waren.test.ts`, `packages/api/src/waren.test.ts`, `packages/web/src/lagerAnsicht.test.ts`, `lagerBestand.test.ts`                                                                                                                                                                                                                                                        |
+| Bereich | Dateien                                                                                                                                                                                                                                                                                                                                                                 |
+| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| API     | `packages/api/src/waren.ts` (Stores, Planung der Sammelbuchungen, Inventur), `ifcoPlatz.ts` (IFCO-Kapazitätsprüfung), Routen in `routes/waren.ts`                                                                                                                                                                                                                       |
+| Shared  | `packages/shared/src/waren.ts` (Schemas, Gebinde, Bestand, FIFO, Verlauf, Inventurabgleich, Regale)                                                                                                                                                                                                                                                                     |
+| Web     | Seiten `pages/LagerPage.tsx`, `EntnahmePage.tsx`, `EinlagerungPage.tsx`, `UmlagerungPage.tsx`, `InventurPage.tsx`, `WarenPage.tsx`, `WareDetailPage.tsx`; Komponenten `LagerBaum.tsx`, `LagerKachel.tsx`, `BestandAbschnitt.tsx`, `BestandZeile.tsx`, `BuchungModal.tsx`, `InventurZusammenfassung.tsx`; Logik `lagerAnsicht.ts`, `lagerBestand.ts`, `inventurDaten.ts` |
+| Tests   | `packages/shared/src/waren.test.ts`, `packages/api/src/waren.test.ts`, `packages/web/src/lagerAnsicht.test.ts`, `lagerBestand.test.ts`                                                                                                                                                                                                                                  |
 
 ## Rechte
 
@@ -59,9 +59,9 @@ Fremdschlüssel. Entnahmen werden beim Buchen FIFO geplant (Bestand zum gewählt
 nie neu berechnet; negativer Bestand ist erlaubt.
 
 **Belege und Lager:** Ein Beleg bucht nichts ins Lager; Einlagerungen und Ware-Posten der Belege gleicht der Lager-Beleg-Abgleich je Ware ab
-(`/finanzen/lager-abgleich`, Diskrepanz auch auf `/lager` und `/waren/:id`; siehe [finanzen.md](./finanzen.md), „Lager-Beleg-Abgleich“). **Warengruppe → Kategorie:**
+(`/finanzen/lager-abgleich`, Diskrepanz auch auf `/lager` und `/waren/:id`; siehe [finanzen.md](./finanzen.md), „Lager-Beleg-Abgleich“). **Ware aus E-Rechnung:** Über „Ware zuordnen“ (Dialog `WareZuordnenDialog`) wird ein Kategorie-Posten einer E-Rechnung zum Ware-Posten; die Anzahl ist die Rechnungsmenge, passt keins der Gebinde zur Rechnungseinheit (z. B. Karton), legt man es über „Ware bearbeiten“ an (siehe unten, „Neues Gebinde“ im Ware-Formular). Beim Buchen wird die Zuordnung Position → Ware/Gebinde je Rechnungssteller gemerkt und bei der nächsten Rechnung vorbelegt (siehe [finanzen.md](./finanzen.md), „Zuordnungen je Rechnungssteller“). Das Pfand der Ware (`pfandCent`) wird dort nie angesetzt, Pfand zählt nur als Leergut-Posten der Rechnung. **Warengruppe → Kategorie:**
 `warengruppen.kategorie_id` (Aufwandskonto, nullable, an Untergruppen vererbt) schlägt die Kategorie für Ware-Posten vor; gepflegt auf
-`/finanzen/warengruppen-kategorien`.
+`/finanzen/warengruppen-kategorien` und im Warengruppen-Formular (Feld „Kategorie“, `finanzen:buchen`; zuerst wird die Gruppe gespeichert, dann die Kategorie, bei einem Fehler bleibt das Formular im Bearbeiten-Zustand offen).
 
 Stammdaten werden nur gelöscht, wenn nichts darauf verweist (sonst 409), ansonsten archiviert
 (`PUT …/:id/archiv { archiviert }`). Ein Lagerort lässt sich nur archivieren, wenn der Bestand seines ganzen Teilbaums 0 ist und im Teilbaum kein Inventar
@@ -167,6 +167,9 @@ Beispiel (Ware mit Monats-MHD, Gebinde „Flasche“ und „Kasten“ = 20 Flasc
 01.2027 öffnen (−1 Kasten, +20 Flaschen) und 3 Flaschen entnehmen; es bleiben 17 lose Flaschen und 1 Kasten (beide 01.2027).
 Entnahme von 50 Flaschen: 5 + 20 + 20 aus den Beständen (beide Kästen geöffnet) und 5 Flaschen ohne MHD im Minus (−5).
 
+Die Oberfläche nennt die Regel vor dem Buchen: im Dialog „Entnehmen“ oben („Entnommen wird das Älteste zuerst, auch aus
+Unterebenen des gewählten Orts.“), auf der Sammel-Entnahme im Hinweistext („das Älteste geht zuerst raus“).
+
 **MHD-Speicherung:** `mhdArt` der Ware (`keins`, `tag`, `monat`) bestimmt, was gespeichert wird (`mhdNormalisieren`): `keins` immer
 `null`, `tag` das Datum, `monat` den **Ersten des Monats** (`2027-03-01`). Angezeigt wird `dd.MM.yyyy` bzw. `MM.yyyy`
 (`mhdAnzeigen`). Da das MHD als ISO-Text sortiert wird, ordnet der Erste des Monats Monats-MHDs richtig ein. Beim Einlagern ist ein
@@ -215,7 +218,7 @@ gespeicherte Zählwerte erzeugen Differenzen: ein Soll-Schlüssel (Platz, Ware, 
 ## Oberfläche (Details)
 
 - `/lager` (`waren:lesen`): Lagerort-Baum als einklappbare Liste. Mit `waren:verwalten` gibt es je Knoten ein Menü
-  (Unterebene anlegen bzw. bei Regalen „Böden hinzufügen“, Bearbeiten, Nach oben/unten (nicht bei Regalböden), Warenliste bearbeiten, Archivieren bzw. Wiederherstellen, Löschen; bei 409 wird
+  (Unterebene anlegen bzw. bei Regalen „Böden anlegen“, Bearbeiten, Nach oben/unten (nicht bei Regalböden), Warenliste bearbeiten, Archivieren bzw. Wiederherstellen, Löschen; bei 409 wird
   stattdessen Archivieren angeboten). Die Reihenfolge der Warenliste (per Drag & Drop am Griff links, auch per Touch und Tastatur)
   ist die Zählreihenfolge der Inventur und die Reihenfolge der Bestandsanzeige.
   - **Bestand je Platz:** Der Schalter „Bestand anzeigen“ (standardmäßig an, Wahl im `localStorage`) zeigt unter jedem Knoten
@@ -245,7 +248,7 @@ gespeicherte Zählwerte erzeugen Differenzen: ein Soll-Schlüssel (Platz, Ware, 
     hat (wo ein Regal erlaubt ist) den Umschalter „Lagerort“ / „Regal“. Für ein Regal: Reihen (Standard 1), Plätze je Reihe (Standard 5),
     zusammen höchstens 50, Namensmuster (Standard `Boden {n}`, bei mehreren Reihen `Reihe {r} Platz {p}`), Startnummer (für `{n}`)
     und die Liste der erzeugten Namen als Eingabefelder, einzeln überschreibbar (Änderung von Muster/Anzahl erzeugt sie neu). „Böden
-    hinzufügen“ nutzt dieselben Felder, `{n}` beginnt nach den vorhandenen Böden. Beim Bearbeiten ist der Umschalter gesperrt (mit Hinweis),
+    anlegen“ nutzt dieselben Felder, `{n}` beginnt nach den vorhandenen Böden. Beim Bearbeiten ist der Umschalter gesperrt (mit Hinweis),
     wenn die Regeln es nicht erlauben; Regalböden sind einzeln über „Bearbeiten“ umbenennbar.
   - **Auf-/Zuklappen:** Standard: oberste Knoten aufgeklappt, tiefere zugeklappt; Regale sind bei jedem Aufruf zugeklappt (ihre Wahl gilt nur bis
     zum Verlassen der Seite und wird nicht gespeichert, `zuMerken`). Eigene Wahl anderer Knoten wird je Knoten im `localStorage`
@@ -263,27 +266,32 @@ gespeicherte Zählwerte erzeugen Differenzen: ein Soll-Schlüssel (Platz, Ware, 
   Teilbaum, Handy zuerst; die Bausteine teilt sich die Inventur (`BestandZeile`, `BestandAbschnitt`, `InventurLeiste`,
   `useEnterWeiter`). Je Platz (Tiefensuche, nicht archivierte) ein Abschnitt, Zahlenfelder mit Zahlentastatur, Enter springt zum
   nächsten Feld (auch über Plätze), unten Zeitpunkt (jetzt, änderbar), Kommentar und die Leiste mit dem Buchen-Button. Nach dem
-  Buchen: Hinweis, `['waren']` und `['lagerorte','bestand']` neu laden, zurück zu `/lager`.
+  Buchen: Hinweis, `['waren']` und `['lagerorte','bestand']` neu laden, zurück zu `/lager`. Gibt es für „Nachfüllen aus“ bzw. „Nach“ nur einen möglichen Platz, ist er vorausgewählt.
   - **Entnehmen** (`EntnahmePage.tsx`): nur Plätze und Waren mit Bestand, eine Zeile je Ware (Warenlisten-Reihenfolge, dann
     alphabetisch), kein MHD-Feld (FIFO nach MHD je Platz). Je Gebinde ein Feld, wenn es auf dem Platz Bestand hat oder sein
-    Obergebinde (Flaschen aus dem Kasten); Spaltenkopf in der Mehrzahl, grauer Platzhalter = Bestand des Gebindes auf dem Platz.
+    Obergebinde (Flaschen aus dem Kasten); Spaltenkopf in der Mehrzahl, grauer Platzhalter = Bestand des Gebindes auf dem Platz. Der Hinweis oben nennt „das Älteste geht zuerst raus“.
     Mehr als verfügbar (Untergebinde: lose + `unterAnzahl` × Obergebinde-Bestand, abzüglich der in der Zeile entnommenen
     Obergebinde) färbt das Feld orange mit „mehr als Bestand“; Buchen geht trotzdem. **Nachfüllen:** je Platz ein Schalter
     „Nachfüllen aus“ mit einem beliebigen anderen nicht archivierten Platz; beim Buchen entsteht per `nachfuellen` eine
     Umlagerung derselben Mengen aus der Quelle (Plätze ohne Menge werden ignoriert). Vor dem Buchen listet ein Dialog die
     Mengen je Platz und das Nachfüllen. `POST /bestand/entnahmen`.
   - **Einlagern** (`EinlagerungPage.tsx`): Abschnitte für alle nicht archivierten Plätze, Zeilen je Ware der Warenliste, ohne
-    Platzhalter. MHD-Waren: MHD Pflicht, sobald eine Menge steht (Fehlermeldung vor dem Absenden, Feld rot); „+ MHD“ und
+    Platzhalter; hat die Ware am Platz Bestand, steht unter dem Namen „vorhanden: 9 Kästen, 13 Flaschen“. MHD-Waren: MHD Pflicht, sobald eine Menge steht (Fehlermeldung vor dem Absenden, Feld rot); „+ MHD“ und
     „+ Ware“ (ohne „dauerhaft in die Liste“, das braucht `waren:verwalten`). `POST /bestand/einlagerungen`.
   - **Umlagern** (`UmlagerungPage.tsx`): wie Entnehmen, dazu je Abschnitt ein Pflichtfeld „Nach“ (anderer nicht archivierter
     Platz). `POST /bestand/umlagerungen`.
-- `/lager/stammdaten`: Tabs „Warengruppen“ (Baum, nach Name sortiert, verschiebbar über die übergeordnete Gruppe) und
+- `/waren` hat drei Tabs (Auswahl in der URL: `?tab=warengruppen|gebinde`, ohne Parameter „Waren“): „Waren“ (siehe unten), „Warengruppen“ (Baum, nach Name sortiert, verschiebbar über die übergeordnete Gruppe; im Formular beim Anlegen und Bearbeiten das Feld „Kategorie“, Aufwandskonto, nur mit `finanzen:buchen`, Hinweis „Geerbt von …“; `WarengruppeKategorieFeld.tsx`) und
   „Gebinde“ (Karten auf dem Handy, Tabelle ab `sm`; Bezeichnung, Verpackung, Pfand, Gesamtpfand; Formular mit Umschalter „Einzelgebinde“ / „Mit Untergebinde“ und Live-Vorschau der Bezeichnung).
 - `WareFelder.tsx`: wiederverwendbares Formular für Waren (Name, Warengruppe, MHD-Art, Gebinde, Aliase).
-- `/waren` (`waren:lesen`): Karten aller Waren mit Suche (Name, Aliase), Warengruppenfilter (inkl. Untergruppen), Archiv-Schalter,
-  aktuellem Bestand und frühestem MHD. Mit `waren:verwalten` legt „Ware anlegen“ (`WareFormular.tsx`) neue Waren an.
-- `/waren/:id`: Stammdaten (Menü: Bearbeiten, Archivieren bzw. Wiederherstellen, Löschen), Schaltflächen „Einlagern“/„Entnehmen“ (`bestand:buchen`,
-  `BuchungModal.tsx`; Entnahme zeigt danach die FIFO-Zeilen), Bestand je Lagerort (`WareBestand.tsx`), Bestandsverlauf als
+  Mit `finanzen:lesen` zeigt das Warengruppen-Feld hinter jedem Eintrag die wirksame Kategorie in Klammern (z. B. „Getränke › Saft (Getränke Einkauf)“, ohne Kategorie keine Klammer); mit `finanzen:buchen` und gewählter Warengruppe öffnet ein Icon daneben „Kategorie der Warengruppe bearbeiten“ (`WarengruppeKategorieDialog`, Geschwister-Modal des Formulars).
+- Tab „Waren“ von `/waren` (`waren:lesen`): Karten aller Waren mit Suche (Name, Aliase), Warengruppenfilter (inkl. Untergruppen), Archiv-Schalter,
+  aktuellem Bestand und frühestem MHD. Mit `waren:verwalten` legt „Ware anlegen“ (`WareFormular.tsx`) neue Waren an. Neben der Gebinde-Auswahl des Formulars öffnet „Gebinde anlegen“ das `GebindeFormular` (gestapeltes Modal); das neue Gebinde ist danach an der Ware gewählt. Das Formular lädt auch `beleg-waren` neu.
+- `/waren/:id`: Stammdaten (Knopf „Bearbeiten“, im Menü daneben Archivieren bzw. Wiederherstellen, Löschen), Schaltflächen „Einlagern“/„Entnehmen“ (`bestand:buchen`,
+  `BuchungModal.tsx`; vorausgewählt ist bei der Entnahme der einzige Ort mit Bestand, bei der Einlagerung der einzige wählbare
+  Lagerort, darunter steht „Hier vorhanden: …“ bzw. „Hier ist nichts vorhanden.“ (Entnahme mit Unterebenen, Einlagerung nur der
+  Ort selbst; `lagerortVorauswahl`, `vorhandenText` in `lagerBestand.ts`); Entnahme zeigt danach die FIFO-Zeilen), Bestand je
+  Lagerort (`WareBestand.tsx`, Mengen immer mit Einheit; die Meldung „Diskrepanz zwischen Lager und Belegen“ sehen nur
+  `finanzen:buchen` und `waren:verwalten`), Bestandsverlauf als
   Stufendiagramm je Basisgebinde, umschaltbar Gesamt / Je Lager (`WareVerlauf.tsx`; `GET /waren/:id/verlauf` liefert dazu
   neben `zeilen` in Basiseinheiten auch `punkte` mit den Mengen je Lager und Gebinde für den Tooltip) sowie die Vorgänge,
   neueste zuerst, mit Löschen (`WareHistorie.tsx`); der Ersteller steht als Username (ohne Username „Vorname Nachname“), fett in der Statusfarbe und verlinkt zum Mitglied. `ersteller` in `GET /waren/:id/vorgaenge` und `/inventuren[/:id]` trägt dazu `sub`, `username` und `status`. Beim Löschen eines Vorgangs werden spätere FIFO-Aufteilungen nicht neu berechnet; enthält er Zeilen anderer Waren (`weitereZeilen`, Sammelbuchung), nennt die Bestätigung deren Anzahl, denn sie werden mitgelöscht.
@@ -301,5 +309,5 @@ gespeicherte Zählwerte erzeugen Differenzen: ein Soll-Schlüssel (Platz, Ware, 
 - Tastatur: numerisches Tastaturlayout, Eingaben nur Ziffern, Schriftgröße 16px. Enter springt zum nächsten Zahlen- oder
   MHD-Feld (über Plätze hinweg), im letzten Feld auf „Zur Zusammenfassung“.
 - Die Zusammenfassung (`InventurZusammenfassung.tsx`) speichert zuvor alles Ausstehende, zeigt Soll → Ist je Platz und Ware
-  (nur Abweichungen, optional alle) und bucht mit frei wählbarem Zeitpunkt nach Bestätigung. „Inventur verwerfen“ liegt im
-  Menü. Abgeschlossene Inventuren sind nur ein Hinweis.
+  (nur Abweichungen, optional alle) und bucht mit frei wählbarem Zeitpunkt nach Bestätigung. „Inventur verwerfen“ steht als
+  Knopf oben rechts. Abgeschlossene Inventuren sind nur ein Hinweis.

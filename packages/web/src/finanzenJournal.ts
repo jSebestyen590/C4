@@ -38,15 +38,14 @@ export function richtungZeilen(konten: readonly BuchungRichtungDto[]): string[] 
   return konten.map((k) => `${k.kontoName}: ${centAnzeigen(k.betragCent)}`);
 }
 
-/** "Zugang 25,50 €" / "Abgang 25,50 €": word plus amount, so the direction is not only a color. */
+/** "+25,50 €" / "−25,50 €": the sign says the direction, so it is not only a color. */
 export function bewegungText(betragCent: number): string {
-  if (betragCent === 0) return centAnzeigen(0);
-  return `${betragCent > 0 ? 'Zugang' : 'Abgang'} ${centAnzeigen(Math.abs(betragCent))}`;
+  return `${betragCent > 0 ? '+' : ''}${centAnzeigen(betragCent)}`;
 }
 
 /** Running balance; negative values carry an explicit minus sign and are marked by the caller. */
 export function saldoText(saldoCent: number): string {
-  return centAnzeigen(saldoCent).replace('-', '−');
+  return centAnzeigen(saldoCent);
 }
 
 export const SORT_SPALTEN = [
@@ -74,13 +73,13 @@ export function sortAusParams(
   mitSaldo: boolean,
 ): { spalte: SortSpalte; richtung: SortRichtung } {
   const spalte = SORT_SPALTEN.find((s) => s === sort);
-  // In the account statement there is only "Gegenkonto" (key `von`) and a balance column.
+  // In the account statement there is only the other account (key `von`) and a balance column.
   if (!spalte || (spalte === 'saldo' && !mitSaldo) || (spalte === 'nach' && mitSaldo))
     return SORT_STANDARD;
   return { spalte, richtung: richtung === 'asc' ? 'asc' : 'desc' };
 }
 
-/** The "Von" column as displayed: the counter account ("Gegenkonto") for an account statement. */
+/** The "Von" column as displayed: the other account for an account statement. */
 export function vonText(
   b: Pick<BuchungListeDto, 'abgang' | 'zugang' | 'konto'>,
   mitKonto: boolean,
@@ -135,7 +134,7 @@ export function journalSortieren<B extends SortBuchung>(
   );
 }
 
-/** Column title; an account statement says "Gegenkonto" and "Bewegung". */
+/** Column title; an account statement says "Von / Nach" (the other account) and "Bewegung". */
 export function sortLabel(spalte: SortSpalte, mitKonto: boolean): string {
   switch (spalte) {
     case 'nr':
@@ -145,7 +144,7 @@ export function sortLabel(spalte: SortSpalte, mitKonto: boolean): string {
     case 'text':
       return 'Text';
     case 'von':
-      return mitKonto ? 'Gegenkonto' : 'Von';
+      return mitKonto ? 'Von / Nach' : 'Von';
     case 'nach':
       return 'Nach';
     case 'betrag':

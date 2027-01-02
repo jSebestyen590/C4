@@ -7,6 +7,7 @@ import type {
   KontingentRow,
   KontingentTasteRow,
 } from './db/schema';
+import { KONTINGENT_FRIST_FEHLER, kassenzaehlungOffen } from '@c4/shared';
 import {
   abschlussPruefen,
   abschlussStornoPruefen,
@@ -16,10 +17,13 @@ import {
   eintragStornoPruefen,
   eintragStornoZeile,
   eintragZeile,
+  entwurfMap,
   KONTINGENT_ABGESCHLOSSEN,
   KONTINGENT_ABSCHLUSS_NICHT_RECHNUNG,
   KONTINGENT_EVENT_ABGESAGT,
   KONTINGENT_EVENT_FEHLT,
+  KONTINGENT_SCHON_ENTWURF,
+  KONTINGENT_SCHON_GESTELLT,
   KontingentKonflikt,
   KontingentUngueltig,
   kontingentZeile,
@@ -31,6 +35,7 @@ import {
   tastenZeilen,
   type KontingentEventInfo,
   type KontingentMitStand,
+  type KontingentRechnung,
   type KontingentStore,
 } from './kontingente';
 
@@ -54,6 +59,7 @@ export function createFakeKontingentStore() {
   const abschluesse: KontingentAbschlussRow[] = [];
   const entwuerfe: KontingentRechnungsentwurfRow[] = [];
   const verworfen = new Set<string>();
+  const gestellt: (KontingentRechnung & { vermerkId: string; storniert: boolean })[] = [];
 
   const eventInfo = (id: string): KontingentEventInfo | undefined => {
     const e = events.get(id);
@@ -67,11 +73,14 @@ export function createFakeKontingentStore() {
         }
       : undefined;
   };
-  const entwurfMap = (kontingentId: string) =>
-    new Map(
-      entwuerfe
-        .filter((e) => e.kontingentId === kontingentId && !verworfen.has(e.id))
-        .map((e) => [e.abschlussId, e.entwurfId]),
+  const storniert = (vermerkId: string) =>
+    gestellt.some((g) => g.vermerkId === vermerkId && g.storniert);
+  const entwuerfeVon = (kontingentId: string) =>
+    entwurfMap(
+      entwuerfe.filter(
+        (e) => e.kontingentId === kontingentId && !verworfen.has(e.id) && !storniert(e.id),
+      ),
+      gestellt,
     );
   const zeilen = (id: string) => ({
     eintraege: eintraege.filter((e) => e.kontingentId === id),
@@ -79,7 +88,13 @@ export function createFakeKontingentStore() {
   });
   const mitStandVon = (row: KontingentRow): KontingentMitStand => {
     const z = zeilen(row.id);
-    return mitStand(row, z.eintraege, z.abschluesse, entwurfMap(row.id));
+    return mitStand(
+      row,
+      z.eintraege,
+      z.abschluesse,
+      entwuerfeVon(row.id),
+      entwuerfe.filter((e) => e.kontingentId === row.id && storniert(e.id)),
+    );
   };
 
   const store: KontingentStore = {
@@ -133,7 +148,7 @@ export function createFakeKontingentStore() {
         ...mitStandVon(row),
         eintraege: z.eintraege.map((e) => ({ ...e })),
         abschluesse: z.abschluesse.map((a) => ({ ...a })),
-        entwuerfe: entwurfMap(id),
+        entwuerfe: entwuerfeVon(id),
         event,
         tasten: tasten
           .filter((t) => t.kontingentId === id)
@@ -149,6 +164,8 @@ export function createFakeKontingentStore() {
       const event = eventInfo(eingabe.eventId);
       if (!event) throw new KontingentUngueltig(KONTINGENT_EVENT_FEHLT);
       if (event.abgesagt) throw new KontingentKonflikt(KONTINGENT_EVENT_ABGESAGT);
+      if (!kassenzaehlungOffen(event.ende, Date.now()))
+        throw new KontingentKonflikt(KONTINGENT_FRIST_FEHLER);
       tastenPruefen(betraege, [], eingabe.tasten);
       const jetzt = new Date();
       const row = kontingentZeile(eingabe, sub, jetzt);
@@ -217,7 +234,7 @@ export function createFakeKontingentStore() {
       abschlussStornoPruefen(
         original,
         abschluesse.filter((a) => a.kontingentId === original.kontingentId),
-        entwurfMap(original.kontingentId),
+        entwuerfeVon(original.kontingentId),
       );
       const neu = abschlussStornoZeile(original, eingabe, sub, new Date());
       abschluesse.push(neu);
@@ -240,8 +257,11 @@ export function createFakeKontingentStore() {
       if (!row || stand.abschluss?.id !== abschlussId || stand.abschluss.art !== 'rechnung') {
         throw new KontingentKonflikt(KONTINGENT_ABSCHLUSS_NICHT_RECHNUNG);
       }
-      if (entwuerfe.some((e) => e.abschlussId === abschlussId && !verworfen.has(e.id))) {
-        throw new KontingentKonflikt('Zu diesem Abschluss gibt es schon einen Rechnungsentwurf.');
+      const vorhanden = entwuerfeVon(kontingentId).get(abschlussId);
+      if (vorhanden) {
+        throw new KontingentKonflikt(
+          vorhanden.rechnung ? KONTINGENT_SCHON_GESTELLT : KONTINGENT_SCHON_ENTWURF,
+        );
       }
       entwuerfe.push({
         id: randomUUID(),
@@ -256,5 +276,27 @@ export function createFakeKontingentStore() {
       for (const e of entwuerfe) if (e.entwurfId === entwurfId) verworfen.add(e.id);
     },
   };
-  return { store, events, kontingente, eintraege, abschluesse, entwuerfe, verworfen, betraege };
+  /** What `stellenTx` of the real store writes: the noted draft became a Rechnung. */
+  const rechnungGestellt = (entwurfId: string, rechnung: KontingentRechnung) => {
+    const vermerk = entwuerfe.find((e) => e.entwurfId === entwurfId);
+    if (!vermerk) return;
+    const { id, nummer } = rechnung;
+    gestellt.push({ vermerkId: vermerk.id, id, nummer, storniert: false });
+  };
+  /** The Rechnung got a Stornorechnung (the real store reads this from `fin_rechnungen`). */
+  const rechnungStorniert = (rechnungId: string) => {
+    for (const g of gestellt) if (g.id === rechnungId) g.storniert = true;
+  };
+  return {
+    store,
+    events,
+    kontingente,
+    eintraege,
+    abschluesse,
+    entwuerfe,
+    verworfen,
+    betraege,
+    rechnungGestellt,
+    rechnungStorniert,
+  };
 }

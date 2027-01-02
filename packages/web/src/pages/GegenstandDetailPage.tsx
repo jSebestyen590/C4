@@ -13,7 +13,6 @@ import {
 import {
   IconArchive,
   IconArchiveOff,
-  IconEdit,
   IconMapPin,
   IconPlus,
   IconTruckDelivery,
@@ -23,7 +22,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { inventarAbweichung, pfad } from '@c4/shared';
-import { AktionsMenue } from '../AktionsMenue';
+import { DetailAktionen, TitelZeile } from '../AktionsMenue';
 import { BewegungVerlauf } from '../BewegungVerlauf';
 import { useApi } from '../api';
 import { useAuth } from '../auth';
@@ -58,7 +57,7 @@ export function GegenstandDetailPage() {
   const { can } = useAuth();
   const darfVerwalten = can('inventar:verwalten');
   const darfUmraeumen = can('inventar:umraeumen');
-  const inv = useInventar();
+  const inv = useInventar({ eigeneFehlermeldung: true });
   const ausleihenDaten = useAusleihen(false);
   const [bearbeiten, setBearbeiten] = useState(false);
   const [plaetze, setPlaetze] = useState(false);
@@ -120,7 +119,30 @@ export function GegenstandDetailPage() {
       ) : (
         zurueck
       )}
-      <Group justify="space-between" wrap="nowrap" align="flex-start" gap={4}>
+      <TitelZeile
+        aktionen={
+          <DetailAktionen
+            bearbeiten={{ onClick: () => setBearbeiten(true), sichtbar: darfVerwalten }}
+            label={`Aktionen für ${g.name}`}
+            aktionen={[
+              {
+                text: g.archiviert ? 'Wiederherstellen' : 'Archivieren',
+                icon: g.archiviert ? <IconArchiveOff size={18} /> : <IconArchive size={18} />,
+                onClick: () => archivMutation.mutate(!g.archiviert),
+                sichtbar: darfVerwalten,
+                trenner: true,
+              },
+              {
+                text: 'Löschen',
+                icon: <IconTrash size={18} />,
+                color: 'red',
+                onClick: () => setLoeschen(true),
+                sichtbar: darfVerwalten,
+              },
+            ]}
+          />
+        }
+      >
         <Stack gap={4} style={{ minWidth: 0 }}>
           <Title order={2} style={{ overflowWrap: 'anywhere' }}>
             {g.name}
@@ -156,7 +178,7 @@ export function GegenstandDetailPage() {
               <>
                 {g.verliehen > 0 && (
                   <Badge variant="light" color="grape">
-                    {verliehenText(g.verliehen, einzeln)}
+                    {verliehenText(g.verliehen, g.anzahl, einzeln)}
                   </Badge>
                 )}
                 {g.vorgemerkt > 0 && (
@@ -178,32 +200,7 @@ export function GegenstandDetailPage() {
             )}
           </Group>
         </Stack>
-        <AktionsMenue
-          label={`Aktionen für ${g.name}`}
-          aktionen={[
-            {
-              text: 'Bearbeiten',
-              icon: <IconEdit size={18} />,
-              onClick: () => setBearbeiten(true),
-              sichtbar: darfVerwalten,
-            },
-            {
-              text: g.archiviert ? 'Wiederherstellen' : 'Archivieren',
-              icon: g.archiviert ? <IconArchiveOff size={18} /> : <IconArchive size={18} />,
-              onClick: () => archivMutation.mutate(!g.archiviert),
-              sichtbar: darfVerwalten,
-              trenner: true,
-            },
-            {
-              text: 'Löschen',
-              icon: <IconTrash size={18} />,
-              color: 'red',
-              onClick: () => setLoeschen(true),
-              sichtbar: darfVerwalten,
-            },
-          ]}
-        />
-      </Group>
+      </TitelZeile>
 
       {(hatTeile || g.virtuell) && (
         <>

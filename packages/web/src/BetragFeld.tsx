@@ -9,7 +9,7 @@ import { RechenTastatur, zeichenEinfuegen, zeichenLoeschen } from './RechenTasta
  * Amount field for the Finanzen work pages: the amount is typed in German notation (`1,10`,
  * `1.234,56`), right-aligned with tabular digits, and formatted when the field loses focus. The
  * value is whole cent (null = empty or invalid). No -/+ buttons (see `ZahlFeld` for counts).
- * Amounts are positive; the direction (Zugang/Abgang) is a separate choice.
+ * Amounts are positive; the direction (Von/Nach) is a separate choice.
  */
 export function BetragFeld({
   value,

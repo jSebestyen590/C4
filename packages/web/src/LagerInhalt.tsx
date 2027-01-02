@@ -62,11 +62,11 @@ export function InventarListe({ inventar }: Readonly<{ inventar: LagerInventar }
             <Text span fw={600} inherit>
               {g.name}
             </Text>
-            {g.anzahl !== 1 && ` ${anzahlText(g.anzahl)}`}
+            {g.anzahl !== 1 && g.verliehen === 0 && ` ${anzahlText(g.anzahl)}`}
             {g.verliehen > 0 && (
               <Text span c="grape" inherit>
                 {' '}
-                · {verliehenText(g.verliehen, g.gesamt === 1)}
+                · {verliehenText(g.verliehen, g.anzahl, g.gesamt === 1)}
               </Text>
             )}
             {g.vorgemerkt > 0 && (

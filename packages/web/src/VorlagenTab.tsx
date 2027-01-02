@@ -297,7 +297,7 @@ function VorlageEditor({
           Abbrechen
         </Button>
         <Button loading={laeuft} onClick={() => void speichern()}>
-          Speichern
+          {vorlage ? 'Speichern' : 'Anlegen'}
         </Button>
       </Group>
     </Stack>
@@ -308,7 +308,7 @@ function VorlageEditor({
 export function VorlagenTab() {
   const api = useApi();
   const qc = useQueryClient();
-  const q = useVorlagen(true);
+  const q = useVorlagen(true, { eigeneFehlermeldung: true });
   const kategorien = useEventKategorien();
   const artVon = (kategorieId: string): EventArt | null =>
     kategorien.liste.find((k) => k.id === kategorieId)?.art ?? null;

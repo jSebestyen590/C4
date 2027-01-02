@@ -13,13 +13,14 @@ import {
   Title,
   UnstyledButton,
 } from '@mantine/core';
-import { IconCheck, IconPencil, IconRestore, IconTrash } from '@tabler/icons-react';
+import { notifications } from '@mantine/notifications';
+import { IconCheck, IconRestore, IconTrash } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { FEEDBACK_TEXT_MAX, type FeedbackDto } from '@c4/shared';
 import { useApi } from '../api';
-import { AktionsMenue } from '../AktionsMenue';
+import { DetailAktionen, TitelZeile } from '../AktionsMenue';
 import { BestaetigenDialog } from '../BestaetigenDialog';
 import { formatDatumZeit } from '../datum';
 import { FeedbackArtBadge, FeedbackStatusBadge } from '../FeedbackAnzeige';
@@ -91,42 +92,42 @@ export function FeedbackPage() {
   return (
     <Stack maw="50rem">
       <ZurueckLink to="/feedback">Alle Feedbacks</ZurueckLink>
-      <Group justify="space-between" wrap="nowrap" align="flex-start" gap="xs">
+      <TitelZeile
+        aktionen={
+          <DetailAktionen
+            bearbeiten={{
+              to: `/feedback/${encodeURIComponent(f.id)}/bearbeiten`,
+              sichtbar: f.darfBearbeiten,
+            }}
+            label="Feedback-Aktionen"
+            aktionen={[
+              {
+                text: 'Abschließen',
+                icon: <IconCheck size={18} />,
+                onClick: () => setDialog('abschliessen'),
+                sichtbar: f.darfVerwalten && offen,
+              },
+              {
+                text: 'Wieder öffnen',
+                icon: <IconRestore size={18} />,
+                onClick: () => setDialog('oeffnen'),
+                sichtbar: f.darfVerwalten && !offen,
+              },
+              {
+                text: 'Löschen',
+                icon: <IconTrash size={18} />,
+                color: 'red',
+                onClick: () => setDialog('loeschen'),
+                sichtbar: f.darfBearbeiten,
+              },
+            ]}
+          />
+        }
+      >
         <Title order={2} style={{ overflowWrap: 'anywhere' }}>
           {f.titel}
         </Title>
-        <AktionsMenue
-          label="Feedback-Aktionen"
-          aktionen={[
-            {
-              text: 'Abschließen',
-              icon: <IconCheck size={18} />,
-              onClick: () => setDialog('abschliessen'),
-              sichtbar: f.darfVerwalten && offen,
-            },
-            {
-              text: 'Wieder öffnen',
-              icon: <IconRestore size={18} />,
-              onClick: () => setDialog('oeffnen'),
-              sichtbar: f.darfVerwalten && !offen,
-            },
-            {
-              text: 'Bearbeiten',
-              icon: <IconPencil size={18} />,
-              onClick: () => void navigate(`/feedback/${encodeURIComponent(f.id)}/bearbeiten`),
-              sichtbar: f.darfBearbeiten,
-              trenner: f.darfVerwalten,
-            },
-            {
-              text: 'Löschen',
-              icon: <IconTrash size={18} />,
-              color: 'red',
-              onClick: () => setDialog('loeschen'),
-              sichtbar: f.darfBearbeiten,
-            },
-          ]}
-        />
-      </Group>
+      </TitelZeile>
       <Group gap="xs">
         <FeedbackArtBadge art={f.art} />
         <FeedbackStatusBadge status={f.status} />
@@ -249,6 +250,7 @@ export function FeedbackPage() {
           onClose={() => setDialog(null)}
           onBestaetigt={async () => {
             await pruefen(await api.feedback[':id'].$delete({ param: { id: f.id } }));
+            notifications.show({ color: 'green', message: 'Das Feedback wurde gelöscht.' });
             void navigate('/feedback', { replace: true });
             qc.removeQueries({ queryKey: feedbackKeys.detail(f.id) });
             await feedbackInvalidieren(qc);

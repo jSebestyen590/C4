@@ -15,7 +15,7 @@ export function BelegNeueWare({
   onAngelegt: (ware: { id: string; name: string }) => void;
   onClose: () => void;
 }>) {
-  const stamm = useWarenStammdaten();
+  const stamm = useWarenStammdaten({ eigeneFehlermeldung: true });
   if (stamm.fehler)
     return (
       <Modal opened onClose={onClose} title="Ware anlegen">

@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import type { Gebinde } from '@c4/shared';
 import { unwrap, useApi } from '../api';
-import { AktionsMenue } from '../AktionsMenue';
+import { DetailAktionen, TitelZeile } from '../AktionsMenue';
 import { BestandAbschnitt } from '../BestandAbschnitt';
 import { useEnterWeiter } from '../useEnterWeiter';
 import { InventurLeiste } from '../InventurLeiste';
@@ -38,6 +38,7 @@ export function InventurPage() {
   const enterWeiter = useEnterWeiter('inventur-weiter');
 
   const daten = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: inventurKeys.eine(id),
     queryFn: async () => unwrap(await api.inventuren[':id'].$get({ param: { id } })),
     staleTime: 0,
@@ -92,8 +93,15 @@ export function InventurPage() {
       await pruefen(await api.inventuren[':id'].$delete({ param: { id } }));
     },
     onSuccess: async () => {
-      await qc.invalidateQueries({ queryKey: inventurKeys.alle });
       navigate('/lager');
+      // The deleted Inventur answers 404 and this page may still be mounted: only mark it as stale.
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: inventurKeys.eine(id), refetchType: 'none' }),
+        qc.invalidateQueries({
+          queryKey: inventurKeys.alle,
+          predicate: (q) => q.queryKey[1] !== id,
+        }),
+      ]);
     },
     onError: (e) => {
       setVerwerfen(false);
@@ -131,12 +139,18 @@ export function InventurPage() {
       ) : (
         <>
           <Stack gap={2} pb="xs">
-            <Group justify="space-between" wrap="nowrap" gap="xs" align="flex-start">
+            <TitelZeile
+              aktionen={
+                <DetailAktionen
+                  label="Inventur-Aktionen"
+                  aktionen={verwerfenAktion(setVerwerfen)}
+                />
+              }
+            >
               <Text fw={700} size="lg" style={{ overflowWrap: 'anywhere' }}>
                 Inventur: {inventur.lagerortPfad}
               </Text>
-              <AktionsMenue label="Inventur-Aktionen" aktionen={verwerfenAktion(setVerwerfen)} />
-            </Group>
+            </TitelZeile>
             <Group justify="space-between" wrap="nowrap" gap="xs" align="flex-start">
               <Text size="sm" c="dimmed">
                 Leere Felder übernehmen den erwarteten Bestand (grau).

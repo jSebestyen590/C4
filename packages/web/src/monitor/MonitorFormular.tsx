@@ -202,7 +202,7 @@ export function MonitorFormular({
               Abbrechen
             </Button>
             <Button type="submit" loading={speichern.isPending}>
-              Speichern
+              {monitor ? 'Speichern' : 'Anlegen'}
             </Button>
           </Group>
           {monitor && (

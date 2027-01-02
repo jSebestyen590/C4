@@ -15,7 +15,7 @@ import {
   Title,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { IconCalendarPlus, IconPencil, IconPlayerStop, IconTrash } from '@tabler/icons-react';
+import { IconCalendarPlus, IconPlayerStop, IconTrash } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Fragment, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -26,9 +26,10 @@ import {
   type UmfrageOptionDto,
   type UmfragePerson,
 } from '@c4/shared';
-import { AktionsMenue } from '../AktionsMenue';
+import { DetailAktionen, TitelZeile } from '../AktionsMenue';
 import { useApi } from '../api';
 import { BestaetigenDialog } from '../BestaetigenDialog';
+import { kalenderInvalidieren } from '../kalenderDaten';
 import { UMFRAGE_ERGEBNISSE_LABELS } from '../i18n';
 import { PersonLink, umfragenInvalidieren, useUmfrage } from '../umfrageDaten';
 import { bedarfText } from '../UmfrageTerminFelder';
@@ -421,36 +422,37 @@ export function UmfragePage() {
   return (
     <Stack maw={720}>
       {zurueck}
-      <Group justify="space-between" wrap="nowrap" align="flex-start">
+      <TitelZeile
+        aktionen={
+          <DetailAktionen
+            bearbeiten={{
+              to: `/umfragen/${u.id}/bearbeiten`,
+              sichtbar: u.darfBearbeiten && u.laeuft,
+            }}
+            label="Aktionen zur Umfrage"
+            aktionen={[
+              {
+                text: 'Vorzeitig beenden',
+                icon: <IconPlayerStop size={18} />,
+                onClick: () => setDialog('beenden'),
+                sichtbar: u.darfBearbeiten && u.laeuft,
+              },
+              {
+                text: 'Löschen',
+                icon: <IconTrash size={18} />,
+                color: 'red',
+                onClick: () => setDialog('loeschen'),
+                sichtbar: u.darfLoeschen,
+                trenner: true,
+              },
+            ]}
+          />
+        }
+      >
         <Title order={2} style={{ overflowWrap: 'anywhere' }}>
           {u.titel}
         </Title>
-        <AktionsMenue
-          label="Aktionen zur Umfrage"
-          aktionen={[
-            {
-              text: 'Bearbeiten',
-              icon: <IconPencil size={18} />,
-              onClick: () => navigate(`/umfragen/${u.id}/bearbeiten`),
-              sichtbar: u.darfBearbeiten && u.laeuft,
-            },
-            {
-              text: 'Vorzeitig beenden',
-              icon: <IconPlayerStop size={18} />,
-              onClick: () => setDialog('beenden'),
-              sichtbar: u.darfBearbeiten && u.laeuft,
-            },
-            {
-              text: 'Löschen',
-              icon: <IconTrash size={18} />,
-              color: 'red',
-              onClick: () => setDialog('loeschen'),
-              sichtbar: u.darfLoeschen,
-              trenner: true,
-            },
-          ]}
-        />
-      </Group>
+      </TitelZeile>
       <UmfrageBadges u={u} />
       <Text size="sm" c="dimmed">
         {u.ersteller && (
@@ -496,7 +498,16 @@ export function UmfragePage() {
         </Text>
       )}
 
-      {darfAbstimmen && <Abstimmung key={`${u.id}-${u.abgestimmt}-${u.erneutNoetig}`} u={u} />}
+      {darfAbstimmen && (
+        <Abstimmung
+          // Question and option ids are part of the key: after the poll was edited the local
+          // answers are rebuilt, so no removed option is sent with the vote.
+          key={`${u.id}-${u.abgestimmt}-${u.erneutNoetig}-${u.fragen
+            .map((f) => `${f.id}:${f.optionen.map((o) => o.id).join(',')}`)
+            .join(';')}`}
+          u={u}
+        />
+      )}
 
       <Title order={3} mt="md">
         Ergebnisse
@@ -542,7 +553,7 @@ export function UmfragePage() {
             });
             await pruefen(res);
             const { eventId } = (await res.json()) as { eventId: string };
-            await umfragenInvalidieren(qc);
+            await Promise.all([umfragenInvalidieren(qc), kalenderInvalidieren(qc)]);
             navigate(`/kalender/events/${eventId}`);
           }}
         >
@@ -578,6 +589,7 @@ export function UmfragePage() {
           onClose={() => setDialog(null)}
           onBestaetigt={async () => {
             await pruefen(await api.umfragen[':id'].$delete({ param: { id: u.id } }));
+            notifications.show({ color: 'green', message: 'Die Umfrage wurde gelöscht.' });
             navigate('/umfragen');
             await umfragenInvalidieren(qc);
           }}

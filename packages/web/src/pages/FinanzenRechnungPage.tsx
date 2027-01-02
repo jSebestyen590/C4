@@ -54,6 +54,7 @@ import {
   useRechnungsempfaenger,
   useSteuersatzZeitraeume,
 } from '../finanzenDaten';
+import { kontingentKeys } from '../kontingentDaten';
 import { HILFE } from '../finanzenHilfe';
 import { HINWEIS_DAUER_MS } from '../gebuchtHinweis';
 import { FeldLabel, InfoHinweis } from '../InfoHinweis';
@@ -133,6 +134,7 @@ export function FinanzenRechnungPage() {
   // Set once the draft is issued or deleted, so the removed query is not fetched again (404).
   const [erledigt, setErledigt] = useState(false);
   const entwurf = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: finanzenKeys.rechnungEntwurf(id),
     enabled: !!id && !erledigt,
     // Always load fresh when the page opens; changes made on this page are written into the cache.
@@ -330,6 +332,7 @@ export function FinanzenRechnungPage() {
       setErledigt(true);
       qc.removeQueries({ queryKey: ['finanzen', 'rechnungEntwurf'] });
       void qc.invalidateQueries({ queryKey: finanzenKeys.alle });
+      void qc.invalidateQueries({ queryKey: kontingentKeys.alle });
       // The PDF is rendered in the browser from the stored Rechnung; if that fails the detail page offers it again.
       let pdfFehler = false;
       try {
@@ -476,7 +479,7 @@ export function FinanzenRechnungPage() {
       <Stack>
         <ZurueckLink to={rechnungenPfad}>Rechnungen</ZurueckLink>
         <Group justify="space-between" align="flex-end" wrap="wrap">
-          <Title order={2}>{id ? 'Rechnungs-Entwurf' : 'Neue Rechnung'}</Title>
+          <Title order={2}>{id ? 'Rechnungs-Entwurf' : 'Rechnung anlegen'}</Title>
           {(id || stand !== 'gespeichert') && (
             <Text size="sm" c={stand === 'fehler' ? 'red' : 'dimmed'} role="status">
               {SPEICHER_TEXT[stand]}
@@ -720,7 +723,7 @@ export function FinanzenRechnungPage() {
               </Text>
               <Button
                 type="button"
-                variant="subtle"
+                variant="light"
                 color="red"
                 onClick={() => {
                   if (entwurfId.current) return setVerwerfen(true);
@@ -793,6 +796,7 @@ export function FinanzenRechnungPage() {
               setErledigt(true);
               qc.removeQueries({ queryKey: ['finanzen', 'rechnungEntwurf'] });
               void qc.invalidateQueries({ queryKey: ['finanzen', 'rechnungen'] });
+              void qc.invalidateQueries({ queryKey: kontingentKeys.alle });
               void navigate(rechnungenPfad, { replace: true });
             }}
           >

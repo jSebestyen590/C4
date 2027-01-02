@@ -12,7 +12,7 @@ Abschnitte: Rechte, Datenmodell, Bilder, Lesemodus, Dateien, Seiten und API
 
 - `anleitungen:lesen`: alle Status inklusive `extern` (Liste, Übersicht, Lesemodus).
 - `anleitungen:schreiben`: `anwaerter`, `mitglied`, `em` (nicht `extern`); anlegen, bearbeiten, löschen. Beide Rechte stehen auch in `POSTEN_RECHTE`, ein Posten kann sie also vergeben.
-- Ohne `anleitungen:schreiben` fehlen im Web die Knöpfe „Neue Anleitung“, „Bearbeiten“ und „Löschen“.
+- Ohne `anleitungen:schreiben` fehlen im Web die Knöpfe „Anleitung anlegen“, „Bearbeiten“ und „Löschen“.
 
 ## Datenmodell
 

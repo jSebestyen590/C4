@@ -33,6 +33,7 @@ import { useApi } from '../api';
 import { satzOptionen } from '../steuersaetze';
 import { useAuth } from '../auth';
 import { BelegNeueWare } from '../BelegNeueWare';
+import { schluesselFuer } from '../buchungFormular';
 import { FeldZeile } from '../FeldZeile';
 import { HILFE } from '../finanzenHilfe';
 import { FeldLabel } from '../InfoHinweis';
@@ -288,57 +289,65 @@ export function BelegEinreichenPage() {
     setNeustart((n) => n + 1);
   };
 
+  // One key per content: a retry after a bad connection must not submit twice.
+  const schluessel = useRef<{ schluessel: string; inhalt: string } | null>(null);
   const einreichen = useMutation({
     meta: { eigeneFehlermeldung: true },
-    mutationFn: async () =>
-      jsonOderFehler<{ id: string }>(
+    mutationFn: async () => {
+      const body = {
+        datei: datei as BelegDateiDaten,
+        belegdatum: datum,
+        betragCent: betrag as number,
+        ...(gewaehlt
+          ? { rechnungsstellerId: gewaehlt.id }
+          : { rechnungsstellerName: steller.trim() || undefined }),
+        notiz: notiz.trim() || undefined,
+        posten: posten.map((p) =>
+          p.art === 'leergut'
+            ? {
+                art: 'leergut' as const,
+                text: p.text.trim(),
+                anzahlMilli: Math.round(Number(p.anzahl) * 1000),
+                einzelpreisCent: p.betragCent as number,
+                steuersatz: Number(p.steuersatz),
+              }
+            : p.art === 'ware'
+              ? {
+                  art: 'ware' as const,
+                  wareId: p.wareId,
+                  gebindeId: p.gebindeId,
+                  anzahlMilli: Math.round(Number(p.anzahl) * 1000),
+                  einzelpreisCent: p.betragCent as number,
+                  ...(p.preisExaktCent != null && {
+                    gesamtCent: gesamtAusExakt(
+                      p.preisExaktCent,
+                      Math.round(Number(p.anzahl) * 1000),
+                    ),
+                  }),
+                  steuersatz: Number(p.steuersatz),
+                  pfandCent: p.pfandCent,
+                }
+              : {
+                  art: 'kategorie' as const,
+                  kategorieId: p.kategorieId,
+                  text: p.text,
+                  anzahlMilli: 1000,
+                  einzelpreisCent: p.betragCent as number,
+                  steuersatz: Number(p.steuersatz),
+                },
+        ),
+      };
+      schluessel.current = schluesselFuer(schluessel.current, JSON.stringify(body), () =>
+        crypto.randomUUID(),
+      );
+      return jsonOderFehler<{ id: string }>(
         await api.finanzen.einreichungen.$post({
-          json: {
-            datei: datei as BelegDateiDaten,
-            belegdatum: datum,
-            betragCent: betrag as number,
-            ...(gewaehlt
-              ? { rechnungsstellerId: gewaehlt.id }
-              : { rechnungsstellerName: steller.trim() || undefined }),
-            notiz: notiz.trim() || undefined,
-            posten: posten.map((p) =>
-              p.art === 'leergut'
-                ? {
-                    art: 'leergut' as const,
-                    text: p.text.trim(),
-                    anzahlMilli: Math.round(Number(p.anzahl) * 1000),
-                    einzelpreisCent: p.betragCent as number,
-                    steuersatz: Number(p.steuersatz),
-                  }
-                : p.art === 'ware'
-                  ? {
-                      art: 'ware' as const,
-                      wareId: p.wareId,
-                      gebindeId: p.gebindeId,
-                      anzahlMilli: Math.round(Number(p.anzahl) * 1000),
-                      einzelpreisCent: p.betragCent as number,
-                      ...(p.preisExaktCent != null && {
-                        gesamtCent: gesamtAusExakt(
-                          p.preisExaktCent,
-                          Math.round(Number(p.anzahl) * 1000),
-                        ),
-                      }),
-                      steuersatz: Number(p.steuersatz),
-                      pfandCent: p.pfandCent,
-                    }
-                  : {
-                      art: 'kategorie' as const,
-                      kategorieId: p.kategorieId,
-                      text: p.text,
-                      anzahlMilli: 1000,
-                      einzelpreisCent: p.betragCent as number,
-                      steuersatz: Number(p.steuersatz),
-                    },
-            ),
-          },
+          json: { ...body, idempotenzSchluessel: schluessel.current.schluessel },
         }),
-      ),
+      );
+    },
     onSuccess: () => {
+      schluessel.current = null;
       setVerworfen(true);
       lokalLoeschen(LOKAL);
       void qc.invalidateQueries({ queryKey: finanzenKeys.alle });

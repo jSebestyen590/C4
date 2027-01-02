@@ -243,14 +243,17 @@ export function FinanzenBelegePage() {
   const [bis, setBis] = useState('');
   const [zahlweg, setZahlweg] = useState<string | null>(null);
   const [mitglied, setMitglied] = useState<string | null>(null);
-  const belege = useBelege({
-    status,
-    rechnungsstellerId: rs,
-    von,
-    bis,
-    zahlweg,
-    mitgliedId: mitglied,
-  });
+  const belege = useBelege(
+    {
+      status,
+      rechnungsstellerId: rs,
+      von,
+      bis,
+      zahlweg,
+      mitgliedId: mitglied,
+    },
+    { eigeneFehlermeldung: true },
+  );
   const rechnungssteller = useRechnungssteller(true);
   const mitglieder = useMitgliederListe();
   const liste = belege.data?.belege ?? [];
@@ -263,27 +266,9 @@ export function FinanzenBelegePage() {
       <Group justify="space-between" align="center">
         <Title order={2}>Belege</Title>
         <Group wrap="wrap">
-          <Button component={Link} to="/finanzen/auslagen" variant="default">
-            Offene Auslagen
-          </Button>
-          <Button component={Link} to="/finanzen/artikel" variant="default">
-            Artikel
-          </Button>
-          <Button component={Link} to="/finanzen/steuersaetze" variant="default">
-            Steuersätze
-          </Button>
-          <Button component={Link} to="/finanzen/rechnungssteller" variant="default">
-            Rechnungssteller
-          </Button>
-          <Button component={Link} to="/finanzen/warengruppen-kategorien" variant="default">
-            Warengruppen und Kategorien
-          </Button>
-          <Button component={Link} to="/finanzen/lager-abgleich" variant="default">
-            Lager-Beleg-Abgleich
-          </Button>
           {can('finanzen:buchen') && (
             <Button component={Link} to="/finanzen/belege/neu" leftSection={<IconPlus size={18} />}>
-              Neuer Beleg
+              Beleg anlegen
             </Button>
           )}
         </Group>

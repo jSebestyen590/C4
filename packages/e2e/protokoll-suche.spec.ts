@@ -141,6 +141,10 @@ test('Protokoll-Suche', async ({ page, request }) => {
   await expect(page.getByLabel('Es wird gesucht')).toBeHidden();
   await page.getByRole('button', { name: /^Filter/ }).click();
   await page.getByRole('combobox', { name: 'Von (Jahr)', exact: true }).click();
+  // The years come from the protocol list (own request); `allTextContents` does not wait for the options.
+  for (const jahr of ['2008', '2009']) {
+    await expect(page.getByRole('option', { name: jahr, exact: true })).toBeVisible();
+  }
   const jahre = (await page.getByRole('option').allTextContents()).map(Number).filter(Boolean);
   expect(jahre).toContain(2008);
   expect(jahre).toContain(2009);
@@ -422,8 +426,7 @@ test('Archiv-Metadaten ändern', async ({ page, request }) => {
     await expect(page.locator('canvas').first()).toBeVisible({ timeout: 20_000 });
 
     // 3-7
-    await page.getByRole('button', { name: 'Weitere Aktionen' }).click();
-    await page.getByRole('menuitem', { name: 'Bearbeiten' }).click();
+    await page.getByRole('button', { name: 'Bearbeiten', exact: true }).click();
     const dlg = dialog(page, 'Archiv-Protokoll bearbeiten');
     await expect(dlg).toBeVisible();
     await dlg.getByLabel('Titel').fill(geaendert);
@@ -456,8 +459,7 @@ test('Archiv-Metadaten ändern', async ({ page, request }) => {
 
     // 10: zurücksetzen über die Oberfläche
     await page.goto(`protokolle/archiv/${id}`);
-    await page.getByRole('button', { name: 'Weitere Aktionen' }).click();
-    await page.getByRole('menuitem', { name: 'Bearbeiten' }).click();
+    await page.getByRole('button', { name: 'Bearbeiten', exact: true }).click();
     await dlg.getByLabel('Titel').fill(MV);
     await dlg.getByLabel('Datum').fill('2009-06-05');
     await waehle(page, 'Art', 'Mitgliederversammlung');

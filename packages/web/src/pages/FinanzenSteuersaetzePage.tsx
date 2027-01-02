@@ -87,7 +87,7 @@ function ZeitraumFormular({ onFertig }: Readonly<{ onFertig: () => void }>) {
   return (
     <Paper withBorder p="md">
       <Stack gap="sm">
-        <Title order={4}>Zeitraum hinzufügen</Title>
+        <Title order={4}>Zeitraum anlegen</Title>
         <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="sm">
           <DatumFeld
             label="Gültig ab"
@@ -124,12 +124,12 @@ function ZeitraumFormular({ onFertig }: Readonly<{ onFertig: () => void }>) {
             {fehlerText(anlegen.error, 'Der Zeitraum konnte nicht angelegt werden.')}
           </Alert>
         )}
-        <Group>
-          <Button size="md" onClick={senden} loading={anlegen.isPending}>
-            Hinzufügen
-          </Button>
+        <Group grow preventGrowOverflow={false}>
           <Button size="md" variant="default" onClick={onFertig}>
             Abbrechen
+          </Button>
+          <Button size="md" onClick={senden} loading={anlegen.isPending}>
+            Anlegen
           </Button>
         </Group>
       </Stack>
@@ -141,7 +141,7 @@ function ZeitraumFormular({ onFertig }: Readonly<{ onFertig: () => void }>) {
 export function FinanzenSteuersaetzePage() {
   const { can } = useAuth();
   const darfVerwalten = can('finanzen:verwalten');
-  const zeitraeume = useSteuersatzZeitraeume();
+  const zeitraeume = useSteuersatzZeitraeume(true, { eigeneFehlermeldung: true });
   const loeschen = useSteuersatzZeitraumLoeschen();
   const [neu, setNeu] = useState(false);
   const [zuLoeschen, setZuLoeschen] = useState<SteuersatzZeitraumDto | null>(null);
@@ -162,7 +162,7 @@ export function FinanzenSteuersaetzePage() {
   const Loeschen = ({ z }: Readonly<{ z: SteuersatzZeitraumDto }>) =>
     darfVerwalten && z.loeschbar ? (
       <Button
-        variant="subtle"
+        variant="light"
         color="red"
         size="md"
         leftSection={<IconTrash size={18} />}
@@ -175,7 +175,7 @@ export function FinanzenSteuersaetzePage() {
 
   return (
     <Stack maw={900}>
-      <ZurueckLink to="/finanzen/belege">Belege</ZurueckLink>
+      <ZurueckLink to="/finanzen">Finanzen</ZurueckLink>
       <Group justify="space-between" wrap="wrap">
         <Group gap={2}>
           <Title order={2}>Steuersätze</Title>
@@ -183,7 +183,7 @@ export function FinanzenSteuersaetzePage() {
         </Group>
         {darfVerwalten && !neu && (
           <Button leftSection={<IconPlus size={18} />} onClick={() => setNeu(true)}>
-            Zeitraum hinzufügen
+            Zeitraum anlegen
           </Button>
         )}
       </Group>

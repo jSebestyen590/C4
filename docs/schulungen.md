@@ -190,7 +190,7 @@ def hash_von(prev_hash, entry):
     kanonisch = json.dumps(nfc(entry), sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256((prev_hash + "\n" + kanonisch).encode("utf-8")).hexdigest()
 
-# eine Zeile aus schulungen/export/<datum>.jsonl: { hash, prev_hash, eintrag }
+# eine Zeile aus schulungen/export/<datum>-<von>-<bis>.jsonl: { hash, prev_hash, eintrag }
 zeile = json.loads(line)
 assert hash_von(zeile["prev_hash"], zeile["eintrag"]) == zeile["hash"]
 ```
@@ -201,9 +201,10 @@ Die Kette beginnt mit `prev_hash` = `"0" * 64`.
 
 Gleicher Bucket wie das Finanzarchiv (Object Lock, 10 Jahre), Präfix `schulungen/`:
 
-- `schulungen/export/<JJJJ-MM-TT>.jsonl`: alle neuen Einträge seit dem letzten Export, je Zeile das kanonische JSON
+- `schulungen/export/<JJJJ-MM-TT>-<von>-<bis>.jsonl`: alle neuen Einträge seit dem letzten Export, je Zeile das kanonische JSON
   `{ hash, prev_hash, eintrag }` (`schulungsExportZeile`). Ohne neue Einträge entfällt die Datei.
-- `schulungen/anker/<JJJJ-MM-TT>.json`: `{ bis_seq, kopf_hash, erstellt_am }`, danach eine Zeile in `schulung_exporte`.
+- `schulungen/anker/<JJJJ-MM-TT>-<bis>.json`: `{ bis_seq, kopf_hash, erstellt_am }`, danach eine Zeile in `schulung_exporte`.
+  `von`/`bis` sind die `seq`-Grenzen; ein zweiter Lauf am selben Tag schreibt dieselben Schlüssel mit gleichem Inhalt.
 
 Der Lauf `{ c4: "finanz-export" }` (täglich 03:00, siehe [finanzen.md](./finanzen.md)) führt `exporteAusfuehren` (`schulungExport.ts`)
 mit zwei unabhängigen Schritten aus: Finanzen und Schulungen. Scheitert einer, läuft der andere trotzdem; danach wirft der Lauf
@@ -218,8 +219,8 @@ den Zähler und prüft mit `pruefeSchulungsKette` (`shared/schulungen.ts`):
 - `seq` lückenlos, `prev_hash` stimmt, gespeicherter `hash` = neu berechnet, Zähler passt zu letzter `seq` und letztem Hash
 - mit Archiv: jede Zeile in `export/*.jsonl` stimmt mit der Datenbank überein (Hash, `prev_hash`, kanonischer Eintrag); eine
   `seq` im Archiv, die in der Datenbank fehlt, ist ein Fehler; `anker/*.json`: Hash bei `bis_seq` = `kopf_hash`
-- alle Versionen der Objekte werden gelesen (`archivLaden` mit den Präfixen `SCHULUNG_ARCHIV_PRAEFIXE`); mehrere Versionen sind ein
-  Fehler („Die Datei im Archiv wurde überschrieben“)
+- alle Versionen der Objekte werden gelesen (`archivLaden` mit den Präfixen `SCHULUNG_ARCHIV_PRAEFIXE`); mehrere Versionen mit gleichem Inhalt (ohne
+  `erstellt_am`) sind in Ordnung, unterschiedlicher Inhalt ist ein Fehler („Die Datei im Archiv wurde überschrieben“)
 - Einträge nach dem letzten Export sind kein Fehler, das Ergebnis zählt sie (`nichtExportiert`)
 
 Ohne Archiv-Bucket (lokal) wird nur gegen die Datenbank geprüft (`archivEingerichtet: false`). Ist das Archiv nicht erreichbar, antwortet

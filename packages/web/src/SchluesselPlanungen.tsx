@@ -74,7 +74,7 @@ function PlanungModal({
               Abbrechen
             </Button>
             <Button type="submit" loading={laeuft}>
-              Speichern
+              {planung ? 'Speichern' : 'Anlegen'}
             </Button>
           </Group>
         </Stack>

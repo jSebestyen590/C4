@@ -13,6 +13,7 @@ import {
   pruefeBuchung,
   pruefeKette,
   pruefeArchiv,
+  saldoUngewoehnlich,
   saldoWarnungen,
   stornoEingabeSchema,
   stornoZeilen,
@@ -500,6 +501,7 @@ describe('euroZuCent und centZuEuroText', () => {
     expect(euroZuCent('1.234,56')).toBe(123456);
     expect(euroZuCent('12.50')).toBe(1250);
     expect(euroZuCent('-3')).toBe(-300);
+    expect(euroZuCent('−3,10 €')).toBe(-310);
     expect(euroZuCent('+0,05')).toBe(5);
     expect(euroZuCent('1.234')).toBe(123400);
     expect(euroZuCent('0')).toBe(0);
@@ -522,6 +524,21 @@ describe('euroZuCent und centZuEuroText', () => {
   });
 });
 
+describe('saldoUngewoehnlich', () => {
+  it('flags only the unusual sign of an account kind', () => {
+    for (const art of ['bargeld', 'bank', 'aufwand'] as const) {
+      expect(saldoUngewoehnlich(art, -1)).toBe(true);
+      expect(saldoUngewoehnlich(art, 1)).toBe(false);
+    }
+    expect(saldoUngewoehnlich('erloes', 1)).toBe(true);
+    expect(saldoUngewoehnlich('erloes', -1)).toBe(false);
+    for (const art of ['durchlauf', 'neutral'] as const) {
+      expect(saldoUngewoehnlich(art, -1)).toBe(false);
+      expect(saldoUngewoehnlich(art, 1)).toBe(false);
+    }
+  });
+});
+
 describe('saldoWarnungen', () => {
   const k = (
     id: string,
@@ -536,7 +553,7 @@ describe('saldoWarnungen', () => {
   it('warnt bei negativer Bank', () => {
     expect(
       saldoWarnungen([{ kontoId: 'bank', betragCent: -1200 }], [k('bank', 'bank', 0)]),
-    ).toEqual(['Der Kontostand von „bank“ wäre danach negativ (-12,00 €).']);
+    ).toEqual(['Der Kontostand von „bank“ wäre danach negativ (−12,00 €).']);
     expect(
       saldoWarnungen([{ kontoId: 'bank', betragCent: -100 }], [k('bank', 'bank', 500)]),
     ).toEqual([]);
@@ -641,34 +658,60 @@ describe('pruefeArchiv', () => {
     expect(r.fehler).toEqual([{ seq: 2, art: 'anker', schluessel: 'anker/x.json' }]);
   });
 
-  it('finds a second version of an export object', async () => {
+  it('tolerates a second version of an export object with the same content', async () => {
     const r = await pruefeArchiv(db(), {
       ...intakt(),
       objekte: [{ schluessel: 'export/x.jsonl', versionen: [zeile(db()[0]!), zeile(db()[0]!)] }],
     });
-    expect(r.fehler).toEqual([
-      { seq: 0, art: 'archiv_ueberschrieben', schluessel: 'export/x.jsonl' },
-    ]);
+    expect(r.fehler).toEqual([]);
   });
 
-  it('tolerates a rewritten Festschreibung only with the same content', async () => {
-    const fest = (erstellt: string) => anker(2, HASH_2, erstellt);
-    const ok = await pruefeArchiv(db(), {
-      ...intakt(),
-      objekte: [{ schluessel: 'festschreibung/2027-01.json', versionen: [fest('a'), fest('b')] }],
-    });
-    expect(ok.fehler).toEqual([]);
-    expect(ok.festschreibungen).toBe(1);
-    const anders = await pruefeArchiv(db(), {
+  it('finds a second version of an export object with different content', async () => {
+    const r = await pruefeArchiv(db(), {
       ...intakt(),
       objekte: [
         {
-          schluessel: 'festschreibung/2027-01.json',
-          versionen: [fest('a'), anker(1, HASH_1, 'a')],
+          schluessel: 'export/x.jsonl',
+          versionen: [
+            zeile(db()[0]!),
+            zeile(db()[0]!, (e) => {
+              (e.buchung as Record<string, unknown>).text = 'anders';
+            }),
+          ],
         },
       ],
     });
-    expect(anders.fehler.map((f) => f.art)).toEqual(['archiv_ueberschrieben']);
+    expect(r.fehler.map((f) => f.art)).toContain('archiv_ueberschrieben');
+  });
+
+  it('tolerates an anchor version that differs only in erstellt_am', async () => {
+    const ok = await pruefeArchiv(db(), {
+      ...intakt(),
+      objekte: [
+        { schluessel: 'anker/x.json', versionen: [anker(1, HASH_1, 'a'), anker(1, HASH_1, 'b')] },
+      ],
+    });
+    expect(ok.fehler).toEqual([]);
+    const anders = await pruefeArchiv(db(), {
+      ...intakt(),
+      objekte: [
+        { schluessel: 'anker/x.json', versionen: [anker(1, HASH_1, 'a'), anker(2, HASH_2, 'a')] },
+      ],
+    });
+    expect(anders.fehler.map((f) => f.art)).toContain('archiv_ueberschrieben');
+  });
+
+  it('counts a Festschreibung month once despite several objects and versions', async () => {
+    const fest = (erstellt: string) => anker(2, HASH_2, erstellt);
+    const r = await pruefeArchiv(db(), {
+      ...intakt(),
+      objekte: [
+        { schluessel: 'festschreibung/2027-01-2.json', versionen: [fest('a')] },
+        { schluessel: 'festschreibung/2027-01-5.json', versionen: [fest('b')] },
+        { schluessel: 'festschreibung/2027-02-5.json', versionen: [fest('b')] },
+      ],
+    });
+    expect(r.festschreibungen).toBe(2);
   });
 
   it('finds a wrong or missing Beleg checksum', async () => {

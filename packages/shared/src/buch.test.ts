@@ -6,6 +6,7 @@ import {
   buchRangliste,
   buchSeiteEingabeSchema,
   buchTarifEingabeSchema,
+  buchAnfangssaldoSchema,
   buchSaldoStufe,
   eintragWirkungCent,
   gueltigerTarif,
@@ -115,6 +116,28 @@ describe('Schemas', () => {
       buchSeiteEingabeSchema.safeParse({ nummer: 1, mitgliedSub: 'm', externName: 'Gast' }).success,
     ).toBe(false);
     expect(buchSeiteEingabeSchema.safeParse({ nummer: 0, externName: 'Gast' }).success).toBe(false);
+  });
+
+  it('an Anfangssaldo is optional on a new page and never 0 when added later', () => {
+    const seite = { nummer: 1, externName: 'Gast' };
+    expect(buchSeiteEingabeSchema.parse(seite).anfangssaldoCent).toBeNull();
+    expect(
+      buchSeiteEingabeSchema.parse({ ...seite, anfangssaldoCent: 0 }).anfangssaldoCent,
+    ).toBeNull();
+    expect(
+      buchSeiteEingabeSchema.parse({ ...seite, anfangssaldoCent: -250 }).anfangssaldoCent,
+    ).toBe(-250);
+    expect(buchSeiteEingabeSchema.safeParse({ ...seite, anfangssaldoCent: 1.5 }).success).toBe(
+      false,
+    );
+    const nachtragen = (anfangssaldoCent: number) =>
+      buchAnfangssaldoSchema.safeParse({
+        idempotenzSchluessel: crypto.randomUUID(),
+        anfangssaldoCent,
+      }).success;
+    expect(nachtragen(-250)).toBe(true);
+    expect(nachtragen(0)).toBe(false);
+    expect(nachtragen(100_000_01)).toBe(false);
   });
 
   it('a tarif needs a positive Strichwert and a non-negative overdraft', () => {

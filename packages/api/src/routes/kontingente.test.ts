@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { makeApp, bearer } from '../test/appTestHelfer';
 
 describe('kontingente', () => {
+  afterEach(() => vi.useRealTimers());
   const json = (token: string, method: string, body?: unknown) => ({
     method,
     headers: { ...bearer(token), 'content-type': 'application/json' },
@@ -10,6 +11,8 @@ describe('kontingente', () => {
 
   /** a = admin, m2 may count (kasse:zaehlen), v may read the Finanzen, r has no right. */
   async function setup() {
+    vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2027-01-06T12:00:00Z'));
     const t = makeApp();
     t.userAdmin.konten.mockResolvedValue(
       new Map(
@@ -165,6 +168,17 @@ describe('kontingente', () => {
     expect((await t.anlegen({ eventId: 'nix' })).status).toBe(400);
     const abgesagt = await t.anlegen({ eventId: 'weg' });
     expect(abgesagt.status).toBe(409);
+  });
+
+  it('allows new Kontingente only until one week after the end of the event', async () => {
+    const t = await setup();
+    // e1 has no end in the fake: it ends at its beginning.
+    vi.setSystemTime(new Date('2027-01-12T18:00:00Z'));
+    expect((await t.anlegen()).status).toBe(201);
+    vi.setSystemTime(new Date('2027-01-12T18:01:00Z'));
+    const spaet = await t.anlegen();
+    expect(spaet.status).toBe(409);
+    expect(JSON.stringify(await spaet.json())).toContain('bis eine Woche nach dem Event');
   });
 
   it('is idempotent when creating', async () => {
@@ -613,6 +627,146 @@ describe('kontingente', () => {
       { ...t.schluessel(), begruendung: 'x' },
     );
     expect(aufheben.status).toBe(201);
+  });
+
+  it('refuses an Abschluss per Rechnung over 0,00 €', async () => {
+    const t = await setup();
+    const id = await t.kontingent({ art: 'nachtraeglich', einzahlungCent: undefined });
+    const res = await t.abschliessen(id, 'rechnung', 0);
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ error: expect.stringContaining('Bar bezahlt') });
+    expect(t.kontingenteFake.abschluesse).toHaveLength(0);
+    // A changed Stand is reported first.
+    await t.abstreichen(id, 150);
+    expect((await t.abschliessen(id, 'rechnung', 0)).status).toBe(409);
+  });
+
+  it('keeps the issued Rechnung and takes the Steuersatz of today', async () => {
+    const t = await setup();
+    const senden = async (method: string, pfad: string, body: unknown) => {
+      const res = await t.anfrage('admin-token', method, `/finanzen${pfad}`, body);
+      expect(res.status, `${pfad}: ${await res.clone().text()}`).toBeLessThan(300);
+      return (await res.json()) as { id: string; nummer: string };
+    };
+    // The rate changes after the event (2027-01-05) and before today.
+    await senden('POST', '/steuersatz-zeitraeume', {
+      ab: '2027-02-01',
+      regel: 1600,
+      ermaessigt: 500,
+    });
+    const rechnung = await t.kontingent({ art: 'nachtraeglich', einzahlungCent: undefined });
+    vi.setSystemTime(new Date('2027-03-01T10:00:00Z'));
+    await t.abstreichen(rechnung, 700);
+    await t.abschliessen(rechnung, 'rechnung', 700);
+    const { id: entwurfId } = await senden('POST', `/kontingente/${rechnung}/rechnungsentwurf`, {});
+    const { daten } = await t.lesen<{ daten: { posten: Record<string, unknown>[] } }>(
+      'admin-token',
+      `/finanzen/rechnung-entwuerfe/${entwurfId}`,
+    );
+    expect(daten.posten[0]).toMatchObject({ steuersatz: 1600 });
+
+    await senden('POST', '/rechnung-einstellungen', {
+      vereinsname: 'C4 e. V.',
+      strasse: 'Musterweg 1',
+      plz: '04109',
+      ort: 'Leipzig',
+      steuernummer: '232/123/45678',
+      ustId: 'DE123456789',
+      bankName: 'Fyrst',
+      iban: 'DE02120300000000202051',
+      bic: 'BYLADEM1001',
+      zahlungszielTage: 14,
+    });
+    const erloes = await senden('POST', '/konten', { name: 'Erlöse E2E', art: 'erloes' });
+    const extern = await senden('POST', '/rechnungsempfaenger', {
+      name: 'Muster GmbH',
+      strasse: 'Hauptstr. 5',
+      plz: '10115',
+      ort: 'Berlin',
+      kaeuferreferenz: '04011000-12345-34',
+    });
+    await senden('PUT', `/rechnung-entwuerfe/${entwurfId}`, {
+      daten: {
+        ...daten,
+        empfaenger: { typ: 'extern', id: extern.id },
+        // The fake issues with the seeded rates only.
+        posten: [{ ...daten.posten[0], steuersatz: 1900, erloesKontoId: erloes.id }],
+      },
+    });
+    const gestellt = await senden('POST', `/rechnung-entwuerfe/${entwurfId}/stellen`, {
+      idempotenzSchluessel: crypto.randomUUID(),
+    });
+
+    const soll = {
+      rechnungsentwurfId: null,
+      rechnungId: gestellt.id,
+      rechnungNummer: gestellt.nummer,
+    };
+    const detail = await t.lesen<K>('member-token', `/kontingente/${rechnung}`);
+    expect(detail.abschluesse?.[0]).toMatchObject(soll);
+    const liste = await t.lesen<unknown[]>(
+      'vorstand-token',
+      '/finanzen/kontingente?status=rechnung',
+    );
+    expect(liste[0]).toMatchObject(soll);
+    // No second draft, and no reversal of the Abschluss.
+    const doppelt = await t.anfrage(
+      'admin-token',
+      'POST',
+      `/finanzen/kontingente/${rechnung}/rechnungsentwurf`,
+      {},
+    );
+    expect(doppelt.status).toBe(409);
+    expect(await doppelt.json()).toEqual({
+      error: 'Zu diesem Abschluss ist schon eine Rechnung gestellt.',
+      rechnungId: gestellt.id,
+    });
+    const aufheben = await t.anfrage(
+      'member-token',
+      'POST',
+      `/kontingente/abschluesse/${detail.abschluesse?.[0]?.id}/storno`,
+      { ...t.schluessel(), begruendung: 'x' },
+    );
+    expect(aufheben.status).toBe(409);
+    expect(await aufheben.json()).toMatchObject({
+      error: expect.stringContaining('Rechnung gestellt'),
+    });
+
+    // A Stornorechnung releases the Kontingent: a new draft, which can be issued again.
+    await senden('POST', `/rechnungen/${gestellt.id}/storno`, {
+      idempotenzSchluessel: crypto.randomUUID(),
+      begruendung: 'Falscher Empfänger',
+    });
+    const leer = { rechnungsentwurfId: null, rechnungId: null, rechnungNummer: null };
+    const frei = await t.lesen<K>('member-token', `/kontingente/${rechnung}`);
+    expect(frei.abschluesse?.[0]).toMatchObject(leer);
+    const neu = await senden('POST', `/kontingente/${rechnung}/rechnungsentwurf`, {});
+    await senden('PUT', `/rechnung-entwuerfe/${neu.id}`, {
+      daten: {
+        ...daten,
+        empfaenger: { typ: 'extern', id: extern.id },
+        posten: [{ ...daten.posten[0], steuersatz: 1900, erloesKontoId: erloes.id }],
+      },
+    });
+    const zweite = await senden('POST', `/rechnung-entwuerfe/${neu.id}/stellen`, {
+      idempotenzSchluessel: crypto.randomUUID(),
+    });
+    expect(
+      (await t.lesen<K>('member-token', `/kontingente/${rechnung}`)).abschluesse?.[0],
+    ).toMatchObject({ rechnungId: zweite.id, rechnungNummer: zweite.nummer });
+
+    // After reversing that one too, the Abschluss can be reversed.
+    await senden('POST', `/rechnungen/${zweite.id}/storno`, {
+      idempotenzSchluessel: crypto.randomUUID(),
+      begruendung: 'Doch bar',
+    });
+    const danach = await t.anfrage(
+      'member-token',
+      'POST',
+      `/kontingente/abschluesse/${detail.abschluesse?.[0]?.id}/storno`,
+      { ...t.schluessel(), begruendung: 'x' },
+    );
+    expect(danach.status).toBe(201);
   });
 
   it('blocks deleting an event with Kontingente', async () => {

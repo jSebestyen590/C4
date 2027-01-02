@@ -1,14 +1,17 @@
 import { Alert, Button, Modal, Stack } from '@mantine/core';
+import { useVollbildModal } from './modalProps';
 import { useMediaQuery } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
-import { wareSchema } from '@c4/shared';
+import { gebindeErgaenzen, wareSchema } from '@c4/shared';
 import { useApi } from './api';
+import { finanzenKeys } from './finanzenDaten';
 import { leereWareWerte, WareFelder, wareWerte } from './WareFelder';
 import { ApiFehler, fehlerText, pruefen } from './warenApi';
 import type { WareEintrag } from './warenDaten';
-import type { GebindeEintrag } from './GebindeFormular';
+import { GebindeFormular, type GebindeEintrag } from './GebindeFormular';
+import { WarengruppeKategorieDialog } from './WarengruppeKategorieDialog';
 import { angeboteKeys } from './angeboteDaten';
 import { warenKeys } from './warenDaten';
 
@@ -19,6 +22,7 @@ export function WareFormular({
   gebinde,
   vorbelegterName,
   onAngelegt,
+  onGespeichert,
   onClose,
 }: Readonly<{
   /** Set when editing. */
@@ -29,32 +33,42 @@ export function WareFormular({
   vorbelegterName?: string;
   /** Called after a new Ware was created, with its id and saved values. */
   onAngelegt?: (ware: { id: string; name: string }) => void;
+  /** Called after every successful save (create or edit), with the id and name. */
+  onGespeichert?: (ware: { id: string; name: string }) => void;
   onClose: () => void;
 }>) {
   const api = useApi();
   const qc = useQueryClient();
   const mobil = useMediaQuery('(max-width: 48em)');
+  const vollbildModal = useVollbildModal(mobil, true);
   const [werte, setWerte] = useState(
     ware ? wareWerte(ware) : { ...leereWareWerte, name: vorbelegterName?.trim() ?? '' },
   );
   const [fehler, setFehler] = useState<string | null>(null);
+  const [neuesGebinde, setNeuesGebinde] = useState(false);
+  const [kategorieBearbeiten, setKategorieBearbeiten] = useState(false);
 
   const speichern = useMutation({
     meta: { eigeneFehlermeldung: true },
     mutationFn: async (json: ReturnType<typeof wareSchema.parse>) => {
       if (ware) {
         await pruefen(await api.waren[':id'].$put({ param: { id: ware.id }, json }));
-        return null;
+        return { angelegt: false, ware: { id: ware.id, name: json.name } };
       }
       const res = await api.waren.$post({ json });
       await pruefen(res);
-      return { id: ((await res.json()) as { id: string }).id, name: json.name };
+      return {
+        angelegt: true,
+        ware: { id: ((await res.json()) as { id: string }).id, name: json.name },
+      };
     },
-    onSuccess: async (angelegt) => {
+    onSuccess: async ({ angelegt, ware: gespeichert }) => {
       await qc.invalidateQueries({ queryKey: warenKeys.alle });
       await qc.invalidateQueries({ queryKey: angeboteKeys.alle });
+      await qc.invalidateQueries({ queryKey: finanzenKeys.belegWaren });
       notifications.show({ color: 'green', message: 'Die Ware wurde gespeichert.' });
-      if (angelegt) onAngelegt?.(angelegt);
+      if (angelegt) onAngelegt?.(gespeichert);
+      onGespeichert?.(gespeichert);
       onClose();
     },
   });
@@ -75,32 +89,63 @@ export function WareFormular({
   };
 
   return (
-    <Modal
-      opened
-      onClose={onClose}
-      fullScreen={mobil}
-      title={ware ? 'Ware bearbeiten' : 'Ware anlegen'}
-    >
-      <form onSubmit={onSubmit}>
-        <Stack>
-          <WareFelder
-            werte={werte}
-            onChange={setWerte}
-            fehler={apiFeld === 'name' ? apiText : null}
-            aliasFehler={apiFeld === 'alias' ? apiText : null}
-            standardFehler={apiFeld === 'standardGebindeId' ? apiText : null}
-            warengruppen={warengruppen}
-            gebinde={gebinde}
-          />
-          {fehler && <Alert color="red">{fehler}</Alert>}
-          {apiText && !['name', 'alias', 'standardGebindeId'].includes(apiFeld ?? '') && (
-            <Alert color="red">{apiText}</Alert>
-          )}
-          <Button type="submit" loading={speichern.isPending}>
-            {ware ? 'Speichern' : 'Anlegen'}
-          </Button>
-        </Stack>
-      </form>
-    </Modal>
+    <>
+      <Modal
+        opened
+        onClose={onClose}
+        {...vollbildModal}
+        closeOnEscape={!neuesGebinde && !kategorieBearbeiten}
+        title={ware ? 'Ware bearbeiten' : 'Ware anlegen'}
+      >
+        <form onSubmit={onSubmit}>
+          <Stack>
+            <WareFelder
+              werte={werte}
+              onChange={setWerte}
+              fehler={apiFeld === 'name' ? apiText : null}
+              aliasFehler={apiFeld === 'alias' ? apiText : null}
+              standardFehler={apiFeld === 'standardGebindeId' ? apiText : null}
+              warengruppen={warengruppen}
+              gebinde={gebinde}
+              onNeuesGebinde={() => setNeuesGebinde(true)}
+              onKategorieBearbeiten={() => setKategorieBearbeiten(true)}
+            />
+            {fehler && <Alert color="red">{fehler}</Alert>}
+            {apiText && !['name', 'alias', 'standardGebindeId'].includes(apiFeld ?? '') && (
+              <Alert color="red">{apiText}</Alert>
+            )}
+            <Button type="submit" loading={speichern.isPending}>
+              {ware ? 'Speichern' : 'Anlegen'}
+            </Button>
+          </Stack>
+        </form>
+      </Modal>
+      {kategorieBearbeiten && werte.warengruppeId && (
+        <WarengruppeKategorieDialog
+          warengruppeId={werte.warengruppeId}
+          onClose={() => setKategorieBearbeiten(false)}
+        />
+      )}
+      {neuesGebinde && (
+        // Outside the form: events of a portal bubble through the React parents.
+        <GebindeFormular
+          alle={gebinde}
+          onGespeichert={(neu) =>
+            setWerte((w) => {
+              const gebindeIds = gebindeErgaenzen(
+                [...w.gebindeIds, neu.id],
+                [...gebinde.filter((g) => g.id !== neu.id), neu],
+              );
+              return {
+                ...w,
+                gebindeIds,
+                standardGebindeId: w.standardGebindeId ?? neu.id,
+              };
+            })
+          }
+          onClose={() => setNeuesGebinde(false)}
+        />
+      )}
+    </>
   );
 }

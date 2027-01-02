@@ -1,10 +1,11 @@
 import { ActionIcon, Box, Text, TextInput } from '@mantine/core';
 import { IconPlusMinus } from '@tabler/icons-react';
-import type { CSSProperties, ReactNode } from 'react';
+import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
 import { ANZAHL_MAX, centAnzeigen, NENNWERTE_CENT, type StueckelungDto } from '@c4/shared';
 import { bestandFehler, mengeVon, mengenSumme, type Mengen } from './bargeldFormular';
 import { BETRAG_STIL } from './finanzenDaten';
 import { feldReihenfolge, type FeldReihenfolge } from './feldReihenfolge';
+import { zielZelle } from './zielZelle';
 
 const ZAHL = new Intl.NumberFormat('de-DE');
 const istNegativ = (w: number | null | undefined) =>
@@ -39,10 +40,11 @@ const FUSS: CSSProperties = { ...ZELLE, borderBottom: 'none', fontWeight: 600 };
  * Typed counts per denomination (1 ct up to 100 EUR), one integer field per row and count column.
  * Single column (`value`/`onChange`): optional stock column (`bestand`, `bestandLabel`) and the
  * difference to it, `begrenzen` makes a count above the stock a field error. Several columns
- * (`spalten`, e.g. Abgang and Zugang when changing money): stock, one column each and the stock
+ * (`spalten`, e.g. Raus and Rein when changing money): stock, one column each and the stock
  * afterwards. It looks like a table (CSS grid with explicit cell positions), but the fields are
  * emitted in the walking order (`reihenfolge`: row by row or column by column), so Tab, the iOS
- * keyboard arrows, Enter (`data-nav`) and screen readers all follow it. The footer sums live.
+ * keyboard arrows, Enter (`data-nav`) and screen readers all follow it. The arrow keys additionally
+ * move through the table as it looks (`zielZelle`). The footer sums live.
  */
 export function StueckelungFeld({
   value,
@@ -119,9 +121,9 @@ export function StueckelungFeld({
   const template = [
     'max-content',
     ...(bestand ? ['max-content'] : []),
-    ...cols.map(() => `minmax(${mitVorzeichen ? 130 : 76}px, 200px)`),
+    ...cols.map(() => `minmax(${mitVorzeichen ? 130 : mehrere ? 104 : 76}px, 200px)`),
     ...(diffSp ? ['max-content'] : []),
-    ...(danachSp ? ['max-content'] : []),
+    ...(danachSp ? ['min-content'] : []),
     ...(betragSp ? ['max-content'] : []),
   ].join(' ');
   const FUSS_ZEILE = NENNWERTE_CENT.length + 2;
@@ -140,6 +142,8 @@ export function StueckelungFeld({
       style={{
         ...stil,
         ...BETRAG_STIL,
+        // Headers wrap between words, amounts never do.
+        ...(stil === KOPF && { whiteSpace: 'normal' }),
         gridRow: zeile,
         gridColumn: sp,
         fontVariantNumeric: 'tabular-nums',
@@ -211,7 +215,7 @@ export function StueckelungFeld({
         'f-diff',
         FUSS_ZEILE,
         diffSp,
-        diffSumme === 0 ? '–' : `${diffSumme > 0 ? '+' : '−'}${centAnzeigen(Math.abs(diffSumme))}`,
+        diffSumme === 0 ? '–' : `${diffSumme > 0 ? '+' : ''}${centAnzeigen(diffSumme)}`,
         FUSS,
         diffSumme === 0 ? undefined : diffSumme > 0 ? 'teal' : 'red',
       ),
@@ -220,6 +224,24 @@ export function StueckelungFeld({
     statisch.push(zelle('f-danach', FUSS_ZEILE, danachSp, centAnzeigen(danachSumme), FUSS));
   if (betragSp)
     statisch.push(zelle('f-betrag', FUSS_ZEILE, betragSp, centAnzeigen(summen[0]!), FUSS));
+
+  const pfeiltaste = (e: KeyboardEvent<HTMLInputElement>, z: number, s: number) => {
+    if (e.shiftKey || e.altKey || e.ctrlKey || e.metaKey || e.nativeEvent.isComposing) return;
+    const feld = e.currentTarget;
+    const ziel = zielZelle(e.key, [z, s], NENNWERTE_CENT.length, cols.length, {
+      start: feld.selectionStart ?? 0,
+      ende: feld.selectionEnd ?? 0,
+      laenge: feld.value.length,
+    });
+    if (ziel === null) return;
+    // No page scroll and no cursor jump.
+    e.preventDefault();
+    if (ziel === 'bleiben') return;
+    feld
+      .closest('[data-stueckelung]')
+      ?.querySelector<HTMLInputElement>(`[data-zelle="${ziel[0]}-${ziel[1]}"]`)
+      ?.focus();
+  };
 
   // The fields come last and in walking order, so the DOM order is the order of Tab and Enter.
   const felder = feldReihenfolge(NENNWERTE_CENT.length, cols.length, reihenfolge).map(([z, s]) => {
@@ -241,6 +263,8 @@ export function StueckelungFeld({
             placeholder="0"
             disabled={disabled}
             data-nav=""
+            data-zelle={`${z}-${s}`}
+            onKeyDown={(e) => pfeiltaste(e, z, s)}
             error={!!meldung || Math.abs(mengeVon(c.value, n)) > ANZAHL_MAX}
             onChange={(e) => {
               const roh = e.currentTarget.value;

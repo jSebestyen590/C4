@@ -48,6 +48,38 @@ export function rollenText(nennwertCent: number, anzahl: number): string {
 /** The Kassenzählungen list at an event returns at most this many entries. */
 export const KASSENABRECHNUNGEN_MAX = 2000;
 
+/** At an event, Kassen can be set and counted and Kontingente created until this many days after its end. */
+export const KASSENZAEHLUNG_FRIST_TAGE = 7;
+
+export const KASSENZAEHLUNG_FRIST_FEHLER =
+  'Kassen lassen sich nur bis eine Woche nach dem Event festlegen und zählen.';
+
+export const KASSENZAEHLUNG_SPAETER_FEHLER =
+  'Diese Kasse wurde schon bei einem späteren Event gezählt und lässt sich hier nicht mehr zählen.';
+
+/**
+ * The Kassen that can no longer be counted at an event starting at `eventBeginn`: those counted at
+ * an event with a strictly later start. `zaehlungen` are counts of any event.
+ */
+export const gesperrteKassen = (
+  eventBeginn: Date | string,
+  zaehlungen: readonly { kontoId: string; eventBeginn: Date | string }[],
+): string[] => {
+  const beginn = new Date(eventBeginn).getTime();
+  return [
+    ...new Set(
+      zaehlungen.filter((z) => new Date(z.eventBeginn).getTime() > beginn).map((z) => z.kontoId),
+    ),
+  ];
+};
+
+export const KONTINGENT_FRIST_FEHLER =
+  'Kontingente lassen sich nur bis eine Woche nach dem Event anlegen.';
+
+/** True while the Kassen and new Kontingente of an event ending at `ende` are still open (inclusive). */
+export const kassenzaehlungOffen = (ende: Date | string, jetzt: number): boolean =>
+  jetzt <= new Date(ende).getTime() + KASSENZAEHLUNG_FRIST_TAGE * 86_400_000;
+
 // ----- Schemas
 
 const nennwertFeld = z
@@ -673,6 +705,8 @@ export interface KassenAbrechnungZaehlungEintrag {
   /** ISO timestamp. */
   eventBeginn: string;
   summeCent: number;
+  /** Counted pieces per denomination. */
+  posten: StueckelungDto[];
   gezaehltVon: string;
   gezaehltAm: string;
 }
@@ -783,6 +817,29 @@ export interface EventKasseDto {
   /** Null without a count and without an Abrechnung. */
   einnahmeCent: number | null;
   status: EventEinnahmeStatus | null;
+  /** The Dienst-Zählung shown for the Kasse, null without a count. */
+  dienst: EventKasseDienstDto | null;
+  /** Null while no (not reversed) Abrechnung booked the event. */
+  abrechnung: EventKasseAbrechnungDto | null;
+}
+
+export interface EventKasseDienstDto {
+  zaehlungId: string;
+  gezaehltCent: number;
+  /** Proposed from the count (after a settlement: from the stock of that time), null if unknown. */
+  umsatzCent: number | null;
+}
+
+export interface EventKasseAbrechnungDto {
+  /** Date, counted amount and `weitereEvents` are those of the newest Abrechnung of the event. */
+  datum: string;
+  gezaehltCent: number;
+  /** Booked for this event by all Abrechnungen. */
+  umsatzCent: number;
+  /** Other events settled together with this one. */
+  weitereEvents: number;
+  /** Number of Abrechnungen that booked the event. */
+  anzahl: number;
 }
 
 /** What the Kassen section of an event shows (store: counter still a Cognito sub). */
@@ -793,6 +850,10 @@ export interface EventKassenEintrag {
   summeCent: number;
   /** An assigned Kasse is not counted yet. */
   unvollstaendig: boolean;
+  /** Card turnover (SumUp) booked on this event, null = nothing booked. */
+  sumupCent: number | null;
+  /** Active Kassen (assigned or not) already counted at a later event: not countable here. */
+  gesperrteKontoIds: string[];
   zaehlungen: KassenzaehlungEintrag[];
 }
 

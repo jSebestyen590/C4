@@ -36,6 +36,7 @@ import { finanzenKeys, jsonOderFehler, useBargeld } from '../finanzenDaten';
 import { StueckelungFeld } from '../StueckelungFeld';
 import { enterWeiter, useVerwerfenWarnung } from '../useVerwerfenWarnung';
 import { fehlerText } from '../warenApi';
+import { useStartFokus } from '../useStartFokus';
 import { ZurueckLink } from '../ZurueckLink';
 
 /**
@@ -46,7 +47,7 @@ export function FinanzenBargeldWechselnPage() {
   const api = useApi();
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const bargeld = useBargeld();
+  const bargeld = useBargeld({ eigeneFehlermeldung: true });
   const [datum, setDatum] = useState(heuteBerlin());
   const [text, setText] = useState('');
   const [fach, setFach] = useState<string | null>(null);
@@ -59,6 +60,7 @@ export function FinanzenBargeldWechselnPage() {
   const fachRef = useRef<HTMLInputElement>(null);
   const schluessel = useRef<{ schluessel: string; inhalt: string } | null>(null);
 
+  useStartFokus(!!bargeld.data, () => fachRef.current);
   const faecher = bargeld.data?.faecher ?? [];
   const aktuell = faecher.find((f) => f.id === fach);
   const stand = { fach, raus, rein };
@@ -185,7 +187,7 @@ export function FinanzenBargeldWechselnPage() {
                 spalten={[
                   {
                     id: 'ab',
-                    label: 'Abgang (raus)',
+                    label: 'Raus',
                     value: raus,
                     onChange: setRaus,
                     richtung: 'ab',
@@ -193,7 +195,7 @@ export function FinanzenBargeldWechselnPage() {
                   },
                   {
                     id: 'zu',
-                    label: 'Zugang (rein)',
+                    label: 'Rein',
                     value: rein,
                     onChange: setRein,
                     richtung: 'zu',

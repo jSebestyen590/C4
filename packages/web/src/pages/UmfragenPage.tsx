@@ -167,7 +167,7 @@ export function UmfragenPage() {
       <Group justify="space-between" wrap="nowrap">
         <Title order={2}>Umfragen</Title>
         <Button component={Link} to="/umfragen/neu" leftSection={<IconPlus size={18} />}>
-          Erstellen
+          Umfrage anlegen
         </Button>
       </Group>
       {liste.isPending && <Loader m="md" aria-label="Umfragen werden geladen" />}

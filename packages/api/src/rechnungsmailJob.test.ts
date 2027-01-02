@@ -250,6 +250,67 @@ describe('rechnungsmailJob', () => {
     err.mockRestore();
   });
 
+  it('keeps the hint about unreadable mails until the folder is empty', async () => {
+    const t = makeApp();
+    t.rechnungsmail.fehlerhaft = 1;
+    await t.rechnungsmailAbrufen(JETZT);
+    expect(t.rechnungsmailStand.status.fehler).toBe(
+      '1 Mail konnte nicht gelesen werden und liegt im Postfach im Ordner „Fehlerhaft“. Bearbeite sie dort und lösche oder verschiebe sie, dann verschwindet dieser Hinweis.',
+    );
+    t.rechnungsmail.fehlerhaft = 3;
+    await t.rechnungsmailAbrufen(JETZT);
+    expect(t.rechnungsmailStand.status.fehler).toMatch(/^3 Mails konnten .* und liegen /);
+    t.rechnungsmail.fehlerhaft = 0;
+    await t.rechnungsmailAbrufen(JETZT);
+    expect(t.rechnungsmailStand.status.fehler).toBeNull();
+  });
+
+  it('prefers a current problem over the hint about unreadable mails', async () => {
+    const t = makeApp();
+    t.rechnungsmail.fehlerhaft = 1;
+    t.rechnungsmail.uebersprungen = 1;
+    await t.rechnungsmailAbrufen(JETZT);
+    expect(t.rechnungsmailStand.status.fehler).toMatch(/bleibt im Posteingang/);
+  });
+
+  it('makes one entry for the same file attached twice, also on a retry', async () => {
+    const t = makeApp();
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await einwerfen(t, 1, { anhaenge: [pdf('a.pdf'), pdf('b.pdf')] });
+    t.rechnungsmail.verschiebenFehler = true;
+    expect(await t.rechnungsmailAbrufen(JETZT)).toMatchObject({ neu: 1, doppelt: 1 });
+    const [e] = await t.finanzenFake.store.posteingang('offen');
+    expect(e!.daten.datei?.name).toBe('a.pdf');
+    expect(e!.mail!.anhaenge.map((a) => [a.name, a.verwertet])).toEqual([
+      ['a.pdf', true],
+      ['b.pdf', false],
+    ]);
+    t.rechnungsmail.verschiebenFehler = false;
+    expect(await t.rechnungsmailAbrufen(JETZT)).toMatchObject({ neu: 0, doppelt: 2 });
+    expect(await t.finanzenFake.store.posteingang('offen')).toHaveLength(1);
+    log.mockRestore();
+    err.mockRestore();
+  });
+
+  it('makes one entry for the same XML e-invoice attached twice', async () => {
+    const t = makeApp();
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const xml = (filename: string) => ({
+      filename,
+      content: ciiGrosshandel,
+      contentType: 'text/xml',
+    });
+    await einwerfen(t, 1, { anhaenge: [xml('a.xml'), xml('b.xml')] });
+    expect(await t.rechnungsmailAbrufen(JETZT)).toMatchObject({ neu: 1, doppelt: 1 });
+    const [e] = await t.finanzenFake.store.posteingang('offen');
+    expect(e!.mail!.anhaenge.map((a) => [a.name, a.verwertet, a.gleicheERechnungWie])).toEqual([
+      ['a.xml', true, undefined],
+      ['b.xml', false, undefined],
+    ]);
+    log.mockRestore();
+  });
+
   describe('Push', () => {
     async function mitPush(t: ReturnType<typeof makeApp>) {
       for (const sub of ['a', 'r'])

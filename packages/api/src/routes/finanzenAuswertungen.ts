@@ -5,6 +5,7 @@ import {
   auswertungJahrSchema,
   auswertungJahreSchema,
   auswertungZeitraumSchema,
+  auswertungsZeilen,
   einkaufAuswertung,
   euerAuswertung,
   eventEinnahmen,
@@ -29,6 +30,18 @@ import { finanzenMitgliederLaden } from './finanzenMitglieder';
 export const finanzenAuswertungenRoutes = (ctx: RoutenKontext) => {
   const { deps, auth, finanzenLesen } = ctx;
 
+  /**
+   * The journal lines of USt, G+V and EÜR. One loader for all three, so they cannot drift apart:
+   * Auslagen count with the date of their Erstattung (see `auswertungsZeilen`).
+   */
+  const zeilenLaden = async (von: string, bis: string) => {
+    const [zeilen, auslagen] = await Promise.all([
+      deps.finanzen.auswertungZeilen(von, bis),
+      deps.finanzen.auswertungAuslagenVerschiebung(von, bis),
+    ]);
+    return auswertungsZeilen(zeilen, auslagen);
+  };
+
   return new Hono<AuthEnv>()
     .get(
       '/finanzen/auswertungen/ust',
@@ -38,7 +51,7 @@ export const finanzenAuswertungenRoutes = (ctx: RoutenKontext) => {
       async (c) => {
         const { von, bis, intervall } = c.req.valid('query');
         const [zeilen, saetze] = await Promise.all([
-          deps.finanzen.auswertungZeilen(von, bis),
+          zeilenLaden(von, bis),
           deps.finanzen.auswertungSteuersaetze(),
         ]);
         const dto: UstAuswertungDto = ustAuswertung(zeilen, von, bis, intervall, saetze);
@@ -53,7 +66,7 @@ export const finanzenAuswertungenRoutes = (ctx: RoutenKontext) => {
       async (c) => {
         const { von, bis, intervall, betrag } = c.req.valid('query');
         const [zeilen, konten] = await Promise.all([
-          deps.finanzen.auswertungZeilen(von, bis),
+          zeilenLaden(von, bis),
           deps.finanzen.auswertungKonten(),
         ]);
         const dto: GuvAuswertungDto = guvAuswertung(
@@ -76,7 +89,7 @@ export const finanzenAuswertungenRoutes = (ctx: RoutenKontext) => {
         const { jahr } = c.req.valid('query');
         const { von, bis } = jahrGrenzen(jahr);
         const [zeilen, konten] = await Promise.all([
-          deps.finanzen.auswertungZeilen(von, bis),
+          zeilenLaden(von, bis),
           deps.finanzen.auswertungKonten(),
         ]);
         const dto: EuerAuswertungDto = euerAuswertung(zeilen, konten, jahr);

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import {
   eintragWirkungCent,
   stornoWerte,
@@ -85,9 +85,17 @@ export interface BuchStore {
   seite(id: string): Promise<BuchSeiteMitSaldo | undefined>;
   /** The active pages of a member. */
   seitenVon(sub: string): Promise<BuchSeiteMitSaldo[]>;
-  /** Throws BuchKonflikt when the number is taken or the member already has an active page. */
+  /**
+   * Throws BuchKonflikt when the number is taken or the member already has an active page. A
+   * `anfangssaldoCent` other than 0 is carried over in the same transaction.
+   */
   seiteAnlegen(
-    daten: { nummer: number; mitgliedSub: string | null; externName: string | null },
+    daten: {
+      nummer: number;
+      mitgliedSub: string | null;
+      externName: string | null;
+      anfangssaldoCent?: number | null;
+    },
     sub: string,
   ): Promise<string>;
   /** False when the page does not exist; archiving an archived page is a no-op. */
@@ -109,6 +117,8 @@ export interface BuchStore {
   /** All tarife, newest `gueltigAb` first. */
   tarife(): Promise<BuchTarifRow[]>;
   tarifAnlegen(daten: BuchTarifEingabe, sub: string): Promise<string>;
+  /** Time of the latest Abrechnung; null when there is none yet. */
+  letzteAbrechnung(): Promise<Date | null>;
   /** Throws BuchKonflikt for an unknown or archived page. Rows must not be empty. */
   abrechnen(
     eingabe: { idempotenzSchluessel: string; zeilen: BuchAbrechnungZeile[] },
@@ -120,7 +130,16 @@ export interface BuchStore {
     eingabe: BuchStornoEingabe,
     sub: string,
   ): Promise<BuchStornoErgebnis | undefined>;
-  /** Every entry with the owner of its page, for the ranking. */
+  /**
+   * Carries over a balance as an entry of kind `uebertrag`. Idempotent via the key: a known key
+   * returns the existing id with `neu: false`. Throws BuchKonflikt for an unknown or archived page
+   * or when the page already has an Anfangssaldo that is not reversed.
+   */
+  uebertragAnlegen(
+    daten: { seiteId: string; betragCent: number; text?: string; idempotenzSchluessel: string },
+    sub: string,
+  ): Promise<{ id: string; neu: boolean }>;
+  /** Every entry (without Überträge) with the owner of its page, for the ranking. */
   fuerRangliste(): Promise<BuchRanglisteRow[]>;
 }
 
@@ -132,6 +151,16 @@ export const NUMMER_UNVERAENDERT = 'Die Seite hat diese Nummer schon.';
 export const SEITE_ARCHIVIERT = 'Die Seite ist archiviert. Reaktiviere sie zuerst.';
 export const SEITE_NICHT_ARCHIVIERT = 'Die Seite ist nicht archiviert.';
 export const SEITE_NICHT_AKTIV = 'Eine der Seiten gibt es nicht oder sie ist archiviert.';
+export const ANFANGSSALDO_VORHANDEN =
+  'Die Seite hat schon einen Anfangssaldo. Storniere ihn zuerst.';
+
+/** Whether the entries of a page contain an Anfangssaldo that is not reversed (shared with the fake). */
+export const hatAnfangssaldo = (
+  eintraege: readonly Pick<BuchEintragRow, 'id' | 'art' | 'stornoVon'>[],
+): boolean =>
+  eintraege.some(
+    (e) => e.art === 'uebertrag' && !e.stornoVon && !eintraege.some((x) => x.stornoVon === e.id),
+  );
 
 /** Checks a renumbering against the active pages (shared with the fake). */
 export function nummerAendernPruefen(
@@ -176,7 +205,14 @@ export const verlaufZeile = (
 export const stornoEintrag = (
   e: Pick<
     BuchEintragRow,
-    'id' | 'seiteId' | 'striche' | 'strichwertCent' | 'barCent' | 'abzahlungCent'
+    | 'id'
+    | 'seiteId'
+    | 'striche'
+    | 'strichwertCent'
+    | 'barCent'
+    | 'abzahlungCent'
+    | 'betragCent'
+    | 'art'
   >,
   eingabe: BuchStornoEingabe,
   sub: string,
@@ -192,13 +228,36 @@ export const stornoEintrag = (
     strichwertCent: w.strichwertCent,
     barCent: w.barCent,
     abzahlungCent: w.abzahlungCent,
-    betragCent: eintragWirkungCent(w),
+    betragCent: -e.betragCent,
     text: eingabe.text,
+    art: e.art ?? 'eintrag',
     idempotenzSchluessel: eingabe.idempotenzSchluessel,
     erstelltVon: sub,
     erstelltAm: jetzt,
   };
 };
+
+/** The carried-over balance as an insertable entry (shared with the fake). Strichwert stays 0: no Striche. */
+export const uebertragEintrag = (
+  daten: { seiteId: string; betragCent: number; text?: string; idempotenzSchluessel?: string },
+  sub: string,
+  jetzt: Date,
+): BuchEintragRow => ({
+  id: randomUUID(),
+  seiteId: daten.seiteId,
+  abrechnungId: null,
+  stornoVon: null,
+  striche: 0,
+  strichwertCent: 0,
+  barCent: 0,
+  abzahlungCent: 0,
+  betragCent: daten.betragCent,
+  text: daten.text ?? null,
+  art: 'uebertrag',
+  idempotenzSchluessel: daten.idempotenzSchluessel ?? null,
+  erstelltVon: sub,
+  erstelltAm: jetzt,
+});
 
 /** The entry of one Abrechnung row (shared with the fake). */
 export const abrechnungsEintrag = (
@@ -217,6 +276,7 @@ export const abrechnungsEintrag = (
   abzahlungCent: z.abzahlungCent,
   betragCent: eintragWirkungCent(z),
   text: null,
+  art: 'eintrag',
   idempotenzSchluessel: null,
   erstelltVon: sub,
   erstelltAm: jetzt,
@@ -335,6 +395,13 @@ export function createBuchStore(db: Db): BuchStore {
             await tx
               .insert(buchSeitenVerlauf)
               .values(verlaufZeile(id, 'angelegt', daten.nummer, sub, jetzt));
+            if (daten.anfangssaldoCent) {
+              await tx
+                .insert(buchEintraege)
+                .values(
+                  uebertragEintrag({ seiteId: id, betragCent: daten.anfangssaldoCent }, sub, jetzt),
+                );
+            }
             return id;
           }),
         VERSUCHE,
@@ -434,6 +501,14 @@ export function createBuchStore(db: Db): BuchStore {
         .orderBy(desc(buchTarife.gueltigAb), desc(buchTarife.erstelltAm));
     },
 
+    async letzteAbrechnung() {
+      const [a] = await db
+        .select({ erstelltAm: buchAbrechnungen.erstelltAm })
+        .from(buchAbrechnungen)
+        .orderBy(desc(buchAbrechnungen.erstelltAm))
+        .limit(1);
+      return a?.erstelltAm ?? null;
+    },
     async tarifAnlegen(daten, sub) {
       const id = randomUUID();
       await db.insert(buchTarife).values({
@@ -518,6 +593,36 @@ export function createBuchStore(db: Db): BuchStore {
         WARTEN_MS,
       ),
 
+    uebertragAnlegen: (daten, sub) =>
+      mitWiederholung(
+        () =>
+          db.transaction(async (tx) => {
+            await sperreBeruehren(tx, `buchuebertrag:${daten.seiteId}`);
+            const [schon] = await tx
+              .select({ id: buchEintraege.id })
+              .from(buchEintraege)
+              .where(eq(buchEintraege.idempotenzSchluessel, daten.idempotenzSchluessel));
+            if (schon) return { id: schon.id, neu: false };
+            const [seite] = await tx
+              .select()
+              .from(buchSeiten)
+              .where(eq(buchSeiten.id, daten.seiteId));
+            if (!seite) throw new BuchKonflikt(SEITE_NICHT_AKTIV);
+            if (seite.archiviertAm !== null) throw new BuchKonflikt(SEITE_ARCHIVIERT);
+            const eintraege = await tx
+              .select()
+              .from(buchEintraege)
+              .where(eq(buchEintraege.seiteId, daten.seiteId));
+            if (hatAnfangssaldo(eintraege)) throw new BuchKonflikt(ANFANGSSALDO_VORHANDEN);
+            const neu = uebertragEintrag(daten, sub, new Date());
+            await tx.insert(buchEintraege).values(neu);
+            return { id: neu.id, neu: true };
+          }),
+        VERSUCHE,
+        undefined,
+        WARTEN_MS,
+      ),
+
     async fuerRangliste() {
       const rows = await db
         .select({
@@ -530,7 +635,8 @@ export function createBuchStore(db: Db): BuchStore {
           barCent: buchEintraege.barCent,
         })
         .from(buchEintraege)
-        .innerJoin(buchSeiten, eq(buchSeiten.id, buchEintraege.seiteId));
+        .innerJoin(buchSeiten, eq(buchSeiten.id, buchEintraege.seiteId))
+        .where(or(isNull(buchEintraege.art), eq(buchEintraege.art, 'eintrag')));
       return rows;
     },
   };

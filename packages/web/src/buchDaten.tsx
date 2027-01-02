@@ -11,6 +11,7 @@ import {
 import { unwrap, useApi } from './api';
 import { mitgliedLink, mitgliedName } from './mitglied';
 import { StatusName } from './StatusAnzeige';
+import { abfrageMeta, type AbfrageOptionen } from './queryClient';
 
 /** Prefix of all Buch queries; invalidate it after any change. */
 /** Query keys of the Buch; `alle` is a prefix of the others, so invalidating it refreshes everything. */
@@ -21,12 +22,14 @@ export const buchKeys = {
   seiten: (archiviert: boolean) => ['buch', 'seiten', { archiviert }] as const,
   seite: (id: string) => ['buch', 'seite', id] as const,
   tarife: ['buch', 'tarife'] as const,
+  letzteAbrechnung: ['buch', 'abrechnungen', 'letzte'] as const,
 };
 
 /** The caller's own active page(s) with the Verlauf. */
 export function useBuchMeine() {
   const api = useApi();
   return useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: buchKeys.meine,
     queryFn: async () => unwrap(await api.buch.meine.$get()),
   });
@@ -36,24 +39,38 @@ export function useBuchMeine() {
 export function useBuchRangliste(jahr: string) {
   const api = useApi();
   return useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: buchKeys.rangliste(jahr),
     queryFn: async () => unwrap(await api.buch.rangliste.$get({ query: { jahr } })),
   });
 }
 
 /** Active (or archived) pages with their balance. */
-export function useBuchSeiten(archiviert: boolean) {
+export function useBuchSeiten(archiviert: boolean, opts?: AbfrageOptionen) {
   const api = useApi();
   return useQuery({
+    meta: abfrageMeta(opts),
     queryKey: buchKeys.seiten(archiviert),
     queryFn: async () =>
       unwrap(await api.buch.seiten.$get({ query: archiviert ? { archiviert: 'true' } : {} })),
   });
 }
 
+/** Time of the latest Abrechnung; only with `finanzen:buchen` there is something to do with it. */
+export function useBuchLetzteAbrechnung(aktiv: boolean, opts?: AbfrageOptionen) {
+  const api = useApi();
+  return useQuery({
+    meta: abfrageMeta(opts),
+    queryKey: buchKeys.letzteAbrechnung,
+    queryFn: async () => unwrap(await api.buch.abrechnungen.letzte.$get()),
+    enabled: aktiv,
+  });
+}
+
 export function useBuchSeite(id: string) {
   const api = useApi();
   return useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: buchKeys.seite(id),
     queryFn: async () => unwrap(await api.buch.seiten[':id'].$get({ param: { id } })),
   });
@@ -62,18 +79,18 @@ export function useBuchSeite(id: string) {
 export function useBuchTarife() {
   const api = useApi();
   return useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: buchKeys.tarife,
     queryFn: async () => unwrap(await api.buch.tarife.$get()),
   });
 }
 
 /** Balance with a real minus sign: `−12,50 €`. */
-export const saldoText = (cent: number) =>
-  cent < 0 ? `−${centAnzeigen(-cent)}` : centAnzeigen(cent);
+export const saldoText = (cent: number) => centAnzeigen(cent);
 
 /** Effect of an entry with an explicit sign: `+3,00 €`, `−4,50 €`, `0,00 €`. */
 export const wirkungText = (cent: number) =>
-  cent > 0 ? `+${centAnzeigen(cent)}` : cent < 0 ? `−${centAnzeigen(-cent)}` : centAnzeigen(0);
+  cent > 0 ? `+${centAnzeigen(cent)}` : centAnzeigen(cent);
 
 const STUFEN_FARBE: Record<BuchSaldoStufe, string> = {
   gut: 'light-dark(var(--mantine-color-green-8), var(--mantine-color-green-4))',

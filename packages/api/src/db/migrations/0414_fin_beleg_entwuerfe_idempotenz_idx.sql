@@ -1,0 +1,2 @@
+-- Unique: one submission per idempotency key (NULLs stay allowed several times).
+CREATE UNIQUE INDEX ASYNC IF NOT EXISTS fin_beleg_entwuerfe_idempotenz_idx ON fin_beleg_entwuerfe (idempotenz_schluessel)

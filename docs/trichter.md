@@ -66,7 +66,7 @@ Geprüft in `packages/shared/src/trichter.ts` (Schemas) und `POST /api/trichter/
 
 - `trichter:lesen` (alle Status): Rangliste und Durchgänge ansehen, Durchgänge eintragen.
 - `trichter:verwalten` (Gruppe `admin`, wählbar in `POSTEN_RECHTE`; die Vorstandsposten haben es nicht automatisch): Trichter anlegen,
-  bearbeiten, archivieren/reaktivieren, fremde Durchgänge löschen.
+  bearbeiten, archivieren/wiederherstellen, fremde Durchgänge löschen.
 
 ## Datenmodell
 
@@ -83,17 +83,17 @@ löschen die Tabellen.
 
 ## Seiten und API
 
-| Seite                  | Zweck                                                                                                                                                              |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `/trichter`            | Könige oben, „Trichtern eintragen“, Rangliste (Handy: Karten mit „Sortieren nach“; ab `sm` Tabelle mit sortierbaren Spalten), „Letzte Durchgänge“ mit „Mehr laden“ |
-| `/trichter/neu`        | Trichter, Teilnehmende (ohne einen selbst), Volumen, optional anderer Zeitpunkt                                                                                    |
-| `/trichter/verwaltung` | Verwaltung: Trichter anlegen/bearbeiten/archivieren, Schalter „Archivierte anzeigen“                                                                               |
+| Seite                  | Zweck                                                                                                                                                                                                                                                            |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/trichter`            | Ein Satz zur Seite, Könige oben, „Trichtern eintragen“, Rangliste (Handy: Karten mit „Sortieren nach“; ab `sm` Tabelle mit sortierbaren Spalten), „Letzte Durchgänge“ mit „Mehr laden“. Ohne jeden Durchgang statt Königen, Rangliste und Liste nur ein Leertext |
+| `/trichter/neu`        | Trichter, Teilnehmende (ohne einen selbst), Volumen, optional anderer Zeitpunkt                                                                                                                                                                                  |
+| `/trichter/verwaltung` | Verwaltung: Trichter anlegen/bearbeiten/archivieren, Schalter „Archivierte anzeigen“                                                                                                                                                                             |
 
 | Route                                  | Recht     | Hinweise                                                              |
 | -------------------------------------- | --------- | --------------------------------------------------------------------- |
 | `GET /api/trichter`                    | lesen     | `?archiviert=1` auch archivierte                                      |
 | `POST /api/trichter`                   | verwalten | `{ name, volumenL, auslaesse }`                                       |
-| `PUT /api/trichter/:id`                | verwalten | beliebige Felder, `archiviert` archiviert/reaktiviert                 |
+| `PUT /api/trichter/:id`                | verwalten | beliebige Felder, `archiviert` archiviert/stellt wieder her           |
 | `GET /api/trichter/uebersicht`         | lesen     | `?jahr=2026` oder `alle`: Könige, Rangliste, Jahre                    |
 | `GET /api/trichter/durchgaenge`        | lesen     | seitenweise, `?vor=<weiter>`                                          |
 | `POST /api/trichter/durchgaenge`       | lesen     | `{ trichterId, volumenL, teilnehmende, zeitpunkt? }`; 400 bei Verstoß |

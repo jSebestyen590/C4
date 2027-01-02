@@ -58,7 +58,7 @@ test('Monitor anlegen + Typen verwalten', async ({ page, request }) => {
     // 3-4: anlegen und umbenennen
     await page.getByRole('button', { name: 'Typ anlegen' }).click();
     await dialog(page).getByLabel('Name').fill(typ);
-    await dialog(page).getByRole('button', { name: 'Speichern' }).click();
+    await dialog(page).getByRole('button', { name: 'Anlegen', exact: true }).click();
     await expect(page.getByText(typ, { exact: true })).toBeVisible();
     await page.getByRole('button', { name: `${typ} umbenennen` }).click();
     await dialog(page).getByLabel('Name').fill(typ2);
@@ -66,14 +66,14 @@ test('Monitor anlegen + Typen verwalten', async ({ page, request }) => {
     await expect(page.getByText(typ2, { exact: true })).toBeVisible();
     await expect(page.getByText(typ, { exact: true })).toHaveCount(0);
 
-    // 5-7: archivieren, mit Schalter wieder sehen, reaktivieren
+    // 5-7: archivieren, mit Schalter wieder sehen, wiederherstellen
     await page.getByRole('button', { name: `${typ2} archivieren` }).click();
     await expect(page.getByText(typ2, { exact: true })).toHaveCount(0);
     await page.getByLabel('Archivierte anzeigen').check({ force: true });
     const zeile = page.getByText(typ2, { exact: true });
     await expect(zeile).toBeVisible();
-    await expect(page.getByRole('button', { name: `${typ2} reaktivieren` })).toBeVisible();
-    await page.getByRole('button', { name: `${typ2} reaktivieren` }).click();
+    await expect(page.getByRole('button', { name: `${typ2} wiederherstellen` })).toBeVisible();
+    await page.getByRole('button', { name: `${typ2} wiederherstellen` }).click();
     await expect(page.getByRole('button', { name: `${typ2} archivieren` })).toBeVisible();
 
     // 8-10: Monitor 16:9 anlegen
@@ -83,7 +83,7 @@ test('Monitor anlegen + Typen verwalten', async ({ page, request }) => {
     await dialog(page, 'Monitor anlegen').getByLabel('Name').fill(monitor169);
     await expect(page.getByRole('combobox', { name: 'Seitenverhältnis' })).toHaveValue('16:9');
     await expect(page.getByRole('combobox', { name: 'Plan' })).toHaveValue('Kein Plan');
-    await dialog(page).getByRole('button', { name: 'Speichern' }).click();
+    await dialog(page).getByRole('button', { name: 'Anlegen', exact: true }).click();
     const bearbeiten = dialog(page, 'Monitor bearbeiten');
     await expect(bearbeiten).toBeVisible();
     await expect(page).toHaveURL(/monitor=[^&]+/);
@@ -99,7 +99,7 @@ test('Monitor anlegen + Typen verwalten', async ({ page, request }) => {
     await waehle(page, 'Seitenverhältnis', 'Eigenes');
     await zahlFeld(page, 'Breite').eingabe.fill('18');
     await zahlFeld(page, 'Höhe').eingabe.fill('32');
-    await anlegen.getByRole('button', { name: 'Speichern' }).click();
+    await anlegen.getByRole('button', { name: 'Anlegen', exact: true }).click();
     await expect(dialog(page, 'Monitor bearbeiten')).toBeVisible();
     await dialog(page, 'Monitor bearbeiten').getByRole('button', { name: 'Abbrechen' }).click();
     await expect(dialog(page)).toBeHidden();
@@ -157,7 +157,7 @@ test('Monitor anlegen und Link verwalten', async ({ page, context, request }) =>
     await anlegen.getByLabel('Name').fill(monitor169);
     await expect(page.getByRole('combobox', { name: 'Seitenverhältnis' })).toHaveValue('16:9');
     await waehle(page, 'Plan', plan);
-    await anlegen.getByRole('button', { name: 'Speichern' }).click();
+    await anlegen.getByRole('button', { name: 'Anlegen', exact: true }).click();
     const bearbeiten = dialog(page, 'Monitor bearbeiten');
     await expect(bearbeiten).toBeVisible();
     await expect(page).toHaveURL(/monitor=[^&]+/);
@@ -211,7 +211,9 @@ test('Monitor anlegen und Link verwalten', async ({ page, context, request }) =>
     await page.getByRole('button', { name: 'Monitor anlegen' }).click();
     await dialog(page, 'Monitor anlegen').getByLabel('Name').fill(monitorHoch);
     await waehle(page, 'Seitenverhältnis', '9:16');
-    await dialog(page, 'Monitor anlegen').getByRole('button', { name: 'Speichern' }).click();
+    await dialog(page, 'Monitor anlegen')
+      .getByRole('button', { name: 'Anlegen', exact: true })
+      .click();
     await expect(dialog(page, 'Monitor bearbeiten').getByLabel(LINK_FELD)).toBeVisible();
     await dialog(page, 'Monitor bearbeiten').getByRole('button', { name: 'Abbrechen' }).click();
     await expect(page.getByRole('link', { name: monitor169 })).toBeVisible();
@@ -298,7 +300,7 @@ test('Bild-Ressource anlegen (zugeschnitten, mit Ablauf)', async ({ page, reques
     // 8: Ablauf vor Start wird nicht gespeichert
     await page.getByLabel('Start (optional)').fill(datumIso(10));
     await page.getByLabel('Ablauf (optional)').fill(datumIso(1));
-    await page.getByRole('button', { name: 'Speichern' }).click();
+    await page.getByRole('button', { name: 'Anlegen', exact: true }).click();
     await expect(page).toHaveURL(/\/monitor\/ressourcen\/neu$/);
     expect(
       await page
@@ -309,7 +311,7 @@ test('Bild-Ressource anlegen (zugeschnitten, mit Ablauf)', async ({ page, reques
     // 9-10: Start leeren, Ablauf in 30 Tagen
     await page.getByRole('button', { name: 'Datum löschen' }).first().click();
     await page.getByLabel('Ablauf (optional)').fill(datumIso(30));
-    await page.getByRole('button', { name: 'Speichern' }).click();
+    await page.getByRole('button', { name: 'Anlegen', exact: true }).click();
     await expect(page).toHaveURL(/\/monitor\/ressourcen\/(?!neu)[^/]+$/);
     await page.reload();
     await expect(page.getByLabel('Titel')).toHaveValue(titel);
@@ -343,7 +345,7 @@ test('Bild-Ressource geplant, ohne Zuschnitt', async ({ page, request }) => {
     await waehleDatei(page, 'Bild', 800, 600);
     await expect(page.getByRole('img', { name: 'Bild' })).toBeVisible();
     await expect(dialog(page)).toHaveCount(0);
-    await page.getByRole('button', { name: 'Speichern' }).click();
+    await page.getByRole('button', { name: 'Anlegen', exact: true }).click();
     await expect(page).toHaveURL(/\/monitor\/ressourcen\/(?!neu)[^/]+$/);
 
     await page.goto('monitor');
@@ -383,7 +385,7 @@ test('QR-Ressource mit Link anlegen', async ({ page, request }) => {
     await gruppe('Eckquadrate').getByRole('radio', { name: 'Abgerundet' }).click();
     await gruppe('Eckpunkte').getByRole('radio', { name: 'Punkt' }).click();
     await page.getByText('C4-Logo', { exact: true }).click();
-    await page.getByRole('button', { name: 'Speichern' }).click();
+    await page.getByRole('button', { name: 'Anlegen', exact: true }).click();
     await expect(page).toHaveURL(/\/monitor\/ressourcen\/(?!neu)[^/]+$/);
     await expect(page.getByText('Gespeichert.').first()).toBeVisible();
 
@@ -447,7 +449,7 @@ test('QR-Ressource mit Seitenbild Hälfte', async ({ page, request }) => {
     await expect(page.getByText('c4-leipzig.de/mitmachen', { exact: true })).toBeVisible();
     await waehle(page, 'Monitor-Seitenverhältnis', '9:16');
     await waehle(page, 'Monitor-Seitenverhältnis', '16:9');
-    await page.getByRole('button', { name: 'Speichern' }).click();
+    await page.getByRole('button', { name: 'Anlegen', exact: true }).click();
     await expect(page.getByText('Gespeichert.').first()).toBeVisible();
     await expect(page).toHaveURL(/\/monitor\/ressourcen\/(?!neu)[^/]+$/);
   } finally {
@@ -475,7 +477,7 @@ test('QR-Ressource 4:3 und Neuzuschnitt bei Formatwechsel', async ({ page, reque
     await expect(page.getByText('75 % der langen Seite')).toBeVisible();
     await waehleDatei(page, 'Seitenbild', 1600, 1200);
     await uebernehmeAusschnitt(page);
-    await page.getByRole('button', { name: 'Speichern' }).click();
+    await page.getByRole('button', { name: 'Anlegen', exact: true }).click();
     await expect(page.getByText('Gespeichert.').first()).toBeVisible();
     await expect(page).toHaveURL(/\/monitor\/ressourcen\/(?!neu)[^/]+$/);
     await meldungenSchliessen(page);
@@ -541,7 +543,7 @@ test('Plan anlegen + Vorschau', async ({ page, request }) => {
     await page.keyboard.press('ArrowUp');
     await page.keyboard.press('ArrowUp');
     await page.keyboard.press('Space');
-    await page.getByRole('button', { name: 'Speichern' }).click();
+    await page.getByRole('button', { name: 'Anlegen', exact: true }).click();
     await expect(page).toHaveURL(/\/monitor\/plaene\/(?!neu)[^/]+$/);
     const planId = idAusPfad(page, 'plaene');
     const gespeichert = await a.get<{

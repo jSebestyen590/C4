@@ -19,31 +19,33 @@ export interface AuswertungenFakeKern {
   >;
 }
 
+/** Journal lines of Buchungen of the journal fake, as the Auswertungen read them. */
+export const auswertungZeilenVon = (buchungen: readonly KettenBuchung[]): AuswertungZeile[] =>
+  buchungen.flatMap((b) =>
+    b.zeilen.map((z) => ({
+      buchungId: b.id,
+      datum: b.datum,
+      quelleTyp: b.quelleTyp,
+      eventId: b.eventId,
+      stornoVon: b.stornoVon,
+      kontoId: z.kontoId,
+      betragCent: z.betragCent,
+      nettoCent: z.nettoCent,
+      steuerCent: z.steuerCent,
+      steuersatz: z.steuersatz,
+      steuerArt: z.steuerArt,
+    })),
+  );
+
 /**
  * Map-backed Auswertungen store for tests: the raw rows come from the journal fake. The Belege fake
- * delivers `auswertungAuslagen` (it holds the Belege and Erstattungen).
+ * delivers `auswertungAuslagen` and `auswertungAuslagenVerschiebung` (it holds the Belege and Erstattungen).
  */
 export function createFakeAuswertungenStore(
   k: AuswertungenFakeKern,
-): Omit<AuswertungenStore, 'auswertungAuslagen'> {
+): Omit<AuswertungenStore, 'auswertungAuslagen' | 'auswertungAuslagenVerschiebung'> {
   const zeilen = (von: string, bis: string): AuswertungZeile[] =>
-    k.buchungen
-      .filter((b) => b.datum >= von && b.datum <= bis)
-      .flatMap((b) =>
-        b.zeilen.map((z) => ({
-          buchungId: b.id,
-          datum: b.datum,
-          quelleTyp: b.quelleTyp,
-          eventId: b.eventId,
-          stornoVon: b.stornoVon,
-          kontoId: z.kontoId,
-          betragCent: z.betragCent,
-          nettoCent: z.nettoCent,
-          steuerCent: z.steuerCent,
-          steuersatz: z.steuersatz,
-          steuerArt: z.steuerArt,
-        })),
-      );
+    auswertungZeilenVon(k.buchungen.filter((b) => b.datum >= von && b.datum <= bis));
 
   return {
     async auswertungZeilen(von, bis) {

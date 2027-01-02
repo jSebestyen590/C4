@@ -451,7 +451,7 @@ export function createProtokollAktionen(deps: AktionenDeps) {
         const ergebnis = await deps.themen.schliessen(plan.themaId, akteur, plan.protokollId);
         if (ergebnis === 'nicht_gefunden') return 'Das Thema gibt es nicht mehr.';
         if (ergebnis === 'bereits_geschlossen') return AKTION_BEREITS_ERLEDIGT;
-        return 'Thema geschlossen.';
+        return 'Thema abgeschlossen.';
       }
       case 'wahl.posten': {
         let ablosung = plan.ablosung;

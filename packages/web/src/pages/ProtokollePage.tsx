@@ -145,7 +145,7 @@ function ProtokollListe({ liste }: Readonly<{ liste: ProtokollZeile[] }>) {
 /** The minutes of all Sitzungen, newest first, grouped by year. */
 export function ProtokollePage() {
   const { can } = useAuth();
-  const liste = useProtokolle();
+  const liste = useProtokolle({ eigeneFehlermeldung: true });
   const gruppen = useMemo(
     () => protokollJahre(liste.data?.protokolle ?? [], liste.data?.archiv ?? []),
     [liste.data],
@@ -166,7 +166,7 @@ export function ProtokollePage() {
           </Button>
           {can('protokolle:schreiben') && (
             <Button component={Link} to="/protokolle/neu" leftSection={<IconPlus size={18} />}>
-              Neues Protokoll
+              Protokoll anlegen
             </Button>
           )}
         </Group>
@@ -176,7 +176,7 @@ export function ProtokollePage() {
       {liste.data && gruppen.length === 0 && (
         <Text c="dimmed">
           Noch keine Protokolle.
-          {can('protokolle:schreiben') ? ' Lege das erste mit „Neues Protokoll“ an.' : ''}
+          {can('protokolle:schreiben') ? ' Lege das erste mit „Protokoll anlegen“ an.' : ''}
         </Text>
       )}
       {gruppen.map(([jahr, eintraege]) => (

@@ -4,6 +4,7 @@ import type { Bestandsposten, MhdArt } from '@c4/shared';
 import { unwrap, useApi } from './api';
 import type { GebindeEintrag } from './GebindeFormular';
 import type { LagerKnoten } from './LagerBaum';
+import { abfrageMeta, type AbfrageOptionen } from './queryClient';
 
 export const warenKeys = {
   alle: ['waren'] as const,
@@ -57,17 +58,20 @@ export interface WarengruppeEintrag {
 }
 
 /** Lagerorte, Warengruppen and Gebinde including archived ones (filter client side). */
-export function useWarenStammdaten() {
+export function useWarenStammdaten(opts?: AbfrageOptionen) {
   const api = useApi();
   const lagerorte = useQuery({
+    meta: abfrageMeta(opts),
     queryKey: lagerortKeys.liste,
     queryFn: async () => unwrap(await api.lagerorte.$get({ query: { archiv: '1' } })),
   });
   const warengruppen = useQuery({
+    meta: abfrageMeta(opts),
     queryKey: warengruppeKeys.liste,
     queryFn: async () => unwrap(await api.warengruppen.$get({ query: { archiv: '1' } })),
   });
   const gebinde = useQuery({
+    meta: abfrageMeta(opts),
     queryKey: gebindeKeys.liste,
     queryFn: async () => unwrap(await api.gebinde.$get({ query: { archiv: '1' } })),
   });

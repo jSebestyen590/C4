@@ -1,9 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import type { ProtokollMitgliedDto } from '@c4/shared';
 import { useProtokollSperreApi } from './protokollDaten';
 
 /** The editing page extends the lock this often; the server expires it 2 minutes after the last one. */
 export const SPERRE_HERZSCHLAG_MS = 30_000;
+
+/** Leaving pages that are still saving and releasing, per protocol: a quick return waits for them. */
+const abschiede = new Map<string, Promise<void>>();
 
 export type SperreZustand =
   /** Not a writer, or not a draft: no lock involved. */
@@ -25,11 +28,17 @@ export function useProtokollSperre({
   id,
   aktiv,
   beiFrei,
+  vorLoesenRef,
 }: Readonly<{
   id: string;
   aktiv: boolean;
   /** Called after the lock was taken following a read-only phase; resolves once the latest version is loaded. */
   beiFrei: () => Promise<unknown>;
+  /**
+   * Set by the view to its "save everything" function. The cleanup awaits it before releasing the lock
+   * (React runs a parent's cleanup before the child's, so the final save would otherwise be refused).
+   */
+  vorLoesenRef: RefObject<(() => Promise<void>) | null>;
 }>) {
   const sperreApi = useProtokollSperreApi();
   const apiRef = useRef(sperreApi);
@@ -45,6 +54,14 @@ export function useProtokollSperre({
   const zustandRef = useRef(zustand);
   const pruefenRef = useRef<() => Promise<void>>(async () => {});
 
+  // A page for the same protocol is still saving and releasing (quick return): the loaded version may be
+  // stale, so the lock is taken only after it ended and `beiFrei` reloads once. Cleared after that reload.
+  // Read on mount, not when `aktiv` turns true: the load can finish after the leaving page is done.
+  const offenerAbschiedRef = useRef<Promise<void> | undefined>(undefined);
+  useEffect(() => {
+    offenerAbschiedRef.current = abschiede.get(id);
+  }, [id]);
+
   useEffect(() => {
     if (!aktiv) {
       zustandRef.current = { art: 'inaktiv' };
@@ -56,8 +73,14 @@ export function useProtokollSperre({
       zustandRef.current = z;
       setZustand(z);
     };
+    offenerAbschiedRef.current ??= abschiede.get(id);
     const pruefen = async () => {
       try {
+        const offen = offenerAbschiedRef.current;
+        if (offen) {
+          await offen;
+          if (beendet) return;
+        }
         const r = await apiRef.current.nehmen(id);
         if (beendet) return;
         if (r.art === 'gesperrt') {
@@ -65,10 +88,11 @@ export function useProtokollSperre({
           return;
         }
         const warGesperrt = zustandRef.current.art === 'gesperrt';
-        if (warGesperrt) {
+        if (warGesperrt || offenerAbschiedRef.current) {
           await beiFreiRef.current();
           if (beendet) return;
-          setzen({ art: 'eigen', frei: true });
+          offenerAbschiedRef.current = undefined;
+          setzen({ art: 'eigen', frei: warGesperrt });
         } else if (zustandRef.current.art !== 'eigen') {
           setzen({ art: 'eigen', frei: false });
         }
@@ -86,9 +110,22 @@ export function useProtokollSperre({
       beendet = true;
       clearInterval(timer);
       window.removeEventListener('pagehide', loesen);
-      loesen();
+      const freigeben = () => apiRef.current.loesen(id).catch(() => {});
+      // Read at cleanup time on purpose: the view sets the ref to its latest save function.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      const vor = vorLoesenRef.current;
+      // Without a save function the release goes out synchronously; otherwise it follows the final save.
+      const abschied: Promise<void> = vor
+        ? vor()
+            .catch(() => {})
+            .then(freigeben)
+        : freigeben();
+      abschiede.set(id, abschied);
+      void abschied.then(() => {
+        if (abschiede.get(id) === abschied) abschiede.delete(id);
+      });
     };
-  }, [id, aktiv]);
+  }, [id, aktiv, vorLoesenRef]);
 
   /** A save or status change was refused: the lock is gone. Shows the read-only view and checks again now. */
   const verloren = useCallback((von: ProtokollMitgliedDto | null, eigene: boolean) => {

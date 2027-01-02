@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  archivierenFehler,
   buchungsBetragCent,
   anzahlenAus,
   berechneZaehlung,
@@ -12,6 +13,10 @@ import {
   GENESIS_HASH,
   kassenabrechnungBuchungstext,
   kasseKontenFehler,
+  KASSENZAEHLUNG_FRIST_FEHLER,
+  KASSENZAEHLUNG_SPAETER_FEHLER,
+  gesperrteKassen,
+  kassenzaehlungOffen,
   stueckelungSumme,
   type KassenabrechnungDetailEintrag,
   type KassenabrechnungListeEintrag,
@@ -36,6 +41,7 @@ import {
   type KettenBuchung,
   type KontoDto,
   STEUERSATZ_ZEITRAEUME_SEED,
+  SUMUP_ERLOES_KONTO_ID,
 } from '@c4/shared';
 import {
   baueEventKassen,
@@ -67,6 +73,7 @@ import {
 } from './finanzen';
 import { datumBerlin } from './finanzenBelege';
 import { createFakeBelegeStore, createFakeLager } from './finanzenBelege.fake';
+import { erstattungStornoMeldung } from './finanzenBelege';
 import { createFakeRechnungenStore } from './finanzenRechnungen.fake';
 import { createFakeAuswertungenStore } from './finanzenAuswertungen.fake';
 import { createFakeSumupStore } from './finanzenSumup.fake';
@@ -160,6 +167,9 @@ export function createFakeFinanzenStore() {
   const kassen = new Map<string, FakeKasse>();
   /** Event id -> explicitly set Kassen (absent = the Kategorie default applies). */
   const eventKassenListe = new Map<string, Set<string>>();
+  /** An event without end lasts 4 hours here. */
+  const eventFristOffen = (e: { beginn: string; ende?: string }) =>
+    kassenzaehlungOffen(e.ende ?? new Date(Date.parse(e.beginn) + 4 * 3_600_000), Date.now());
   /** Known event Kategorien. */
   const kategorien = new Set<string>(['kat']);
   const kategorienPruefen = (ids: readonly string[]) => {
@@ -289,6 +299,10 @@ export function createFakeFinanzenStore() {
       );
     if (original.stornoVon !== null)
       throw new StornoKonflikt('Ein Storno kann nicht storniert werden.');
+    if (original.quelleTyp === 'beleg') {
+      const seq = belege.aktiveErstattungSeq(original.id);
+      if (seq !== null) throw new StornoKonflikt(erstattungStornoMeldung(seq));
+    }
     if (buchungen.some((b) => b.stornoVon === id))
       throw new StornoKonflikt('Die Buchung ist bereits storniert.');
     const zeilen = stornoZeilen(structuredClone(original.zeilen));
@@ -450,6 +464,13 @@ export function createFakeFinanzenStore() {
     async kontoArchivieren(id, archiviert) {
       const k = konten.get(id);
       if (!k) return false;
+      if (archiviert && !k.archiviert) {
+        const bestand = alleBestand().find((b) => b.id === id);
+        const fehler = archivierenFehler(
+          bestand ?? { id, name: k.name, saldoCent: 0, anzahl: new Map() },
+        );
+        if (fehler) throw new KontoKonflikt(fehler);
+      }
       k.archiviert = archiviert;
       return true;
     },
@@ -529,6 +550,7 @@ export function createFakeFinanzenStore() {
         quelleId: b.quelleId,
         prevHash: b.prevHash,
         hash: b.hash,
+        belege: belege.erstattungBelege(b.id),
         zeilen: [...structuredClone(b.zeilen)]
           .sort((x, y) => x.pos - y.pos)
           .map((z) => ({
@@ -698,6 +720,7 @@ export function createFakeFinanzenStore() {
           eventTitel: eventTitelAnzeige(z.e.titel, z.e.kategorie),
           eventBeginn: z.e.beginn,
           summeCent: z.summeCent,
+          posten: structuredClone(z.posten),
           gezaehltVon: z.gezaehltVon,
           gezaehltAm: z.gezaehltAm,
         }))
@@ -864,12 +887,6 @@ export function createFakeFinanzenStore() {
               .map(([id]) => id),
       );
       const storniert = storniertIds();
-      const abgerechnet = new Map<string, number>();
-      for (const a of abrechnungenListe) {
-        const z = a.events.find((x) => x.eventId === eventId);
-        if (!z || (a.buchung && storniert.has(a.buchung.id))) continue;
-        abgerechnet.set(a.kontoId, z.betragCent);
-      }
       const dto = baueEventKassen({
         eventId,
         kassen: aktive.map((k) => ({
@@ -896,11 +913,38 @@ export function createFakeFinanzenStore() {
                 ]
               : [];
           }),
-        abgerechnet,
+        abrechnungen: abrechnungenListe.map((a) => ({
+          id: a.id,
+          kontoId: a.kontoId,
+          buchungId: a.buchung?.id ?? null,
+          datum: a.datum,
+          sollCent: a.sollCent,
+          istCent: a.istCent,
+          erstelltAm: a.erstelltAm,
+          events: a.events,
+        })),
+        storniert,
       });
+      const karte = buchungen
+        .filter(
+          (b) =>
+            b.quelleTyp === 'sumup' &&
+            b.eventId === eventId &&
+            b.stornoVon === null &&
+            !storniert.has(b.id),
+        )
+        .flatMap((b) => b.zeilen.filter((z) => z.kontoId === SUMUP_ERLOES_KONTO_ID));
       return {
         angepasst: explizit !== undefined,
         ...dto,
+        gesperrteKontoIds: gesperrteKassen(
+          ev.beginn,
+          kassenzaehlungenListe.flatMap((z) => {
+            const e = events.get(z.eventId);
+            return e && ids.has(z.kontoId) ? [{ kontoId: z.kontoId, eventBeginn: e.beginn }] : [];
+          }),
+        ),
+        sumupCent: karte.length === 0 ? null : -karte.reduce((s, z) => s + z.betragCent, 0),
         zaehlungen: liste
           .filter((z) => ids.has(z.kontoId))
           .map((z) => {
@@ -913,7 +957,9 @@ export function createFakeFinanzenStore() {
       };
     },
     async eventKassenFestlegen(eventId, kontoIds) {
-      if (!events.has(eventId)) return false;
+      const event = events.get(eventId);
+      if (!event) return false;
+      if (!eventFristOffen(event)) throw new BuchungUngueltig([KASSENZAEHLUNG_FRIST_FEHLER]);
       const ids = [...new Set(kontoIds ?? [])];
       if (ids.some((id) => !kassen.has(id) || konten.get(id)?.archiviert))
         throw new BuchungUngueltig(['Eine Kasse gibt es nicht oder sie ist archiviert.']);
@@ -931,6 +977,14 @@ export function createFakeFinanzenStore() {
       const event = events.get(eingabe.eventId);
       if (!event) fehler.push('Das Event gibt es nicht.');
       else if (event.abgesagt) fehler.push('Das Event ist abgesagt.');
+      else if (!eventFristOffen(event)) fehler.push(KASSENZAEHLUNG_FRIST_FEHLER);
+      else if (
+        kassenzaehlungenListe.some((z) => {
+          const e = z.kontoId === eingabe.kontoId ? events.get(z.eventId) : undefined;
+          return !!e && Date.parse(e.beginn) > Date.parse(event.beginn);
+        })
+      )
+        fehler.push(KASSENZAEHLUNG_SPAETER_FEHLER);
       if (fehler.length > 0 || !kasse) throw new BuchungUngueltig(fehler);
       const id = randomUUID();
       const summeCent = stueckelungSumme(eingabe.ist);

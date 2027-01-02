@@ -53,7 +53,7 @@ sich allein nach Start und Ende; die Detailseite nennt den Rechtezeitraum je Bes
   Besetzung löschen und archivieren bleiben mit `posten:bearbeiten` möglich. Admins halten alle Rechte.
 - Das Ende einer bestehenden Besetzung lässt sich auch setzen, wenn das Mitglied inzwischen deaktiviert ist; ein anderes Mitglied
   einzusetzen, geht nur mit einem aktiven (400 sonst).
-- Es gibt keine eigene Vorstandsrolle: Archivierte Posten sehen und reaktivieren alle mit `posten:bearbeiten`.
+- Es gibt keine eigene Vorstandsrolle: Archivierte Posten sehen und wiederherstellen alle mit `posten:bearbeiten`.
 
 ### Zuständigkeit für Schulungen
 

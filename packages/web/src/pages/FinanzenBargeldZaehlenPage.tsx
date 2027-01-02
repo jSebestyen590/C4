@@ -49,13 +49,13 @@ import {
 import { StueckelungFeld } from '../StueckelungFeld';
 import { enterWeiter, useVerwerfenWarnung } from '../useVerwerfenWarnung';
 import { fehlerText } from '../warenApi';
+import { useStartFokus } from '../useStartFokus';
 import { ZurueckLink } from '../ZurueckLink';
 
 /** From this difference on the user has to confirm explicitly that it is right. */
 const HOHE_DIFFERENZ_CENT = 5000;
 
-const vorzeichenBetrag = (cent: number) =>
-  cent === 0 ? centAnzeigen(0) : `${cent > 0 ? '+' : '−'}${centAnzeigen(Math.abs(cent))}`;
+const vorzeichenBetrag = (cent: number) => `${cent > 0 ? '+' : ''}${centAnzeigen(cent)}`;
 
 /** Summary before saving: Soll, Ist, Differenz and the booking that follows (or none). */
 function ZaehlungsZusammenfassung({
@@ -192,7 +192,7 @@ function ZaehlungsZusammenfassung({
 export function FinanzenBargeldZaehlenPage() {
   const api = useApi();
   const qc = useQueryClient();
-  const bargeld = useBargeld();
+  const bargeld = useBargeld({ eigeneFehlermeldung: true });
   const [datum, setDatum] = useState(heuteBerlin());
   const [text, setText] = useState('');
   const [fach, setFach] = useState<string | null>(null);
@@ -211,6 +211,7 @@ export function FinanzenBargeldZaehlenPage() {
     return () => clearTimeout(t);
   }, [gespeichert]);
 
+  useStartFokus(!!bargeld.data, () => fachRef.current);
   const faecher = bargeld.data?.faecher ?? [];
   const aktuell = faecher.find((f) => f.id === fach);
   const ergebnis = useMemo(

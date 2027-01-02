@@ -1,13 +1,16 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { api, datumDe, datumIso, suffix } from './helfer/api';
-import { dialog, waehle } from './helfer/bedienung';
+import { api, datumDe, datumIso, suffix, type Api } from './helfer/api';
+import { dialog, erwarteMeldung, schliessenKreuz, waehle } from './helfer/bedienung';
 import {
   archiviereEmpfaenger,
+  E2E_MAILADRESSE,
   erwarteEntwurfGespeichert,
   legeEmpfaengerAn,
+  stelleRechnung,
   waehleEmpfaenger,
 } from './helfer/rechnungen';
+import { rechnungsmailFinden } from './helfer/rechnungsmail';
 
 /**
  * Ausgangsrechnungen, Stammdaten (A1 in `docs/plans/e-rechnung.md`, Prüfabläufe): Rechnungs-Einstellungen,
@@ -131,8 +134,8 @@ test('Rechnungsempfänger mit Anschriftsfeldern und Käuferreferenz anlegen und 
   page,
 }) => {
   await page.goto('finanzen/rechnungsempfaenger');
-  await page.getByRole('button', { name: 'Neuer Empfänger' }).click();
-  const d = dialog(page, 'Neuer Empfänger');
+  await page.getByRole('button', { name: 'Empfänger anlegen' }).click();
+  const d = dialog(page, 'Empfänger anlegen');
 
   // 2: Pflichtfelder.
   await d.getByRole('button', { name: 'Anlegen' }).click();
@@ -151,7 +154,7 @@ test('Rechnungsempfänger mit Anschriftsfeldern und Käuferreferenz anlegen und 
   await d.getByLabel('Ort', { exact: true }).fill('Berlin');
   await expect(d.getByLabel('Land', { exact: true })).toHaveValue('DE');
   await d.getByRole('textbox', { name: /Käuferreferenz/ }).fill(referenz);
-  await d.getByLabel('E-Mail (optional)', { exact: true }).fill('einkauf@example.org');
+  await d.getByLabel('E-Mail (optional)', { exact: true }).fill(E2E_MAILADRESSE);
   await d.getByRole('button', { name: 'Anlegen' }).click();
   await expect(d).toBeHidden();
 
@@ -160,7 +163,7 @@ test('Rechnungsempfänger mit Anschriftsfeldern und Käuferreferenz anlegen und 
   await expect(karte).toContainText(empfaengerName);
   await expect(karte).toContainText('Hauptstraße 5');
   await expect(karte).toContainText('10115 Berlin');
-  await expect(karte).toContainText('einkauf@example.org');
+  await expect(karte).toContainText(E2E_MAILADRESSE);
   await expect(karte).toContainText(`Käuferreferenz: ${referenz}`);
   await expect(karte).not.toContainText('DE');
 
@@ -173,9 +176,7 @@ test('Rechnungsempfänger mit Anschriftsfeldern und Käuferreferenz anlegen und 
   await expect(e.getByLabel('Ort', { exact: true })).toHaveValue('Berlin');
   await expect(e.getByLabel('Land', { exact: true })).toHaveValue('DE');
   await expect(e.getByRole('textbox', { name: /Käuferreferenz/ })).toHaveValue(referenz);
-  await expect(e.getByLabel('E-Mail (optional)', { exact: true })).toHaveValue(
-    'einkauf@example.org',
-  );
+  await expect(e.getByLabel('E-Mail (optional)', { exact: true })).toHaveValue(E2E_MAILADRESSE);
   await e.getByLabel('Land', { exact: true }).fill('AT');
   await e.getByLabel('PLZ', { exact: true }).fill('1010');
   await e.getByLabel('Ort', { exact: true }).fill('Wien');
@@ -205,7 +206,7 @@ test('Rechnungsempfänger mit Anschriftsfeldern und Käuferreferenz anlegen und 
   await feld.fill('E2E Empf');
   await expect(page.getByRole('option', { name: empfaengerName })).toBeVisible();
   await page.getByRole('option', { name: '„E2E Empf“ als neuen Empfänger anlegen' }).click();
-  const neu = dialog(page, 'Neuer Empfänger');
+  const neu = dialog(page, 'Empfänger anlegen');
   await expect(neu.getByLabel('Name', { exact: true })).toHaveValue('E2E Empf');
   await neu.getByRole('button', { name: 'Abbrechen' }).click();
   await expect(neu).toBeHidden();
@@ -383,4 +384,267 @@ test('Rechnung stellen und stornieren (ZUGFeRD)', async ({ page, request }) => {
   await expect(page.getByText('E-Rechnung (ZUGFeRD)')).toBeVisible();
   const stornoXml = await pruefeDownloads(`Stornorechnung-${stornoNr}`, '381');
   expect(stornoXml).toContain(`<ram:IssuerAssignedID>${nummer}</ram:IssuerAssignedID>`);
+});
+
+// Versand: Die Mail geht auf dev wirklich an die eingegebenen Adressen, deshalb nur an das dev-Postfach (docs/e2e.md).
+let versandRechnung: { id: string; nummer: string } | undefined;
+
+test('Rechnung per Mail senden', async ({ page, request }) => {
+  const a = api(request);
+  const name = `E2E Empfänger A1 Versand ${s}`;
+  const empfaengerId = await legeEmpfaengerAn(a, { name });
+  const rechnung = await stelleRechnung(a, empfaengerId, `E2E Versand ${s}`);
+  versandRechnung = rechnung;
+  const nr = rechnung.nummer;
+
+  await page.goto(`finanzen/rechnungen/${rechnung.id}`);
+  // Vorbedingung: Das PDF entsteht im Browser (Button „PDF erzeugen“).
+  await page.getByRole('button', { name: 'PDF erzeugen' }).click();
+  await expect(page.getByRole('button', { name: 'PDF herunterladen' })).toBeVisible({
+    timeout: 30_000,
+  });
+  // 1
+  await expect(page.getByRole('heading', { level: 4, name: 'Versand' })).toBeVisible();
+  await expect(page.getByText('Noch nicht versendet.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Als versendet markieren' })).toBeVisible();
+
+  // 2-3
+  await page.getByRole('button', { name: 'Per Mail senden' }).click();
+  const d = dialog(page, `Rechnung ${nr} per Mail senden`);
+  await expect(d).toBeVisible();
+  await expect(d.getByText(`Von: Verein „C4“ e.V. <${E2E_MAILADRESSE}>`)).toBeVisible();
+  await expect(d.getByText(E2E_MAILADRESSE, { exact: true })).toBeVisible();
+  await expect(d.getByLabel('Betreff', { exact: true })).toHaveValue(`Rechnung ${nr}`);
+  const nachricht = d.getByLabel('Nachricht', { exact: true });
+  await expect(nachricht).toHaveValue(new RegExp(`${nr}[\\s\\S]*50,00`));
+  await expect(d.getByText(`Rechnung-${nr}.pdf`)).toBeVisible();
+
+  const an = d.getByRole('combobox', { name: 'An', exact: true });
+  const cc = d.getByRole('combobox', { name: 'CC (optional)', exact: true });
+
+  // 4: ungültige Adresse
+  await an.fill('xyz');
+  await an.press('Tab');
+  await expect(d.getByText('Keine gültige E-Mail-Adresse: xyz')).toBeVisible();
+  await an.press('Backspace');
+  await expect(d.getByText('Keine gültige E-Mail-Adresse: xyz')).toBeHidden();
+
+  // 5: vorbelegten Empfänger entfernen, dev-Postfach mit Komma eingeben
+  await an.click();
+  await an.press('Backspace');
+  await expect(d.getByText(E2E_MAILADRESSE, { exact: true })).toBeHidden();
+  await an.fill(`${E2E_MAILADRESSE},`);
+  await expect(d.getByText(E2E_MAILADRESSE, { exact: true })).toBeVisible();
+  await expect(an).toHaveValue('');
+  await expect(cc).toHaveValue('');
+  await nachricht.fill(`${await nachricht.inputValue()}\nE2E Versandtest`);
+
+  // 5a: CC mit Trennern, ohne Duplikat (nur Chips, wird nie gesendet)
+  await cc.fill('a@example.org; B@example.org a@EXAMPLE.org');
+  await expect(d.getByText('a@example.org', { exact: true })).toHaveCount(1);
+  await expect(d.getByText('B@example.org', { exact: true })).toHaveCount(1);
+  // Das letzte Stück ohne Trenner bleibt im Feld; beim Verlassen wird es als Duplikat verworfen.
+  await expect(cc).toHaveValue('a@EXAMPLE.org');
+  await cc.press('Tab');
+  await expect(cc).toHaveValue('');
+  await expect(d.getByText('a@example.org', { exact: true })).toHaveCount(1);
+  await cc.click();
+  await cc.press('Backspace');
+  await cc.press('Backspace');
+  await expect(d.getByText(/@example\.org/)).toHaveCount(0);
+
+  // 5b: ohne Trenner bleibt der Text im Feld, nach Fokusverlust wird er zum Chip
+  await an.fill('x@example.org');
+  await expect(an).toHaveValue('x@example.org');
+  await expect(d.getByText('x@example.org', { exact: true })).toHaveCount(0);
+  await an.press('Tab');
+  await expect(d.getByText('x@example.org', { exact: true })).toBeVisible();
+  await an.click();
+  await an.press('Backspace');
+  await expect(d.getByText('x@example.org', { exact: true })).toBeHidden();
+
+  // 5c: eingefügte Liste mit Zeilenumbrüchen
+  await cc.fill('c@example.org;');
+  await expect(d.getByText('c@example.org', { exact: true })).toBeVisible();
+  await cc.click();
+  await cc.evaluate((el) => {
+    const daten = new DataTransfer();
+    daten.setData('text/plain', 'c@example.org\nd@example.org\nC@example.org');
+    el.dispatchEvent(
+      new ClipboardEvent('paste', { clipboardData: daten, bubbles: true, cancelable: true }),
+    );
+  });
+  await expect(d.getByText('c@example.org', { exact: true })).toHaveCount(1);
+  await expect(d.getByText('d@example.org', { exact: true })).toBeVisible();
+  await expect(cc).toHaveValue('');
+  await cc.click();
+  await cc.press('Backspace');
+  await cc.press('Backspace');
+  await expect(d.getByText(/@example\.org/)).toHaveCount(0);
+  await expect(d.getByText(E2E_MAILADRESSE, { exact: true })).toBeVisible();
+
+  // 6: Vorschau, nur das dev-Postfach darf drinstehen
+  await d.getByRole('button', { name: 'Vorschau' }).click();
+  await expect(d.getByRole('button', { name: 'Senden' })).toBeVisible();
+  await expect(d.getByText('CC', { exact: true })).toHaveCount(0);
+  await expect(d.getByText(E2E_MAILADRESSE, { exact: true })).toBeVisible();
+  await expect(d.getByText('example.org')).toHaveCount(0);
+  await expect(d.getByText(`Rechnung ${nr}`, { exact: true })).toBeVisible();
+  await expect(d.getByText('E2E Versandtest')).toBeVisible();
+  await expect(d.getByText(`Rechnung-${nr}.pdf`)).toBeVisible();
+
+  // 7: zurück (Eingaben bleiben), wieder Vorschau, senden
+  await d.getByRole('button', { name: 'Zurück' }).click();
+  await expect(d.getByText(E2E_MAILADRESSE, { exact: true })).toBeVisible();
+  await d.getByRole('button', { name: 'Vorschau' }).click();
+  await expect(d.getByText('example.org')).toHaveCount(0);
+  await d.getByRole('button', { name: 'Senden' }).click();
+
+  await erwarteMeldung(page, 'Rechnung gesendet');
+  await expect(d).toBeHidden();
+  await expect(page.getByText('versendet', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('Mail', { exact: true })).toBeVisible();
+  await expect(page.getByText('Von: Testuser2')).toBeVisible();
+  await expect(page.getByText(`An: ${E2E_MAILADRESSE}`)).toBeVisible();
+  await expect(page.getByText(`Betreff: Rechnung ${nr}`)).toBeVisible();
+  await expect(page.getByText('Nachricht anzeigen')).toBeAttached();
+  await expect(page.getByText('Fehler', { exact: true })).toHaveCount(0);
+
+  // Im dev-Postfach: Mail mit dem Header der Rechnung, nur an das dev-Postfach
+  const mail = await rechnungsmailFinden(rechnung.id);
+  expect(mail, 'Mail mit X-C4-Rechnungsversand im dev-Postfach').not.toBeNull();
+  const kopf = (mail?.quelle ?? '').split(/\r?\n\r?\n/)[0] ?? '';
+  expect(kopf).toMatch(new RegExp(`^To: ${E2E_MAILADRESSE}$`, 'm'));
+  expect(kopf).not.toMatch(/^Cc:/im);
+  expect(kopf).toMatch(new RegExp(`^Subject: Rechnung ${nr}$`, 'm'));
+});
+
+/**
+ * Eine gestellte E2E-Rechnung mit PDF. Gestellte Rechnungen bleiben (GoBD), deshalb wird eine vorhandene
+ * wiederverwendet; nur ohne eine legt die Spec eine an.
+ */
+async function rechnungMitPdf(page: Page, a: Api): Promise<{ id: string; nummer: string }> {
+  const { rechnungen } = await a.get<{
+    rechnungen: {
+      id: string;
+      nummer: string;
+      status: string;
+      istStorno: boolean;
+      empfaengerName: string | null;
+    }[];
+  }>('/api/finanzen/rechnungen');
+  for (const r of rechnungen.filter(
+    (x) => x.status === 'gestellt' && !x.istStorno && x.empfaengerName?.startsWith('E2E '),
+  )) {
+    const detail = await a.get<{ datei: unknown }>(`/api/finanzen/rechnungen/${r.id}`);
+    if (detail.datei) return r;
+  }
+  const empfaengerId = await legeEmpfaengerAn(a, { name: `E2E Empfänger A1 Dialog ${s}` });
+  const neu = await stelleRechnung(a, empfaengerId, `E2E Dialog ${s}`);
+  await page.goto(`finanzen/rechnungen/${neu.id}`);
+  await page.getByRole('button', { name: 'PDF erzeugen' }).click();
+  await expect(page.getByRole('button', { name: 'PDF herunterladen' })).toBeVisible({
+    timeout: 30_000,
+  });
+  return neu;
+}
+
+test('Mail-Dialog Rückfrage', async ({ page, request }) => {
+  const rechnung = await rechnungMitPdf(page, api(request));
+  // Es wird nie gesendet: ein Versand wird abgefangen und lässt den Test scheitern.
+  let gesendet = 0;
+  await page.route('**/api/finanzen/rechnungen/*/versand', async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    gesendet++;
+    await route.abort();
+  });
+
+  await page.goto('finanzen/rechnungen');
+  // Die Liste kann mehrere Layouts tragen; geöffnet wird per Link (für „Zurück“ im Browser).
+  await page
+    .locator(`a[href$="/finanzen/rechnungen/${rechnung.id}"]`)
+    .filter({ visible: true })
+    .first()
+    .click();
+  const url = new RegExp(`/finanzen/rechnungen/${rechnung.id}$`);
+  await expect(page).toHaveURL(url);
+
+  const oeffnen = () => page.getByRole('button', { name: 'Per Mail senden' }).click();
+  const d = dialog(page, `Rechnung ${rechnung.nummer} per Mail senden`);
+  const frage = dialog(page, 'Eingabe verwerfen?');
+  const nachricht = d.getByLabel('Nachricht', { exact: true });
+
+  await oeffnen();
+  await expect(nachricht).not.toHaveValue('');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  await oeffnen();
+  await expect(nachricht).not.toHaveValue('');
+  const text = `${await nachricht.inputValue()}\nE2E Ergänzung`;
+  await nachricht.fill(text);
+
+  const wege: [string, () => Promise<void>][] = [
+    ['X', () => schliessenKreuz(d).click()],
+    ['Escape', () => page.keyboard.press('Escape')],
+    ['Abbrechen', () => d.getByRole('button', { name: 'Abbrechen' }).click()],
+    ['Klick daneben', () => page.mouse.click(5, 450)],
+  ];
+  for (const [weg, schliesse] of wege) {
+    await schliesse();
+    await expect(frage, weg).toBeVisible();
+    await frage.getByRole('button', { name: 'Abbrechen' }).click();
+    await expect(frage, weg).toHaveCount(0);
+    await expect(nachricht, weg).toHaveValue(text);
+  }
+  await page.keyboard.press('Escape');
+  await expect(frage).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(frage).toHaveCount(0);
+  await expect(d).toBeVisible();
+  await expect(nachricht).toHaveValue(text);
+
+  await page.goBack();
+  await expect(frage).toBeVisible();
+  await frage.getByRole('button', { name: 'Weiter bearbeiten' }).click();
+  await expect(frage).toHaveCount(0);
+  await expect(page).toHaveURL(url);
+  await expect(nachricht).toHaveValue(text);
+
+  await d.getByRole('button', { name: 'Abbrechen' }).click();
+  await frage.getByRole('button', { name: 'Verwerfen', exact: true }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/finanzen\/rechnungen$/);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(gesendet).toBe(0);
+});
+
+test('Rechnung als versendet markieren', async ({ page, request }) => {
+  const a = api(request);
+  if (!versandRechnung) {
+    const empfaengerId = await legeEmpfaengerAn(a, { name: `E2E Empfänger A1 Markiert ${s}` });
+    versandRechnung = await stelleRechnung(a, empfaengerId, `E2E Markiert ${s}`);
+  }
+  const { id, nummer } = versandRechnung;
+  await page.goto(`finanzen/rechnungen/${id}`);
+  const erzeugen = page.getByRole('button', { name: 'PDF erzeugen' });
+  if (await erzeugen.isVisible()) await erzeugen.click();
+  await expect(page.getByRole('button', { name: 'PDF herunterladen' })).toBeVisible({
+    timeout: 30_000,
+  });
+
+  await page.getByRole('button', { name: 'Als versendet markieren' }).click();
+  const d = dialog(page, `Rechnung ${nummer} als versendet markieren`);
+  await expect(d).toBeVisible();
+  await d.getByLabel('Notiz (optional)').fill('E2E selbst verschickt');
+  await d.getByRole('button', { name: 'Als versendet markieren' }).click();
+
+  await expect(d).toBeHidden();
+  await expect(page.getByText('versendet', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('Von: Testuser2')).toHaveCount(2);
+  await expect(page.getByText('Notiz: E2E selbst verschickt')).toBeVisible();
+  // Der Selbst-Eintrag steht über dem Mail-Eintrag (neuester zuerst).
+  const badges = page.locator('main').getByText(/^(Selbst versendet|Mail)$/);
+  await expect(badges.first()).toHaveText('Selbst versendet');
 });

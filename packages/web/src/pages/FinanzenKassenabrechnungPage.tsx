@@ -75,7 +75,7 @@ export function FinanzenKassenabrechnungPage() {
                 </Text>
               </Text>
               <Text>
-                Fehler ohne Event:{' '}
+                Keinem Event zugeordnet:{' '}
                 <Text span fw={700} c={a.fehlerCent === 0 ? undefined : 'orange.8'}>
                   {differenzText(a.fehlerCent)}
                 </Text>
@@ -170,7 +170,7 @@ export function FinanzenKassenabrechnungPage() {
                 </Table.Tbody>
                 <Table.Tfoot>
                   <Table.Tr>
-                    <Table.Td fw={700}>Fehler ohne Event</Table.Td>
+                    <Table.Td fw={700}>Keinem Event zugeordnet</Table.Td>
                     <Table.Td
                       style={{ ...BETRAG_STIL, fontWeight: 700 }}
                       c={a.fehlerCent === 0 ? undefined : 'orange.8'}

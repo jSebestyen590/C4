@@ -34,10 +34,12 @@ export async function rechnungsmailParsen(roh: Buffer, uid: number): Promise<Rec
     betreff: m.subject ?? null,
     text,
     zeitpunkt: m.date ?? new Date(),
+    eigenerVersand: m.headers.has('x-c4-rechnungsversand'),
     anhaenge: m.attachments
       .filter((a) => a.content && a.content.length > 0)
       .map((a): RechnungsMailAnhang => ({
-        name: a.filename ?? 'Anhang',
+        // A blank name or a NUL byte would make storing the draft fail on every run.
+        name: a.filename?.replace(/\p{Cc}/gu, '').trim() || 'Anhang',
         typ: (a.contentType ?? '').toLowerCase(),
         inhalt: a.content,
         disposition: a.contentDisposition?.toLowerCase() ?? null,

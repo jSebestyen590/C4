@@ -30,7 +30,10 @@ export function KalenderStatistikPage() {
   return (
     <Stack maw={900}>
       <ZurueckLink to="/kalender">Zurück zum Kalender</ZurueckLink>
-      <Title order={2}>Dienstschwein</Title>
+      <div>
+        <Title order={2}>Dienstschwein</Title>
+        <Text c="dimmed">Wer hat wie viele Dienste gemacht?</Text>
+      </div>
       <Select
         label="Jahr"
         data={jahre}

@@ -105,6 +105,8 @@ function StornoDialog({
             json: { idempotenzSchluessel: schluessel, datum, text },
           }),
         );
+        // A reversed Kassenabrechnung also changes the amounts on its event page.
+        void qc.invalidateQueries({ queryKey: ['kassen'] });
         await qc.invalidateQueries({ queryKey: finanzenKeys.alle });
         void navigate(detailPfad(neu.id));
       }}
@@ -116,8 +118,8 @@ function StornoDialog({
         <InfoHinweis feld="Storno" text={HILFE.storno.einmal} />
       </Group>
       <Text size="sm">
-        Es wird diese Gegenbuchung angelegt: Zugang und Abgang sind vertauscht. Die ursprüngliche
-        Buchung bleibt unverändert bestehen.
+        Es wird diese Gegenbuchung angelegt: Von und Nach sind vertauscht. Die ursprüngliche Buchung
+        bleibt unverändert bestehen.
       </Text>
       <ZeilenUebersicht
         zeilen={buchung.zeilen.map((z) => ({
@@ -189,6 +191,7 @@ export function FinanzenBuchungPage() {
   const darfBuchen = useAuth().can('finanzen:buchen');
   const [storno, setStorno] = useState(false);
   const buchung = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: finanzenKeys.buchung(id),
     queryFn: async () => unwrap(await api.finanzen.buchungen[':id'].$get({ param: { id } })),
   });
@@ -251,10 +254,22 @@ export function FinanzenBuchungPage() {
                   Zur Rechnung
                 </Anchor>
               )}
-              {b.quelleTyp === 'erstattung' && (
-                <Anchor component={Link} to="/finanzen/auslagen">
-                  Zu den Auslagen
-                </Anchor>
+              {b.belege.length > 0 && (
+                <Group gap="md" wrap="wrap">
+                  <Text>Beglichene Belege:</Text>
+                  {b.belege.map((beleg) => (
+                    <Anchor
+                      key={beleg.id}
+                      component={Link}
+                      to={belegPfad(beleg.id)}
+                      mih={42}
+                      miw={42}
+                      style={{ display: 'inline-flex', alignItems: 'center' }}
+                    >
+                      {beleg.nummer}
+                    </Anchor>
+                  ))}
+                </Group>
               )}
               <Text>
                 Volumen: <span style={BETRAG_STIL}>{centAnzeigen(b.betragCent)}</span>
@@ -315,7 +330,7 @@ export function FinanzenBuchungPage() {
             kopf={
               <Table.Tr>
                 <Table.Th>Konto</Table.Th>
-                <Table.Th>Zugang/Abgang</Table.Th>
+                <Table.Th>Von/Nach</Table.Th>
                 <Table.Th style={BETRAG_STIL}>Betrag</Table.Th>
                 <Table.Th>Steuer</Table.Th>
                 <Table.Th>Stückelung</Table.Th>

@@ -88,7 +88,7 @@ Abschnitte: Dateien, Konzept, Tabellen, API, Versand und Job, Verlauf, Kalender-
   Einstellungsfilter).
 - Verlauf (siehe unten):
   `GET /api/me/benachrichtigungen/verlauf?art=&bereich=&ungelesen=true&vor=` → `{ eintraege, weiter }` (30 je Seite, neueste
-  zuerst, `weiter` ist der `vor`-Cursor); `GET …/verlauf/ungelesen` → `{ anzahl }`; `POST …/verlauf/:id/gelesen` → 204
+  zuerst, `weiter` ist der `vor`-Cursor; `erstellt` setzt die API in JS, weil DB-`now()` Mikrosekunden hat, der Cursor nur Millisekunden); `GET …/verlauf/ungelesen` → `{ anzahl }`; `POST …/verlauf/:id/gelesen` → 204
   (fremde oder unbekannte id: 404); `POST …/verlauf/gelesen` `{ art?, bereich? }` → 204, markiert alle zum Filter passenden.
 - Alle brauchen `profil:bearbeiten` und eine Profilzeile.
 - `GET /api/mitglieder…` liefert Admins (`users:manage`) zusätzlich `pushGeraete`, die Anzahl der Abos je Mitglied.

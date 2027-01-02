@@ -5,7 +5,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { datumAnzeigen, datumBerlin, zeitBerlin, type DurchgangDto } from '@c4/shared';
 import { useApi } from './api';
-import { AktionsMenue } from './AktionsMenue';
 import { BestaetigenDialog } from './BestaetigenDialog';
 import { jePersonMl, literAnzeigen } from './trichterAnzeige';
 import { TrichterPerson, trichterInvalidieren, useDurchgaenge } from './trichterDaten';
@@ -22,18 +21,17 @@ function DurchgangKarte({
       <Stack gap={6}>
         <Group justify="space-between" wrap="nowrap" align="flex-start">
           <Text fw={600}>{zeitAnzeigen(d.zeitpunkt)}</Text>
-          <AktionsMenue
-            label="Aktionen"
-            aktionen={[
-              {
-                text: 'Löschen',
-                icon: <IconTrash size={18} />,
-                color: 'red',
-                sichtbar: d.darfLoeschen,
-                onClick: () => onLoeschen(d),
-              },
-            ]}
-          />
+          {d.darfLoeschen && (
+            <Button
+              size="md"
+              variant="light"
+              color="red"
+              leftSection={<IconTrash size={18} />}
+              onClick={() => onLoeschen(d)}
+            >
+              Löschen
+            </Button>
+          )}
         </Group>
         <Text>
           {d.trichter.name} · {literAnzeigen(d.volumenMl)}

@@ -29,6 +29,13 @@ export function dialog(page: Page, name?: string | RegExp): Locator {
   return page.getByRole('dialog', name ? { name } : undefined);
 }
 
+/**
+ * Das X im Kopf eines Mantine-Modals. Es hat keinen zugänglichen Namen; im Dialog ist es der erste Button.
+ */
+export function schliessenKreuz(modal: Locator): Locator {
+  return modal.getByRole('button').first();
+}
+
 /** Setzt ein `<input type=date|time>` über sein Label. */
 export async function setzeFeld(page: Page, label: string, wert: string): Promise<void> {
   await page.getByLabel(label, { exact: true }).fill(wert);

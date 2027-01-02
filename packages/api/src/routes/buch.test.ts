@@ -90,6 +90,58 @@ describe('buch', () => {
     verlauf?: { id: string; storniert: boolean; betragCent: number; stornoVon: string | null }[];
   };
 
+  it('creates a page with or without an Anfangssaldo, without push or Rangliste', async () => {
+    const t = await setup();
+    const ohne = await t.seite({ nummer: 1, externName: 'Gast', anfangssaldoCent: 0 });
+    const mit = await t.seite({ nummer: 2, mitgliedSub: 'm2', anfangssaldoCent: -5000 });
+    expect(await t.lesen<Seite>('admin-token', `/seiten/${ohne}`)).toMatchObject({
+      saldoCent: 0,
+      verlauf: [],
+    });
+    expect(await t.lesen<Seite>('admin-token', `/seiten/${mit}`)).toMatchObject({
+      saldoCent: -5000,
+      verlauf: [{ art: 'uebertrag', betragCent: -5000, text: null }],
+    });
+    const rang = await t.lesen<{ rangliste: unknown[]; jahre: number[] }>(
+      'member-token',
+      '/rangliste',
+    );
+    expect(rang).toMatchObject({ rangliste: [], jahre: [] });
+    expect(t.gesendet).toEqual([]);
+  });
+
+  it('adds an Anfangssaldo once, idempotently, and again after a Storno', async () => {
+    const t = await setup();
+    const id = await t.seite({ nummer: 1, mitgliedSub: 'm2' });
+    const nachtragen = (seiteId: string, anfangssaldoCent: number, schluessel: string) =>
+      t.anfrage('admin-token', 'POST', `/seiten/${seiteId}/anfangssaldo`, {
+        anfangssaldoCent,
+        idempotenzSchluessel: schluessel,
+      });
+    const k = crypto.randomUUID();
+    const erst = await nachtragen(id, -5000, k);
+    expect(erst.status).toBe(201);
+    const eintrag = (await erst.json()) as { id: string };
+    const nochmal = await nachtragen(id, -5000, k);
+    expect(nochmal.status).toBe(200);
+    expect(await nochmal.json()).toEqual(eintrag);
+    expect((await nachtragen(id, 100, crypto.randomUUID())).status).toBe(409);
+    expect((await nachtragen('x', 100, crypto.randomUUID())).status).toBe(404);
+    expect((await nachtragen(id, 0, crypto.randomUUID())).status).toBe(400);
+
+    const storno = await t.anfrage('admin-token', 'POST', `/eintraege/${eintrag.id}/storno`, {
+      text: 'falsch',
+    });
+    expect(storno.status).toBe(201);
+    expect((await nachtragen(id, 200, crypto.randomUUID())).status).toBe(201);
+    expect((await t.lesen<Seite>('admin-token', `/seiten/${id}`)).saldoCent).toBe(200);
+    expect(t.gesendet).toEqual([]);
+
+    await t.anfrage('admin-token', 'POST', `/seiten/${id}/archivieren`);
+    expect((await nachtragen(id, 100, crypto.randomUUID())).status).toBe(409);
+    expect((await nachtragen(id, -5000, k)).status).toBe(200);
+  });
+
   it('requires the matching right on every route', async () => {
     const t = await setup();
     const routen: [string, string, string[]][] = [
@@ -99,6 +151,7 @@ describe('buch', () => {
       ['POST', '/seiten/x/archivieren', ['member-token', 'vorstand-token']],
       ['POST', '/seiten/x/nummer', ['member-token', 'vorstand-token']],
       ['POST', '/seiten/x/reaktivieren', ['member-token', 'vorstand-token']],
+      ['POST', '/seiten/x/anfangssaldo', ['member-token', 'vorstand-token']],
       ['GET', '/tarife', ['member-token']],
       ['POST', '/tarife', ['member-token', 'vorstand-token']],
       ['POST', '/abrechnungen', ['member-token', 'vorstand-token']],
@@ -186,6 +239,17 @@ describe('buch', () => {
     expect(eigene.seiten[0]?.saldoCent).toBe(-400);
     expect(eigene.seiten[0]?.verlauf).toHaveLength(1);
     expect(eigene.seiten[0]?.tarif).toEqual({ strichwertCent: 150, maxUeberzugCent: 3000 });
+  });
+
+  it('tells the time of the latest Abrechnung to readers of the Finanzen', async () => {
+    const { anfrage, lesen, seite, abrechnen } = await setup();
+    expect(await lesen('admin-token', '/abrechnungen/letzte')).toEqual({ erstelltAm: null });
+    const id = await seite({ nummer: 1, externName: 'Gast' });
+    const zeile = { seiteId: id, striche: 0, barCent: 100, abzahlungCent: 0 };
+    expect((await abrechnen([zeile])).status).toBe(201);
+    const dto = await lesen<{ erstelltAm: string }>('admin-token', '/abrechnungen/letzte');
+    expect(Date.now() - new Date(dto.erstelltAm).getTime()).toBeLessThan(60_000);
+    expect((await anfrage('member-token', 'GET', '/abrechnungen/letzte')).status).toBe(403);
   });
 
   it('rejects an all-empty Abrechnung and pages that are unknown or archived', async () => {

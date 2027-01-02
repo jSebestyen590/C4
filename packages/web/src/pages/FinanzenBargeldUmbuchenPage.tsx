@@ -41,6 +41,7 @@ import { finanzenKeys, jsonOderFehler, useBargeld, useKonten } from '../finanzen
 import { StueckelungFeld } from '../StueckelungFeld';
 import { enterWeiter, useVerwerfenWarnung } from '../useVerwerfenWarnung';
 import { fehlerText } from '../warenApi';
+import { useStartFokus } from '../useStartFokus';
 import { ZurueckLink } from '../ZurueckLink';
 
 /**
@@ -51,8 +52,8 @@ export function FinanzenBargeldUmbuchenPage() {
   const api = useApi();
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const konten = useKonten(false);
-  const bargeld = useBargeld();
+  const konten = useKonten(false, { eigeneFehlermeldung: true });
+  const bargeld = useBargeld({ eigeneFehlermeldung: true });
   const [datum, setDatum] = useState(heuteBerlin());
   const [text, setText] = useState('');
   const [von, setVon] = useState<string | null>(null);
@@ -62,6 +63,7 @@ export function FinanzenBargeldUmbuchenPage() {
   const [pruefen, setPruefen] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const vonRef = useRef<HTMLInputElement>(null);
+  const nachRef = useRef<HTMLInputElement>(null);
   const schluessel = useRef<{ schluessel: string; inhalt: string } | null>(null);
 
   const alle = useMemo(() => konten.data ?? [], [konten.data]);
@@ -86,6 +88,12 @@ export function FinanzenBargeldUmbuchenPage() {
     if (u.text) setText(u.text);
     if (u.datum) setDatum(u.datum);
   }
+  // Von, else Nach; with both preselected by a link the first count field.
+  useStartFokus(!!konten.data && !!bargeld.data, () => {
+    if (!von) return vonRef.current;
+    if (!nach) return nachRef.current;
+    return formRef.current?.querySelector<HTMLElement>('input[aria-label^="Anzahl "]');
+  });
   const name = (id: string | null) => alle.find((k) => k.id === id)?.name ?? '';
 
   const bestandVon = bargeld.data?.faecher.find((f) => f.id === von)?.bestand ?? null;
@@ -193,6 +201,7 @@ export function FinanzenBargeldUmbuchenPage() {
                 data-nav=""
               />
               <Select
+                ref={nachRef}
                 selectFirstOptionOnChange
                 label={<FeldLabel text="Nach" hilfe={HILFE.bargeld.umbuchenNach} />}
                 description="Hier kommt das Geld an."

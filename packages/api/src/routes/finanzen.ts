@@ -21,6 +21,7 @@ import {
   type PosteingangEintragDto,
   type PosteingangStatusDto,
   formatEuro,
+  hexZuBase64,
   type EinreichungDetailDto,
   type EinreichungAuswahlDto,
   type EinreichungDto,
@@ -31,6 +32,7 @@ import {
   type BelegDubletteDto,
   type BelegEntwurfDaten,
   type ERechnungLesenDto,
+  type PositionsZuordnungDto,
   artikelAendernSchema,
   belegeAbfrageSchema,
   type ArtikelDto,
@@ -111,6 +113,7 @@ import {
 } from '@c4/shared';
 import {
   BuchungUngueltig,
+  RechnungsstellerArchiviert,
   FestschreibungKonflikt,
   KontoKonflikt,
   KontoUngueltig,
@@ -119,6 +122,7 @@ import {
 import {
   BelegWarnungenOffen,
   type EinreichungEintrag,
+  type EntwurfAenderung,
   type ERechnungAnhang,
   type PosteingangAktion,
   type PosteingangEintrag,
@@ -132,6 +136,18 @@ import { type AuthEnv } from '../auth';
 import { archivLaden } from '../finanzarchiv';
 import type { RoutenKontext } from './kontext';
 import { finanzenMitgliederLaden } from './finanzenMitglieder';
+
+const ENTWURF_SPEICHERN_FEHLER: Record<Exclude<EntwurfAenderung, 'ok' | 'fehlt'>, string> = {
+  eingegangen:
+    'Einen Eingang aus dem Posteingang übernimmst du zuerst, danach kannst du ihn ändern.',
+  verworfen: 'Ein verworfener Beleg kann nicht mehr geändert werden.',
+  eingereicht: '',
+};
+const ENTWURF_LOESCHEN_FEHLER: Record<Exclude<EntwurfAenderung, 'ok' | 'fehlt'>, string> = {
+  eingereicht: 'Einen eingereichten Beleg kannst du nicht löschen, verwirf ihn mit Grund.',
+  eingegangen: 'Ein Eingang aus dem Posteingang kann nicht gelöscht werden, verwirf ihn mit Grund.',
+  verworfen: 'Ein verworfener Beleg kann nicht gelöscht werden.',
+};
 
 export const finanzenRoutes = (ctx: RoutenKontext) => {
   const {
@@ -290,7 +306,9 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
         zValidator('json', kontoArchivSchema),
         async (c) => {
           gefunden(
-            await deps.finanzen.kontoArchivieren(c.req.param('id'), c.req.valid('json').archiviert),
+            await deps.finanzen
+              .kontoArchivieren(c.req.param('id'), c.req.valid('json').archiviert)
+              .catch(finanzenFehler),
             'Konto nicht gefunden',
           );
           return c.json({ ok: true });
@@ -595,10 +613,20 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
         finanzenBuchen,
         zValidator('json', rechnungsstellerEingabeSchema),
         async (c) => {
-          const id = await deps.finanzen
-            .rechnungsstellerAnlegen(c.req.valid('json'))
-            .catch(finanzenFehler);
-          return c.json({ id }, 201);
+          try {
+            const id = await deps.finanzen.rechnungsstellerAnlegen(c.req.valid('json'));
+            return c.json({ id }, 201);
+          } catch (err) {
+            if (err instanceof RechnungsstellerArchiviert)
+              return c.json(
+                {
+                  error: err.message,
+                  archivierterRechnungssteller: { id: err.id, name: err.name },
+                },
+                409,
+              );
+            return finanzenFehler(err);
+          }
         },
       )
       .patch(
@@ -612,6 +640,27 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
               .rechnungsstellerAendern(c.req.param('id'), c.req.valid('json'))
               .catch(finanzenFehler),
             'Rechnungssteller nicht gefunden',
+          );
+          return c.json({ ok: true });
+        },
+      )
+      .get('/finanzen/rechnungssteller/:id/zuordnungen', auth, finanzenLesen, async (c) => {
+        const [liste, mitglied] = await Promise.all([
+          deps.finanzen.zuordnungen(c.req.param('id')),
+          finanzenMitglieder(),
+        ]);
+        return c.json<PositionsZuordnungDto[]>(
+          liste.map((z) => ({ ...z, gemerktVon: mitglied(z.gemerktVon) })),
+        );
+      })
+      .delete(
+        '/finanzen/rechnungssteller/:id/zuordnungen/:zid',
+        auth,
+        finanzenBuchen,
+        async (c) => {
+          gefunden(
+            await deps.finanzen.zuordnungLoeschen(c.req.param('id'), c.req.param('zid')),
+            'Zuordnung nicht gefunden',
           );
           return c.json({ ok: true });
         },
@@ -687,19 +736,24 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
             pruefung,
             vorschlag: null,
             rechnungsstellerId: null,
+            archivierterRechnungssteller: null,
             neuerRechnungssteller: null,
             dublette: null,
             bezugBeleg: null,
             kategorieId: null,
+            zuordnungen: [],
           };
           if (modell) {
             const treffer = rechnungsstellerFinden(
-              await deps.finanzen.rechnungssteller(false),
+              await deps.finanzen.rechnungssteller(true),
               modell.verkaeufer,
             );
             const historie = treffer
               ? await deps.finanzen.rechnungsstellerHistorie(treffer.id, modell.nummer)
               : null;
+            const zuordnungen = treffer
+              ? await deps.finanzen.zuordnungenFuerVorbelegung(treffer.id)
+              : [];
             // The booked Beleg the invoice refers to (BT-25), found like the duplicate check.
             let bezugBeleg: BelegDubletteDto | null = null;
             if (treffer)
@@ -712,8 +766,12 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
             dto = {
               ...dto,
               bezugBeleg,
-              vorschlag: eRechnungVorbelegung(modell, historie?.kategorieId ?? null),
-              rechnungsstellerId: treffer?.id ?? null,
+              vorschlag: eRechnungVorbelegung(modell, historie?.kategorieId ?? null, zuordnungen),
+              zuordnungen,
+              rechnungsstellerId: treffer && !treffer.archiviert ? treffer.id : null,
+              archivierterRechnungssteller: treffer?.archiviert
+                ? { id: treffer.id, name: treffer.name }
+                : null,
               neuerRechnungssteller: treffer
                 ? null
                 : {
@@ -791,14 +849,15 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
             throw new HTTPException(409, {
               message: 'Die Datei eines Posteingang-Eintrags kann nicht geändert werden.',
             });
-          gefunden(
-            await deps.finanzen.entwurfSpeichern(
-              id,
-              daten,
-              await eRechnungFuerEntwurf(daten, vorher),
-            ),
-            'Entwurf nicht gefunden',
+          const ergebnis = await deps.finanzen.entwurfSpeichern(
+            id,
+            daten,
+            await eRechnungFuerEntwurf(daten, vorher),
           );
+          if (ergebnis === 'fehlt')
+            throw new HTTPException(404, { message: 'Entwurf nicht gefunden' });
+          if (ergebnis !== 'ok')
+            throw new HTTPException(409, { message: ENTWURF_SPEICHERN_FEHLER[ergebnis] });
           return c.json({ ok: true });
         },
       )
@@ -808,7 +867,11 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
             message:
               'Ein Eingang aus dem Posteingang kann nicht gelöscht werden, verwirf ihn mit Grund.',
           });
-        gefunden(await deps.finanzen.entwurfLoeschen(c.req.param('id')), 'Entwurf nicht gefunden');
+        const ergebnis = await deps.finanzen.entwurfLoeschen(c.req.param('id'));
+        if (ergebnis === 'fehlt')
+          throw new HTTPException(404, { message: 'Entwurf nicht gefunden' });
+        if (ergebnis !== 'ok')
+          throw new HTTPException(409, { message: ENTWURF_LOESCHEN_FEHLER[ergebnis] });
         return c.json({ ok: true });
       })
       .post(
@@ -823,6 +886,25 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
           const zahler = entwurf?.daten.zahlweg === 'auslage' ? entwurf.daten.mitgliedId : null;
           if (zahler && !mitglied(zahler))
             throw new HTTPException(400, { message: 'Das Mitglied der Auslage gibt es nicht.' });
+          // The file must be in the archive before booking (no S3 call inside the transaction). An
+          // already booked draft is gone: the retry skips this and gets its idempotent answer.
+          const datei = entwurf?.daten.datei;
+          if (deps.finanzarchiv.eingerichtet && datei) {
+            let pruefsumme: string | null;
+            try {
+              pruefsumme = await deps.finanzarchiv.dateiPruefsumme(datei.schluessel);
+            } catch {
+              throw new HTTPException(503, {
+                message:
+                  'Das Finanzarchiv ist nicht erreichbar. Bitte versuche es später noch einmal.',
+              });
+            }
+            if (pruefsumme !== hexZuBase64(datei.sha256))
+              throw new HTTPException(409, {
+                message:
+                  'Die Datei ist nicht hochgeladen. Lade sie im Beleg noch einmal hoch und buche dann erneut.',
+              });
+          }
           try {
             const ergebnis = gefunden(
               await deps.finanzen.entwurfBuchen(id, c.req.valid('json'), c.get('user').sub),
@@ -1010,6 +1092,12 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
         async (c) => {
           const sub = c.get('user').sub;
           const eingabe = c.req.valid('json');
+          // A retry (bad connection) with the same key answers with the first submission, no second push.
+          const schon = await deps.finanzen.einreichungZuSchluessel(
+            sub,
+            eingabe.idempotenzSchluessel,
+          );
+          if (schon) return c.json({ id: schon }, 200);
           if (eingabe.rechnungsstellerId) {
             const steller = await deps.finanzen.rechnungssteller(false);
             if (!steller.some((r) => r.id === eingabe.rechnungsstellerId))
@@ -1038,16 +1126,19 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
             eingereichtBetragCent: eingabe.betragCent,
             notiz: eingabe.notiz,
           });
-          let id: string;
+          let angelegt: { id: string; wiederholt?: true };
           try {
-            id = await deps.finanzen.einreichungAnlegen(
+            angelegt = await deps.finanzen.einreichungAnlegen(
               daten,
               sub,
+              eingabe.idempotenzSchluessel,
               await eRechnungFuerEntwurf(daten),
             );
           } catch (err) {
             return finanzenFehler(err);
           }
+          const id = angelegt.id;
+          if (angelegt.wiederholt) return c.json({ id }, 200);
           await pushSenden(async () => {
             const absender = anzeigeName((await finanzenMitglieder())(sub));
             return {
@@ -1127,6 +1218,8 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
           dateiUrl: e.datei ? await deps.finanzarchiv.anzeigeUrl(e.datei.schluessel) : null,
           dateiName: e.datei?.name ?? null,
           dateiTyp: e.datei?.typ ?? null,
+          eRechnung: e.eRechnung,
+          eRechnungPruefung: e.eRechnungPruefung,
           zurueckziehbar: e.status === 'eingereicht',
         };
         return c.json(dto);
@@ -1361,7 +1454,7 @@ export const finanzenRoutes = (ctx: RoutenKontext) => {
             throw konflikt('Die Kette hat Fehler, Festschreibung nicht möglich.');
           const imMonat = daten.buchungen.filter((b) => b.datum.slice(0, 7) === monat.slice(0, 7));
           const jetzt = new Date();
-          const schluessel = `festschreibung/${monat.slice(0, 7)}`;
+          const schluessel = `festschreibung/${monat.slice(0, 7)}-${kette.letzteSeq}`;
           try {
             await deps.finanzarchiv.exportSchreiben(
               `${schluessel}.jsonl`,

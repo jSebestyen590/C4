@@ -195,7 +195,7 @@ Beim Löschen einer IFCO fallen ihre Häkchen mit weg.
   in der orangen Warnung.
 - **Seit / ab:** Texte zum Beginn einer Ausleihe laufen über einen Helfer (`beginnText` in shared, `seitAbText` im Web): Beginn in der
   Zukunft „ab …“, sonst „seit …“ (Karten, Detail, Gegenstand-Notizen, IFCO-Badges, Blockierer-Hinweise).
-- **Beendet:** Eine Ausleihe, deren Positionen alle zurück sind, geht nicht wieder auf: `PUT` mit `positionen` ist dann 409 „Die Ausleihe ist beendet. Leg eine neue Ausleihe an.“ (`beendetPruefen`). Der Kopf (Wer, Zeiten, Kommentar) bleibt änderbar; die Seite „Ausleihe bearbeiten“ zeigt für beendete Ausleihen nur diesen Hinweis.
+- **Beendet:** Eine Ausleihe, deren Positionen alle zurück sind, geht nicht wieder auf: `PUT` mit `positionen` ist dann 409 „Die Ausleihe ist beendet. Leg eine neue Ausleihe an.“ (`beendetPruefen`). Der Kopf (Wer, Zeiten, Kommentar) bleibt änderbar, der Beginn aber nicht nach der frühesten erfassten Rückgabe (400 „Der Beginn kann nicht nach einer erfassten Rückgabe liegen.“, `beginnVorRueckgabePruefen`); die Seite „Ausleihe bearbeiten“ zeigt für beendete Ausleihen nur diesen Hinweis.
 - **Rückgabe** je Position (Teilrückgaben möglich), nur für offene Positionen dieser Ausleihe und nicht vor dem Ausleihzeitpunkt und nicht an einem Berliner Tag in der Zukunft (je 400, „Das Datum darf nicht in der Zukunft liegen.“).
   Eine Ausleihe ist `erledigt`, wenn alle Positionen zurück sind. `DELETE` entfernt eine Ausleihe samt Positionen (Fehleintrag).
 - **Umräumen unter Verliehenes** (Platz entfernen oder Anzahl senken, `verliehenFehler`, ebenso IFCO-Inhalt und Archivieren von IFCO/Lagerort) wird
@@ -237,10 +237,12 @@ jede Änderung macht `['inventar']` ungültig.
 
 - `/inventar`: Umschalter „Gegenstände“ / „IFCOs“ / „Verliehen“ (`?ansicht=ifcos|verliehen`), Suche (bei
   Gegenständen Name, Beschreibung, IFCO und Lagerort-Pfad der Plätze; bei IFCOs Name, Platz, Inhalt), Kategoriefilter inkl.
-  Unterkategorien (nur bei Gegenständen), Archiv-Schalter. Sortierung (Select „Sortieren nach“, Standard Name): Name, Kategorie (Pfad, dann Name), Anzahl (absteigend), Platz (erster Platz, ohne Platz zuletzt), deutsch verglichen (`gegenstaendeSortieren` in `inventarAnzeige.ts`); in der Tabelle sortieren auch die Spaltenköpfe, ein zweiter Klick kehrt um. Auf dem Handy sind es Karten, ab `sm` eine Tabelle (Name mit Beschreibung, Kategorie, Anzahl, Plätze mit „3 verliehen“ in Lila und „2 vorgemerkt“ in Cyan, Status mit Abweichung/Archiviert); die ganze Zeile öffnet den Gegenstand. Karten zeigen Plätze mit Pfad („6×“ im Kopf, am Platz „Lager › Regal · 3 verliehen · 2 vorgemerkt“; die Verleih-Hinweise stehen nur an den Plätzen) und ein oranges Badge
+  Unterkategorien (nur bei Gegenständen), Archiv-Schalter. Suche und „Sortieren nach“ sind immer sichtbar; Kategorie, „Archivierte
+  anzeigen“ und „Teile anzeigen“ liegen unter `sm` hinter dem Knopf „Filter“ neben der Sortierung, mit der Zahl der aktiven
+  Filter (`FilterBereich`). Sortierung (Select „Sortieren nach“, Standard Name): Name, Kategorie (Pfad, dann Name), Anzahl (absteigend), Platz (erster Platz, ohne Platz zuletzt), deutsch verglichen (`gegenstaendeSortieren` in `inventarAnzeige.ts`); in der Tabelle sortieren auch die Spaltenköpfe, ein zweiter Klick kehrt um. Auf dem Handy sind es Karten, ab `sm` eine Tabelle (Name mit Beschreibung, Kategorie, Anzahl, Plätze mit „3 von 5 verliehen“ in Lila und „2 vorgemerkt“ in Cyan, Status mit Abweichung/Archiviert); die ganze Zeile öffnet den Gegenstand. Karten zeigen Plätze mit Pfad („6×“ im Kopf, am Platz „Lager › Regal · 3 von 6 verliehen · 2 vorgemerkt“; die Verleih-Hinweise stehen nur an den Plätzen) und ein oranges Badge
   bei Abweichung (`inventarAbweichung`/`abweichungText`). IFCOs: auf dem Handy Karten, ab `sm` eine Tabelle (Name mit Typ, Standort,
   Inhalt, Status; beim Aufräumen eine Spalte mit „Fertig“), sortierbar nach Name (Zahlen der Reihe nach) und Standort (Pfad, ohne
-  Platz zuletzt) über „Sortieren nach“ oder die Spaltenköpfe (`ifcosSortieren`). Mit `inventar:verwalten`: „Gegenstand anlegen“ / „IFCO anlegen“ und „Kategorien“.
+  Platz zuletzt) über „Sortieren nach“ oder die Spaltenköpfe (`ifcosSortieren`). Mit `inventar:verwalten`: „Gegenstand anlegen“ / „IFCO anlegen“ und „Kategorien & IFCO-Typen“.
   „Gegenstand anlegen“ fragt Anzahl, Grund (Standard „gekauft“) und Datum (Standard heute) des ersten Zugangs ab und optional
   gleich einen Platz (Lagerort oder IFCO, `POST /gegenstaende` mit `anzahl`, `grund`, `datum`, `platz { lagerortId | ifcoId, anzahl }`,
   im selben Schritt geprüft und gespeichert); die Anzahl am Platz ist standardmäßig die ganze Anzahl und folgt ihr, bis man sie
@@ -254,7 +256,7 @@ jede Änderung macht `['inventar']` ungültig.
   gesperrt) und Anzahl, Live-Summe gegen die Anzahl. Darunter der Abschnitt „Fest verbaut“ (Ort als Freitext, Anzahl, „Fest verbaut hinzufügen“), die Summe zählt beides. Bei Anzahl 1
   heißt es „Platz“ / „Platz ändern“ ohne „1 von 1 zugeordnet“, und der Dialog hat nur ein Feld „Platz“ (leerbar = „Kein Platz“) oder mit Häkchen „Fest verbaut“ ein Feld „Ort“. Die Detailseite listet
   fest verbaute Stück nach den Plätzen; Karten und Tabelle der Übersicht zeigen „fest verbaut: unter der Bar“, die Suche findet
-  auch den Ort. Menü Bearbeiten, Archivieren bzw. Wiederherstellen, Löschen (`inventar:verwalten`; 409 bietet Archivieren an).
+  auch den Ort. Knopf „Bearbeiten“, im Menü daneben Archivieren bzw. Wiederherstellen, Löschen (`inventar:verwalten`; 409 bietet Archivieren an).
 - `/inventar/ifcos/:id`: Platz mit „Umstellen“ (`IfcoUmstellenModal`, auch „ohne Platz“), Inhalt als Liste (rechts nur die Anzahl, darunter wie beim Gegenstand je Ausleihe „verliehen: 9 (an …)“ / „vorgemerkt: 10 ab … (an …)“, `PlatzAusleihHinweise`), „Inhalt bearbeiten“
   (`IfcoInhaltModal`, `inventar:umraeumen`; Gegenstände mit Anzahl 1 ohne Mengenfeld), Menü wie beim Gegenstand.
 - **Inhalt mit Umräumen** (`IfcoInhaltFelder`, `useIfcoInhalt` in `IfcoInhaltModal.tsx`; in „Inhalt bearbeiten“ und „IFCO anlegen“): Jede Zeile ist ein Gegenstand-Feld ohne
@@ -272,7 +274,7 @@ jede Änderung macht `['inventar']` ungültig.
   bleiben (409).
 - **IFCO anlegen** (`IfcoFormular`) fragt optional gleich den Inhalt ab (`POST /ifcos` mit `inhalt`, gleiche Regeln wie
   `PUT …/inhalt`); danach bleibt man auf der Übersicht.
-- `/inventar/stammdaten`: Tab „Kategorien“ (Baum) und Tab „IFCO-Typen“ (`IfcoTypenTab`, Karten mit Name und „60×40 · 10 cm“;
+- `/inventar/stammdaten` („Kategorien & IFCO-Typen“, Tab in `?tab=`): Tab „Kategorien“ (Baum) und Tab „IFCO-Typen“ (`IfcoTypenTab`, Karten mit Name und „60×40 · 10 cm“;
   `IfcoTypFormular` mit Umschalter Grundfläche groß/klein und Höhe in cm). Bearbeiten nur mit `inventar:verwalten`.
 - IFCOs: `IfcoFormular` hat ein durchsuchbares Typ-Feld („6410 · 60×40 · 10 cm“); Karten und Detailseite zeigen den Typ. In
   `IfcoFormular` und `IfcoUmstellenModal` zeigen IFCO-Lagerplätze „passt“ bzw. sind mit „passt nicht“ / „Typ nötig“ gesperrt (dieselbe
@@ -281,20 +283,22 @@ jede Änderung macht `['inventar']` ungültig.
   Schaltern) dessen Namen statt des Zählers (`kachelInhalt` in `lagerAnsicht.ts`); ab zwei Einträgen bleibt der Zähler.
 - Lager-Seite: IFCO-Lagerplätze tragen ein Kisten-Symbol und listen, wenn dort nur IFCOs stehen, alle IFCO-Namen untereinander (alphabetisch, je Zeile gekürzt, ab vier IFCOs zwei Namen und „+N“, alle Namen im Titel); liegen dort auch lose Gegenstände oder Ware, gilt die normale Regel (ein Eintrag mit Namen, sonst Zähler); Karte und Drawer nennen „20 cm hoch · 1 Stellfläche“, die
   stehenden IFCOs mit Typ und „Passt noch: 1× 6410 oder 2× 4310“ bzw. „Voll“ (`passtNochText`). `LagerortFormular` hat den Schalter
-  „IFCO-Lagerplatz“ mit Höhe und Stellflächen (gesperrt mit Hinweis bei Unterebenen), beim Regal und im Dialog „Böden hinzufügen“ den
+  „IFCO-Lagerplatz“ mit Höhe und Stellflächen (gesperrt mit Hinweis bei Unterebenen), beim Regal und im Dialog „Böden anlegen“ den
   Schalter „Als IFCO-Lagerplätze anlegen“ (`IfcoPlatzFelder`).
 - **Anzahl 1 wird nicht angezeigt:** Die meisten Gegenstände gibt es nur einmal, deshalb steht „1×“ nirgends (Karten, Plätze,
   IFCO-Inhalt, Ausleihe-Positionen, Bestätigungsdialog, Lager-Seite); ab 2 bleibt es („6× Spanngurt 6m“). Zentral in `inventarAnzeige.ts`
   (`anzahlText`, `mengeName`, `mengeText`, `positionText`). Zahlenfelder bleiben unverändert.
-- Wiederverwendbar: `BaumVerwaltung`/`BaumKnotenFormular` (Baum aus Name und Eltern; Texte, API-Aufrufe, Query-Keys und Recht als
+- Wiederverwendbar: `BaumVerwaltung`/`BaumKnotenFormular` (optionaler Zusatz `useZusatz`: Hook mit Feld, `geaendert` und `speichern(id)` nach dem Knoten, so das Kategorie-Feld der Warengruppen; `speichern` darf die neue id liefern; Baum aus Name und Eltern; Texte, API-Aufrufe, Query-Keys und Recht als
   `BaumKonfiguration`) tragen `WarengruppenTab` und `KategorienTab`. `inventarAnzeige.ts` bündelt Select-Optionen und Anzeigetexte.
 
-- Ansicht „Verliehen“ (`VerlieheneAnsicht`; der Menüpunkt „Lager“ > „Verleih“ führt direkt dorthin): offene Ausleihen als Karten, verliehene zuerst, dann vorgemerkte nach Beginn (`AusleiheKarte`: an wen mit Badge „Verliehen“ / „Vorgemerkt“, darunter kompakt der Zeitraum „25.10.2026 09:00 – 27.10.2026“ (`ZeitraumKurz`;
-  überfällig rot mit „· überfällig“; ohne geplante Rückgabe „Seit …“ / „Ab …“), in der nächsten Zeile der Organisator, Badge „Gefährdet: <an> ist überfällig“, Positionen „3× Kabeltrommel aus Lager › Regal“), Schalter „Auch erledigte anzeigen“, Suche, Button „Verleihen“
+- Ansicht „Verliehen“ (Seitentitel dann „Verleih“; `VerlieheneAnsicht`; der Menüpunkt „Lager“ > „Verleih“ führt direkt dorthin): offene Ausleihen als Karten, verliehene zuerst, dann vorgemerkte nach Beginn (`AusleiheKarte`: an wen mit Badge „Verliehen“ / „Vorgemerkt“, darunter kompakt der Zeitraum „25.10.2026 09:00 – 27.10.2026“ (`ZeitraumKurz`;
+  überfällig nur rot, „Überfällig“ sagt das Badge; ohne geplante Rückgabe „Seit …“ / „Ab …“), in der nächsten Zeile der Organisator, Badge „Gefährdet: <an> ist überfällig“, Positionen „3× Kabeltrommel aus Lager › Regal“), Schalter „Auch erledigte anzeigen“, Suche, Button „Verleihen“
   (`inventar:umraeumen`). Daten über `useAusleihen(nurOffen)` / `useAusleihe(id)` (Keys `['inventar','ausleihen',…]`); jede Änderung macht
   `['inventar']` ungültig, damit auch `verliehen` an Gegenständen und IFCOs nachzieht.
-- `/inventar/ausleihen/neu` (`AusleihePage`, `inventar:umraeumen`): An wen, „Organisiert von“ (durchsuchbare Mitgliederliste, vorbelegt mit dir selbst), Zeitpunkt (jetzt, änderbar), geplante Rückgabe (Pflicht, mit Sternchen),
-  Kommentar; Gegenstand per Suche hinzufügen, je Platz das im gewählten Zeitraum Verfügbare (ändert sich mit Zeitpunkt und Rückgabe; ohne Rückgabedatum rechnet die Seite offen) als Zahlenfeld
+- `/inventar/ausleihen/neu` (`AusleihePage`, `inventar:umraeumen`): oben der Zurück-Link („Alle Ausleihen“, beim Bearbeiten
+  „Zur Ausleihe“), dann „Was wird verliehen?“ (Auswahl und Positionen), darunter „An wen und bis wann?“. Unter der Rückgabe steht ein Hinweis,
+  wenn im gewählten Zeitraum zu viel eingetragen oder etwas Ausgewähltes gar nicht verfügbar ist (Letzteres wird nicht mitverliehen); fehlt beim Absenden die Rückgabe, springt die Seite zum Feld. Felder: An wen, „Organisiert von“ (durchsuchbare Mitgliederliste, vorbelegt mit dir selbst), Zeitpunkt (jetzt, änderbar), geplante Rückgabe (Pflicht, mit Sternchen),
+  Kommentar; Gegenstand per Suche hinzufügen, je Platz das im gewählten Zeitraum Verfügbare (ändert sich mit Zeitpunkt und Rückgabe; solange das Rückgabedatum fehlt, zählt nur der Starttag) als Zahlenfeld
   – bei einem Platz mit zugeordneter Anzahl 1 stattdessen ein Schalter „Verleihen aus <Pfad>“ (≥ 42 px, `standardMenge`): hat der Gegenstand nur
   diesen einen Platz und ist er frei, ist er mit dem Hinzufügen schon gewählt; sonst gesperrt mit Hinweis, wer ihn hat. Ganze IFCOs übernehmen als
   Standard das Verfügbare (Platzhalter = verfügbar; mehr als verfügbar: orange mit Fehler, Absenden gesperrt). „Ganze IFCO verleihen“ übernimmt den verfügbaren Inhalt
@@ -310,7 +314,7 @@ jede Änderung macht `['inventar']` ungültig.
   möglich), zurückgegebene Positionen mit Datum. Die ganze Karte einer Position ist anklickbar (öffnet den Gegenstand, per Tastatur erreichbar); das Häkchen
   (42 px Trefferfläche) wählt unabhängig davon. Ganz verliehene IFCOs erscheinen als eine Karte „Spanngurtkiste (ganze IFCO)“ (öffnet die IFCO) mit
   Gruppen-Häkchen für alle offenen Positionen und den Inhalten als Unterliste, einzeln wählbar. Unter der Überschrift steht „Organisiert von <Username>“
-  (Username, ohne Username „Vorname Nachname“; fett in der Statusfarbe, auf der Detailseite zum Mitglied verlinkt; im Auswahlfeld „username (Vorname Nachname)“); ebenso auf `AusleiheKarte`, die ganze IFCOs als eine Zeile mit kompaktem Inhalt zeigt. Bei vorgemerkten Ausleihen gibt es keine Rückgabe, nur Bearbeiten und Löschen. Menü „Bearbeiten“: bei nicht erledigten Ausleihen die Seite `/inventar/ausleihen/:id/bearbeiten` (`AusleihePage` im Bearbeiten-Modus: Kopf und offene Positionen vorbelegt, eigene Positionen blockieren sich nicht, zurückgegebene stehen read-only unter „Bereits zurückgegeben“, Bestätigung „Änderungen speichern“), bei erledigten `AusleiheBearbeitenModal` (an, Organisator, Zeitpunkt, geplante Rückgabe (Pflicht), Kommentar)
+  (Username, ohne Username „Vorname Nachname“; fett in der Statusfarbe, auf der Detailseite zum Mitglied verlinkt; im Auswahlfeld „username (Vorname Nachname)“); ebenso auf `AusleiheKarte`, die ganze IFCOs als eine Zeile mit kompaktem Inhalt zeigt. Bei vorgemerkten Ausleihen gibt es keine Rückgabe, nur Bearbeiten und Löschen. Knopf „Bearbeiten“ (Löschen im Menü daneben): bei nicht erledigten Ausleihen die Seite `/inventar/ausleihen/:id/bearbeiten` (`AusleihePage` im Bearbeiten-Modus: Kopf und offene Positionen vorbelegt, eigene Positionen blockieren sich nicht, zurückgegebene stehen read-only unter „Bereits zurückgegeben“, Bestätigung „Änderungen speichern“), bei erledigten `AusleiheBearbeitenModal` (an, Organisator, Zeitpunkt, geplante Rückgabe (Pflicht), Kommentar)
   und „Löschen“ (`inventar:umraeumen`).
 - Gegenstand-Detailseite: je Platz „verliehen: 3 (an …)“ und „vorgemerkt: 2 ab 25.10.2026 10:00 (an …)“ mit Link, Liste der Ausleihen des Gegenstands (offene zuerst), Button „Verleihen“
   (nicht archiviert, nur solange etwas verfügbar ist). IFCO-Detailseite: „Ganze IFCO verleihen“, bei einer ganz verliehenen IFCO ein Badge „Verliehen an <an> seit …“ bzw. „Vorgemerkt für <an> ab …“ (verlinkt); IFCO-Karten tragen „Verliehen an …“, die Lager-Seite „Spanngurtkiste · … · verliehen an Feuerwehr“. Am Gegenstand steht beim Platz „(…, mit der ganzen IFCO)“.
@@ -337,6 +341,7 @@ jede Änderung macht `['inventar']` ungültig.
     und fragt beim Anlegen („Teil anlegen“) weder Grund noch Datum noch eine eigene Anzahl: nur „Anzahl je …“ mit „Gesamt: N“
     darunter; die Anzahl am Platz folgt dem Gesamt.
   - Lager-Seite: Teile erscheinen an ihren Plätzen mit „· Teil von Pavillon“.
+- Verliehenes steht als Satz „1 von 2 verliehen“ (bei mehr als einem Stück, dann ohne „2×“; `verliehenText`).
 - Bei Gesamtanzahl 1 steht „verliehen“ / „vorgemerkt“ ohne Zahl (Übersicht, Detailseite, `PlatzAusleihHinweise`, Lager).
 - Lager-Seite: zeigt das Inventar je Knoten (in Karten und im Drawer von Stellplatz-Kacheln; bei Kacheln zählen IFCOs und direkt zugeordnete
   Gegenstände im Zähler, eine offene Inventur trägt ein Symbol), siehe [waren.md](./waren.md).

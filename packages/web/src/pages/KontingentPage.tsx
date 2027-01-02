@@ -27,7 +27,6 @@ import {
   type KontingentTasteDto,
   type KontingentEintragDto,
 } from '@c4/shared';
-import { AktionsMenue } from '../AktionsMenue';
 import { useApi } from '../api';
 import {
   AbstreichMeldung,
@@ -52,7 +51,8 @@ import {
   useKontingentBetraege,
 } from '../kontingentDaten';
 import { useAuth } from '../auth';
-import { rechnungEntwurfPfad } from '../finanzenDaten';
+import { KontingentVerlaufDiagramm } from '../KontingentVerlaufDiagramm';
+import { rechnungEntwurfPfad, rechnungPfad } from '../finanzenDaten';
 import { mitgliedName } from '../mitglied';
 import { StatusName } from '../StatusAnzeige';
 import { fehlerText } from '../warenApi';
@@ -226,19 +226,28 @@ function AufstockenModal({
 }
 
 /** Modal: close the Kontingent. The amount comes from the live state; a changed state asks again. */
-function AbschlussModal({ k, onClose }: Readonly<{ k: KontingentDetailDto; onClose: () => void }>) {
+export function AbschlussModal({
+  k,
+  onClose,
+}: Readonly<{ k: KontingentDetailDto; onClose: () => void }>) {
   const api = useApi();
   const invalidieren = useKontingentInvalidieren();
   const handy = useMediaQuery('(max-width: 48em)');
-  const [art, setArt] = useState<KontingentAbschlussArt>(
+  const [gewaehlt, setArt] = useState<KontingentAbschlussArt>(
     k.art === 'vorauszahlung' ? 'rest_ausgezahlt' : 'bar_bezahlt',
   );
   const [notiz, setNotiz] = useState('');
   const [bestaetigen, setBestaetigen] = useState(false);
   const [geaendert, setGeaendert] = useState(false);
   const schluessel = useRef<{ schluessel: string; inhalt: string } | null>(null);
+  // No Rechnung over 0,00 € (the server refuses it, too).
+  const ohneRechnung = k.stand.verbrauchtCent === 0;
+  const art = gewaehlt === 'rechnung' && ohneRechnung ? 'bar_bezahlt' : gewaehlt;
   const betrag = kontingentAbschlussBetragCent(k.art, art, k.stand) ?? 0;
   const name = k.mitglied ? mitgliedName(k.mitglied) : (k.externName ?? '');
+  // Nothing changes hands over 0,00 €, so there is nothing to confirm in a second step.
+  const ohneBetrag = betrag === 0;
+  const rueckfrage = bestaetigen && !ohneBetrag;
 
   const abschliessen = useMutation({
     meta: { eigeneFehlermeldung: true },
@@ -285,17 +294,23 @@ function AbschlussModal({ k, onClose }: Readonly<{ k: KontingentDetailDto; onClo
       fullScreen={handy}
     >
       <Stack>
-        {k.art === 'nachtraeglich' && !bestaetigen && (
+        {k.art === 'nachtraeglich' && !rueckfrage && (
           <SegmentedControl
             fullWidth
             size="md"
             value={art}
+            disabled={abschliessen.isPending}
             onChange={(v) => setArt(v as KontingentAbschlussArt)}
             data={[
               { value: 'bar_bezahlt', label: 'Bar bezahlt' },
-              { value: 'rechnung', label: 'Per Rechnung' },
+              { value: 'rechnung', label: 'Per Rechnung', disabled: ohneRechnung },
             ]}
           />
+        )}
+        {k.art === 'nachtraeglich' && !rueckfrage && ohneRechnung && (
+          <Text size="sm" c="dimmed">
+            Per Rechnung geht erst, wenn etwas abgestrichen ist.
+          </Text>
         )}
         {geaendert && (
           <Alert color="yellow" title="Stand geändert">
@@ -303,14 +318,18 @@ function AbschlussModal({ k, onClose }: Readonly<{ k: KontingentDetailDto; onClo
             noch einmal.
           </Alert>
         )}
-        {!bestaetigen ? (
+        {!rueckfrage ? (
           <>
-            <Text>
-              {k.art === 'vorauszahlung' ? 'Rest zurückgeben' : 'Summe'}:{' '}
-              <Text span fw={700} style={BETRAG}>
-                {centAnzeigen(betrag)}
+            {ohneBetrag && k.art === 'vorauszahlung' ? (
+              <Text>Es ist kein Rest übrig.</Text>
+            ) : (
+              <Text>
+                {k.art === 'vorauszahlung' ? 'Rest zurückgeben' : 'Summe'}:{' '}
+                <Text span fw={700} style={BETRAG}>
+                  {centAnzeigen(betrag)}
+                </Text>
               </Text>
-            </Text>
+            )}
             {art === 'rechnung' && (
               <TextInput
                 size="md"
@@ -320,13 +339,34 @@ function AbschlussModal({ k, onClose }: Readonly<{ k: KontingentDetailDto; onClo
                 maxLength={200}
               />
             )}
+            {ohneBetrag && abschliessen.isError && !geaendert && (
+              <Fehlerbox
+                fehler={abschliessen.error}
+                standard="Das Abschließen ist fehlgeschlagen."
+              />
+            )}
             <Group grow preventGrowOverflow={false}>
-              <Button variant="default" size="md" onClick={onClose}>
+              <Button
+                variant="default"
+                size="md"
+                disabled={abschliessen.isPending}
+                onClick={onClose}
+              >
                 Abbrechen
               </Button>
-              <Button size="md" onClick={() => setBestaetigen(true)}>
-                Weiter
-              </Button>
+              {ohneBetrag ? (
+                <Button
+                  size="md"
+                  loading={abschliessen.isPending}
+                  onClick={() => abschliessen.mutate()}
+                >
+                  Abschließen
+                </Button>
+              ) : (
+                <Button size="md" onClick={() => setBestaetigen(true)}>
+                  Weiter
+                </Button>
+              )}
             </Group>
           </>
         ) : (
@@ -525,23 +565,24 @@ function VerlaufKarte({
               </Text>
             </Group>
           </Stack>
-          <AktionsMenue
-            label="Eintrag-Aktionen"
-            aktionen={[
-              {
-                text: 'Stornieren',
-                icon: <IconArrowBackUp size={18} />,
-                color: 'red',
-                onClick: () =>
-                  onStorno({
-                    art: 'eintrag',
-                    id: e.id,
-                    text: `${titel} über ${betrag} stornieren?`,
-                  }),
-                sichtbar: !istStorno && !e.storniert && !gesperrt,
-              },
-            ]}
-          />
+          {!istStorno && !e.storniert && !gesperrt && (
+            <Button
+              size="md"
+              variant="light"
+              color="red"
+              style={{ flexShrink: 0 }}
+              leftSection={<IconArrowBackUp size={18} />}
+              onClick={() =>
+                onStorno({
+                  art: 'eintrag',
+                  id: e.id,
+                  text: `${titel} über ${betrag} stornieren?`,
+                })
+              }
+            >
+              Stornieren
+            </Button>
+          )}
         </Group>
       </Paper>
     );
@@ -574,25 +615,73 @@ function VerlaufKarte({
             </Text>
           </Group>
         </Stack>
-        <AktionsMenue
-          label="Abschluss-Aktionen"
-          aktionen={[
-            {
-              text: 'Abschluss stornieren',
-              icon: <IconArrowBackUp size={18} />,
-              color: 'red',
-              onClick: () =>
-                onStorno({
-                  art: 'abschluss',
-                  id: a.id,
-                  text: `Abschluss „${KONTINGENT_ABSCHLUSS_LABEL[a.art]}“ über ${betrag} stornieren?`,
-                }),
-              sichtbar: !istStorno && !a.storniert && !rechnungsentwurf,
-            },
-          ]}
-        />
+        {!istStorno && !a.storniert && !rechnungsentwurf && (
+          <Button
+            size="md"
+            variant="light"
+            color="red"
+            style={{ flexShrink: 0 }}
+            leftSection={<IconArrowBackUp size={18} />}
+            aria-label="Abschluss stornieren"
+            onClick={() =>
+              onStorno({
+                art: 'abschluss',
+                id: a.id,
+                text: `Abschluss „${KONTINGENT_ABSCHLUSS_LABEL[a.art]}“ über ${betrag} stornieren?`,
+              })
+            }
+          >
+            Stornieren
+          </Button>
+        )}
       </Group>
     </Paper>
+  );
+}
+
+const VERLAUF_KURZ = 10;
+
+/** Entries and Abschlüsse, newest first; only the latest ones until expanded. */
+export function Verlaufsliste({
+  k,
+  gesperrt,
+  rechnungsentwurf,
+  onStorno,
+}: Readonly<{
+  k: KontingentDetailDto;
+  gesperrt: boolean;
+  rechnungsentwurf: boolean;
+  onStorno: (ziel: StornoZiel) => void;
+}>) {
+  const [alle, setAlle] = useState(false);
+  const verlauf: VerlaufZeile[] = [
+    ...k.eintraege.map((e): VerlaufZeile => ({ art: 'eintrag', zeit: e.erstelltAm, e })),
+    ...k.abschluesse.map((a): VerlaufZeile => ({ art: 'abschluss', zeit: a.erstelltAm, a })),
+  ].sort((x, y) => y.zeit.localeCompare(x.zeit));
+
+  return (
+    <Stack gap="xs">
+      <Title order={3}>Verlauf</Title>
+      {verlauf.length === 0 && (
+        <Text size="sm" c="dimmed">
+          Noch nichts gebucht.
+        </Text>
+      )}
+      {(alle ? verlauf : verlauf.slice(0, VERLAUF_KURZ)).map((z) => (
+        <VerlaufKarte
+          key={z.art === 'eintrag' ? `e${z.e.id}` : `a${z.a.id}`}
+          zeile={z}
+          gesperrt={gesperrt}
+          rechnungsentwurf={rechnungsentwurf}
+          onStorno={onStorno}
+        />
+      ))}
+      {verlauf.length > VERLAUF_KURZ && (
+        <Button size="md" variant="default" onClick={() => setAlle(!alle)}>
+          {alle ? 'Weniger anzeigen' : `Alle ${verlauf.length} Einträge anzeigen`}
+        </Button>
+      )}
+    </Stack>
   );
 }
 
@@ -609,6 +698,7 @@ function KontingentInhalt({
   const anzeige = kontingentStandAnzeige(k);
   const { can } = useAuth();
   const entwurfId = k.abschluesse.find((a) => a.rechnungsentwurfId !== null)?.rechnungsentwurfId;
+  const rechnung = k.abschluesse.find((a) => a.rechnungId !== null);
   const [aufstocken, setAufstocken] = useState(false);
   const [anpassen, setAnpassen] = useState(false);
   const kannAnpassen = !abschluss && can('kasse:zaehlen');
@@ -659,12 +749,6 @@ function KontingentInhalt({
     abstreichen.restHinweisSchliessen();
     await abstreichen.tippen('rest', hinweisRest, `Rest ${centAnzeigen(hinweisRest)}`);
   };
-
-  const verlauf: VerlaufZeile[] = [
-    ...k.eintraege.map((e): VerlaufZeile => ({ art: 'eintrag', zeit: e.erstelltAm, e })),
-    ...k.abschluesse.map((a): VerlaufZeile => ({ art: 'abschluss', zeit: a.erstelltAm, a })),
-  ].sort((x, y) => y.zeit.localeCompare(x.zeit));
-  const entwurf = k.abschluesse.some((a) => a.rechnungsentwurfId !== null);
 
   return (
     <>
@@ -731,7 +815,19 @@ function KontingentInhalt({
       {abgeschlossen ? (
         <Alert color="gray" title="Abgeschlossen">
           {KONTINGENT_ABSCHLUSS_LABEL[abschluss.art]}, {centAnzeigen(abschluss.betragCent)}.{' '}
-          {entwurfId ? (
+          {rechnung?.rechnungId ? (
+            <>
+              Die Rechnung ist gestellt, der Abschluss lässt sich nicht mehr stornieren.
+              {can('finanzen:lesen') && (
+                <>
+                  {' '}
+                  <Anchor component={Link} to={rechnungPfad(rechnung.rechnungId)}>
+                    Zur Rechnung Nr. {rechnung.rechnungNummer}
+                  </Anchor>
+                </>
+              )}
+            </>
+          ) : entwurfId ? (
             <>
               Der Rechnungsentwurf ist angelegt, der Abschluss lässt sich nicht mehr stornieren.
               {can('finanzen:lesen') && (
@@ -844,23 +940,13 @@ function KontingentInhalt({
         </Group>
       )}
 
-      <Stack gap="xs">
-        <Title order={3}>Verlauf</Title>
-        {verlauf.length === 0 && (
-          <Text size="sm" c="dimmed">
-            Noch nichts gebucht.
-          </Text>
-        )}
-        {verlauf.map((z) => (
-          <VerlaufKarte
-            key={z.art === 'eintrag' ? `e${z.e.id}` : `a${z.a.id}`}
-            zeile={z}
-            gesperrt={abgeschlossen}
-            rechnungsentwurf={entwurf}
-            onStorno={setStorno}
-          />
-        ))}
-      </Stack>
+      <Verlaufsliste
+        k={k}
+        gesperrt={abgeschlossen}
+        rechnungsentwurf={!!entwurfId || !!rechnung}
+        onStorno={setStorno}
+      />
+      <KontingentVerlaufDiagramm k={k} />
 
       {anpassen && <BetraegeAnpassenModal k={k} onClose={() => setAnpassen(false)} />}
       {aufstocken && <AufstockenModal k={k} onClose={() => setAufstocken(false)} />}

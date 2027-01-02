@@ -141,6 +141,32 @@ describe('finanzen SumUp', () => {
     expect((await t.uebersicht()).saldoCent).toBe(3500);
   });
 
+  it('shows the booked card turnover on the event', async () => {
+    const t = setup();
+    t.sumupApi.state.transaktionen.push({
+      ...tx('t3', '2026-11-07T22:00:00.000Z', -500),
+    });
+    await t.anfrage('admin-token', 'POST', '/sumup/abruf');
+    const amEvent = async (token = 'member-token') => {
+      const res = await t.app.request('/api/kassen/zaehlungen?eventId=e1', {
+        headers: bearer(token),
+      });
+      return { status: res.status, body: (await res.json()) as Dto };
+    };
+    expect((await amEvent()).body.sumupCent).toBeNull();
+    const erste = (await (await t.buchen(['t1', 't2'], 'e1')).json()) as Dto;
+    expect((await amEvent()).body.sumupCent).toBe(3500);
+    // A refund booked on the same event reduces the turnover.
+    expect((await t.buchen(['t3'], 'e1')).status).toBe(201);
+    expect((await amEvent()).body.sumupCent).toBe(3000);
+    await t.anfrage('admin-token', 'POST', `/buchungen/${erste.id}/storno`, {
+      datum: '2026-11-08',
+      text: 'Falsch',
+      idempotenzSchluessel: crypto.randomUUID(),
+    });
+    expect((await amEvent()).body.sumupCent).toBe(-500);
+  });
+
   it('rejects a second booking of the same transactions', async () => {
     const t = setup();
     await t.anfrage('admin-token', 'POST', '/sumup/abruf');

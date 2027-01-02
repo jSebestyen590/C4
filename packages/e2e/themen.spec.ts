@@ -63,7 +63,7 @@ test('Thema einreichen, bearbeiten, kommentieren, schließen, öffnen, löschen'
     await expect(page.getByText(/^Eingereicht von Testuser2 am /)).toBeVisible();
     await expect(page.getByRole('link', { name: 'Testuser2' })).toHaveCount(0);
     await expect(page.getByText(/Zeile eins\s*Zeile zwei/)).toBeVisible();
-    for (const name of ['Bearbeiten', 'Schließen', 'Löschen']) {
+    for (const name of ['Bearbeiten', 'Abschließen', 'Löschen']) {
       await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
     }
     await expect(page.getByText('Noch in keinem Protokoll besprochen.')).toBeVisible();
@@ -99,29 +99,29 @@ test('Thema einreichen, bearbeiten, kommentieren, schließen, öffnen, löschen'
     await expect(page.getByText('Noch keine Kommentare.')).toBeVisible();
 
     // 14: schließen
-    await page.getByRole('button', { name: 'Schließen', exact: true }).click();
-    await expect(page.getByText('Geschlossen', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Abschließen', exact: true }).click();
+    await expect(page.getByText('Abgeschlossen', { exact: true })).toBeVisible();
     await expect(
-      page.getByText(/außerhalb eines Protokolls geschlossen von Testuser2 am /),
+      page.getByText(/außerhalb eines Protokolls abgeschlossen von Testuser2 am /),
     ).toBeVisible();
     await expect(page.getByRole('button', { name: 'Wieder öffnen' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Schließen', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Abschließen', exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Bearbeiten' })).toHaveCount(0);
 
-    // 15: Tab „Geschlossen“, Karte ist ein Link
+    // 15: Tab „Abgeschlossen“, Karte ist ein Link
     await page.goto('themen');
-    await page.getByText('Geschlossen', { exact: true }).click();
+    await page.getByText('Abgeschlossen', { exact: true }).click();
     const karte = page.getByRole('link', { name: new RegExp(geaendert) });
     await expect(karte).toBeVisible();
     await expect(karte).toContainText('von Testuser2');
-    await expect(karte).toContainText('außerhalb eines Protokolls geschlossen');
+    await expect(karte).toContainText('außerhalb eines Protokolls abgeschlossen');
     await expect(karte).toHaveAttribute('href', new RegExp(`/themen/${id}$`));
 
     // 16: wieder öffnen
     await karte.click();
     await page.getByRole('button', { name: 'Wieder öffnen' }).click();
     await expect(page.getByText('Offen', { exact: true })).toBeVisible();
-    for (const name of ['Bearbeiten', 'Schließen', 'Löschen']) {
+    for (const name of ['Bearbeiten', 'Abschließen', 'Löschen']) {
       await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
     }
 
@@ -206,7 +206,7 @@ test.describe('Themen im Protokoll', () => {
 
   async function protokollAnlegen(titel: string): Promise<void> {
     await page.goto('protokolle');
-    await page.getByText('Neues Protokoll', { exact: true }).click();
+    await page.getByText('Protokoll anlegen', { exact: true }).click();
     await expect(page).toHaveURL(/\/protokolle\/neu$/);
     await page.getByText(titel, { exact: true }).click();
     await page.getByRole('button', { name: 'Protokoll anlegen' }).click();
@@ -360,8 +360,8 @@ test.describe('Themen im Protokoll', () => {
     await page.getByRole('button', { name: 'Abschließen' }).first().click();
     const abschluss = dialog(page, 'Protokoll abschließen');
     await expect(abschluss).toBeVisible();
-    await expect(abschluss.getByText(`Thema schließen: „${eins}“`)).toBeVisible();
-    await expect(abschluss.getByText(/Thema schließen:/)).toHaveCount(1);
+    await expect(abschluss.getByText(`Thema abschließen: „${eins}“`)).toBeVisible();
+    await expect(abschluss.getByText(/Thema abschließen:/)).toHaveCount(1);
     await expect(abschluss.getByText(zwei)).toHaveCount(0);
     await abschluss.getByRole('button', { name: 'Abschließen' }).click();
     await expect(page.getByText(/1 Aktion erledigt/).first()).toBeVisible();
@@ -370,8 +370,8 @@ test.describe('Themen im Protokoll', () => {
     // 7: Eins ist geschlossen, Zwei offen
     await page.goto(`themen/${ids.eins}`);
     await expect(page.getByRole('heading', { name: eins })).toBeVisible();
-    await expect(page.getByText('Geschlossen', { exact: true })).toBeVisible();
-    await expect(page.getByText(/Geschlossen durch Protokoll .+ vom /)).toBeVisible();
+    await expect(page.getByText('Abgeschlossen', { exact: true })).toBeVisible();
+    await expect(page.getByText(/Abgeschlossen durch Protokoll .+ vom /)).toBeVisible();
     const eintrag = page.getByTestId('thema-verlauf-eintrag');
     await expect(eintrag).toHaveCount(1);
     await expect(eintrag.getByRole('link', { name: new RegExp(sitzung1) })).toBeVisible();
@@ -387,7 +387,7 @@ test.describe('Themen im Protokoll', () => {
       page.getByTestId('thema-verlauf-eintrag').getByText('E2E Notiz offen'),
     ).toBeVisible();
     await expect(page.getByRole('button', { name: 'Bearbeiten' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Schließen', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Abschließen', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Kommentieren' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Löschen', exact: true })).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Testuser2' })).toHaveCount(0);
@@ -415,7 +415,7 @@ test.describe('Themen im Protokoll', () => {
     // 4: Entwurf löschen
     await page.keyboard.press('Escape');
     await expect(drawer).toBeHidden();
-    await menueAktion(page, 'Weitere Aktionen', 'Löschen');
+    await page.getByRole('button', { name: 'Löschen', exact: true }).click();
     await bestaetigen(page, 'Protokoll löschen', 'Löschen');
     await expect(page).toHaveURL(/\/protokolle$/);
   });

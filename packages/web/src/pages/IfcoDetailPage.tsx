@@ -14,7 +14,6 @@ import {
 import {
   IconArchive,
   IconArchiveOff,
-  IconEdit,
   IconListDetails,
   IconSwitchHorizontal,
   IconTruckDelivery,
@@ -24,7 +23,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ifcoPlatzText, pfad } from '@c4/shared';
-import { AktionsMenue } from '../AktionsMenue';
+import { DetailAktionen, TitelZeile } from '../AktionsMenue';
 import { useApi } from '../api';
 import { useAuth } from '../auth';
 import { IfcoFormular } from '../IfcoFormular';
@@ -48,7 +47,7 @@ export function IfcoDetailPage() {
   const { can } = useAuth();
   const darfVerwalten = can('inventar:verwalten');
   const darfUmraeumen = can('inventar:umraeumen');
-  const inv = useInventar();
+  const inv = useInventar({ eigeneFehlermeldung: true });
   const ausleihenDaten = useAusleihen(true);
   const aufraeumen = useAufraeumen();
   const [bearbeiten, setBearbeiten] = useState(false);
@@ -103,7 +102,30 @@ export function IfcoDetailPage() {
   return (
     <Stack maw={900}>
       {zurueck}
-      <Group justify="space-between" wrap="nowrap" align="flex-start" gap={4}>
+      <TitelZeile
+        aktionen={
+          <DetailAktionen
+            bearbeiten={{ onClick: () => setBearbeiten(true), sichtbar: darfVerwalten }}
+            label={`Aktionen für ${ifco.name}`}
+            aktionen={[
+              {
+                text: ifco.archiviert ? 'Wiederherstellen' : 'Archivieren',
+                icon: ifco.archiviert ? <IconArchiveOff size={18} /> : <IconArchive size={18} />,
+                onClick: () => archivMutation.mutate(!ifco.archiviert),
+                sichtbar: darfVerwalten,
+                trenner: true,
+              },
+              {
+                text: 'Löschen',
+                icon: <IconTrash size={18} />,
+                color: 'red',
+                onClick: () => setLoeschen(true),
+                sichtbar: darfVerwalten,
+              },
+            ]}
+          />
+        }
+      >
         <Stack gap={4} style={{ minWidth: 0 }}>
           <Title order={2} style={{ overflowWrap: 'anywhere' }}>
             {ifco.name}
@@ -139,32 +161,7 @@ export function IfcoDetailPage() {
             </Group>
           )}
         </Stack>
-        <AktionsMenue
-          label={`Aktionen für ${ifco.name}`}
-          aktionen={[
-            {
-              text: 'Bearbeiten',
-              icon: <IconEdit size={18} />,
-              onClick: () => setBearbeiten(true),
-              sichtbar: darfVerwalten,
-            },
-            {
-              text: ifco.archiviert ? 'Wiederherstellen' : 'Archivieren',
-              icon: ifco.archiviert ? <IconArchiveOff size={18} /> : <IconArchive size={18} />,
-              onClick: () => archivMutation.mutate(!ifco.archiviert),
-              sichtbar: darfVerwalten,
-              trenner: true,
-            },
-            {
-              text: 'Löschen',
-              icon: <IconTrash size={18} />,
-              color: 'red',
-              onClick: () => setLoeschen(true),
-              sichtbar: darfVerwalten,
-            },
-          ]}
-        />
-      </Group>
+      </TitelZeile>
 
       {aufraeumen.aktion && !ifco.archiviert && (
         <IfcoAufraeumen ifcoId={ifco.id} f={aufraeumen.fertig.get(ifco.id)} />

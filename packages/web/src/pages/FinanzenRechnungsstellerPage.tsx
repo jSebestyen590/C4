@@ -23,6 +23,7 @@ import { jsonOderFehler, useRechnungssteller } from '../finanzenDaten';
 import { HILFE } from '../finanzenHilfe';
 import { InfoHinweis } from '../InfoHinweis';
 import { fehlerText } from '../warenApi';
+import { RechnungsstellerZuordnungen } from '../RechnungsstellerZuordnungen';
 import { ZurueckLink } from '../ZurueckLink';
 
 /** Stammdaten of the Rechnungssteller: add, edit (name, USt-IdNr., Steuernummer) and archive inline. */
@@ -32,8 +33,9 @@ export function FinanzenRechnungsstellerPage() {
   const { can } = useAuth();
   const darf = can('finanzen:buchen');
   const [archiviert, setArchiviert] = useState(false);
-  const liste = useRechnungssteller(archiviert);
+  const liste = useRechnungssteller(archiviert, { eigeneFehlermeldung: true });
   const [neu, setNeu] = useState('');
+  const [zuordnungenVon, setZuordnungenVon] = useState<RechnungsstellerDto | null>(null);
   const [bearbeiten, setBearbeiten] = useState<{
     id: string;
     name: string;
@@ -110,7 +112,14 @@ export function FinanzenRechnungsstellerPage() {
             onChange={(e) => setBearbeiten({ ...bearbeiten, steuernummer: e.currentTarget.value })}
           />
         </SimpleGrid>
-        <Group gap="xs">
+        <Group grow preventGrowOverflow={false}>
+          <Button
+            variant="default"
+            leftSection={<IconX size={18} />}
+            onClick={() => setBearbeiten(null)}
+          >
+            Abbrechen
+          </Button>
           <Button
             leftSection={<IconCheck size={18} />}
             onClick={() => sichern(bearbeiten)}
@@ -118,13 +127,6 @@ export function FinanzenRechnungsstellerPage() {
             disabled={bearbeiten.name.trim() === ''}
           >
             Speichern
-          </Button>
-          <Button
-            variant="default"
-            leftSection={<IconX size={18} />}
-            onClick={() => setBearbeiten(null)}
-          >
-            Abbrechen
           </Button>
         </Group>
       </Stack>
@@ -145,37 +147,47 @@ export function FinanzenRechnungsstellerPage() {
             </Text>
           )}
         </Stack>
-        {darf && (
-          <Group gap="xs" wrap="nowrap">
-            <ActionIcon
-              size={42}
-              variant="default"
-              aria-label={`${r.name} bearbeiten`}
-              onClick={() =>
-                setBearbeiten({
-                  id: r.id,
-                  name: r.name,
-                  ustId: r.ustId ?? '',
-                  steuernummer: r.steuernummer ?? '',
-                })
-              }
-            >
-              <IconPencil size={20} />
-            </ActionIcon>
-            <Button
-              variant="default"
-              onClick={() => speichern.mutate({ id: r.id, archiviert: !r.archiviert })}
-            >
-              {r.archiviert ? 'Wiederherstellen' : 'Archivieren'}
-            </Button>
-          </Group>
-        )}
+        <Group gap="xs" wrap="wrap" justify="flex-end">
+          <Button
+            variant="default"
+            disabled={r.zuordnungAnzahl === 0}
+            onClick={() => setZuordnungenVon(r)}
+          >
+            Zuordnungen ({r.zuordnungAnzahl})
+          </Button>
+          {darf && (
+            <Group gap="xs" wrap="nowrap">
+              <ActionIcon
+                size={42}
+                variant="default"
+                aria-label={`${r.name} bearbeiten`}
+                onClick={() =>
+                  setBearbeiten({
+                    id: r.id,
+                    name: r.name,
+                    ustId: r.ustId ?? '',
+                    steuernummer: r.steuernummer ?? '',
+                  })
+                }
+              >
+                <IconPencil size={20} />
+              </ActionIcon>
+              <Button
+                variant="default"
+                loading={speichern.isPending && speichern.variables?.id === r.id}
+                onClick={() => speichern.mutate({ id: r.id, archiviert: !r.archiviert })}
+              >
+                {r.archiviert ? 'Wiederherstellen' : 'Archivieren'}
+              </Button>
+            </Group>
+          )}
+        </Group>
       </Group>
     );
 
   return (
     <Stack maw={700}>
-      <ZurueckLink to="/finanzen/belege">Belege</ZurueckLink>
+      <ZurueckLink to="/finanzen">Finanzen</ZurueckLink>
       <Group gap={4}>
         <Title order={2}>Rechnungssteller</Title>
         <InfoHinweis feld="Rechnungssteller" text={HILFE.belege.rechnungssteller} />
@@ -184,7 +196,7 @@ export function FinanzenRechnungsstellerPage() {
         <Group align="flex-start" wrap="nowrap">
           <TextInput
             style={{ flex: 1 }}
-            aria-label="Neuer Rechnungssteller"
+            aria-label="Rechnungssteller anlegen"
             placeholder="Name des neuen Rechnungsstellers"
             value={neu}
             maxLength={120}
@@ -210,6 +222,13 @@ export function FinanzenRechnungsstellerPage() {
       {liste.isError && <Alert color="red">Die Liste konnte nicht geladen werden.</Alert>}
       {liste.data && liste.data.length === 0 && (
         <Text c="dimmed">Noch keine Rechnungssteller.</Text>
+      )}
+      {zuordnungenVon && (
+        <RechnungsstellerZuordnungen
+          rechnungssteller={zuordnungenVon}
+          darfLoeschen={darf}
+          onClose={() => setZuordnungenVon(null)}
+        />
       )}
       {liste.data && liste.data.length > 0 && (
         <Paper withBorder p="md">

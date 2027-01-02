@@ -53,6 +53,7 @@ export function usePushGeraet() {
   const api = useApi();
   const qc = useQueryClient();
   const status = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: pushKeys.status,
     queryFn: () =>
       pushStatus(

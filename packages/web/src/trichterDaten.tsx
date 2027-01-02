@@ -26,6 +26,7 @@ export const trichterInvalidieren = (qc: QueryClient) =>
 export function useTrichterListe(mitArchiv = false) {
   const api = useApi();
   return useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: trichterKeys.liste(mitArchiv),
     queryFn: async () =>
       (await unwrap(
@@ -38,6 +39,7 @@ export function useTrichterListe(mitArchiv = false) {
 export function useTrichterUebersicht(jahr: string) {
   const api = useApi();
   return useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: trichterKeys.uebersicht(jahr),
     queryFn: async () =>
       (await unwrap(
@@ -51,6 +53,7 @@ export function useDurchgaenge() {
   const api = useApi();
   return useInfiniteQuery({
     queryKey: trichterKeys.durchgaenge,
+    meta: { eigeneFehlermeldung: true },
     initialPageParam: null as string | null,
     queryFn: async ({ pageParam }) =>
       (await unwrap(

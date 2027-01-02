@@ -23,7 +23,7 @@ import { MonitorTypFormular } from './MonitorTypFormular';
 export function TypenTab() {
   const api = useApi();
   const qc = useQueryClient();
-  const { data: typen = [], isLoading, error } = useMonitorTypen();
+  const { data: typen = [], isLoading, error } = useMonitorTypen({ eigeneFehlermeldung: true });
   const [archiv, setArchiv] = useState(false);
   const [formular, setFormular] = useState<{ typ?: MonitorTypDto } | null>(null);
 
@@ -84,7 +84,7 @@ export function TypenTab() {
               <ActionIcon
                 variant="default"
                 size="input-md"
-                aria-label={t.archiviert ? `${t.name} reaktivieren` : `${t.name} archivieren`}
+                aria-label={t.archiviert ? `${t.name} wiederherstellen` : `${t.name} archivieren`}
                 loading={archivieren.isPending && archivieren.variables?.id === t.id}
                 onClick={() => archivieren.mutate(t)}
               >

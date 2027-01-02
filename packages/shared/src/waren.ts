@@ -9,8 +9,11 @@ import {
   parentIdSchema,
   zeitpunktSchema,
 } from './bausteine';
+import { centAnzeigen } from './geld';
 import { ifcoPlatzMasseSchema, type IfcoPlatzMasse } from './ifco';
 import { datumSchema } from './schemas';
+
+export { centAnzeigen };
 
 export const MHD_ARTEN = ['keins', 'tag', 'monat'] as const;
 export type MhdArt = (typeof MHD_ARTEN)[number];
@@ -679,13 +682,6 @@ export function pfandGesamtCent(gebinde: Gebinde, alle: Gebinde[]): number | nul
   return (
     (gebinde.pfandCent ?? 0) + (unter ? (gebinde.unterAnzahl ?? 0) * (unter.pfandCent ?? 0) : 0)
   );
-}
-
-/** `310` -> `3,10 €` */
-export function centAnzeigen(cent: number): string {
-  return new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' })
-    .format(cent / 100)
-    .replaceAll(String.fromCharCode(160), ' ');
 }
 
 /** `0,5l`, `0,33l`, `6 Stk`; empty for an Obergebinde. */

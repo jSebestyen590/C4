@@ -23,7 +23,6 @@ const entwurf: KassenEntwurf = {
   ist: { 100: 3 },
   erloesWahl: null,
   zielWahl: 'z',
-  transferEingabe: null,
   nachschub: { 100: { fachId: 't', stueck: 25 } },
   eventEingabe: { e1: 500 },
   schluessel: null,

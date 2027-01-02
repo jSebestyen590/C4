@@ -11,6 +11,15 @@ import { MITGLIED_STATI, type MitgliedStatus } from './status';
 export const BUCH_ZEILEN_MAX = 500;
 const STRICHE_MAX = 10_000;
 const CENT_MAX = 100_000_00;
+/** Largest opening balance (debt or credit) of a page. */
+export const BUCH_ANFANGSSALDO_MAX = CENT_MAX;
+
+/** Signed cent: positive = credit, negative = debt. */
+const anfangssaldo = z
+  .number('Bitte gib einen Betrag an.')
+  .int('Der Anfangssaldo muss ganze Cent sein.')
+  .min(-CENT_MAX, 'Der Anfangssaldo ist zu hoch.')
+  .max(CENT_MAX, 'Der Anfangssaldo ist zu hoch.');
 
 // ----- Pure logic
 
@@ -139,6 +148,7 @@ export const buchSeiteEingabeSchema = z
       .max(100, 'Höchstens 100 Zeichen erlaubt.')
       .nullish()
       .transform((v) => (v ? v : null)),
+    anfangssaldoCent: anfangssaldo.nullish(),
   })
   .refine((v) => !!v.mitgliedSub !== !!v.externName, {
     message: 'Bitte wähle entweder ein Mitglied oder gib einen externen Namen an.',
@@ -148,8 +158,15 @@ export const buchSeiteEingabeSchema = z
     nummer: v.nummer,
     mitgliedSub: v.mitgliedSub || null,
     externName: v.externName,
+    anfangssaldoCent: v.anfangssaldoCent || null,
   }));
 export type BuchSeiteEingabe = z.output<typeof buchSeiteEingabeSchema>;
+
+/** Body of `POST /api/buch/seiten/:id/anfangssaldo`. */
+export const buchAnfangssaldoSchema = z.object({
+  idempotenzSchluessel,
+  anfangssaldoCent: anfangssaldo.refine((v) => v !== 0, 'Der Anfangssaldo darf nicht 0 sein.'),
+});
 
 /** Body of `POST /api/buch/seiten/:id/nummer` and `/reaktivieren`. */
 export const buchNummerSchema = z.object({
@@ -228,8 +245,12 @@ export interface BuchTarifDto {
   erstelltAm: string;
 }
 
+/** Kind of a Buch entry: normal entry or carried-over balance (Anfangssaldo). */
+export type BuchEintragArt = 'eintrag' | 'uebertrag';
+
 export interface BuchEintragDto {
   id: string;
+  art: BuchEintragArt;
   abrechnungId: string | null;
   /** This entry reverses the entry with the given id. */
   stornoVon: string | null;
@@ -294,6 +315,11 @@ export interface BuchRanglisteDto {
   rangliste: BuchRanglisteZeileDto[];
   /** Years with entries, newest first. */
   jahre: number[];
+}
+
+export interface BuchLetzteAbrechnungDto {
+  /** ISO timestamp of the latest Abrechnung; null when there is none yet. */
+  erstelltAm: string | null;
 }
 
 export interface BuchAbrechnungErgebnisDto {

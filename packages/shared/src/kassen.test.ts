@@ -15,6 +15,8 @@ import {
   rollenText,
   transferVorschlag,
   type KassenRechnungEingabe,
+  gesperrteKassen,
+  kassenzaehlungOffen,
 } from './kassen';
 
 const st = (...p: [number, number][]) =>
@@ -451,5 +453,34 @@ describe('Einnahme eines Events je Kasse', () => {
       unvollstaendig: false,
     });
     expect(eventKassenSumme([])).toEqual({ summeCent: 0, unvollstaendig: false });
+  });
+});
+
+describe('gesperrteKassen', () => {
+  const z = (kontoId: string, tag: number) => ({
+    kontoId,
+    eventBeginn: `2027-01-0${tag}T18:00:00.000Z`,
+  });
+
+  it('sperrt nur Kassen, die bei einem strikt späteren Event gezählt wurden', () => {
+    const zaehlungen = [z('a', 4), z('a', 6), z('a', 7), z('b', 5), z('c', 4)];
+    expect(gesperrteKassen('2027-01-05T18:00:00.000Z', zaehlungen)).toEqual(['a']);
+    expect(gesperrteKassen(new Date('2027-01-07T18:00:00.000Z'), zaehlungen)).toEqual([]);
+    expect(gesperrteKassen('2027-01-01T18:00:00.000Z', [])).toEqual([]);
+  });
+});
+
+describe('kassenzaehlungOffen', () => {
+  const ende = '2027-01-05T22:00:00.000Z';
+  const grenze = Date.parse('2027-01-12T22:00:00.000Z');
+
+  it('erlaubt das Zählen bis einschließlich sieben Tage nach dem Ende', () => {
+    expect(kassenzaehlungOffen(ende, Date.parse(ende))).toBe(true);
+    expect(kassenzaehlungOffen(ende, grenze)).toBe(true);
+    expect(kassenzaehlungOffen(ende, grenze + 1)).toBe(false);
+  });
+
+  it('erlaubt das Zählen vor dem Event', () => {
+    expect(kassenzaehlungOffen(new Date(ende), 0)).toBe(true);
   });
 });

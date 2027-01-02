@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type DurchgaengeSeiteDto, type TrichterUebersichtDto } from '@c4/shared';
 import { makeApp, bearer } from '../test/appTestHelfer';
 
 describe('trichter', () => {
+  afterEach(() => vi.useRealTimers());
   const json = (token: string, method: string, body?: unknown) => ({
     method,
     headers: { ...bearer(token), 'content-type': 'application/json' },
@@ -188,6 +189,8 @@ describe('trichter', () => {
   });
 
   it('lists Durchgänge page by page with darfLoeschen', async () => {
+    // Entries of last year are refused, so 22 hours back must stay within the year.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-06-15T12:00:00Z') });
     const t = await setup();
     // Seconds apart, so on January 1st the entries don't fall into the closed previous year.
     const jetzt = Date.now();

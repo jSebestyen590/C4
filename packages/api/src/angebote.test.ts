@@ -97,17 +97,19 @@ describe('suche', () => {
     ]);
     await s.abrufErfolg(await s.abrufStarten('hit'), [eingabe(4, 'Müller Vollmilch')]);
     expect(
-      (await s.suche('vollmilch bio', ['selgros', 'hit'])).map((a) => a.marktArtikelId),
+      (await s.suche('vollmilch bio', ['selgros', 'hit'], '2000-01-01')).map(
+        (a) => a.marktArtikelId,
+      ),
     ).toEqual(['2']);
-    expect(await s.suche('vollmilch', ['hit'])).toHaveLength(1);
-    expect(await s.suche('mueller', ['hit'])).toHaveLength(1);
-    expect(await s.suche('  ', ['hit'])).toEqual([]);
+    expect(await s.suche('vollmilch', ['hit'], '2000-01-01')).toHaveLength(1);
+    expect(await s.suche('mueller', ['hit'], '2000-01-01')).toHaveLength(1);
+    expect(await s.suche('  ', ['hit'], '2000-01-01')).toEqual([]);
   });
 
   it('returns at most 100 hits, cheapest first', async () => {
     const s = createFakeAngebotStore();
     await s.abrufErfolg(await s.abrufStarten('selgros'), viele(150));
-    const r = await s.suche('artikel', ['selgros']);
+    const r = await s.suche('artikel', ['selgros'], '2000-01-01');
     expect(r).toHaveLength(100);
     expect(r[0]!.preisCent).toBe(100);
   });

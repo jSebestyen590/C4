@@ -230,7 +230,7 @@ export function DienstEintragenModal({
         {modus === 'extern' &&
           (neu ? (
             <Stack gap="xs">
-              <Text fw={600}>Neue externe Person</Text>
+              <Text fw={600}>Externe Person anlegen</Text>
               <TextInput
                 label="Name"
                 value={neuWerte.name}
@@ -284,7 +284,7 @@ export function DienstEintragenModal({
                 ta="left"
                 onClick={() => setNeu(true)}
               >
-                Neue externe Person anlegen
+                Externe Person anlegen
               </Anchor>
             </Stack>
           ))}

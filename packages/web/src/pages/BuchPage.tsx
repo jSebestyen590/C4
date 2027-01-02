@@ -11,7 +11,7 @@ export function BuchPage() {
   const meine = useBuchMeine();
   return (
     <Stack maw={720}>
-      <Title order={2}>Buch</Title>
+      <Title order={2}>Mein Buch</Title>
       {meine.isPending && <Loader m="md" aria-label="Dein Buch wird geladen" />}
       {meine.isError && <Alert color="red">Dein Buch konnte nicht geladen werden.</Alert>}
       {meine.data && meine.data.seiten.length === 0 && (
@@ -37,10 +37,24 @@ export function BuchPage() {
               </Text>
               <Text size="sm" c="dimmed">
                 <BuchInhaber seite={s} verlinken={false} />
-                {s.tarif
-                  ? ` · Strich ${centAnzeigen(s.tarif.strichwertCent)} · Überzug bis ${centAnzeigen(s.tarif.maxUeberzugCent)}`
-                  : ' · Noch kein Tarif hinterlegt'}
+                {!s.tarif && ' · Noch kein Tarif hinterlegt'}
               </Text>
+              {s.tarif && (
+                <Group gap="md">
+                  <Group gap={2}>
+                    <Text size="sm" c="dimmed">
+                      Strich {centAnzeigen(s.tarif.strichwertCent)}
+                    </Text>
+                    <InfoHinweis feld="Strich" text={HILFE.buch.strich} />
+                  </Group>
+                  <Group gap={2}>
+                    <Text size="sm" c="dimmed">
+                      Überzug bis {centAnzeigen(s.tarif.maxUeberzugCent)}
+                    </Text>
+                    <InfoHinweis feld="Überzug" text={HILFE.buch.ueberzug} />
+                  </Group>
+                </Group>
+              )}
             </Stack>
           </Paper>
           <Title order={3}>Verlauf</Title>

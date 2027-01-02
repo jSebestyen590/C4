@@ -51,6 +51,7 @@ import { PosteingangMailKopf } from '../PosteingangMailKopf';
 import { posteingangPfad } from '../posteingangLogik';
 import { BelegPostenTabellen, type PostenBetraege } from '../BelegPostenTabellen';
 import { BelegNeueWare } from '../BelegNeueWare';
+import { BelegWareBearbeiten } from '../BelegWareBearbeiten';
 import { FeldZeile } from '../FeldZeile';
 import {
   blurWaehltMarkierte,
@@ -64,6 +65,7 @@ import {
 import { useAuth } from '../auth';
 import { BelegPostenZeile } from '../BelegPostenZeile';
 import { BelegBuchenDialog } from '../BelegBuchenDialog';
+import { WareZuordnenDialog } from '../WareZuordnenDialog';
 import { BelegDateiFeld } from '../BelegDatei';
 import { BelegERechnung } from '../BelegERechnung';
 import {
@@ -84,7 +86,11 @@ import {
   privatCentVon,
   privatAlleZuruecknehmen,
   privatUmschalten,
+  gemerkteZuordnungen,
   vorschlagUebernehmen,
+  wareZuordnen,
+  gebindeNachWareBearbeitung,
+  zuordnungMerkenUmschalten,
   neuerPosten,
   POSTEN_REIHENFOLGE,
   postenHinzufuegen,
@@ -124,7 +130,7 @@ import { StueckelungFeld } from '../StueckelungFeld';
 import { HINWEIS_DAUER_MS } from '../gebuchtHinweis';
 import { lokalIstNeuer, lokalLesen, lokalLoeschen, lokalSpeichern } from '../entwurfSpeicher';
 import { dropdownOffen, enterWeiter, useVerwerfenWarnung } from '../useVerwerfenWarnung';
-import { ApiFehler, fehlerText } from '../warenApi';
+import { ApiFehler, fehlerAnzeigen, fehlerText, pruefen } from '../warenApi';
 import { ZurueckLink } from '../ZurueckLink';
 
 type Speicherstand = 'gespeichert' | 'ungespeichert' | 'speichert' | 'fehler';
@@ -199,6 +205,7 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
     lg: { position: 'sticky' as const, top: 16 },
   });
   const entwurf = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: finanzenKeys.belegEntwurf(id),
     enabled: !!id && !erledigt,
     // Always load fresh when the page opens (a cached copy may predate the last save); changes made on
@@ -226,6 +233,7 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
   const [dialog, setDialog] = useState(false);
   const [warnungen, setWarnungen] = useState<BelegWarnungDto[]>([]);
   const [verwerfen, setVerwerfen] = useState(false);
+  const [wareZuordnenKey, setWareZuordnenKey] = useState<string | null>(null);
   const [einreichungVerwerfen, setEinreichungVerwerfen] = useState(false);
   // Search text of the Rechnungssteller select (controlled, like the Ware search).
   const [rsSuche, setRsSuche] = useState('');
@@ -244,9 +252,15 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
   };
   // "Neue Ware anlegen": the row (item key) and the typed name.
   const [neueWare, setNeueWare] = useState<{ key: string; name: string } | null>(null);
+  // "Ware bearbeiten" of an item: the Ware as it was when the form opened (to tell a new Gebinde apart).
+  const [wareBearbeiten, setWareBearbeiten] = useState<{ key: string; ware: BelegWareDto } | null>(
+    null,
+  );
   const { can } = useAuth();
   const timer = useRef<number | undefined>(undefined);
   const kette = useRef<Promise<unknown>>(Promise.resolve());
+  // Set while (and after) the draft is discarded: no save may start then.
+  const verwirft = useRef(false);
   const wurzel = useRef<HTMLDivElement>(null);
   const theme = useMantineTheme();
   // From md: three item tables; below: item cards.
@@ -280,6 +294,7 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
 
   const speichernJetzt = (): Promise<boolean> => {
     window.clearTimeout(timer.current);
+    if (verwirft.current) return Promise.resolve(false);
     const lauf = kette.current.then(async () => {
       const f = formRef.current;
       if (!f) return true;
@@ -313,7 +328,7 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
           entwurfId.current = neu.id;
           lokalLoeschen(NEU);
           if (formRef.current !== f) lokalSpeichern(lokalSchluessel(neu.id), formRef.current);
-          if (!verlassen.current)
+          if (!verlassen.current && !verwirft.current)
             warnung.ohneWarnung(() => void navigate(belegEntwurfPfad(neu.id), { replace: true }));
         }
         setSpeicherFehler(null);
@@ -376,6 +391,62 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
     timer.current = window.setTimeout(() => void speichernJetzt(), AUTOSPEICHERN_MS);
   };
   useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  /**
+   * Discards the draft without racing the autosave: a running save finishes first, no new one starts.
+   * If the request fails, autosave resumes and what is not saved yet is saved again.
+   */
+  const ohneAutospeichern = async (verwerfenAnfrage: (id: string) => Promise<unknown>) => {
+    verwirft.current = true;
+    window.clearTimeout(timer.current);
+    try {
+      await kette.current;
+      // Read the id only now: the save just awaited may have set it. Without one there is nothing
+      // to discard on the server.
+      if (entwurfId.current) await verwerfenAnfrage(entwurfId.current);
+    } catch (e) {
+      verwirft.current = false;
+      void speichernJetzt();
+      throw e;
+    }
+  };
+
+  /** Cleans up after the draft was discarded; the next navigation is not blocked. */
+  const verworfen = () => {
+    lokalLoeschen(NEU, lokalSchluessel(entwurfId.current ?? ''));
+    warnung.abgeschlossen();
+    void qc.invalidateQueries({
+      queryKey: finanzenKeys.alle,
+      predicate: (q) => q.queryKey[1] !== 'belegEntwurf',
+    });
+    setErledigt(true);
+    qc.removeQueries({ queryKey: ['finanzen', 'belegEntwurf'] });
+  };
+
+  const entwurfLoeschen = () =>
+    ohneAutospeichern(async (entwurfsId) =>
+      unwrap(await api.finanzen['beleg-entwuerfe'][':id'].$delete({ param: { id: entwurfsId } })),
+    );
+
+  /** „Entwurf verwerfen“ before the draft is known: a running first save may still create it. */
+  const neuenEntwurfVerwerfen = async () => {
+    if (verwirft.current) return;
+    try {
+      await entwurfLoeschen();
+    } catch (e) {
+      notifications.show({
+        color: 'red',
+        message: fehlerText(e, 'Der Entwurf konnte nicht verworfen werden.'),
+      });
+      // The save created the draft but its navigation was held back: catch up.
+      const angelegt = entwurfId.current;
+      if (angelegt)
+        warnung.ohneWarnung(() => void navigate(belegEntwurfPfad(angelegt), { replace: true }));
+      return;
+    }
+    verworfen();
+    void navigate('/finanzen/belege', { replace: true });
+  };
 
   const buchen = useMutation({
     meta: { eigeneFehlermeldung: true },
@@ -499,6 +570,7 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
       ? form.datei
       : null;
   const lesen = useQuery({
+    meta: { eigeneFehlermeldung: true },
     queryKey: ['finanzen', 'e-rechnung-lesen', leseDatei?.sha256 ?? null],
     enabled: !!leseDatei,
     staleTime: 5 * 60_000,
@@ -532,19 +604,49 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
     if (gefuelltePosten(f.posten).length === 0) vorschlagAnwenden(eRechnung);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [eRechnung]);
+  // 409 of creating: the name belongs to an archived Rechnungssteller, offer to restore it.
+  const [archivierterId, setArchivierterId] = useState<string | null>(null);
   const rsAusRechnung = useMutation({
     meta: { eigeneFehlermeldung: true },
-    mutationFn: async (n: NeuerRechnungssteller) =>
-      jsonOderFehler<{ id: string }>(
-        await api.finanzen.rechnungssteller.$post({
-          json: { name: n.name, ustId: n.ustId, steuernummer: n.steuernummer },
-        }),
-      ),
+    mutationFn: async (n: NeuerRechnungssteller) => {
+      setArchivierterId(null);
+      const res = await api.finanzen.rechnungssteller.$post({
+        json: { name: n.name, ustId: n.ustId, steuernummer: n.steuernummer },
+      });
+      if (res.status === 409) {
+        const body = (await res.clone().json()) as {
+          archivierterRechnungssteller?: { id?: unknown };
+        } | null;
+        const id = body?.archivierterRechnungssteller?.id;
+        if (typeof id === 'string') setArchivierterId(id);
+      }
+      return jsonOderFehler<{ id: string }>(res);
+    },
     onSuccess: async ({ id: neu }) => {
       await qc.invalidateQueries({ queryKey: ['finanzen', 'rechnungssteller'] });
       void qc.invalidateQueries({ queryKey: ['finanzen', 'e-rechnung-lesen'] });
       aendern((f) => ({ ...f, rechnungsstellerId: neu }));
     },
+  });
+
+  const rsAktivieren = useMutation({
+    meta: { eigeneFehlermeldung: true },
+    mutationFn: async (id: string) => {
+      await pruefen(
+        await api.finanzen.rechnungssteller[':id'].$patch({
+          param: { id },
+          json: { archiviert: false },
+        }),
+      );
+      return id;
+    },
+    onSuccess: async (id) => {
+      await qc.invalidateQueries({ queryKey: ['finanzen', 'rechnungssteller'] });
+      void qc.invalidateQueries({ queryKey: ['finanzen', 'e-rechnung-lesen'] });
+      setArchivierterId(null);
+      aendern((f) => ({ ...f, rechnungsstellerId: id }));
+    },
+    onError: fehlerAnzeigen,
   });
 
   if (!form) {
@@ -617,6 +719,27 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
       return { ...f, posten: 'art' in patch ? postenSortieren(posten) : posten };
     });
   };
+  const wareZuordnenPosition = (() => {
+    const index = form.posten.find((p) => p.key === wareZuordnenKey)?.eRechnungPosition;
+    return index == null ? undefined : eRechnung?.modell?.positionen[index];
+  })();
+  const wareZuordnenAnwenden = (
+    key: string,
+    position: NonNullable<typeof wareZuordnenPosition>,
+    wareId: string,
+    gebindeId: string,
+  ) => {
+    const ware = (belegWaren.data ?? []).find((w) => w.id === wareId);
+    if (!ware) return;
+    aendern((f) => ({
+      ...f,
+      posten: postenSortieren(
+        f.posten.map((p) => (p.key === key ? wareZuordnen(p, position, ware, gebindeId) : p)),
+      ),
+    }));
+    setWareZuordnenKey(null);
+  };
+  const zuordnungMerken = (key: string) => aendern((f) => zuordnungMerkenUmschalten(f, key));
   const postenEntfernen = (key: string) =>
     aendern((f) => {
       const rest = f.posten.filter((x) => x.key !== key);
@@ -629,6 +752,25 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
     postenAendern(key, warePatch(waren, aufwand, ware.id, saetzeAm));
     fokusAnzahl(key);
   };
+  // A Ware edited in the Beleg: reload the list, then select a Gebinde added meanwhile in the item (see
+  // `gebindeNachWareBearbeitung`).
+  const wareBearbeitet = async (key: string, vorher: BelegWareDto) => {
+    await qc.invalidateQueries({ queryKey: finanzenKeys.belegWaren });
+    const nachher = (qc.getQueryData<BelegWareDto[]>(finanzenKeys.belegWaren) ?? []).find(
+      (w) => w.id === vorher.id,
+    );
+    const p = form.posten.find((x) => x.key === key);
+    if (!p) return;
+    const patch = gebindeNachWareBearbeitung(vorher, nachher, p.gebindeId, p);
+    if (patch) postenAendern(key, patch);
+  };
+  const wareBearbeitenFn = can('waren:verwalten')
+    ? (key: string) => {
+        const p = form.posten.find((x) => x.key === key);
+        const ware = (belegWaren.data ?? []).find((w) => w.id === p?.wareId);
+        if (ware) setWareBearbeiten({ key, ware });
+      }
+    : undefined;
   const postenHinzu = (art: BelegPostenArt = 'ware') => {
     const neu = neuerPosten(
       form.posten.filter((p) => p.art === art).at(-1)?.steuersatz ??
@@ -696,7 +838,7 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
       <Stack>
         <ZurueckLink to="/finanzen/belege">Belege</ZurueckLink>
         <Group justify="space-between" align="flex-end" wrap="wrap">
-          <Title order={2}>{id ? 'Beleg-Entwurf' : 'Neuer Beleg'}</Title>
+          <Title order={2}>{id ? 'Beleg-Entwurf' : 'Beleg anlegen'}</Title>
           {(id || stand !== 'gespeichert') && (
             <Text size="sm" c={stand === 'fehler' ? 'red' : 'dimmed'} role="status">
               {SPEICHER_TEXT[stand]}
@@ -937,6 +1079,7 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
                       eRechnung.modell!,
                       i,
                       eRechnungKategorieId(f, eRechnung.kategorieId),
+                      eRechnung.zuordnungen,
                     ),
                   )
                 }
@@ -947,6 +1090,7 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
                       f,
                       eRechnung.modell!,
                       eRechnungKategorieId(f, eRechnung.kategorieId),
+                      eRechnung.zuordnungen,
                     ),
                   )
                 }
@@ -957,6 +1101,9 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
                 }
                 anlegenLaeuft={rsAusRechnung.isPending}
                 anlegenFehler={rsAusRechnung.isError ? fehlerText(rsAusRechnung.error) : null}
+                archivierterId={archivierterId}
+                onArchivierungAufheben={(id) => rsAktivieren.mutate(id)}
+                aufhebenLaeuft={rsAktivieren.isPending}
               />
             )}
 
@@ -995,6 +1142,9 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
                   versucht={versucht}
                   eigenbeleg={eigenbeleg}
                   onNeueWare={neueWareFn}
+                  onZuordnungMerken={zuordnungMerken}
+                  onWareZuordnen={eRechnung?.modell ? setWareZuordnenKey : undefined}
+                  onWareBearbeiten={wareBearbeitenFn}
                   onAendern={postenAendern}
                   onEntfernen={postenEntfernen}
                 />
@@ -1016,6 +1166,11 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
                       versucht={versucht}
                       kannEntfernen={form.posten.length > 1}
                       onNeueWare={neueWareFn}
+                      onZuordnungMerken={() => zuordnungMerken(p.key)}
+                      onWareZuordnen={
+                        eRechnung?.modell ? () => setWareZuordnenKey(p.key) : undefined
+                      }
+                      onWareBearbeiten={wareBearbeitenFn && (() => wareBearbeitenFn(p.key))}
                       onAendern={(patch) => postenAendern(p.key, patch)}
                       onEntfernen={() => postenEntfernen(p.key)}
                     />
@@ -1200,7 +1355,7 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
                     spalten={[
                       {
                         id: 'ab',
-                        label: berechnung.summe < 0 ? 'Abgang (zurückgegeben)' : 'Abgang (gegeben)',
+                        label: berechnung.summe < 0 ? 'Raus (zurückgegeben)' : 'Raus (gegeben)',
                         value: form.gegeben,
                         onChange: (m) => aendern((f) => ({ ...f, gegeben: m })),
                         richtung: 'ab',
@@ -1208,7 +1363,7 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
                       },
                       {
                         id: 'zu',
-                        label: berechnung.summe < 0 ? 'Eingang (erhalten)' : 'Wechselgeld',
+                        label: berechnung.summe < 0 ? 'Rein (erhalten)' : 'Wechselgeld',
                         value: form.wechselgeld,
                         onChange: (m) => aendern((f) => ({ ...f, wechselgeld: m })),
                         richtung: 'zu',
@@ -1247,7 +1402,7 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
                 {eingereicht ? (
                   <Button
                     type="button"
-                    variant="subtle"
+                    variant="light"
                     color="red"
                     onClick={() => setEinreichungVerwerfen(true)}
                   >
@@ -1257,7 +1412,7 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
                   <Button
                     component={Link}
                     to={posteingangPfad(entwurf.data.id)}
-                    variant="subtle"
+                    variant="light"
                     color="red"
                   >
                     Im Posteingang verwerfen
@@ -1265,12 +1420,11 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
                 ) : (
                   <Button
                     type="button"
-                    variant="subtle"
+                    variant="light"
                     color="red"
                     onClick={() => {
                       if (entwurfId.current) return setVerwerfen(true);
-                      lokalLoeschen(NEU);
-                      void navigate('/finanzen/belege');
+                      void neuenEntwurfVerwerfen();
                     }}
                   >
                     Entwurf verwerfen
@@ -1317,6 +1471,12 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
             privatMitglied={
               (mitglieder.data ?? []).find((m) => m.sub === form.privatMitgliedId) ?? null
             }
+            zuordnungen={gemerkteZuordnungen(
+              gefuellt,
+              eRechnung?.modell ?? null,
+              belegWaren.data ?? [],
+              nameVon,
+            )}
             warnungen={warnungen}
             laeuft={buchen.isPending}
             fehler={
@@ -1330,11 +1490,29 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
             onClose={() => setDialog(false)}
           />
         )}
+        {wareZuordnenKey && wareZuordnenPosition && (
+          <WareZuordnenDialog
+            position={wareZuordnenPosition}
+            waren={belegWaren.data ?? []}
+            wareBearbeitenErlaubt={can('waren:verwalten')}
+            onZuordnen={(wareId, gebindeId) =>
+              wareZuordnenAnwenden(wareZuordnenKey, wareZuordnenPosition, wareId, gebindeId)
+            }
+            onClose={() => setWareZuordnenKey(null)}
+          />
+        )}
         {neueWare && (
           <BelegNeueWare
             name={neueWare.name}
             onAngelegt={(ware) => void wareAngelegt(neueWare.key, ware)}
             onClose={() => setNeueWare(null)}
+          />
+        )}
+        {wareBearbeiten && (
+          <BelegWareBearbeiten
+            wareId={wareBearbeiten.ware.id}
+            onGespeichert={() => void wareBearbeitet(wareBearbeiten.key, wareBearbeiten.ware)}
+            onClose={() => setWareBearbeiten(null)}
           />
         )}
         {verwerfen && (
@@ -1343,20 +1521,8 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
             bestaetigenText="Verwerfen"
             onClose={() => setVerwerfen(false)}
             onBestaetigt={async () => {
-              await unwrap(
-                await api.finanzen['beleg-entwuerfe'][':id'].$delete({
-                  param: { id: entwurfId.current! },
-                }),
-              );
-              window.clearTimeout(timer.current);
-              lokalLoeschen(NEU, lokalSchluessel(entwurfId.current ?? ''));
-              warnung.abgeschlossen();
-              void qc.invalidateQueries({
-                queryKey: finanzenKeys.alle,
-                predicate: (q) => q.queryKey[1] !== 'belegEntwurf',
-              });
-              setErledigt(true);
-              qc.removeQueries({ queryKey: ['finanzen', 'belegEntwurf'] });
+              await entwurfLoeschen();
+              verworfen();
               void navigate('/finanzen/belege', { replace: true });
             }}
           >
@@ -1370,21 +1536,15 @@ function BelegSeite({ neuerDurchlauf }: Readonly<{ neuerDurchlauf: () => void }>
           <BelegVerwerfenDialog
             onClose={() => setEinreichungVerwerfen(false)}
             onVerwerfen={async (grund) => {
-              await unwrap(
-                await api.finanzen['beleg-entwuerfe'][':id'].verwerfen.$post({
-                  param: { id: entwurfId.current! },
-                  json: { grund },
-                }),
+              await ohneAutospeichern(async (entwurfsId) =>
+                unwrap(
+                  await api.finanzen['beleg-entwuerfe'][':id'].verwerfen.$post({
+                    param: { id: entwurfsId },
+                    json: { grund },
+                  }),
+                ),
               );
-              window.clearTimeout(timer.current);
-              lokalLoeschen(NEU, lokalSchluessel(entwurfId.current ?? ''));
-              warnung.abgeschlossen();
-              void qc.invalidateQueries({
-                queryKey: finanzenKeys.alle,
-                predicate: (q) => q.queryKey[1] !== 'belegEntwurf',
-              });
-              setErledigt(true);
-              qc.removeQueries({ queryKey: ['finanzen', 'belegEntwurf'] });
+              verworfen();
               notifications.show({ color: 'green', message: 'Der Beleg wurde verworfen.' });
               const weiter = await weiterZu(entwurfId.current);
               if (weiter !== null) neuerDurchlauf();

@@ -21,6 +21,8 @@ import {
   EUER_ZEILEN,
   KONTO_ART_LABELS,
   KONTO_ARTEN,
+  istSystemKonto,
+  saldoUngewoehnlich,
   type KontoDto,
 } from '@c4/shared';
 import { AktionsMenue } from '../AktionsMenue';
@@ -69,7 +71,7 @@ export function FinanzenKontenPage() {
   const [archiv, setArchiv] = useState(false);
   const [formular, setFormular] = useState<{ konto?: KontoDto } | null>(null);
   // Always load the archived accounts too (parent options, names); the switch only filters.
-  const konten = useKonten(true);
+  const konten = useKonten(true, { eigeneFehlermeldung: true });
   const heute = useHeutigeSaetze();
   const namen = useMemo(
     () => new Map((konten.data ?? []).map((k) => [k.id, k.name])),
@@ -103,7 +105,8 @@ export function FinanzenKontenPage() {
           text: k.archiviert ? 'Wiederherstellen' : 'Archivieren',
           icon: k.archiviert ? <IconArchiveOff size={18} /> : <IconArchive size={18} />,
           onClick: () => archivMutation.mutate(k),
-          sichtbar: darfVerwalten,
+          // System accounts are never archived (the API refuses it); restoring is always possible.
+          sichtbar: darfVerwalten && (k.archiviert || !istSystemKonto(k.id)),
           trenner: true,
         },
       ]}
@@ -192,7 +195,11 @@ export function FinanzenKontenPage() {
                     fw={600}
                     component={Link}
                     to={`/finanzen/journal?konto=${encodeURIComponent(k.id)}`}
-                    c={k.saldoGesamtCent < 0 ? 'red' : undefined}
+                    c={
+                      saldoUngewoehnlich(k.art, k.saldoGesamtCent)
+                        ? 'red'
+                        : 'var(--mantine-color-text)'
+                    }
                     style={{ textDecoration: 'none', whiteSpace: 'nowrap' }}
                     aria-label={`Buchungen von ${k.name}, Saldo ${centAnzeigen(k.saldoGesamtCent)}`}
                   >
@@ -263,7 +270,11 @@ export function FinanzenKontenPage() {
                         fw={600}
                         component={Link}
                         to={`/finanzen/journal?konto=${encodeURIComponent(k.id)}`}
-                        c={k.saldoGesamtCent < 0 ? 'red' : undefined}
+                        c={
+                          saldoUngewoehnlich(k.art, k.saldoGesamtCent)
+                            ? 'red'
+                            : 'var(--mantine-color-text)'
+                        }
                         style={{ textDecoration: 'none', ...BETRAG_STIL }}
                         aria-label={`Buchungen von ${k.name}, Saldo ${centAnzeigen(k.saldoGesamtCent)}`}
                       >
