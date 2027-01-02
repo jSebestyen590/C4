@@ -31,6 +31,8 @@ Dialoge und Hinweise, Wörter, Rich-Text und Vollbild-Overlays, Sortieren, Entw�
 - `Combobox` (Listen von Select/MultiSelect/Autocomplete/TagsInput): Auf Touch-Geräten darf die Liste auch offen die Seite wechseln
   (Mantine friert sie sonst beim Öffnen ein) und wird nur so hoch wie der sichtbare Platz (`maxDropdownHeight` im Theme), damit sie nicht hinter der
   Handytastatur liegt. Sie wird auch nicht ausgeblendet, wenn das Feld als verdeckt gilt (`hideDetached: false`; iOS meldet das beim Aufklappen der Tastatur). Wer `comboboxProps.middlewares` oder `maxDropdownHeight` setzt, hebt das auf.
+- `NativeSelect` für kurze, feste Listen in Dialogen am Handy (Vorbild „Kasse“ in `EventKasse.tsx`): Auf dem iPhone gingen dort Taps auf die
+  Optionen eines `Select` verloren (in Chromium mit Touch nicht nachstellbar).
 - Kein `inputMode` an Selects: Nicht durchsuchbare sind `readOnly` und öffnen keine Tastatur, durchsuchbare sollen sie
   am Handy öffnen.
 - 42px-Touch-Ziele für `CloseButton`, `InputClearButton` (aria-label „Leeren“; das Kreuz eines `Select` ist `aria-hidden`, für Specs `clearButtonProps` mit eigenem Namen und `'aria-hidden': false` setzen), `Tabs`, `Switch`, `SegmentedControl`

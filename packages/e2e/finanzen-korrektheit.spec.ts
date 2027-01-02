@@ -275,7 +275,7 @@ test('SumUp-Tag buchen und stornieren', async ({ page, request }) => {
 });
 
 /** Das Event der Kassen-Spec (ein Sonderevent), bei Bedarf neu angelegt. */
-async function kassenEvent(a: Api, titel = KASSEN_EVENT): Promise<string> {
+async function kassenEvent(a: Api, titel = KASSEN_EVENT, stundenHer = 1): Promise<string> {
   const events = await a.get<{ id: string; titel: string | null; abgesagt: boolean }[]>(
     '/api/kalender/events',
     // A Kasse can only be counted until a week after the event.
@@ -288,7 +288,7 @@ async function kassenEvent(a: Api, titel = KASSEN_EVENT): Promise<string> {
     titel,
     beschreibung: '',
     kategorieId: kategorien.find((k) => k.name === 'Sonderevent')!.id,
-    beginn: new Date(Date.now() - 3_600_000).toISOString(),
+    beginn: new Date(Date.now() - stundenHer * 3_600_000).toISOString(),
     ende: new Date(Date.now() + 3_600_000).toISOString(),
     schichten: [],
     teilnahmeStatus: null,
@@ -323,14 +323,14 @@ test('Zwei Kassenabrechnungen für ein Event', async ({ page, request }) => {
       .locator('.mantine-Paper-root')
       .filter({ has: page.getByText(name, { exact: true }) })
       .filter({ hasText: /vorläufig|abgerechnet/ });
+    const abgerechnet = zeile.getByRole('row').filter({ hasText: 'Finanzer:in' });
 
     /** Zählt am Event: je ein Stück der Nennwerte. */
     const zaehle = async (nennwerte: string[], summe: string) => {
       await page.goto(`kalender/events/${eventId}`);
       await page.getByRole('button', { name: 'Kasse zählen', exact: true }).click();
       const d = dialog(page, /Kasse zählen|Zählung speichern\?/);
-      await d.getByRole('combobox', { name: 'Kasse', exact: true }).click();
-      await page.getByRole('option', { name, exact: true }).click();
+      await d.getByRole('combobox', { name: 'Kasse', exact: true }).selectOption({ label: name });
       for (const n of nennwerte) await d.getByRole('textbox', { name: `Anzahl ${n}` }).fill('1');
       await d.getByRole('button', { name: 'Weiter' }).click();
       await expect(d).toContainText(`Zählung über ${summe}`);
@@ -354,14 +354,14 @@ test('Zwei Kassenabrechnungen für ein Event', async ({ page, request }) => {
     };
 
     await zaehle(['5,00 €'], '5,00 €');
-    await expect(zeile).toContainText('vorläufig');
+    await expect(zeile.getByText('vorläufig', { exact: true })).toBeVisible();
     await rechneAb(['5,00 €']);
     await zaehle(['5,00 €', '2,00 €', '1,00 €'], '8,00 €');
     await rechneAb(['5,00 €', '2,00 €', '1,00 €']);
 
     await page.goto(`kalender/events/${eventId}`);
-    await expect(zeile).toContainText('8,00 €');
-    await expect(zeile).toContainText('abgerechnet');
+    await expect(abgerechnet).toContainText('8,00 €');
+    await expect(zeile.getByText('abgerechnet', { exact: true })).toBeVisible();
 
     // Zweite Abrechnung stornieren, alles innerhalb der App: ein Neuladen würde den Cache verwerfen,
     // um dessen Aktualisierung es hier geht.
@@ -384,13 +384,13 @@ test('Zwei Kassenabrechnungen für ein Event', async ({ page, request }) => {
       await page.goBack();
       await expect(page).toHaveURL(new RegExp(`/kalender/events/${eventId}$`), { timeout: 1_000 });
     }).toPass();
-    await expect(zeile).toContainText('5,00 €');
+    await expect(abgerechnet).toContainText('5,00 €');
     expect(await page.evaluate(() => 'e2eOhneNeuladen' in window)).toBe(true);
     expect(Date.now() - gesehen, 'zurück am Event innerhalb von 30 s').toBeLessThan(30_000);
 
     await storniereImJournal(page, buchungen[0]!);
     await page.goto(`kalender/events/${eventId}`);
-    await expect(zeile).toContainText('vorläufig');
+    await expect(zeile.getByText('vorläufig', { exact: true })).toBeVisible();
 
     await page.goto('finanzen/konten');
     await page.getByRole('button', { name: `Aktionen für ${name}` }).click();
@@ -491,6 +491,7 @@ test.describe('am Telefon', () => {
 
       const d = dialog(page, /Kasse zählen|Zählung speichern\?/);
       const kasse = d.getByRole('combobox', { name: 'Kasse', exact: true });
+      const gewaehlt = kasse.locator('option:checked');
       const felder = d.getByRole('textbox', { name: /^Anzahl / });
       const einEuro = d.getByRole('textbox', { name: 'Anzahl 1,00 €' });
       const hinweis = d.getByText(/Die Werte der letzten Zählung von .* sind vorausgefüllt\./);
@@ -501,14 +502,13 @@ test.describe('am Telefon', () => {
         await expect(hinweis).toHaveCount(0);
       };
       const waehleKasse = async (name: string) => {
-        await kasse.click();
-        await page.getByRole('option', { name, exact: true }).click();
-        await expect(kasse).toHaveValue(name);
+        await kasse.selectOption({ label: name });
+        await expect(gewaehlt).toHaveText(name);
       };
 
       await page.goto(`kalender/events/${eventId}`);
       await oeffnen();
-      await expect(kasse).toHaveValue(namen.a);
+      await expect(gewaehlt).toHaveText(namen.a);
       await erwarteLeer();
 
       await einEuro.fill('4');
@@ -518,7 +518,7 @@ test.describe('am Telefon', () => {
       await expect(d).toBeHidden();
 
       await oeffnen();
-      await expect(kasse).toHaveValue(namen.b);
+      await expect(gewaehlt).toHaveText(namen.b);
       await erwarteLeer();
 
       await waehleKasse(namen.a);
@@ -535,6 +535,57 @@ test.describe('am Telefon', () => {
       await erwarteLeer();
     } finally {
       await a.loesche(`/api/finanzen/events/${eventId}/kassen`);
+      for (const id of konten) await archiviere(a, id);
+    }
+  });
+
+  test('Kasse nur am spätesten Event zählbar', async ({ page, request }, testInfo) => {
+    const a = api(request);
+    const lauf = suffix();
+    const namen = { a: `E2E Kasse A ${lauf}`, b: `E2E Kasse B ${lauf}` };
+    const ids = [
+      await kassenEvent(a, `E2E Kassensperre A ${testInfo.parallelIndex}`, 3),
+      await kassenEvent(a, `E2E Kassensperre B ${testInfo.parallelIndex}`, 2),
+    ];
+    // Wiederverwendete Events: Die Reihenfolge ergibt sich aus dem Beginn, nicht aus dem Titel.
+    const alle = await a.get<{ id: string; beginn: string }[]>('/api/kalender/events', {
+      von: datumIso(-7),
+      bis: datumIso(30),
+    });
+    const [frueh, spaet] = alle
+      .filter((e) => ids.includes(e.id))
+      .sort((x, y) => Date.parse(x.beginn) - Date.parse(y.beginn))
+      .map((e) => e.id);
+    const zaehle = (eventId: string, kontoId: string, anzahl: number) =>
+      a.post('/api/kassen/zaehlungen', {
+        idempotenzSchluessel: crypto.randomUUID(),
+        kontoId,
+        eventId,
+        ist: [{ nennwertCent: 1000, anzahl }],
+      });
+    const konten: string[] = [];
+    try {
+      konten.push(await legeKasseAn(a, namen.a));
+      konten.push(await legeKasseAn(a, namen.b));
+      await a.put(`/api/finanzen/events/${frueh}/kassen`, { kontoIds: konten });
+
+      await zaehle(frueh!, konten[0]!, 9);
+      await zaehle(spaet!, konten[0]!, 11);
+      // Der Server lehnt das frühere Event ab, das späteste bleibt zählbar.
+      await expect(zaehle(frueh!, konten[0]!, 8)).rejects.toThrow(/400/);
+      await zaehle(spaet!, konten[0]!, 12);
+
+      await page.goto(`kalender/events/${frueh}`);
+      await expect(page.getByText(/^Schon bei einem späteren Event gezählt/)).toHaveCount(1);
+      await page.getByRole('button', { name: 'Kasse zählen', exact: true }).click();
+      const kasse = dialog(page, 'Kasse zählen').getByRole('combobox', {
+        name: 'Kasse',
+        exact: true,
+      });
+      await expect(kasse.locator('option:checked')).toHaveText(namen.b);
+      await expect(kasse.locator('option', { hasText: namen.a })).toBeDisabled();
+    } finally {
+      await a.loesche(`/api/finanzen/events/${frueh}/kassen`);
       for (const id of konten) await archiviere(a, id);
     }
   });

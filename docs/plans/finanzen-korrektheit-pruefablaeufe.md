@@ -81,7 +81,7 @@ Route: /finanzen/kassen · Breite: Desktop · Spec: finanzen-korrektheit.spec.ts
 1. „Kasse anlegen“: „Name“ = „E2E Kasse“, Standard-Erlöskonto und Standard-Ziel-Fach wählen, Grundbestand 1 x 5,00 €
 2. Event anlegen (Sonderevent), dort „Kasse zählen“: E2E Kasse, 5,00 € einmal, „Weiter“, „Speichern“
 3. Kasse „Abrechnen“: „Ist 5,00 €“ = 1 (Transfer wird berechnet), „Prüfen und abrechnen“, Warnung anhaken, „Abrechnen und buchen“
-4. Am Event erneut zählen (die alten Werte sind vorausgefüllt; 8,00 €) und erneut abrechnen (3,00 € gehen ins Ziel-Fach). Erwartet: Event zeigt „8,00 €“ und „abgerechnet“ (Summe 5 + 3)
+4. Am Event erneut zählen (die alten Werte sind vorausgefüllt; 8,00 €) und erneut abrechnen (3,00 € gehen ins Ziel-Fach). Erwartet: Karte der Kasse mit Badge „abgerechnet“, Zeile „Finanzer:in“ zeigt „8,00 €“ (Summe 5 + 3)
 5. Zweite Abrechnung im Journal stornieren und in der App zum Event zurück, ohne neu zu laden. Erwartet: „5,00 €“
 6. Erste stornieren
 

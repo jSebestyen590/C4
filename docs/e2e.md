@@ -177,7 +177,7 @@ Adresse drinsteht. Testempfänger (Rechnungsempfänger) bekommen als E-Mail dies
 Nur dev, nur Chromium (kein WebKit/iOS-Safari), nicht in CI. Visuelle Urteile (Überlappung, Farben) und neue, noch nicht
 als Spec geschriebene Flows prüft weiter der `browser-check`-Agent.
 
-Zurückbleibende Daten der Finanz-Specs: Buchungen samt Stornos, stornierte bzw. verworfene Belege, hochgeladene Dateien im Archiv, archivierte Konten, Kassen und Rechnungssteller sowie die Events „E2E Kassenabrechnung“ (höchstens eins je Woche neu, denn zählen geht nur bis eine Woche nach dem Event) mit seinen Zählungen lassen sich nicht löschen (GoBD). Bricht ein Lauf zwischen dem Buchen eines Belegs und der Antwort ab, bleibt eine offene Auslage von 1,00 € eines Rechnungsstellers „E2E Laden …“: dann die Buchung im Journal stornieren.
+Zurückbleibende Daten der Finanz-Specs: Buchungen samt Stornos, stornierte bzw. verworfene Belege, hochgeladene Dateien im Archiv, archivierte Konten, Kassen und Rechnungssteller sowie die Events „E2E Kassensperre A/B <n>“ und „E2E Kassenabrechnung“ (höchstens eins je Woche neu, denn zählen geht nur bis eine Woche nach dem Event) mit seinen Zählungen lassen sich nicht löschen (GoBD). Bricht ein Lauf zwischen dem Buchen eines Belegs und der Antwort ab, bleibt eine offene Auslage von 1,00 € eines Rechnungsstellers „E2E Laden …“: dann die Buchung im Journal stornieren.
 
 Selektor-Ausnahme: `beschluesse-wahlen.spec.ts` prüft den Scroll zum Baustein über `[data-testid="protokoll-dokument"]` und den leeren Anker `[data-id="<bausteinId>"]`, weil es dafür keine Rolle oder Beschriftung gibt.
 

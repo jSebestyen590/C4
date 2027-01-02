@@ -31,6 +31,8 @@ import {
   kassenabrechnungBuchungstext,
   kasseKontenFehler,
   KASSENZAEHLUNG_FRIST_FEHLER,
+  KASSENZAEHLUNG_SPAETER_FEHLER,
+  gesperrteKassen,
   kassenzaehlungOffen,
   stueckelungSumme,
   type KasseAendern,
@@ -117,7 +119,6 @@ import {
 } from './db/schema';
 import { mitWiederholung } from './db/wiederholung';
 import {
-  abgerechneteBetraege,
   baueEventKassen,
   baueKasseDto,
   eventTitelAnzeige,
@@ -1509,13 +1510,32 @@ export function createFinanzenStore(db: Db): FinanzenStore {
             .where(eq(finKassen.kontoId, eingabe.kontoId));
           const fehler = kasseNutzbarFehler(kasse, kasse?.konto);
           const [event] = await tx
-            .select({ id: events.id, abgesagt: events.abgesagt, ende: events.ende })
+            .select({
+              id: events.id,
+              abgesagt: events.abgesagt,
+              beginn: events.beginn,
+              ende: events.ende,
+            })
             .from(events)
             .where(eq(events.id, eingabe.eventId));
           if (!event) fehler.push('Das Event gibt es nicht.');
           else if (event.abgesagt) fehler.push('Das Event ist abgesagt.');
           else if (!kassenzaehlungOffen(event.ende, Date.now()))
             fehler.push(KASSENZAEHLUNG_FRIST_FEHLER);
+          else {
+            const [spaeter] = await tx
+              .select({ id: finKassenzaehlungen.id })
+              .from(finKassenzaehlungen)
+              .innerJoin(events, eq(events.id, finKassenzaehlungen.eventId))
+              .where(
+                and(
+                  eq(finKassenzaehlungen.kontoId, eingabe.kontoId),
+                  gt(events.beginn, event.beginn),
+                ),
+              )
+              .limit(1);
+            if (spaeter) fehler.push(KASSENZAEHLUNG_SPAETER_FEHLER);
+          }
           if (fehler.length > 0) throw new BuchungUngueltig(fehler);
           const id = randomUUID();
           const summeCent = stueckelungSumme(eingabe.ist);
@@ -2117,7 +2137,7 @@ export function createFinanzenStore(db: Db): FinanzenStore {
 
     async eventKassen(eventId) {
       const [ev] = await db
-        .select({ kategorieId: events.kategorieId })
+        .select({ kategorieId: events.kategorieId, beginn: events.beginn })
         .from(events)
         .where(eq(events.id, eventId));
       if (!ev) return undefined;
@@ -2150,9 +2170,10 @@ export function createFinanzenStore(db: Db): FinanzenStore {
           summeCent: 0,
           unvollstaendig: false,
           sumupCent,
+          gesperrteKontoIds: [],
           zaehlungen: [],
         };
-      const [alle, abgerechnet, { storniert }] = await Promise.all([
+      const [alle, mitEvent, { storniert }] = await Promise.all([
         db
           .select({
             id: finKassenzaehlungen.id,
@@ -2166,11 +2187,7 @@ export function createFinanzenStore(db: Db): FinanzenStore {
           .innerJoin(events, eq(events.id, finKassenzaehlungen.eventId))
           .where(inArray(finKassenzaehlungen.kontoId, ids)),
         db
-          .select({
-            kontoId: finKassenabrechnungen.kontoId,
-            buchungId: finKassenabrechnungen.buchungId,
-            betragCent: finKassenabrechnungEvents.betragCent,
-          })
+          .select({ a: finKassenabrechnungen })
           .from(finKassenabrechnungEvents)
           .innerJoin(
             finKassenabrechnungen,
@@ -2184,7 +2201,14 @@ export function createFinanzenStore(db: Db): FinanzenStore {
           ),
         abrechnungenKurz(db, ids),
       ]);
-      const gueltig = abgerechneteBetraege(abgerechnet, storniert);
+      const abrechnungIds = mitEvent.map((r) => r.a.id);
+      const abrechnungZeilen =
+        abrechnungIds.length === 0
+          ? []
+          : await db
+              .select()
+              .from(finKassenabrechnungEvents)
+              .where(inArray(finKassenabrechnungEvents.abrechnungId, abrechnungIds));
       const dto = baueEventKassen({
         eventId,
         kassen: aktive.map((k) => ({
@@ -2202,12 +2226,23 @@ export function createFinanzenStore(db: Db): FinanzenStore {
           gezaehltAm: z.gezaehltAm.toISOString(),
           eventBeginn: z.eventBeginn.toISOString(),
         })),
-        abgerechnet: gueltig,
+        abrechnungen: mitEvent.map(({ a }) => ({
+          id: a.id,
+          kontoId: a.kontoId,
+          buchungId: a.buchungId,
+          datum: a.datum,
+          sollCent: a.sollCent,
+          istCent: a.istCent,
+          erstelltAm: a.erstelltAm.toISOString(),
+          events: abrechnungZeilen.filter((z) => z.abrechnungId === a.id),
+        })),
+        storniert,
       });
       return {
         angepasst,
         ...dto,
         sumupCent,
+        gesperrteKontoIds: gesperrteKassen(ev.beginn, alle),
         zaehlungen: zaehlungen.filter((z) => ids.includes(z.kontoId)),
       };
     },

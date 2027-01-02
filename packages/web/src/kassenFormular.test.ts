@@ -139,6 +139,14 @@ describe('zaehlVorauswahl', () => {
     expect(zaehlVorauswahl([k('a', true, true)], [{ kontoId: 'a' }])).toBe('a');
     expect(zaehlVorauswahl([], [])).toBeNull();
   });
+
+  it('überspringt gesperrte Kassen', () => {
+    const liste = [k('a', true, false), k('b', true, false)];
+    expect(zaehlVorauswahl(liste, aktive, ['a'])).toBe('b');
+    expect(zaehlVorauswahl(liste, aktive, ['a', 'b'])).toBeNull();
+    expect(zaehlVorauswahl([k('a', true, false)], [{ kontoId: 'a' }], ['a'])).toBeNull();
+    expect(zaehlVorauswahl([k('a', true, true)], [{ kontoId: 'a' }], ['a'])).toBeNull();
+  });
 });
 
 describe('zaehlungVorbelegung', () => {
@@ -157,12 +165,24 @@ describe('zaehlungVorbelegung', () => {
 });
 
 describe('erwarteterBestand', () => {
-  it('nimmt die neueste Zählung, sonst den Bestand', () => {
-    const zaehlungen = [
-      { gezaehltAm: '2027-01-08T20:00:00.000Z', posten: st([100, 7]) },
-      { gezaehltAm: '2027-01-05T20:00:00.000Z', posten: st([100, 5]) },
-    ];
-    expect(erwarteterBestand(zaehlungen, st([100, 1])).get(100)).toBe(7);
+  const z = (eventId: string, beginn: number, gezaehlt: number, anzahl: number) => ({
+    eventId,
+    eventBeginn: `2027-01-0${beginn}T18:00:00.000Z`,
+    gezaehltAm: `2027-01-0${gezaehlt}T20:00:00.000Z`,
+    posten: st([100, anzahl]),
+  });
+
+  it('nimmt die Zählung des spätesten Events, nicht die zuletzt gezählte', () => {
+    const zaehlungen = [z('spaet', 5, 5, 110), z('frueh', 4, 6, 90)];
+    expect(erwarteterBestand(zaehlungen, st([100, 1])).get(100)).toBe(110);
+  });
+
+  it('nimmt bei gleichem Beginn die größere eventId, je Event die neueste Zählung', () => {
+    const zaehlungen = [z('b', 5, 6, 7), z('b', 5, 7, 8), z('a', 5, 8, 9)];
+    expect(erwarteterBestand(zaehlungen, st([100, 1])).get(100)).toBe(8);
+  });
+
+  it('nimmt ohne Zählung den Bestand', () => {
     expect(erwarteterBestand([], st([100, 1])).get(100)).toBe(1);
   });
 });
