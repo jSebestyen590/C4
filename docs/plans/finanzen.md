@@ -16,16 +16,16 @@ Deploy auf dev. Zu Beginn jeder Scheibe werden deren „Offene Punkte" mit dir g
 
 ## Getroffene Entscheidungen
 
-| Thema         | Entscheidung                                                                   |
-| ------------- | ------------------------------------------------------------------------------ |
-| GoBD-Anker    | S3 Object Lock (Compliance) im **bestehenden** AWS-Konto                       |
-| Kassenprüfung | Posten „Kassenprüfung" mit eigenem Recht in der App                            |
-| Altdaten      | Nur Stammdaten + Anfangsbestände; Access bleibt Archiv bis 2026                |
-| Stichtag      | **01.01.2027** (2026 wird in Access abgeschlossen)                             |
-| Konto         | FinTS direkt, Datei-Import (CSV/CAMT) als Fallback                             |
-| SumUp         | Abruf per SumUp-API                                                            |
-| Buch-Sicht    | Eigene Seite + Rangliste für alle; Rest nur mit Finanzrecht                    |
-| Lager         | Belegposten verweisen auf Ware + Gebinde; Abgleich Lager ↔ Belege je Ware (4c) |
+| Thema         | Entscheidung                                                                              |
+| ------------- | ----------------------------------------------------------------------------------------- |
+| GoBD-Anker    | S3 Object Lock (Compliance) im **bestehenden** AWS-Konto                                  |
+| Kassenprüfung | Posten „Kassenprüfung" mit eigenem Recht in der App                                       |
+| Altdaten      | Keine Übernahme (02.01.2027); nur Anfangsbestände von Hand, Access bleibt Archiv bis 2026 |
+| Stichtag      | **01.01.2027** (2026 wird in Access abgeschlossen)                                        |
+| Konto         | FinTS direkt, Datei-Import (CSV/CAMT) als Fallback                                        |
+| SumUp         | Abruf per SumUp-API                                                                       |
+| Buch-Sicht    | Eigene Seite + Rangliste für alle; Rest nur mit Finanzrecht                               |
+| Lager         | Belegposten verweisen auf Ware + Gebinde; Abgleich Lager ↔ Belege je Ware (4c)            |
 
 ## Architektur (gilt für alle Scheiben)
 
@@ -123,9 +123,9 @@ Keine Fehler:
 ## Zielscheiben
 
 Abhängigkeiten: 0 → (1, 2, 4 parallel) → 3 (braucht 1) → 5 → 6 → 7; 8 braucht 4; 9 braucht 4 und
-wächst mit; Ü läuft vor dem Stichtag; 10 kommt zuletzt; 11 ist unabhängig und lohnt sich, sobald
+wächst mit; Ü entfällt (Start von Hand); 10 kommt zuletzt; 11 ist unabhängig und lohnt sich, sobald
 mehrere Unterseiten stehen; 12 braucht 4a (und 9 für den gemeinsamen CSV-Export); 13 kommt als eine der
-letzten, wenn alle Tabellen stehen (nach 6, 10, Ü und E3).
+letzten, wenn alle Tabellen stehen (nach 6, 10 und E3).
 
 ### Scheibe 0: Fundament
 
@@ -268,18 +268,29 @@ Plan: [finanzen-auswertungen.md](./finanzen-auswertungen.md).
 - Einkauf: Menge, Liter (aus Gebinde) und Durchschnittspreis je Ware und Jahr; Pfandsaldo.
 - CSV-Export jeder Auswertung.
 
-### Scheibe Ü: Übernahme zum 01.01.2027
+### Scheibe Ü: Start auf prod von Hand (Übernahme aus Access entfällt)
 
-- **Du wählst im Detail aus, was übernommen wird.** Schritt 1: Ein Skript liest die
-  Access-Tabellen und erzeugt je Bereich eine Vorschlagsliste (Rechnungssteller, externe
-  Rechnungsempfänger, Kategorien aus den Warengruppen, Standard-Steuersätze der Waren, Buchseiten
-  mit Saldo, Safe-Fächer und Kassen mit Stückelung, Kontostand) mit Nutzungszahlen (z. B. Belege je
-  Rechnungssteller, letzte Verwendung). Schritt 2: Du entscheidest je Zeile „übernehmen / nicht /
-  zusammenführen mit …" und die Zuordnung (z. B. Warengruppe → Kategorie, Access-Mitglied →
-  App-Mitglied). Schritt 3: Der Import liest nur die freigegebenen Zeilen; Bestände kommen als
-  Eröffnungsbuchungen. Ob die Auswahl als Tabellen-Dateien oder als Seite in der App läuft, klären
-  wir zu Beginn der Scheibe.
-- Probelauf auf dev, Abgleich der Salden mit Access, dann prod.
+Entscheidung vom 02.01.2027: Stammdaten und Buch-Salden werden **nicht** aus Access übernommen, vieles davon ist veraltet.
+Rechnungssteller, Empfänger, Waren und Buchseiten entstehen in der App, sobald sie gebraucht werden. Das Import-Skript (PR 121)
+wurde deshalb ohne Merge geschlossen.
+
+**Checkliste für prod**, in dieser Reihenfolge:
+
+- [ ] Prod-Release (Tag `v*`, Freigabe im Environment `prod`).
+- [ ] Kategorien (Aufwand-Konten) im Kontenplan anlegen.
+- [ ] Safe-Fächer im Kontenplan anlegen (Art Bargeld, Stückelung an, Übergeordnet „Safe“).
+- [ ] Kassen unter „Kassen“ anlegen, mit Grundbestand, Erlöskonto und Ziel-Fach. Der Grundbestand ist nur der Sollwert, die
+      Kasse selbst startet leer.
+- [ ] Safe und Kassen eröffnen: unter „Bargeld“ je Fach und je Kasse eine Umbuchung von „Eröffnung / Saldovortrag“, mit der
+      Stückelung aus der Zählung vom 31.12.2026, Datum 01.01.2027.
+- [ ] Bank eröffnen: unter „Buchen“ eine Umbuchung von „Eröffnung / Saldovortrag“ auf „Bank (Fyrst)“ mit dem Stand des
+      Kontoauszugs vom 31.12.2026, Datum 01.01.2027.
+- [ ] Bestände in der App mit Zählung und Kontoauszug vergleichen, erst danach Januar 2027 festschreiben (danach ist das Datum
+      01.01.2027 gesperrt).
+- [ ] Bei Bedarf je Buchseite den Anfangssaldo eintragen ([buch.md](../buch.md)). Ohne ihn startet die Seite bei 0 €, auch wenn
+      Ende 2026 Schulden oder Guthaben offen waren.
+
+Die Schritte für E-Rechnungen stehen in [e-rechnung.md](./e-rechnung.md#vor-dem-start-auf-prod).
 
 ### Scheibe 10: Unentgeltliche Abgaben
 
@@ -335,8 +346,8 @@ Zahlweg) und Stornos aus `fin_buchungen.storno_von`; ab 4b zusätzlich das Einre
 
 Der Datenexport (`docs/finanzen.md`, „Datenexport“) wächst mit jeder Scheibe; neue Felder wurden schon einmal vergessen
 (`einheitCode`, Empfänger-Anschrift der Rechnungen, nachgeholt in der E-Rechnung-Lücken-Runde). Bevor wir uns bei einer
-Betriebsprüfung darauf verlassen, testen wir ihn als eine der letzten Scheiben einmal vollständig, mit echten Daten nach der
-Übernahme (Ü):
+Betriebsprüfung darauf verlassen, testen wir ihn als eine der letzten Scheiben einmal vollständig, mit echten Daten aus dem
+Betrieb auf prod:
 
 - **Vollständigkeit:** Jede Finanzen-Tabelle in `packages/api/src/db/schema.ts` (`fin_*`) gegen `DATENEXPORT_TABELLEN`
   abgleichen: Jede steuerlich relevante Spalte steht im Export oder ist begründet weggelassen (Liste in der Scheibe). Dazu ein
@@ -371,7 +382,7 @@ FinTS-Überweisungen (E-Rechnung ist umgesetzt, siehe [e-rechnung.md](./e-rechnu
 
 ## Risiken
 
-- **Stichtag in sieben Wochen.** Bis 01.01.2027 müssen 0, 1, 2, 3, 4 (inkl. täglichem Anker-Export) und Ü stehen. Konto, SumUp,
+- **Stichtag in sieben Wochen.** Bis 01.01.2027 müssen 0, 1, 2, 3, 4 (inkl. täglichem Anker-Export) stehen. Konto, SumUp,
   Rechnungen und Auswertungen können im ersten Quartal folgen und rückwirkend ab 01.01. buchen;
   die Festschreibung für Januar braucht Scheibe 5 erst im Februar.
 - **FinTS** ist der unsicherste Teil (Registrierung, TAN-Verfahren, Lambda-Laufzeit).
@@ -395,11 +406,11 @@ FinTS-Überweisungen (E-Rechnung ist umgesetzt, siehe [e-rechnung.md](./e-rechnu
 | 7 SumUp                   | umgesetzt, Plan [finanzen-sumup.md](./finanzen-sumup.md); Auszahlungs-Abgleich folgt mit Scheibe 6                                                                                                                                                 |
 | 8 Rechnungen              | umgesetzt, Plan [finanzen-rechnungen.md](./finanzen-rechnungen.md); Aufschlag gestrichen                                                                                                                                                           |
 | 9 Auswertungen            | umgesetzt (PR #117), Plan [finanzen-auswertungen.md](./finanzen-auswertungen.md)                                                                                                                                                                   |
-| Ü Übernahme               | offen                                                                                                                                                                                                                                              |
+| Ü Übernahme               | entfällt (02.01.2027, PR 121 ohne Merge geschlossen); offen: Start auf prod von Hand, Checkliste unter „Scheibe Ü“                                                                                                                                 |
 | 10 Unentgeltliche Abgaben | offen                                                                                                                                                                                                                                              |
 | 11 Navigation             | offen (Untermenü; Idee „zwei Seiten nebeneinander" noch zu durchdenken)                                                                                                                                                                            |
 | 12 Auslagen-Auswertung    | umgesetzt, Plan [finanzen-auslagen.md](./finanzen-auslagen.md)                                                                                                                                                                                     |
-| 13 Abnahme Datenexport    | offen (als eine der letzten Scheiben, nach Ü)                                                                                                                                                                                                      |
+| 13 Abnahme Datenexport    | offen (als eine der letzten Scheiben)                                                                                                                                                                                                              |
 | E-Rechnung                | E1, E2, A1, A2, A3, Lücken-Runde (PR #181) und E3 Positions-Zuordnung (PR #182) umgesetzt und in `main`; offen: Voraussetzungen für prod (Postfach, Secret, Einstellungen, Release), siehe [e-rechnung.md](./e-rechnung.md#vor-dem-start-auf-prod) |
 | E-Rechnung Nachtest Metro | offen, fällig mit der ersten echten Metro-E-Rechnung (ab 01.01.2027); E3 ist bisher nur mit einer aus der Papierrechnung nachgebauten XML getestet. Checkliste: [e-rechnung.md](./e-rechnung.md#nachtest-mit-echter-metro-e-rechnung)              |
 
@@ -412,5 +423,5 @@ FinTS-Überweisungen (E-Rechnung ist umgesetzt, siehe [e-rechnung.md](./e-rechnu
   https://dev.c4-leipzig.de/app/ durch einen frischen Sonnet-Subagent: Arbeitsseiten zuerst am
   Desktop (1440×900), einmal komplett nur mit der Tastatur, dann bei 375×812; Mitglieder-Seiten
   zuerst bei 375×812.
-- Fachlicher Abgleich: Salden nach Übernahme gegen Access (Safe je Nennwert, Kassen, Buchsalden,
+- Fachlicher Abgleich: Anfangsbestände auf prod gegen Zählung und Kontoauszug (Safe je Nennwert, Kassen,
   Kontostand); ab Scheibe 5 „Kette prüfen" nach einer absichtlichen Manipulation auf dev.
