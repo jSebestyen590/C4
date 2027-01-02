@@ -6,7 +6,7 @@ bewusst offen gelassen wurde, damit ein späteres Refactoring dort weitermacht u
 
 ## Überblick
 
-Stand eines Reviews des gesamten Repos vom 10.–12.11.2026 (PR #33): Die Seite hält fest, was geprüft, was behoben und was bewusst offen gelassen wurde, damit ein späteres Refactoring dort weitermacht und nichts doppelt prüft. Wer einen Punkt aus „Offen“ erledigt, verschiebt ihn nach „Erledigt“ oder löscht ihn. Nicht geprüft wurden der Finanzen-Code und der Benachrichtigungsverlauf.
+Stand eines Reviews des gesamten Repos vom 10.–12.11.2026 (PR #33): Die Seite hält fest, was geprüft, was behoben und was bewusst offen gelassen wurde, damit ein späteres Refactoring dort weitermacht und nichts doppelt prüft. Wer einen Punkt aus „Offen“ erledigt, verschiebt ihn nach „Erledigt“ oder löscht ihn. Nicht geprüft wurden damals der Finanzen-Code und der Benachrichtigungsverlauf; die Finanzen folgten im Review vom Dezember 2026 (siehe „Erledigt“).
 
 Abschnitte: Umfang und Methode, Geprüft und in Ordnung, Erledigt, Offen
 
@@ -226,6 +226,11 @@ Gemessen auf dev mit einem Zähler am pg-Client (Statements inkl. BEGIN/COMMIT):
   `GET /me` lädt das Mitglied nicht mehr doppelt; Indizes 0329–0332 für die Auth- und Push-Abfragen.
 - `GET /mitglieder/:kennung` (auch `/historie`, vCard) lädt nur noch dieses Mitglied statt der ganzen Liste; `eigenePosten`
   filtert per WHERE; Einreichungen und Rechnungen nutzen `kontenOhneSalden` statt der Konten mit Summen-Scan.
+
+**Review Dezember 2026** (acht Pakete, PRs 175 bis 179, 192, 194, 195, 197 bis 199)
+
+Zweiter Durchgang über Fehler und Bedienung der ganzen App, diesmal samt Finanzen. Befunde, Entscheidungen, bewusst nicht
+Umgesetztes und offene Reste stehen in [plans/review-2026-12.md](./plans/review-2026-12.md).
 
 ## Offen
 
