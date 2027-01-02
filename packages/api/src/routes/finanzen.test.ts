@@ -1375,6 +1375,8 @@ describe('finanzen', () => {
     ) => t.app.request(pfad, json(token, method, body));
     const st = (...p: [number, number][]) =>
       p.map(([nennwertCent, anzahl]) => ({ nennwertCent, anzahl }));
+    // The faked Date only moves in steps, so waiting a few ms does not guarantee a later timestamp.
+    const uhrVor = () => vi.setSystemTime(Date.now() + 1000);
     const kassenzaehlung = (
       t: Awaited<ReturnType<typeof setup>>,
       kontoId: string,
@@ -2159,7 +2161,7 @@ describe('finanzen', () => {
       const vor = (await (
         await roh(t, 'admin-token', 'GET', `/api/finanzen/kassen/${k.kasse}/abrechnung`)
       ).json()) as Dto;
-      await new Promise((r) => setTimeout(r, 5));
+      uhrVor();
       // Booked with a different amount for e1: that amount counts now.
       const res = await abrechnen(
         t,
@@ -2212,7 +2214,7 @@ describe('finanzen', () => {
       betragCent: number,
       zaehlungId: string | null,
     ) => {
-      await new Promise((r) => setTimeout(r, 5));
+      uhrVor();
       const res = await abrechnen(t, k, [[100, ist]], {
         transfers: [{ fachId: k.ziel, nennwertCent: 100, anzahl: ist - 20 }],
         events: [{ eventId: 'e1', zaehlungId, betragCent }],
@@ -2226,8 +2228,7 @@ describe('finanzen', () => {
       await kassenzaehlung(t, k.kasse, 'e1', [[100, 30]]);
       const dienstId = (await eventKassen(t)).zaehlungen[0].id;
       const ergebnis = await rechneE1Ab(t, k, 29, 900, dienstId);
-      // The later count needs a later timestamp: the faked Date only moves in steps.
-      vi.setSystemTime(Date.now() + 1000);
+      uhrVor();
       await kassenzaehlung(t, k.kasse, 'e1', [[100, 25]]);
       let e = await eventKassen(t);
       expect(e.kassen[0]).toMatchObject({
@@ -2255,7 +2256,7 @@ describe('finanzen', () => {
       const { t, k } = await kasseSetup([[100, 20]]);
       await kassenzaehlung(t, k.kasse, 'e1', [[100, 30]]);
       await rechneE1Ab(t, k, 30, 1000, (await eventKassen(t)).zaehlungen[0].id);
-      await new Promise((r) => setTimeout(r, 5));
+      uhrVor();
       await kassenzaehlung(t, k.kasse, 'e1', [[100, 25]]);
       await rechneE1Ab(t, k, 25, 500, (await eventKassen(t)).zaehlungen[0].id);
       expect((await eventKassen(t)).kassen[0]).toMatchObject({
@@ -2271,7 +2272,7 @@ describe('finanzen', () => {
         dienst: null,
         abrechnung: { gezaehltCent: 2900, umsatzCent: 900 },
       });
-      await new Promise((r) => setTimeout(r, 5));
+      uhrVor();
       await kassenzaehlung(t, k.kasse, 'e1', [[100, 25]]);
       expect((await eventKassen(t)).kassen[0].dienst).toMatchObject({
         gezaehltCent: 2500,
@@ -2291,7 +2292,7 @@ describe('finanzen', () => {
           await roh(t, 'admin-token', 'GET', `/api/finanzen/kassen/${k.kasse}/abrechnung`)
         ).json()) as Dto;
       expect((await vor()).zaehlungen).toHaveLength(1);
-      await new Promise((r) => setTimeout(r, 5));
+      uhrVor();
       const res = await abrechnen(
         t,
         k,
