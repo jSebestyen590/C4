@@ -7,8 +7,8 @@ import {
   Collapse,
   Group,
   Modal,
+  NativeSelect,
   Paper,
-  Select,
   Stack,
   Table,
   Text,
@@ -141,13 +141,16 @@ function ZaehlFormular({
         </Stack>
       ) : (
         <Stack>
-          <Select
+          {/* The picker of the system: on the iPhone taps on the options of a Mantine Select got lost here. */}
+          <NativeSelect
             label="Kasse"
-            placeholder="Kasse wählen"
-            data={kassen.map((k) => ({ value: k.kontoId, label: k.name }))}
-            value={kasse}
-            allowDeselect={false}
-            onChange={(v) => {
+            data={[
+              { value: '', label: 'Kasse wählen', disabled: true },
+              ...kassen.map((k) => ({ value: k.kontoId, label: k.name })),
+            ]}
+            value={kasse ?? ''}
+            onChange={(e) => {
+              const v = e.currentTarget.value;
               setKasse(v);
               setIst(zaehlungVorbelegung(zaehlungen, v).ist);
             }}
@@ -305,11 +308,11 @@ function GezaehltVon({ z }: Readonly<{ z: KassenzaehlungDto }>) {
 function BetragZellen({
   gezaehltCent,
   umsatzCent,
-}: Readonly<{ gezaehltCent: number; umsatzCent: number | null }>) {
+}: Readonly<{ gezaehltCent: number | null; umsatzCent: number | null }>) {
   return (
     <>
       <Table.Td ta="right" style={ZAHL}>
-        {centAnzeigen(gezaehltCent)}
+        {gezaehltCent === null ? '–*' : centAnzeigen(gezaehltCent)}
       </Table.Td>
       <Table.Td ta="right" fw={600} style={ZAHL}>
         {umsatzCent === null ? '–' : centAnzeigen(umsatzCent)}
@@ -403,7 +406,11 @@ function KasseKarte({
                 )}
               </Table.Td>
               {abrechnung ? (
-                <BetragZellen {...abrechnung} />
+                <BetragZellen
+                  // Counted once for all its events: the amount says nothing about this one.
+                  gezaehltCent={abrechnung.weitereEvents > 0 ? null : abrechnung.gezaehltCent}
+                  umsatzCent={abrechnung.umsatzCent}
+                />
               ) : (
                 <Table.Td colSpan={2} ta="right">
                   <Text size="sm" c="dimmed">
@@ -416,7 +423,7 @@ function KasseKarte({
         </Table>
         {abrechnung && abrechnung.weitereEvents > 0 && (
           <Text size="xs" c="dimmed">
-            gemeinsam mit{' '}
+            *gemeinsam mit{' '}
             {abrechnung.weitereEvents === 1
               ? 'einem weiteren Event'
               : `${abrechnung.weitereEvents} weiteren Events`}{' '}

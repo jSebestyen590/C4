@@ -423,7 +423,8 @@ erscheint wie jedes Fach unter „Bargeld“ und wird mit Umbuchen gefüllt. Rei
   - Abgerechnet: Dienst = die mit der neuesten Abrechnung verknüpfte Zählung. Ihr Umsatz wird nicht über den heutigen Bestand
     gerechnet, sondern je Abrechnung über deren Bestand und verknüpfte Zählungen (`eventKasseDienst`), bei mehreren summiert. Ohne
     verknüpfte Zählung zeigt sie die neueste Zählung ohne Umsatz. Finanzer:in = Datum und Ist der neuesten Abrechnung, Umsatz =
-    Summe der gebuchten Beträge; Hinweise bei weiteren Events („gemeinsam mit …“) und mehreren Abrechnungen.
+    Summe der gebuchten Beträge; Hinweis bei mehreren Abrechnungen. Hat die Abrechnung weitere
+    Events, steht statt des Ist „–*“ mit der Fußnote „*gemeinsam mit … abgerechnet“ (das Ist gilt für die ganze Kasse).
   - Alle anderen Zählungen der Kasse am Event stehen eingeklappt unter „Weitere Zählungen (n)“.
 
   Die Summe („Summe Bar-Einnahmen“) zählt alle Kassen des Events; eine zugewiesene, noch nicht gezählte Kasse macht sie „unvollständig“.

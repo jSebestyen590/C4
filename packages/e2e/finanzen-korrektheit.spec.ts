@@ -330,8 +330,7 @@ test('Zwei Kassenabrechnungen für ein Event', async ({ page, request }) => {
       await page.goto(`kalender/events/${eventId}`);
       await page.getByRole('button', { name: 'Kasse zählen', exact: true }).click();
       const d = dialog(page, /Kasse zählen|Zählung speichern\?/);
-      await d.getByRole('combobox', { name: 'Kasse', exact: true }).click();
-      await page.getByRole('option', { name, exact: true }).click();
+      await d.getByRole('combobox', { name: 'Kasse', exact: true }).selectOption({ label: name });
       for (const n of nennwerte) await d.getByRole('textbox', { name: `Anzahl ${n}` }).fill('1');
       await d.getByRole('button', { name: 'Weiter' }).click();
       await expect(d).toContainText(`Zählung über ${summe}`);
@@ -492,6 +491,7 @@ test.describe('am Telefon', () => {
 
       const d = dialog(page, /Kasse zählen|Zählung speichern\?/);
       const kasse = d.getByRole('combobox', { name: 'Kasse', exact: true });
+      const gewaehlt = kasse.locator('option:checked');
       const felder = d.getByRole('textbox', { name: /^Anzahl / });
       const einEuro = d.getByRole('textbox', { name: 'Anzahl 1,00 €' });
       const hinweis = d.getByText(/Die Werte der letzten Zählung von .* sind vorausgefüllt\./);
@@ -502,14 +502,13 @@ test.describe('am Telefon', () => {
         await expect(hinweis).toHaveCount(0);
       };
       const waehleKasse = async (name: string) => {
-        await kasse.click();
-        await page.getByRole('option', { name, exact: true }).click();
-        await expect(kasse).toHaveValue(name);
+        await kasse.selectOption({ label: name });
+        await expect(gewaehlt).toHaveText(name);
       };
 
       await page.goto(`kalender/events/${eventId}`);
       await oeffnen();
-      await expect(kasse).toHaveValue(namen.a);
+      await expect(gewaehlt).toHaveText(namen.a);
       await erwarteLeer();
 
       await einEuro.fill('4');
@@ -519,7 +518,7 @@ test.describe('am Telefon', () => {
       await expect(d).toBeHidden();
 
       await oeffnen();
-      await expect(kasse).toHaveValue(namen.b);
+      await expect(gewaehlt).toHaveText(namen.b);
       await erwarteLeer();
 
       await waehleKasse(namen.a);
